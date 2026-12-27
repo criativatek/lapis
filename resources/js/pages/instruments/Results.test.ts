@@ -303,7 +303,7 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         props.students = [
             {
                 enrollment_id: 1, class_number: 1, name: 'Ana Martins', status: 'classified', status_label: 'Classificado',
-                global: cellOf('79.2'),
+                global: cellOf('79.43', { points_earned: '23.83', points_possible: '30.0000' }),
                 domains: {
                     d1: cellOf('79.15', { points_earned: '15.83', points_possible: '20.00' }),
                     d2: cellOf('80', { points_earned: '8', points_possible: '10' }),
@@ -322,12 +322,14 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         return props;
     }
 
-    it('ordena as colunas: N.º | Aluno | domínios | Classificação global | Apreciação global', () => {
+    it('ordena as colunas: N.º | Aluno | domínios | Classificação do elemento | Apreciação global', () => {
         const wrapper = mount(Results, { props: twoDomains() });
 
         const headers = wrapper.findAll('thead th').map((th) => th.text());
 
-        expect(headers.slice(0, 6)).toEqual(['N.º', 'Aluno', 'Leitura', 'Escrita', 'Classificação global', 'Apreciação global']);
+        expect(headers.slice(0, 6)).toEqual(['N.º', 'Aluno', 'Leitura', 'Escrita', 'Classificação do elemento', 'Apreciação global']);
+        // DEC-RESP-20261227-S: a média ponderada dos domínios não é a classificação do elemento.
+        expect(wrapper.text()).not.toContain('Classificação global');
     });
 
     it('mostra pontos/cotação, percentagem e menção em cada domínio', () => {
@@ -340,12 +342,15 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         expect(cell.text()).toContain('Bom');
     });
 
-    it('a classificação global soma os pontos quando todos os domínios os têm, e omite-os senão', () => {
+    it('a classificação do elemento mostra a pontuação obtida sobre a cotação, com a mesma base da percentagem', () => {
         const wrapper = mount(Results, { props: twoDomains() });
         const rows = wrapper.findAll('tbody tr');
 
-        // D-A2: a fração diz que é a soma (a percentagem global pondera os domínios).
-        expect(rows[0].get('[data-testid="global-points"]').text()).toBe('23,83/30 pts (soma)');
+        // DEC-RESP-20261227-S: a fração e a percentagem são a mesma conta (23,83/30 = 79,43 %).
+        expect(rows[0].get('[data-testid="global-points"]').text()).toBe('23,83/30 pts');
+        expect(rows[0].get('[data-testid="global-percent"]').text()).toContain('79,4 %');
+        expect(rows[0].text()).not.toContain('(soma)');
+        // Sem as parcelas do servidor não se inventam pontos.
         expect(rows[1].find('[data-testid="global-points"]').exists()).toBe(false);
         expect(rows[1].get('[data-testid="domain-points"]').text()).toBe('8/20');
     });

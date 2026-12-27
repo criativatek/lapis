@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, CircleHelp, CircleX, Upload } from '@lucide/v
 import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/usageFormat';
 import type {
     InovarColumnRow,
@@ -329,14 +330,13 @@ function sampleLine(samples: string[]): string {
 
                 <span v-if="chosenName" class="text-sm text-muted-foreground">{{ chosenName }}</span>
 
-                <button
+                <Button
                     type="button"
-                    class="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
                     :disabled="upload.template === null || upload.processing"
                     @click="submitTemplate"
                 >
                     {{ upload.processing ? 'A ler a grelha…' : 'Ler a grelha' }}
-                </button>
+                </Button>
             </div>
 
             <InputError :message="upload.errors.template" />
@@ -508,15 +508,14 @@ function sampleLine(samples: string[]): string {
                             </p>
                         </li>
                     </ul>
-                    <button
+                    <Button size="sm"
                         type="button"
                         :disabled="resolving"
-                        class="rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
                         data-testid="apply-column-mappings"
                         @click="submitResolutions"
                     >
                         {{ resolving ? 'A rever…' : 'Aplicar e rever' }}
-                    </button>
+                    </Button>
                 </div>
 
                 <!-- A RESPOSTA VOLTA AO SERVIDOR antes de se exportar, para o
@@ -535,14 +534,13 @@ function sampleLine(samples: string[]): string {
                             : `${linesNeedingTeacher.length} linhas esperam pela sua confirmação.` }}
                         Escolha o aluno e volte a rever antes de exportar.
                     </span>
-                    <button
+                    <Button size="sm"
                         type="button"
                         :disabled="resolving"
-                        class="rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
                         @click="submitResolutions"
                     >
                         {{ resolving ? 'A rever…' : 'Aplicar e rever' }}
-                    </button>
+                    </Button>
                 </div>
 
                 <p class="text-xs text-muted-foreground">
@@ -651,21 +649,21 @@ function sampleLine(samples: string[]): string {
                 </p>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    <Link
-                        :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/${period.ulid}${period.moment === 'interim' ? '?momento=interim' : ''}`"
-                        class="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40"
-                    >
-                        Voltar e completar
-                    </Link>
-                    <button
+                    <Button as-child variant="outline">
+                        <Link
+                            :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/${period.ulid}${period.moment === 'interim' ? '?momento=interim' : ''}`"
+                        >
+                            Voltar e completar
+                        </Link>
+                    </Button>
+                    <Button
                         v-if="canConsolidate !== false"
                         type="button"
-                        class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
                         :disabled="blocked || needsColumn || linesNeedingTeacher.length > 0 || columnsNeedingTeacher.length > 0 || confirmation.processing"
                         @click="submitConfirmation"
                     >
                         {{ confirmation.processing ? 'A gerar…' : 'Exportar na mesma' }}
-                    </button>
+                    </Button>
                 </div>
 
                 <p v-if="blocked" class="text-sm text-red-700 dark:text-red-400">

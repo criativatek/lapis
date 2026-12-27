@@ -9,10 +9,10 @@ defineEmits<{ showPending: [] }>();
 </script>
 
 <template>
-    <section class="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="next-up-heading" data-testid="next-up">
+    <section class="rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="next-up-heading" data-testid="next-up">
         <h2 id="next-up-heading" class="text-base font-semibold">A seguir</h2>
 
-        <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
             <div class="min-w-0" data-testid="next-up-main">
                 <p class="text-xs text-muted-foreground">{{ next.main.origin }}</p>
                 <p class="font-medium break-words">{{ next.main.title }}</p>

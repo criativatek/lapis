@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\CheckoutController;
 use App\Http\Controllers\Settings\EducationLevelsController;
+use App\Http\Controllers\Settings\LapisPresenceController;
 use App\Http\Controllers\Settings\PlanController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SchoolIdentityController;
@@ -21,6 +22,9 @@ Route::middleware(['auth'])->group(function () {
     // como o encerramento: atua sempre sobre a pessoa autenticada. Sem
     // `verified`: opor-se nunca pode depender de confirmar o email.
     Route::put('settings/usage-metrics', [UsageMetricsController::class, 'update'])->name('settings.usage-metrics.update');
+
+    // A presença do «Lápis»: preferência da própria pessoa (404 com o interruptor desligado).
+    Route::put('settings/lapis-presence', [LapisPresenceController::class, 'update'])->name('settings.lapis-presence.update');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

@@ -3,6 +3,7 @@ import { router } from '@inertiajs/vue3';
 import { CircleAlert, PencilLine, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -285,22 +286,22 @@ const valueError = computed(() => errors.value.final_value ?? errors.value.final
                 <InputError :message="errors.rectify" />
 
                 <DialogFooter>
-                    <button
+                    <Button variant="outline" size="sm"
                         type="button"
-                        class="min-h-11 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
+                        class="min-h-11 md:min-h-9"
                         data-testid="rectify-cancel"
                         @click="open = false"
                     >
                         Cancelar
-                    </button>
-                    <button
+                    </Button>
+                    <Button size="sm"
                         type="submit"
-                        class="min-h-11 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50 md:min-h-9"
+                        class="min-h-11 md:min-h-9"
                         :disabled="!canSubmit"
                         data-testid="rectify-submit"
                     >
                         Retificar
-                    </button>
+                    </Button>
                 </DialogFooter>
             </form>
         </DialogContent>

@@ -7,8 +7,14 @@
      * and removes when the visitor moves into the app without a reload.
      */
     $publicPage = \App\Support\Seo\PublicPages::isPublicComponent($page['component']);
+    // A identidade da aplicação autenticada (mesma regra de `resources/js/lib/appShell.ts`,
+    // que a mantém nas visitas sem recarregamento).
+    $appScreen = auth()->check() && ! $publicPage
+        && $page['component'] !== 'self-assessments/PublicAccess'
+        && ! str_ends_with($page['component'], '/Print')
+        && ! \Illuminate\Support\Str::startsWith($page['component'], ['auth/', 'marketing/', 'legal/']);
 @endphp
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"  @class(['dark' => ! $publicPage && ($appearance ?? 'system') == 'dark']) @if ($publicPage) data-theme-lock="light" @endif>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"  @class(['dark' => ! $publicPage && ($appearance ?? 'system') == 'dark']) @if ($publicPage) data-theme-lock="light" @endif @if ($appScreen) data-app @endif>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">

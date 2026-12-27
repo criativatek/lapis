@@ -318,7 +318,7 @@ describe('ClassSynopsisTable — domínio retirado da versão atual (9.6)', () =
                 counts_toward_classification: true,
                 weight: null,
                 total_points: '20',
-                domains: [{ domain_id: 99, name: 'Atitudes — versão 1 do perfil; fora do cálculo atual' }],
+                domains: [{ domain_id: 99, name: 'Atitudes — versão 1 do perfil; fora do cálculo do período' }],
             },
         ];
         data.students[0].elements = [
@@ -328,20 +328,20 @@ describe('ClassSynopsisTable — domínio retirado da versão atual (9.6)', () =
                 normalized_value: null,
                 state_label: 'Realizado',
                 level: null,
-                removed_domains: [{ domain_id: 99, name: 'Atitudes — versão 1 do perfil; fora do cálculo atual', points_earned: '17.0000', points_possible: '20.0000', normalized_value: '85.000000' }],
+                removed_domains: [{ domain_id: 99, name: 'Atitudes — versão 1 do perfil; fora do cálculo do período', points_earned: '17.0000', points_possible: '20.0000', normalized_value: '85.000000' }],
             },
         ];
 
         return data;
     }
 
-    it('mostra os pontos e a percentagem registados, marcados como fora do cálculo atual, e nenhum nível', async () => {
+    it('mostra os pontos e a percentagem registados, marcados como fora do cálculo do período, e nenhum nível', async () => {
         const wrapper = render(true, withRemovedDomain());
         await wrapper.get('button[aria-label^="Abrir os elementos de avaliação"]').trigger('click');
 
         const reading = wrapper.get('[data-testid="removed-domain-reading"]');
 
-        expect(reading.text()).toContain('fora do cálculo atual');
+        expect(reading.text()).toContain('fora do cálculo do período');
         expect(reading.text().replace(/\s/g, ' ')).toContain('17/20 pts · 85,0 %');
     });
 

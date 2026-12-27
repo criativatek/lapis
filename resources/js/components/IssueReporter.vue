@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm, usePage } from '@inertiajs/vue3';
 import { Flag } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,12 +15,22 @@ import {
 } from '@/components/ui/dialog';
 import { clientContext } from '@/lib/diagnostics';
 import type { ClientContext } from '@/lib/diagnostics';
-import { dictationMode, dictationNotice, startDictation } from '@/lib/dictation';
+import {
+    dictationMode,
+    dictationNotice,
+    startDictation,
+} from '@/lib/dictation';
 import type { DictationMode, DictationSession } from '@/lib/dictation';
 import { currentMaskedRoute } from '@/lib/routeMask';
 import { capture } from '@/lib/screenshot';
 import type { Screenshot } from '@/lib/screenshot';
 import { hasUnsavedWork } from '@/lib/unsavedWork';
+
+// Com o «Lápis» o botão flutuante sai de cena e o painel de ajuda chama
+// `openReporter()`. Por omissão o botão existe, como sempre.
+const props = withDefaults(defineProps<{ launcher?: boolean }>(), { launcher: true });
+defineExpose({ openReporter: () => openReporter() });
+const emit = defineEmits<{ closed: [] }>();
 
 /**
  * Reportar um problema sem sair de onde se está.
@@ -73,10 +83,35 @@ import { hasUnsavedWork } from '@/lib/unsavedWork';
 
 const page = usePage();
 
-const authenticated = computed(() => Boolean((page.props.auth as { user?: unknown } | undefined)?.user));
+const authenticated = computed(() =>
+    Boolean((page.props.auth as { user?: unknown } | undefined)?.user),
+);
 
 const open = ref(false);
 const capturing = ref(false);
+
+/*
+ * O botão vive na barra de topo (no sítio marcado por `HeaderActions`), também na ordem do
+ * foco, para não tapar conteúdo. Onde não há barra de topo, fica a flutuar no canto.
+ */
+const headerSlot = ref<HTMLElement | null>(null);
+
+async function placeLauncher(): Promise<void> {
+    await nextTick();
+    headerSlot.value = document.querySelector<HTMLElement>(
+        '[data-header-report-slot]',
+    );
+}
+
+onMounted(placeLauncher);
+watch(() => page.url, placeLauncher, { flush: 'post' });
+// O «Lápis» ligado ou desligado sem mudar de página tira e repõe o lugar na barra.
+watch(() => props.launcher, placeLauncher, { flush: 'post' });
+watch(open, (isOpen) => {
+    if (!isOpen) {
+        emit('closed');
+    }
+});
 const screenshot = ref<Screenshot | null>(null);
 const certified = ref(false);
 const zoomed = ref(false);
@@ -98,7 +133,9 @@ const derivedSubject = computed(() => {
         return null;
     }
 
-    return firstLine.length > 70 ? `${firstLine.slice(0, 70).trimEnd()}…` : firstLine;
+    return firstLine.length > 70
+        ? `${firstLine.slice(0, 70).trimEnd()}…`
+        : firstLine;
 });
 
 type IssueForm = {
@@ -185,11 +222,13 @@ function toggleDictation(): void {
             // Os três que acontecem de verdade. `no-speech` é o mais comum de
             // todos — chega-se ao fim de uma pausa e o browser desiste — e
             // mostrá-lo pelo nome técnico faz parecer defeito o que foi silêncio.
-            dictationError.value = {
-                'not-allowed': 'O browser não deu acesso ao microfone.',
-                'no-speech': 'Não ouvi nada. Carregue em «Ditar» e fale.',
-                network: 'Sem ligação para transcrever. Escreva, ou tente mais tarde.',
-            }[error] ?? `Não foi possível transcrever (${error}).`;
+            dictationError.value =
+                {
+                    'not-allowed': 'O browser não deu acesso ao microfone.',
+                    'no-speech': 'Não ouvi nada. Carregue em «Ditar» e fale.',
+                    network:
+                        'Sem ligação para transcrever. Escreva, ou tente mais tarde.',
+                }[error] ?? `Não foi possível transcrever (${error}).`;
             listening.value = null;
         },
         onEnd: () => {
@@ -224,7 +263,11 @@ async function openReporter(): Promise<void> {
     discardScreenshot();
 
     try {
-        const hide = Array.from(document.querySelectorAll<HTMLElement>('[data-issue-launcher]'));
+        const hide = Array.from(
+            document.querySelectorAll<HTMLElement>(
+                '[data-issue-launcher], [data-lapis-overlay]',
+            ),
+        );
 
         screenshot.value = await capture(hide, { silent: true });
         form.screenshot_warning = screenshot.value?.warning ?? null;
@@ -249,7 +292,7 @@ async function takeScreenshot(): Promise<void> {
         // escurecido a 50% — o defeito reportado no SUP-2B5T3J.
         const hide = Array.from(
             document.querySelectorAll<HTMLElement>(
-                '[role="dialog"], [data-slot="dialog-overlay"], [data-issue-launcher]',
+                '[role="dialog"], [data-slot="dialog-overlay"], [data-issue-launcher], [data-lapis-overlay]',
             ),
         );
 
@@ -274,7 +317,9 @@ function discardScreenshot(): void {
 }
 
 function pickImages(event: Event): void {
-    form.images = Array.from((event.target as HTMLInputElement).files ?? []).slice(0, 3);
+    form.images = Array.from(
+        (event.target as HTMLInputElement).files ?? [],
+    ).slice(0, 3);
 }
 
 function submit(): void {
@@ -313,48 +358,70 @@ function submit(): void {
 
 <template>
     <div v-if="authenticated">
-        <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            data-issue-launcher
-            aria-label="Reportar problema"
-            class="group fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 h-11 w-11 px-0 shadow-lg print:hidden has-[>svg]:px-0 sm:h-9 sm:w-9 hover:sm:w-auto hover:sm:px-3 focus-visible:sm:w-auto focus-visible:sm:px-3 md:bottom-4"
-            :disabled="capturing"
-            @click="openReporter"
-        >
-            <!-- Abaixo de `sm` é só o ícone (alvo táctil de 44px, DESIGN.md); o texto
-                 fica para o leitor de ecrã e volta a ver-se de `sm` para cima. -->
-            <!-- Um disco de 44 px no canto, em todos os tamanhos: não cobre
-                 ações nem texto. O rótulo abre-se ao passar ou ao focar; para o
-                 leitor de ecrã está sempre lá. Abaixo de `md` fica por cima da
-                 navegação inferior (56px + 16px de margem). -->
-            <Flag aria-hidden="true" />
-            <span class="sr-only group-focus-visible:sm:not-sr-only group-hover:sm:not-sr-only group-focus-visible:sm:ml-1.5 group-hover:sm:ml-1.5">{{ capturing ? 'A capturar…' : 'Reportar problema' }}</span>
-        </Button>
+        <Teleport :to="headerSlot ?? 'body'" :disabled="headerSlot === null">
+            <Button
+                v-if="launcher"
+                type="button"
+                :variant="headerSlot ? 'ghost' : 'secondary'"
+                size="sm"
+                data-issue-launcher
+                aria-label="Reportar problema"
+                class="h-11 px-0 has-[>svg]:px-0 print:hidden"
+                :class="
+                    headerSlot
+                        ? 'w-11 max-[479px]:w-10 md:h-9 md:w-9'
+                        : 'group fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 w-11 shadow-lg sm:h-9 sm:w-9 hover:sm:w-auto hover:sm:px-3 focus-visible:sm:w-auto focus-visible:sm:px-3 md:bottom-4'
+                "
+                :disabled="capturing"
+                @click="openReporter"
+            >
+                <!-- Na barra de topo é só o ícone (o texto fica para o leitor de ecrã). A
+                     flutuar, o rótulo abre-se de `sm` para cima ao passar ou ao focar. -->
+                <Flag aria-hidden="true" />
+                <span
+                    class="sr-only"
+                    :class="
+                        headerSlot
+                            ? ''
+                            : 'group-hover:sm:not-sr-only group-hover:sm:ml-1.5 group-focus-visible:sm:not-sr-only group-focus-visible:sm:ml-1.5'
+                    "
+                    >{{ capturing ? 'A capturar…' : 'Reportar problema' }}</span
+                >
+            </Button>
+        </Teleport>
 
         <Dialog v-model:open="open">
             <DialogContent class="sm:max-w-lg">
                 <DialogHeader class="space-y-2">
                     <DialogTitle>Reportar um problema</DialogTitle>
                     <DialogDescription>
-                        Descreva o que aconteceu. O pedido entra na sua área de Suporte, onde pode acompanhar a resposta.
+                        Descreva o que aconteceu. O pedido entra na sua área de
+                        Suporte, onde pode acompanhar a resposta.
                     </DialogDescription>
                 </DialogHeader>
 
-                <form class="max-h-[70vh] space-y-4 overflow-y-auto" @submit.prevent="submit">
+                <form
+                    class="max-h-[70vh] space-y-4 overflow-y-auto"
+                    @submit.prevent="submit"
+                >
                     <!--
                         Sem «Assunto» nem «Resumo» — pedido no SUP-2B5T3J. A
                         descrição já é o resumo; o servidor deriva o resto.
                     -->
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-3">
-                            <label class="text-sm font-medium" for="issue-description">O que aconteceu</label>
+                            <label
+                                class="text-sm font-medium"
+                                for="issue-description"
+                                >O que aconteceu</label
+                            >
 
                             <Button
                                 v-if="dictation !== 'none'"
                                 type="button"
-                                :variant="listening ? 'destructive' : 'secondary'"
+                                :variant="
+                                    listening ? 'destructive' : 'secondary'
+                                "
                                 size="sm"
                                 data-issue-dictate
                                 @click="toggleDictation"
@@ -378,11 +445,21 @@ function submit(): void {
                             já falou — e é essa a única decisão que este texto
                             existe para permitir.
                         -->
-                        <p v-if="notice" class="text-xs text-muted-foreground" data-issue-dictation-notice>
-                            <template v-if="listening">A ouvir. </template>{{ notice }}
+                        <p
+                            v-if="notice"
+                            class="text-xs text-muted-foreground"
+                            data-issue-dictation-notice
+                        >
+                            <template v-if="listening">A ouvir. </template
+                            >{{ notice }}
                         </p>
 
-                        <p v-if="dictationError" class="text-xs text-destructive">{{ dictationError }}</p>
+                        <p
+                            v-if="dictationError"
+                            class="text-xs text-destructive"
+                        >
+                            {{ dictationError }}
+                        </p>
 
                         <!--
                             O título que o servidor vai derivar, mostrado a quem
@@ -390,9 +467,14 @@ function submit(): void {
                             70 às cegas produzia títulos a meio de palavra sem
                             ninguém dar por isso antes de enviar.
                         -->
-                        <p v-if="derivedSubject" class="text-xs text-muted-foreground">
+                        <p
+                            v-if="derivedSubject"
+                            class="text-xs text-muted-foreground"
+                        >
                             Vai entrar na sua área de Suporte como:
-                            <span class="font-medium">«{{ derivedSubject }}»</span>
+                            <span class="font-medium"
+                                >«{{ derivedSubject }}»</span
+                            >
                         </p>
 
                         <InputError :message="form.errors.description" />
@@ -405,7 +487,9 @@ function submit(): void {
                     -->
                     <div class="space-y-2 rounded-md border border-border p-3">
                         <div class="flex items-center justify-between gap-3">
-                            <span class="text-sm font-medium">Captura de ecrã</span>
+                            <span class="text-sm font-medium"
+                                >Captura de ecrã</span
+                            >
                             <div class="flex gap-2">
                                 <Button
                                     type="button"
@@ -414,20 +498,37 @@ function submit(): void {
                                     :disabled="capturing"
                                     @click="takeScreenshot"
                                 >
-                                    {{ capturing ? 'A capturar…' : screenshot ? 'Repetir captura' : 'Juntar captura' }}
+                                    {{
+                                        capturing
+                                            ? 'A capturar…'
+                                            : screenshot
+                                              ? 'Repetir captura'
+                                              : 'Juntar captura'
+                                    }}
                                 </Button>
-                                <Button v-if="screenshot" type="button" variant="ghost" size="sm" @click="discardScreenshot">
+                                <Button
+                                    v-if="screenshot"
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    @click="discardScreenshot"
+                                >
                                     Remover
                                 </Button>
                             </div>
                         </div>
 
-                        <p v-if="!screenshot" class="text-xs text-muted-foreground">
+                        <p
+                            v-if="!screenshot"
+                            class="text-xs text-muted-foreground"
+                        >
                             Sem captura. Nada do seu ecrã segue com o reporte.
                         </p>
 
                         <template v-else>
-                            <div class="max-h-64 overflow-auto rounded border border-border bg-muted">
+                            <div
+                                class="max-h-64 overflow-auto rounded border border-border bg-muted"
+                            >
                                 <img
                                     :src="screenshot.url"
                                     alt="Captura do seu ecrã"
@@ -435,7 +536,11 @@ function submit(): void {
                                     @click="zoomed = !zoomed"
                                 />
                             </div>
-                            <button type="button" class="text-xs underline" @click="zoomed = !zoomed">
+                            <button
+                                type="button"
+                                class="text-xs underline"
+                                @click="zoomed = !zoomed"
+                            >
                                 {{ zoomed ? 'Reduzir' : 'Ver em tamanho real' }}
                             </button>
 
@@ -443,21 +548,35 @@ function submit(): void {
                                 v-if="screenshot.warning"
                                 class="rounded bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100"
                             >
-                                {{ screenshot.warning }} Reveja a imagem antes de a enviar.
+                                {{ screenshot.warning }} Reveja a imagem antes
+                                de a enviar.
                             </p>
 
                             <label class="flex items-start gap-2 text-xs">
-                                <input v-model="certified" type="checkbox" class="mt-0.5" />
-                                <span>Revi esta imagem e confirmo que não mostra dados sensíveis de alunos.</span>
+                                <input
+                                    v-model="certified"
+                                    type="checkbox"
+                                    class="mt-0.5"
+                                />
+                                <span
+                                    >Revi esta imagem e confirmo que não mostra
+                                    dados sensíveis de alunos.</span
+                                >
                             </label>
-                            <p v-if="!certified" class="text-xs text-muted-foreground">
-                                Sem esta confirmação a imagem não segue — o reporte segue na mesma.
+                            <p
+                                v-if="!certified"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Sem esta confirmação a imagem não segue — o
+                                reporte segue na mesma.
                             </p>
                         </template>
                     </div>
 
                     <div class="space-y-1.5">
-                        <label class="text-sm font-medium" for="issue-images">Outras imagens (opcional)</label>
+                        <label class="text-sm font-medium" for="issue-images"
+                            >Outras imagens (opcional)</label
+                        >
                         <input
                             id="issue-images"
                             type="file"
@@ -469,26 +588,53 @@ function submit(): void {
                         <InputError :message="form.errors.images" />
                     </div>
 
-                    <div class="space-y-1 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                    <div
+                        class="space-y-1 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground"
+                    >
                         <p>Segue também, sem ação sua:</p>
                         <ul class="list-inside list-disc space-y-0.5">
                             <li>
                                 o ecrã onde está —
-                                <code class="font-mono">{{ form.technical_route ?? 'não identificado' }}</code>
+                                <code class="font-mono">{{
+                                    form.technical_route ?? 'não identificado'
+                                }}</code>
                             </li>
-                            <li>a versão da aplicação<template v-if="browserLabel"> e o seu browser ({{ browserLabel }})</template></li>
-                            <li v-if="counts.errors">{{ counts.errors }} erro(s) técnico(s) do seu browser</li>
-                            <li v-if="counts.network">{{ counts.network }} pedido(s) ao servidor, com o endereço do ecrã e o resultado</li>
-                            <li v-if="counts.console">{{ counts.console }} mensagem(ns) técnica(s) da consola do browser</li>
+                            <li>
+                                a versão da aplicação<template
+                                    v-if="browserLabel"
+                                >
+                                    e o seu browser ({{
+                                        browserLabel
+                                    }})</template
+                                >
+                            </li>
+                            <li v-if="counts.errors">
+                                {{ counts.errors }} erro(s) técnico(s) do seu
+                                browser
+                            </li>
+                            <li v-if="counts.network">
+                                {{ counts.network }} pedido(s) ao servidor, com
+                                o endereço do ecrã e o resultado
+                            </li>
+                            <li v-if="counts.console">
+                                {{ counts.console }} mensagem(ns) técnica(s) da
+                                consola do browser
+                            </li>
                         </ul>
-                        <p class="pt-1">Por favor, não escreva nomes de alunos.</p>
+                        <p class="pt-1">
+                            Por favor, não escreva nomes de alunos.
+                        </p>
                     </div>
 
                     <DialogFooter class="gap-2">
                         <DialogClose as-child>
-                            <Button type="button" variant="secondary">Cancelar</Button>
+                            <Button type="button" variant="secondary"
+                                >Cancelar</Button
+                            >
                         </DialogClose>
-                        <Button type="submit" :disabled="form.processing">Enviar</Button>
+                        <Button type="submit" :disabled="form.processing"
+                            >Enviar</Button
+                        >
                     </DialogFooter>
                 </form>
             </DialogContent>

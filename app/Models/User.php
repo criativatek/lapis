@@ -47,6 +47,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $onboarding_dismissed_at
  * @property TeachingLevels|null $teaching_levels «Níveis em que leciono»; null = por definir
  * @property string|null $last_teaching_context `school` | `higher`, de quem leciona nos dois
+ * @property string|null $lapis_presence Presença do «Lápis» (`LapisPresence`); vazio = desligada
  * @property bool $teaching_levels_prompt Pergunta do primeiro acesso por fazer (só contas novas)
  * @property Carbon|null $privacy_notice_dismissed_at
  * @property Carbon|null $created_at
@@ -57,7 +58,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 #[Fillable(['name', 'email', 'password'])]
 // «Níveis em que leciono» não segue com `auth.user`: onde faz falta, vai por props próprias (e só
 // com a disponibilização ligada).
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'teaching_levels', 'teaching_levels_prompt', 'last_teaching_context'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'teaching_levels', 'teaching_levels_prompt', 'last_teaching_context', 'lapis_presence'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */

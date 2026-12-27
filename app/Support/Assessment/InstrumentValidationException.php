@@ -21,6 +21,12 @@ class InstrumentValidationException extends RuntimeException
         return new self(__('Este elemento de avaliação está anulado — reverta a anulação antes de o editar ou lançar notas.'));
     }
 
+    /** Uma associação nova ou alterada a um domínio que o perfil já não tem. */
+    public static function domainOutsideProfile(string $message): self
+    {
+        return new self($message);
+    }
+
     /** R7: a estrutura de cotação de um elemento concluído ou publicado. */
     public static function structureLocked(string $reason): self
     {

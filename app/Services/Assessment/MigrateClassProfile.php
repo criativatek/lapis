@@ -63,6 +63,7 @@ class MigrateClassProfile
             'to' => $this->comparison->summary($toVersion, $toScale),
             'comparison' => $this->comparison->compare($fromVersion, $toVersion),
             'periods' => $impact['periods'],
+            'unit_count' => $impact['unit_count'],
             'rows' => $impact['rows'],
             'affected_enrollment_count' => $impact['affected_enrollment_count'],
             'recalculated_result_count' => $impact['recalculated_result_count'],

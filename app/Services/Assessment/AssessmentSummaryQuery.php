@@ -128,7 +128,7 @@ class AssessmentSummaryQuery
         $results = $instrument->items->contains(fn ($item): bool => (bool) $item->is_bonus)
             ? new InstrumentResultsContext($instrument)
             : null;
-        $points = app(InstrumentPointsSummary::class)->forInstrument($instrument, $enrollments, $scores, $results);
+        $points = app(InstrumentPointsSummary::class)->forInstrument($instrument, $enrollments, $scores, $results, InstrumentPointsSummary::profileDomainIdsOf($instrument));
         $counts = ['completed' => 0, 'pending' => 0, 'absent' => 0, 'under_review' => 0];
 
         foreach ($enrollments as $enrollment) {
@@ -232,7 +232,7 @@ class AssessmentSummaryQuery
                 'state_detail' => $state['detail'],
                 'action_label' => self::studentActionLabel($state['key']),
                 'points' => $figure !== null
-                    ? ['counted' => $figure['counted'], 'possible' => $figure['possible'], 'absent' => $figure['absent']]
+                    ? ['counted' => $figure['counted'], 'possible' => $figure['possible'], 'percent_exact' => $figure['percent_exact'], 'absent' => $figure['absent']]
                     : null,
             ] + ($refusal === null ? [] : [
                 'locked_note' => $refusal === ScoreRefusal::NoExitDate

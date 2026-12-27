@@ -18,16 +18,18 @@ export type ImpactCell = {
     after_text: string | null;
     changed: boolean;
 };
-export type ImpactRow = { name: string; class_number: number | null; cells: ImpactCell[]; changed: boolean };
+export type ImpactRow = { name: string; class_number: number | null; cells: ImpactCell[]; changed: boolean; attending?: boolean };
 
 withDefaults(
     defineProps<{
         periods: string[];
+        /** Os períodos de avaliação, sem as colunas acumuladas. */
+        unitCount?: number;
         rows: ImpactRow[];
         /** Só quando a escala muda é que o resultado em percentagem por baixo ajuda a ler a mudança. */
         showResult?: boolean;
     }>(),
-    { showResult: false },
+    { showResult: false, unitCount: 1 },
 );
 
 // What the engine holds underneath, as a percentage of the maximum. "—" for a
@@ -38,6 +40,10 @@ function normalized(cell: string | null): string {
 </script>
 
 <template>
+    <div class="space-y-2">
+        <p v-if="unitCount > 1" class="text-sm text-muted-foreground">
+            A partir do segundo período de avaliação, a proposta é a avaliação contínua até esse período.
+        </p>
         <div class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full text-sm">
                 <thead class="bg-muted/50 text-left">
@@ -59,6 +65,7 @@ function normalized(cell: string | null): string {
                         <td class="px-3 py-2 whitespace-nowrap">
                             <span class="text-muted-foreground">{{ row.class_number ?? '—' }}</span>
                             <span class="ml-2 font-medium">{{ row.name }}</span>
+                            <span v-if="row.attending === false" class="block text-xs text-muted-foreground">não frequenta a disciplina</span>
                         </td>
                         <template v-for="(cell, index) in row.cells" :key="index">
                             <td class="border-l border-border px-3 py-2 text-right tabular-nums text-muted-foreground">
@@ -91,4 +98,5 @@ function normalized(cell: string | null): string {
                 </tbody>
             </table>
         </div>
+    </div>
 </template>

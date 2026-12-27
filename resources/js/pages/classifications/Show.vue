@@ -10,6 +10,7 @@ import ClassReadingEmptyState from '@/components/results/ClassReadingEmptyState.
 import FinalUnitNotice from '@/components/results/FinalUnitNotice.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
+import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote } from '@/lib/decidedValue';
 import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading, staleProposalReason } from '@/lib/finalClassification';
@@ -400,25 +401,23 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                             </span>
                         </span>
                     </label>
-                    <button
+                    <Button variant="outline"
                         v-if="confirmedCount > 0"
                         type="button"
-                        class="inline-flex items-center gap-2 rounded-md border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-50 disabled:opacity-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
                         :disabled="publishing"
                         @click="publish"
                     >
                         <Send class="size-4" />
                         Publicar confirmadas ({{ confirmedCount }})
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                         type="button"
-                        class="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                         :disabled="selectedPeriod === null || proposing"
                         @click="propose"
                     >
                         <RefreshCw class="size-4" :class="{ 'animate-spin': proposing }" />
                         Gerar / atualizar propostas
-                    </button>
+                    </Button>
                 </div>
             </div>
 
@@ -568,22 +567,22 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                          fora do ecrã. py-2 é o mínimo praticável; gap-2
                                          já separa os dois botões. -->
                                     <div v-if="canDecide(row)" class="flex justify-end gap-2">
-                                        <button
+                                        <Button variant="outline" size="sm"
                                             type="button"
-                                            class="rounded-md border border-border px-2.5 py-2 text-xs hover:bg-muted/40"
+                                            class="text-xs"
                                             @click="openEditor(row)"
                                         >
                                             <PencilLine class="mr-1 inline size-3" />Alterar
-                                        </button>
-                                        <button
+                                        </Button>
+                                        <Button variant="outline" size="sm"
                                             v-if="row.classification?.can_confirm"
                                             type="button"
-                                            class="rounded-md bg-primary px-2.5 py-2 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                                            class="text-xs"
                                             :disabled="confirmForm.processing"
                                             @click="useProposal(row)"
                                         >
                                             Usar proposta
-                                        </button>
+                                        </Button>
                                     </div>
                                     <div v-else-if="row.classification?.is_published" class="flex items-center justify-end gap-2">
                                         <span
@@ -646,21 +645,19 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                             />
                                         </label>
                                         <div class="flex gap-2">
-                                            <button
+                                            <Button variant="outline" size="sm"
                                                 type="button"
-                                                class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
                                                 @click="openUlid = null"
                                             >
                                                 Cancelar
-                                            </button>
-                                            <button
+                                            </Button>
+                                            <Button size="sm"
                                                 type="button"
-                                                class="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
                                                 :disabled="confirmForm.processing"
                                                 @click="submitDecision(row)"
                                             >
                                                 Confirmar
-                                            </button>
+                                            </Button>
                                         </div>
                                     </div>
                                     <p v-if="errorFor" class="mt-2 text-xs text-red-600">{{ errorFor }}</p>

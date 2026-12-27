@@ -3,6 +3,7 @@ import { CircleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -395,33 +396,30 @@ function onOpenChange(open: boolean): void {
                 <!-- «Usar proposta» é uma DECISÃO como outra qualquer: adotar a
                      proposta é um ato explícito, escrito como tal, e só existe
                      onde há proposta por adotar. -->
-                <button
+                <Button variant="outline" size="sm"
                     v-if="student.can_use_proposal"
                     type="button"
-                    class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 disabled:opacity-60"
                     :disabled="saving"
                     @click="emit('useProposal')"
                 >
                     Usar proposta
-                </button>
+                </Button>
                 <span v-else />
 
                 <span class="flex gap-2">
-                    <button
+                    <Button variant="outline" size="sm"
                         type="button"
-                        class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
                         @click="emit('close')"
                     >
                         Cancelar
-                    </button>
-                    <button
+                    </Button>
+                    <Button size="sm"
                         type="button"
-                        class="rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
                         :disabled="!canSave || saving"
                         @click="save"
                     >
                         {{ saving ? 'A guardar…' : 'Guardar decisão' }}
-                    </button>
+                    </Button>
                 </span>
             </DialogFooter>
         </DialogContent>

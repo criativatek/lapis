@@ -57,6 +57,14 @@ class WriteInstrumentResults
     /** A nota das colunas de percentagem: o valor guardado é o exato; o Excel arredonda o que mostra. */
     public const EXACT_VALUES_NOTE = 'As percentagens estão guardadas com o valor exato. O Excel arredonda o que mostra com uma casa decimal; o Lapispro corta (72,35 % aparece como 72,3 % no ecrã e como 72,4 % aqui). Para ver o valor exato, aumente as casas decimais da célula.';
 
+    /** A classificação do elemento: pontuação obtida / cotação aplicável × 100. */
+    public const ELEMENT_HEADING = 'Classificação do elemento — %';
+
+    /** O indicador complementar da grelha, com os pesos do perfil. */
+    public const WEIGHTED_HEADING = 'Média ponderada dos domínios — %';
+
+    public const WEIGHTED_NOTE = 'Indicador complementar, calculado com os pesos dos domínios do perfil da turma. Não é a classificação do elemento nem a classificação do período.';
+
     private const HEADER_ROW = 1;
 
     private const MAX_ROW = 2;
@@ -79,7 +87,9 @@ class WriteInstrumentResults
         ]);
 
         $official = $this->analysis->officialCells($instrument);
-        $label = $instrument->status->isConcluded() ? 'Classificação oficial' : 'Classificação provisória';
+        // A apreciação DO ELEMENTO (a da sua classificação), nunca «oficial»: não é a do período e não entra
+        // na pauta por si — e um elemento sem domínios nem sequer chega à pauta.
+        $label = $instrument->status->isConcluded() ? 'Apreciação do elemento — correção concluída' : 'Apreciação do elemento — provisória';
 
         $enrollments = Enrollment::query()
             ->where('class_id', $instrument->class_id)
@@ -105,19 +115,23 @@ class WriteInstrumentResults
             $firstDomainColumn = self::FIRST_ITEM_COLUMN + $items->count();
             $globalColumn = $firstDomainColumn + count($domains) * 3;
 
-            $this->headings($sheet, $items, $domains, $firstDomainColumn, $globalColumn, $label);
+            // A média ponderada dos domínios, como na grelha (indicador complementar), só quando há
+            // pelo menos dois domínios: com um, é o próprio domínio.
+            $weightedColumn = count($domains) >= 2 ? $globalColumn + 2 : null;
+
+            $this->headings($sheet, $items, $domains, $firstDomainColumn, $globalColumn, $label, $weightedColumn);
 
             // Coluna própria, e só quando alguém faltou a tudo: os números continuam numéricos.
             $participationColumn = null;
 
             if (array_filter(array_column($official['students'], 'full_absence')) !== []) {
-                $participationColumn = $globalColumn + 2;
+                $participationColumn = ($weightedColumn ?? $globalColumn + 1) + 1;
                 $this->text($sheet, $participationColumn, self::HEADER_ROW, 'Participação');
             }
 
             $row = self::FIRST_STUDENT_ROW;
             foreach ($enrollments as $enrollment) {
-                $this->studentRow($sheet, $row, $instrument, $enrollment, $items, $scores, $official, $domains, $firstDomainColumn, $globalColumn, InstrumentCompleteness::notApplicableReason($enrollment, $instrument, $windows));
+                $this->studentRow($sheet, $row, $instrument, $enrollment, $items, $scores, $official, $domains, $firstDomainColumn, $globalColumn, InstrumentCompleteness::notApplicableReason($enrollment, $instrument, $windows), $weightedColumn);
 
                 if ($participationColumn !== null && ($official['students'][$enrollment->id]['full_absence'] ?? null) !== null) {
                     $this->text($sheet, $participationColumn, $row, FullAbsence::LABEL);
@@ -126,7 +140,7 @@ class WriteInstrumentResults
                 $row++;
             }
 
-            $this->presentation($sheet, $items->count(), count($domains), $globalColumn, $row - 1, $participationColumn);
+            $this->presentation($sheet, $items->count(), count($domains), $globalColumn, $row - 1, $participationColumn ?? $weightedColumn);
 
             (new XlsxWriter($spreadsheet))->save($absolutePath);
 
@@ -154,7 +168,7 @@ class WriteInstrumentResults
      * @param  Collection<int, InstrumentItem>  $items
      * @param  list<array{key: string, id: int, name: string}>  $domains
      */
-    protected function headings(Worksheet $sheet, $items, array $domains, int $firstDomainColumn, int $globalColumn, string $classificationLabel): void
+    protected function headings(Worksheet $sheet, $items, array $domains, int $firstDomainColumn, int $globalColumn, string $classificationLabel, ?int $weightedColumn = null): void
     {
         $this->text($sheet, 1, self::HEADER_ROW, 'N.º');
         $this->text($sheet, 2, self::HEADER_ROW, 'Nome');
@@ -180,11 +194,17 @@ class WriteInstrumentResults
             $this->note($sheet, $column + 2, self::HEADER_ROW, self::EXACT_VALUES_NOTE);
         }
 
-        $this->text($sheet, $globalColumn, self::HEADER_ROW, 'Global — %');
+        // A classificação do elemento: pontuação obtida sobre a cotação aplicável (DEC-RESP-20261227-S).
+        $this->text($sheet, $globalColumn, self::HEADER_ROW, self::ELEMENT_HEADING);
         // A1/N4: o ficheiro guarda o valor EXATO; o ecrã corta à primeira casa e o Excel ARREDONDA o que mostra.
         // Dito na própria folha, para 72,35 % lido como «72,4 %» no Excel não parecer outro número.
         $this->note($sheet, $globalColumn, self::HEADER_ROW, self::EXACT_VALUES_NOTE);
         $this->text($sheet, $globalColumn + 1, self::HEADER_ROW, $classificationLabel);
+
+        if ($weightedColumn !== null) {
+            $this->text($sheet, $weightedColumn, self::HEADER_ROW, self::WEIGHTED_HEADING);
+            $this->note($sheet, $weightedColumn, self::HEADER_ROW, self::WEIGHTED_NOTE);
+        }
     }
 
     protected function itemHeading(InstrumentItem $item): string
@@ -216,6 +236,7 @@ class WriteInstrumentResults
         int $firstDomainColumn,
         int $globalColumn,
         ?NotApplicableReason $notApplicable = null,
+        ?int $weightedColumn = null,
     ): void {
         if ($enrollment->class_number !== null) {
             $this->number($sheet, 1, $row, (float) $enrollment->class_number, '0');
@@ -292,6 +313,12 @@ class WriteInstrumentResults
             $this->text($sheet, $globalColumn + 1, $row, ($global['band']['label'] ?? '—').(($global['is_partial'] ?? false) === true ? ' (parcial)' : ''));
         } else {
             $this->text($sheet, $globalColumn + 1, $row, (string) $cells['status_label']);
+        }
+
+        $weighted = $cells['weighted'] ?? null;
+
+        if ($weightedColumn !== null && is_array($weighted) && $weighted['exact'] !== null) {
+            $this->percent($sheet, $weightedColumn, $row, $weighted);
         }
     }
 
