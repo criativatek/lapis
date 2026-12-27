@@ -131,6 +131,32 @@ class WritingAssistantTest extends TestCase
             ->academicYear->periods()->orderBy('sequence')->firstOrFail());
     }
 
+    #[Test]
+    public function a_records_report_of_all_classes_is_never_reworded(): void
+    {
+        // Sem turma não há nomes a pseudonimizar nem como saber se há uma turma de apoio no âmbito.
+        $report = $this->asTenant(fn (): Report => app(CreateReport::class)->forRecords(
+            year: $this->schoolClass()->academicYear,
+            author: $this->teacher,
+        ));
+
+        $this->asTenant(function () use ($report): void {
+            $assistant = app(ReportWritingAssistant::class);
+            $this->assertNull($report->class_id);
+            $this->assertFalse($assistant->isAvailable($report->schoolClass));
+            $this->assertSame('excluded', $assistant->unavailableReason($report->schoolClass));
+
+            foreach ($report->sections()->get() as $section) {
+                $section->update(['body' => 'A Rita participou com regularidade.']);
+                $this->assertFalse($assistant->mayRewrite($report, $section), $section->key);
+            }
+        });
+
+        $this->rewrite($report, $this->asTenant(fn (): ReportSection => $report->sections()->firstOrFail()));
+
+        $this->assertSame([], $this->engine->received);
+    }
+
     private function report(): Report
     {
         return $this->asTenant(fn (): Report => app(CreateReport::class)->forClass(
