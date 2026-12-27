@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TriangleAlert } from '@lucide/vue';
+import { computed } from 'vue';
 import { pct } from '@/lib/results';
 
 /**
@@ -20,7 +21,7 @@ export type ImpactCell = {
 };
 export type ImpactRow = { name: string; class_number: number | null; cells: ImpactCell[]; changed: boolean; attending?: boolean };
 
-withDefaults(
+const props = withDefaults(
     defineProps<{
         periods: string[];
         rows: ImpactRow[];
@@ -29,6 +30,9 @@ withDefaults(
     }>(),
     { showResult: false },
 );
+
+// As colunas acumuladas não são períodos de avaliação.
+const unitCount = computed(() => props.periods.filter((label) => !label.endsWith(' (acumulado)')).length);
 
 // What the engine holds underneath, as a percentage of the maximum. "—" for a
 // null (no computable result), never 0.
@@ -39,7 +43,7 @@ function normalized(cell: string | null): string {
 
 <template>
     <div class="space-y-2">
-        <p v-if="periods.length > 1" class="text-sm text-muted-foreground">
+        <p v-if="unitCount > 1" class="text-sm text-muted-foreground">
             A partir do segundo período de avaliação, a proposta é a avaliação contínua até esse período.
         </p>
         <div class="overflow-x-auto rounded-lg border border-border">

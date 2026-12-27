@@ -127,7 +127,8 @@ class InstrumentRequest extends FormRequest
 
             'items' => [Rule::when($this->isPreparing(), 'required', 'sometimes'), 'array', Rule::when($this->isPreparing(), 'min:1')],
             'items.*' => ['array'],
-            'items.*.ulid' => ['nullable', 'string', new BelongsToCurrentOrganization(InstrumentItem::class, 'ulid')],
+            // `distinct`: a mesma questão nunca vem duas vezes; as novas, sem ulid, passam.
+            'items.*.ulid' => ['nullable', 'string', 'distinct', new BelongsToCurrentOrganization(InstrumentItem::class, 'ulid')],
             // Which submitted group the question sits in. A code is unique
             // within its group, not across the instrument — that rule spans
             // rows, so it lives in InstrumentBuilder::guard().

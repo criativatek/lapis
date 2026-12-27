@@ -140,6 +140,22 @@ class RemovedDomainElementEditTest extends TestCase
         $payload['items'][] = [...$payload['items'][1], 'code' => 'Q5'];
 
         $this->assertRefused($payload, 'items.4.domains.0.domain_id');
+        $this->assertRefused($payload, 'items.4.ulid');
+    }
+
+    #[Test]
+    public function several_new_questions_without_ulid_are_accepted(): void
+    {
+        $domains = $this->domainIds();
+        $payload = $this->payload();
+        $payload['total_points'] = 120;
+        $new = ['points_possible' => 10, 'domains' => [['domain_id' => $domains['Alfa'], 'allocation_percent' => 100]]];
+        $payload['items'][] = ['code' => 'Q5', ...$new];
+        $payload['items'][] = ['ulid' => null, 'code' => 'Q6', ...$new];
+
+        $this->actingAs($this->teacher)
+            ->put("/instruments/{$this->element->ulid}", $payload)
+            ->assertSessionDoesntHaveErrors();
     }
 
     #[Test]
@@ -179,7 +195,7 @@ class RemovedDomainElementEditTest extends TestCase
 
         $this->actingAs($this->teacher)
             ->put("/instruments/{$this->element->ulid}", $payload)
-            ->assertSessionHasErrors(['items.3.domains.1.domain_id' => '«Beta» saiu do perfil: a parte desta questão nesse domínio não pode mudar. Reponha-a ou passe-a para outro domínio.']);
+            ->assertSessionHasErrors(['items.3.domains.1.domain_id' => '«Beta» saiu do perfil: a parte desta questão nesse domínio não pode mudar. Desfaça a alteração nas outras linhas ou passe a questão para outro domínio.']);
     }
 
     #[Test]

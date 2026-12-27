@@ -129,11 +129,6 @@ class InstrumentBuilder
         $this->lastChange = null;
 
         return DB::transaction(function () use ($instrument, $attributes, $items, $groups, $requireImpactConfirmation, $impactFingerprint): Instrument {
-            // A turma primeiro (a ordem da migração e da reassociação, que a
-            // bloqueiam): os domínios do perfil e as associações do elemento
-            // não mudam entre a verificação abaixo e a escrita.
-            $class = SchoolClass::query()->whereKey($instrument->class_id)->lockForUpdate()->firstOrFail();
-
             // R7: o estado relê-se com o elemento bloqueado, que é o que
             // «Concluir» e o lançamento de notas também bloqueiam — outro
             // separador pode ter concluído, lançado ou anulado entretanto. Tudo
@@ -144,7 +139,7 @@ class InstrumentBuilder
                 throw InstrumentValidationException::cancelled();
             }
 
-            $this->guardRemovedDomains($current, $class, $items);
+            $this->guardRemovedDomains($current, $items);
 
             $attributes = $this->applyStatusTransition($this->applyDiagnosticDefault($attributes, $current), $current);
             $lockReason = $this->structureLock->reason($current);
@@ -253,11 +248,16 @@ class InstrumentBuilder
     /**
      * O InstrumentRequest já o verificou, mas antes do bloqueio: uma
      * reassociação ou migração concorrente pode ter mudado o que então valia.
+     * Sob o bloqueio do elemento só; a turma não se bloqueia (a escrita com
+     * medição de impacto pararia registos, aulas e alunos dessa turma), e fica
+     * uma janela de milissegundos com a reassociação, aceite.
      *
      * @param  list<array<string, mixed>>  $items
      */
-    protected function guardRemovedDomains(Instrument $instrument, SchoolClass $class, array $items): void
+    protected function guardRemovedDomains(Instrument $instrument, array $items): void
     {
+        $class = SchoolClass::query()->whereKey($instrument->class_id)->firstOrFail();
+
         if ($class->profileVersion === null) {
             return;
         }

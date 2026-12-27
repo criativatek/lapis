@@ -61,6 +61,12 @@ function isReadOnly(allocation: { domain_id: number }): boolean {
     );
 }
 
+function readOnlyAttributes(allocation: { domain_id: number }): Record<string, string | boolean> {
+    return isReadOnly(allocation)
+        ? { readonly: true, 'aria-readonly': 'true', title: 'Domínio retirado do perfil: esta parte não se pode alterar.' }
+        : {};
+}
+
 // A domain that was unselected after a question was already allocated to it
 // stays choosable for THAT row (falling back to the full list) so the select
 // never silently drops to a blank/mismatched value.
@@ -185,10 +191,20 @@ watch(
                 max="100"
                 step="0.01"
                 class="h-7 w-20 text-xs"
-                :readonly="isReadOnly(allocation)"
+                :class="{ 'cursor-not-allowed border-dashed bg-muted text-muted-foreground': isReadOnly(allocation) }"
+                v-bind="readOnlyAttributes(allocation)"
                 @update:model-value="updateAllocationPercent(allocationIndex, $event)"
             />
-            <Input v-else v-model.number="allocation.points" type="number" min="0" step="0.25" class="h-7 w-16 text-xs" :readonly="isReadOnly(allocation)" />
+            <Input
+                v-else
+                v-model.number="allocation.points"
+                type="number"
+                min="0"
+                step="0.25"
+                class="h-7 w-16 text-xs"
+                :class="{ 'cursor-not-allowed border-dashed bg-muted text-muted-foreground': isReadOnly(allocation) }"
+                v-bind="readOnlyAttributes(allocation)"
+            />
             <span class="text-xs text-muted-foreground">{{ allocationMode === 'percent' ? '%' : 'pts' }}</span>
             <Button type="button" variant="ghost" size="icon" class="size-7" @click="removeAllocation(allocationIndex)">
                 <Trash2 class="size-3.5" />

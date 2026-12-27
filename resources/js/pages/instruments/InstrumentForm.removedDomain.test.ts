@@ -4,6 +4,7 @@ import { nextTick, reactive } from 'vue';
 import InstrumentForm from './InstrumentForm.vue';
 
 enableAutoUnmount(afterEach);
+afterEach(() => vi.restoreAllMocks());
 
 const inertia = vi.hoisted(() => ({ payload: null as { items: { ulid?: string; code: string; points_possible: number; label: string }[] } | null }));
 
@@ -29,20 +30,24 @@ vi.mock('@inertiajs/vue3', () => ({
 }));
 
 const removedLabel = 'Beta — versão 1 do perfil; fora do cálculo do período';
+const otherRemovedLabel = 'Delta — versão 1 do perfil; fora do cálculo do período';
 
 function item(ulid: string, code: string, points: number, domainId: number) {
     return { ulid, group_index: 0, code, label: '', criterion_note: '', points_possible: points, is_bonus: false, has_scores: true, domains: [{ domain_id: domainId, allocation_percent: 100 }] };
 }
 
-function mountEdit() {
+function mountEdit(items = [item('a', 'Q1', 70, 7), item('b', 'Q2', 30, 9)]) {
     return mount(InstrumentForm, {
+        // Ligado ao documento: só assim o clique numa caixa dispara o «change».
+        attachTo: document.body,
         props: {
             schoolClass: { ulid: 'class-a', label: '7.º A' },
             periods: [{ id: 3, label: '1.º período' }],
             types: [{ id: 5, label: 'Teste', default_purpose: 'summative' }],
             domains: [
                 { id: 7, label: 'Alfa' },
-                { id: 9, label: removedLabel, removed: true },
+                { id: 9, label: removedLabel, name: 'Beta', removed: true },
+                { id: 11, label: otherRemovedLabel, name: 'Delta', removed: true },
             ],
             submitUrl: '/instruments/x',
             method: 'put' as const,
@@ -58,7 +63,7 @@ function mountEdit() {
                 total_points: 100,
                 allow_bonus: false,
                 groups: [{ ulid: 'g', label: null }],
-                items: [item('a', 'Q1', 70, 7), item('b', 'Q2', 30, 9)],
+                items,
             },
         },
     });
@@ -80,21 +85,47 @@ describe('InstrumentForm com um domínio retirado do perfil', () => {
         expect(addsQuestion(removedLabel)).toBe(false);
     });
 
-    it('desmarcar e voltar a marcar repõe as questões e as cotações originais', async () => {
+    it('recusada a confirmação, o domínio fica marcado com as suas questões', async () => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
         const wrapper = mountEdit();
 
-        await domainBox(wrapper, removedLabel).setValue(false);
+        await domainBox(wrapper, removedLabel).trigger('click');
+        await sectionOf(wrapper, removedLabel)!.findAll('button').find((button) => button.text() === 'Remover domínio')!.trigger('click');
         await nextTick();
-        expect(sectionOf(wrapper, removedLabel)).toBeUndefined();
-        expect(domainBox(wrapper, removedLabel).attributes('disabled')).toBeUndefined();
 
-        await domainBox(wrapper, removedLabel).setValue(true);
+        expect(confirm).toHaveBeenCalledTimes(2);
+        expect(confirm.mock.calls[0][0]).toContain('"Beta" saiu do perfil.');
+        expect((domainBox(wrapper, removedLabel).element as HTMLInputElement).checked).toBe(true);
+        expect(sectionOf(wrapper, removedLabel)).toBeDefined();
+    });
+
+    it('com dois domínios retirados, tirar ambos não duplica questões e nenhum volta a marcar-se', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true);
+        const wrapper = mountEdit([item('a', 'Q1', 50, 7), item('b', 'Q2', 30, 9), item('c', 'Q3', 20, 11)]);
+
+        await domainBox(wrapper, removedLabel).trigger('click');
         await nextTick();
+        await domainBox(wrapper, otherRemovedLabel).trigger('click');
+        await nextTick();
+
+        expect(domainBox(wrapper, removedLabel).attributes('disabled')).toBeDefined();
+        expect(domainBox(wrapper, otherRemovedLabel).attributes('disabled')).toBeDefined();
+
         await wrapper.get('form').trigger('submit');
 
         expect(inertia.payload!.items.map(({ ulid, code, points_possible }) => ({ ulid, code, points_possible }))).toEqual([
-            { ulid: 'a', code: 'Q1', points_possible: 70 },
-            { ulid: 'b', code: 'Q2', points_possible: 30 },
+            { ulid: 'a', code: 'Q1', points_possible: 100 },
         ]);
+    });
+
+
+
+    it('no modo avançado não se desmarca enquanto houver questões nele', async () => {
+        const wrapper = mountEdit();
+
+        await wrapper.findAll('button').find((button) => button.text().includes('Usar criação avançada'))!.trigger('click');
+
+        expect(domainBox(wrapper, removedLabel).attributes('disabled')).toBeDefined();
+        expect(domainBox(wrapper, 'Alfa').attributes('disabled')).toBeUndefined();
     });
 });

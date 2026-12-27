@@ -30,7 +30,7 @@ import InstrumentImportBox from './InstrumentImportBox.vue';
 
 // `removed`: domínio que saiu do perfil mas que este elemento ainda usa —
 // mantém-se onde já está e não se oferece a questões novas.
-type Option = { id: number; label: string; default_purpose?: string; removed?: boolean };
+type Option = { id: number; label: string; default_purpose?: string; name?: string; removed?: boolean };
 type PeriodOption = Option & { starts_on?: string; ends_on?: string };
 
 // A sentinel, never a real id (those start at 1) — selecting it reveals the
@@ -817,6 +817,10 @@ function removeQuickQuestion(domainId: number): void {
     const rows = quickItemsByDomain.value.get(domainId) ?? [];
 
     if (rows.length <= 1) {
+        if (!confirmRemovedDomainRemoval(domainId)) {
+            return;
+        }
+
         selectedDomainIds.value = selectedDomainIds.value.filter((id) => id !== domainId);
 
         return;
@@ -843,35 +847,35 @@ function toggleQuickAllocations(item: ItemRow): void {
 
 let previousSelectedDomainIds = [...selectedDomainIds.value];
 
-// Desmarcar um domínio retirado tem de se poder desfazer: voltar a marcá-lo não
-// cria questões novas (o servidor recusa-as), repõe as que lá estavam.
-const removedDomainUndo = new Map<number, { original: ItemRow; copy: ItemRow }[]>();
+// Um domínio retirado não se pode voltar a marcar: no modo rápido, tirá-lo
+// leva as questões dele, e por isso pergunta-se antes. No avançado não leva
+// nada, e a caixa só se solta quando já nenhuma questão o usa.
+function confirmRemovedDomainRemoval(domainId: number): boolean {
+    const domain = props.domains.find((candidate) => candidate.id === domainId);
 
-function copyOfItems(): { original: ItemRow; copy: ItemRow }[] {
-    return form.items.map((item) => ({ original: item, copy: { ...item, domains: item.domains.map((allocation) => ({ ...allocation })) } }));
+    if (!domain?.removed || creationMode.value !== 'quick') {
+        return true;
+    }
+
+    return window.confirm(
+        `"${domain.name ?? domain.label}" saiu do perfil. Se o desmarcar, as questões deste domínio deixam de estar neste elemento e não o pode voltar a marcar. Continuar?`,
+    );
 }
 
-/** Devolve se ficaram questões criadas depois (é preciso renumerar). */
-function restoreItems(entries: { original: ItemRow; copy: ItemRow }[]): boolean {
-    const originals = new Set(entries.map((entry) => entry.original));
-    const restored = entries.map(({ original, copy }) =>
-        form.items.includes(original) ? { ...copy, label: original.label, criterion_note: original.criterion_note } : copy,
-    );
-    // Questões criadas entretanto ficam; a questão vazia de substituição não.
-    const added = form.items.filter((item) => !originals.has(item) && item.domains.length > 0);
-
-    form.items = [...restored, ...added];
-    expandedQuickAllocations.value = new Set();
-
-    return added.length > 0;
+function onDomainClick(domainId: number, event: Event): void {
+    if (selectedDomainIds.value.includes(domainId) && !confirmRemovedDomainRemoval(domainId)) {
+        event.preventDefault();
+    }
 }
 
 function canToggleDomain(domain: Option): boolean {
+    if (!domain.removed) {
+        return true;
+    }
+
     return (
-        !domain.removed ||
-        selectedDomainIds.value.includes(domain.id) ||
-        removedDomainUndo.has(domain.id) ||
-        form.items.some((item) => item.domains.some((allocation) => allocation.domain_id === domain.id))
+        selectedDomainIds.value.includes(domain.id) &&
+        (creationMode.value === 'quick' || !form.items.some((item) => item.domains.some((allocation) => allocation.domain_id === domain.id)))
     );
 }
 
@@ -892,10 +896,6 @@ watch(selectedDomainIds, (domainIds) => {
     }
 
     for (const domainId of removed) {
-        if (isRemovedDomain(domainId)) {
-            removedDomainUndo.set(domainId, copyOfItems());
-        }
-
         form.items = form.items.filter((item) => homeDomainId(item) !== domainId);
 
         for (const item of form.items) {
@@ -916,23 +916,7 @@ watch(selectedDomainIds, (domainIds) => {
         }
     }
 
-    // Repor é desfazer: cotações e códigos voltam a ser os que eram.
-    let restored = false;
-    let addedSinceRemoval = false;
-
     for (const domainId of added) {
-        if (isRemovedDomain(domainId)) {
-            const entries = removedDomainUndo.get(domainId);
-
-            if (entries) {
-                addedSinceRemoval = restoreItems(entries);
-                removedDomainUndo.delete(domainId);
-                restored = true;
-            }
-
-            continue;
-        }
-
         const placeholder = form.items.length === 1 && form.items[0].domains.length === 0
             ? form.items[0]
             : null;
@@ -954,13 +938,8 @@ watch(selectedDomainIds, (domainIds) => {
             domains: [],
         }];
     } else {
-        if (!restored || addedSinceRemoval) {
-            renumberQuickItems();
-        }
-
-        if (!restored) {
-            distributeQuickPoints();
-        }
+        renumberQuickItems();
+        distributeQuickPoints();
     }
 
     previousSelectedDomainIds = [...domainIds];
@@ -1893,7 +1872,6 @@ function syncWithServer(): void {
         form.groups = server.groups;
         form.items = server.items;
         expandedQuickAllocations.value = new Set();
-        removedDomainUndo.clear();
 
         if (missing.length > 0) {
             selectedDomainIds.value = [...selectedDomainIds.value, ...missing];
@@ -2228,6 +2206,7 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                             :value="domain.id"
                             class="size-4"
                             :disabled="!canToggleDomain(domain)"
+                            @click="onDomainClick(domain.id, $event)"
                             @change="structureAttempted = true"
                         />
                         {{ domain.label }}
@@ -2512,6 +2491,7 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                         type="checkbox"
                         :value="domain.id"
                         class="size-4"
+                        :disabled="!canToggleDomain(domain)"
                     />
                     {{ domain.label }}
                 </label>

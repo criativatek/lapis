@@ -12,7 +12,7 @@ use App\Models\SchoolClass;
  * grava-se como está; nada de novo se associa nem se altera a esses domínios.
  *
  * Lida duas vezes: pelo InstrumentRequest (erro na linha certa) e pelo
- * InstrumentBuilder, já com a turma e o elemento bloqueados.
+ * InstrumentBuilder, já com o elemento bloqueado.
  */
 class RemovedDomainAllocations
 {
@@ -63,7 +63,7 @@ class RemovedDomainAllocations
                     'allocation' => $allocationIndex,
                     'message' => $stored === null
                         ? __('O domínio selecionado não pertence ao perfil ativo da turma.')
-                        : __('«:domain» saiu do perfil: a parte desta questão nesse domínio não pode mudar. Reponha-a ou passe-a para outro domínio.', [
+                        : __('«:domain» saiu do perfil: a parte desta questão nesse domínio não pode mudar. Desfaça a alteração nas outras linhas ou passe a questão para outro domínio.', [
                             'domain' => (string) Domain::query()->whereKey($domainId)->value('name'),
                         ]),
                 ];
