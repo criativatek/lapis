@@ -2,14 +2,12 @@
 
 namespace Tests;
 
-use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Support\Accompaniment\StartMoveGuard;
 use App\Support\Release\BuildsSsrBundle;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Features;
-use Tests\Support\AllAiFeaturesOn;
 use Tests\Support\PassthroughSsrBundleBuilder;
 
 abstract class TestCase extends BaseTestCase
@@ -19,7 +17,7 @@ abstract class TestCase extends BaseTestCase
     {
         parent::refreshApplication();
 
-        $this->app->bind(AiFeatureSwitches::class, AllAiFeaturesOn::class);
+        Support\AllAiFeaturesOn::register($this->app);
     }
 
     /**
