@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Download, ListChecks, PackageOpen, Printer, Table2, TriangleAlert } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import ExpDisclosure from '@/components/experimental/ExpDisclosure.vue';
 import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EvaluationSheetDecisionDialog from '@/components/evaluation-sheets/EvaluationSheetDecisionDialog.vue';
@@ -711,6 +712,7 @@ function submitSave(): void {
                 type="button"
                 class="rounded-md border border-primary px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/10"
                 data-testid="open-consolidate"
+                data-exp-emphasis="tonal"
                 @click="showSaveForm = !showSaveForm"
             >
                 Consolidar este momento…
@@ -742,6 +744,7 @@ function submitSave(): void {
                 :aria-expanded="showReadiness"
                 :aria-label="readinessLabel"
                 aria-controls="preparacao-do-fecho"
+                data-exp-emphasis="primary"
                 @click="showReadiness = !showReadiness"
             >
                 <ListChecks class="size-4" />
@@ -754,103 +757,105 @@ function submitSave(): void {
                     {{ readiness.summary.attention_count === 1 ? 'ponto' : 'pontos' }}
                 </span>
             </button>
-            <!-- NÃO EXPORTA JÁ. Abre a etapa de preparação: carregar a grelha,
-                 ver o que vai ser escrito, e só depois confirmar. Uma grelha
-                 subtilmente errada seria enviada à escola sem ninguém dar por
-                 isso — a revisão é o ponto. -->
-            <Link
-                v-if="canExportToInovar && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/inovar/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
-                class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-            >
-                Preparar exportação para o Inovar
-            </Link>
-            <!-- UM FICHEIRO DE DADOS, não a folha impressa nem a grelha do
-                 Inovar. Leva SEMPRE tudo — todos os domínios, o quantitativo, as
-                 apreciações, o global e o nível atribuído — independentemente
-                 dos toggles «Mostrar:» aqui em baixo, que são só apresentação e
-                 nem sequer chegam ao servidor. Um `<a>`, não um `<Link>`: uma
-                 resposta de ficheiro não volta por uma visita Inertia. -->
-            <a
-                v-if="sheet && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}`"
-                class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-            >
-                <Download class="size-4" /> Exportar CSV (Excel em português)
-            </a>
-            <!-- A ALTERNATIVA: o CSV convencional (vírgula e ponto decimal), para
-                 ferramentas que não são o Excel em português. Só a formatação
-                 muda; os valores são os mesmos. -->
-            <a
-                v-if="sheet && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}?formato=convencional`"
-                class="inline-flex items-center gap-1 px-1 py-1.5 text-xs text-muted-foreground underline-offset-2 hover:underline"
-            >
-                CSV convencional (separador vírgula)
-            </a>
-            <!-- O MESMO ESTADO, EM EXCEL. Ficheiro do Lapispro — com título,
-                 contexto e as cores dos domínios — e não a grelha do Inovar.
-                 Exporta a pauta de HOJE; o histórico exporta o momento que ficou
-                 guardado, e as duas origens nunca se cruzam. -->
-            <a
-                v-if="sheet && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/xlsx/${selectedPeriod.ulid}`"
-                class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-            >
-                <Download class="size-4" /> Exportar Excel
-            </a>
-            <button
-                v-if="sheet"
-                type="button"
-                class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-                @click="print"
-            >
-                <Printer class="size-4" /> Imprimir
-            </button>
-            <!-- A disposição do PAPEL, ao lado do botão que o produz. Um seletor
-                 e não uma caixa: as caixas desta página são os toggles do ecrã,
-                 e isto não muda nada no ecrã. -->
-            <label v-if="sheet" class="flex items-center gap-1.5 text-sm">
-                <span class="text-xs font-medium text-muted-foreground">Disposição</span>
-                <NativeSelect
-                    id="pauta-print-layout"
-                    class="min-h-9"
-                    :model-value="onePage ? 'one_page' : 'screen'"
-                    @update:model-value="setOnePage"
+            <ExpDisclosure label="Exportar e imprimir">
+                <!-- NÃO EXPORTA JÁ. Abre a etapa de preparação: carregar a grelha,
+                     ver o que vai ser escrito, e só depois confirmar. Uma grelha
+                     subtilmente errada seria enviada à escola sem ninguém dar por
+                     isso — a revisão é o ponto. -->
+                <Link
+                    v-if="canExportToInovar && selectedPeriod"
+                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/inovar/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
+                    class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
                 >
-                    <option value="one_page">Numa página</option>
-                    <option value="screen">Como no ecrã</option>
-                </NativeSelect>
-            </label>
-            <p v-if="notice" data-fit-notice class="text-xs text-muted-foreground" role="status">{{ notice }}</p>
-            <p v-if="showElements && elementsAvailable && onePage" data-elements-print-notice class="text-xs text-muted-foreground" role="status">
-                Na disposição «Numa página» os elementos de avaliação não saem no papel; escolha «Como no ecrã» para os imprimir.
-            </p>
-            <!-- A GRELHA PARA IMPRIMIR, composta no servidor: o resultado calculado, a
-                 proposta, o nível atribuído e o seu estado, cada um na sua coluna. É
-                 outra coisa que o «Imprimir» ao lado, que sai como o ecrã está. -->
-            <Link
-                v-if="sheet && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/impressao/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
-                class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-            >
-                <Printer class="size-4" /> Grelha para imprimir
-            </Link>
-            <!-- O PACOTE DE REUNIÃO: um ZIP de folhas de Excel com a Pauta deste
-                 período e dos anteriores, o Quadro Síntese e a grelha de cada
-                 elemento de avaliação do ano até aqui (a avaliação é contínua),
-                 para consultar numa reunião sem depender da rede da escola. Um `<a>`, não um `<Link>`: a resposta é um ficheiro e
-                 não volta por uma visita Inertia. Leva o período e o momento que
-                 estão no ecrã, como a grelha para imprimir; o que entra decide-o
-                 o servidor e diz-o no LEIA-ME. -->
-            <a
-                v-if="sheet && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/pacote-reuniao/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
-                class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-                title="Descarrega um ZIP, em Excel, com a Pauta deste período e dos períodos anteriores do ano letivo, o Quadro Síntese e a grelha de cada elemento de avaliação até aqui, para consultar numa reunião sem Internet. É uma cópia de hoje: não se atualiza."
-            >
-                <PackageOpen class="size-4" /> Preparar reunião
-            </a>
+                    Preparar exportação para o Inovar
+                </Link>
+                <!-- UM FICHEIRO DE DADOS, não a folha impressa nem a grelha do
+                     Inovar. Leva SEMPRE tudo — todos os domínios, o quantitativo, as
+                     apreciações, o global e o nível atribuído — independentemente
+                     dos toggles «Mostrar:» aqui em baixo, que são só apresentação e
+                     nem sequer chegam ao servidor. Um `<a>`, não um `<Link>`: uma
+                     resposta de ficheiro não volta por uma visita Inertia. -->
+                <a
+                    v-if="sheet && selectedPeriod"
+                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}`"
+                    class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
+                >
+                    <Download class="size-4" /> Exportar CSV (Excel em português)
+                </a>
+                <!-- A ALTERNATIVA: o CSV convencional (vírgula e ponto decimal), para
+                     ferramentas que não são o Excel em português. Só a formatação
+                     muda; os valores são os mesmos. -->
+                <a
+                    v-if="sheet && selectedPeriod"
+                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}?formato=convencional`"
+                    class="inline-flex items-center gap-1 px-1 py-1.5 text-xs text-muted-foreground underline-offset-2 hover:underline"
+                >
+                    CSV convencional (separador vírgula)
+                </a>
+                <!-- O MESMO ESTADO, EM EXCEL. Ficheiro do Lapispro — com título,
+                     contexto e as cores dos domínios — e não a grelha do Inovar.
+                     Exporta a pauta de HOJE; o histórico exporta o momento que ficou
+                     guardado, e as duas origens nunca se cruzam. -->
+                <a
+                    v-if="sheet && selectedPeriod"
+                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/xlsx/${selectedPeriod.ulid}`"
+                    class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
+                >
+                    <Download class="size-4" /> Exportar Excel
+                </a>
+                <button
+                    v-if="sheet"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
+                    @click="print"
+                >
+                    <Printer class="size-4" /> Imprimir
+                </button>
+                <!-- A disposição do PAPEL, ao lado do botão que o produz. Um seletor
+                     e não uma caixa: as caixas desta página são os toggles do ecrã,
+                     e isto não muda nada no ecrã. -->
+                <label v-if="sheet" class="flex items-center gap-1.5 text-sm">
+                    <span class="text-xs font-medium text-muted-foreground">Disposição</span>
+                    <NativeSelect
+                        id="pauta-print-layout"
+                        class="min-h-9"
+                        :model-value="onePage ? 'one_page' : 'screen'"
+                        @update:model-value="setOnePage"
+                    >
+                        <option value="one_page">Numa página</option>
+                        <option value="screen">Como no ecrã</option>
+                    </NativeSelect>
+                </label>
+                <p v-if="notice" data-fit-notice class="text-xs text-muted-foreground" role="status">{{ notice }}</p>
+                <p v-if="showElements && elementsAvailable && onePage" data-elements-print-notice class="text-xs text-muted-foreground" role="status">
+                    Na disposição «Numa página» os elementos de avaliação não saem no papel; escolha «Como no ecrã» para os imprimir.
+                </p>
+                <!-- A GRELHA PARA IMPRIMIR, composta no servidor: o resultado calculado, a
+                     proposta, o nível atribuído e o seu estado, cada um na sua coluna. É
+                     outra coisa que o «Imprimir» ao lado, que sai como o ecrã está. -->
+                <Link
+                    v-if="sheet && selectedPeriod"
+                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/impressao/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
+                    class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
+                >
+                    <Printer class="size-4" /> Grelha para imprimir
+                </Link>
+                <!-- O PACOTE DE REUNIÃO: um ZIP de folhas de Excel com a Pauta deste
+                     período e dos anteriores, o Quadro Síntese e a grelha de cada
+                     elemento de avaliação do ano até aqui (a avaliação é contínua),
+                     para consultar numa reunião sem depender da rede da escola. Um `<a>`, não um `<Link>`: a resposta é um ficheiro e
+                     não volta por uma visita Inertia. Leva o período e o momento que
+                     estão no ecrã, como a grelha para imprimir; o que entra decide-o
+                     o servidor e diz-o no LEIA-ME. -->
+                <a
+                    v-if="sheet && selectedPeriod"
+                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/pacote-reuniao/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
+                    class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
+                    title="Descarrega um ZIP, em Excel, com a Pauta deste período e dos períodos anteriores do ano letivo, o Quadro Síntese e a grelha de cada elemento de avaliação até aqui, para consultar numa reunião sem Internet. É uma cópia de hoje: não se atualiza."
+                >
+                    <PackageOpen class="size-4" /> Preparar reunião
+                </a>
+            </ExpDisclosure>
             <Link
                 :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico`"
                 class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
@@ -1176,29 +1181,31 @@ function submitSave(): void {
 
             <!-- Em «Numa página» este parágrafo fica no ecrã e sai do papel: a
                  legenda das siglas, dentro da grelha, diz o que a folha precisa. -->
-            <p class="pauta-screen-only text-xs text-muted-foreground print:text-black">
-                "—" significa sem elementos, nunca zero. O ícone de aviso assinala cobertura parcial ou a ausência de
-                elementos avaliados — passe o rato ou o foco por cima para ver o detalhe. A apreciação de cada
-                <strong>domínio</strong> é a proposta do Lapispro, e ela <strong>vigora</strong> enquanto o professor
-                não a alterar: não há nada a aprovar. Quando ele a altera, prevalece a <strong>decisão</strong> dele —
-                a negrito e marcada com «prof.» — e o valor quantitativo calculado não muda. Clique numa apreciação
-                para a alterar, ou para a devolver à proposta. O <strong>nível atribuído</strong> é outra coisa: é a
-                decisão formal do professor, e enquanto ela não for tomada a proposta fica em itálico com o botão
-                «Atribuir» ao lado. A decisão é sempre sua e pode ser
-                alterada a qualquer momento — guardar, exportar ou ter histórico não a fecham. Com os
-                <strong>valores quantitativos</strong> desligados, as apreciações aparecem pela menção da escala
-                («Bom») em vez do código («4»); o código continua no texto de cada célula. A <strong>cor</strong> vem
-                da posição do nível na escala — o nível positivo mais alto é verde, os outros positivos são azuis ou
-                âmbar e um nível negativo fica em cinzento neutro —, nunca do número que ele tem, e nunca é a única informação: o nível está escrito e a frase inteira está no texto de cada
-                célula.
-                <template v-if="showElements && elementsAvailable">
-                    Com <strong>Elementos de avaliação</strong> ligado (e com os valores quantitativos e o detalhe por
-                    domínio visíveis), cada domínio lista os instrumentos que entraram no seu cálculo, com a percentagem
-                    obtida em cada um e, para os que não contaram, o motivo — a soma dos pontos dos elementos contados é
-                    o quantitativo do domínio. Passe o rato ou o foco por cima de um elemento para ver os pontos e o
-                    peso efetivo.
-                </template>
-            </p>
+            <ExpDisclosure label="Como ler esta pauta" variant="note">
+                <p class="pauta-screen-only text-xs text-muted-foreground print:text-black">
+                    "—" significa sem elementos, nunca zero. O ícone de aviso assinala cobertura parcial ou a ausência de
+                    elementos avaliados — passe o rato ou o foco por cima para ver o detalhe. A apreciação de cada
+                    <strong>domínio</strong> é a proposta do Lapispro, e ela <strong>vigora</strong> enquanto o professor
+                    não a alterar: não há nada a aprovar. Quando ele a altera, prevalece a <strong>decisão</strong> dele —
+                    a negrito e marcada com «prof.» — e o valor quantitativo calculado não muda. Clique numa apreciação
+                    para a alterar, ou para a devolver à proposta. O <strong>nível atribuído</strong> é outra coisa: é a
+                    decisão formal do professor, e enquanto ela não for tomada a proposta fica em itálico com o botão
+                    «Atribuir» ao lado. A decisão é sempre sua e pode ser
+                    alterada a qualquer momento — guardar, exportar ou ter histórico não a fecham. Com os
+                    <strong>valores quantitativos</strong> desligados, as apreciações aparecem pela menção da escala
+                    («Bom») em vez do código («4»); o código continua no texto de cada célula. A <strong>cor</strong> vem
+                    da posição do nível na escala — o nível positivo mais alto é verde, os outros positivos são azuis ou
+                    âmbar e um nível negativo fica em cinzento neutro —, nunca do número que ele tem, e nunca é a única informação: o nível está escrito e a frase inteira está no texto de cada
+                    célula.
+                    <template v-if="showElements && elementsAvailable">
+                        Com <strong>Elementos de avaliação</strong> ligado (e com os valores quantitativos e o detalhe por
+                        domínio visíveis), cada domínio lista os instrumentos que entraram no seu cálculo, com a percentagem
+                        obtida em cada um e, para os que não contaram, o motivo — a soma dos pontos dos elementos contados é
+                        o quantitativo do domínio. Passe o rato ou o foco por cima de um elemento para ver os pontos e o
+                        peso efetivo.
+                    </template>
+                </p>
+            </ExpDisclosure>
 
             <!-- A LEGENDA DO «A». Um «A4» em expoente ao lado de uma apreciação
                  é ilegível para quem nunca viu a convenção, e o `title` só chega

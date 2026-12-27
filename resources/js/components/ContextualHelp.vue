@@ -34,6 +34,7 @@ withDefaults(defineProps<{ articles?: Article[] }>(), { articles: () => [] });
 <template>
     <div
         v-if="articles.length > 0"
+        data-contextual-help
         class="rounded-lg border border-dashed border-border p-4"
     >
         <h2 class="flex items-center gap-1.5 text-sm font-semibold">

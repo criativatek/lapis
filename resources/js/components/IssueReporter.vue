@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm, usePage } from '@inertiajs/vue3';
 import { Flag } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -76,6 +76,23 @@ const authenticated = computed(() => Boolean((page.props.auth as { user?: unknow
 
 const open = ref(false);
 const capturing = ref(false);
+
+/*
+ * EXPERIMENTAL (exp/modernizacao-visual, não integrar): com ?visual=moderno o botão deixa de
+ * flutuar sobre o conteúdo e passa para a barra de topo, também na ordem do foco.
+ */
+const headerSlot = ref<HTMLElement | null>(null);
+
+async function placeLauncher(): Promise<void> {
+    await nextTick();
+    headerSlot.value =
+        document.documentElement.dataset.visual === 'moderno'
+            ? document.querySelector<HTMLElement>('[data-exp-report-slot]')
+            : null;
+}
+
+onMounted(placeLauncher);
+watch(() => page.url, placeLauncher, { flush: 'post' });
 const screenshot = ref<Screenshot | null>(null);
 const certified = ref(false);
 const zoomed = ref(false);
@@ -300,25 +317,28 @@ function submit(): void {
 
 <template>
     <div v-if="authenticated">
-        <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            data-issue-launcher
-            aria-label="Reportar problema"
-            class="group fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 h-11 w-11 px-0 shadow-lg print:hidden has-[>svg]:px-0 sm:h-9 sm:w-9 hover:sm:w-auto hover:sm:px-3 focus-visible:sm:w-auto focus-visible:sm:px-3 md:bottom-4"
-            :disabled="capturing"
-            @click="openReporter"
-        >
-            <!-- Abaixo de `sm` é só o ícone (alvo táctil de 44px, DESIGN.md); o texto
-                 fica para o leitor de ecrã e volta a ver-se de `sm` para cima. -->
-            <!-- Um disco de 44 px no canto, em todos os tamanhos: não cobre
-                 ações nem texto. O rótulo abre-se ao passar ou ao focar; para o
-                 leitor de ecrã está sempre lá. Abaixo de `md` fica por cima da
-                 navegação inferior (56px + 16px de margem). -->
-            <Flag aria-hidden="true" />
-            <span class="sr-only group-focus-visible:sm:not-sr-only group-hover:sm:not-sr-only group-focus-visible:sm:ml-1.5 group-hover:sm:ml-1.5">{{ capturing ? 'A capturar…' : 'Reportar problema' }}</span>
-        </Button>
+        <!-- EXPERIMENTAL: fora de ?visual=moderno o Teleport está desativado e o botão fica onde sempre esteve. -->
+        <Teleport :to="headerSlot ?? 'body'" :disabled="headerSlot === null">
+            <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                data-issue-launcher
+                aria-label="Reportar problema"
+                class="group fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 h-11 w-11 px-0 shadow-lg print:hidden has-[>svg]:px-0 sm:h-9 sm:w-9 hover:sm:w-auto hover:sm:px-3 focus-visible:sm:w-auto focus-visible:sm:px-3 md:bottom-4"
+                :disabled="capturing"
+                @click="openReporter"
+            >
+                <!-- Abaixo de `sm` é só o ícone (alvo táctil de 44px, DESIGN.md); o texto
+                     fica para o leitor de ecrã e volta a ver-se de `sm` para cima. -->
+                <!-- Um disco de 44 px no canto, em todos os tamanhos: não cobre
+                     ações nem texto. O rótulo abre-se ao passar ou ao focar; para o
+                     leitor de ecrã está sempre lá. Abaixo de `md` fica por cima da
+                     navegação inferior (56px + 16px de margem). -->
+                <Flag aria-hidden="true" />
+                <span class="sr-only group-focus-visible:sm:not-sr-only group-hover:sm:not-sr-only group-focus-visible:sm:ml-1.5 group-hover:sm:ml-1.5">{{ capturing ? 'A capturar…' : 'Reportar problema' }}</span>
+            </Button>
+        </Teleport>
 
         <Dialog v-model:open="open">
             <DialogContent class="sm:max-w-lg">
