@@ -51,6 +51,8 @@ final readonly class HelpArticle
          * Ver `HelpCenter::isFor()`.
          */
         public ?string $audience = null,
+        /** O artigo oferece «Abrir a turma de demonstração» (a página só a mostra a quem lá pode entrar). */
+        public bool $demoEntry = false,
     ) {}
 
     public const HIGHER_EDUCATION = 'higher_education';
@@ -83,6 +85,7 @@ final readonly class HelpArticle
             order: (int) ($data['order'] ?? 0),
             planNote: $data['plan_note'] ?? null,
             audience: $data['audience'] ?? null,
+            demoEntry: (bool) ($data['demo_entry'] ?? false),
         );
     }
 
@@ -91,7 +94,7 @@ final readonly class HelpArticle
      * carries an article uses this, so the frontend type never has to track
      * two slightly different shapes for the same thing.
      *
-     * @return array{id: string, title: string, summary: string, category: string, content: list<string>, keywords: list<string>, related: list<string>, contexts: list<string>, order: int, plan_note: ?string}
+     * @return array{id: string, title: string, summary: string, category: string, content: list<string>, keywords: list<string>, related: list<string>, contexts: list<string>, order: int, plan_note: ?string, demo_entry: bool}
      */
     public function toArray(): array
     {
@@ -106,6 +109,7 @@ final readonly class HelpArticle
             'contexts' => $this->contexts,
             'order' => $this->order,
             'plan_note' => $this->planNote,
+            'demo_entry' => $this->demoEntry,
         ];
     }
 }

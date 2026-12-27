@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AiBudgetOperation;
 use App\Models\AiUsageEvent;
 use App\Support\Retention\RetentionPolicy;
 use Carbon\CarbonImmutable;
@@ -36,6 +37,13 @@ class PruneAiUsage extends Command
                 $total += AiUsageEvent::query()->whereIn('id', $ids)->delete();
             }
         } while ($ids !== []);
+
+        // As operações do orçamento seguem o mesmo prazo. Uma reserva por
+        // reconciliar fica: ainda pesa no saldo.
+        AiBudgetOperation::query()
+            ->where('created_at', '<', $cutoff)
+            ->where('status', '!=', AiBudgetOperation::RESERVED)
+            ->delete();
 
         $this->info("{$total} registo(s) de consumo de IA removido(s).");
 

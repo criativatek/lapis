@@ -76,6 +76,9 @@ const comparison = computed(() => (props.variation === null ? [] : compareSheets
 
         <div v-if="variation" class="space-y-3" data-testid="demo-variation-detail" aria-live="polite">
             <p v-if="variation.summary" class="text-sm">{{ variation.summary }}</p>
+            <Button v-if="page === 'pauta'" as-child variant="outline" class="min-h-11">
+                <a href="#demo-sheet-title" data-testid="demo-jump-sheet-example">Ver o resultado na pauta</a>
+            </Button>
             <div v-if="variation.changes.length" class="text-sm">
                 <p class="font-medium">O que este exemplo altera nos dados fictícios:</p>
                 <ul class="mt-1 list-disc space-y-0.5 pl-5">

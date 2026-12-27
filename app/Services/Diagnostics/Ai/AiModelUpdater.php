@@ -7,6 +7,7 @@ use App\Services\Ai\AiModelCatalog;
 use App\Services\Ai\AiModelList;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
+use App\Services\Ai\Budget\AiBudgetExceeded;
 use App\Services\Ai\Gateway\AiAsk;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiPriceTable;
@@ -282,6 +283,8 @@ class AiModelUpdater
                 'lapis.ai.model' => $model,
                 'lapis.ai.key' => $settings->aiCredential() ?? config('lapis.ai.key'),
             ]);
+        } catch (AiBudgetExceeded $refusal) {
+            return $refusal->scope();
         } catch (AiUnavailable) {
             return 'unusable_answer';
         } catch (AiRequestFailed $failure) {

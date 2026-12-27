@@ -404,11 +404,14 @@ class ChangelogParserTest extends TestCase
     {
         $entries = (new ChangelogParser)->parse(base_path('CHANGELOG.md'), 30);
 
+        // A turma de demonstração e os novos registos do professor passaram a estar ligados em produção na 0.335.2
+        // (decisão do responsável de 27/12/2026): a turma de demonstração deixa de constar da lista do que está
+        // desligado. Os nomes internos dos registos («Fase 1 dos registos», «esquema 57») continuam proibidos.
         foreach ($entries as $entry) {
             foreach ($entry->sections as $section) {
                 foreach ($section['items'] as $item) {
                     $this->assertDoesNotMatchRegularExpression(
-                        '/Sala de Aula|Turma de demonstração|Fase 1 dos registos|esquema 57|LAPIS_(?!GRID|ITEM)|_ENABLED|#\d{2,}|\((?:PRs?|issues?)\)|(?:em|dados de) produção\)|DEC-RESP|DT-\d|`[a-z]+[._]\w/u',
+                        '/Sala de Aula|Fase 1 dos registos|esquema 57|LAPIS_(?!GRID|ITEM)|_ENABLED|#\d{2,}|\((?:PRs?|issues?)\)|(?:em|dados de) produção\)|DEC-RESP|DT-\d|`[a-z]+[._]\w/u',
                         $item,
                         $entry->version,
                     );
