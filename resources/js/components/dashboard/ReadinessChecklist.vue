@@ -101,7 +101,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
         </div>
 
         <ol class="space-y-3" aria-label="Preparação do ano letivo">
-            <li v-for="item in mainItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
+            <li v-for="item in mainItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next && !hideNextAction ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
                 <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                     <CheckCircle2 v-if="item.completed" class="mt-0.5 size-6 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                     <Circle v-else class="mt-0.5 size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -109,7 +109,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <h3 class="font-medium">{{ item.name }}</h3>
-                            <span v-if="item.is_next" class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Próximo passo</span>
+                            <span v-if="item.is_next && !hideNextAction" class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Próximo passo</span>
                             <span class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground" data-testid="readiness-tier">{{ TIER_LABEL[item.tier] }}</span>
                             <span class="sr-only">{{ item.completed ? 'Concluído' : 'Por fazer' }}</span>
                         </div>
@@ -136,7 +136,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                 <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
             </summary>
             <ol class="mt-3 space-y-3" :aria-label="optionalLabel">
-                <li v-for="item in optionalItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
+                <li v-for="item in optionalItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next && !hideNextAction ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
                     <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                         <CheckCircle2 v-if="item.completed" class="mt-0.5 size-6 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                         <Circle v-else class="mt-0.5 size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -144,7 +144,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <h3 class="font-medium">{{ item.name }}</h3>
-                                <span v-if="item.is_next" class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Próximo passo</span>
+                                <span v-if="item.is_next && !hideNextAction" class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Próximo passo</span>
                                 <span class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground" data-testid="readiness-tier">{{ TIER_LABEL[item.tier] }}</span>
                                 <span class="sr-only">{{ item.completed ? 'Concluído' : 'Por fazer' }}</span>
                             </div>

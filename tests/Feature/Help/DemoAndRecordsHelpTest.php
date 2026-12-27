@@ -58,6 +58,11 @@ class DemoAndRecordsHelpTest extends TestCase
         config(['lapis.records_phase_one_enabled' => true]);
         $on = implode(' ', (new HelpCenter)->find('records.followup')->content ?? []);
 
+        $this->assertStringContainsString('1, 2 e 3 escolhem', $off);
+        $this->assertStringContainsString('1, 2, 3 e 4 escolhem', $on);
+        // O assistente só lê o início do artigo: o TPC vem antes do que é novo.
+        $this->assertLessThan(strpos($on, '«Empenho»'), strpos($on, 'A grelha mostra quem pertencia'));
+
         foreach ($news as $term) {
             $this->assertStringNotContainsString($term, $off);
             $this->assertStringContainsString($term, $on);

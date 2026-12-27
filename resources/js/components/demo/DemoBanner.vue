@@ -42,7 +42,7 @@ const experiencePages: { page: DemoPage; label: string }[] = [
             <div class="min-w-0 space-y-1">
                 <h2 id="demo-banner-title" class="text-sm font-semibold">Turma de demonstração · dados fictícios</h2>
                 <p v-if="notice" class="text-sm">{{ notice }}</p>
-                <p class="text-sm">Nada do que experimentar aqui altera o seu trabalho. Só «Usar este perfil como ponto de partida», depois de confirmar, cria um perfil em rascunho seu.</p>
+                <p class="text-sm">Nada do que experimentar aqui altera o seu trabalho. Só «Usar este perfil como ponto de partida», na pauta e depois de confirmar, cria um perfil em rascunho seu.</p>
             </div>
             <Link
                 href="/dashboard"

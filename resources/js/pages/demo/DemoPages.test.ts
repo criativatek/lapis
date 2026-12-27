@@ -78,6 +78,13 @@ function nameOf(key: string): string {
 }
 
 describe('demo/EvaluationSheet — a pauta fictícia, só de leitura', () => {
+    it('com um exemplo escolhido há um atalho para a pauta junto do detalhe; sem ele, não', () => {
+        const key = snapshot.variations[0].key;
+
+        expect(sheetPage().find('[data-testid="demo-jump-sheet-example"]').exists()).toBe(false);
+        expect(sheetPage(key).get('[data-testid="demo-variation-detail"] [data-testid="demo-jump-sheet-example"]').attributes('href')).toBe('#demo-sheet-title');
+    });
+
     it('mostra a pauta antes das caixas de experimentar, com um atalho para elas', () => {
         const page = sheetPage();
         const html = page.html();

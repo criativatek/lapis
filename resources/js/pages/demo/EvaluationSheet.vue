@@ -106,14 +106,9 @@ const showSelfAssessment = ref(false);
 
         <DemoExperience page="pauta" :variations="variations" :variation="variation" :canonical="sheet" />
 
-        <DemoTryChanges :editor="editor" :students="students" :domains="domains" :canonical="sheet" @result="recalculated = $event" />
+        <DemoTryChanges :editor="editor" :students="students" :domains="domains" :canonical="sheet" sheet-href="#demo-sheet-title" @result="recalculated = $event" />
 
         <DemoVariationLeft v-if="recalculated && variation" :title="variation.title" />
-
-        <!-- A pauta está acima: quem experimenta volta a ela com um gesto. -->
-        <Button v-if="recalculated || variation" as-child variant="outline" class="min-h-11">
-            <a href="#demo-sheet-title" data-testid="demo-jump-sheet">Ver o resultado na pauta</a>
-        </Button>
 
         <div class="grid gap-4 lg:grid-cols-2">
             <DemoScaleLegend :scale="scale" :domains="shownDomains" :sheet="shown" />
