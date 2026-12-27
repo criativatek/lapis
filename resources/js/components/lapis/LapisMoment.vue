@@ -38,7 +38,7 @@ const mine = computed(() => contentFigures.value.includes(owner));
 </script>
 
 <template>
-    <aside v-if="lapis && visible" :aria-label="title" data-lapis-moment class="flex items-center gap-4 rounded-xl border border-border bg-card p-4 print:hidden">
+    <aside v-if="lapis?.available && visible" :aria-label="title" data-lapis-moment class="flex items-center gap-4 rounded-xl border border-border bg-card p-4 print:hidden">
         <LapisCharacter v-if="mine" :class="{ invisible: open }" :attitude="2" :height="72" context="moment" />
         <div class="min-w-0 flex-1">
             <p class="text-base font-semibold">{{ title }}</p>

@@ -12,6 +12,8 @@ import { update as updatePresence } from '@/routes/settings/lapis-presence';
 export type LapisProps = {
     /** Os recursos gráficos existem no servidor. */
     available: boolean;
+    /** A nova disposição (presença ligada e recursos presentes). Falso: tudo como sem o Lápis. */
+    active: boolean;
     /** Falso nas páginas de ausência (e sem recursos): «Ajuda» e painel sem figura nenhuma. */
     figure: boolean;
     presence: LapisPresence;
@@ -37,6 +39,8 @@ export function useLapisHelp() {
     const page = usePage();
     const lapis = computed(() => (page.props.lapisCharacter as LapisProps | undefined) ?? null);
     const presence = computed<LapisPresence>(() => lapis.value?.presence ?? 'desligado');
+    /** Só então há «Ajuda» e «Reportar» na barra, e sai o botão flutuante. */
+    const active = computed(() => lapis.value?.active === true);
     const drawable = computed(() => lapis.value?.figure === true && !broken.value);
     const complete = computed(() => drawable.value && presence.value === 'completo');
     const panelFigure = computed(() => drawable.value && presence.value !== 'desligado');
@@ -94,6 +98,7 @@ export function useLapisHelp() {
         lapis,
         open,
         broken,
+        active,
         drawable,
         presence,
         complete,

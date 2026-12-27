@@ -23,7 +23,7 @@ import { useLapisHelp } from '@/composables/useLapisHelp';
  */
 const page = usePage();
 // Com o «Lápis» (experimental) não há botão flutuante: «Reportar problema» vive aqui.
-const { lapis, requestReport } = useLapisHelp();
+const { active: lapisActive, requestReport } = useLapisHelp();
 const user = computed(() => page.props.auth.user);
 
 // No contexto do ensino superior não há sumários: a pesquisa não aparece (decisão de 23/12, M8).
@@ -73,7 +73,7 @@ const iconButton =
         </Link>
 
         <button
-            v-if="lapis"
+            v-if="lapisActive"
             type="button"
             :class="[iconButton, 'cursor-pointer']"
             aria-label="Reportar problema"
@@ -83,7 +83,7 @@ const iconButton =
         >
             <Flag class="size-[18px]" aria-hidden="true" />
         </button>
-        <!-- Sem o «Lápis»: com ?visual=moderno, «Reportar problema» vem para aqui (IssueReporter). -->
+        <!-- Com o «Lápis» desligado: com ?visual=moderno, «Reportar problema» vem para aqui (IssueReporter). -->
         <span v-else class="contents" data-exp-report-slot></span>
 
         <DropdownMenu v-if="user">

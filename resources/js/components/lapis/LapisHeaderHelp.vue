@@ -3,15 +3,15 @@ import { CircleHelp } from '@lucide/vue';
 import { useLapisHelp } from '@/composables/useLapisHelp';
 
 /**
- * «Ajuda», em TEXTO, na barra de topo: sempre visível, em todas as larguras, em todas as
- * presenças e em todas as páginas (incluindo pautas e grelhas). Em fluxo, não tapa nada.
+ * «Ajuda», em TEXTO, na barra de topo, para quem ligou o Lápis: em todas as larguras e em todas
+ * as páginas (incluindo pautas e grelhas). Em fluxo, não tapa nada. Desligado, não existe.
  */
-const { lapis, open, openPanel } = useLapisHelp();
+const { active, open, openPanel } = useLapisHelp();
 </script>
 
 <template>
     <button
-        v-if="lapis"
+        v-if="active"
         type="button"
         data-lapis-header-help
         aria-haspopup="dialog"

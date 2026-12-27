@@ -77,6 +77,7 @@ class LapisCharacterTest extends TestCase
                 ->where('lapisCharacter.available', true)
                 ->where('lapisCharacter.figure', true)
                 ->where('lapisCharacter.presence', 'desligado')
+                ->where('lapisCharacter.active', false)
                 ->where('lapisCharacter.newAccount', false)
                 ->has('lapisCharacter.articles')
                 ->where('lapisCharacter.base', '/'.self::DIRECTORY));
@@ -94,6 +95,7 @@ class LapisCharacterTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('lapisCharacter.available', false)
+                ->where('lapisCharacter.active', false)
                 ->where('lapisCharacter.figure', false));
     }
 
@@ -116,6 +118,24 @@ class LapisCharacterTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('lapisCharacter.presence', 'completo'));
         $this->actingAs($second)->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page->where('lapisCharacter.presence', 'desligado'));
+    }
+
+    /** @return array<string, array{string|null, bool}> */
+    public static function presences(): array
+    {
+        return ['sem escolha' => [null, false], 'desligada' => ['desligado', false], 'discreta' => ['discreto', true], 'completa' => ['completo', true]];
+    }
+
+    #[Test]
+    #[DataProvider('presences')]
+    public function only_a_chosen_presence_changes_the_interface(?string $presence, bool $active): void
+    {
+        config(['lapis.character.enabled' => true]);
+        $this->publishAssets();
+
+        $this->actingAs(User::factory()->create(['lapis_presence' => $presence]))
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->where('lapisCharacter.active', $active));
     }
 
     #[Test]

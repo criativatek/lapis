@@ -24,7 +24,7 @@ import { hasUnsavedWork } from '@/lib/unsavedWork';
 
 // Com o «Lápis» o botão flutuante sai de cena e o painel de ajuda chama
 // `openReporter()`. Por omissão o botão existe, como sempre.
-withDefaults(defineProps<{ launcher?: boolean }>(), { launcher: true });
+const props = withDefaults(defineProps<{ launcher?: boolean }>(), { launcher: true });
 defineExpose({ openReporter: () => openReporter() });
 const emit = defineEmits<{ closed: [] }>();
 
@@ -100,6 +100,8 @@ async function placeLauncher(): Promise<void> {
 
 onMounted(placeLauncher);
 watch(() => page.url, placeLauncher, { flush: 'post' });
+// O «Lápis» ligado ou desligado sem mudar de página tira e repõe o lugar na barra.
+watch(() => props.launcher, placeLauncher, { flush: 'post' });
 watch(open, (isOpen) => {
     if (!isOpen) {
         emit('closed');

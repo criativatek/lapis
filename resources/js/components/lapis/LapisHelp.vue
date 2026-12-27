@@ -9,12 +9,12 @@ import { useLapisHelp } from '@/composables/useLapisHelp';
 /**
  * O que flutua. Montado no AppLayout no lugar do IssueReporter.
  *
- * SEM A PROP DO SERVIDOR (chave desligada) sobra exatamente o que havia: o `IssueReporter`
- * com o seu botão. Com ela, não há botão flutuante: «Reportar problema» está na barra de topo
- * e no painel de ajuda.
+ * Com o Lápis desligado (interruptor ou presença) sobra exatamente o que havia: o
+ * `IssueReporter` com o seu botão. Ligado, não há botão flutuante: «Reportar problema» está na
+ * barra de topo e no painel de ajuda.
  */
 const page = usePage();
-const { lapis, open, cornerVisible, panelFigure, reportRequests, openPanel, closePanel, focusOpener } = useLapisHelp();
+const { lapis, active, open, cornerVisible, panelFigure, reportRequests, openPanel, closePanel, focusOpener } = useLapisHelp();
 const reporter = ref<InstanceType<typeof IssueReporter> | null>(null);
 const ready = ref(false);
 
@@ -58,8 +58,8 @@ async function report(): Promise<void> {
 </script>
 
 <template>
-    <IssueReporter ref="reporter" :launcher="!lapis" @closed="reporterClosed" />
-    <template v-if="lapis && ready">
+    <IssueReporter ref="reporter" :launcher="!active" @closed="reporterClosed" />
+    <template v-if="lapis && active && ready">
         <LapisHelpAccess v-if="cornerVisible" :expanded="open" @activate="openPanel" />
         <LapisHelpPanel v-if="open" :lapis="lapis" :figure="panelFigure" @close="closePanel()" @report="report" />
     </template>

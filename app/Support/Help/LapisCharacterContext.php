@@ -11,9 +11,9 @@ use Illuminate\Support\Str;
 /**
  * Onde a personagem «Lápis» pode aparecer, e o que o seu painel recebe.
  *
- * Com o interruptor ligado, TODAS as páginas com sessão têm «Ajuda» e «Reportar problema» na
- * barra de topo; o que muda por rota é a FIGURA. A figura só existe se o professor a tiver
- * ligado (a omissão é «Desligada») e se os recursos gráficos estiverem no servidor.
+ * A presença nasce «Desligada», e desligada a interface é a de sempre (`active` falso). Só quem
+ * escolhe «Completa» ou «Discreta», com os recursos gráficos no servidor, vê a nova disposição:
+ * «Ajuda» e «Reportar problema» na barra de topo. Por rota muda apenas a FIGURA.
  *
  * A LISTA DE AUSÊNCIA É FECHADA E VIVE AQUI, por nome de rota: grelhas e correção, resultados,
  * pautas, quadro síntese, classificações, avaliação individual, relatórios, impressões, PDF e
@@ -86,7 +86,7 @@ final class LapisCharacterContext
     }
 
     /**
-     * @return array{available: bool, figure: bool, presence: string, articles: list<array{id: string, title: string, summary: string}>, newAccount: bool, base: string}
+     * @return array{available: bool, active: bool, figure: bool, presence: string, articles: list<array{id: string, title: string, summary: string}>, newAccount: bool, base: string}
      */
     public function props(Request $request): array
     {
@@ -98,6 +98,8 @@ final class LapisCharacterContext
         // O assistente por IA tem entrada própria (o Centro de Ajuda): ali não há figura.
         $figure = $available && self::showsOn($route) && ! ($route === 'help.index' && $this->assistant->isAvailable());
 
+        $presence = LapisPresence::tryFrom((string) $user?->lapis_presence) ?? LapisPresence::Off;
+
         $articles = array_values($this->helpCenter->forContext((string) $route)
             ->take(3)
             ->map(fn (HelpArticle $article): array => ['id' => $article->id, 'title' => $article->title, 'summary' => $article->summary])
@@ -108,8 +110,9 @@ final class LapisCharacterContext
 
         return [
             'available' => $available,
+            'active' => $available && $presence !== LapisPresence::Off,
             'figure' => $figure,
-            'presence' => (LapisPresence::tryFrom((string) $user?->lapis_presence) ?? LapisPresence::Off)->value,
+            'presence' => $presence->value,
             'articles' => $articles,
             'newAccount' => $since !== '' && $createdAt !== null && $createdAt->greaterThanOrEqualTo(CarbonImmutable::parse($since)),
             'base' => '/'.$directory,

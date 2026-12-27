@@ -51,9 +51,12 @@ import LapisPresenceChoice from '@/components/lapis/LapisPresenceChoice.vue';
 import { useLapisHelp } from '@/composables/useLapisHelp';
 import { assetName, widthFor } from '@/lib/lapis/assets';
 
+/** `active` como o servidor o calcula. */
+const withActive = (lapis: Record<string, unknown>) => ({ active: lapis.available === true && lapis.presence !== 'desligado', ...lapis });
+
 const lapisProps = (overrides: Record<string, unknown> = {}) => ({
     auth: { user: { id: 7 } },
-    lapisCharacter: { available: true, figure: true, presence: 'completo', articles: [], newAccount: true, base: '/lapis', ...overrides },
+    lapisCharacter: withActive({ available: true, figure: true, presence: 'completo', articles: [], newAccount: true, base: '/lapis', ...overrides }),
 });
 
 /** A barra de topo, o conteúdo da página (opcional) e o que flutua. */
@@ -112,12 +115,22 @@ describe('interruptor desligado (sem a prop do servidor)', () => {
     });
 });
 
-describe('«Ajuda» está sempre na barra de topo', () => {
-    it.each(['completo', 'discreto', 'desligado'])('na presença «%s», com texto e sem esconder por largura', async (value) => {
+describe('presença desligada: a interface é a de sempre', () => {
+    it('sem «Ajuda» na barra, sem painel nem canto, e com o botão flutuante de reportar', async () => {
+        await render(lapisProps({ presence: 'desligado' }));
+
+        expect(document.querySelector('[data-lapis-header-help], [data-lapis-panel], [data-lapis-access], [data-lapis-character]')).toBeNull();
+        expect(document.querySelector('[data-original-launcher]')).not.toBeNull();
+    });
+});
+
+describe('com o Lápis ligado, «Ajuda» está na barra de topo', () => {
+    it.each(['completo', 'discreto'])('na presença «%s», com texto e sem esconder por largura', async (value) => {
         await render(lapisProps({ presence: value }));
 
         expect(header()!.textContent?.trim()).toBe('Ajuda');
         expect(header()!.className).not.toMatch(/md:hidden|sr-only/);
+        expect(header()!.className).toContain('min-h-11');
     });
 
     it('também numa página de ausência, onde não há figura em lado nenhum, nem no painel', async () => {
@@ -126,7 +139,7 @@ describe('«Ajuda» está sempre na barra de topo', () => {
         await click(header());
         expect(panel()).not.toBeNull();
         expect(access()).toBeNull();
-        expect(document.querySelector('[data-lapis-character]')).toBeNull();
+        expect(panel()!.querySelector('[data-lapis-character]')).toBeNull();
     });
 
     it('não há botão flutuante de reportar; o pedido da barra de topo abre o reporte', async () => {
@@ -181,9 +194,7 @@ describe('presença', () => {
         await render(lapisProps({ presence: 'desligado' }), [welcome()]);
         expect(figures()).toHaveLength(0);
         expect(access()).toBeNull();
-
-        await click(header());
-        expect(figures()).toHaveLength(0);
+        expect(header()).toBeNull();
     });
 
     it('discreta: sem canto e sem figura no conteúdo; a figura só dentro do painel', async () => {
@@ -207,14 +218,12 @@ describe('presença', () => {
         expect(localStorage.length).toBe(0);
     });
 
-    it('sem recursos no servidor não se oferece escolha, e a ajuda continua completa', async () => {
+    it('sem recursos no servidor fica tudo como sem o Lápis, sem imagens nem escolha', async () => {
         await render(lapisProps({ available: false, figure: false }), [welcome()]);
-        await click(header());
 
-        expect(document.querySelector('[data-lapis-character], img, [data-lapis-preference], [data-lapis-enable]')).toBeNull();
+        expect(document.querySelector('[data-lapis-header-help], [data-lapis-character], img, [data-lapis-moment]')).toBeNull();
         expect(access()).toBeNull();
-        expect(panel()!.querySelector('[data-lapis-help-center]')).not.toBeNull();
-        expect(panel()!.querySelector('[data-lapis-report]')).not.toBeNull();
+        expect(document.querySelector('[data-original-launcher]')).not.toBeNull();
         expect(mount(LapisPresenceChoice).find('fieldset').exists()).toBe(false);
     });
 });
@@ -225,6 +234,9 @@ describe('o canto', () => {
         const button = access()!;
 
         expect(button.tagName).toBe('BUTTON');
+        // 44×72 px (o manual pede pelo menos 44×44).
+        expect(button.className).toContain('w-11');
+        expect(button.className).toContain('h-18');
         expect(button.getAttribute('aria-label')).toBe('Abrir ajuda do Lápis');
         const label = button.querySelector('[data-lapis-access-label]')!;
         expect(label.textContent?.trim()).toBe('Ajuda');

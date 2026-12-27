@@ -24,11 +24,12 @@ withDefaults(defineProps<Props>(), {
 // O contexto (escola/superior) deste separador: regista-o e corrige uma página comum.
 useWorkContextSync();
 
-// Com o «Lápis» não há botão flutuante nem margem à direita: só o FIM da
-// página ganha folga quando há figura no canto, para o rodapé nunca ficar por baixo dela.
-const { lapis, complete } = useLapisHelp();
+// Com o «Lápis» ligado não há botão flutuante. Com figura no canto, o conteúdo ganha folga à
+// direita (44 px com a da própria página) e no fim, para o canto nunca ficar por cima de nada.
+// Desligado, fica tudo como sem ele.
+const { active, complete, cornerVisible } = useLapisHelp();
 const clearance = computed(() => {
-    if (!lapis.value) {
+    if (!active.value) {
         return 'h-[calc(8.5rem+env(safe-area-inset-bottom))] md:h-14';
     }
 
@@ -43,10 +44,10 @@ const clearance = computed(() => {
             <AppBanners />
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <ClassAccessNotice />
-            <div class="flex flex-1 flex-col">
+            <div class="flex flex-1 flex-col" :class="{ 'md:pr-6': cornerVisible }">
                 <slot />
             </div>
-            <AppFooter />
+            <AppFooter :class="{ 'md:pr-14': cornerVisible }" />
             <!-- Reserva para o que flutua por cima do fim da página, em TODAS
                  as larguras. Abaixo de `md`: a navegação inferior (56px + área
                  segura) e, por cima dela, o botão «Reportar problema»

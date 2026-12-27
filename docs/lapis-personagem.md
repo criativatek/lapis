@@ -9,6 +9,9 @@ canto e integração na ajuda. O Lápis deve saber desaparecer.
     LAPIS_CHARACTER_ASSETS=lapis             # pasta dentro de public/
     LAPIS_CHARACTER_NEW_ACCOUNTS_SINCE=      # AAAA-MM-DD; vazio: sem cartão de acolhimento
 
+Em produção (proposta para a 0.335.0): `LAPIS_CHARACTER_ENABLED=true` e
+`LAPIS_CHARACTER_NEW_ACCOUNTS_SINCE=2026-12-27`, definidos no `.env` antes da publicação.
+
 Com o interruptor desligado o servidor não partilha nada, a rota de escrita responde 404 e a
 aplicação fica como sempre.
 
@@ -20,11 +23,15 @@ mesmo computador. É apagada na anonimização da conta. Não entra na cópia de
 
 No browser fica só a marca «já viu o acolhimento», por conta (`lapis.moment.welcome.<id>`).
 
-## Ajuda sem a personagem
+## O que muda na interface
 
-Com o interruptor ligado, em **todas** as páginas com sessão há «Ajuda» em texto e o ícone
-«Reportar problema» na barra de topo; não há botão flutuante. O painel tem só ajuda local
-(artigos da página, pesquisa, Centro de Ajuda, reporte). Nada disto depende da figura nem da IA.
+Com a presença «Desligada» (a omissão) **nada muda**: o acesso à ajuda e o botão flutuante
+«Reportar problema» ficam como sempre. A única novidade é a escolha em Definições → Aparência (e,
+nas contas novas, o cartão de acolhimento).
+
+Só com «Completa» ou «Discreta» há «Ajuda» em texto e o ícone «Reportar problema» na barra de
+topo, sem botão flutuante. O painel tem só ajuda local (artigos da página, pesquisa, Centro de
+Ajuda, reporte). Nada disto depende da IA. Sem os recursos gráficos, comporta-se como desligada.
 
 ## Onde há figura
 
@@ -34,8 +41,10 @@ Com o interruptor ligado, em **todas** as páginas com sessão há «Ajuda» em 
 | Acolhimento no Painel | 02 | 72 | conta nova sem turma, uma vez; «Completa» (desligada, o cartão deixa ligar) |
 | Canto, a partir de 768 px | 11 | 72 | «Completa» |
 
-Uma figura de cada vez: painel, depois acolhimento, depois canto. O canto está em `z-5`: qualquer
-barra ou cabeçalho fixo da página fica por cima. Sem animações em repouso; a revelação ao passar
+Uma figura de cada vez: painel, depois acolhimento, depois canto. O canto tem 44×72 px de área
+ativa e o conteúdo ganha a folga correspondente à direita enquanto ele existe; está em `z-5`,
+por isso qualquer barra ou cabeçalho fixo da página fica por cima. **Abaixo de 768 px não há
+canto**, para não tapar conteúdo: o acesso à ajuda é o «Ajuda» (44 px) da barra de topo. Sem animações em repouso; a revelação ao passar
 ou focar respeita `prefers-reduced-motion`.
 
 **Nunca** em grelhas e correção, resultados, pautas, quadro síntese, classificações, avaliação
@@ -58,7 +67,8 @@ altura, variante C+):
 Se faltar um, não há figura nem escolha de presença; a ajuda continua completa. Se uma imagem
 falhar a carregar, saem todas: nunca há imagem partida nem substituto.
 
-A `lapis-11-discreto-direita` é uma **derivação própria**, não um original: a pose 01 inclinada 16°
+**DERIVAÇÃO PROVISÓRIA, para apreciação do responsável.** A `lapis-11-discreto-direita` é uma
+derivação própria, não um original: a pose 01 inclinada 16°
 e cortada a direito junto à margem. A pose 11 original espreita da esquerda e espelhá-la inverteria
 as aparas e o traço.
 
