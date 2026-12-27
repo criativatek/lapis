@@ -773,24 +773,44 @@ assinada anterior. **Nenhuma base jurídica nova é afirmada.**
 
 As ligações assinadas geradas antes da 0.285.0 continuam a valer até expirarem (7 dias), mas passam a abrir a mesma autorização curta do código (45 minutos, nunca para além da validade da ligação), a que se aplica tudo o que está dito acima.
 
-## Ensino superior: vigência própria e condições aceites (infraestrutura, desligada)
+## Ensino superior: condições específicas, vigência geral e aceitações
 
-**Textos legais.** `lapis.legal.higher_education_effective_from` (`LAPIS_LEGAL_HIGHER_EDUCATION_DATE`, vazia) tem o
-mesmo comportamento das outras datas: anúncio 7 dias antes (faixa e `?versao=proxima` na Política e no Acordo),
-e na data as versões dos Termos, da Política e do Acordo passam a ser essa. Os parágrafos vivem em
-`App\Support\Legal\HigherEducationLegalTexts`, **hoje vazio**: sem textos aprovados a data é ignorada. Ao
-inserir os textos aprovados (F1–F4, CT), inserir também as substituições de terminologia (TERM-1 a TERM-5)
-condicionadas a `LegalDocuments::describesHigherEducation()` e auditar aqui cada frase.
+**Textos legais.** Os parágrafos vivem em `App\Support\Legal\HigherEducationLegalTexts` e publicam-se em dois
+momentos independentes:
+
+1. **Condições específicas** (`/condicoes-ensino-superior`), com `LAPIS_LEGAL_HIGHER_EDUCATION_CONDITIONS_DATE`.
+   Sem antecedência: aplicam-se só a quem as aceita, no ecrã de condições, com a caixa única. Os Termos, a
+   Política, o Acordo, as suas datas e a faixa ficam como estavam. É o que abre a modalidade «dados reais».
+2. **Documentos gerais**, com `LAPIS_LEGAL_HIGHER_EDUCATION_DATE` (anúncio 7 dias antes,
+   `PrivacyVersion::ADVANCE_NOTICE_DAYS`, inalterada). Entram as secções do superior, a terminologia (TERM-1 a
+   TERM-5), os deveres de quem usa e, havendo o segundo prestador de IA em vigor, a Google passa a «Prestadores
+   anteriores».
+
+**Prazo aplicável.** Nenhuma norma legal fixa prazo para acrescentar esta área. O art. 28.º, n.º 2, do RGPD só
+respeita à alteração de subcontratantes (aqui não se acrescenta nenhum). Os Termos e o Acordo dizem
+«procuraremos avisar (…) antes de a nova versão produzir efeitos»: para quem adere, a aceitação expressa de
+documentos que pode ler antes satisfaz essa cláusula; para os restantes mantém-se o anúncio normal.
+
+**Auditoria das afirmações.** Cifra do nome e do número: `StudentIdentity` (casts `encrypted`). Justificações,
+motivos e valores anteriores cifrados: `HigherEducationImprovement`, `HigherEducationScoreEvent`,
+`HigherEducationCorrection`. Anular e repor sem apagar: `AnnulHigherEducationEnrollment`,
+`SaveHigherEducationExamAttempt`. Corrigir: `CorrectHigherEducationStudent`, `UpdateHigherEducationUnit`.
+Exportação sem a capacidade, com folha por UC: `HigherEducationPersonalExportSheetTest`. Encerramento:
+`AnonymiseClosedAccount::eraseHigherEducationTexts`. IA excluída: grupo `school-class`,
+`HelpAssistantController`, `ReportWritingAssistant`, `ReportPolicy`. Pontuações por questão: só com o modelo
+`HigherEducationGrid` presente. Retirada da identificação e reaplicação após restauro são **procedimentos
+assistidos** (privados), não funcionalidades: têm de existir no runbook. A eliminação total das classificações
+não se promete. Os 15 dias de conclusão restrita não se anunciam (não existem).
 
 **Condições no ecrã.** `config/higher_education_conditions.php` tem duas modalidades, `synthetic` e `real_data`
-(esta por aprovar), com UMA só caixa de aceitação; os deveres de quem usa explicam-se nos documentos, sem segunda
+com UMA só caixa de aceitação; os deveres de quem usa explicam-se nos documentos, sem segunda
 declaração. Cada aceitação (versão das condições, data de vigência dos Termos, do Acordo e da Política, e momento) fica em `higher_education_condition_acceptances` (só acrescenta) e no
 registo de atividade. Mudar um dos três documentos volta a pedir a adesão. Sem aceitar a versão em vigor, as rotas de escrita de `/superior` redirecionam para o ecrã;
 consulta e exportação continuam, e a faixa limita aos dados fictícios.
 
 «Dados reais» exige, ao mesmo tempo: autorização da conta (`LAPIS_HIGHER_EDUCATION_REAL_DATA_ORGANIZATIONS`, ids
-separados por vírgulas, ou a chave global `LAPIS_HIGHER_EDUCATION_REAL_DATA_ENABLED`), os textos do superior em
-vigor, um acesso que não venha da ativação autónoma e autenticação em dois passos ativa. Quem já aceitou dados
+separados por vírgulas, ou a chave global `LAPIS_HIGHER_EDUCATION_REAL_DATA_ENABLED`), as condições específicas
+publicadas, um acesso que não venha da ativação autónoma e autenticação em dois passos ativa. Quem já aceitou dados
 reais e desativa a 2FA fica sem escrita até a reativar. A IA continua excluída do superior. O restauro de uma
 cópia de segurança não passa por este portão (é recuperação de trabalho próprio), mas numa organização autorizada a
 dados reais uma cópia com dados do superior exige 2FA ativa. Unir ou regularizar fichas de alunos repetidas passa

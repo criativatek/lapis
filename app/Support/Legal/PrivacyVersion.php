@@ -421,6 +421,24 @@ final class PrivacyVersion
             : null;
     }
 
+    /**
+     * AS CONDIÇÕES ESPECÍFICAS DO ENSINO SUPERIOR ESTÃO PUBLICADAS: consultáveis por qualquer pessoa e
+     * aplicáveis a quem as aceitar expressamente. Data própria
+     * (`lapis.legal.higher_education_conditions_published_on`), SEM antecedência: não mudam nada a quem não
+     * adere, e por isso não dependem de ADVANCE_NOTICE_DAYS nem mudam a versão dos documentos gerais. Com os
+     * documentos gerais já a descrever o ensino superior, contam como publicadas.
+     */
+    public static function higherEducationConditionsDate(): ?CarbonImmutable
+    {
+        if (! app(HigherEducationLegalTexts::class)->available()) {
+            return null;
+        }
+
+        $at = self::configuredDate('lapis.legal.higher_education_conditions_published_on');
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : self::higherEducationAt();
+    }
+
     /** Uma data de configuração (AAAA-MM-DD), válida e exacta, ou nulo. */
     private static function configuredDate(string $key): ?CarbonImmutable
     {

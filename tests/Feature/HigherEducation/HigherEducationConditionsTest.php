@@ -87,6 +87,26 @@ class HigherEducationConditionsTest extends TestCase
         config(['lapis.legal.higher_education_effective_from' => now()->subDay()->toDateString(), 'lapis.higher_education.real_data_enabled' => true]);
     }
 
+    public function test_published_specific_conditions_allow_individual_adherence_to_real_data_without_waiting(): void
+    {
+        $this->enableTwoFactor($this->teacher);
+        config([
+            'lapis.higher_education.real_data_organizations' => [$this->organization->id],
+            'lapis.legal.higher_education_conditions_published_on' => now()->toDateString(),
+        ]);
+        $version = config('higher_education_conditions.real_data.version');
+
+        $this->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('conditions.mode', 'real_data')
+            ->where('specificConditionsPublished', true));
+        // Nada é aceite por si: sem a caixa marcada não há adesão.
+        $this->accept(['version' => $version, 'accept' => false])->assertSessionHasErrors('accept');
+        $this->assertSame(0, $this->acceptances());
+
+        $this->accept(['version' => $version])->assertSessionHasNoErrors();
+        $this->post('/superior/anos', self::YEAR)->assertSessionHasNoErrors();
+    }
+
     private function enableTwoFactor(User $user): void
     {
         $user->forceFill(['two_factor_secret' => encrypt('segredo-ficticio'), 'two_factor_confirmed_at' => now()])->save();
@@ -278,7 +298,33 @@ class HigherEducationConditionsTest extends TestCase
         // Chave ligada mas textos ainda não em vigor (data futura, ou data sem textos).
         config(['lapis.higher_education.real_data_enabled' => true, 'lapis.legal.higher_education_effective_from' => now()->addDays(3)->toDateString()]);
         $this->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page->where('conditions.mode', 'synthetic'));
-        $this->app->instance(HigherEducationLegalTexts::class, new HigherEducationLegalTexts);
+        $this->app->instance(HigherEducationLegalTexts::class, new class extends HigherEducationLegalTexts
+        {
+            public function privacySection(): array
+            {
+                return [];
+            }
+
+            public function privacyRetention(): array
+            {
+                return [];
+            }
+
+            public function processingCategories(): array
+            {
+                return [];
+            }
+
+            public function processingSupport(): array
+            {
+                return [];
+            }
+
+            public function termsSection(): array
+            {
+                return [];
+            }
+        });
         config(['lapis.legal.higher_education_effective_from' => now()->subDay()->toDateString()]);
         $this->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page->where('conditions.mode', 'synthetic'));
 

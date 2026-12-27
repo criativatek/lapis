@@ -60,15 +60,75 @@ class HigherEducationLegalVersionTest extends TestCase
         config(['lapis.legal.higher_education_effective_from' => $date]);
     }
 
-    public function test_no_approved_text_is_shipped_and_a_date_alone_changes_nothing(): void
+    public function test_the_texts_ship_but_without_a_date_nothing_changes(): void
     {
-        $this->assertFalse(app(HigherEducationLegalTexts::class)->available());
-        $before = $this->documents();
+        $this->assertTrue(app(HigherEducationLegalTexts::class)->available());
+        $general = (string) json_encode($this->documents(), JSON_UNESCAPED_UNICODE);
 
-        $this->date(now()->subDay()->toDateString());
+        $this->assertStringNotContainsString('unidades curriculares', $general);
+        $this->assertNull(PrivacyVersion::higherEducationDate());
+        $this->assertNull(PrivacyVersion::higherEducationConditionsDate());
+        $this->assertNull(LegalDocuments::higherEducationConditions());
+        $this->get('/condicoes-ensino-superior')->assertNotFound();
+    }
+
+    public function test_the_specific_conditions_are_readable_at_once_and_leave_the_general_documents_untouched(): void
+    {
+        $before = $this->documents();
+        $today = now()->toDateString();
+        config(['lapis.legal.higher_education_conditions_published_on' => $today]);
 
         $this->assertSame($before, $this->documents());
-        $this->assertNull(PrivacyVersion::higherEducationDate());
+        $this->assertNull(PrivacyVersion::higherEducationNoticeAt());
+        $this->assertSame(7, PrivacyVersion::ADVANCE_NOTICE_DAYS);
+
+        $document = LegalDocuments::higherEducationConditions();
+        $this->assertSame($today, $document['effective_from']);
+        $text = (string) json_encode($document, JSON_UNESCAPED_UNICODE);
+
+        foreach (['pelo menos 30 dias', '31 de agosto de 2027', 'número de estudante', 'não são usados em funcionalidades de inteligência artificial', 'Não há aceitação automática, pré-selecionada nem retroativa', 'contacte-nos e tratamos o pedido'] as $expected) {
+            $this->assertStringContainsString($expected, $text, $expected);
+        }
+        // Não se promete o que o código ou o procedimento ainda não fazem.
+        foreach (['15 dias', 'eliminamos também as classificações', 'Gemini', 'é a mesma nas duas áreas'] as $absent) {
+            $this->assertStringNotContainsString($absent, $text, $absent);
+        }
+        // As pontuações por questão só se declaram com as grelhas na aplicação.
+        $this->assertSame(class_exists('App\\Models\\HigherEducationGrid'), str_contains($text, 'pontuações de cada questão'));
+
+        $this->get('/condicoes-ensino-superior')->assertOk();
+    }
+
+    public function test_a_future_publication_date_publishes_nothing(): void
+    {
+        config(['lapis.legal.higher_education_conditions_published_on' => now()->addDay()->toDateString()]);
+
+        $this->assertNull(LegalDocuments::higherEducationConditions());
+    }
+
+    public function test_the_general_documents_take_in_higher_education_and_retire_google_on_their_own_date(): void
+    {
+        config([
+            'lapis.legal.ai_provider_effective_from' => now()->subMonth()->toDateString(),
+            'lapis.legal.ai_second_provider_effective_from' => now()->subDays(20)->toDateString(),
+        ]);
+        $before = (string) json_encode(LegalDocuments::subprocessors(), JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('Google, através do serviço Gemini API — funcionalidades', $before);
+
+        config(['lapis.legal.higher_education_effective_from' => now()->toDateString()]);
+
+        $list = LegalDocuments::subprocessors();
+        $active = collect($list['sections'])->firstWhere('heading', 'Inteligência artificial');
+        $this->assertStringNotContainsString('Google', implode(' ', $active['body']));
+        $this->assertStringContainsString('Anthropic', implode(' ', $active['body']));
+        $this->assertContains('Prestadores anteriores', array_column($list['sections'], 'heading'));
+        $this->assertSame(now()->toDateString(), $list['effective_from']);
+
+        $general = (string) json_encode($this->documents(), JSON_UNESCAPED_UNICODE);
+        foreach (['os alunos e os estudantes do ensino superior', 'instituição de ensino superior', 'No ensino básico e secundário, a maioria', 'O que lhe cabe a si', 'número de processo ou número de estudante'] as $expected) {
+            $this->assertStringContainsString($expected, $general, $expected);
+        }
+        $this->assertStringNotContainsString('OS PRESTADORES.', $general);
     }
 
     public function test_without_a_valid_date_the_texts_stay_out(): void

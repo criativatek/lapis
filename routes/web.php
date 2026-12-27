@@ -204,6 +204,7 @@ Route::get('termos', [LegalController::class, 'terms'])->name('legal.terms');
 Route::get('privacidade', [LegalController::class, 'privacy'])->name('legal.privacy');
 Route::get('tratamento-de-dados', [LegalController::class, 'processing'])->name('legal.processing');
 Route::get('subcontratantes', [LegalController::class, 'subprocessors'])->name('legal.subprocessors');
+Route::get('condicoes-ensino-superior', [LegalController::class, 'higherEducation'])->name('legal.higher-education');
 
 // Not tenant data — the changelog is the same for everyone, so it stays
 // outside the 'organization' group (no tenant resolution needed).

@@ -24,6 +24,7 @@ const props = defineProps<{
     };
     twoFactorRequired: boolean;
     acceptedOn: string | null;
+    specificConditionsPublished?: boolean;
 }>();
 
 const form = useForm({
@@ -82,6 +83,16 @@ function submit(): void {
             <a href="/tratamento-de-dados" target="_blank" class="underline"
                 >Acordo de Tratamento de Dados</a
             >
+            <template v-if="specificConditionsPublished">
+                ·
+                <a
+                    href="/condicoes-ensino-superior"
+                    target="_blank"
+                    class="underline"
+                    data-test="specific-conditions"
+                    >Condições específicas do Ensino Superior</a
+                >
+            </template>
         </p>
 
         <p

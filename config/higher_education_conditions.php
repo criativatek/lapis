@@ -2,7 +2,7 @@
 
 /*
 |--------------------------------------------------------------------------
-| Condições da fase experimental do ensino superior — PROPOSTA «a aprovar»
+| Condições da fase experimental do ensino superior — fase experimental
 |--------------------------------------------------------------------------
 |
 | O ÚNICO sítio onde o texto vive: os ecrãs de ativação e de aceitação mostram-no, e o registo
@@ -12,7 +12,7 @@
 | Duas modalidades: `synthetic` (só dados fictícios, a atual) e `real_data`, inacessível enquanto a
 | conta não estiver autorizada (`lapis.higher_education.real_data_*`) e sem autenticação em dois
 | passos. Há UMA só caixa de aceitação: os deveres de quem usa explicam-se nos documentos.
-| A de dados reais é a PROPOSTA de textos-legais (TEXTOS-F1-F4.md §8.1), por aprovar.
+| Os textos completos estão nas Condições específicas (`/condicoes-ensino-superior`).
 |
 | Origem: textos-legais-F1-F4-20261226/AVISO-FASE-EXPERIMENTAL.
 |
@@ -20,14 +20,14 @@
 
 return [
     'synthetic' => [
-        'version' => 'experimental-2026-12-28-a-aprovar',
+        'version' => 'experimental-2026-12-28',
 
         'items' => [
             ['title' => 'É experimental.', 'body' => 'Pode mudar, ter falhas ou deixar de estar disponível. Confirme sempre os resultados antes de os usar; a pauta oficial é a da sua instituição.'],
             ['title' => 'É gratuito durante a experimentação', 'body' => '(prevista até :until). Não há cobrança automática no fim.'],
             ['title' => 'Avisamos com antecedência', 'body' => 'antes de qualquer mudança das condições. Nada passa a ser pago sem a sua aceitação.'],
-            ['title' => 'Use apenas dados fictícios.', 'body' => 'Com estas condições não introduza nomes, números ou classificações de estudantes reais.'],
-            ['title' => 'O que introduzir pode não poder ser retirado.', 'body' => 'Nesta fase, a aplicação não permite eliminar estudantes nem unidades curriculares.'],
+            ['title' => 'Use apenas dados fictícios.', 'body' => 'Nesta modalidade, não introduza nomes, números ou classificações de estudantes reais.'],
+            ['title' => 'O que introduzir pode não poder ser retirado.', 'body' => 'Pode corrigir e anular inscrições, mas a aplicação não permite eliminar estudantes nem unidades curriculares.'],
             ['title' => 'Se as condições mudarem ou a experimentação terminar', 'body' => ', os seus dados não são apagados automaticamente por esse motivo, e pode sempre exportá-los em Configurações › Perfil, «Exportar os meus dados».'],
         ],
 
@@ -35,16 +35,16 @@ return [
     ],
 
     'real_data' => [
-        'version' => 'superior-experimental-dados-reais-a-aprovar',
+        'version' => 'superior-experimental-dados-reais-2026-12-28',
 
         'items' => [
-            ['title' => 'É experimental.', 'body' => 'Pode mudar, ter falhas ou deixar de estar disponível. Confirme sempre os resultados antes de os usar; a pauta oficial é a da sua instituição.'],
-            ['title' => 'A adesão é voluntária.', 'body' => 'Pode deixar de usar esta área quando quiser. O que registou fica guardado na sua conta.'],
-            ['title' => 'É gratuito durante a experimentação', 'body' => '(prevista até :until). Não há cobrança automática. A continuidade depois dessa data depende de uma subscrição que inclua o ensino superior, se estiver disponível; avisamos com pelo menos 30 dias de antecedência e nada passa a ser pago sem a sua aceitação.'],
-            ['title' => 'Dados de estudantes reais.', 'body' => 'Introduza-os só se for o responsável pelo tratamento ou estiver autorizado pelo responsável competente (por exemplo, a sua instituição), e se as regras da instituição o permitirem. Introduza apenas o necessário. Informar os estudantes cabe ao responsável pelo tratamento.'],
-            ['title' => 'Como estão protegidos.', 'body' => 'O nome e o número são guardados cifrados, cada conta só vê os seus dados, e os dados do ensino superior não são usados em inteligência artificial.'],
-            ['title' => 'Corrigir e retirar.', 'body' => 'Pode corrigir o nome e o número e anular inscrições e tentativas registadas por engano. Para eliminar a identificação de um estudante, peça-nos ajuda: fazemo-lo a seu pedido.'],
-            ['title' => 'O seu trabalho fica preservado.', 'body' => 'No fim da fase experimental nada é apagado por esse motivo, e pode sempre exportar tudo em Configurações › Perfil, «Exportar os meus dados», com uma folha por unidade curricular.'],
+            ['title' => 'É experimental.', 'body' => 'Pode mudar, ter falhas ou deixar de estar disponível. Confirme sempre os resultados; a pauta oficial é a da sua instituição.'],
+            ['title' => 'É gratuito durante a experimentação', 'body' => '(prevista até :until). Pode ser prolongada. Não há cobrança automática; avisamos com pelo menos 30 dias de antecedência e nada passa a ser pago sem a sua aceitação.'],
+            ['title' => 'Os dados dos seus estudantes.', 'body' => 'Use esta área no âmbito das suas funções e segundo as regras da sua instituição. Introduza só o necessário — nas justificações, sem motivos de saúde. Informar os estudantes cabe ao responsável pelo tratamento; há um texto-modelo no Centro de Ajuda.'],
+            ['title' => 'Como estão protegidos.', 'body' => 'O nome e o número são guardados cifrados, só a sua conta os vê, e os dados do ensino superior não são usados em inteligência artificial.'],
+            ['title' => 'Autenticação em dois passos.', 'body' => 'É obrigatória para usar dados reais nesta fase.'],
+            ['title' => 'Corrigir, retirar e exportar.', 'body' => 'Pode corrigir nomes e números e anular inscrições e tentativas registadas por engano. Para retirar um estudante, peça-nos ajuda. Pode exportar tudo em Configurações › Perfil, «Exportar os meus dados».'],
+            ['title' => 'Condições específicas.', 'body' => 'As Condições específicas do Ensino Superior complementam os Termos, a Política de Privacidade e o Acordo de Tratamento de Dados, e aceita-as com eles.'],
         ],
 
         'acceptance' => 'Li e aceito os Termos e Condições e o Acordo de Tratamento de Dados e tomei conhecimento da Política de Privacidade.',

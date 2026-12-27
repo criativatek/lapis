@@ -183,6 +183,12 @@ return [
         // pelo menos 7 dias de antecedência. É também condição da modalidade «dados reais» (lapis.higher_education).
         'higher_education_effective_from' => env('LAPIS_LEGAL_HIGHER_EDUCATION_DATE'),
 
+        // AS CONDIÇÕES ESPECÍFICAS DO ENSINO SUPERIOR (`/condicoes-ensino-superior`): os mesmos textos, publicados
+        // à parte para adesão expressa e individual, sem antecedência. Não mudam os Termos, a Política nem o
+        // Acordo de quem não adere. Vazia por defeito; definir a data (YYYY-MM-DD) publica-as. É também o que
+        // permite a modalidade «dados reais», além da organização autorizada, da aceitação e da 2FA.
+        'higher_education_conditions_published_on' => env('LAPIS_LEGAL_HIGHER_EDUCATION_CONDITIONS_DATE'),
+
     ],
 
     /*

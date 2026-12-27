@@ -26,15 +26,15 @@ final class Conditions
     }
 
     /**
-     * A autorização da organização: a chave global ou a lista de organizações, os textos legais do
-     * ensino superior em vigor, e um acesso que não venha da ativação autónoma.
+     * A autorização da organização: a chave global ou a lista de organizações, as condições específicas
+     * do ensino superior publicadas, e um acesso que não venha da ativação autónoma.
      */
     public static function realDataAuthorised(Organization $organization): bool
     {
         $listed = in_array((int) $organization->getKey(), (array) config('lapis.higher_education.real_data_organizations'), true);
 
         return ($listed || config('lapis.higher_education.real_data_enabled') === true)
-            && PrivacyVersion::describesHigherEducation()
+            && PrivacyVersion::higherEducationConditionsDate() !== null
             && ! Activation::accessIsSelfService((int) $organization->getKey());
     }
 
