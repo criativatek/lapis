@@ -75,6 +75,9 @@ class InstrumentGridDocumentArticleTest extends TestCase
         // ADR-0022: a classificação é a do elemento, pontuação obtida sobre a cotação aplicável.
         $this->assertStringContainsString('A CLASSIFICAÇÃO É A DO ELEMENTO', $text);
         $this->assertStringContainsString('pontuação obtida sobre a cotação aplicável', $text);
+        // Domínio retirado ou sem domínio: conta para o elemento, não para o período; o bónus não tem efeito.
+        $this->assertStringContainsString('contam para o elemento, mas não para o período', $text);
+        $this->assertStringContainsString('sem domínio, não tem efeito na classificação', $text);
         $this->assertStringContainsString('não é a classificação do período', $text);
         $this->assertStringContainsString('não foi avaliado — não é zero', $text);
     }

@@ -627,7 +627,8 @@ const continuousUnitsSentence = computed(() => {
                                                 <td v-if="showQuantitative" class="py-1 pr-3 text-right tabular-nums">
                                                     {{ withFullAbsence(row.result.full_absence, percent(row.result.normalized_value)) }}
                                                     <!-- Domínio retirado da versão atual (9.6): o que ficou registado vê-se
-                                                         à parte, com os pontos, e nunca entra no resultado nem no nível. -->
+                                                         à parte, com os pontos. Já conta na classificação do elemento ao lado
+                                                         (ADR-0022), mas nunca no período. -->
                                                     <span
                                                         v-for="removed in row.result.removed_domains ?? []"
                                                         :key="removed.domain_id"

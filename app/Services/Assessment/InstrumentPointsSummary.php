@@ -103,8 +103,10 @@ class InstrumentPointsSummary
      * acompanhamento, «Neste elemento»): inverter a decisão muda o número em todas ao mesmo tempo.
      * ATENÇÃO, para quem a inverter: com `false` fica por resolver (2.ª revisão, 27/12/2026) — o ajuste do
      * bónus de um domínio retirado (BonusSummary, `bonus_without_domain`) seria descontado duas vezes; a
-     * participação («Faltou») lê todas as questões normais; e uma questão repartida entre um domínio atual e
-     * um retirado conta inteira. Cada um precisa de uma correção própria antes de mudar este valor.
+     * participação («Faltou») lê todas as questões normais; uma questão repartida entre um domínio atual e
+     * um retirado conta inteira; e a «Pontuação obtida» e os subtotais da grelha (somados no cliente, em
+     * Grid.vue) e a mesma coluna do PDF continuariam a somar todas as questões. Cada um precisa de uma
+     * correção própria antes de mudar este valor.
      */
     public static function includesRemovedDomainQuestions(): bool
     {

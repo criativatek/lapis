@@ -145,7 +145,7 @@ const props = defineProps<{
         profile_update_blocked?: { version_number: number } | null;
         /** Só o professor titular aplica uma versão nova de perfil à turma. */
         can_apply_profile?: boolean;
-        /** Domínios fora do cálculo atual que os elementos da turma ainda usam (só para quem pode aplicar o perfil). */
+        /** Domínios fora do cálculo do período que os elementos da turma ainda usam (só para quem pode aplicar o perfil). */
         domains_outside_count?: number;
         archived: boolean;
         archived_at: string | null;

@@ -372,9 +372,12 @@ já autoriza, nenhuma toca numa turma, classificação ou momento):
   esperadas/mínimas de elementos.
 - *Domínios removidos* (9.6): uma pontuação dada a um domínio que a versão atual
   da turma já não tem **fica guardada** e mostra-se no contexto da versão em que
-  foi registada («Domínio X — versão 2 do perfil; fora do cálculo atual»,
-  `RemovedDomainContext`). Nunca regressa ao cálculo atual e os momentos
-  consolidados nunca se recalculam.
+  foi registada («Domínio X — versão 2 do perfil; fora do cálculo do período»,
+  `RemovedDomainContext`). Nunca regressa ao cálculo do período (desempenho por
+  domínio, pauta, acumulado) e os momentos consolidados nunca se recalculam.
+  **Exceção (§6.0):** conta para a classificação do elemento, como todas as
+  questões aplicáveis, e não para o período (decisão da coordenação, a confirmar
+  pelo responsável).
 - *Preparar o ano letivo* (9.4, `academic-years/{ano}/prepare`): reutiliza vários
   perfis disponíveis de outros anos pelo mesmo mecanismo da reutilização de um
   perfil (`PrepareAcademicYear`); as cópias nascem em preparação e nada mais se
