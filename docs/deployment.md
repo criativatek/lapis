@@ -1057,6 +1057,23 @@ chmod -R ug+rw storage bootstrap/cache
   ```
   Nenhum `UPDATE`/`DELETE` associado a esta release.
 
+## Orçamento global da IA
+
+Variáveis do `.env` do servidor (os valores não se versionam nem se escrevem em documentos ou relatórios):
+
+- `LAPIS_AI_MONTHLY_BUDGET_CENTS` — obrigatória; vazia, nenhum pedido faturável de IA é enviado.
+- `LAPIS_AI_BUDGET_USD_TO_EUR`
+- `LAPIS_AI_BUDGET_SURCHARGE_PERCENT`
+- `LAPIS_AI_BUDGET_INPUT_OVERHEAD_TOKENS`
+- `LAPIS_AI_BUDGET_USER_DAILY_SHARE_PERCENT`
+- `LAPIS_AI_BUDGET_PENDING_MINUTES`
+
+Depois de as alterar, `php artisan config:cache`. A release traz duas tabelas novas (`ai_budget_months`, `ai_budget_operations`).
+
+**Reverter esta versão é só de código.** Nunca correr `migrate:rollback` sobre o livro: apagaria o registo do que já foi gasto. O código anterior ignora as tabelas. Atenção: o código anterior também não aplica o orçamento, pelo que a IA deve ficar desligada enquanto a reversão durar.
+
+Reservas por reconciliar: `php artisan lapis:ai-budget-reconcile` (sem argumentos lista-as).
+
 ## Cloudflare / TLS
 
 - Cloudflare já está à frente do domínio. Emitir certificado no CloudPanel

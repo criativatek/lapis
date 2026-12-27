@@ -4,6 +4,8 @@ import { computed, ref, watch } from 'vue';
 import AiFeatureSwitches from '@/components/admin/ai/AiFeatureSwitches.vue';
 import type { AiFeature } from '@/components/admin/ai/AiFeatureSwitches.vue';
 import AiModelPicker from '@/components/admin/ai/AiModelPicker.vue';
+import AiBudgetPanel from '@/components/admin/AiBudgetPanel.vue';
+import type { AiBudget } from '@/components/admin/AiBudgetPanel.vue';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -118,6 +120,7 @@ const props = defineProps<{
     providers: { value: string; label: string }[];
     capabilities: Capability[];
     usage: Usage;
+    budget: AiBudget;
 }>();
 
 // The per-person reading needs its own authorization. Hiding the link is
@@ -661,6 +664,8 @@ function probeCapability(): void {
                 </table>
             </div>
         </section>
+
+        <AiBudgetPanel :budget="budget" :capabilities="capabilities" />
 
         <!-- ------------------------------------------------------------ uso -->
         <section aria-labelledby="uso-ia" class="rounded-lg border border-border p-4">

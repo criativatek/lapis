@@ -10,11 +10,15 @@ use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\AiTextRequest;
 use App\Services\Ai\AiUnavailable;
+use App\Services\Ai\Budget\AiBudgetExceeded;
+use App\Services\Ai\Budget\AiBudgetLedger;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
+use Closure;
 use Illuminate\Support\Facades\RateLimiter;
 use LogicException;
+use Throwable;
 
 /**
  * THE ONLY DOOR OUT OF THE BUILDING.
@@ -37,8 +41,11 @@ use LogicException;
  *                    holds `ai_institutional_pool` — the shared pool and the
  *                    member's share of it
  *   5. privacy       the payload is re-checked, not trusted
- *   6. the call      instruction and content as separate roles
- *   7. the meter     one row, whatever happened, with no content in it
+ *   6. budget        the most the call could cost is reserved from the global
+ *                    monthly budget, or nothing is sent
+ *   7. the call      instruction and content as separate roles, and the
+ *                    reservation is settled with what was charged
+ *   8. the meter     one row, whatever happened, with no content in it
  *
  * The order is load-bearing at both ends. Entitlement first because it is the
  * cheapest and the most likely «no», and because a school without the capability
@@ -73,6 +80,7 @@ class AiGateway
         protected AiUsageRecorder $usage,
         protected AiPayloadSanitizer $sanitizer,
         protected ?AiExternalCommunication $external = null,
+        protected ?AiBudgetLedger $budget = null,
     ) {}
 
     /**
@@ -191,6 +199,7 @@ class AiGateway
      *
      * @throws AiUnavailable when the plan does not include it, or nothing is configured
      * @throws AiQuotaExceeded when a ceiling has been reached
+     * @throws AiBudgetExceeded when the global budget cannot cover the call
      * @throws AiRequestFailed when the engine refuses, errors, times out or answers with nothing usable
      */
     public function ask(AiAsk $ask, User $user): AiAnswer
@@ -346,13 +355,55 @@ class AiGateway
         $startedAt = hrtime(true);
 
         try {
-            $response = $provider->complete(new AiTextRequest(
+            $request = new AiTextRequest(
                 instruction: $ask->instruction,
                 content: $ask->content->text,
                 temperature: $ask->temperature,
                 maxOutputTokens: $this->outputBudgetFor($ask),
-            ));
+            );
         } catch (AiRequestFailed $exception) {
+            // Refused here, by this application: nothing to reserve or settle.
+            $this->usage->failed(
+                $ask,
+                $organization,
+                $user,
+                provider: $provider->name(),
+                model: $provider->model(),
+                errorCategory: $exception->category(),
+                durationMilliseconds: $this->elapsed($startedAt),
+            );
+
+            throw $exception;
+        }
+
+        // THE GLOBAL MONTHLY BUDGET, at the wire so that no path can skip it,
+        // the operator's own tests included. No reservation, no request — and
+        // no other provider is tried.
+        $ledger = $this->budget ??= app(AiBudgetLedger::class);
+
+        try {
+            $reservation = $ledger->reserve($provider, $request, $ask, $organization, $user);
+        } catch (AiBudgetExceeded $exception) {
+            $this->usage->blocked($ask, $organization, $user, $exception->scope(), $provider->name(), $provider->model());
+
+            throw $exception;
+        }
+
+        $startedAt = hrtime(true);
+
+        try {
+            $response = $provider->complete($request);
+        } catch (AiRequestFailed $exception) {
+            $this->settle(fn () => match (true) {
+                $exception->wasNotBilled() => $ledger->release($reservation),
+                default => $ledger->settle(
+                    $reservation,
+                    $exception->answeringModel(),
+                    $exception->inputTokens(),
+                    $exception->outputTokens(),
+                ),
+            });
+
             $this->usage->failed(
                 $ask,
                 $organization,
@@ -367,13 +418,33 @@ class AiGateway
             );
 
             throw $exception;
+        } catch (Throwable $exception) {
+            // Something broke after the request may have left: the maximum.
+            $this->settle(fn () => $ledger->settleMaximum($reservation));
+
+            throw $exception;
         }
+
+        $this->settle(fn () => $ledger->settle($reservation, $response->model, $response->inputTokens, $response->outputTokens));
 
         $answer = AiAnswer::from($response, $ask->content, $this->elapsed($startedAt));
 
         $this->usage->succeeded($ask, $answer, $organization, $user, $this->elapsed($startedAt));
 
         return $answer;
+    }
+
+    /**
+     * A settlement that fails leaves the reservation committed, to be
+     * reconciled; it never takes the answer away from whoever asked.
+     */
+    protected function settle(Closure $settlement): void
+    {
+        try {
+            $settlement();
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**
