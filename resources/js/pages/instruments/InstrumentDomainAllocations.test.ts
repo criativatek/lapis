@@ -102,3 +102,21 @@ describe('impacto nas propostas', () => {
         expect(second.text()).not.toContain('não frequenta a disciplina');
     });
 });
+
+describe('leitura só da parte num domínio retirado', () => {
+    const readOnly = (wrapper: ReturnType<typeof mountAllocations>) =>
+        wrapper.findAll('input').map((input) => input.attributes('readonly') !== undefined);
+
+    it('numa questão repartida, a linha do domínio retirado não se edita', () => {
+        const wrapper = mountAllocations([
+            { domain_id: 1, points: 20 },
+            { domain_id: 9, points: 10 },
+        ]);
+
+        expect(readOnly(wrapper)).toEqual([false, true]);
+    });
+
+    it('sozinho na questão, os pontos continuam editáveis (são sempre 100 %)', () => {
+        expect(readOnly(mountAllocations([{ domain_id: 9, points: 30 }]))).toEqual([false]);
+    });
+});

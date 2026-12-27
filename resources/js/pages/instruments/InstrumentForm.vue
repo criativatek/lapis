@@ -843,6 +843,38 @@ function toggleQuickAllocations(item: ItemRow): void {
 
 let previousSelectedDomainIds = [...selectedDomainIds.value];
 
+// Desmarcar um domínio retirado tem de se poder desfazer: voltar a marcá-lo não
+// cria questões novas (o servidor recusa-as), repõe as que lá estavam.
+const removedDomainUndo = new Map<number, { original: ItemRow; copy: ItemRow }[]>();
+
+function copyOfItems(): { original: ItemRow; copy: ItemRow }[] {
+    return form.items.map((item) => ({ original: item, copy: { ...item, domains: item.domains.map((allocation) => ({ ...allocation })) } }));
+}
+
+/** Devolve se ficaram questões criadas depois (é preciso renumerar). */
+function restoreItems(entries: { original: ItemRow; copy: ItemRow }[]): boolean {
+    const originals = new Set(entries.map((entry) => entry.original));
+    const restored = entries.map(({ original, copy }) =>
+        form.items.includes(original) ? { ...copy, label: original.label, criterion_note: original.criterion_note } : copy,
+    );
+    // Questões criadas entretanto ficam; a questão vazia de substituição não.
+    const added = form.items.filter((item) => !originals.has(item) && item.domains.length > 0);
+
+    form.items = [...restored, ...added];
+    expandedQuickAllocations.value = new Set();
+
+    return added.length > 0;
+}
+
+function canToggleDomain(domain: Option): boolean {
+    return (
+        !domain.removed ||
+        selectedDomainIds.value.includes(domain.id) ||
+        removedDomainUndo.has(domain.id) ||
+        form.items.some((item) => item.domains.some((allocation) => allocation.domain_id === domain.id))
+    );
+}
+
 watch(selectedDomainIds, (domainIds) => {
     if (creationMode.value !== 'quick') {
         previousSelectedDomainIds = [...domainIds];
@@ -860,6 +892,10 @@ watch(selectedDomainIds, (domainIds) => {
     }
 
     for (const domainId of removed) {
+        if (isRemovedDomain(domainId)) {
+            removedDomainUndo.set(domainId, copyOfItems());
+        }
+
         form.items = form.items.filter((item) => homeDomainId(item) !== domainId);
 
         for (const item of form.items) {
@@ -880,7 +916,23 @@ watch(selectedDomainIds, (domainIds) => {
         }
     }
 
+    // Repor é desfazer: cotações e códigos voltam a ser os que eram.
+    let restored = false;
+    let addedSinceRemoval = false;
+
     for (const domainId of added) {
+        if (isRemovedDomain(domainId)) {
+            const entries = removedDomainUndo.get(domainId);
+
+            if (entries) {
+                addedSinceRemoval = restoreItems(entries);
+                removedDomainUndo.delete(domainId);
+                restored = true;
+            }
+
+            continue;
+        }
+
         const placeholder = form.items.length === 1 && form.items[0].domains.length === 0
             ? form.items[0]
             : null;
@@ -902,8 +954,13 @@ watch(selectedDomainIds, (domainIds) => {
             domains: [],
         }];
     } else {
-        renumberQuickItems();
-        distributeQuickPoints();
+        if (!restored || addedSinceRemoval) {
+            renumberQuickItems();
+        }
+
+        if (!restored) {
+            distributeQuickPoints();
+        }
     }
 
     previousSelectedDomainIds = [...domainIds];
@@ -1836,6 +1893,7 @@ function syncWithServer(): void {
         form.groups = server.groups;
         form.items = server.items;
         expandedQuickAllocations.value = new Set();
+        removedDomainUndo.clear();
 
         if (missing.length > 0) {
             selectedDomainIds.value = [...selectedDomainIds.value, ...missing];
@@ -2169,7 +2227,7 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                             type="checkbox"
                             :value="domain.id"
                             class="size-4"
-                            :disabled="domain.removed && !selectedDomainIds.includes(domain.id)"
+                            :disabled="!canToggleDomain(domain)"
                             @change="structureAttempted = true"
                         />
                         {{ domain.label }}

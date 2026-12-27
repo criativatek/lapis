@@ -52,6 +52,15 @@ const addableDomains = computed(() =>
     ),
 );
 
+// A parte de uma questão num domínio retirado não se altera (só se pode tirar
+// ou passar para outro). Sozinha na questão, mudar os pontos mantém os 100 %.
+function isReadOnly(allocation: { domain_id: number }): boolean {
+    return (
+        (allocationMode.value === 'percent' || props.item.domains.length > 1) &&
+        props.domains.some((domain) => domain.id === allocation.domain_id && domain.removed)
+    );
+}
+
 // A domain that was unselected after a question was already allocated to it
 // stays choosable for THAT row (falling back to the full list) so the select
 // never silently drops to a blank/mismatched value.
@@ -176,9 +185,10 @@ watch(
                 max="100"
                 step="0.01"
                 class="h-7 w-20 text-xs"
+                :readonly="isReadOnly(allocation)"
                 @update:model-value="updateAllocationPercent(allocationIndex, $event)"
             />
-            <Input v-else v-model.number="allocation.points" type="number" min="0" step="0.25" class="h-7 w-16 text-xs" />
+            <Input v-else v-model.number="allocation.points" type="number" min="0" step="0.25" class="h-7 w-16 text-xs" :readonly="isReadOnly(allocation)" />
             <span class="text-xs text-muted-foreground">{{ allocationMode === 'percent' ? '%' : 'pts' }}</span>
             <Button type="button" variant="ghost" size="icon" class="size-7" @click="removeAllocation(allocationIndex)">
                 <Trash2 class="size-3.5" />
