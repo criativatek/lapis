@@ -12,6 +12,7 @@ use App\Models\InstrumentType;
 use App\Models\SchoolClass;
 use App\Rules\BelongsToCurrentOrganization;
 use App\Rules\FitsStoredColumn;
+use App\Services\Assessment\RemovedDomainAllocations;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -126,7 +127,8 @@ class InstrumentRequest extends FormRequest
 
             'items' => [Rule::when($this->isPreparing(), 'required', 'sometimes'), 'array', Rule::when($this->isPreparing(), 'min:1')],
             'items.*' => ['array'],
-            'items.*.ulid' => ['nullable', 'string', new BelongsToCurrentOrganization(InstrumentItem::class, 'ulid')],
+            // `distinct`: a mesma questão nunca vem duas vezes; as novas, sem ulid, passam.
+            'items.*.ulid' => ['nullable', 'string', 'distinct', new BelongsToCurrentOrganization(InstrumentItem::class, 'ulid')],
             // Which submitted group the question sits in. A code is unique
             // within its group, not across the instrument — that rule spans
             // rows, so it lives in InstrumentBuilder::guard().
@@ -164,6 +166,16 @@ class InstrumentRequest extends FormRequest
                 'min:0',
                 'max:100',
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'items.*.ulid.distinct' => 'A questão n.º :position está repetida.',
         ];
     }
 
@@ -274,7 +286,9 @@ class InstrumentRequest extends FormRequest
 
                     $seenDomainIds[$domainId] = true;
 
-                    if ($validDomainIds->contains($domainId)) {
+                    // Na edição, a pertença ao perfil (e a exceção dos domínios
+                    // retirados que a questão já tem) decide-se abaixo.
+                    if ($instrument instanceof Instrument || $validDomainIds->contains($domainId)) {
                         continue;
                     }
 
@@ -284,6 +298,12 @@ class InstrumentRequest extends FormRequest
                     );
 
                     break;
+                }
+            }
+
+            if ($instrument instanceof Instrument) {
+                foreach (app(RemovedDomainAllocations::class)->violations($instrument, $class, $items) as $violation) {
+                    $validator->errors()->add("items.{$violation['item']}.domains.{$violation['allocation']}.domain_id", $violation['message']);
                 }
             }
         }];

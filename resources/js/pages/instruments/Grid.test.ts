@@ -99,6 +99,7 @@ function props(overrides: Record<string, unknown> = {}) {
                     status: 'classified',
                     status_label: 'Classificado',
                     global: { value: '72.4', value_precise: null as string | null, exact: '72.399123', band: { key: 'suf', code: 'Suf', label: 'Suficiente', sequence: 2, is_negative: false }, below_threshold: false, is_partial: false },
+                    weighted: { value: '72.4', value_precise: null as string | null, exact: '72.399123', band: { key: 'suf', code: 'Suf', label: 'Suficiente', sequence: 2, is_negative: false }, below_threshold: false, is_partial: false },
                     domains: {
                         d4: { value: '72.4', value_precise: null as string | null, exact: '72.399123', band: { key: 'suf', code: 'Suf', label: 'Suficiente', sequence: 2, is_negative: false }, below_threshold: false, is_partial: false } as { value: string | null; value_precise: string | null; exact: string | null; band: { key: string; code: string; label: string; sequence: number; is_negative: boolean } | null; below_threshold: boolean | null; is_partial: boolean } | null,
                     },
@@ -241,12 +242,13 @@ describe('instruments/Grid — o cabeçalho', () => {
  * sozinha (§WCAG).
  */
 describe('instruments/Grid — coerência dos resultados com o motor', () => {
-    it('a coluna «Pontuação bruta» mostra só pontos/percentagem, sem banda qualitativa', () => {
+    it('a coluna «Pontuação obtida» mostra só pontos/percentagem, sem banda qualitativa', () => {
         const wrapper = mount(Grid, { props: props() });
 
-        const rawColumnHeader = wrapper.findAll('th').find((th) => th.text().includes('Pontuação bruta'));
+        expect(wrapper.text()).not.toContain('Pontuação bruta');
+        const rawColumnHeader = wrapper.findAll('th').find((th) => th.text().includes('Pontuação obtida'));
         expect(rawColumnHeader).toBeTruthy();
-        expect(rawColumnHeader?.text()).toContain('pontos obtidos / cotação');
+        expect(rawColumnHeader?.text()).toContain('pontos / cotação');
 
         const rawCell = wrapper.find('td.font-semibold.tabular-nums');
         expect(rawCell.find('.badge, [class*="bg-emerald"], [class*="bg-amber"], [class*="bg-red"]').exists()).toBe(false);
@@ -262,7 +264,7 @@ describe('instruments/Grid — coerência dos resultados com o motor', () => {
 
     it('mostra o valor preciso a duas casas quando o servidor o envia — caso 49,46 %', () => {
         const overrides = props();
-        overrides.official.students[11].global = {
+        overrides.official.students[11].weighted = {
             value: '49.5', value_precise: '49.46', exact: '49.459999',
             band: { key: 'insuf', code: 'Insuf', label: 'Insuficiente', sequence: 1, is_negative: true },
             below_threshold: true, is_partial: false,
@@ -270,7 +272,7 @@ describe('instruments/Grid — coerência dos resultados com o motor', () => {
 
         const wrapper = mount(Grid, { props: overrides });
 
-        // O valor preciso mantém-se; a Global ponderada já não leva menção qualitativa.
+        // O valor preciso mantém-se; a média ponderada dos domínios não leva menção qualitativa.
         expect(wrapper.get('[data-testid="official-global"]').text()).toContain('49,46 %');
         expect(wrapper.get('[data-testid="official-global"]').text()).not.toContain('Insuficiente');
     });
@@ -300,7 +302,7 @@ describe('instruments/Grid — coerência dos resultados com o motor', () => {
         expect(mount(Grid, { props: props() }).text()).not.toContain('Valores provisórios');
     });
 
-    it('mostra os domínios primeiro e a «Global ponderada» no fim, discreta e sem menção qualitativa', () => {
+    it('mostra os domínios primeiro e a «Média ponderada dos domínios» no fim, discreta e sem menção qualitativa', () => {
         const overrides = props();
         overrides.official.domains = [
             { key: 'd4', id: 4, name: 'Conhecimento', weight_percent: '60' },
@@ -313,7 +315,7 @@ describe('instruments/Grid — coerência dos resultados com o motor', () => {
         const text = cell.textContent ?? '';
 
         expect(text.indexOf('Educação Literária')).toBeGreaterThan(-1);
-        expect(text.indexOf('Educação Literária')).toBeLessThan(text.indexOf('Global ponderada'));
+        expect(text.indexOf('Educação Literária')).toBeLessThan(text.indexOf('Média ponderada dos domínios'));
         expect(text).toContain('Conhecimento');
         // Os nomes dos domínios não se abreviam.
         expect(cell.querySelector('.truncate')).toBeNull();
@@ -326,7 +328,7 @@ describe('instruments/Grid — coerência dos resultados com o motor', () => {
         expect(cell.textContent).toContain('Suficiente');
     });
 
-    it('o ícone da Global ponderada explica a finalidade e lê os pesos dos dados', async () => {
+    it('o ícone da média ponderada dos domínios explica a finalidade e lê os pesos dos dados', async () => {
         const overrides = props();
         overrides.official.domains = [
             { key: 'd4', id: 4, name: 'Leitura', weight_percent: '30' },
@@ -343,7 +345,8 @@ describe('instruments/Grid — coerência dos resultados com o motor', () => {
         await info.trigger('click');
 
         const panel = wrapper.get('[data-testid="global-weights-info"]').text();
-        expect(panel).toContain('Não é a classificação do período');
+        expect(panel).toContain('Não é a classificação');
+        expect(panel).toContain('nem a classificação do período');
         expect(panel).toContain('Escrita 20 % (efetivo 40 %)');
     });
 

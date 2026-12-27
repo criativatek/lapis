@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import AiBudgetPanel from '@/components/admin/AiBudgetPanel.vue';
 import type { AiBudget } from '@/components/admin/AiBudgetPanel.vue';
 import AiModelPicker from '@/components/admin/ai/AiModelPicker.vue';
+import { Button } from '@/components/ui/button';
 
 /**
  * Admin → Inteligência Artificial.
@@ -406,9 +407,9 @@ function probeCapability(): void {
                     <div v-if="selection?.pending" class="rounded-md border border-amber-600/40 bg-amber-500/5 p-2 text-xs" data-test="model-pending">
                         <strong>{{ selection.pending }}</strong> — a aguardar validação.
                         {{ pendingReasons[selection.pending_reason ?? ''] ?? '' }}
-                        <button type="button" class="ml-2 rounded-md border border-border px-3 py-1.5 hover:bg-muted/40" data-test="model-accept" @click="acceptModel(selection.pending)">
+                        <Button variant="outline" size="sm" type="button" class="ml-2" data-test="model-accept" @click="acceptModel(selection.pending)">
                             Testar e aceitar
-                        </button>
+                        </Button>
                     </div>
                 </div>
 
@@ -547,9 +548,9 @@ function probeCapability(): void {
 
             <div class="flex items-center justify-end gap-3 border-t border-border pt-4">
                 <span v-if="engineUnsaved" class="text-xs text-amber-600">Modelo ou fornecedor ainda não guardado.</span>
-                <button type="submit" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="form.processing">
+                <Button type="submit" :disabled="form.processing">
                     Guardar
-                </button>
+                </Button>
             </div>
         </form>
 
@@ -571,12 +572,12 @@ function probeCapability(): void {
             </p>
 
             <div v-if="!replacing" class="flex flex-wrap gap-2">
-                <button type="button" class="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40" @click="replacing = true">
+                <Button variant="outline" type="button" @click="replacing = true">
                     Substituir credencial
-                </button>
-                <button type="button" class="rounded-md border border-border px-4 py-2 text-sm text-red-600 hover:bg-red-500/5" @click="removeCredential">
+                </Button>
+                <Button variant="destructive-soft" type="button" @click="removeCredential">
                     Remover credencial
-                </button>
+                </Button>
             </div>
 
             <form v-else class="space-y-2" @submit.prevent="saveCredential">
@@ -593,19 +594,19 @@ function probeCapability(): void {
                     <span v-if="credentialForm.errors.ai_credential" class="mt-1 block text-xs text-red-600">{{ credentialForm.errors.ai_credential }}</span>
                 </label>
                 <div class="flex gap-2">
-                    <button type="submit" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="credentialForm.processing">
+                    <Button type="submit" :disabled="credentialForm.processing">
                         Guardar credencial
-                    </button>
-                    <button v-if="settings.credential_set" type="button" class="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40" @click="replacing = false">
+                    </Button>
+                    <Button variant="outline" v-if="settings.credential_set" type="button" @click="replacing = false">
                         Cancelar
-                    </button>
+                    </Button>
                 </div>
             </form>
 
             <div class="border-t border-border pt-3">
-                <button type="button" class="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40" @click="testConnection">
+                <Button variant="outline" type="button" @click="testConnection">
                     Testar ligação
-                </button>
+                </Button>
                 <p class="mt-1.5 text-xs text-muted-foreground">
                     Pede a palavra «OK» ao fornecedor com as definições em vigor. Confirma a credencial, o endereço e a rede —
                     e mais nada. Consome tokens e fica registado na auditoria.
@@ -617,9 +618,9 @@ function probeCapability(): void {
                  resposta de três tokens, e a aplicação pede seis secções sob uma
                  instrução de duas páginas. -->
             <div class="border-t border-border pt-3">
-                <button type="button" class="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40" @click="probeCapability">
+                <Button variant="outline" type="button" @click="probeCapability">
                     Testar capacidade
-                </button>
+                </Button>
                 <p class="mt-1.5 text-xs text-muted-foreground">
                     Pede ao modelo configurado uma síntese completa de seis secções, sobre um registo fictício escrito na
                     aplicação — nenhum dado de aluno ou de professor é enviado. Confirma que o modelo consegue produzir uma

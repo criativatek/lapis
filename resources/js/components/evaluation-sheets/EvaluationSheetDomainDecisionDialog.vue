@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import DomainAppreciationPicker from '@/components/assessment/DomainAppreciationPicker.vue';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -140,13 +141,12 @@ const current = computed(() => domainAppreciation(cell.value, true));
                 @save="(level: number | null) => emit('save', level)"
             >
                 <template #actions>
-                    <button
+                    <Button variant="outline" size="sm"
                         type="button"
-                        class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
                         @click="emit('close')"
                     >
                         Fechar
-                    </button>
+                    </Button>
                 </template>
             </DomainAppreciationPicker>
         </DialogContent>

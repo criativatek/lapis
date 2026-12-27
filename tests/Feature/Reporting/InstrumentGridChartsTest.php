@@ -353,10 +353,10 @@ class InstrumentGridChartsTest extends TestCase
         $chart = $this->grid($instrument)['charts']['means'];
         $analysis = $this->asTenant(fn (): array => app(BuildResultsAnalysis::class)->forInstrument(Instrument::findOrFail($instrument->id), true)['dimensions']);
 
-        $this->assertSame('Global e por domínio', $chart['basis']);
+        $this->assertSame('Classificação do elemento e por domínio', $chart['basis']);
         $this->assertSame('Escala absoluta de 0 a 100 %.', $chart['axis']);
         $this->assertCount(3, $chart['bars'], 'global and two domains');
-        $this->assertSame('Global', $chart['bars'][0]['label']);
+        $this->assertSame('Classificação do elemento', $chart['bars'][0]['label']);
 
         foreach ($analysis as $index => $dimension) {
             $bar = $chart['bars'][$index];
@@ -392,8 +392,8 @@ class InstrumentGridChartsTest extends TestCase
 
         $chart = $this->grid($instrument)['charts']['means'];
 
-        $this->assertSame('Global', $chart['basis']);
-        $this->assertSame(['Global'], array_column($chart['bars'], 'label'));
+        $this->assertSame('Classificação do elemento', $chart['basis']);
+        $this->assertSame(['Classificação do elemento'], array_column($chart['bars'], 'label'));
     }
 
     #[Test]

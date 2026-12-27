@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { useMediaQuery } from '@vueuse/core';
+import { computed, nextTick, ref, watch } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavProfessor from '@/components/NavProfessor.vue';
 import NavUser from '@/components/NavUser.vue';
+import SidebarSetup from '@/components/SidebarSetup.vue';
 import ContextSwitcher from '@/components/teaching-levels/ContextSwitcher.vue';
 import {
     Sidebar,
@@ -13,7 +15,9 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
+import { useNavActive } from '@/composables/useNavActive';
 import { isSetupSection } from '@/lib/navZones';
 import { dashboard } from '@/routes';
 
@@ -45,17 +49,44 @@ const nav = computed(() => {
 const higherEducation = computed(
     () => page.props.higherEducation?.active === true,
 );
-// D3: só o desenho. A ordem, os nomes e os destinos são os que o servidor manda.
-const firstSetupIndex = computed(() =>
-    nav.value.sections.findIndex(isSetupSection),
+// D3: só o desenho. A ordem, os nomes e os destinos são os que o servidor manda; os grupos
+// de configuração e ajuda juntam-se no rodapé, recolhidos, para o dia a dia caber à vista.
+const dailySections = computed(() =>
+    nav.value.sections.filter((section) => !isSetupSection(section)),
 );
-function dividerFor(index: number): 'soft' | 'strong' | undefined {
-    if (index === 0) {
-        return undefined;
-    }
+const setupSections = computed(() => nav.value.sections.filter(isSetupSection));
 
-    return index === firstSetupIndex.value ? 'strong' : 'soft';
-}
+const isActive = useNavActive();
+const setupHasCurrent = computed(() =>
+    setupSections.value.some((section) => section.items.some(isActive)),
+);
+// Abre sozinho quando a página atual está lá dentro («onde estou» nunca fica escondido);
+// o toque do professor manda até à página seguinte.
+const setupChoice = ref<boolean | null>(null);
+const setupOpen = computed({
+    get: () => setupChoice.value ?? setupHasCurrent.value,
+    set: (open: boolean) => (setupChoice.value = open),
+});
+watch(
+    () => page.url,
+    () => (setupChoice.value = null),
+);
+
+const { state, isMobile } = useSidebar();
+// Recolhida em ícones não há rodapé para abrir: as entradas ficam todas à vista.
+const iconRail = computed(() => state.value === 'collapsed' && !isMobile.value);
+// Num ecrã muito baixo (telemóvel deitado) um rodapé fixo comia a lista: vai no fim dela.
+const shortViewport = useMediaQuery('(max-height: 599px)');
+const setupInFooter = computed(() => !iconRail.value && !shortViewport.value);
+
+const inlineSetup = ref<HTMLElement | null>(null);
+watch(setupChoice, async (open) => {
+    if (open && !setupInFooter.value) {
+        await nextTick();
+        inlineSetup.value?.scrollIntoView?.({ block: 'start' });
+    }
+});
+
 const footerSection = computed(() => ({
     label: null,
     items: nav.value.footer,
@@ -72,8 +103,9 @@ const badges = computed<Record<string, number>>(() => ({
 </script>
 
 <template>
-    <Sidebar collapsible="icon" variant="inset">
-        <SidebarHeader>
+    <!-- Barra clara integrada: sem moldura à volta do conteúdo, só o fio à direita. -->
+    <Sidebar collapsible="icon" class="border-sidebar-border">
+        <SidebarHeader class="shorter:py-1">
             <SidebarMenu>
                 <SidebarMenuItem>
                     <!-- h-auto: the slogan wraps onto two lines, so the
@@ -107,33 +139,56 @@ const badges = computed<Record<string, number>>(() => ({
                     />
                     <p
                         v-else-if="higherEducation"
-                        class="px-2 pt-1 text-xs font-semibold tracking-wide text-(--brand-amber)/80 group-data-[collapsible=icon]:hidden"
+                        class="px-2 pt-1 text-xs font-semibold text-sidebar-label group-data-[collapsible=icon]:hidden"
                         data-testid="regime-tag"
                     >
-                        ENSINO SUPERIOR
+                        Ensino Superior
                     </p>
                 </SidebarMenuItem>
             </SidebarMenu>
         </SidebarHeader>
 
-        <!-- gap-1 rather than the default gap-2: eight headings cost real
-             height, and the space between groups is the cheapest place to find
-             it without shrinking a touch target (§33). -->
-        <SidebarContent class="gap-1">
+        <SidebarContent class="sidebar-scroll-hint gap-0 pb-2">
             <NavProfessor
-                v-for="(section, index) in nav.sections"
+                v-for="(section, index) in dailySections"
                 :key="index"
                 :section="section"
                 :badges="badges"
-                :setup="isSetupSection(section)"
-                :divider="dividerFor(index)"
             />
+            <template v-if="iconRail">
+                <NavProfessor
+                    v-for="(section, index) in setupSections"
+                    :key="`setup-${index}`"
+                    :section="section"
+                    :badges="badges"
+                />
+            </template>
+            <div
+                v-else-if="!setupInFooter && setupSections.length"
+                ref="inlineSetup"
+                class="mt-3 border-t border-sidebar-border px-2 pt-2"
+            >
+                <SidebarSetup
+                    v-model:open="setupOpen"
+                    :sections="setupSections"
+                    :badges="badges"
+                />
+            </div>
         </SidebarContent>
 
-        <SidebarFooter>
+        <SidebarFooter
+            class="border-t border-sidebar-border shorter:gap-0 shorter:p-1"
+        >
             <NavProfessor
                 v-if="footerSection.items.length"
                 :section="footerSection"
+            />
+            <SidebarSetup
+                v-if="setupInFooter && setupSections.length"
+                v-model:open="setupOpen"
+                :sections="setupSections"
+                :badges="badges"
+                scrolls
             />
             <NavUser />
         </SidebarFooter>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import {
     SidebarGroup,
     SidebarGroupLabel,
@@ -8,12 +8,9 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { useCurrentUrl } from '@/composables/useCurrentUrl';
-import { isDemoPath } from '@/lib/demoPath';
+import { useNavActive } from '@/composables/useNavActive';
 import { navIcon } from '@/lib/navIcons';
-import type { SharedNavSection } from '@/types';
-
-import type { SharedNavItem } from '@/types';
+import type { SharedNavItem, SharedNavSection } from '@/types';
 
 const props = defineProps<{
     section: SharedNavSection;
@@ -22,69 +19,13 @@ const props = defineProps<{
      * com os pedidos de colaboração que esperam uma ação de quem lê (E14). Nunca conteúdo.
      */
     badges?: Record<string, number>;
-    /** Grupo que se visita de vez em quando (configuração): cabeçalho discreto (D3). */
-    setup?: boolean;
-    /** Fio por cima do grupo; `strong` marca a passagem do trabalho diário para a configuração. */
-    divider?: 'soft' | 'strong';
 }>();
 
 function badge(item: SharedNavItem): number {
     return Math.max(0, Number(props.badges?.[item.key] ?? 0));
 }
 
-const { isCurrentUrl, currentUrl } = useCurrentUrl();
-const page = usePage();
-
-/**
- * Whether this entry is the page being looked at.
- *
- * THE EXACT HREF IS NOT ENOUGH ANY MORE. «Turma» is one menu entry over three
- * historical routes — the class reading, the results grid and the synthesis —
- * and a teacher who followed a link into any of them should still see where
- * they are. The extra fragments come from the navigation config, so the
- * relationship between an entry and the paths it answers for is written down
- * once, next to the entry itself (§36).
- */
-function isActive(item: SharedNavItem): boolean {
-    // Na turma de demonstração nenhuma entrada real fica ativa (dados fictícios, não uma área real).
-    if (isDemoPath(currentUrl.value)) {
-        return false;
-    }
-
-    if (item.href && item.href.includes('?')) {
-        // Uma vista do mesmo painel (`/superior?vista=anos`): é a atual com os MESMOS parâmetros,
-        // seja qual for a ordem — ou numa página que a entrada declara em `match` (uma UC).
-        return (
-            (isCurrentUrl(item.href) &&
-                sameParameters(
-                    pageUrl().search,
-                    new URL(item.href, 'http://localhost').search,
-                )) ||
-            item.match.some((fragment) => currentUrl.value.includes(fragment))
-        );
-    }
-
-    if (item.href && isCurrentUrl(item.href)) {
-        // O painel em `/superior` não é a atual quando se está numa das suas vistas.
-        return !pageUrl().searchParams.has('vista');
-    }
-
-    return item.match.some((fragment) => currentUrl.value.includes(fragment));
-}
-
-function sameParameters(first: string, second: string): boolean {
-    const normalise = (search: string) =>
-        [...new URLSearchParams(search).entries()]
-            .map(([key, value]) => `${key}=${value}`)
-            .sort()
-            .join('&');
-
-    return normalise(first) === normalise(second);
-}
-
-function pageUrl(): URL {
-    return new URL(page.url, 'http://localhost');
-}
+const isActive = useNavActive();
 
 /**
  * What the sidebar says about an item when there is room to say more.
@@ -101,56 +42,47 @@ function hint(item: SharedNavItem): string {
 }
 
 /**
- * The quiet mark on a destination the teacher returns to all day.
- *
- * PRIORITY IS NOT SELECTION. It is a thin blue bar on the leading edge, a
- * tint, a heavier label and a blue icon (D3: more emphasis for «Aulas») — so
- * the entry is found at a glance without looking like the page being read. The active state keeps its
- * full fill, weight and amber text, and turns the bar amber too, so being there
- * always reads stronger than being important. The bar is a pseudo-element on
- * the button itself, so it survives the collapsed icon-only sidebar and the
- * mobile sheet unchanged. Blue-400 rather than blue-600: on the navy panel the
- * darker blue falls under 3:1 (WCAG 1.4.11).
+ * UM item da barra clara. Três coisas diferentes, três desenhos diferentes:
+ *  - ATUAL: fundo azul suave, filete âmbar, peso 600 e ícone azul (nunca só a cor);
+ *  - interação (rato): fundo neutro quente;
+ *  - foco (teclado): contorno azul de 2px (identidade.css).
+ * Alturas: 32px; 28/26px em portáteis baixos, para o dia a dia caber. No toque: 44px no
+ * telemóvel; a partir de 768px, 40px (32/28px em ecrãs baixos), para o menu continuar a caber.
+ */
+const itemClasses =
+    'relative border border-transparent md:h-8 short:h-7 shorter:h-[1.5625rem] max-md:h-11 ' +
+    'pointer-coarse:md:h-10! pointer-coarse:short:h-8! pointer-coarse:shorter:h-7! ' +
+    'data-[active=true]:bg-sidebar-active data-[active=true]:hover:bg-sidebar-active data-[active=true]:font-semibold ' +
+    'data-[active=true]:text-sidebar-active-foreground data-[active=true]:hover:text-sidebar-active-foreground ' +
+    'data-[active=true]:[&>svg]:text-sidebar-active-icon data-[active=true]:pl-2.5 ' +
+    'data-[active=true]:before:absolute data-[active=true]:before:inset-y-[3px] data-[active=true]:before:left-[3px] ' +
+    'data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-full data-[active=true]:before:bg-sidebar-mark ' +
+    'group-data-[collapsible=icon]:data-[active=true]:pl-2! group-data-[collapsible=icon]:data-[active=true]:before:left-0';
+
+/**
+ * «AULAS E SUMÁRIOS» (prioridade): reconhece-se sem estar selecionada — peso 500 e o ícone
+ * âmbar escuro num pequeno marcador âmbar muito suave. Sem fundo na linha, sem filete e sem
+ * 600, que são só do item atual.
  */
 const priorityClasses =
-    'relative bg-sidebar-accent/60 font-semibold text-sidebar-accent-foreground data-[active=false]:[&>svg]:text-blue-300 before:pointer-events-none before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-blue-400 data-[active=true]:bg-sidebar-accent data-[active=true]:before:bg-sidebar-primary';
+    'data-[active=false]:font-medium data-[active=false]:[&>svg]:size-[1.375rem]! data-[active=false]:[&>svg]:-m-[3px] ' +
+    'data-[active=false]:[&>svg]:rounded-[5px] data-[active=false]:[&>svg]:bg-sidebar-priority-tile ' +
+    'data-[active=false]:[&>svg]:p-[3px] data-[active=false]:[&>svg]:text-sidebar-priority-icon';
 </script>
 
 <template>
-    <!-- Eight groups where there used to be three, so the vertical budget got
-         tighter. The gap between groups comes down and the heading gets shorter
-         and quieter — a heading is a signpost and must not compete with the
-         links under it. Nothing was removed to buy the room (§32, §33).
-
-         D3 (DT-10): sentence case instead of UPPERCASE (less noise); a
-         hairline groups the entries; the setup groups drop the brand colour
-         and sit under a stronger rule, apart from the daily work.
-
-         THE HEADING CARRIES THE BRAND, NOT THE EMPHASIS. `--brand-amber` is
-         the pencil body in the mark and the sidebar's ring and primary; reusing
-         it here threads the identity down the panel for free. It is held at 80%
-         so the signpost stays quieter than the links it labels — 6.5:1 on the
-         navy panel, above AA and in fact clearer than the 4.1:1 grey it
-         replaces. Size, weight and spacing are untouched. -->
+    <!-- O espaço fica ANTES de cada grupo (o título pertence ao que vem a seguir), não por
+         fios: numa barra clara o espaço agrupa melhor. Recolhida em ícones, quase nada. -->
     <SidebarGroup
-        class="px-2 py-0"
-        :class="{
-            'border-t border-sidebar-border': divider === 'soft',
-            'mt-1 border-t-2 border-sidebar-foreground/30 pt-1':
-                divider === 'strong',
-        }"
-        :data-zone="setup ? 'setup' : 'daily'"
+        class="mt-3.5 px-2 py-0 group-data-[collapsible=icon]:mt-1 first:mt-0 short:mt-2.5 shorter:mt-1.5"
     >
         <SidebarGroupLabel
             v-if="section.label"
-            class="h-6 text-xs font-medium"
-            :class="
-                setup ? 'text-sidebar-foreground/70' : 'text-(--brand-amber)/80'
-            "
+            class="h-5 text-xs font-semibold text-sidebar-label group-data-[collapsible=icon]:h-8 shorter:h-4"
         >
             {{ section.label }}
         </SidebarGroupLabel>
-        <SidebarMenu>
+        <SidebarMenu class="gap-0.5 short:gap-px shorter:gap-0">
             <SidebarMenuItem v-for="item in section.items" :key="item.key">
                 <!-- Built pages link. Pages a later phase will deliver render as
                      an inert button labelled "em breve" — visible so the teacher
@@ -160,7 +92,7 @@ const priorityClasses =
                     as-child
                     :is-active="isActive(item)"
                     :tooltip="hint(item)"
-                    :class="item.priority ? priorityClasses : undefined"
+                    :class="[itemClasses, item.priority ? priorityClasses : '']"
                     :data-priority="item.priority ? 'true' : undefined"
                 >
                     <!-- The accessible name carries the description too, so a
@@ -185,7 +117,7 @@ const priorityClasses =
                 </SidebarMenuButton>
                 <SidebarMenuBadge
                     v-if="item.href && badge(item) > 0"
-                    class="rounded-full bg-blue-400 text-xs font-semibold text-slate-950"
+                    class="rounded-full bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground!"
                     aria-hidden="true"
                     :data-testid="`nav-badge-${item.key}`"
                     >{{ badge(item) }}</SidebarMenuBadge
@@ -197,7 +129,7 @@ const priorityClasses =
                 <SidebarMenuButton
                     v-if="!item.href"
                     :tooltip="`${hint(item)} — em breve`"
-                    class="cursor-default opacity-55"
+                    class="cursor-default opacity-55 max-md:h-11"
                     aria-disabled="true"
                 >
                     <component :is="navIcon(item.icon)" />

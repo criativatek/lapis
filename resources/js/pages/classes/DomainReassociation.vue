@@ -5,6 +5,7 @@ import { computed, reactive } from 'vue';
 import type { ImpactRow } from '@/components/classes/ProposalImpactTable.vue';
 import ProposalImpactTable from '@/components/classes/ProposalImpactTable.vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
 
 /** Removido da versão atual (só os de origem), novo (nenhum elemento o usa ainda) ou inalterado (já em uso). */
 type DomainStatus = 'new' | 'removed' | 'changed' | 'unchanged';
@@ -25,6 +26,7 @@ type Source = {
 type Target = { id: number; ulid: string; name: string; status: DomainStatus };
 type Preview = {
     periods: string[];
+    unit_count?: number;
     rows: ImpactRow[];
     affected_enrollment_count: number;
     recalculated_result_count: number;
@@ -107,18 +109,18 @@ function counted(count: number, one: string, many: string): string {
         <template v-else>
             <p class="text-sm text-muted-foreground">
                 Perfil atual da turma: <span class="font-medium text-foreground">{{ profileName }}</span>, versão {{ profileVersionNumber }}.
-                Os domínios abaixo foram <strong>removidos</strong> da versão atual: as perguntas dos elementos continuam associadas a eles, mas fora do cálculo.
+                Os domínios abaixo foram <strong>removidos</strong> da versão atual: as perguntas dos elementos continuam associadas a eles, mas fora do cálculo do período.
                 Diga a que domínio atual passa cada um.
             </p>
 
             <div class="overflow-x-auto rounded-lg border border-border">
                 <table class="w-full text-sm" data-testid="sources-table">
                     <caption class="sr-only">
-                        Domínios fora do cálculo atual e o domínio do perfil atual a que passam
+                        Domínios fora do cálculo do período e o domínio do perfil atual a que passam
                     </caption>
                     <thead class="bg-muted/50 text-left">
                         <tr>
-                            <th class="px-3 py-2 font-medium">Domínio fora do cálculo</th>
+                            <th class="px-3 py-2 font-medium">Domínio fora do cálculo do período</th>
                             <th class="px-3 py-2 font-medium">Elementos e perguntas</th>
                             <th class="px-3 py-2 font-medium">Domínio do perfil atual</th>
                         </tr>
@@ -143,7 +145,7 @@ function counted(count: number, one: string, many: string): string {
                                     v-model="choices[source.ulid]"
                                     class="min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 sm:min-h-0"
                                 >
-                                    <option value="">Manter fora do cálculo</option>
+                                    <option value="">Manter fora do cálculo do período</option>
                                     <option v-for="target in state.targets" :key="target.ulid" :value="target.ulid">
                                         {{ target.name }} ({{ statusLabels[target.status] }})
                                     </option>
@@ -156,15 +158,15 @@ function counted(count: number, one: string, many: string): string {
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
-                <button
+                <Button variant="outline"
                     type="button"
-                    class="min-h-11 rounded-md border border-border px-4 py-3 text-sm font-medium hover:bg-muted/40 disabled:opacity-50 sm:min-h-0"
+                    class="min-h-11 sm:min-h-0"
                     :disabled="!anyMapped"
                     data-testid="show-impact"
                     @click="showImpact"
                 >
                     Ver impacto
-                </button>
+                </Button>
                 <span v-if="!anyMapped" class="text-xs text-muted-foreground">Escolha pelo menos um domínio de destino para ver o impacto.</span>
             </div>
 
@@ -182,7 +184,7 @@ function counted(count: number, one: string, many: string): string {
                     pontuações e cotações também não. O estado anterior das associações fica registado.
                 </p>
 
-                <ProposalImpactTable :periods="preview.periods" :rows="preview.rows" />
+                <ProposalImpactTable :periods="preview.periods" :unit-count="preview.unit_count" :rows="preview.rows" />
 
                 <form class="space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
                     <label class="block text-sm">
@@ -199,16 +201,18 @@ function counted(count: number, one: string, many: string): string {
                     <p v-if="form.errors.reason" id="reassociation-reason-error" class="text-xs text-red-600">{{ form.errors.reason }}</p>
                     <p v-if="form.errors.mapping" class="text-xs text-red-600">{{ form.errors.mapping }}</p>
                     <div class="flex gap-2">
-                        <Link :href="`/classes/${schoolClass.ulid}`" class="inline-flex min-h-11 items-center rounded-md border border-border px-4 py-3 text-sm hover:bg-muted/40">
-                            Cancelar
-                        </Link>
-                        <button
+                        <Button as-child variant="outline" class="min-h-11">
+                            <Link :href="`/classes/${schoolClass.ulid}`">
+                                Cancelar
+                            </Link>
+                        </Button>
+                        <Button
                             type="submit"
-                            class="min-h-11 rounded-md bg-primary px-4 py-3 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                            class="min-h-11"
                             :disabled="form.processing"
                         >
                             Confirmar
-                        </button>
+                        </Button>
                     </div>
                 </form>
             </section>

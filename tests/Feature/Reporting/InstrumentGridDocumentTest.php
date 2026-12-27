@@ -242,8 +242,8 @@ class InstrumentGridDocumentTest extends TestCase
 
         $columns = collect($document['blocks'][0]['columns']);
         $this->assertSame(['1', '2'], $columns->where('kind', 'item')->pluck('short')->values()->all());
-        $this->assertSame('Bruta', $columns->firstWhere('kind', 'raw')['short']);
-        $this->assertSame('Res.', $columns->firstWhere('kind', 'result')['short']);
+        $this->assertSame('Obtida', $columns->firstWhere('kind', 'raw')['short']);
+        $this->assertSame('Class.', $columns->firstWhere('kind', 'result')['short']);
         $this->assertSame('Nív.', $columns->firstWhere('kind', 'level')['short']);
         $this->assertSame(
             [Abbreviations::domainShort('Números e Operações'), Abbreviations::domainShort('Geometria')],
@@ -253,7 +253,7 @@ class InstrumentGridDocumentTest extends TestCase
         $shorts = array_column($document['abbreviations'], 'short');
         $longs = array_column($document['abbreviations'], 'long');
         $this->assertContains('Geometria', $longs);
-        $this->assertContains('Pontuação bruta', $longs);
+        $this->assertContains('Pontuação obtida', $longs);
         $this->assertSame(count($shorts), count(array_unique($shorts)), 'siglas repetidas na legenda');
 
         // Aluno 1: 17/20 → a level with a short form on the level cell.
@@ -683,10 +683,10 @@ class InstrumentGridDocumentTest extends TestCase
 
         // The same options the preview takes choose the same columns on paper.
         $without = implode(' ', $this->pages($this->pdf('?bruta=0&legenda=0&dominios=0')));
-        $this->assertStringNotContainsString('Pontuação bruta', $without);
+        $this->assertStringNotContainsString('Pontuação obtida', $without);
         $this->assertStringNotContainsString('Questões', $without);
         $this->assertStringNotContainsString('Geometria', $without);
-        $this->assertStringContainsString('Resultado', $without);
+        $this->assertStringContainsString('Classificação', $without);
     }
 
     #[Test]
@@ -806,7 +806,7 @@ class InstrumentGridDocumentTest extends TestCase
         }
 
         // The summary columns are in the last block, so they are there.
-        foreach (['Pontuação bruta', 'Resultado', 'Nível', 'Números e Operações', 'Geometria'] as $header) {
+        foreach (['Pontuação obtida', 'Classificação', 'Nível', 'Números e Operações', 'Geometria'] as $header) {
             $this->assertStringContainsString($header, $all);
         }
     }

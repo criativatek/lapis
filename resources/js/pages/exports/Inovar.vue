@@ -3,6 +3,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { CircleAlert, CircleCheck, CircleX, Upload } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
 import { coverageElementLine } from '@/lib/coverage';
 
 /** One element the engine itself named as the reason a result is partial. */
@@ -162,14 +163,13 @@ function noteDownloadStarted(): void {
 
                 <span v-if="chosenName" class="text-sm text-muted-foreground">{{ chosenName }}</span>
 
-                <button
+                <Button
                     type="button"
-                    class="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
                     :disabled="upload.template === null || upload.processing"
                     @click="submitTemplate"
                 >
                     {{ upload.processing ? 'Validar grelha…' : 'Validar grelha' }}
-                </button>
+                </Button>
             </div>
 
             <p v-if="upload.errors.template" class="text-sm text-red-600">{{ upload.errors.template }}</p>
@@ -274,17 +274,17 @@ function noteDownloadStarted(): void {
             </p>
             <!-- An ordinary link, so the browser downloads the file itself and
                  the page stays where it is. -->
-            <a
-                v-if="canGenerate"
-                :href="downloadUrl"
-                class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-                @click="noteDownloadStarted"
-            >
-                {{ preparing ? 'A preparar o ficheiro…' : 'Gerar ficheiro INOVAR' }}
-            </a>
-            <button v-else type="button" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground opacity-50" disabled>
+            <Button as-child v-if="canGenerate">
+                <a
+                    :href="downloadUrl"
+                    @click="noteDownloadStarted"
+                >
+                    {{ preparing ? 'A preparar o ficheiro…' : 'Gerar ficheiro INOVAR' }}
+                </a>
+            </Button>
+            <Button v-else type="button" disabled>
                 Gerar ficheiro INOVAR
-            </button>
+            </Button>
         </section>
     </div>
 </template>

@@ -11,6 +11,7 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Accompaniment\SupportStudentSlice;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
+use App\Support\Assessment\PercentageDisplay;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use Illuminate\Database\Eloquent\Collection;
@@ -148,7 +149,8 @@ final class SinceMeasureStarted
                 'provisional' => ! $element->status->isConcluded(),
                 'results' => array_map(fn (Enrollment $enrollment): array => [
                     'name' => $named ? (string) ($enrollment->student->identity->display_name ?? __('(sem identidade)')) : null,
-                    'value' => $cells[$enrollment->getKey()]['global']['value'] ?? null,
+                    // Cortada à casa mostrada, a partir do valor exato (domain-model §6), nunca o `value` arredondado.
+                    'value' => PercentageDisplay::truncate($cells[$enrollment->getKey()]['global']['exact'] ?? null),
                     'band' => $cells[$enrollment->getKey()]['global']['band']['label'] ?? null,
                     'status_label' => $cells[$enrollment->getKey()]['status_label'] ?? null,
                     'exceptions' => $exceptions[(int) $element->getKey()][(int) $enrollment->getKey()] ?? [],

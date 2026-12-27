@@ -22,13 +22,14 @@ use Illuminate\Support\Collection;
  * OS ELEMENTOS DE AVALIAÇÃO DE UMA TURMA, aluno a aluno, com o resultado que
  * cada um deu — o terceiro nível do Quadro Síntese (§11).
  *
- * O RESULTADO DE UM ELEMENTO SAI DO MESMO MOTOR QUE O RESULTADO DO PERÍODO.
- * `CalculationEngine` é chamado uma vez por (aluno, elemento) com exatamente as
- * regras congeladas do perfil — a mesma classe, a mesma aritmética, os mesmos
- * estados. Uma percentagem calculada aqui à mão dividindo pontos por pontos
- * possíveis daria outro número no primeiro item bónus, no primeiro «não
- * aplicável» e na primeira falta justificada, e a grelha passaria a discordar
- * de si própria (§17).
+ * O RESULTADO DE UM ELEMENTO É A CLASSIFICAÇÃO DO ELEMENTO (DEC-RESP-20261227-S,
+ * docs/adr/0022): a pontuação obtida sobre a cotação aplicável, pela fonte única
+ * `InstrumentPointsSummary::figureFor()` — o mesmo número que a grelha e
+ * «Resultados» mostram, com a regra de faltas do perfil, os «não aplicável» fora
+ * do denominador e a regra do bónus do motor. Não é a média ponderada dos
+ * domínios: essa é a regra do período e do acumulado, que continuam no motor.
+ * `CalculationEngine` continua a ser chamado uma vez por (aluno, elemento), com as
+ * regras congeladas do perfil, para o estado, o bónus e os domínios retirados.
  *
  * TRÊS CONSULTAS PARA A TURMA INTEIRA, e não uma por aluno. Os elementos, os
  * seus itens com as alocações por domínio, e todas as notas, chegam de uma vez;
@@ -50,6 +51,7 @@ class BuildClassElements
         protected ScaleProposalResolver $proposals,
         protected InstrumentEligibility $eligibility = new InstrumentEligibility,
         protected RemovedDomainContext $removedDomains = new RemovedDomainContext,
+        protected InstrumentPointsSummary $points = new InstrumentPointsSummary,
     ) {}
 
     /**
@@ -146,7 +148,7 @@ class BuildClassElements
                 $domainId = (int) $allocation->domain_id;
                 // Um domínio que a versão da turma já não tem diz-se no contexto da
                 // versão em que foi usado (9.6): as pontuações ficam e vêem-se, mas
-                // fora do cálculo atual.
+                // fora do cálculo do período (contam para a classificação do elemento, §6.0).
                 // A marca só existe quando é verdade: o documento de um domínio que
                 // continua na versão fica byte a byte como era.
                 $domains[$domainId] ??= [
@@ -221,10 +223,15 @@ class BuildClassElements
         $inputs = [];
         $states = [];
         $normalStates = [];
+        $byItem = [];
 
         foreach ($instrument->items as $item) {
             $score = $scores->get($enrollment->getKey().':'.$item->getKey());
             $state = $score !== null ? $score->result_state : ResultState::Pending;
+
+            if ($score !== null) {
+                $byItem[(int) $item->getKey()] = $score;
+            }
             $states[] = $state;
 
             if (! $item->is_bonus) {
@@ -254,30 +261,24 @@ class BuildClassElements
         }
 
         $outcome = $this->engine->calculate($inputs, $domainWeights, $rule, $scaleBands);
-        $level = $this->proposals->bandFor($scale, $outcome->normalizedValue);
 
-        // OS PONTOS, ALÉM DA PERCENTAGEM. A percentagem diz COMO correu; os
-        // pontos dizem QUANTO este elemento pesa no ano — e é o peso, e não o
-        // resultado, que explica por que motivo o desempenho acumulado não é a
-        // média dos semestres. Vêm somados do próprio motor, domínio a domínio,
-        // e não recontados a partir das cotações dos itens: um item bónus ou um
-        // item excluído dariam outro número (§17).
-        $earned = '0';
-        $possible = '0';
-
-        foreach ($outcome->domains as $domainOutcome) {
-            $earned = Bc::add($earned, Bc::of($domainOutcome->pointsEarned));
-            $possible = Bc::add($possible, Bc::of($domainOutcome->pointsPossible));
-        }
+        // A CLASSIFICAÇÃO DO ELEMENTO e as suas parcelas: os pontos obtidos e a cotação
+        // aplicável, de que a percentagem é a razão. Um elemento que não se aplica não
+        // tem classificação (§11.4), e não é um zero.
+        $figure = $applicable
+            ? $this->points->figureFor($instrument->items, $byItem, $rule->absenceMode, InstrumentPointsSummary::bonusAdjustment($outcome), array_map('intval', array_keys($domainWeights)))
+            : null;
+        $classification = $figure['percent_exact'] ?? null;
+        $level = $this->proposals->bandFor($scale, $classification);
 
         $row = [
             'instrument_id' => (int) $instrument->getKey(),
             'applicable' => $applicable,
-            'normalized_value' => $outcome->normalizedValue,
-            'points_earned' => Bc::truncate($earned, 4),
-            'points_possible' => Bc::truncate($possible, 4),
+            'normalized_value' => $classification,
+            'points_earned' => $figure['counted_exact'] ?? Bc::truncate('0', 4),
+            'points_possible' => $figure['possible_exact'] ?? Bc::truncate('0', 4),
             'result_state' => $outcome->resultState,
-            'state_label' => $this->stateLabel($applicable ? null : NotApplicableReason::ofExcludedByDates($enrollment->enrolled_on, $enrollment->left_on, $instrument->applied_on), $states, $outcome->normalizedValue),
+            'state_label' => $this->stateLabel($applicable ? null : NotApplicableReason::ofExcludedByDates($enrollment->enrolled_on, $enrollment->left_on, $instrument->applied_on), $states, $classification),
             'level' => $level === null ? null : [
                 'scale_level_id' => (int) $level->id,
                 'code' => (string) $level->code,
@@ -311,7 +312,8 @@ class BuildClassElements
      * por domínio, com os pontos e a percentagem do PRÓPRIO elemento. Passa
      * pelo mesmo motor (um domínio de cada vez, com o peso à parte porque aqui
      * não há combinação): a aritmética exata é a do resto da grelha. É só
-     * apresentação — nunca entra no resultado nem no nível do elemento.
+     * apresentação, ao lado da classificação do elemento — que já conta estes pontos,
+     * como todas as questões aplicáveis (ADR-0022) —; nunca entra no período.
      *
      * @param  list<ScoreInput>  $inputs
      * @param  array<int, array{name: string, outside_calculation: bool, last_version_number: int|null, label: string, note: string|null}>  $domainNames

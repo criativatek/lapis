@@ -9,6 +9,7 @@ import {
     useExitPending,
 } from '@/classroom/safeExit';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import { useProjectionMode, useProjectionNotice } from '@/lib/projection';
 import { dashboard } from '@/routes';
@@ -181,22 +182,22 @@ function continueExit(): void {
                     {{ exitNote }}
                 </p>
                 <div class="flex flex-col gap-2 sm:flex-row sm:justify-center">
-                    <button
+                    <Button variant="outline"
                         type="button"
-                        class="inline-flex min-h-11 items-center justify-center rounded-md border px-4 text-sm font-medium hover:bg-accent"
+                        class="min-h-11"
                         data-test="classroom-exit-stay"
                         @click="stayInClassroom"
                     >
                         Ficar na Sala de Aula
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                         type="button"
-                        class="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                        class="min-h-11"
                         data-test="classroom-exit-continue"
                         @click="continueExit"
                     >
                         Continuar
-                    </button>
+                    </Button>
                 </div>
             </div>
         </div>

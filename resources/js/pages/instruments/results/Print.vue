@@ -176,13 +176,13 @@ function printPage(): void {
             </div>
         </template>
 
-        <!-- Indicadores e distribuição: Global e cada domínio -->
+        <!-- Indicadores e distribuição: classificação do elemento e cada domínio -->
         <section
             v-for="dimension in (availability.official ? dimensions : [])"
             :key="dimension.key"
             class="space-y-3 print:break-inside-avoid"
         >
-            <h2 class="text-base font-semibold">{{ dimension.key === 'global' ? 'Global' : dimension.label }}</h2>
+            <h2 class="text-base font-semibold">{{ dimension.key === 'global' ? 'Classificação do elemento' : dimension.label }}</h2>
 
             <div class="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                 <div><span class="text-muted-foreground">Avaliados:</span> {{ dimension.analysis.classified }} de {{ dimension.analysis.universe }}</div>
@@ -198,7 +198,7 @@ function printPage(): void {
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div class="space-y-2">
                     <LabelledBarChart
-                        :title="`Distribuição quantitativa — ${dimension.key === 'global' ? 'Classificação global' : dimension.label}`"
+                        :title="`Distribuição quantitativa — ${dimension.key === 'global' ? 'Classificação do elemento' : dimension.label}`"
                         :total="dimension.analysis.quantitative.total"
                         :categories="quantitativeCategories(dimension.analysis)"
                     />
@@ -207,7 +207,7 @@ function printPage(): void {
                 <div class="space-y-2">
                     <template v-if="dimension.analysis.qualitative.available">
                         <LabelledBarChart
-                            :title="`Distribuição qualitativa — ${dimension.key === 'global' ? 'Classificação global' : dimension.label}`"
+                            :title="`Distribuição qualitativa — ${dimension.key === 'global' ? 'Classificação do elemento' : dimension.label}`"
                             :total="dimension.analysis.qualitative.total"
                             :categories="qualitativeCategories(dimension.analysis)"
                         />
@@ -271,7 +271,7 @@ function printPage(): void {
                     <tr>
                         <th scope="col" class="px-3 py-2 font-medium">N.º</th>
                         <th scope="col" class="px-3 py-2 text-left font-medium">Aluno</th>
-                        <th scope="col" class="px-3 py-2 text-right font-medium">Classificação global</th>
+                        <th scope="col" class="px-3 py-2 text-right font-medium">Classificação do elemento</th>
                         <th scope="col" class="px-3 py-2 text-left font-medium">Apreciação</th>
                         <th
                             v-for="domain in context.domains"

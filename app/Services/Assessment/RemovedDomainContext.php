@@ -13,9 +13,10 @@ use Illuminate\Support\Facades\DB;
  * no contexto em que foram usados (decisão 9.6).
  *
  * As pontuações lançadas sob um domínio que uma versão posterior retirou
- * CONTINUAM GUARDADAS e continuam a ver-se, mas fora do cálculo atual: nunca
- * regressam sozinhas ao resultado, e os momentos consolidados nunca se
- * recalculam. Esta classe só TRADUZ — não calcula nada nem escreve nada: diz que
+ * CONTINUAM GUARDADAS e continuam a ver-se, mas fora do cálculo do período: nunca
+ * regressam sozinhas ao desempenho por domínio, à pauta nem ao acumulado, e os
+ * momentos consolidados nunca se recalculam. Contam, como todas as questões
+ * aplicáveis, para a classificação do elemento (ADR-0022, domain-model §6.0). Esta classe só TRADUZ — não calcula nada nem escreve nada: diz que
  * o domínio saiu e em que última versão do perfil da turma ainda esteve.
  */
 class RemovedDomainContext
@@ -77,16 +78,16 @@ class RemovedDomainContext
         return "{$name} — {$this->note($lastVersionNumber, $profileName)}";
     }
 
-    /** O contexto sem o nome: «versão 2 do perfil; fora do cálculo atual». */
+    /** O contexto sem o nome: «versão 2 do perfil; fora do cálculo do período». */
     public function note(?int $lastVersionNumber, ?string $profileName = null): string
     {
         if ($profileName !== null && $lastVersionNumber !== null) {
-            return __(':profile, versão :number · fora do cálculo atual', ['profile' => $profileName, 'number' => $lastVersionNumber]);
+            return __(':profile, versão :number · fora do cálculo do período', ['profile' => $profileName, 'number' => $lastVersionNumber]);
         }
 
         return $lastVersionNumber === null
-            ? __('fora do cálculo atual')
-            : __('versão :number do perfil; fora do cálculo atual', ['number' => $lastVersionNumber]);
+            ? __('fora do cálculo do período')
+            : __('versão :number do perfil; fora do cálculo do período', ['number' => $lastVersionNumber]);
     }
 
     /**

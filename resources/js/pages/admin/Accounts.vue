@@ -2,6 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import TableShell from '@/components/TableShell.vue';
+import { Button } from '@/components/ui/button';
 
 type Row = {
     ulid: string;
@@ -55,12 +56,13 @@ const statusClasses: Record<string, string> = {
                         class="w-64 rounded-md border border-border bg-background px-3 py-2 text-sm"
                     />
                 </form>
-                <Link
-                    href="/admin/accounts/create"
-                    class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-                >
-                    Nova conta
-                </Link>
+                <Button as-child>
+                    <Link
+                        href="/admin/accounts/create"
+                    >
+                        Nova conta
+                    </Link>
+                </Button>
             </div>
         </div>
 

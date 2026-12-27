@@ -21,6 +21,7 @@ use App\Services\Assessment\CompleteCorrection;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\ProfileBuilder;
 use App\Services\Assessment\RecordScores;
+use App\Services\Assessment\WriteInstrumentResults;
 use App\Services\StudentEnrollmentService;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
@@ -333,13 +334,13 @@ class InstrumentResultsWorkbookTest extends TestCase
             }
 
             $global = $cells['global'];
-            $classification = $row[$this->key($row, 'Classificação')];
+            $classification = $row[$this->key($row, 'Apreciação')];
 
             if ($global['exact'] === null) {
-                $this->assertNull($row['Global — %']);
+                $this->assertNull($row[WriteInstrumentResults::ELEMENT_HEADING]);
                 $this->assertSame($cells['status_label'], $classification);
             } else {
-                $this->assertEqualsWithDelta((float) $global['exact'] / 100, (float) $row['Global — %'], 0.0000001);
+                $this->assertEqualsWithDelta((float) $global['exact'] / 100, (float) $row[WriteInstrumentResults::ELEMENT_HEADING], 0.0000001);
                 // A14: a partial result says so beside its mention; the number above is unchanged.
                 $this->assertSame(($global['band']['label'] ?? '—').(($global['is_partial'] ?? false) === true ? ' (parcial)' : ''), $classification);
             }
@@ -434,7 +435,7 @@ class InstrumentResultsWorkbookTest extends TestCase
     public function a_concluded_correction_is_labelled_official_and_an_open_one_provisional(): void
     {
         $open = $this->workbook()->getActiveSheet();
-        $this->assertStringContainsString('provisória', $this->headingOf($open, 'Classificação'));
+        $this->assertStringContainsString('provisória', $this->headingOf($open, 'Apreciação'));
 
         $this->asTenant(fn () => app(CompleteCorrection::class)->complete(
             $this->completable(),
@@ -442,7 +443,8 @@ class InstrumentResultsWorkbookTest extends TestCase
         ));
 
         $done = $this->workbook()->getActiveSheet();
-        $this->assertStringContainsString('oficial', $this->headingOf($done, 'Classificação'));
+        $this->assertStringContainsString('correção concluída', $this->headingOf($done, 'Apreciação'));
+        $this->assertStringNotContainsString('oficial', $this->headingOf($done, 'Apreciação'));
     }
 
     private function headingOf($sheet, string $needle): string

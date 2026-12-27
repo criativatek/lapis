@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -100,21 +101,21 @@ function submit(): void {
                 </div>
 
                 <DialogFooter>
-                    <button
+                    <Button variant="outline" size="sm"
                         type="button"
-                        class="min-h-11 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
+                        class="min-h-11 md:min-h-9"
                         @click="open = false"
                     >
                         Cancelar
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="destructive" size="sm"
                         type="submit"
-                        class="min-h-11 rounded-md bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50 md:min-h-9"
+                        class="min-h-11 md:min-h-9"
                         :disabled="!canSubmit"
                         data-testid="moment-annul-submit"
                     >
                         {{ submitting ? 'A anular…' : 'Anular' }}
-                    </button>
+                    </Button>
                 </DialogFooter>
             </form>
         </DialogContent>

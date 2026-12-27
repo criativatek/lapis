@@ -8394,7 +8394,7 @@
                     ],
                     "items_without_domain": 0,
                     "notes": [
-                        "Os valores apresentados são os do motor de cálculo, com os pesos de domínio do perfil da turma, e podem divergir do total de pontos da grelha quando o instrumento toca mais do que um domínio.",
+                        "A classificação do elemento é a pontuação obtida sobre a cotação aplicável a cada aluno. O desempenho por domínio é calculado pelo motor de avaliação, domínio a domínio.",
                         "Regra de ausências desta turma: ausências excluídas do cálculo, com aviso de cobertura.",
                         "O limiar de 49,5 % é aplicado ao valor exato do resultado, antes do arredondamento usado para apresentação."
                     ]
@@ -8402,7 +8402,7 @@
                 "dimensions": [
                     {
                         "key": "global",
-                        "label": "Global",
+                        "label": "Classificação do elemento",
                         "analysis": {
                             "universe": 24,
                             "classified": 23,
@@ -8418,10 +8418,10 @@
                                 "not_applicable": 0,
                                 "annulled": 0
                             },
-                            "mean": "67.3",
-                            "median": "71.4",
-                            "min": "14.4",
-                            "max": "87.9",
+                            "mean": "67.5",
+                            "median": "71.0",
+                            "min": "14.5",
+                            "max": "88.5",
                             "threshold": {
                                 "value": "49.5",
                                 "available": true,
@@ -8538,8 +8538,8 @@
                                         "label": "Suficiente",
                                         "sequence": 3,
                                         "is_negative": false,
-                                        "count": 7,
-                                        "percent": "30.4"
+                                        "count": 6,
+                                        "percent": "26.1"
                                     },
                                     {
                                         "key": "4",
@@ -8547,8 +8547,8 @@
                                         "label": "Bom",
                                         "sequence": 4,
                                         "is_negative": false,
-                                        "count": 13,
-                                        "percent": "56.5"
+                                        "count": 14,
+                                        "percent": "60.9"
                                     },
                                     {
                                         "key": "5",
@@ -9233,7 +9233,7 @@
                             "title": "Síntese global",
                             "paragraphs": [
                                 "24 alunos abrangidos pelo instrumento; 23 alunos avaliados (95,8 % do universo).",
-                                "Média: 67,3 %. Mediana: 71,4 %.",
+                                "Média: 67,5 %. Mediana: 71,0 %.",
                                 "Classificações inferiores a 49,5 %: 3 alunos (13,0 %). Iguais ou superiores a 49,5 %: 20 alunos (87,0 %). Percentagens sobre os alunos avaliados.",
                                 "Sem classificação, e por isso fora dos indicadores: 1 ausente."
                             ],
@@ -9330,13 +9330,13 @@
                                     ],
                                     [
                                         "Suficiente",
-                                        "7",
-                                        "30,4 %"
+                                        "6",
+                                        "26,1 %"
                                     ],
                                     [
                                         "Bom",
-                                        "13",
-                                        "56,5 %"
+                                        "14",
+                                        "60,9 %"
                                     ],
                                     [
                                         "Muito Bom",
@@ -9492,7 +9492,7 @@
                     ],
                     "items_without_domain": 0,
                     "notes": [
-                        "Os valores apresentados são os do motor de cálculo, com os pesos de domínio do perfil da turma, e podem divergir do total de pontos da grelha quando o instrumento toca mais do que um domínio.",
+                        "A classificação do elemento é a pontuação obtida sobre a cotação aplicável a cada aluno. O desempenho por domínio é calculado pelo motor de avaliação, domínio a domínio.",
                         "Regra de ausências desta turma: ausências excluídas do cálculo, com aviso de cobertura.",
                         "O limiar de 49,5 % é aplicado ao valor exato do resultado, antes do arredondamento usado para apresentação."
                     ]
@@ -9881,7 +9881,7 @@
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "up",
-                            "points": "2.1"
+                            "points": "2.5"
                         }
                     },
                     {
@@ -9890,11 +9890,11 @@
                         "applied_on": "2026-12-10",
                         "status": "Concluído",
                         "counts_toward_classification": true,
-                        "result": "72.9",
+                        "result": "72.5",
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "up",
-                            "points": "11.2"
+                            "points": "10.9"
                         }
                     },
                     {
@@ -9914,11 +9914,11 @@
                         "applied_on": "2026-11-26",
                         "status": "Concluído",
                         "counts_toward_classification": true,
-                        "result": "61.7",
+                        "result": "61.6",
                         "scale_label": "Suficiente",
                         "evolution": {
                             "direction": "down",
-                            "points": "-11.1"
+                            "points": "-5.4"
                         }
                     },
                     {
@@ -9927,11 +9927,11 @@
                         "applied_on": "2026-11-12",
                         "status": "Concluído",
                         "counts_toward_classification": true,
-                        "result": "72.8",
-                        "scale_label": "Bom",
+                        "result": "67.0",
+                        "scale_label": "Suficiente",
                         "evolution": {
-                            "direction": "up",
-                            "points": "0.3"
+                            "direction": "down",
+                            "points": "-5.5"
                         }
                     },
                     {
@@ -9944,7 +9944,7 @@
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "up",
-                            "points": "2.0"
+                            "points": "0.5"
                         }
                     },
                     {
@@ -9953,11 +9953,11 @@
                         "applied_on": "2026-10-15",
                         "status": "Concluído",
                         "counts_toward_classification": true,
-                        "result": "70.5",
+                        "result": "72.0",
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "down",
-                            "points": "-5.5"
+                            "points": "-1.0"
                         }
                     },
                     {
@@ -9966,7 +9966,7 @@
                         "applied_on": "2026-09-22",
                         "status": "Concluído",
                         "counts_toward_classification": false,
-                        "result": "76.0",
+                        "result": "73.0",
                         "scale_label": "Bom",
                         "evolution": null
                     }
@@ -10371,7 +10371,7 @@
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "up",
-                            "points": "0.8"
+                            "points": "0.9"
                         }
                     },
                     {
@@ -10380,11 +10380,11 @@
                         "applied_on": "2026-11-26",
                         "status": "Concluído",
                         "counts_toward_classification": true,
-                        "result": "81.7",
+                        "result": "81.6",
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "up",
-                            "points": "6.7"
+                            "points": "6.6"
                         }
                     },
                     {
@@ -10410,7 +10410,7 @@
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "down",
-                            "points": "-10.4"
+                            "points": "-11.5"
                         }
                     },
                     {
@@ -10419,11 +10419,11 @@
                         "applied_on": "2026-10-15",
                         "status": "Concluído",
                         "counts_toward_classification": true,
-                        "result": "82.9",
+                        "result": "84.0",
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "up",
-                            "points": "0.1"
+                            "points": "1.0"
                         }
                     },
                     {
@@ -10432,7 +10432,7 @@
                         "applied_on": "2026-09-22",
                         "status": "Concluído",
                         "counts_toward_classification": false,
-                        "result": "82.8",
+                        "result": "83.0",
                         "scale_label": "Bom",
                         "evolution": null
                     }
@@ -10817,7 +10817,7 @@
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "up",
-                            "points": "11.2"
+                            "points": "10.5"
                         }
                     },
                     {
@@ -10826,11 +10826,11 @@
                         "applied_on": "2026-12-10",
                         "status": "Concluído",
                         "counts_toward_classification": true,
-                        "result": "73.8",
+                        "result": "74.5",
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "down",
-                            "points": "-6.2"
+                            "points": "-5.5"
                         }
                     },
                     {
@@ -10856,7 +10856,7 @@
                         "scale_label": "Suficiente",
                         "evolution": {
                             "direction": "up",
-                            "points": "11.1"
+                            "points": "11.3"
                         }
                     },
                     {
@@ -10865,7 +10865,7 @@
                         "applied_on": "2026-11-12",
                         "status": "Concluído",
                         "counts_toward_classification": true,
-                        "result": "57.2",
+                        "result": "57.0",
                         "scale_label": "Suficiente",
                         "evolution": null
                     },
@@ -11678,7 +11678,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "70.500000",
+                                "normalized_value": "71.000000",
                                 "points_earned": "71.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -11694,7 +11694,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "81.236979",
+                                "normalized_value": "81.500000",
                                 "points_earned": "81.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -11726,7 +11726,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "88.750000",
+                                "normalized_value": "85.000000",
                                 "points_earned": "42.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -11774,7 +11774,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "80.781250",
+                                "normalized_value": "82.000000",
                                 "points_earned": "82.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -12198,7 +12198,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "47.250000",
+                                "normalized_value": "48.000000",
                                 "points_earned": "48.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -12214,7 +12214,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "50.143229",
+                                "normalized_value": "52.000000",
                                 "points_earned": "52.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -12246,7 +12246,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "34.062500",
+                                "normalized_value": "35.000000",
                                 "points_earned": "17.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -12288,7 +12288,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "47.604167",
+                                "normalized_value": "49.000000",
                                 "points_earned": "49.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -12712,7 +12712,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "84.875000",
+                                "normalized_value": "85.500000",
                                 "points_earned": "85.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -12728,7 +12728,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "94.700521",
+                                "normalized_value": "95.500000",
                                 "points_earned": "95.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -12760,7 +12760,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "94.375000",
+                                "normalized_value": "91.000000",
                                 "points_earned": "45.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -12808,7 +12808,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "84.270833",
+                                "normalized_value": "85.500000",
                                 "points_earned": "85.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -13232,7 +13232,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "65.750000",
+                                "normalized_value": "69.000000",
                                 "points_earned": "69.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -13248,7 +13248,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "80.611979",
+                                "normalized_value": "80.500000",
                                 "points_earned": "80.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -13280,7 +13280,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "62.500000",
+                                "normalized_value": "67.000000",
                                 "points_earned": "33.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -13322,7 +13322,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "72.343750",
+                                "normalized_value": "72.500000",
                                 "points_earned": "72.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -13746,23 +13746,23 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "71.125000",
+                                "normalized_value": "68.500000",
                                 "points_earned": "68.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
                                 "state_label": "Realizado",
                                 "level": {
-                                    "scale_level_id": 4,
-                                    "code": "4",
-                                    "label": "Bom",
-                                    "sequence": 4,
+                                    "scale_level_id": 3,
+                                    "code": "3",
+                                    "label": "Suficiente",
+                                    "sequence": 3,
                                     "is_negative": false
                                 }
                             },
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "71.223958",
+                                "normalized_value": "71.000000",
                                 "points_earned": "71.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -13794,7 +13794,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "56.562500",
+                                "normalized_value": "56.000000",
                                 "points_earned": "28.0000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -13842,7 +13842,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "70.000000",
+                                "normalized_value": "71.000000",
                                 "points_earned": "71.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -14266,7 +14266,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "52.750000",
+                                "normalized_value": "56.000000",
                                 "points_earned": "56.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -14282,7 +14282,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "64.075521",
+                                "normalized_value": "64.000000",
                                 "points_earned": "64.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -14314,17 +14314,17 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "51.250000",
+                                "normalized_value": "49.000000",
                                 "points_earned": "24.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
                                 "state_label": "Realizado",
                                 "level": {
-                                    "scale_level_id": 3,
-                                    "code": "3",
-                                    "label": "Suficiente",
-                                    "sequence": 3,
-                                    "is_negative": false
+                                    "scale_level_id": 2,
+                                    "code": "2",
+                                    "label": "Insuficiente",
+                                    "sequence": 2,
+                                    "is_negative": true
                                 }
                             },
                             {
@@ -14362,7 +14362,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "56.927083",
+                                "normalized_value": "57.000000",
                                 "points_earned": "57.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -14793,7 +14793,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "82.750000",
+                                "normalized_value": "83.000000",
                                 "points_earned": "83.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -14809,7 +14809,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "82.916667",
+                                "normalized_value": "84.000000",
                                 "points_earned": "84.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -15308,7 +15308,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "56.750000",
+                                "normalized_value": "57.000000",
                                 "points_earned": "57.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -15324,7 +15324,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "55.546875",
+                                "normalized_value": "54.500000",
                                 "points_earned": "54.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -15356,7 +15356,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "43.125000",
+                                "normalized_value": "48.000000",
                                 "points_earned": "24.0000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -15404,7 +15404,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "44.895833",
+                                "normalized_value": "45.000000",
                                 "points_earned": "45.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -15828,7 +15828,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "76.000000",
+                                "normalized_value": "73.000000",
                                 "points_earned": "73.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -15844,7 +15844,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "70.481771",
+                                "normalized_value": "72.000000",
                                 "points_earned": "72.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -15876,16 +15876,16 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "72.812500",
+                                "normalized_value": "67.000000",
                                 "points_earned": "33.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
                                 "state_label": "Realizado",
                                 "level": {
-                                    "scale_level_id": 4,
-                                    "code": "4",
-                                    "label": "Bom",
-                                    "sequence": 4,
+                                    "scale_level_id": 3,
+                                    "code": "3",
+                                    "label": "Suficiente",
+                                    "sequence": 3,
                                     "is_negative": false
                                 }
                             },
@@ -15918,7 +15918,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "72.864583",
+                                "normalized_value": "72.500000",
                                 "points_earned": "72.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -16342,7 +16342,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "78.875000",
+                                "normalized_value": "79.500000",
                                 "points_earned": "79.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -16358,7 +16358,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "76.223958",
+                                "normalized_value": "79.500000",
                                 "points_earned": "79.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -16390,7 +16390,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "84.687500",
+                                "normalized_value": "80.000000",
                                 "points_earned": "40.0000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -16438,7 +16438,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "85.520833",
+                                "normalized_value": "86.000000",
                                 "points_earned": "86.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -16862,7 +16862,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "79.125000",
+                                "normalized_value": "76.500000",
                                 "points_earned": "76.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -16878,7 +16878,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "77.044271",
+                                "normalized_value": "76.500000",
                                 "points_earned": "76.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -16952,7 +16952,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "73.906250",
+                                "normalized_value": "73.500000",
                                 "points_earned": "73.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -17376,7 +17376,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "61.875000",
+                                "normalized_value": "62.500000",
                                 "points_earned": "62.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -17392,7 +17392,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "62.057292",
+                                "normalized_value": "64.000000",
                                 "points_earned": "64.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -17418,7 +17418,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "71.250000",
+                                "normalized_value": "75.000000",
                                 "points_earned": "37.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -17466,7 +17466,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "72.031250",
+                                "normalized_value": "71.500000",
                                 "points_earned": "71.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -17890,7 +17890,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "57.625000",
+                                "normalized_value": "54.500000",
                                 "points_earned": "54.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -17906,7 +17906,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "55.533854",
+                                "normalized_value": "57.500000",
                                 "points_earned": "57.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -17986,7 +17986,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "56.406250",
+                                "normalized_value": "55.000000",
                                 "points_earned": "55.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -18410,7 +18410,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "54.625000",
+                                "normalized_value": "54.500000",
                                 "points_earned": "54.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -18426,7 +18426,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "47.656250",
+                                "normalized_value": "48.500000",
                                 "points_earned": "48.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -18458,17 +18458,17 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "50.625000",
+                                "normalized_value": "45.000000",
                                 "points_earned": "22.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
                                 "state_label": "Realizado",
                                 "level": {
-                                    "scale_level_id": 3,
-                                    "code": "3",
-                                    "label": "Suficiente",
-                                    "sequence": 3,
-                                    "is_negative": false
+                                    "scale_level_id": 2,
+                                    "code": "2",
+                                    "label": "Insuficiente",
+                                    "sequence": 2,
+                                    "is_negative": true
                                 }
                             },
                             {
@@ -18506,7 +18506,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "55.364583",
+                                "normalized_value": "55.000000",
                                 "points_earned": "55.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -18930,7 +18930,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "14.875000",
+                                "normalized_value": "14.500000",
                                 "points_earned": "14.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -18946,7 +18946,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "18.072917",
+                                "normalized_value": "17.500000",
                                 "points_earned": "17.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -18978,7 +18978,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "11.250000",
+                                "normalized_value": "12.000000",
                                 "points_earned": "6.0000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -19026,7 +19026,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "14.375000",
+                                "normalized_value": "14.500000",
                                 "points_earned": "14.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -19450,7 +19450,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "93.000000",
+                                "normalized_value": "92.000000",
                                 "points_earned": "92.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -19466,16 +19466,16 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "89.335938",
+                                "normalized_value": "90.000000",
                                 "points_earned": "90.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
                                 "state_label": "Realizado",
                                 "level": {
-                                    "scale_level_id": 4,
-                                    "code": "4",
-                                    "label": "Bom",
-                                    "sequence": 4,
+                                    "scale_level_id": 5,
+                                    "code": "5",
+                                    "label": "Muito Bom",
+                                    "sequence": 5,
                                     "is_negative": false
                                 }
                             },
@@ -19498,7 +19498,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "82.500000",
+                                "normalized_value": "81.000000",
                                 "points_earned": "40.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -19546,7 +19546,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "82.187500",
+                                "normalized_value": "83.000000",
                                 "points_earned": "83.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -19970,7 +19970,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "88.125000",
+                                "normalized_value": "86.500000",
                                 "points_earned": "86.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -19986,7 +19986,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "80.403646",
+                                "normalized_value": "81.000000",
                                 "points_earned": "81.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -20018,7 +20018,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "86.562500",
+                                "normalized_value": "86.000000",
                                 "points_earned": "43.0000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -20066,7 +20066,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "87.864583",
+                                "normalized_value": "88.500000",
                                 "points_earned": "88.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -20490,23 +20490,23 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "65.875000",
+                                "normalized_value": "69.500000",
                                 "points_earned": "69.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
                                 "state_label": "Realizado",
                                 "level": {
-                                    "scale_level_id": 3,
-                                    "code": "3",
-                                    "label": "Suficiente",
-                                    "sequence": 3,
+                                    "scale_level_id": 4,
+                                    "code": "4",
+                                    "label": "Bom",
+                                    "sequence": 4,
                                     "is_negative": false
                                 }
                             },
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "68.502604",
+                                "normalized_value": "69.000000",
                                 "points_earned": "69.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -20538,7 +20538,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "77.812500",
+                                "normalized_value": "75.000000",
                                 "points_earned": "37.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -20586,7 +20586,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "67.343750",
+                                "normalized_value": "67.000000",
                                 "points_earned": "67.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -21010,7 +21010,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "85.375000",
+                                "normalized_value": "84.500000",
                                 "points_earned": "84.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -21026,7 +21026,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "74.257813",
+                                "normalized_value": "72.500000",
                                 "points_earned": "72.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -21058,7 +21058,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "79.062500",
+                                "normalized_value": "77.000000",
                                 "points_earned": "38.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -21106,7 +21106,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "80.000000",
+                                "normalized_value": "81.000000",
                                 "points_earned": "81.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -21530,7 +21530,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "58.500000",
+                                "normalized_value": "58.000000",
                                 "points_earned": "58.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -21546,7 +21546,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "54.114583",
+                                "normalized_value": "55.000000",
                                 "points_earned": "55.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -21578,7 +21578,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "67.812500",
+                                "normalized_value": "62.000000",
                                 "points_earned": "31.0000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -21626,7 +21626,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "61.770833",
+                                "normalized_value": "61.500000",
                                 "points_earned": "61.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -22050,7 +22050,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "81.375000",
+                                "normalized_value": "81.500000",
                                 "points_earned": "81.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -22066,7 +22066,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "74.661458",
+                                "normalized_value": "74.000000",
                                 "points_earned": "74.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -22098,16 +22098,16 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "70.000000",
+                                "normalized_value": "67.000000",
                                 "points_earned": "33.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
                                 "state_label": "Realizado",
                                 "level": {
-                                    "scale_level_id": 4,
-                                    "code": "4",
-                                    "label": "Bom",
-                                    "sequence": 4,
+                                    "scale_level_id": 3,
+                                    "code": "3",
+                                    "label": "Suficiente",
+                                    "sequence": 3,
                                     "is_negative": false
                                 }
                             },
@@ -22146,16 +22146,16 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "69.270833",
+                                "normalized_value": "69.500000",
                                 "points_earned": "69.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
                                 "state_label": "Realizado",
                                 "level": {
-                                    "scale_level_id": 3,
-                                    "code": "3",
-                                    "label": "Suficiente",
-                                    "sequence": 3,
+                                    "scale_level_id": 4,
+                                    "code": "4",
+                                    "label": "Bom",
+                                    "sequence": 4,
                                     "is_negative": false
                                 }
                             },
@@ -22570,7 +22570,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "60.500000",
+                                "normalized_value": "60.000000",
                                 "points_earned": "60.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -22586,7 +22586,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "65.781250",
+                                "normalized_value": "67.000000",
                                 "points_earned": "67.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -22618,16 +22618,16 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "70.312500",
+                                "normalized_value": "69.000000",
                                 "points_earned": "34.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
                                 "state_label": "Realizado",
                                 "level": {
-                                    "scale_level_id": 4,
-                                    "code": "4",
-                                    "label": "Bom",
-                                    "sequence": 4,
+                                    "scale_level_id": 3,
+                                    "code": "3",
+                                    "label": "Suficiente",
+                                    "sequence": 3,
                                     "is_negative": false
                                 }
                             },
@@ -22666,7 +22666,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "66.666667",
+                                "normalized_value": "67.000000",
                                 "points_earned": "67.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -23090,7 +23090,7 @@
                             {
                                 "instrument_id": 1,
                                 "applicable": true,
-                                "normalized_value": "72.375000",
+                                "normalized_value": "70.500000",
                                 "points_earned": "70.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -23106,7 +23106,7 @@
                             {
                                 "instrument_id": 2,
                                 "applicable": true,
-                                "normalized_value": "65.989583",
+                                "normalized_value": "66.000000",
                                 "points_earned": "66.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -23138,7 +23138,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "60.937500",
+                                "normalized_value": "57.000000",
                                 "points_earned": "28.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -23186,7 +23186,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "71.406250",
+                                "normalized_value": "71.000000",
                                 "points_earned": "71.0000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -23640,7 +23640,7 @@
                             {
                                 "instrument_id": 4,
                                 "applicable": true,
-                                "normalized_value": "57.187500",
+                                "normalized_value": "57.000000",
                                 "points_earned": "28.5000",
                                 "points_possible": "50.0000",
                                 "result_state": "assessed",
@@ -23688,7 +23688,7 @@
                             {
                                 "instrument_id": 7,
                                 "applicable": true,
-                                "normalized_value": "73.750000",
+                                "normalized_value": "74.500000",
                                 "points_earned": "74.5000",
                                 "points_possible": "100.0000",
                                 "result_state": "assessed",
@@ -27616,7 +27616,7 @@
                         ],
                         "items_without_domain": 0,
                         "notes": [
-                            "Os valores apresentados são os do motor de cálculo, com os pesos de domínio do perfil da turma, e podem divergir do total de pontos da grelha quando o instrumento toca mais do que um domínio.",
+                            "A classificação do elemento é a pontuação obtida sobre a cotação aplicável a cada aluno. O desempenho por domínio é calculado pelo motor de avaliação, domínio a domínio.",
                             "Regra de ausências desta turma: ausências excluídas do cálculo, com aviso de cobertura.",
                             "O limiar de 49,5 % é aplicado ao valor exato do resultado, antes do arredondamento usado para apresentação."
                         ]
@@ -27624,7 +27624,7 @@
                     "dimensions": [
                         {
                             "key": "global",
-                            "label": "Global",
+                            "label": "Classificação do elemento",
                             "analysis": {
                                 "universe": 24,
                                 "classified": 23,
@@ -27640,10 +27640,10 @@
                                     "not_applicable": 0,
                                     "annulled": 0
                                 },
-                                "mean": "67.3",
-                                "median": "71.4",
-                                "min": "14.4",
-                                "max": "87.9",
+                                "mean": "67.5",
+                                "median": "71.0",
+                                "min": "14.5",
+                                "max": "88.5",
                                 "threshold": {
                                     "value": "49.5",
                                     "available": true,
@@ -27760,8 +27760,8 @@
                                             "label": "Suficiente",
                                             "sequence": 3,
                                             "is_negative": false,
-                                            "count": 7,
-                                            "percent": "30.4"
+                                            "count": 6,
+                                            "percent": "26.1"
                                         },
                                         {
                                             "key": "4",
@@ -27769,8 +27769,8 @@
                                             "label": "Bom",
                                             "sequence": 4,
                                             "is_negative": false,
-                                            "count": 13,
-                                            "percent": "56.5"
+                                            "count": 14,
+                                            "percent": "60.9"
                                         },
                                         {
                                             "key": "5",
@@ -28455,7 +28455,7 @@
                                 "title": "Síntese global",
                                 "paragraphs": [
                                     "24 alunos abrangidos pelo instrumento; 23 alunos avaliados (95,8 % do universo).",
-                                    "Média: 67,3 %. Mediana: 71,4 %.",
+                                    "Média: 67,5 %. Mediana: 71,0 %.",
                                     "Classificações inferiores a 49,5 %: 3 alunos (13,0 %). Iguais ou superiores a 49,5 %: 20 alunos (87,0 %). Percentagens sobre os alunos avaliados.",
                                     "Sem classificação, e por isso fora dos indicadores: 1 ausente."
                                 ],
@@ -28552,13 +28552,13 @@
                                         ],
                                         [
                                             "Suficiente",
-                                            "7",
-                                            "30,4 %"
+                                            "6",
+                                            "26,1 %"
                                         ],
                                         [
                                             "Bom",
-                                            "13",
-                                            "56,5 %"
+                                            "14",
+                                            "60,9 %"
                                         ],
                                         [
                                             "Muito Bom",
@@ -28714,7 +28714,7 @@
                         ],
                         "items_without_domain": 0,
                         "notes": [
-                            "Os valores apresentados são os do motor de cálculo, com os pesos de domínio do perfil da turma, e podem divergir do total de pontos da grelha quando o instrumento toca mais do que um domínio.",
+                            "A classificação do elemento é a pontuação obtida sobre a cotação aplicável a cada aluno. O desempenho por domínio é calculado pelo motor de avaliação, domínio a domínio.",
                             "Regra de ausências desta turma: ausências excluídas do cálculo, com aviso de cobertura.",
                             "O limiar de 49,5 % é aplicado ao valor exato do resultado, antes do arredondamento usado para apresentação."
                         ]
@@ -28722,7 +28722,7 @@
                     "dimensions": [
                         {
                             "key": "global",
-                            "label": "Global",
+                            "label": "Classificação do elemento",
                             "analysis": {
                                 "universe": 24,
                                 "classified": 23,
@@ -32673,7 +32673,7 @@
                         ],
                         "items_without_domain": 0,
                         "notes": [
-                            "Os valores apresentados são os do motor de cálculo, com os pesos de domínio do perfil da turma, e podem divergir do total de pontos da grelha quando o instrumento toca mais do que um domínio.",
+                            "A classificação do elemento é a pontuação obtida sobre a cotação aplicável a cada aluno. O desempenho por domínio é calculado pelo motor de avaliação, domínio a domínio.",
                             "Regra de ausências desta turma: ausências excluídas do cálculo, com aviso de cobertura.",
                             "O limiar de 49,5 % é aplicado ao valor exato do resultado, antes do arredondamento usado para apresentação."
                         ]
@@ -32681,7 +32681,7 @@
                     "dimensions": [
                         {
                             "key": "global",
-                            "label": "Global",
+                            "label": "Classificação do elemento",
                             "analysis": {
                                 "universe": 24,
                                 "classified": 23,
@@ -32697,10 +32697,10 @@
                                     "not_applicable": 0,
                                     "annulled": 0
                                 },
-                                "mean": "67.2",
-                                "median": "70.6",
+                                "mean": "67.5",
+                                "median": "71.0",
                                 "min": "14.5",
-                                "max": "89.9",
+                                "max": "88.5",
                                 "threshold": {
                                     "value": "49.5",
                                     "available": true,
@@ -32761,15 +32761,15 @@
                                         {
                                             "key": "6",
                                             "label": "[60, 70[",
-                                            "count": 5,
-                                            "percent": "21.7",
+                                            "count": 4,
+                                            "percent": "17.4",
                                             "below_threshold": false
                                         },
                                         {
                                             "key": "7",
                                             "label": "[70, 80[",
-                                            "count": 6,
-                                            "percent": "26.1",
+                                            "count": 7,
+                                            "percent": "30.4",
                                             "below_threshold": false
                                         },
                                         {
@@ -32817,8 +32817,8 @@
                                             "label": "Suficiente",
                                             "sequence": 3,
                                             "is_negative": false,
-                                            "count": 8,
-                                            "percent": "34.8"
+                                            "count": 6,
+                                            "percent": "26.1"
                                         },
                                         {
                                             "key": "4",
@@ -32826,8 +32826,8 @@
                                             "label": "Bom",
                                             "sequence": 4,
                                             "is_negative": false,
-                                            "count": 11,
-                                            "percent": "47.8"
+                                            "count": 14,
+                                            "percent": "60.9"
                                         },
                                         {
                                             "key": "5",
@@ -32835,8 +32835,8 @@
                                             "label": "Muito Bom",
                                             "sequence": 5,
                                             "is_negative": false,
-                                            "count": 1,
-                                            "percent": "4.3"
+                                            "count": 0,
+                                            "percent": "0.0"
                                         }
                                     ]
                                 }
@@ -33512,7 +33512,7 @@
                                 "title": "Síntese global",
                                 "paragraphs": [
                                     "24 alunos abrangidos pelo instrumento; 23 alunos avaliados (95,8 % do universo).",
-                                    "Média: 67,2 %. Mediana: 70,6 %.",
+                                    "Média: 67,5 %. Mediana: 71,0 %.",
                                     "Classificações inferiores a 49,5 %: 3 alunos (13,0 %). Iguais ou superiores a 49,5 %: 20 alunos (87,0 %). Percentagens sobre os alunos avaliados.",
                                     "Sem classificação, e por isso fora dos indicadores: 1 ausente."
                                 ],
@@ -33563,13 +33563,13 @@
                                         ],
                                         [
                                             "[60, 70[",
-                                            "5",
-                                            "21,7 %"
+                                            "4",
+                                            "17,4 %"
                                         ],
                                         [
                                             "[70, 80[",
-                                            "6",
-                                            "26,1 %"
+                                            "7",
+                                            "30,4 %"
                                         ],
                                         [
                                             "[80, 90[",
@@ -33609,18 +33609,18 @@
                                         ],
                                         [
                                             "Suficiente",
-                                            "8",
-                                            "34,8 %"
+                                            "6",
+                                            "26,1 %"
                                         ],
                                         [
                                             "Bom",
-                                            "11",
-                                            "47,8 %"
+                                            "14",
+                                            "60,9 %"
                                         ],
                                         [
                                             "Muito Bom",
-                                            "1",
-                                            "4,3 %"
+                                            "0",
+                                            "0,0 %"
                                         ]
                                     ]
                                 }
@@ -33771,7 +33771,7 @@
                         ],
                         "items_without_domain": 0,
                         "notes": [
-                            "Os valores apresentados são os do motor de cálculo, com os pesos de domínio do perfil da turma, e podem divergir do total de pontos da grelha quando o instrumento toca mais do que um domínio.",
+                            "A classificação do elemento é a pontuação obtida sobre a cotação aplicável a cada aluno. O desempenho por domínio é calculado pelo motor de avaliação, domínio a domínio.",
                             "Regra de ausências desta turma: ausências excluídas do cálculo, com aviso de cobertura.",
                             "O limiar de 49,5 % é aplicado ao valor exato do resultado, antes do arredondamento usado para apresentação."
                         ]

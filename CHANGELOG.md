@@ -25,6 +25,48 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.0] — 2026-12-27
+
+> **Um Lapispro mais leve e uma classificação de cada teste que corresponde ao que o aluno fez.** Uma migração que só
+> acrescenta uma coluna (a preferência da personagem Lápis); nenhum dado existente é alterado.
+
+### Novo aspeto
+- **Barra lateral clara**, integrada na página. A opção onde está fica marcada com um fundo azul suave e um filete
+  âmbar; «Aulas e Sumários» tem uma marca discreta para se encontrar de relance. «Configuração e ajuda» passa para o
+  rodapé da barra e abre quando precisar. Em portáteis, as opções do dia a dia cabem sem deslocar a barra.
+- **Botões renovados** em toda a aplicação: a ação principal de cada página em azul-tinta, as restantes mais leves, e
+  indicação clara de quando um botão está a gravar, concluiu ou não está disponível.
+- **Painel** com uma saudação mais atual, mais espaço entre secções e os cartões «Hoje», «Sumários» e «Pendentes» com
+  cores próprias e suaves.
+- **Telemóvel e tablet:** o menu passa também a ser claro, com opções maiores para o toque. O modo escuro mantém-se
+  para quem o escolheu.
+- Datas e números escritos sempre à portuguesa.
+
+### Lápis (novo, opcional)
+- Em Configurações › Aparência pode escolher a presença do Lápis: **Completa**, **Discreta** ou **Desligada**. Começa
+  **desligado** e, se não o ligar, a aplicação fica como está; quem se inscrever a partir de agora vê apenas um convite
+  discreto no Painel. Nunca aparece nas grelhas nem nas pautas, no telemóvel não ocupa o canto do ecrã, e a Ajuda e
+  «Reportar problema» funcionam sempre, com ou sem ele.
+
+### Corrigido
+- **A classificação de um teste é a pontuação obtida sobre a cotação.** Em «Resultados», a classificação e a
+  apreciação de cada aluno passam a corresponder ao que ele fez no teste (por exemplo, 69 em 100 pontos é 69,0 % —
+  Suficiente), igual à grelha, à impressão e às exportações. A média ponderada dos domínios continua disponível como
+  indicador complementar e continua a contar na avaliação do período, como antes.
+- **Pré-visualização das alterações aos critérios.** Ao mudar o perfil ou os domínios de uma turma, os valores
+  mostrados antes de confirmar são os mesmos que ficam gravados, incluindo o total acumulado e os alunos que já não
+  frequentam.
+- **Domínios retirados.** Um elemento com questões de um domínio entretanto retirado volta a poder ser guardado. Essas
+  questões ficam só de leitura, com aviso, e contam para a classificação do teste, mas não para o cálculo do período.
+  Desmarcar uma delas pede confirmação e explica o que acontece às cotações.
+- Uma questão repetida no mesmo elemento é indicada pelo número («A questão n.º 5 está repetida»).
+
+### Interno
+- Princípio permanente «Liberdade e reversibilidade da configuração pedagógica» nos Princípios do projeto e no modelo de
+  domínio; ADR-0022 (classificação do elemento).
+- Reassociação de domínios serializada com a gravação de elementos da mesma turma.
+- Imagens de referência dos testes de interface atualizadas para a nova identidade.
+
 ## [0.334.19] — 2026-12-27
 
 > **Proteção do trabalho do professor e Ensino Superior mais autónomo.** Quatro migrações que só acrescentam colunas
