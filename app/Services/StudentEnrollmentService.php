@@ -44,17 +44,17 @@ class StudentEnrollmentService
             // carried for a student appearing here for the first time), and
             // that student was never "active" for even one instant — nothing
             // to guard, nothing consumed.
-            if ($status === EnrollmentStatus::Active->value && $this->isHigherEducationUnit($class)) {
-                $this->experimentalLimit->assertRoom($class);
-            } elseif ($status === EnrollmentStatus::Active->value) {
-                // Row-locked BEFORE counting usage — same Organization-lock
-                // pattern as ClassService::create(), see its own comment.
-                $organization = Organization::query()
-                    ->whereKey($this->currentOrganization->id())
-                    ->lockForUpdate()
-                    ->firstOrFail();
+            if ($status === EnrollmentStatus::Active->value) {
+                // Row-locked BEFORE counting usage — and before ANY other read: in MySQL the
+                // first plain read fixes the transaction's snapshot, and a count taken after
+                // that would not see what a concurrent request had just written.
+                $organization = $this->lockOrganization();
 
-                $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveStudents);
+                if ($this->isHigherEducationUnit($class)) {
+                    $this->experimentalLimit->assertRoom($class);
+                } else {
+                    $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveStudents);
+                }
             }
 
             $student = Student::create(['pseudonym_code' => $this->uniquePseudonym()]);
@@ -323,16 +323,14 @@ class StudentEnrollmentService
      */
     public function assertRoomToReactivate(Enrollment $enrollment): void
     {
+        // Primeiro o bloqueio: saber se a turma é do superior já é uma leitura.
+        $organization = $this->lockOrganization();
+
         if ($this->isHigherEducationUnit($enrollment->schoolClass)) {
             $this->experimentalLimit->assertRoom($enrollment->schoolClass, (int) $enrollment->student_id);
 
             return;
         }
-
-        $organization = Organization::query()
-            ->whereKey($this->currentOrganization->id())
-            ->lockForUpdate()
-            ->firstOrFail();
 
         // Já conta por outra inscrição ativa ou por um acompanhamento vigente
         // (E13, D3) — esta mesma inscrição não conta contra si própria.
@@ -404,6 +402,14 @@ class StudentEnrollmentService
             ->exists());
 
         return $code;
+    }
+
+    private function lockOrganization(): Organization
+    {
+        return Organization::query()
+            ->whereKey($this->currentOrganization->id())
+            ->lockForUpdate()
+            ->firstOrFail();
     }
 
     /**

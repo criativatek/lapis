@@ -103,6 +103,7 @@ final class Activation
         }
 
         return SelfService::enabled() && ExperimentalPeriod::endsAt($organization->timezone) !== null && self::eligible($organization)
+            && ! self::wasRevoked($organization)
             ? AccessState::Allowed
             : AccessState::ReadOnly;
     }
@@ -113,6 +114,18 @@ final class Activation
      */
     public static function accessIsSelfService(int $organizationId): bool
     {
+        $overridden = OrganizationModuleOverride::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organizationId)
+            ->where('enabled', true)
+            ->whereHas('module', fn ($query) => $query->where('key', 'higher_education'))
+            ->get()
+            ->contains(fn (OrganizationModuleOverride $override): bool => $override->isInForce());
+
+        if ($overridden) {
+            return false;
+        }
+
         $grants = CapabilityGrant::query()
             ->withoutGlobalScope('organization')
             ->where('organization_id', $organizationId)
@@ -137,7 +150,7 @@ final class Activation
             ->contains(fn (OrganizationModuleOverride $override): bool => $override->isInForce());
     }
 
-    public function wasRevoked(Organization $organization): bool
+    public static function wasRevoked(Organization $organization): bool
     {
         return CapabilityGrant::query()
             ->withoutGlobalScope('organization')

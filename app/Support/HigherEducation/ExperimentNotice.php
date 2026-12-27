@@ -4,6 +4,7 @@ namespace App\Support\HigherEducation;
 
 use App\Models\CapabilityGrant;
 use App\Models\Organization;
+use App\Support\Entitlements\Entitlements;
 
 /**
  * O que a área do superior tem de lembrar a quem se ativou sozinho: que só valem dados
@@ -30,15 +31,19 @@ final class ExperimentNotice
 
         // A data oficial pode já ter avançado sem o comando ter corrido.
         $end = $latest->expires_at;
-        $official = SelfService::enabled() ? ExperimentalPeriod::endsAt($organization->timezone) : null;
+        $official = SelfService::enabled() && ! Activation::wasRevoked($organization)
+            ? ExperimentalPeriod::endsAt($organization->timezone)
+            : null;
         if ($official !== null && $official->greaterThan($end)) {
             $end = $official;
         }
 
-        $ended = $end->isPast();
+        $past = $end->isPast();
+        // «Terminou» só quando o acesso fechou mesmo: a administração pode tê-lo dado por outra via.
+        $ended = $past && ! app(Entitlements::class)->allowsFor($organization, 'higher_education');
         $synthetic = ! $ended && config('lapis.higher_education.real_data_allowed') !== true;
         // Uma data passada nunca se anuncia como futura.
-        $endsOn = ! $ended && $end->lessThanOrEqualTo(now()->addDays(self::WARN_DAYS))
+        $endsOn = ! $past && $end->lessThanOrEqualTo(now()->addDays(self::WARN_DAYS))
             ? $end->copy()->setTimezone($organization->timezone)->format('d/m/Y')
             : null;
 

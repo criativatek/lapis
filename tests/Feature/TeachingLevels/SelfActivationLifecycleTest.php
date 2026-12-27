@@ -2,10 +2,14 @@
 
 namespace Tests\Feature\TeachingLevels;
 
+use App\Actions\Entitlements\GrantCapabilitiesDirectly;
+use App\Actions\Entitlements\RenewCapabilityGrant;
+use App\Actions\Entitlements\RevokeCapabilityGrant;
 use App\Models\AcademicYear;
 use App\Models\AuditEvent;
 use App\Models\CapabilityGrant;
 use App\Models\EducationLevel;
+use App\Models\Enrollment;
 use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
@@ -14,12 +18,16 @@ use App\Models\SchoolClass;
 use App\Models\SubscriptionStatus;
 use App\Models\TeachingLevels;
 use App\Models\User;
+use App\Services\StudentEnrollmentService;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Activation;
 use App\Support\Tenancy\CurrentOrganization;
+use Closure;
 use Database\Seeders\EntitlementsSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
@@ -206,5 +214,110 @@ class SelfActivationLifecycleTest extends TestCase
             unset($_ENV[$name], $_SERVER[$name]);
         }
         $this->assertSame(500, $config['higher_education']['experimental_student_limit']);
+    }
+
+    public function test_a_revoked_renewal_keeps_the_expired_activation_read_only_even_if_the_date_moves(): void
+    {
+        $this->activate();
+        $this->travel(150)->days();
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_platform_admin' => true])->save();
+        $original = CapabilityGrant::query()->withoutGlobalScope('organization')->where('organization_id', $this->organization->getKey())->sole();
+        $renewal = app(RenewCapabilityGrant::class)->handle($original, $admin);
+        app(RevokeCapabilityGrant::class)->handle($renewal, $admin);
+
+        $this->laterDate();
+
+        $this->assertSame(AccessState::ReadOnly, $this->state());
+        $this->post('/superior/anos', ['label' => '2027/2028', 'starts_on' => '2027-09-01', 'ends_on' => '2028-07-31'])->assertForbidden();
+        app(Entitlements::class)->flush();
+        $this->get('/superior')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('higherExperiment.ended', true));
+    }
+
+    public function test_the_end_is_not_announced_while_the_access_is_still_open(): void
+    {
+        $this->activate();
+        $this->travel(150)->days();
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_platform_admin' => true])->save();
+        app(GrantCapabilitiesDirectly::class)->handle($this->organization, $admin, ['higher_education'], 90, 'Acesso dado pela administração');
+        app(Entitlements::class)->flush();
+
+        $this->get('/superior')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('higherExperiment.ended', false)
+            ->where('higherExperiment.endsOn', null));
+    }
+
+    public function test_an_administration_override_brings_no_experimental_limit(): void
+    {
+        config(['lapis.higher_education.experimental_student_limit' => 1]);
+        $this->activate();
+        $this->createUnit();
+        $this->addStudent('Estudante A')->assertSessionHasNoErrors();
+        (new OrganizationModuleOverride)->forceFill([
+            'organization_id' => $this->organization->getKey(),
+            'module_id' => Module::query()->where('key', 'higher_education')->firstOrFail()->getKey(),
+            'enabled' => true,
+        ])->save();
+
+        $this->addStudent('Estudante B')->assertSessionHasNoErrors();
+    }
+
+    public function test_an_expired_activation_changes_no_other_module(): void
+    {
+        $this->activate();
+        $map = function (): array {
+            app(Entitlements::class)->flush();
+            $states = app(Entitlements::class)->accessStatesFor($this->organization);
+            ksort($states);
+
+            return array_map(fn (AccessState $state): string => $state->value, $states);
+        };
+        $before = $map();
+
+        $this->travel(150)->days();
+        $after = $map();
+
+        $this->assertSame('allowed', $before['higher_education']);
+        $this->assertSame('read_only', $after['higher_education']);
+        unset($before['higher_education'], $after['higher_education']);
+        $this->assertNotSame([], $before);
+        $this->assertSame($before, $after);
+    }
+
+    public function test_the_organization_is_locked_before_any_other_read_of_a_reactivation_or_a_new_enrolment(): void
+    {
+        $this->activate();
+        $this->createUnit();
+        $this->addStudent('Estudante A')->assertSessionHasNoErrors();
+
+        app(CurrentOrganization::class)->runFor($this->organization, function (): void {
+            $service = app(StudentEnrollmentService::class);
+            $first = function (Closure $operation): string {
+                $tables = [];
+                DB::listen(function (QueryExecuted $query) use (&$tables): void {
+                    if (preg_match('/^select .*? from ["`]?(\w+)/i', $query->sql, $match) === 1) {
+                        $tables[] = $match[1];
+                    }
+                });
+                DB::transaction($operation);
+
+                return $tables[0] ?? '';
+            };
+
+            $enrollment = Enrollment::query()->sole();
+            $this->assertSame('organizations', $first(fn () => $service->assertRoomToReactivate($enrollment)));
+        });
+        app(CurrentOrganization::class)->runFor($this->organization, function (): void {
+            $tables = [];
+            $class = SchoolClass::query()->sole();
+            DB::listen(function (QueryExecuted $query) use (&$tables): void {
+                if (preg_match('/^select .*? from ["`]?(\w+)/i', $query->sql, $match) === 1) {
+                    $tables[] = $match[1];
+                }
+            });
+            app(StudentEnrollmentService::class)->enrollNew($class, ['name' => 'Estudante B']);
+            $this->assertSame('organizations', $tables[0]);
+        });
     }
 }
