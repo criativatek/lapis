@@ -46,10 +46,12 @@ function hint(item: SharedNavItem): string {
  *  - ATUAL: fundo azul suave, filete âmbar, peso 600 e ícone azul (nunca só a cor);
  *  - interação (rato): fundo neutro quente;
  *  - foco (teclado): contorno azul de 2px (identidade.css).
- * Alturas: 32px; 28/26px em portáteis baixos, para o dia a dia caber; 44px no toque.
+ * Alturas: 32px; 28/26px em portáteis baixos, para o dia a dia caber. No toque: 44px no
+ * telemóvel; a partir de 768px, 40px (32/28px em ecrãs baixos), para o menu continuar a caber.
  */
 const itemClasses =
-    'relative border border-transparent md:h-8 short:h-7 shorter:h-[1.5625rem] max-md:h-11 pointer-coarse:h-11! ' +
+    'relative border border-transparent md:h-8 short:h-7 shorter:h-[1.5625rem] max-md:h-11 ' +
+    'pointer-coarse:md:h-10! pointer-coarse:short:h-8! pointer-coarse:shorter:h-7! ' +
     'data-[active=true]:bg-sidebar-active data-[active=true]:hover:bg-sidebar-active data-[active=true]:font-semibold ' +
     'data-[active=true]:text-sidebar-active-foreground data-[active=true]:hover:text-sidebar-active-foreground ' +
     'data-[active=true]:[&>svg]:text-sidebar-active-icon data-[active=true]:pl-2.5 ' +
