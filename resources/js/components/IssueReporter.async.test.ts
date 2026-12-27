@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 import IssueReporter from './IssueReporter.vue';
 
 /** Com uma gravação pendurada, o pedido de suporte não pode ficar na fila (teacherWrites.router.test cobre o efeito). */
@@ -34,6 +35,23 @@ describe('IssueReporter', () => {
         await flushPromises();
 
         expect(post).toHaveBeenCalledWith('/issues', expect.objectContaining({ async: true }));
+        wrapper.unmount();
+    });
+
+    it('com trabalho por guardar na página, pergunta antes de enviar (enviar leva a outra página)', async () => {
+        post.mockClear();
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const wrapper = mount(defineComponent({ setup: () => (useUnsavedCheck(() => true), () => h(IssueReporter)) }));
+
+        await wrapper.get('form').trigger('submit');
+
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(post).not.toHaveBeenCalled();
+
+        confirm.mockReturnValue(true);
+        await wrapper.get('form').trigger('submit');
+        expect(post).toHaveBeenCalledOnce();
+        confirm.mockRestore();
         wrapper.unmount();
     });
 });

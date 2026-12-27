@@ -20,6 +20,7 @@ import type { DictationMode, DictationSession } from '@/lib/dictation';
 import { currentMaskedRoute } from '@/lib/routeMask';
 import { capture } from '@/lib/screenshot';
 import type { Screenshot } from '@/lib/screenshot';
+import { hasUnsavedWork } from '@/lib/unsavedWork';
 
 /**
  * Reportar um problema sem sair de onde se está.
@@ -277,6 +278,16 @@ function pickImages(event: Event): void {
 }
 
 function submit(): void {
+    // Enviar abre a página do pedido: o que esta tem por guardar perdia-se sem se dar por isso.
+    if (
+        hasUnsavedWork() &&
+        !window.confirm(
+            'Há trabalho por guardar nesta página. Ao enviar, abre-se o pedido de suporte e o que não está guardado perde-se. Enviar mesmo assim?',
+        )
+    ) {
+        return;
+    }
+
     // Um microfone que continua ligado depois de o diálogo fechar é uma luz
     // acesa que ninguém pediu.
     stopListening();
