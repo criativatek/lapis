@@ -471,6 +471,30 @@ arredondamento (§9). Grelha, Resultados, Pauta, Quadro Síntese, documentos e
 exportações leem as mesmas células calculadas; nenhum ecrã calcula por conta
 própria ([ADR-0004](adr/0004-pedagogical-calculation-rules.md)).
 
+### 6.0 A classificação de um elemento (DEC-RESP-20261227-S, [ADR-0022](adr/0022-classificacao-do-elemento-e-o-desempenho-demonstrado.md))
+
+**A classificação de um elemento de avaliação por pontos é o desempenho
+efetivamente demonstrado nele: pontuação obtida / cotação total aplicável × 100.**
+Fonte única: `InstrumentPointsSummary` (DECIMAL, valor canónico do motor). A
+apreciação qualitativa e as cores derivam dela e da escala configurada.
+
+- A cotação aplicável exclui «Não aplicável», dispensadas (adaptação individual),
+  anuladas, por avaliar e em revisão; uma falta conta como zero ou fica fora
+  conforme a regra de faltas do perfil. Cada questão conta uma vez, seja qual for
+  o número de domínios a que está associada. O bónus segue a regra do motor.
+- O **desempenho por domínio** é o do motor, domínio a domínio.
+- A **média ponderada dos domínios** depende dos pesos do perfil: é a regra do
+  período e do acumulado (§6.3, ADR-0004), aparece na grelha como indicador
+  secundário («Média ponderada dos domínios») e **nunca** é apresentada como a
+  classificação de um elemento. Um `CalculationOutcome` calculado sobre um só
+  elemento é essa média — não a classificação dele.
+- Não se aplica a rubricas, registos qualitativos nem observação direta, nem ao
+  Ensino Superior (regras próprias).
+- Nomes nos ecrãs: «Classificação do elemento» (Resultados, Excel), «Pontuação
+  obtida» (grelha, documento imprimível; antes «Pontuação bruta»),
+  «Classificação» (coluna do documento imprimível), «Apreciação global»
+  (Resultados), «Média ponderada dos domínios» (grelha; antes «Global ponderada»).
+
 **Percentagens mostradas: truncadas, nunca arredondadas.** A menção é atribuída
 ao valor normalizado sem arredondar; por isso toda a percentagem normalizada
 que se mostra ao lado de uma menção (ecrã, CSV, Excel, papel) é cortada à casa

@@ -115,6 +115,7 @@ O princípio orientador está no topo deste documento (ver também `docs/product
 ## 6. Rigor e transparência da avaliação
 
 - **[A]** O cálculo é determinístico e usa `DECIMAL`, nunca `float`, em tudo o que se torna nota. (§24.4)
+- **[A]** A classificação de um elemento de avaliação por pontos é o desempenho efetivamente demonstrado nele: pontuação obtida / cotação total aplicável × 100. O desempenho por domínio mantém-se; a média ponderada dos domínios é um indicador complementar, legítimo na avaliação periódica, secundário na grelha, e nunca substitui a classificação do elemento. (responsável, 27/12/2026, DEC-RESP-20261227-S; `docs/adr/0022-classificacao-do-elemento-e-o-desempenho-demonstrado.md`)
 - **[A]** As regras de cálculo estão decididas no ADR-0004. Implementar um modo novo é decisão pedagógica. A explicação do resultado nomeia sempre a fase aplicada. (`docs/adr/0004-pedagogical-calculation-rules.md`)
 - **[A]** O mesmo conceito pedagógico tem o mesmo significado, a mesma designação e o mesmo comportamento em ecrãs, pautas, relatórios, exportações e explicações, respeitando cada formato. Os valores exatos usados no cálculo e nas decisões preservam-se. (responsável, 25/12/2026)
 - **[A]** Os estados «Faltou», «Não aplicável», «Não realizado», «Por avaliar» e o zero mantêm a sua identidade em todas as superfícies. (responsável, 25/12/2026)
