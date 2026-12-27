@@ -3867,14 +3867,15 @@ function printPage(): void {
                 </section>
 
                 <div class="flex justify-end gap-2 print:hidden">
-                    <a
-                        :href="`${base}/exportar`"
-                        class="inline-flex min-h-11 items-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted"
-                        data-test="export-excel"
-                        download
-                    >
-                        <FileSpreadsheet class="size-4" /> Exportar Excel
-                    </a>
+                    <Button as-child variant="outline" class="min-h-11">
+                        <a
+                            :href="`${base}/exportar`"
+                            data-test="export-excel"
+                            download
+                        >
+                            <FileSpreadsheet class="size-4" /> Exportar Excel
+                        </a>
+                    </Button>
                     <Button
                         variant="outline"
                         class="min-h-11"

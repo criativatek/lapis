@@ -312,6 +312,16 @@ nem `profile_version_coverage_rules`.
 
 ### 3.3 Regras de versionamento
 
+> **Princípio orientador (responsável, 27/12/2026, DEC-RESP-20261227-T):** as
+> evidências de avaliação (pontuação obtida, cotação, resposta registada) são
+> independentes dos critérios que as interpretam (domínios, pesos, alocações).
+> Reformular critérios — mesmo com instrumentos corrigidos — reinterpreta as
+> evidências; nunca as apaga, duplica ou obriga a reintroduzi-las. Ver
+> `docs/PRINCIPIOS-DO-LAPISPRO.md` §7. A auditoria estrutural desta capacidade
+> está em curso; até lá vale a regra 9.6 (domínios removidos) e a regra
+> transitória do ADR-0022 (as questões de domínios retirados contam para a
+> classificação do elemento e ficam fora do cálculo do período).
+
 1. Uma versão nasce em rascunho. Ao ser ativada fica congelada e a anterior
    passa a `superseded`. Só há uma versão ativa por perfil.
 2. Uma versão congelada não se edita. Mudar domínios, pesos, escala ou regras é
@@ -321,6 +331,9 @@ nem `profile_version_coverage_rules`.
 4. Migrar a turma é um ato explícito, com pré-visualização e motivo. Recalcula
    as propostas abertas; as decisões confirmadas e publicadas ficam presas à
    versão em que foram tomadas (`classifications.assessment_profile_version_id`).
+   A pré-visualização (migração e reassociação) calcula o «depois» pelo mesmo
+   caminho que grava as propostas (`FormalProposalBasis`) e lista tudo o que é
+   reescrito: propostas do período, acumuladas e de alunos que não frequentam.
 5. Uma decisão lê-se sempre na escala em que foi tomada e nunca é convertida.
 
 **Rótulos para o utilizador.** Os estados guardados não mudam; a interface diz
@@ -372,9 +385,14 @@ já autoriza, nenhuma toca numa turma, classificação ou momento):
   esperadas/mínimas de elementos.
 - *Domínios removidos* (9.6): uma pontuação dada a um domínio que a versão atual
   da turma já não tem **fica guardada** e mostra-se no contexto da versão em que
-  foi registada («Domínio X — versão 2 do perfil; fora do cálculo atual»,
-  `RemovedDomainContext`). Nunca regressa ao cálculo atual e os momentos
-  consolidados nunca se recalculam.
+  foi registada («Domínio X — versão 2 do perfil; fora do cálculo do período»,
+  `RemovedDomainContext`). Nunca regressa ao cálculo do período (desempenho por
+  domínio, pauta, acumulado) e os momentos consolidados nunca se recalculam.
+  **Exceção (§6.0):** conta para a classificação do elemento, como todas as
+  questões aplicáveis, e não para o período (decisão da coordenação, a confirmar
+  pelo responsável). Um elemento que ainda usa um domínio retirado pode ser
+  guardado como está (a mesma questão, o mesmo domínio, a mesma repartição);
+  nunca se cria nem se altera uma associação a esse domínio.
 - *Preparar o ano letivo* (9.4, `academic-years/{ano}/prepare`): reutiliza vários
   perfis disponíveis de outros anos pelo mesmo mecanismo da reutilização de um
   perfil (`PrepareAcademicYear`); as cópias nascem em preparação e nada mais se
@@ -415,8 +433,8 @@ avaliação». São a mesma coisa.
   pontos lançados mais o `adjustment`, com até 2 casas no «Bónus atribuído ·
   Aplicado». Com células por guardar, o total espera pela gravação. Os
   subtotais de grupo com bónus são só descritivos (sem menção). No PDF, a
-  pontuação bruta continua a ser a soma das células, com uma nota quando o
-  resultado aplica o limite; o painel do acumulado mostra o «Ajuste do bónus»
+  pontuação obtida continua a ser a soma das células, com uma nota quando a
+  classificação aplica o limite; o painel do acumulado mostra o «Ajuste do bónus»
   de cada elemento.
 - **`item_domain_allocations`** (§4.3): que percentagem de cada questão conta
   para cada domínio.
@@ -470,6 +488,38 @@ Há um só motor, `App\Domain\Assessment\CalculationEngine`, com um único ponto
 arredondamento (§9). Grelha, Resultados, Pauta, Quadro Síntese, documentos e
 exportações leem as mesmas células calculadas; nenhum ecrã calcula por conta
 própria ([ADR-0004](adr/0004-pedagogical-calculation-rules.md)).
+
+### 6.0 A classificação de um elemento (DEC-RESP-20261227-S, [ADR-0022](adr/0022-classificacao-do-elemento-e-o-desempenho-demonstrado.md))
+
+**A classificação de um elemento de avaliação por pontos é o desempenho
+efetivamente demonstrado nele: pontuação obtida / cotação total aplicável × 100.**
+Fonte única: `InstrumentPointsSummary` (DECIMAL, valor canónico do motor). A
+apreciação qualitativa e as cores derivam dela e da escala configurada.
+
+- A cotação aplicável exclui «Não aplicável», dispensadas (adaptação individual),
+  anuladas, por avaliar e em revisão; uma falta conta como zero ou fica fora
+  conforme a regra de faltas do perfil. Cada questão conta uma vez, seja qual for
+  o número de domínios a que está associada. O bónus segue a regra do motor.
+- As questões de um **domínio retirado** da versão (§9.6) **contam para a classificação
+  do elemento** (todas as questões aplicáveis, como a grelha sempre somou) e **não para o
+  período**: no desempenho por domínio, na pauta e no acumulado a §9.6 mantém-se. É o
+  mesmo número em todas as superfícies. Decisão da coordenação, a confirmar pelo
+  responsável; ponto único `InstrumentPointsSummary::includesRemovedDomainQuestions()`.
+- Sem classificação, o **estado** lê-se das células de todas as questões que contam
+  (como em «Avaliações»), e não da explicação do motor: um elemento sem domínios
+  continua a dizer «Faltou» ou «Dispensado».
+- O **desempenho por domínio** é o do motor, domínio a domínio.
+- A **média ponderada dos domínios** depende dos pesos do perfil: é a regra do
+  período e do acumulado (§6.3, ADR-0004), aparece na grelha como indicador
+  secundário («Média ponderada dos domínios») e **nunca** é apresentada como a
+  classificação de um elemento. Um `CalculationOutcome` calculado sobre um só
+  elemento é essa média — não a classificação dele.
+- Não se aplica a rubricas, registos qualitativos nem observação direta, nem ao
+  Ensino Superior (regras próprias).
+- Nomes nos ecrãs: «Classificação do elemento» (Resultados, Excel), «Pontuação
+  obtida» (grelha, documento imprimível; antes «Pontuação bruta»),
+  «Classificação» (coluna do documento imprimível), «Apreciação global»
+  (Resultados), «Média ponderada dos domínios» (grelha; antes «Global ponderada»).
 
 **Percentagens mostradas: truncadas, nunca arredondadas.** A menção é atribuída
 ao valor normalizado sem arredondar; por isso toda a percentagem normalizada

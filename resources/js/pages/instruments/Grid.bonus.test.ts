@@ -63,7 +63,7 @@ function build(scores: ReturnType<typeof score>[], studentBonus: Bonus | null) {
             scaleBands: bands,
             official: {
                 status: 'provisional', label: 'Desempenho por domínio', threshold: null, domains: [],
-                students: { '1': { status: 'classified', status_label: 'Classificado', global: officialCell, domains: {}, ...(studentBonus ? { bonus: studentBonus } : {}) } },
+                students: { '1': { status: 'classified', status_label: 'Classificado', global: officialCell, weighted: officialCell, domains: {}, ...(studentBonus ? { bonus: studentBonus } : {}) } },
             },
         },
     });

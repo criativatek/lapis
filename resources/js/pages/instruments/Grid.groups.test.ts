@@ -227,8 +227,8 @@ describe('instruments/Grid — menções indicativas e cores', () => {
             threshold: null,
             domains: [{ key: 'd1', id: 1, name: 'Leitura' }],
             students: {
-                1: { status: 'classified', status_label: 'Classificado', global: cell('49.499999'), domains: { d1: cell('80.000000') } },
-                2: { status: 'classified', status_label: 'Classificado', global: cell('90.000000'), domains: { d1: cell('60.000000') } },
+                1: { status: 'classified', status_label: 'Classificado', global: cell('49.499999'), weighted: cell('49.499999'), domains: { d1: cell('80.000000') } },
+                2: { status: 'classified', status_label: 'Classificado', global: cell('90.000000'), weighted: cell('90.000000'), domains: { d1: cell('60.000000') } },
             },
         };
         const wrapper = build({ official });

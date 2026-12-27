@@ -7,6 +7,7 @@ import EvaluationSheetTable from '@/components/evaluation-sheets/EvaluationSheet
 import EvaluationSheetViewControls from '@/components/evaluation-sheets/EvaluationSheetViewControls.vue';
 import InovarFileUnavailableNote from '@/components/evaluation-sheets/InovarFileUnavailableNote.vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
 import type { AssessmentMomentBanner as AssessmentMomentBannerData, EvaluationSheetHistoryEntry, EvaluationSheetSnapshot } from '@/types';
 
 /**
@@ -91,14 +92,14 @@ function formatDateTime(value: string): string {
                 ← Voltar ao histórico
             </Link>
             <!-- A GRELHA PARA IMPRIMIR DESTE MOMENTO, lida só do que ficou guardado. -->
-            <Link
-                v-if="snapshot"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/impressao`"
-                class="ml-4 inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40"
-            >
-                <Printer class="size-3.5" />
-                Grelha para imprimir
-            </Link>
+            <Button as-child v-if="snapshot" variant="outline" size="sm" class="ml-4 text-xs">
+                <Link
+                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/impressao`"
+                >
+                    <Printer class="size-3.5" />
+                    Grelha para imprimir
+                </Link>
+            </Button>
         </div>
 
         <!-- Identificado como histórico, sem ambiguidade possível: quem abre

@@ -521,9 +521,10 @@ class InstrumentGridTest extends TestCase
         $grid = $this->grid($instrument);
 
         $this->assertSame('15/20', $this->cellOf($grid, '1', 'raw')['text']);
-        $this->assertSame('100,0 %', $this->cellOf($grid, '1', 'result')['text'], 'the engine leaves Q2 out');
+        // ADR-0022: a questão sem domínio conta para a classificação do elemento (15/20), não para os domínios.
+        $this->assertSame('75,0 %', $this->cellOf($grid, '1', 'result')['text'], 'the element classification counts Q2');
         $this->assertContains(
-            '1 item deste instrumento não tem domínio atribuído e não entra no cálculo.',
+            '1 questão deste elemento não tem domínio atribuído: conta para a classificação do elemento, mas não para o desempenho por domínio.',
             $grid['notes'],
         );
     }

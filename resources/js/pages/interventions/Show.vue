@@ -2003,9 +2003,9 @@ function clearFilters(): void {
             <div v-else-if="selectedMapping?.mode === 'contextual'" class="space-y-2 rounded-md bg-muted/30 p-3 text-xs">
                 <p class="text-muted-foreground">Possível enquadramento: {{ [selectedMapping.level_label, selectedMapping.measure_label].filter(Boolean).join(' — ') }}</p>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" class="min-h-11 rounded-md border border-emerald-600 px-2.5 py-1 text-emerald-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-emerald-400" @click="chooseContextualFraming('confirm')">Confirmar</button>
-                    <button type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="chooseContextualFraming('manual')">Alterar</button>
-                    <button type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="chooseContextualFraming('none')">Sem enquadramento</button>
+                    <Button variant="outline" size="sm" type="button" class="min-h-11" @click="chooseContextualFraming('confirm')">Confirmar</Button>
+                    <Button variant="outline" size="sm" type="button" class="min-h-11" @click="chooseContextualFraming('manual')">Alterar</Button>
+                    <Button variant="ghost" size="sm" type="button" class="min-h-11" @click="chooseContextualFraming('none')">Sem enquadramento</Button>
                 </div>
                 <p v-if="form.confirm_suggested_framing" class="text-emerald-700 dark:text-emerald-400">Sugestão confirmada.</p>
                 <p v-else-if="form.legal_framing === 'none'" class="text-muted-foreground">Sem enquadramento selecionado.</p>
@@ -2092,7 +2092,7 @@ function clearFilters(): void {
                             <p v-if="selectedMeasureLevel" class="mt-1 text-xs text-muted-foreground">{{ selectedMeasureLevel.label }}<span v-if="activeFramework"> · {{ activeFramework.title }}<template v-if="'wording' in activeFramework && activeFramework.wording"> ({{ activeFramework.wording }})</template></span></p>
                             <p v-if="form.errors.support_measure_code" class="mt-1 text-xs text-red-600">{{ form.errors.support_measure_code }}</p>
                         </label>
-                        <button type="button" class="min-h-11 self-end rounded-md border border-border px-3 py-2 text-sm sm:col-span-2 sm:justify-self-start" :disabled="!form.support_measure_code" @click="addSupportMeasure">Adicionar medida de suporte</button>
+                        <Button variant="outline" type="button" class="min-h-11 self-end sm:col-span-2 sm:justify-self-start" :disabled="!form.support_measure_code" @click="addSupportMeasure">Adicionar medida de suporte</Button>
                     </div>
                     <button v-else type="button" class="min-h-11 text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openManualMeasure">
                         Associar medida de suporte à aprendizagem
@@ -2111,9 +2111,9 @@ function clearFilters(): void {
 
             <div class="flex items-center justify-end gap-2">
                 <button v-if="editingUlid" type="button" class="min-h-11 rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline" :disabled="form.processing" @click="cancelEdit">Cancelar</button>
-                <button type="submit" class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="form.processing || !canSubmit">
+                <Button type="submit" class="min-h-11" :disabled="form.processing || !canSubmit">
                     {{ editingUlid ? 'Guardar alterações' : 'Adicionar intervenção' }}
-                </button>
+                </Button>
             </div>
         </form>
 
@@ -2341,20 +2341,20 @@ function clearFilters(): void {
                 </div>
 
                 <div v-if="intervention.can_continue" class="flex flex-wrap gap-2 text-xs">
-                    <button type="button" class="min-h-11 rounded-md border border-primary px-2.5 py-1 text-primary hover:bg-primary/5" data-testid="continue-measure" @click="continueMeasure(intervention)">Continuar esta medida</button>
+                    <Button variant="outline" size="sm" type="button" class="min-h-11" data-testid="continue-measure" @click="continueMeasure(intervention)">Continuar esta medida</Button>
                 </div>
 
                 <div v-if="mayWrite(intervention)" class="flex flex-wrap gap-2 text-xs">
                     <template v-if="!intervention.is_closed">
-                        <button v-if="intervention.status === 'new'" type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Marcar em curso</button>
-                        <button type="button" class="min-h-11 rounded-md border border-emerald-600 px-2.5 py-1 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950" @click="setStatus(intervention, 'concluded')">Concluir</button>
+                        <Button variant="outline" size="sm" v-if="intervention.status === 'new'" type="button" class="min-h-11" @click="setStatus(intervention, 'in_progress')">Marcar em curso</Button>
+                        <Button variant="outline" size="sm" type="button" class="min-h-11" @click="setStatus(intervention, 'concluded')">Concluir</Button>
                         <!-- «Suspender», não «cancelar»: uma intervenção que
                              deixou de ser adequada continua a fazer parte do
                              ano (§45). -->
-                        <button v-if="intervention.status !== 'suspended'" type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'suspended')">Suspender</button>
+                        <Button variant="outline" size="sm" v-if="intervention.status !== 'suspended'" type="button" class="min-h-11" @click="setStatus(intervention, 'suspended')">Suspender</Button>
                     </template>
                     <!-- Reabrir preserva a conclusão anterior no histórico (§44). -->
-                    <button v-else type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Reabrir</button>
+                    <Button variant="outline" size="sm" v-else type="button" class="min-h-11" @click="setStatus(intervention, 'in_progress')">Reabrir</Button>
                     <!-- Acrescentar história nunca obriga a editar a intervenção
                          (§42). -->
                     <button v-if="openReview !== intervention.ulid" type="button" class="min-h-11 px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" :disabled="reviewForm.processing" @click="openReviewFor(intervention)">+ Acompanhamento</button>
@@ -2500,7 +2500,7 @@ function clearFilters(): void {
                             <input v-model="reviewForm.review_on" type="date" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5 sm:w-56" />
                         </label>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" class="min-h-11 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="reviewForm.processing" @click="submitReview(intervention)">Guardar acompanhamento</button>
+                            <Button size="sm" type="button" class="min-h-11" :disabled="reviewForm.processing" @click="submitReview(intervention)">Guardar acompanhamento</Button>
                             <button type="button" class="min-h-11 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:underline" @click="openReview = null">Cancelar</button>
                         </div>
                     </div>

@@ -145,7 +145,7 @@ const props = defineProps<{
         profile_update_blocked?: { version_number: number } | null;
         /** Só o professor titular aplica uma versão nova de perfil à turma. */
         can_apply_profile?: boolean;
-        /** Domínios fora do cálculo atual que os elementos da turma ainda usam (só para quem pode aplicar o perfil). */
+        /** Domínios fora do cálculo do período que os elementos da turma ainda usam (só para quem pode aplicar o perfil). */
         domains_outside_count?: number;
         archived: boolean;
         archived_at: string | null;
@@ -1058,7 +1058,7 @@ const shortcutGroups = computed(() =>
                 data-testid="domain-reassociation-entry"
             >
                 Há elementos de avaliação associados a domínios fora do
-                cálculo atual.
+                cálculo do período.
                 <Link
                     :href="`/classes/${schoolClass.ulid}/domain-reassociation`"
                     class="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 sm:min-h-0"
@@ -1410,7 +1410,7 @@ const shortcutGroups = computed(() =>
                         type="date"
                     />
                 </div>
-                <Button type="submit" :disabled="form.processing"
+                <Button type="submit" data-emphasis="when-another" :disabled="form.processing"
                     ><UserPlus class="size-4" /> Inscrever</Button
                 >
                 <InputError :message="enrollmentLimitError" class="sm:col-span-4" />
@@ -1498,14 +1498,13 @@ const shortcutGroups = computed(() =>
                     >
                         Guardado.
                     </p>
-                    <button
+                    <Button
                         type="button"
-                        class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
                         :disabled="processNumberForm.processing"
                         @click="saveProcessNumbers"
                     >
                         Guardar N.º de processo
-                    </button>
+                    </Button>
                 </div>
             </div>
         </details>

@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { withFullAbsence } from '@/lib/participation';
+import { plainDate } from '@/lib/plainDate';
 import { CONTINUOUS, CONTINUOUS_EXPLANATION } from '@/lib/readings';
 import { anyOtherCriteria, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
 import {
@@ -597,7 +598,7 @@ const continuousUnitsSentence = computed(() => {
                                         </thead>
                                         <tbody class="divide-y divide-border/60">
                                             <tr v-for="row in group.rows" :key="row.element.instrument_id">
-                                                <td class="py-1 pr-3 whitespace-nowrap tabular-nums">{{ row.element.applied_on }}</td>
+                                                <td class="py-1 pr-3 whitespace-nowrap tabular-nums">{{ plainDate(row.element.applied_on) }}</td>
                                                 <td class="py-1 pr-3">
                                                     {{ row.element.title }}
                                                     <span
@@ -627,7 +628,8 @@ const continuousUnitsSentence = computed(() => {
                                                 <td v-if="showQuantitative" class="py-1 pr-3 text-right tabular-nums">
                                                     {{ withFullAbsence(row.result.full_absence, percent(row.result.normalized_value)) }}
                                                     <!-- Domínio retirado da versão atual (9.6): o que ficou registado vê-se
-                                                         à parte, com os pontos, e nunca entra no resultado nem no nível. -->
+                                                         à parte, com os pontos. Já conta na classificação do elemento ao lado
+                                                         (ADR-0022), mas nunca no período. -->
                                                     <span
                                                         v-for="removed in row.result.removed_domains ?? []"
                                                         :key="removed.domain_id"

@@ -10,6 +10,7 @@ import DistributionBands from '@/components/infographic/DistributionBands.vue';
 import type { DistributionBand } from '@/components/infographic/DistributionBands.vue';
 import InfographicMetric from '@/components/infographic/InfographicMetric.vue';
 import SectionHeading from '@/components/infographic/SectionHeading.vue';
+import { Button } from '@/components/ui/button';
 import { domainShort, mentionShort, uniqueMentionShorts } from '@/lib/abbreviations';
 import { domainColours, formatPoints, formatShare, pct, TONE_COLOURS } from '@/lib/chartTheme';
 import { SAFETY_PX, fitNotice, fitToPage, usableAreaPx } from '@/lib/printFit';
@@ -317,46 +318,44 @@ function print(): void {
             <div class="flex flex-wrap items-center gap-2">
                 <!-- Só a versão em vigor se compara e se exporta: uma fotografia
                      substituída por retificação fica só para consulta (E08). -->
-                <Link
-                    v-if="!moment || moment.is_valid"
-                    :href="`/classes/${schoolClass.ulid}/avaliacoes-intercalares/${interim.ulid}/comparar`"
-                    class="rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-                >
-                    Comparar com o final do {{ snapshot.period.label_snapshot }}
-                </Link>
+                <Button as-child v-if="!moment || moment.is_valid" size="sm">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/avaliacoes-intercalares/${interim.ulid}/comparar`"
+                    >
+                        Comparar com o final do {{ snapshot.period.label_snapshot }}
+                    </Link>
+                </Button>
                 <!-- Only where the capability is there: a school that never
                      uses INOVAR never meets this. -->
-                <Link
-                    v-if="canExportToInovar && (!moment || moment.is_valid)"
-                    :href="`/classes/${schoolClass.ulid}/exports/inovar/${periodUlid}?intercalar=${interim.ulid}`"
-                    class="rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted/40"
-                >
-                    Exportar para INOVAR
-                </Link>
-                <button
+                <Button as-child v-if="canExportToInovar && (!moment || moment.is_valid)" variant="outline" size="sm">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/exports/inovar/${periodUlid}?intercalar=${interim.ulid}`"
+                    >
+                        Exportar para INOVAR
+                    </Link>
+                </Button>
+                <Button variant="outline" size="sm"
                     type="button"
-                    class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted/40"
                     @click="print"
                 >
                     <Printer class="size-4" /> Imprimir
-                </button>
-                <button
+                </Button>
+                <Button variant="destructive-soft" size="sm"
                     v-if="canDelete"
                     type="button"
-                    class="rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
                     @click="remove"
                 >
                     Eliminar
-                </button>
-                <button
+                </Button>
+                <Button variant="destructive-soft" size="sm"
                     v-else-if="canAnnul"
                     type="button"
-                    class="min-h-11 rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-900 transition-colors hover:bg-red-50 md:min-h-9"
+                    class="min-h-11 md:min-h-9"
                     data-testid="interim-annul-button"
                     @click="annulOpen = true"
                 >
                     Anular
-                </button>
+                </Button>
                 <p v-if="notice" data-fit-notice class="basis-full text-xs text-muted-foreground" role="status">{{ notice }}</p>
             </div>
         </div>

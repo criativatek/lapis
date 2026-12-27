@@ -5,6 +5,7 @@ import { awardedAppliedText, BONUS_STATE_TEXT } from '@/lib/bonusDisplay';
 import { prefersReducedMotion } from '@/lib/chartTheme';
 import type { FullAbsenceState } from '@/lib/participation';
 import { withFullAbsence } from '@/lib/participation';
+import { plainDate } from '@/lib/plainDate';
 import { ACCUMULATED, ACCUMULATED_LONG } from '@/lib/readings';
 import { truncatePercent } from '@/lib/results';
 
@@ -470,7 +471,7 @@ const contrastSentence = computed(() =>
                                                 >bónus</span>
                                             </td>
                                             <td class="py-1 pr-2">{{ element.instrument_title }}</td>
-                                            <td class="py-1 pr-2 whitespace-nowrap tabular-nums">{{ element.applied_on }}</td>
+                                            <td class="py-1 pr-2 whitespace-nowrap tabular-nums">{{ plainDate(element.applied_on) }}</td>
                                             <td class="py-1 pr-2 whitespace-nowrap">{{ element.period_label }}</td>
                                             <td class="py-1 pr-2 text-right whitespace-nowrap tabular-nums">
                                                 {{ points(element.points_earned) }} / {{ points(element.points_possible) }}
@@ -486,7 +487,7 @@ const contrastSentence = computed(() =>
                                         >
                                             <td class="py-1 pr-2 whitespace-nowrap">Ajuste do bónus</td>
                                             <td class="py-1 pr-2">{{ adjustment.instrument_title }}</td>
-                                            <td class="py-1 pr-2 whitespace-nowrap tabular-nums">{{ adjustment.applied_on }}</td>
+                                            <td class="py-1 pr-2 whitespace-nowrap tabular-nums">{{ plainDate(adjustment.applied_on) }}</td>
                                             <td class="py-1 pr-2 whitespace-nowrap">{{ adjustment.period_label }}</td>
                                             <td class="py-1 pr-2 text-right whitespace-nowrap tabular-nums" colspan="2">{{ adjustmentText(adjustment) }}</td>
                                             <td class="py-1 text-right tabular-nums">{{ percent(adjustment.contribution, 2) }}</td>

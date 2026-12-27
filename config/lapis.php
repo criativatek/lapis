@@ -815,4 +815,26 @@ return [
         'enabled' => (bool) env('CLASSROOM_ENABLED', false),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Personagem «Lápis»
+    |--------------------------------------------------------------------------
+    |
+    | Interruptor do servidor, DESLIGADO por omissão: sem ele, a aplicação não
+    | muda. Ligado, há «Ajuda» e «Reportar problema» na barra de topo e cada
+    | professor escolhe a presença da figura, que nasce «Desligada». Ver
+    | docs/lapis-personagem.md.
+    |
+    */
+
+    'character' => [
+        'enabled' => (bool) env('LAPIS_CHARACTER_ENABLED', false),
+        // Pasta, relativa a `public/`, dos recursos gráficos. São materiais privados e
+        // NÃO estão no repositório: sem os ficheiros não há figura.
+        'assets' => env('LAPIS_CHARACTER_ASSETS', 'lapis'),
+        // Contas criadas a partir desta data (AAAA-MM-DD) são «novas» e veem o cartão de
+        // acolhimento. Vazio: ninguém o vê.
+        'new_accounts_since' => env('LAPIS_CHARACTER_NEW_ACCOUNTS_SINCE'),
+    ],
+
 ];

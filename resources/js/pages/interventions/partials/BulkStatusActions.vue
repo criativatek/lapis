@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import { Button } from '@/components/ui/button';
 
 /**
  * «Marcar todas como Em curso» e «Concluir todas as medidas» — o gesto do
@@ -91,16 +92,16 @@ function run(): void {
         <h2 id="bulk-status-heading" class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Estado em lote</h2>
 
         <div class="flex flex-wrap gap-2">
-            <button
+            <Button variant="outline" size="sm"
                 v-for="operation in OPERATIONS"
                 :key="operation.from"
                 type="button"
-                class="min-h-11 rounded-md border border-border px-3 py-1 text-sm hover:bg-muted/40 disabled:cursor-not-allowed disabled:opacity-50"
+                class="min-h-11"
                 :disabled="count(operation.from) === 0 || processing"
                 @click="open(operation.from)"
             >
                 {{ operation.button }} ({{ count(operation.from) }})
-            </button>
+            </Button>
         </div>
 
         <div v-if="selected && selectedOperation" role="alertdialog" aria-labelledby="bulk-status-confirm-title" class="space-y-2 rounded-md border border-primary/40 bg-muted/30 p-3 text-sm">
@@ -122,9 +123,9 @@ function run(): void {
             </details>
             <div class="flex justify-end gap-2">
                 <button type="button" class="min-h-11 rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline" :disabled="processing" @click="cancel">Cancelar</button>
-                <button type="button" class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="processing" @click="run">
+                <Button type="button" class="min-h-11" :disabled="processing" @click="run">
                     {{ selectedOperation.confirm }}
-                </button>
+                </Button>
             </div>
         </div>
     </section>

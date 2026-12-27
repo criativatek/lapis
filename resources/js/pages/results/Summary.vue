@@ -11,6 +11,7 @@ import ClassSynopsisTable from '@/components/results/ClassSynopsisTable.vue';
 import ContinuityHelpLink from '@/components/results/ContinuityHelpLink.vue';
 import FinalDomainDecisionDialog from '@/components/results/FinalDomainDecisionDialog.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
+import { Button } from '@/components/ui/button';
 import type { FullAbsenceState } from '@/lib/participation';
 import { withFullAbsence } from '@/lib/participation';
 import { illegibleScaleNotice, momentsColumnCount, printScale, recommendedPaper, usableWidthPx } from '@/lib/quadroPrint';
@@ -814,12 +815,13 @@ function proposalText(proposal: Proposal | undefined): string {
                     {{ period.label }}
                 </Link>
                 <span class="rounded-md border border-primary bg-primary px-3 py-1.5 text-sm text-primary-foreground">Quadro Síntese</span>
-                <Link
-                    :href="`/classes/${schoolClass.ulid}/results/estatistica`"
-                    class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-                >
-                    Estatística
-                </Link>
+                <Button as-child variant="outline" size="sm">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/results/estatistica`"
+                    >
+                        Estatística
+                    </Link>
+                </Button>
             </div>
         </div>
 
@@ -885,14 +887,15 @@ function proposalText(proposal: Proposal | undefined): string {
                     </label>
                     <!-- Ligação simples, e não uma visita Inertia: uma resposta
                          binária não volta por uma delas. -->
-                    <a
-                        :href="`/classes/${schoolClass.ulid}/results/quadro-sintese/xlsx`"
-                        class="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-                        title="Exporta o quadro inteiro — momentos, domínios, elementos e a configuração — independentemente do que está visível no ecrã."
-                    >
-                        <FileSpreadsheet class="size-3.5" />
-                        Exportar Excel
-                    </a>
+                    <Button as-child variant="outline" size="sm">
+                        <a
+                            :href="`/classes/${schoolClass.ulid}/results/quadro-sintese/xlsx`"
+                            title="Exporta o quadro inteiro — momentos, domínios, elementos e a configuração — independentemente do que está visível no ecrã."
+                        >
+                            <FileSpreadsheet class="size-3.5" />
+                            Exportar Excel
+                        </a>
+                    </Button>
                     <!-- IMPRIMIR / PDF imprime a própria página, com o papel ao
                          lado. Automático = o recomendado para a largura da
                          grelha (A3 quando é larga). Em «PDF», escolha «Guardar
@@ -909,16 +912,15 @@ function proposalText(proposal: Proposal | undefined): string {
                             <option value="A3">A3 horizontal</option>
                         </select>
                     </label>
-                    <button
+                    <Button variant="outline" size="sm"
                         type="button"
                         data-test="print-button"
-                        class="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
                         title="Imprime o quadro tal como está no ecrã. Para um PDF, escolha «Guardar como PDF» no diálogo de impressão."
                         @click="printSummary"
                     >
                         <Printer class="size-3.5" />
                         Imprimir / PDF
-                    </button>
+                    </Button>
                 </div>
             </div>
 

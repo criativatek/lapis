@@ -2,6 +2,7 @@
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { MessageSquarePlus, RotateCcw } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { Button } from '@/components/ui/button';
 import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { formatDay } from '@/lib/recordFollowup';
@@ -682,17 +683,17 @@ function statusLabelOf(row: GridRow): string {
         </label>
 
         <div class="flex flex-wrap items-center gap-2">
-            <button
+            <Button variant="outline"
                 v-if="!readOnly"
                 type="button"
-                class="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-emerald-700/40 px-3 text-sm font-medium text-emerald-800 hover:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30"
+                class="min-h-11"
                 :disabled="loading || unverifiedEditable.length === 0"
                 data-test="mark-all-done"
                 @click="markAllDone"
             >
                 <span aria-hidden="true">✓</span> Marcar todos como realizou
                 <span class="text-xs font-normal opacity-80">({{ unverifiedEditable.length }} por verificar)</span>
-            </button>
+            </Button>
             <p class="text-xs text-muted-foreground">
                 Aplica-se só a quem está «Não verificado» nesta grelha; depois ajuste as exceções antes de guardar.
             </p>
@@ -885,15 +886,15 @@ function statusLabelOf(row: GridRow): string {
                 >
                     Desfazer alterações
                 </button>
-                <button
+                <Button
                     type="button"
-                    class="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                    class="min-h-11"
                     :disabled="loading || form.processing || savableRows.length === 0"
                     data-test="save-homework"
                     @click="submit"
                 >
                     {{ form.processing ? 'A guardar…' : 'Guardar trabalho de casa' }}
-                </button>
+                </Button>
             </div>
         </div>
 

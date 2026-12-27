@@ -125,3 +125,7 @@ service-account*.json
 /database/e2e.pristine.sqlite
 /database/e2e*.sqlite-journal
 /.env.e2e
+
+# Recursos gráficos do «Lápis»: privados, entram no pacote por fora (o repositório é público).
+/public/lapis/
+/public/lapis-local/

@@ -170,7 +170,21 @@ class BrandingTest extends TestCase
                     continue;
                 }
 
+                // «Lápis» é também o nome da PERSONAGEM de ajuda (0.335.0), que não é a
+                // marca do produto. Nos ficheiros que são a personagem admite-se a palavra
+                // `Lápis` (só com inicial maiúscula); nos restantes, apenas «Lápis» dentro
+                // de um comentário. `LÁPIS` e `LAPIS` continuam recusados em todo o lado.
+                $path = str_replace('\\', '/', $file->getPathname());
                 $contents = (string) file_get_contents($file->getPathname());
+
+                $contents = preg_match('#/(components/lapis|lib/lapis)/|/composables/useLapisHelp\.ts$#', $path)
+                    ? (string) preg_replace('/\bLápis\b/u', '', $contents)
+                    : (string) preg_replace_callback(
+                        // Blocos `/* */`, `<!-- -->`, `{{-- --}}` e linhas `//` (não `https://`).
+                        '#/\*.*?\*/|<!--.*?-->|\{\{--.*?--\}\}|(?<![:\\\\])//[^\r\n]*#su',
+                        fn (array $comment): string => str_replace('«Lápis»', '', $comment[0]),
+                        $contents,
+                    );
 
                 // `LAPIS_GRID`, `LAPIS_ITEM_*` e os nomes de variáveis de
                 // ambiente não são marca — daí o `(?!_)`.

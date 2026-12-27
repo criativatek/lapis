@@ -71,7 +71,8 @@ describe('DashboardHero', () => {
         const wrapper = mountHero({ queue });
 
         expect(wrapper.find('h1').text()).toBe('Boa tarde, Nelson.');
-        expect(wrapper.text()).toContain('Segunda-feira, 26 de outubro · 1.º Período · 9.ª semana');
+        expect(wrapper.get('[data-testid="hero-date"]').text()).toBe('Segunda-feira, 26 de outubro');
+        expect(wrapper.get('[data-testid="hero-period"]').text()).toContain('1.º Período · 9.ª semana');
         expect(wrapper.find('[data-testid="status-phrase"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="primary-action"]').exists()).toBe(false);
         expect(wrapper.text()).not.toMatch(/Agora|A seguir|Mais tarde|próximo passo|por onde começar/);
@@ -86,9 +87,8 @@ describe('DashboardHero', () => {
         expect(wrapper.find('[data-testid="hero-summaries"]').classes().join(' ')).toContain('bg-emerald-50/60');
         const pending = wrapper.find('[data-testid="hero-pending"]');
         expect(pending.element.tagName).toBe('BUTTON');
-        // neutro: o âmbar é só o pequeno indicador junto ao título
-        expect(pending.classes().join(' ')).toContain('bg-card');
-        expect(pending.classes().join(' ')).not.toContain('bg-amber');
+        // há o que tratar: âmbar muito suave e, além da cor, o indicador junto ao título
+        expect(pending.classes().join(' ')).toContain('bg-amber-50/70');
         expect(pending.find('[data-testid="hero-stat-attention"]').exists()).toBe(true);
         expect(pending.text()).toContain('3');
         expect(pending.text()).toContain('pendências');

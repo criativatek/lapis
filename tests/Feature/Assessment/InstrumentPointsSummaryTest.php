@@ -86,7 +86,7 @@ class InstrumentPointsSummaryTest extends TestCase
         ]);
         $student = collect($summary['students'])->firstWhere('enrollment_id', $enrollmentId);
 
-        $this->assertSame($hasRecords ? ['counted' => $counted, 'possible' => $possible, 'absent' => false] : null, $student['points']);
+        $this->assertSame($hasRecords ? ['counted' => $counted, 'possible' => $possible, 'percent_exact' => $counted === null ? null : $engineGlobal, 'absent' => false] : null, $student['points']);
         // The by-points figure agrees with the engine on a single-domain element.
         $this->assertSame($engineGlobal, $official['students'][$enrollmentId]['global']['exact']);
 

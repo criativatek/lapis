@@ -2,6 +2,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { NotebookPen } from '@lucide/vue';
 import { computed, reactive, watch } from 'vue';
+import { Button } from '@/components/ui/button';
 import type { PanoramaColumn, StudentRecordIndicators } from '@/lib/recordFollowup';
 import { formatDay, PANORAMA_COLUMNS, studentIndicatorText, withQuery } from '@/lib/recordFollowup';
 import { card } from '@/lib/surfaces';
@@ -125,7 +126,7 @@ const periodDates = (period: { starts_on: string; ends_on: string }): string => 
             <template v-else-if="when.mode === 'range'">
                 <input v-model="when.from" type="date" aria-label="De" class="min-h-11 rounded-md border border-input bg-background px-3 text-sm" data-test="record-indicators-from" />
                 <input v-model="when.to" type="date" aria-label="Até" class="min-h-11 rounded-md border border-input bg-background px-3 text-sm" data-test="record-indicators-to" />
-                <button type="button" class="min-h-11 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground" data-test="record-indicators-apply" @click="apply">Aplicar</button>
+                <Button type="button" class="min-h-11" data-test="record-indicators-apply" @click="apply">Aplicar</Button>
             </template>
         </div>
 

@@ -23,7 +23,7 @@ const selectId = useId();
 </script>
 
 <template>
-    <div class="flex flex-wrap items-end gap-3 rounded-lg border border-dashed border-border p-3" data-testid="import-box">
+    <div class="flex flex-wrap items-end gap-3 rounded-lg border border-border p-3" data-testid="import-box">
         <div class="grid gap-1.5">
             <Label :for="selectId" class="text-xs">Importar de outro elemento de avaliação</Label>
             <select

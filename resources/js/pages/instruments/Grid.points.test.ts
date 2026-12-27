@@ -79,6 +79,7 @@ function build(
     points: {
         counted: number | null;
         possible: number;
+        percent_exact?: string | null;
         applies?: boolean;
         absent?: boolean;
         not_attending?: boolean;
@@ -173,6 +174,22 @@ const withBonus = [
 ];
 
 describe('instruments/Grid — percentage by points', () => {
+    // DEC-RESP-20261227-S: the classification of the element is the server's exact DECIMAL value.
+    it('reads the classification of the element from the server, never re-dividing in floating point', () => {
+        // 29/100*100 in JavaScript is 28.999999999999996, which the display cuts to «28,9 %»; the server says 29.000000.
+        const wrapper = build({ counted: 29, possible: 100, percent_exact: '29.000000' }, [score(1, 'assessed', 14), score(2, 'assessed', 15)]);
+
+        expect(mention(wrapper)).toContain('29,0 %');
+        expect(mention(wrapper)).not.toContain('28,9');
+    });
+
+    it('a server value of exactly 49,5 % stays 49,5 %', () => {
+        // Even if the client figures disagreed, the server value wins.
+        const wrapper = build({ counted: 9.9, possible: 20, percent_exact: '49.500000' }, [score(1, 'assessed', 4.9), score(2, 'assessed', 5)]);
+
+        expect(mention(wrapper)).toContain('49,5 %');
+    });
+
     it('shows 65 % (not 130 %) for an absence counted as zero with a bonus', () => {
         const wrapper = build({ counted: 13, possible: 20 }, withBonus);
 

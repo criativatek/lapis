@@ -3,6 +3,7 @@ import { Link, router } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import ClassPicker from '@/components/records/ClassPicker.vue';
+import { Button } from '@/components/ui/button';
 import type { CaseStatus, ConsultationFilters, Panorama, PanoramaColumn, PanoramaRow, PanoramaView } from '@/lib/recordFollowup';
 import { daysLabel, formatDay, indicatorFigures, indicatorHasRecords, indicatorRecordsHref, PANORAMA_COLUMNS, studentLabel, tabQuery } from '@/lib/recordFollowup';
 
@@ -300,7 +301,7 @@ const withOccurrences = computed(() => (props.panorama?.rows ?? []).filter((row)
                         <template v-else-if="when.mode === 'range'">
                             <input v-model="when.from" type="date" aria-label="De" class="min-h-11 rounded-md border border-input bg-background px-3 text-sm" data-test="panorama-from" />
                             <input v-model="when.to" type="date" aria-label="Até" class="min-h-11 rounded-md border border-input bg-background px-3 text-sm" data-test="panorama-to" />
-                            <button type="button" class="min-h-11 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground" data-test="panorama-apply" @click="applyWindow">Aplicar</button>
+                            <Button type="button" class="min-h-11" data-test="panorama-apply" @click="applyWindow">Aplicar</Button>
                         </template>
                     </div>
                 </fieldset>

@@ -226,12 +226,12 @@ describe('dashboard — os três cartões do cabeçalho', () => {
         expect(find(heroCards(withDay(2, 0, 0), []), 'summaries')).toMatchObject({ tone: 'mint', value: '0/2', label: 'concluídos', hint: null, warning: null });
     });
 
-    it('Sumários: um sumário de HOJE em falta é âmbar com a nota, e sem anteriores', () => {
-        expect(find(heroCards(withDay(2, 0, 1, 0), []), 'summaries')).toMatchObject({ tone: 'amber', value: '0/2', label: 'concluídos', hint: '1 de hoje em falta', warning: null });
+    it('Sumários: um sumário de HOJE em falta fica verde, com a nota e o indicador, e sem anteriores', () => {
+        expect(find(heroCards(withDay(2, 0, 1, 0), []), 'summaries')).toMatchObject({ tone: 'mint', attention: true, value: '0/2', label: 'concluídos', hint: '1 de hoje em falta', warning: null });
     });
 
     it('Sumários: hoje e anteriores em falta convivem, cada um na sua linha', () => {
-        expect(find(heroCards(withDay(3, 1, 2, 3), []), 'summaries')).toMatchObject({ tone: 'amber', value: '1/3', hint: '2 de hoje em falta', warning: '3 sumários anteriores em falta' });
+        expect(find(heroCards(withDay(3, 1, 2, 3), []), 'summaries')).toMatchObject({ tone: 'mint', attention: true, value: '1/3', hint: '2 de hoje em falta', warning: '3 sumários anteriores em falta' });
     });
 
     it('Sumários: os anteriores somam os recentes de antes de hoje e os antigos; os de hoje não contam', () => {
@@ -270,7 +270,7 @@ describe('dashboard — os três cartões do cabeçalho', () => {
     it('Pendentes: o número é o comprimento da lista e o rótulo diz o tipo', () => {
         const queue = [item('correction', 'a'), item('correction', 'b'), item('correction', 'c')];
 
-        expect(find(heroCards(withDay(1, 1, 0), queue), 'pending')).toMatchObject({ tone: 'plain', attention: true, value: 3, label: 'correções' });
+        expect(find(heroCards(withDay(1, 1, 0), queue), 'pending')).toMatchObject({ tone: 'amber', attention: true, value: 3, label: 'correções' });
         expect(find(heroCards(withDay(1, 1, 0), [item('summary'), item('review')]), 'pending')).toMatchObject({ value: 2, label: 'pendências' });
         expect(find(heroCards(withDay(1, 1, 0), [item('classifications')]), 'pending')).toMatchObject({ value: 1, label: 'pendência' });
     });

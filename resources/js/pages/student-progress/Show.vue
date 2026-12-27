@@ -1012,46 +1012,48 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
             />
 
             <div class="flex flex-wrap items-center gap-2 text-xs">
-                <Link
-                    :href="`/classes/${schoolClass.ulid}/evolucao`"
-                    class="rounded-full border border-border px-3 py-1 hover:bg-muted/40"
-                >
-                    Outro aluno da turma
-                </Link>
+                <Button as-child variant="outline" size="sm">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/evolucao`"
+                    >
+                        Outro aluno da turma
+                    </Link>
+                </Button>
 
-                <Link
-                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/comparar?aluno=${student.ulid}`"
-                    class="rounded-full border border-border px-3 py-1 hover:bg-muted/40"
-                    data-test="compare-moments-link"
-                >
-                    Comparar momentos
-                </Link>
+                <Button as-child variant="outline" size="sm">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/comparar?aluno=${student.ulid}`"
+                        data-test="compare-moments-link"
+                    >
+                        Comparar momentos
+                    </Link>
+                </Button>
 
                 <!-- A discreet action, never a document engine of its own —
                      opens the print route in a new tab, with no interactive
                      chrome expected to end up on the printed page (§5, §6). -->
-                <a
-                    :href="printHref"
-                    target="_blank"
-                    rel="noopener"
-                    class="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 hover:bg-muted/40"
-                >
-                    <Printer class="size-3.5" />
-                    {{ printLabel }}
-                </a>
+                <Button as-child variant="outline" size="sm">
+                    <a
+                        :href="printHref"
+                        target="_blank"
+                        rel="noopener"
+                    >
+                        <Printer class="size-3.5" />
+                        {{ printLabel }}
+                    </a>
+                </Button>
 
                 <!-- Pro: a synthesis of what is already computed below, never
                      a document and never a second round-trip (§13, §9 of the
                      Pro brief). -->
-                <button
+                <Button variant="outline" size="sm"
                     v-if="pro"
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-full border border-primary/40 px-3 py-1 text-primary hover:bg-primary/5"
                     @click="showConversationPrep = !showConversationPrep"
                 >
                     <MessageCircle class="size-3.5" />
                     Preparar conversa
-                </button>
+                </Button>
 
                 <span
                     v-if="student.is_late_entry"
