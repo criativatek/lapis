@@ -13,6 +13,7 @@ use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -94,6 +95,65 @@ class HigherEducationRetificacaoReviewTest extends TestCase
 
         $this->assertSame(1, DB::table('higher_education_exam_attempts')->where('organization_id', $destination->id)->count());
         $this->assertSame($expected, $this->resultFor()['simulated_final']);
+    }
+
+    /** @return array<string, array{list<array<string, string>>, bool}> */
+    public static function movesInTheDestination(): array
+    {
+        return [
+            'data corrigida' => [[['taken_on' => '2027-03-01']], false],
+            'época corrigida' => [[['season' => 'appeal']], false],
+            'data corrigida e depois anulada' => [[['taken_on' => '2027-03-01']], true],
+        ];
+    }
+
+    /** @param  list<array<string, string>>  $corrections */
+    #[Test]
+    #[DataProvider('movesInTheDestination')]
+    public function an_attempt_moved_to_another_date_or_season_is_still_the_same_one(array $corrections, bool $annul): void
+    {
+        Storage::fake('local');
+        $this->higherUnit(1);
+        $this->grade('4', '4')->assertSessionHasNoErrors();
+        $this->examAttempt('15')->assertSessionHasNoErrors();
+        $file = $this->backupUpload($this->heTeacher, $this->heOrganization);
+
+        [$actor, $destination] = $this->cleanDestination('Destino');
+        $this->actAs($actor, $destination);
+        [$this->heTeacher, $this->heOrganization] = [$actor, $destination];
+        $this->grantHigherEducation();
+        $this->confirmImport($this->uploadBackup($file, $actor, $destination), $actor, $destination);
+        $this->heClass = $this->inTenant($destination, fn () => SchoolClass::query()->sole());
+        $this->heEnrollments = $this->inTenant($destination, fn () => $this->heClass->enrollments()->get()->all());
+        $attempt = $this->attempt();
+        foreach ($corrections as $correction) {
+            $this->heAct()->put("/superior/exames/{$attempt->ulid}", ['score' => '15', 'status' => 'recorded', ...$correction, 'revision' => $this->revision()])->assertSessionHasNoErrors();
+        }
+        if ($annul) {
+            $this->heAct()->post("/superior/exames/{$attempt->ulid}/anular", ['revision' => $this->revision()])->assertSessionHasNoErrors();
+        }
+        $expected = $this->resultFor()['simulated_final'];
+        $statuses = fn (): array => DB::table('higher_education_exam_attempts')->where('organization_id', $destination->id)->pluck('status')->all();
+        $before = $statuses();
+
+        $this->confirmImport($this->uploadBackup($file, $actor, $destination), $actor, $destination);
+
+        $this->assertSame($before, $statuses());
+        $this->assertSame($expected, $this->resultFor()['simulated_final']);
+    }
+
+    #[Test]
+    public function an_outer_space_in_the_stored_name_does_not_make_an_edition_change_a_rename(): void
+    {
+        $this->higherUnit(1);
+        DB::table('subjects')->where('id', $this->heClass->subject_id)->update(['name' => "Nome Com NBSP\u{00A0}"]);
+        // Usada fora do superior: renomear é recusado, mudar a edição não.
+        DB::table('domains')->insert(['ulid' => (string) Str::ulid(), 'organization_id' => $this->heOrganization->id, 'subject_id' => $this->heClass->subject_id, 'name' => 'Domínio', 'code' => 'D1', 'sequence' => 1, 'is_active' => true]);
+        $seen = $this->seenUnit();
+
+        $this->heAct()->put($this->unitUrl(), ['name' => 'Nome Com NBSP', 'code' => $seen['seen_code'], 'label' => 'Outra edição', ...$seen])->assertSessionHasNoErrors();
+
+        $this->assertSame('Outra edição', $this->unitProps()['unit']['label']);
     }
 
     #[Test]

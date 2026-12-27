@@ -516,10 +516,16 @@ class BuildHigherEducationPlan
 
     /**
      * O mesmo ficheiro restaurado duas vezes: o primeiro restauro pode ter dado ulids novos às
-     * tentativas. Primeiro emparelham-se as iguais (inscrição, época, data, estado e nota), uma a
-     * uma. Depois, quem sobra reconhece-se pela inscrição, época e data quando a tentativa da conta
-     * ou a do ficheiro foi corrigida ou anulada: é a mesma, com outros dados, e nada se acrescenta
-     * (senão uma anulada voltava a contar).
+     * tentativas, mas conserva o momento em que foram registadas. Uma a uma, por esta ordem:
+     *
+     * 1. a mesma inscrição e o mesmo momento de registo, com os mesmos dados — é igual;
+     * 2. a mesma inscrição e o mesmo momento, com outros dados (data, época, nota ou estado
+     *    mudaram depois) — é a mesma, em conflito;
+     * 3. a mesma inscrição, época, data, estado e nota — é igual (recurso, sem o momento);
+     * 4. a mesma inscrição, época e data, quando a da conta ou a do ficheiro foi corrigida ou
+     *    anulada — é a mesma, em conflito.
+     *
+     * Em conflito nada se acrescenta, senão uma tentativa anulada voltava a contar.
      *
      * @param  array<int, array<string, mixed>>  $rowsIn
      * @param  Collection<int, HigherEducationExamAttempt>  $candidates
@@ -534,29 +540,36 @@ class BuildHigherEducationPlan
             ->whereIn('exam_attempt_id', $candidates->pluck('id')->all())
             ->whereIn('action', ['exam_corrected', 'exam_annulled', 'exam_restored'])
             ->pluck('exam_attempt_id')->flip()->all();
+
+        $sameMoment = fn (HigherEducationExamAttempt $candidate, array $row): bool => ($row['created_at'] ?? null) !== null
+            && $candidate->created_at?->format('Y-m-d H:i:s') === Carbon::parse($row['created_at'])->setTimezone((string) config('app.timezone'))->format('Y-m-d H:i:s');
+        $sameSitting = fn (HigherEducationExamAttempt $candidate, array $row): bool => $candidate->season === $row['season']
+            && $candidate->taken_on?->toDateString() === $row['taken_on'];
+        $sameResult = fn (HigherEducationExamAttempt $candidate, array $row): bool => $candidate->status === $row['status']
+            && $this->same($candidate->score, $row['score']);
+
+        /** @var list<array{0: bool, 1: \Closure(HigherEducationExamAttempt, array<string, mixed>): bool}> $rules é igual?, e quando emparelha */
+        $rules = [
+            [true, fn (HigherEducationExamAttempt $candidate, array $row): bool => $sameMoment($candidate, $row) && $sameSitting($candidate, $row) && $sameResult($candidate, $row)],
+            [false, $sameMoment],
+            [true, fn (HigherEducationExamAttempt $candidate, array $row): bool => $sameSitting($candidate, $row) && $sameResult($candidate, $row)],
+            [false, fn (HigherEducationExamAttempt $candidate, array $row): bool => $sameSitting($candidate, $row)
+                && ($candidate->status === HigherEducationExamAttempt::STATUS_ANNULLED || isset($changedHere[$candidate->id]) || isset($changedInFile[$row['ulid']]))],
+        ];
         $same = [];
         $diverged = [];
         $taken = [];
 
-        foreach ([true, false] as $exact) {
+        foreach ($rules as [$equal, $matches]) {
             foreach ($rowsIn as $row) {
                 $enrollmentId = $enrollmentsByUlid->get($row['enrollment_ulid'])['existing_id'] ?? null;
 
-                if ($enrollmentId === null || $matchedByUlid->has($row['ulid']) || isset($same[$row['ulid']])) {
+                if ($enrollmentId === null || $matchedByUlid->has($row['ulid']) || isset($same[$row['ulid']]) || isset($diverged[$row['ulid']])) {
                     continue;
                 }
 
-                $found = $candidates->first(function (HigherEducationExamAttempt $candidate) use ($row, $enrollmentId, $exact, $changedHere, $changedInFile, $taken): bool {
-                    if (isset($taken[$candidate->id]) || $candidate->enrollment_id !== (int) $enrollmentId
-                        || $candidate->season !== $row['season'] || $candidate->taken_on?->toDateString() !== $row['taken_on']) {
-                        return false;
-                    }
-
-                    return $exact
-                        ? $candidate->status === $row['status'] && $this->same($candidate->score, $row['score'])
-                        : $candidate->status === HigherEducationExamAttempt::STATUS_ANNULLED || isset($changedHere[$candidate->id])
-                            || isset($changedInFile[$row['ulid']]);
-                });
+                $found = $candidates->first(fn (HigherEducationExamAttempt $candidate): bool => ! isset($taken[$candidate->id])
+                    && $candidate->enrollment_id === (int) $enrollmentId && $matches($candidate, $row));
 
                 if ($found === null) {
                     continue;
@@ -564,7 +577,7 @@ class BuildHigherEducationPlan
 
                 $taken[$found->id] = true;
 
-                if ($exact) {
+                if ($equal) {
                     $same[$row['ulid']] = $found->id;
                 } else {
                     $diverged[$row['ulid']] = $found->id;

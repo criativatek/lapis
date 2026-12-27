@@ -44,7 +44,9 @@ class UpdateHigherEducationUnit
                 throw ValidationException::withMessages(['name' => __('A unidade curricular foi alterada noutra janela. Feche e volte a abrir a correção.')]);
             }
 
-            $subjectChanges = $previous['name'] !== $new['name'] || $previous['code'] !== $new['code'];
+            // Aparados dos dois lados: um NBSP guardado nas pontas não faz de uma mudança de edição uma renomeação.
+            $changed = array_keys(array_diff_assoc($trimmed($new), $trimmed($previous)));
+            $subjectChanges = in_array('name', $changed, true) || in_array('code', $changed, true);
             if ($subjectChanges) {
                 // Renomear a disciplina é geri-la: a edição / turma continua livre para quem escreve na unidade.
                 if (Gate::forUser($teacher)->denies('update', $subject)) {
@@ -80,7 +82,7 @@ class UpdateHigherEducationUnit
                 'recorded_by' => $teacher->id,
             ]);
             $this->audit->record('higher_education.unit_corrected', $class, $teacher, 'Correção dos dados de uma unidade curricular.', [
-                'fields' => array_keys(array_diff_assoc($new, $previous)),
+                'fields' => $changed,
             ]);
         });
     }
