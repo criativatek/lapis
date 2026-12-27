@@ -336,10 +336,18 @@ describe('classes/Create — perfil de outro ano de escolaridade', () => {
     it('não avisa quando o ano é o mesmo escrito de outra forma', async () => {
         const wrapper = mountPage({ academicYears: [{ id: 1, label: '2026/2027' }], subjects: [{ id: 1, label: 'Matemática' }], profiles });
 
-        for (const written of ['8', '8º', '8.º', '8.°']) {
+        for (const written of ['8', '8º', '8.º', '8.°', '8.º ano']) {
             await wrapper.get('#grade_level').setValue(written);
 
             expect(wrapper.find('[data-test="grade-level-note"]').exists(), written).toBe(false);
         }
+    });
+
+    it('não repete «ano» na frase', async () => {
+        const wrapper = mountPage({ academicYears: [{ id: 1, label: '2026/2027' }], subjects: [{ id: 1, label: 'Matemática' }], profiles });
+
+        await wrapper.get('#grade_level').setValue('7.º ano');
+
+        expect(wrapper.get('[data-test="grade-level-note"]').text()).toContain('esta turma é do 7.º ano.');
     });
 });

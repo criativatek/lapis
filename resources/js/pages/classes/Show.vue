@@ -36,6 +36,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useClassAccess } from '@/composables/useClassAccess';
+import { withoutYearWord } from '@/lib/gradeLevel';
 import { findPossibleStudents } from '@/lib/possibleStudents';
 import type { PossibleStudent } from '@/lib/possibleStudents';
 import { statusToneClasses } from '@/lib/statusTone';
@@ -1207,7 +1208,7 @@ const shortcutGroups = computed(() =>
                     >
                         <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />O perfil escolhido é do
                         {{ gradeLevelChosen.grade_levels_label }} ano de escolaridade, e esta turma é do
-                        {{ schoolClass.grade_level }} ano. Confirme que é este o perfil que pretende.
+                        {{ withoutYearWord(schoolClass.grade_level ?? '') }} ano. Confirme que é este o perfil que pretende.
                     </p>
                     <p
                         v-if="otherSubjectChosen"
@@ -1279,7 +1280,7 @@ const shortcutGroups = computed(() =>
                 >
                     <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />O perfil escolhido é do
                     {{ gradeLevelChosen.grade_levels_label }} ano de escolaridade, e esta turma é do
-                    {{ schoolClass.grade_level }} ano. Confirme que é este o perfil que pretende.
+                    {{ withoutYearWord(schoolClass.grade_level ?? '') }} ano. Confirme que é este o perfil que pretende.
                 </p>
                 <p
                     v-if="otherSubjectChosen"

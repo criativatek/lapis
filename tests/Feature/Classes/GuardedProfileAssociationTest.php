@@ -554,7 +554,7 @@ class GuardedProfileAssociationTest extends TestCase
     #[Test]
     public function the_same_grade_level_written_differently_is_not_a_mismatch(): void
     {
-        foreach (['7', '7º', '7.º', '7.°', ' 7 . º '] as $written) {
+        foreach (['7', '7º', '7.º', '7.°', ' 7 . º ', '7.º ano', '7 Ano'] as $written) {
             $this->assertFalse(GuardProfileAssociation::gradeLevelMismatch($written, ['7.º']), $written);
             $this->assertFalse(GuardProfileAssociation::gradeLevelMismatch('7.º', [$written]), $written);
         }
@@ -562,6 +562,20 @@ class GuardedProfileAssociationTest extends TestCase
         foreach (['8', '17.º', '7.º B', 'Licenciatura'] as $other) {
             $this->assertTrue(GuardProfileAssociation::gradeLevelMismatch($other, ['7.º']), $other);
         }
+    }
+
+    #[Test]
+    public function the_grade_level_message_does_not_say_year_twice(): void
+    {
+        $this->inTenant(fn () => SchoolClass::query()->whereKey($this->class->id)->update(['grade_level' => '7.º ano']));
+        $version = $this->activeProfile('Matemática 8.º', ['8.º ano']);
+
+        $this->associate(['assessment_profile_version_id' => $version->id, 'expected_profile_version' => null])
+            ->assertSessionHasErrors('grade_level_confirmed');
+
+        $message = session('errors')->first('grade_level_confirmed');
+        $this->assertStringContainsString('para o 8.º ano de escolaridade, e esta turma é do 7.º ano.', $message);
+        $this->assertStringNotContainsString('ano ano', $message);
     }
 
     #[Test]

@@ -75,7 +75,7 @@ class DescribeProfileRequirement
                     'name' => $profile->name,
                     // B2: o ano de escolaridade (não o ano letivo) do perfil, e se
                     // não inclui o da turma — o ecrã pede então uma escolha explícita.
-                    'grade_levels_label' => GradeLevelLabel::forList($gradeLevels),
+                    'grade_levels_label' => GradeLevelLabel::forList(array_map(GuardProfileAssociation::withoutYearWord(...), $gradeLevels)),
                     'grade_level_mismatch' => GuardProfileAssociation::gradeLevelMismatch($class->grade_level, $gradeLevels),
                 ];
             })

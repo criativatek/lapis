@@ -28,7 +28,7 @@ final class GuardProfileAssociation
     /**
      * O perfil não declara o ano de escolaridade da turma? Os anos de
      * escolaridade são texto livre: só se igualam as grafias de um número de ano
-     * («7», «7º», «7.º», «7.°»), para não avisar em falso. O resto compara-se tal
+     * («7», «7º», «7.º», «7.°», com ou sem «ano»), para não avisar em falso. O resto compara-se tal
      * como está, sem espaços nas pontas.
      *
      * @param  list<string>  $profileGradeLevels
@@ -49,7 +49,13 @@ final class GuardProfileAssociation
     {
         $gradeLevel = trim($gradeLevel);
 
-        return preg_replace('/^(\d+)\s*\.?\s*[º°]?$/u', '$1', $gradeLevel) ?? $gradeLevel;
+        return preg_replace('/^(\d+)\s*\.?\s*[º°]?(\s*ano)?$/iu', '$1', $gradeLevel) ?? $gradeLevel;
+    }
+
+    /** Para as frases que já dizem «ano»: «7.º ano» fica «7.º». */
+    public static function withoutYearWord(string $gradeLevel): string
+    {
+        return preg_replace('/\s+ano$/iu', '', trim($gradeLevel)) ?? $gradeLevel;
     }
 
     /**
@@ -85,8 +91,8 @@ final class GuardProfileAssociation
                 $profileName = $profile->name ?? '';
 
                 return ['grade_level_confirmed' => "O perfil «{$profileName}» está definido para o "
-                    .GradeLevelLabel::forList($profileGradeLevels)
-                    .' ano de escolaridade, e esta turma é do '.trim((string) $class->grade_level)
+                    .GradeLevelLabel::forList(array_map(self::withoutYearWord(...), $profileGradeLevels))
+                    .' ano de escolaridade, e esta turma é do '.self::withoutYearWord((string) $class->grade_level)
                     .' ano. Confirme que pretende usá-lo nesta turma.'];
             }
         }

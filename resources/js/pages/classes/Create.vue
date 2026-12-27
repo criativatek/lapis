@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { comparableGradeLevel, withoutYearWord } from '@/lib/gradeLevel';
 
 type Option = { id: number; label: string };
 type ProfileOption = { version_id: number; label: string; subject_id: number; academic_year_id?: number; academic_year?: string | null; grade_levels?: string[] };
@@ -66,20 +67,19 @@ const availableProfiles = computed(() => {
 // Um perfil de outro ano de escolaridade pode ser legítimo: avisa-se antes de
 // criar, sem bloquear. A mesma comparação do servidor (GuardProfileAssociation).
 const gradeLevelNote = computed(() => {
-    // «7», «7º», «7.º» e «7.°» são o mesmo ano; o resto compara-se tal como está.
-    const comparable = (level: string) => level.trim().replace(/^(\d+)\s*\.?\s*[º°]?$/, '$1');
     const gradeLevel = form.grade_level.trim();
     const chosen = props.profiles.find((profile) => profile.version_id === form.assessment_profile_version_id);
     const levels = (chosen?.grade_levels ?? []).map((level) => level.trim()).filter((level) => level !== '');
 
-    if (gradeLevel === '' || levels.length === 0 || levels.map(comparable).includes(comparable(gradeLevel))) {
+    if (gradeLevel === '' || levels.length === 0 || levels.map(comparableGradeLevel).includes(comparableGradeLevel(gradeLevel))) {
         return null;
     }
 
-    const last = levels[levels.length - 1];
-    const listed = levels.length === 1 ? last : `${levels.slice(0, -1).join(', ')} e ${last}`;
+    const shown = levels.map(withoutYearWord);
+    const last = shown[shown.length - 1];
+    const listed = shown.length === 1 ? last : `${shown.slice(0, -1).join(', ')} e ${last}`;
 
-    return `O perfil escolhido é do ${listed} ano de escolaridade, e esta turma é do ${gradeLevel} ano. Confirme que é este o perfil que pretende.`;
+    return `O perfil escolhido é do ${listed} ano de escolaridade, e esta turma é do ${withoutYearWord(gradeLevel)} ano. Confirme que é este o perfil que pretende.`;
 });
 
 // The single profile that fits both the subject and the year — the only one

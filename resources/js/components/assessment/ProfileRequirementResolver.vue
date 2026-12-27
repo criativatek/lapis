@@ -9,6 +9,7 @@ import {
     watch,
 } from 'vue';
 import { Button } from '@/components/ui/button';
+import { withoutYearWord } from '@/lib/gradeLevel';
 import {
     currentPath,
     forgetPendingTask,
@@ -144,6 +145,8 @@ async function refreshAfterRefusal(): Promise<void> {
         return;
     }
 
+    refreshing.value = true;
+
     try {
         const response = await fetch(
             `/classes/${requirement.class.ulid}/profile-requirement`,
@@ -161,6 +164,8 @@ async function refreshAfterRefusal(): Promise<void> {
         }
     } catch {
         // Sem resposta, fica a mensagem da recusa.
+    } finally {
+        refreshing.value = false;
     }
 }
 onBeforeUnmount(() => controller?.abort());
@@ -193,6 +198,8 @@ const chosenProfile = computed(() =>
 const chosenName = computed(() => chosenProfile.value?.name ?? '');
 
 const associating = ref(false);
+// Depois de uma recusa, até a turma ser relida: um segundo clique repetia-a.
+const refreshing = ref(false);
 const associateError = ref<string | null>(null);
 
 // B2: um perfil de outro ano de escolaridade (não ano letivo) pode servir —
@@ -201,7 +208,7 @@ const confirmingGradeLevel = ref(false);
 const gradeLevelPanel = ref<HTMLElement | null>(null);
 const gradeLevelMessage = computed(() => {
     const profile = chosenProfile.value;
-    const gradeLevel = current.value?.class.grade_level ?? '';
+    const gradeLevel = withoutYearWord(current.value?.class.grade_level ?? '');
 
     return profile
         ? `O perfil «${profile.name}» está definido para o ${profile.grade_levels_label ?? ''} ano de escolaridade, e esta turma é do ${gradeLevel} ano. Pode usá-lo na mesma, se for essa a intenção.`
@@ -504,7 +511,7 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
                             <Button
                                 type="button"
                                 data-test="profile-requirement-grade-level-confirm"
-                                :disabled="associating"
+                                :disabled="associating || refreshing"
                                 @click="send(true)"
                             >
                                 {{ associating ? 'A associar…' : 'Associar na mesma' }}
@@ -513,7 +520,7 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
                                 type="button"
                                 variant="outline"
                                 data-test="profile-requirement-grade-level-cancel"
-                                :disabled="associating"
+                                :disabled="associating || refreshing"
                                 @click="confirmingGradeLevel = false"
                             >
                                 Não associar
@@ -524,7 +531,11 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
                         <Button
                             type="button"
                             data-test="profile-requirement-associate"
-                            :disabled="associating || chosenVersionId === null"
+                            :disabled="
+                                associating ||
+                                refreshing ||
+                                chosenVersionId === null
+                            "
                             @click="associate"
                         >
                             {{

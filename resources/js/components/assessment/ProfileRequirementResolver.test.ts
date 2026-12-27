@@ -584,4 +584,32 @@ describe('ProfileRequirementResolver', () => {
             'Nada foi alterado',
         );
     });
+
+    it('enquanto relê a turma depois de uma recusa, o botão não repete o pedido', async () => {
+        let answer: (value: unknown) => void = () => {};
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => new Promise((resolve) => (answer = resolve))),
+        );
+        inertia.put.mockImplementation((_url, _data, options) => {
+            options.onError({
+                assessment_profile_version_id: 'Versão arquivada.',
+            });
+            options.onFinish();
+        });
+        const wrapper = mountResolver({ requirement: requirement() });
+        const button = () =>
+            wrapper.get('[data-test="profile-requirement-associate"]');
+
+        await button().trigger('click');
+
+        expect(button().attributes('disabled')).toBeDefined();
+        await button().trigger('click');
+        expect(inertia.put).toHaveBeenCalledTimes(1);
+
+        answer({ ok: true, json: async () => requirement() });
+        await flushPromises();
+
+        expect(button().attributes('disabled')).toBeUndefined();
+    });
 });

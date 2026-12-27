@@ -1088,7 +1088,7 @@ class ClassController extends Controller
                         'same_subject' => $sameSubject,
                         'is_current' => (int) $profile->current_version_id === (int) $class->assessment_profile_version_id,
                         // B2: o ano de escolaridade, para avisar antes de confirmar.
-                        'grade_levels_label' => GradeLevelLabel::forList($gradeLevels),
+                        'grade_levels_label' => GradeLevelLabel::forList(array_map(GuardProfileAssociation::withoutYearWord(...), $gradeLevels)),
                         'grade_level_mismatch' => GuardProfileAssociation::gradeLevelMismatch($class->grade_level, $gradeLevels),
                     ],
                 ];
