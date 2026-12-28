@@ -800,7 +800,9 @@ class StudentProgressController extends Controller
         $this->guardAiContentHasNoDirectIdentifiers($teacherObjective, $enrollment);
 
         if (! $this->suggester->isAvailable($class)) {
-            return $this->suggestionFailed(match ($this->suggester->unavailableReason($class)) {
+            $reason = $this->suggester->unavailableReason($class);
+
+            return $this->suggestionFailed(AiUnavailable::personalSentence($reason) ?? match ($reason) {
                 'plan' => 'O apoio de IA não está incluído no plano desta organização.',
                 'excluded' => 'O apoio de IA não está disponível nesta turma.',
                 'off' => 'O apoio de IA não está ativado nesta instalação.',
@@ -853,7 +855,8 @@ class StudentProgressController extends Controller
             // different feature). isAvailable() was already checked above,
             // so this only fires in a race no normal request hits — and even
             // then the sentence stays accurate for THIS feature.
-            return $this->suggestionFailed('O apoio de IA não está configurado nesta instalação.');
+            return $this->suggestionFailed(AiUnavailable::personalSentence($exception->reason())
+                ?? 'O apoio de IA não está configurado nesta instalação.');
         } catch (AiQuotaExceeded $exception) {
             // A ceiling, not a failure. It reaches this controller because the
             // ceiling now lives in `AiGateway` rather than in the route
@@ -1065,7 +1068,7 @@ class StudentProgressController extends Controller
      */
     public static function synthesisUnavailableMessage(?string $reason): string
     {
-        return match ($reason) {
+        return AiUnavailable::personalSentence($reason) ?? match ($reason) {
             'plan' => 'A síntese de acompanhamento com IA não está incluída no plano desta organização.',
             'off' => 'A síntese de acompanhamento com IA não está ativada nesta instalação.',
             'excluded' => 'A síntese de acompanhamento com IA não está disponível nesta fase.',

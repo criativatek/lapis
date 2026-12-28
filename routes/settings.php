@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\AiConnectionController;
 use App\Http\Controllers\Settings\CheckoutController;
 use App\Http\Controllers\Settings\EducationLevelsController;
 use App\Http\Controllers\Settings\LapisPresenceController;
@@ -70,6 +71,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings/plan/checkout', [CheckoutController::class, 'create'])->name('settings.checkout.create');
     Route::post('settings/plan/checkout', [CheckoutController::class, 'store'])->name('settings.checkout.store');
     Route::get('settings/plan/checkout/{payment}', [CheckoutController::class, 'show'])->name('settings.checkout.show');
+
+    /*
+     * Ligação pessoal a um fornecedor de IA (ADR-0024). Atrás do interruptor
+     * (desligado: 404). Ligar e verificar exigem o direito; ver, DESLIGAR e deixar
+     * de pagar por omissão não, porque quem o perde tem de o poder fazer.
+     */
+    Route::middleware(['ai-personal', 'organization'])->group(function (): void {
+        Route::get('settings/ai', [AiConnectionController::class, 'show'])->name('settings.ai.show');
+        Route::delete('settings/ai/openrouter', [AiConnectionController::class, 'disconnect'])->name('settings.ai.openrouter.disconnect');
+
+        Route::middleware(['module:ai_personal_connection', 'throttle:10,1'])->group(function (): void {
+            Route::post('settings/ai/openrouter/connect', [AiConnectionController::class, 'connect'])->name('settings.ai.openrouter.connect');
+            Route::get('settings/ai/openrouter/callback', [AiConnectionController::class, 'callback'])->name('settings.ai.openrouter.callback');
+            Route::post('settings/ai/openrouter/verify', [AiConnectionController::class, 'verify'])->name('settings.ai.openrouter.verify');
+        });
+
+        Route::put('settings/ai/openrouter/preferences', [AiConnectionController::class, 'preferences'])
+            ->middleware('throttle:10,1')->name('settings.ai.openrouter.preferences');
+    });
 
     Route::get('settings/security', [SecurityController::class, 'edit'])
         ->middleware(RequirePassword::class)
