@@ -25,6 +25,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.4] — 2026-12-28
+
+> **Uma barra lateral mais fácil de ler.** Sem migrações.
+
+### Melhorado
+- Os títulos dos grupos da barra lateral ficam em negrito moderado, com um pequeno traço no amarelo do logótipo, para
+  distinguir melhor cada área. Nada mudou de sítio e a barra não ficou mais comprida.
+
 ## [0.335.3] — 2026-12-28
 
 > **Associar um perfil de avaliação a uma turma sem surpresas.** Sem migrações; nenhum dado existente é alterado.
