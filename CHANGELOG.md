@@ -25,6 +25,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.10] — 2026-12-28
+
+> **A turma de demonstração sempre à mão.** Sem migrações; a demonstração e os dados não mudam.
+
+### Melhorado
+- A turma de demonstração passa a ter uma ligação permanente em **Configuração e ajuda › Ajuda**, entre o Centro de
+  Ajuda e o Suporte. Abre a pauta da demonstração e fica assinalada enquanto estiver em qualquer página dela. Continua
+  disponível mesmo que tenha ocultado o convite no Painel; o Painel, o convite inicial e o Centro de Ajuda mantêm as
+  suas ligações. Não aparece no Ensino Superior.
+
 ## [0.335.9] — 2026-12-28
 
 > **Campanha Membro Fundador prolongada até 31 de março de 2027 e preços numa só fonte.** Sem migrações.

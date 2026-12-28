@@ -20,6 +20,8 @@ const SETUP_KEYS = new Set([
     'configuration-import',
     'settings',
     'help',
+    // «Turma de demonstração» vive na secção «Ajuda», entre o Centro de Ajuda e o Suporte.
+    'demo-class',
     'support',
 ]);
 

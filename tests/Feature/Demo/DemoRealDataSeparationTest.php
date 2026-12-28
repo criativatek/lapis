@@ -60,7 +60,7 @@ class DemoRealDataSeparationTest extends TestCase
 
     /**
      * Os únicos ficheiros fora das pastas da demonstração que lhe podem tocar:
-     * a porta (chave, alias, rotas, props partilhadas), o limite do recálculo e
+     * a porta (chave, alias, rotas, props partilhadas, entrada do menu), o limite do recálculo e
      * o gerador. Nenhum serviço de relatórios, exportações, cópias, estatísticas,
      * agregados ou IA.
      *
@@ -71,6 +71,9 @@ class DemoRealDataSeparationTest extends TestCase
         'app/Http/Middleware/HandleInertiaRequests.php',
         'app/Http/Middleware/RequireDemoClass.php',
         'app/Providers/AppServiceProvider.php',
+        // A ligação permanente do menu (0.335.10): só pergunta a chave, pela porta
+        // (RequireDemoClass::enabled()), para não mostrar a entrada com a demonstração desligada.
+        'app/Support/Navigation/NavigationBuilder.php',
     ];
 
     /**

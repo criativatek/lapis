@@ -16,6 +16,7 @@ import {
     Handshake,
     HeartHandshake,
     LayoutGrid,
+    MonitorPlay,
     NotebookPen,
     PenLine,
     PieChart,
@@ -82,6 +83,9 @@ const icons: Record<string, LucideIcon> = {
     Settings,
     Share2,
     CircleHelp,
+    // «Turma de demonstração»: um ecrã com «play», algo para explorar. Não o quadro
+    // (Presentation) de «Aulas e Sumários», para as duas não se confundirem.
+    MonitorPlay,
     Table2,
     // «Ensino Superior»: o edifício da universidade, distinto do capelo de «Alunos».
     University,

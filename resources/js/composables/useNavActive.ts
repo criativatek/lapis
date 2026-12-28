@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/vue3';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
-import { isDemoPath } from '@/lib/demoPath';
+import { DEMO_PATH, isDemoPath } from '@/lib/demoPath';
 import { sectionKeyFor } from '@/lib/navSection';
 import type { SharedNavItem } from '@/types';
 
@@ -17,9 +17,10 @@ export function useNavActive(): (item: SharedNavItem) => boolean {
     const pageUrl = () => new URL(page.url, 'http://localhost');
 
     return (item) => {
-        // Na turma de demonstração nenhuma entrada real fica ativa (dados fictícios).
+        // Na turma de demonstração nenhuma entrada real fica ativa (dados fictícios): só a
+        // própria «Turma de demonstração», que declara `/demonstracao` no seu `match`.
         if (isDemoPath(currentUrl.value)) {
-            return false;
+            return item.match.includes(DEMO_PATH);
         }
 
         const section = sectionKeyFor(currentUrl.value);

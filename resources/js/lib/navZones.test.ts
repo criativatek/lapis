@@ -20,6 +20,12 @@ describe('zonas do menu: trabalho diário vs configuração (D3)', () => {
         expect(isSetupSection(section('help', 'support'))).toBe(true);
     });
 
+    it('a secção «Ajuda» com a «Turma de demonstração» continua a ser de configuração', () => {
+        expect(isSetupSection(section('help', 'demo-class', 'support'))).toBe(
+            true,
+        );
+    });
+
     it('um grupo com trabalho diário não é de configuração', () => {
         expect(isSetupSection(section('academic-structure', 'lessons'))).toBe(
             false,

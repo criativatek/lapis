@@ -406,4 +406,78 @@ describe('NavProfessor — turma de demonstração', () => {
             ).toHaveLength(0);
         }
     });
+
+    const help: SharedNavSection = {
+        label: 'Ajuda',
+        items: [
+            item({
+                key: 'help',
+                label: 'Centro de Ajuda',
+                href: '/help',
+                match: ['/help/'],
+            }),
+            item({
+                key: 'demo-class',
+                label: 'Turma de demonstração',
+                icon: 'MonitorPlay',
+                href: '/demonstracao/pauta',
+                match: ['/demonstracao'],
+            }),
+            item({
+                key: 'support',
+                label: 'Suporte',
+                href: '/support',
+                match: ['/support/'],
+            }),
+        ],
+    };
+
+    function helpMenu(url: string, collapsed = false) {
+        currentUrl.value = url;
+
+        return mount({
+            render: () =>
+                h(SidebarProvider, { defaultOpen: !collapsed }, () =>
+                    h(NavProfessor, { section: help }),
+                ),
+        });
+    }
+
+    function activeHrefs(wrapper: ReturnType<typeof helpMenu>): string[] {
+        return wrapper
+            .findAll('a')
+            .filter((link) => link.attributes('data-active') === 'true')
+            .map((link) => link.attributes('href') ?? '');
+    }
+
+    it('a «Turma de demonstração» fica ativa (e só ela) em qualquer página /demonstracao', () => {
+        for (const url of [
+            '/demonstracao',
+            '/demonstracao/pauta',
+            '/demonstracao/dominios',
+            '/demonstracao/evolucao?aluno=s9',
+            '/demonstracao/reuniao',
+        ]) {
+            expect(activeHrefs(helpMenu(url))).toEqual(['/demonstracao/pauta']);
+        }
+    });
+
+    it('fora da demonstração a «Turma de demonstração» não fica ativa', () => {
+        expect(activeHrefs(helpMenu('/dashboard'))).toEqual([]);
+        expect(activeHrefs(helpMenu('/help/artigo'))).toEqual(['/help']);
+    });
+
+    it('na ordem Centro de Ajuda → Turma de demonstração → Suporte, também recolhida', () => {
+        for (const collapsed of [false, true]) {
+            const links = helpMenu('/dashboard', collapsed).findAll('a');
+
+            expect(links.map((link) => link.attributes('href'))).toEqual([
+                '/help',
+                '/demonstracao/pauta',
+                '/support',
+            ]);
+            expect(links[1].text()).toContain('Turma de demonstração');
+            expect(links[1].find('svg').exists()).toBe(true);
+        }
+    });
 });
