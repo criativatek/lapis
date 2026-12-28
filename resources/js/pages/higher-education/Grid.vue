@@ -5,6 +5,8 @@
  */
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, nextTick, reactive, ref } from 'vue';
+import GridCommentDialog from '@/components/higher-education/GridCommentDialog.vue';
+import type { GridComment } from '@/components/higher-education/GridCommentDialog.vue';
 import GridRow from '@/components/higher-education/GridRow.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotice.vue';
@@ -59,7 +61,18 @@ const props = defineProps<{
     scope: GridDraftScope;
     canEdit: boolean;
     conditionsNotice?: string | null;
+    commentsEnabled?: boolean;
+    comments?: Record<string, GridComment>;
 }>();
+
+const comments = reactive<Record<string, GridComment>>({ ...props.comments });
+const commenting = ref<string | null>(null);
+const commentingName = computed(
+    () =>
+        props.students.find(
+            (student) => student.enrollment === commenting.value,
+        )?.name ?? '',
+);
 
 const base = `/superior/grelhas/${props.grid.ulid}`;
 const unitUrl = `/superior/unidades/${props.unit.ulid}?separador=classificacoes`;
@@ -151,6 +164,13 @@ function setStatus(enrollment: string, status: string): void {
 
 /* ─── Célula ativa (botões para o toque) ─── */
 const active = ref<{ key: string; max: string; label: string } | null>(null);
+
+const activeCriterion = computed(
+    () =>
+        props.items.find(
+            (item) => item.ulid === active.value?.key.split(':')[1],
+        )?.criterion ?? null,
+);
 
 /* ─── Teclado ─── */
 const table = ref<HTMLElement | null>(null);
@@ -392,8 +412,8 @@ function keepStored(key: string): void {
 /** Porque é que ainda não se pode conferir: nada avança com o valor anterior em silêncio. */
 const blocked = ref<string | null>(null);
 
-/** Grava o que falta antes de conferir; com células assinaladas ou por guardar, fica-se aqui. */
-async function openReview(): Promise<void> {
+/** Grava o que falta antes de sair da correção; com células assinaladas ou por guardar, fica-se aqui. */
+async function leaveTo(url: string, purpose: string): Promise<void> {
     blocked.value = null;
 
     for (const key of Object.keys(texts)) {
@@ -407,7 +427,7 @@ async function openReview(): Promise<void> {
         .size;
 
     if (bad > 0) {
-        blocked.value = `Há ${bad} ${bad === 1 ? 'célula assinalada' : 'células assinaladas'}: corrija ou apague antes de conferir.`;
+        blocked.value = `Há ${bad} ${bad === 1 ? 'célula assinalada' : 'células assinaladas'}: corrija ou apague antes de ${purpose}.`;
         search.value = '';
         group.value = '';
         await nextTick();
@@ -423,13 +443,13 @@ async function openReview(): Promise<void> {
         blocked.value =
             sync.failure.value ??
             (Object.keys(sync.conflicts).length > 0
-                ? 'Há valores em conflito. Decida quais ficam antes de conferir.'
+                ? `Há valores em conflito. Decida quais ficam antes de ${purpose}.`
                 : 'Ainda há alterações por guardar. Resolva-as antes de conferir.');
 
         return;
     }
 
-    router.visit(`${base}/conferencia`);
+    router.visit(url);
 }
 </script>
 
@@ -466,9 +486,17 @@ async function openReview(): Promise<void> {
                 </Button>
                 <Button
                     type="button"
+                    variant="outline"
+                    :disabled="items.length === 0"
+                    data-test="open-print"
+                    @click="leaveTo(`${base}/imprimir`, 'exportar')"
+                    >Exportar ou imprimir</Button
+                >
+                <Button
+                    type="button"
                     :disabled="items.length === 0"
                     data-test="open-review"
-                    @click="openReview"
+                    @click="leaveTo(`${base}/conferencia`, 'conferir')"
                     >Conferir e confirmar</Button
                 >
             </template>
@@ -726,6 +754,16 @@ async function openReview(): Promise<void> {
                             :sync="sync"
                             :texts="texts"
                             :invalid="invalid"
+                            :comment="
+                                commentsEnabled &&
+                                (canEdit || comments[student.enrollment])
+                                    ? {
+                                          has: !!comments[student.enrollment]
+                                              ?.comment,
+                                      }
+                                    : undefined
+                            "
+                            @comment="commenting = $event"
                             @typed="typed"
                             @commit="commit"
                             @key="onKey"
@@ -739,11 +777,37 @@ async function openReview(): Promise<void> {
                 </table>
             </div>
 
+            <GridCommentDialog
+                v-if="commentsEnabled"
+                :url="`${base}/comentario`"
+                :enrollment="commenting"
+                :name="commentingName"
+                :comments="comments"
+                :can-edit="canEdit"
+                @close="commenting = null"
+                @saved="
+                    (enrollment, comment) => (comments[enrollment] = comment)
+                "
+            />
+
             <div
                 v-if="canEdit && active"
                 class="sticky bottom-0 z-30 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2 text-sm shadow-lg"
                 data-test="cell-actions"
             >
+                <details
+                    v-if="activeCriterion"
+                    :key="active.key.split(':')[1]"
+                    class="w-full"
+                    data-test="active-criterion"
+                >
+                    <summary class="min-h-8 cursor-pointer content-center">
+                        Critério de correção
+                    </summary>
+                    <p class="max-h-32 overflow-auto whitespace-pre-wrap">
+                        {{ activeCriterion }}
+                    </p>
+                </details>
                 <span class="min-w-0 truncate">{{ active.label }}</span>
                 <Button
                     type="button"

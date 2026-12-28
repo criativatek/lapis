@@ -821,6 +821,9 @@ return [
             explode(',', (string) env('LAPIS_HIGHER_EDUCATION_REAL_DATA_ORGANIZATIONS', '')),
         ))),
 
+        // Comentários do docente sobre um estudante numa grelha de correção.
+        'grid_comments' => (bool) env('LAPIS_HIGHER_EDUCATION_GRID_COMMENTS', false),
+
         // Limite experimental próprio de estudantes do superior (0 = sem limite). A exclusão dos
         // 300 do plano vale sempre; este limite só na ativação autónoma. Uma variável vazia ou
         // ilegível vale 500, e não «sem limite».

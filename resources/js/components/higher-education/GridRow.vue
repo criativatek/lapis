@@ -3,6 +3,7 @@
  * Um estudante da grelha de correção. É um componente à parte para que escrever numa célula só
  * redesenhe a sua linha: há unidades com 250 estudantes.
  */
+import { MessageSquare, MessageSquarePlus } from '@lucide/vue';
 import { computed } from 'vue';
 import { cellKey, studentKey } from '@/composables/useHigherEducationGridSync';
 import type { useHigherEducationGridSync } from '@/composables/useHigherEducationGridSync';
@@ -27,6 +28,8 @@ const props = defineProps<{
     /** O que se está a escrever e ainda não é um valor (ou foi recusado), por chave de célula. */
     texts: Record<string, string>;
     invalid: Record<string, string>;
+    /** Ausente: os comentários não estão disponíveis. */
+    comment?: { has: boolean };
 }>();
 
 const emit = defineEmits<{
@@ -40,6 +43,7 @@ const emit = defineEmits<{
     ];
     focused: [key: string, max: string, label: string];
     status: [enrollment: string, status: string];
+    comment: [enrollment: string];
 }>();
 
 const status = computed(
@@ -95,6 +99,21 @@ function problem(key: string): string | undefined {
                 class="block text-xs font-normal text-muted-foreground tabular-nums"
                 >{{ student.number ?? 'sem número' }}</span
             >
+            <button
+                v-if="comment"
+                type="button"
+                class="inline-flex min-h-7 items-center gap-1 text-xs font-normal text-primary pointer-coarse:min-h-11"
+                :aria-label="`${comment.has ? 'Ver o comentário' : 'Comentar'} sobre ${student.name}`"
+                :data-test="`grid-comment-${student.enrollment}`"
+                @click="emit('comment', student.enrollment)"
+            >
+                <component
+                    :is="comment.has ? MessageSquare : MessageSquarePlus"
+                    class="size-3.5"
+                    aria-hidden="true"
+                />
+                {{ comment.has ? 'Comentário' : 'Comentar' }}
+            </button>
         </th>
         <td
             v-for="(item, column) in items"

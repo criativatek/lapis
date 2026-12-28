@@ -1,0 +1,238 @@
+<script lang="ts">
+export type GridComment = { comment: string | null; version: number };
+</script>
+
+<script setup lang="ts">
+/**
+ * O comentário sobre um estudante. O que se escreve e não se guarda fica à espera enquanto a página
+ * estiver aberta, e sair dela pergunta primeiro. Um comentário mais recente nunca é substituído sem
+ * o docente decidir.
+ */
+import { computed, reactive, ref } from 'vue';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { useUnsavedSource } from '@/composables/useUnsavedForms';
+
+const props = defineProps<{
+    url: string;
+    enrollment: string | null;
+    name: string;
+    comments: Record<string, GridComment>;
+    canEdit: boolean;
+}>();
+
+const emit = defineEmits<{
+    close: [];
+    saved: [enrollment: string, comment: GridComment];
+}>();
+
+/** Só o que difere do guardado. */
+const drafts = reactive<Record<string, string>>({});
+const saving = ref(false);
+const failure = ref<string | null>(null);
+const conflict = ref<GridComment | null>(null);
+
+const stored = (enrollment: string) =>
+    props.comments[enrollment]?.comment ?? '';
+
+const text = computed({
+    get: () =>
+        props.enrollment === null
+            ? ''
+            : (drafts[props.enrollment] ?? stored(props.enrollment)),
+    set: (value: string) => {
+        const enrollment = props.enrollment;
+
+        if (enrollment === null) {
+            return;
+        }
+
+        if (value === stored(enrollment)) {
+            delete drafts[enrollment];
+        } else {
+            drafts[enrollment] = value;
+        }
+    },
+});
+
+async function save(enrollment: string): Promise<boolean> {
+    const sent = drafts[enrollment];
+
+    if (sent === undefined) {
+        return true;
+    }
+
+    saving.value = true;
+    failure.value = null;
+
+    try {
+        const response = await fetch(props.url, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-XSRF-TOKEN': decodeURIComponent(
+                    document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '',
+                ),
+            },
+            body: JSON.stringify({
+                enrollment,
+                comment: sent,
+                version: props.comments[enrollment]?.version ?? 0,
+            }),
+        });
+        const reply = (await response.json().catch(() => null)) as
+            (GridComment & { message?: string }) | null;
+
+        if (response.status === 409 && reply) {
+            conflict.value = {
+                comment: reply.comment,
+                version: reply.version,
+            };
+            emit('saved', enrollment, conflict.value);
+
+            return false;
+        }
+
+        if (!response.ok || !reply) {
+            failure.value =
+                response.status === 422 && reply?.message
+                    ? reply.message
+                    : 'Não foi possível guardar. O texto continua aqui: tente de novo.';
+
+            return false;
+        }
+
+        conflict.value = null;
+        emit('saved', enrollment, {
+            comment: reply.comment,
+            version: reply.version,
+        });
+
+        // Escrito enquanto o pedido ia a caminho: fica por guardar.
+        if (drafts[enrollment] === sent) {
+            delete drafts[enrollment];
+        }
+
+        return true;
+    } catch {
+        failure.value = 'Sem ligação. O texto continua aqui: tente de novo.';
+
+        return false;
+    } finally {
+        saving.value = false;
+    }
+}
+
+async function saveAndClose(): Promise<void> {
+    if (props.enrollment !== null && (await save(props.enrollment))) {
+        close();
+    }
+}
+
+function close(): void {
+    failure.value = null;
+    conflict.value = null;
+    emit('close');
+}
+
+function takeStored(): void {
+    if (props.enrollment !== null) {
+        delete drafts[props.enrollment];
+    }
+
+    conflict.value = null;
+}
+
+useUnsavedSource({
+    isDirty: () => Object.keys(drafts).length > 0,
+    isSubmitting: () => saving.value,
+    save: async () => {
+        for (const enrollment of Object.keys(drafts)) {
+            if (!(await save(enrollment))) {
+                return false;
+            }
+        }
+
+        return true;
+    },
+    discard: () => {
+        Object.keys(drafts).forEach((enrollment) => delete drafts[enrollment]);
+    },
+    label: 'nos comentários da grelha',
+});
+</script>
+
+<template>
+    <Dialog
+        :open="enrollment !== null"
+        @update:open="(open: boolean) => !open && close()"
+    >
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Comentário · {{ name }}</DialogTitle>
+                <DialogDescription>
+                    Só o docente o vê. Não entra na classificação. Não escreva
+                    informação de saúde nem outra de categoria especial.
+                </DialogDescription>
+            </DialogHeader>
+            <Textarea
+                v-model="text"
+                rows="5"
+                maxlength="10000"
+                aria-label="Comentário sobre o estudante"
+                data-test="comment-text"
+                :disabled="!canEdit"
+            />
+            <div
+                v-if="conflict"
+                class="space-y-2 rounded-lg border border-destructive p-3 text-sm"
+                role="alert"
+                data-test="comment-conflict"
+            >
+                <p>
+                    O comentário foi alterado noutra janela. O que está
+                    guardado:
+                </p>
+                <p class="max-h-32 overflow-auto whitespace-pre-wrap">
+                    {{ conflict.comment ?? '(sem comentário)' }}
+                </p>
+                <p>
+                    «Guardar» substitui-o pelo seu texto.
+                    <button
+                        type="button"
+                        class="text-primary underline"
+                        @click="takeStored"
+                    >
+                        Manter o guardado
+                    </button>
+                </p>
+            </div>
+            <p v-if="failure" class="text-sm text-destructive" role="alert">
+                {{ failure }}
+            </p>
+            <DialogFooter>
+                <Button type="button" variant="ghost" @click="close"
+                    >Fechar</Button
+                >
+                <Button
+                    v-if="canEdit"
+                    type="button"
+                    :disabled="saving"
+                    data-test="comment-save"
+                    @click="saveAndClose"
+                    >Guardar</Button
+                >
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+</template>
