@@ -18,7 +18,7 @@ class DeleteGrid
 
             $corrected = $locked->cells()->where('state', '!=', HigherEducationGridCell::STATE_PENDING)->exists()
                 || $locked->students()->where(fn ($query) => $query->where('status', '!=', HigherEducationGridStudent::STATUS_PENDING)
-                    ->orWhereNotNull('transferred_event_id')->orWhereNotNull('transferred_attempt_id'))->exists();
+                    ->orWhereNotNull('transferred_event_id')->orWhereNotNull('transferred_attempt_id')->orWhereNotNull('comment'))->exists();
             if ($corrected) {
                 throw ValidationException::withMessages(['grid' => __('Esta grelha já tem correção lançada e não pode ser eliminada.')]);
             }

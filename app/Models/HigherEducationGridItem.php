@@ -18,8 +18,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $group_label
  * @property string $label
  * @property numeric-string $max_points
+ * @property string|null $criterion_note O critério de correção, escrito pelo docente.
  */
-#[Fillable(['grid_id', 'position', 'group_label', 'label', 'max_points'])]
+#[Fillable(['grid_id', 'position', 'group_label', 'label', 'max_points', 'criterion_note'])]
 class HigherEducationGridItem extends Model
 {
     use BelongsToOrganization, HasUlids;

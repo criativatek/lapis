@@ -14,12 +14,14 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $grid_id
  * @property int $enrollment_id
  * @property string $status
+ * @property string|null $comment Comentário privado do docente, cifrado; nunca entra em cálculos.
+ * @property int $comment_version
  * @property int $version
  * @property int|null $transferred_event_id
  * @property int|null $transferred_attempt_id
  * @property int|null $updated_by
  */
-#[Fillable(['grid_id', 'enrollment_id', 'status', 'version', 'transferred_event_id', 'transferred_attempt_id', 'updated_by'])]
+#[Fillable(['grid_id', 'enrollment_id', 'status', 'comment', 'comment_version', 'version', 'transferred_event_id', 'transferred_attempt_id', 'updated_by'])]
 class HigherEducationGridStudent extends Model
 {
     use BelongsToOrganization;
@@ -35,6 +37,6 @@ class HigherEducationGridStudent extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['version' => 'integer', 'transferred_event_id' => 'integer', 'transferred_attempt_id' => 'integer'];
+        return ['comment' => 'encrypted', 'comment_version' => 'integer', 'version' => 'integer', 'transferred_event_id' => 'integer', 'transferred_attempt_id' => 'integer'];
     }
 }

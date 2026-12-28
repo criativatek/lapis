@@ -6,6 +6,8 @@ use App\Domain\HigherEducation\DecimalString;
 use App\Models\HigherEducationGridCell;
 use App\Models\HigherEducationGridStudent;
 use App\Models\HigherEducationScoreEvent;
+use App\Models\InstrumentItem;
+use App\Models\InstrumentStudentComment;
 use Illuminate\Support\Str;
 
 /**
@@ -788,7 +790,12 @@ final class ValidateHigherEducationRows
                 || ! is_int($item['position'] ?? null) || $item['position'] < 1 || $item['position'] > 65535) {
                 return null;
             }
-            $items[$item['ulid']] = ['ulid' => $item['ulid'], 'position' => $item['position'], 'group_label' => $group, 'label' => $item['label'], 'max_points' => $max];
+            // v60; ausente numa cópia 59.
+            $note = $item['criterion_note'] ?? null;
+            if ($note !== null && (! is_string($note) || mb_strlen($note) > InstrumentItem::NOTE_MAX_LENGTH)) {
+                return null;
+            }
+            $items[$item['ulid']] = ['ulid' => $item['ulid'], 'position' => $item['position'], 'group_label' => $group, 'label' => $item['label'], 'max_points' => $max, 'criterion_note' => $note];
         }
 
         $cells = [];
@@ -818,8 +825,15 @@ final class ValidateHigherEducationRows
                 || ! is_int($student['version'] ?? null) || $student['version'] < 0) {
                 return null;
             }
+            $comment = $student['comment'] ?? null;
+            $commentVersion = $student['comment_version'] ?? 0;
+            if (($comment !== null && (! is_string($comment) || InstrumentStudentComment::bodyLimitViolation($comment) !== null))
+                || ! is_int($commentVersion) || $commentVersion < 0) {
+                return null;
+            }
             $students[$enrollment] = [
                 'enrollment_ulid' => $enrollment, 'status' => $student['status'], 'version' => $student['version'],
+                'comment' => $comment, 'comment_version' => $commentVersion,
                 'transferred_event_ulid' => $this->isUlid($student['transferred_event_ulid'] ?? null) ? $student['transferred_event_ulid'] : null,
                 'transferred_attempt_ulid' => $this->isUlid($student['transferred_attempt_ulid'] ?? null) ? $student['transferred_attempt_ulid'] : null,
                 'updated_by_email' => $this->email($student['updated_by_email'] ?? null),

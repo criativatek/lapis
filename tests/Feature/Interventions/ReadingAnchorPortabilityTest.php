@@ -167,8 +167,8 @@ class ReadingAnchorPortabilityTest extends TestCase
     {
         $json = $this->backupJson($this->backup());
 
-        $this->assertSame(59, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(59, $json['schema_version']);
+        $this->assertSame(60, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(60, $json['schema_version']);
         $this->assertContains('intervention_reading_anchors', $json['capabilities']);
         $this->assertSame(['live', 'moment'], array_column($json['intervention_reading_anchors'], 'source_kind'));
         $this->assertNull($json['intervention_reading_anchors'][0]['moment_ulid']);
