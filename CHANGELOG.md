@@ -25,6 +25,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.7] — 2026-12-28
+
+> **Preparação do regresso da inteligência artificial: separação de consumos.** Uma migração que só acrescenta colunas;
+> nenhum dado existente é alterado. A inteligência artificial continua temporariamente indisponível.
+
+### Interno
+- Contas de administração e demonstração da plataforma configuradas em privado, com consumo registado à parte que não
+  reduz a capacidade disponível para os professores; credencial própria do fornecedor para essas contas, nunca usada
+  por outras e sem recurso automático entre credenciais; recusa da IA durante sessões de apoio a essas contas; painel do
+  Backoffice com consumo regular, de administração e total.
+
 ## [0.335.6] — 2026-12-28
 
 > **Condições do Ensino Superior com aceitação simples e documentos atualizados.** Uma migração que só acrescenta uma

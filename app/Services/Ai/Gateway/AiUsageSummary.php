@@ -223,6 +223,7 @@ class AiUsageSummary
             'no_engine' => 'Nenhum motor de IA em vigor',
             'excluded' => 'Conteúdo excluído da IA',
             'feature_off' => 'Funcionalidade desligada',
+            'support_session' => 'Sessão de apoio numa conta excecionada',
             'rate_limited' => 'Demasiados pedidos por minuto',
             'user_daily' => 'Limite diário do utilizador',
             'organization_monthly' => 'Limite mensal da organização',

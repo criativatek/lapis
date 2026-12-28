@@ -32,7 +32,7 @@ class ReconcileAiBudget extends Command
 
         if ($id === null) {
             $this->table(
-                ['operation', 'state', 'created_at', 'capability', 'model'],
+                ['operation', 'state', 'created_at', 'capability', 'model', 'funding'],
                 AiBudgetOperation::query()
                     ->where('status', AiBudgetOperation::RESERVED)
                     ->orWhere('basis', AiBudgetOperation::BASIS_MAXIMUM)
@@ -44,6 +44,7 @@ class ReconcileAiBudget extends Command
                         $operation->created_at->toDateTimeString(),
                         $operation->capability,
                         $operation->model,
+                        $operation->funding_source,
                     ])->all(),
             );
 

@@ -20,6 +20,7 @@ class AiBudgetReport
     public function __construct(
         protected AiBudgetLedger $ledger,
         protected AiBudgetSettings $settings,
+        protected AiExemptAccounts $exempt,
     ) {}
 
     /**
@@ -38,10 +39,19 @@ class AiBudgetReport
         $carried = $this->ledger->carriedOverMicros($month);
         $reserved = ($row === null ? 0 : $row->reserved_micros) + $carried;
 
-        /** @var Collection<int, AiBudgetOperation> $operations */
-        $operations = AiBudgetOperation::query()->where('month', $month)->get([
-            'day', 'provider', 'capability', 'user_id', 'status', 'reserved_micros', 'settled_micros',
+        $exemptConsumed = $row === null ? 0 : $row->exempt_settled_micros;
+        $exemptCarried = $this->ledger->carriedOverMicros($month, AiFundingSource::Exempt);
+        $exemptReserved = ($row === null ? 0 : $row->exempt_reserved_micros) + $exemptCarried;
+        $alertStep = $this->settings->exemptAlertMicros();
+
+        /** @var Collection<int, AiBudgetOperation> $all */
+        $all = AiBudgetOperation::query()->where('month', $month)->get([
+            'day', 'provider', 'capability', 'user_id', 'status', 'reserved_micros', 'settled_micros', 'funding_source',
         ]);
+        // The breakdowns of the budget leave the exempt accounts out of it.
+        [$exemptOperations, $operations] = $all->partition(
+            fn (AiBudgetOperation $operation): bool => $operation->funding_source === AiFundingSource::Exempt->value,
+        );
 
         $pendingBefore = now()->subMinutes($this->settings->pendingAfterMinutes());
 
@@ -53,6 +63,23 @@ class AiBudgetReport
             'reserved_cents' => $this->cents($reserved),
             'carried_over_cents' => $this->cents($carried),
             'balance_cents' => $budget === null ? null : intdiv(max(0, $budget - $consumed - $reserved), AiBudgetSettings::MICROS_PER_CENT),
+            // The administration workspace, kept apart: none of this lowers
+            // the balance above.
+            'exempt' => [
+                'accounts' => count($this->exempt->ids()),
+                'consumed_cents' => $this->cents($exemptConsumed),
+                'reserved_cents' => $this->cents($exemptReserved),
+                'carried_over_cents' => $this->cents($exemptCarried),
+                'alert_cents' => $alertStep === null ? null : $this->cents($alertStep),
+                'alerted_cents' => $row === null || $row->exempt_alerted_micros === 0 ? null : $this->cents($row->exempt_alerted_micros),
+                'by_capability' => $this->grouped($exemptOperations, 'capability'),
+                'by_provider' => $this->grouped($exemptOperations, 'provider'),
+            ],
+            // What the platform actually uses: both together.
+            'total' => [
+                'consumed_cents' => $this->cents($consumed + $exemptConsumed),
+                'reserved_cents' => $this->cents($reserved + $exemptReserved),
+            ],
             'by_capability' => $this->grouped($operations, 'capability'),
             'by_provider' => $this->grouped($operations, 'provider'),
             'by_user' => $withUsers ? $this->grouped($operations, 'user_id') : null,
@@ -97,6 +124,7 @@ class AiBudgetReport
                 'capability' => $operation->capability,
                 'provider' => $operation->provider,
                 'model' => $operation->model,
+                'exempt' => $operation->funding_source === AiFundingSource::Exempt->value,
                 'reserved_cents' => $this->cents($operation->reserved_micros),
                 'created_at' => $operation->created_at->toIso8601String(),
             ])

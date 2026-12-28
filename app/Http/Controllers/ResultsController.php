@@ -131,7 +131,9 @@ class ResultsController extends Controller
         } catch (AiUnavailable $exception) {
             // `isAvailable()` was checked above; this only fires in a race no
             // ordinary request hits.
-            return $this->analysisFailed(self::unavailableMessage($exception->reason()));
+            return $this->analysisFailed($exception->reason() === AiUnavailable::SUPPORT_SESSION
+                ? $exception->publicMessage()
+                : self::unavailableMessage($exception->reason()));
         } catch (AiQuotaExceeded $exception) {
             // A ceiling, not a failure. `publicMessage()` already says whether
             // the exhausted window is the teacher's day, the school's month or

@@ -9,6 +9,7 @@ export type AiBudgetListed = {
     capability: string;
     provider: string;
     model: string;
+    exempt?: boolean;
     reserved_cents: number;
     created_at: string;
 };
@@ -21,6 +22,19 @@ export type AiBudget = {
     reserved_cents: number;
     carried_over_cents: number;
     balance_cents: number | null;
+    /** The administration workspace: its own totals, outside the budget above. */
+    exempt: {
+        accounts: number;
+        consumed_cents: number;
+        reserved_cents: number;
+        carried_over_cents: number;
+        alert_cents: number | null;
+        /** Highest informative warning step reached this month. */
+        alerted_cents: number | null;
+        by_capability: AiBudgetGroup[];
+        by_provider: AiBudgetGroup[];
+    };
+    total: { consumed_cents: number; reserved_cents: number };
     by_capability: AiBudgetGroup[];
     by_provider: AiBudgetGroup[];
     /** Null for who may not see usage insights. */
@@ -78,45 +92,81 @@ const reasons: Record<string, string> = {
     budget_concentration: 'Parte diária de um utilizador atingida',
 };
 
-const tables = [
+const split = computed(() => [
+    {
+        label: 'Utilizadores regulares',
+        consumed: props.budget.consumed_cents,
+        reserved: props.budget.reserved_cents,
+        total: false,
+    },
+    {
+        label: 'Contas de administração',
+        consumed: props.budget.exempt.consumed_cents,
+        reserved: props.budget.exempt.reserved_cents,
+        total: false,
+    },
+    {
+        label: 'Total da plataforma',
+        consumed: props.budget.total.consumed_cents,
+        reserved: props.budget.total.reserved_cents,
+        total: true,
+    },
+]);
+
+const userLabel = (key: string) => (key === '' ? 'Sem utilizador' : `#${key}`);
+
+const tables = computed(() => [
     {
         title: 'Por funcionalidade',
         heading: 'Funcionalidade',
-        rows: 'by_capability',
+        rows: props.budget.by_capability,
         label: capabilityLabel,
     },
     {
         title: 'Por fornecedor',
         heading: 'Fornecedor',
-        rows: 'by_provider',
+        rows: props.budget.by_provider,
         label: (key: string) => key,
     },
     {
         title: 'Por utilizador',
         heading: 'Identificador interno',
-        rows: 'by_user',
-        label: (key: string) => (key === '' ? 'Sem utilizador' : `#${key}`),
+        rows: props.budget.by_user ?? [],
+        label: userLabel,
     },
     {
         title: 'Evolução diária',
         heading: 'Dia',
-        rows: 'by_day',
+        rows: props.budget.by_day,
         label: (key: string) => key.slice(0, 10),
     },
-] as const;
+    {
+        title: 'Administração, por funcionalidade',
+        heading: 'Funcionalidade',
+        rows: props.budget.exempt.by_capability,
+        label: capabilityLabel,
+    },
+    {
+        title: 'Administração, por fornecedor',
+        heading: 'Fornecedor',
+        rows: props.budget.exempt.by_provider,
+        label: (key: string) => key,
+    },
+]);
 </script>
 
 <template>
     <section
         aria-labelledby="orcamento-ia"
-        class="border-border rounded-lg border p-4"
+        class="rounded-lg border border-border p-4"
     >
         <h2 id="orcamento-ia" class="text-sm font-medium">
-            Orçamento global de {{ monthName }}
+            Orçamento dos utilizadores regulares de {{ monthName }}
         </h2>
-        <p class="text-muted-foreground mt-1 text-xs">
-            Um só limite para toda a plataforma e todos os fornecedores. Só os
-            administradores da plataforma veem estes valores.
+        <p class="mt-1 text-xs text-muted-foreground">
+            Um só limite para os utilizadores regulares, em todos os
+            fornecedores. As contas de administração são contadas à parte e não
+            o reduzem. Só os administradores da plataforma veem estes valores.
         </p>
 
         <p
@@ -130,26 +180,26 @@ const tables = [
         </p>
 
         <dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div class="bg-muted/40 rounded-lg p-3">
-                <dt class="text-muted-foreground text-xs">Orçamento</dt>
+            <div class="rounded-lg bg-muted/40 p-3">
+                <dt class="text-xs text-muted-foreground">Orçamento</dt>
                 <dd class="text-lg font-semibold" data-test="budget-total">
                     {{ euros(budget.budget_cents) }}
                 </dd>
             </div>
-            <div class="bg-muted/40 rounded-lg p-3">
-                <dt class="text-muted-foreground text-xs">Consumido</dt>
+            <div class="rounded-lg bg-muted/40 p-3">
+                <dt class="text-xs text-muted-foreground">Consumido</dt>
                 <dd class="text-lg font-semibold">
                     {{ euros(budget.consumed_cents) }}
                 </dd>
             </div>
-            <div class="bg-muted/40 rounded-lg p-3">
-                <dt class="text-muted-foreground text-xs">Reservado</dt>
+            <div class="rounded-lg bg-muted/40 p-3">
+                <dt class="text-xs text-muted-foreground">Reservado</dt>
                 <dd class="text-lg font-semibold">
                     {{ euros(budget.reserved_cents) }}
                 </dd>
             </div>
-            <div class="bg-muted/40 rounded-lg p-3">
-                <dt class="text-muted-foreground text-xs">Saldo</dt>
+            <div class="rounded-lg bg-muted/40 p-3">
+                <dt class="text-xs text-muted-foreground">Saldo</dt>
                 <dd class="text-lg font-semibold" data-test="budget-balance">
                     {{ euros(budget.balance_cents) }}
                 </dd>
@@ -187,14 +237,81 @@ const tables = [
             anteriores ainda por reconciliar.
         </p>
 
-        <template v-for="table in tables" :key="table.rows">
-            <div
-                v-if="(budget[table.rows] ?? []).length > 0"
-                class="mt-4 overflow-x-auto"
+        <div class="mt-4 overflow-x-auto" data-test="budget-split">
+            <table class="w-full text-sm">
+                <caption
+                    class="pb-1 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                >
+                    Consumo total efetivo do mês
+                </caption>
+                <thead>
+                    <tr
+                        class="border-b border-border text-left text-xs text-muted-foreground"
+                    >
+                        <th scope="col" class="py-1.5 pr-3 font-medium">
+                            Consumo
+                        </th>
+                        <th
+                            scope="col"
+                            class="py-1.5 pr-3 text-right font-medium"
+                        >
+                            Liquidado
+                        </th>
+                        <th scope="col" class="py-1.5 text-right font-medium">
+                            Reservado
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="row in split"
+                        :key="row.label"
+                        class="border-b border-border/50"
+                        :class="{ 'font-semibold': row.total }"
+                    >
+                        <th
+                            scope="row"
+                            class="py-1.5 pr-3 text-left font-normal"
+                        >
+                            {{ row.label }}
+                        </th>
+                        <td class="py-1.5 pr-3 text-right tabular-nums">
+                            {{ euros(row.consumed) }}
+                        </td>
+                        <td class="py-1.5 text-right tabular-nums">
+                            {{ euros(row.reserved) }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p class="mt-1 text-xs text-muted-foreground">
+                Cada grupo usa o seu workspace no fornecedor; os testes de
+                ligação feitos por uma conta de administração usam o de
+                produção. Valores estimados pela aplicação, com o preço de
+                tabela e margens. Créditos promocionais e despesa faturada só se
+                veem na consola do fornecedor.
+                {{
+                    budget.exempt.accounts === 0
+                        ? 'Não há contas de administração configuradas.'
+                        : `Contas de administração configuradas: ${budget.exempt.accounts}. Sem limite financeiro na aplicação.`
+                }}
+            </p>
+            <p
+                v-if="budget.exempt.alerted_cents !== null"
+                class="mt-1 text-sm text-amber-800 dark:text-amber-300"
+                data-test="budget-exempt-alert"
             >
+                Aviso informativo: o consumo das contas de administração passou
+                {{ euros(budget.exempt.alerted_cents) }} este mês. Nada é
+                bloqueado.
+            </p>
+        </div>
+
+        <template v-for="table in tables" :key="table.title">
+            <div v-if="table.rows.length > 0" class="mt-4 overflow-x-auto">
                 <table class="w-full text-sm">
                     <caption
-                        class="text-muted-foreground pb-1 text-left text-xs font-medium uppercase tracking-wide"
+                        class="pb-1 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase"
                     >
                         {{
                             table.title
@@ -202,7 +319,7 @@ const tables = [
                     </caption>
                     <thead>
                         <tr
-                            class="border-border text-muted-foreground border-b text-left text-xs"
+                            class="border-b border-border text-left text-xs text-muted-foreground"
                         >
                             <th scope="col" class="py-1.5 pr-3 font-medium">
                                 {{ table.heading }}
@@ -223,9 +340,9 @@ const tables = [
                     </thead>
                     <tbody>
                         <tr
-                            v-for="row in budget[table.rows] ?? []"
+                            v-for="row in table.rows"
                             :key="row.key"
-                            class="border-border/50 border-b"
+                            class="border-b border-border/50"
                         >
                             <th
                                 scope="row"
@@ -247,10 +364,10 @@ const tables = [
 
         <div
             v-if="budget.refusals.length > 0"
-            class="border-border/60 mt-4 border-t pt-3"
+            class="mt-4 border-t border-border/60 pt-3"
         >
             <h3
-                class="text-muted-foreground text-xs font-medium uppercase tracking-wide"
+                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
             >
                 Recusas pelo orçamento
             </h3>
@@ -267,16 +384,18 @@ const tables = [
 
         <div
             v-if="budget.pending.length > 0"
-            class="border-border/60 mt-4 border-t pt-3"
+            class="mt-4 border-t border-border/60 pt-3"
         >
             <h3
-                class="text-muted-foreground text-xs font-medium uppercase tracking-wide"
+                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
             >
                 Pendentes de reconciliação
             </h3>
-            <p class="text-muted-foreground mt-1 text-xs">
-                Continuam a contar no saldo. Confirme na consola do fornecedor e
-                feche cada um com
+            <p class="mt-1 text-xs text-muted-foreground">
+                Os dos utilizadores regulares continuam a contar no saldo; os
+                assinalados «administração» contam apenas no total das contas de
+                administração. Confirme na consola do fornecedor e feche cada um
+                com
                 <code
                     >php artisan lapis:ai-budget-reconcile {operação}
                     --charged</code
@@ -289,26 +408,27 @@ const tables = [
                 <li
                     v-for="row in budget.pending"
                     :key="row.operation_id"
-                    class="break-all text-sm"
+                    class="text-sm break-all"
                 >
                     <code>{{ row.operation_id }}</code> · {{ row.provider }} /
                     {{ row.model }} · {{ euros(row.reserved_cents) }} ·
                     {{ monthInWords(row.month) }}
+                    <template v-if="row.exempt">· administração</template>
                 </li>
             </ul>
         </div>
 
         <div
             v-if="budget.charged_at_maximum.length > 0"
-            class="border-border/60 mt-4 border-t pt-3"
+            class="mt-4 border-t border-border/60 pt-3"
             data-test="budget-maximum"
         >
             <h3
-                class="text-muted-foreground text-xs font-medium uppercase tracking-wide"
+                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
             >
                 Cobradas pelo máximo por incerteza
             </h3>
-            <p class="text-muted-foreground mt-1 text-xs">
+            <p class="mt-1 text-xs text-muted-foreground">
                 Contam pelo valor máximo. Depois de confirmar na consola do
                 fornecedor, corrija com
                 <code
@@ -320,12 +440,13 @@ const tables = [
                 <li
                     v-for="row in budget.charged_at_maximum"
                     :key="row.operation_id"
-                    class="break-all text-sm"
+                    class="text-sm break-all"
                 >
                     <code>{{ row.operation_id }}</code> ·
                     {{ dateTime(row.created_at) }} ·
                     {{ capabilityLabel(row.capability) }} · {{ row.model }} ·
                     {{ euros(row.reserved_cents) }}
+                    <template v-if="row.exempt">· administração</template>
                 </li>
             </ul>
         </div>

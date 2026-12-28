@@ -19,6 +19,15 @@ class AuditedAiBudgetAlerts implements AiBudgetAlerts
         );
     }
 
+    public function exemptThresholdReached(string $month, int $multiple): void
+    {
+        $this->audit->recordPlatformWithoutCauser(
+            'ai.budget_exempt_alert',
+            summary: "Consumo de IA das contas de administração: atingido {$multiple}× o limiar mensal. Aviso informativo.",
+            properties: ['month' => $month, 'multiple' => $multiple],
+        );
+    }
+
     public function refusing(string $month): void
     {
         $this->audit->recordPlatformWithoutCauser(

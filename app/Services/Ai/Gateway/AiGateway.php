@@ -12,10 +12,13 @@ use App\Services\Ai\AiTextRequest;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Budget\AiBudgetExceeded;
 use App\Services\Ai\Budget\AiBudgetLedger;
+use App\Services\Ai\Budget\AiExemptAccounts;
+use App\Services\Ai\Budget\AiFundingSource;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
 use Closure;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use LogicException;
 use Throwable;
@@ -66,6 +69,11 @@ use Throwable;
  * or wrong. The contract says this out loud so the AI Experiences branch builds
  * its own guard rather than assuming there is one.
  *
+ * THE EXEMPT ACCOUNTS (`AiExemptAccounts`) pass steps 1 and 4 without being
+ * asked, call the engine with the administration credential and no other, and
+ * reserve in their own account of the ledger. Every other step is the same for
+ * them.
+ *
  * IT NEVER ACTS. No tools, no function calling, no writes, no reads on the
  * model's behalf. An answer is text returned to a caller, and the caller decides
  * what a human is shown (§6, §13).
@@ -81,6 +89,7 @@ class AiGateway
         protected AiPayloadSanitizer $sanitizer,
         protected ?AiExternalCommunication $external = null,
         protected ?AiBudgetLedger $budget = null,
+        protected ?AiExemptAccounts $exempt = null,
     ) {}
 
     /**
@@ -111,12 +120,20 @@ class AiGateway
             ? $this->currentOrganization->get()
             : null;
 
-        if ($organization === null || ! $this->isEntitled($organization, $capability)) {
+        $user = Auth::user();
+        $user = $user instanceof User ? $user : null;
+
+        if ($organization === null || ! $this->isEntitled($organization, $capability, $user)) {
             return 'plan';
         }
 
+        // Cada conta é avaliada com a sua própria credencial.
+        $engine = $capability->isMetered() && $this->exemptAccounts()->includes($user)
+            ? $this->providers->administrationUnavailableReason()
+            : $this->providers->unavailableReason();
+
         // As capacidades que nunca chegam a um motor (governação, plafond) não têm interruptor.
-        return $this->providers->unavailableReason()
+        return $engine
             ?? (! $capability->isMetered() || app(AiFeatureSwitches::class)->anyOn($capability) ? null : 'off');
     }
 
@@ -155,6 +172,13 @@ class AiGateway
             return 'off';
         }
 
+        // Uma conta excecionada não tem limites: um zero do plano não lhe esconde o botão.
+        $user = Auth::user();
+
+        if ($this->exemptAccounts()->includes($user instanceof User ? $user : null)) {
+            return null;
+        }
+
         $organization = $this->currentOrganization->get();
 
         foreach (AiQuota::CAPABILITY_WINDOWS as $window) {
@@ -180,7 +204,7 @@ class AiGateway
      * widens: an organization holding the current key is granted regardless of
      * what the legacy key says.
      */
-    protected function isEntitled(Organization $organization, AiCapability $capability): bool
+    protected function isEntitled(Organization $organization, AiCapability $capability, ?User $user): bool
     {
         foreach ($capability->moduleKeys() as $moduleKey) {
             if ($this->entitlements->allowsFor($organization, $moduleKey)) {
@@ -188,7 +212,20 @@ class AiGateway
             }
         }
 
-        return false;
+        // An exempt account needs no plan — for engine capabilities only. A
+        // module switched off for the organization is not a matter of plan (it
+        // may be the school's own restriction) and stays off.
+        if (! $capability->isMetered() || ! $this->exemptAccounts()->includes($user)) {
+            return false;
+        }
+
+        foreach ($capability->moduleKeys() as $moduleKey) {
+            if ($this->entitlements->isSwitchedOffFor($organization, $moduleKey)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -215,16 +252,23 @@ class AiGateway
             ? $this->currentOrganization->get()
             : null;
 
-        if ($organization === null || ! $this->isEntitled($organization, $capability)) {
+        $this->refuseSupportSession($ask, $organization, $user);
+
+        if ($organization === null || ! $this->isEntitled($organization, $capability, $user)) {
             $this->usage->blocked($ask, $organization, $user, 'not_entitled');
 
             throw AiUnavailable::notEntitled($capability->value);
         }
 
-        if (! $this->providers->isConfigured()) {
+        $administration = $this->exemptAccounts()->includes($user);
+        $engine = $administration ? $this->providers->administrationUnavailableReason() : $this->providers->unavailableReason();
+
+        if ($engine !== null) {
             $this->usage->blocked($ask, $organization, $user, 'provider_unavailable');
 
-            throw AiUnavailable::notConfigured();
+            throw $administration && $engine === 'credential_missing'
+                ? AiUnavailable::administrationCredential()
+                : AiUnavailable::notConfigured();
         }
 
         // Excluído no código, nenhum interruptor o levanta.
@@ -317,6 +361,25 @@ class AiGateway
     }
 
     /**
+     * The operator's proof that the administration credential works. Only an
+     * exempt account may use that credential, this test included.
+     *
+     * @throws AiUnavailable|AiRequestFailed
+     */
+    public function testAdministrationCredential(AiAsk $ask, User $user): AiAnswer
+    {
+        if ($ask->capability() !== null) {
+            throw new LogicException('Only a platform use case tests a credential.');
+        }
+
+        if (! $this->exemptAccounts()->includes($user)) {
+            throw AiUnavailable::administrationCredential();
+        }
+
+        return $this->send($ask, null, $user, administration: true);
+    }
+
+    /**
      * The wire.
      *
      * The privacy check runs HERE, on a payload the gateway was handed rather
@@ -325,9 +388,10 @@ class AiGateway
      * unsanitised string this far — is refused at the last possible moment
      * rather than trusted because it had the right type.
      */
-    protected function send(AiAsk $ask, ?Organization $organization, ?User $user): AiAnswer
+    protected function send(AiAsk $ask, ?Organization $organization, ?User $user, ?bool $administration = null): AiAnswer
     {
         $this->sanitizer->assertClean($ask->content);
+        $this->refuseSupportSession($ask, $organization, $user);
 
         // THE GLOBAL SWITCH, ONCE MORE, AT THE WIRE. Every route above already
         // finds no engine while it is off (the boot override nulls the driver),
@@ -348,7 +412,25 @@ class AiGateway
             throw AiUnavailable::notConfigured();
         }
 
-        $provider = $this->providers->make();
+        // WHICH CREDENTIAL, decided here and only here. The platform's own
+        // diagnostics test the production engine whoever presses the button.
+        $administration ??= $ask->capability() !== null && $this->exemptAccounts()->includes($user);
+
+        if ($administration && $this->providers->administrationUnavailableReason() !== null) {
+            if ($ask->capability() !== null) {
+                $this->usage->blocked($ask, $organization, $user, 'provider_unavailable');
+            }
+
+            throw AiUnavailable::administrationCredential();
+        }
+
+        $provider = $administration ? $this->providers->makeForAdministration() : $this->providers->make();
+        // WHO IT COUNTS AGAINST is a separate question: an exempt account's
+        // diagnostics use the production credential and are still not the
+        // regular users' money.
+        $funding = $administration || $this->exemptAccounts()->includes($user)
+            ? AiFundingSource::Exempt
+            : AiFundingSource::Platform;
         $startedAt = hrtime(true);
 
         try {
@@ -379,7 +461,7 @@ class AiGateway
         $ledger = $this->budget ??= app(AiBudgetLedger::class);
 
         try {
-            $reservation = $ledger->reserve($provider, $request, $ask, $organization, $user);
+            $reservation = $ledger->reserve($provider, $request, $ask, $organization, $user, $funding);
         } catch (AiBudgetExceeded $exception) {
             $this->usage->blocked($ask, $organization, $user, $exception->scope(), $provider->name(), $provider->model());
 
@@ -414,7 +496,11 @@ class AiGateway
                 outputTokens: $exception->outputTokens(),
             );
 
-            throw $exception;
+            // A rejected administration credential is said as such, and no
+            // other one is tried.
+            throw $administration && $exception->category() === 'unauthorized'
+                ? AiUnavailable::administrationCredential()
+                : $exception;
         } catch (Throwable $exception) {
             // Something broke after the request may have left: the maximum.
             $this->settle(fn () => $ledger->settleMaximum($reservation));
@@ -429,6 +515,25 @@ class AiGateway
         $this->usage->succeeded($ask, $answer, $organization, $user, $this->elapsed($startedAt));
 
         return $answer;
+    }
+
+    /** @throws AiUnavailable */
+    protected function refuseSupportSession(AiAsk $ask, ?Organization $organization, ?User $user): void
+    {
+        if (! $this->exemptAccounts()->isInSupportSession($user)) {
+            return;
+        }
+
+        if ($ask->capability() !== null) {
+            $this->usage->blocked($ask, $organization, $user, AiUnavailable::SUPPORT_SESSION);
+        }
+
+        throw AiUnavailable::supportSession();
+    }
+
+    protected function exemptAccounts(): AiExemptAccounts
+    {
+        return $this->exempt ??= app(AiExemptAccounts::class);
     }
 
     /**
