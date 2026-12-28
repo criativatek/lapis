@@ -180,7 +180,7 @@ class LapisCharacterTest extends TestCase
 
     #[Test]
     #[DataProvider('presences')]
-    public function only_a_chosen_presence_changes_the_interface(?string $presence, bool $active): void
+    public function the_presence_decides_whether_the_character_is_active(?string $presence, bool $active): void
     {
         config(['lapis.character.enabled' => true]);
         $this->publishAssets();
@@ -227,7 +227,8 @@ class LapisCharacterTest extends TestCase
             'assessments.show', 'correction-imports.edit', 'results.index', 'results.summary',
             'results.statistics', 'interim-assessments.show', 'assessment-moments.synthesis',
             'assessment-analysis.show', 'evaluation-sheets.show', 'classifications.show',
-            'higher-education.units.show', 'student-progress.student', 'self-assessments.show',
+            'higher-education.units.show', 'higher-education.grids.show', 'higher-education.grids.structure',
+            'higher-education.grids.review', 'student-progress.student', 'self-assessments.show',
             'reports.show', 'reports.export.pdf', 'accompaniment.syntheses.show', 'lessons.service-report',
             'student-progress.print', 'classroom.index', 'demo.index', 'demo.sheet',
         ];

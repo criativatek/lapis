@@ -43,6 +43,8 @@ final class LapisCharacterContext
         'evaluation-sheets.*',
         'classifications.*',
         'higher-education.units.show',
+        // Grelhas de correção do Ensino Superior (questões, correção e conferência).
+        'higher-education.grids.*',
         // Avaliação individual e autoavaliação.
         'student-progress.*',
         'self-assessments.*',

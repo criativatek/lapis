@@ -151,6 +151,7 @@ O Painel (`resources/js/pages/Dashboard.vue`) ganha dois componentes, e só isso
 |---|---|---|
 | `components/dashboard/EntryPaths.vue` — «Como quer começar?» | No topo, no lugar dos «Primeiros passos» | Só uma **conta nova**: sem turma neste ano e sem perfil de avaliação, fora do superior, com o módulo de turmas. Ficam de fora quem já trabalha noutro ano (a lista oferece «Preparar este ano letivo») e quem só acompanha alunos. |
 | `components/dashboard/DemoLink.vue` — «Turma de demonstração» · «Ocultar a demonstração» | Na linha de ligações do fim do Painel | Todas as contas da escola com o módulo de turmas, exceto enquanto os percursos estão no topo. |
+| Entrada `demo-class` de `config/navigation.php` — «Turma de demonstração» (0.335.10) | Barra lateral, Configuração e ajuda › Ajuda, entre o Centro de Ajuda e o Suporte | As mesmas contas que podem abrir a demonstração (`RequireDemoClass::enabled()` + módulo de turmas), fora do superior. Não depende de «Ocultar a demonstração». |
 
 Os três percursos:
 
