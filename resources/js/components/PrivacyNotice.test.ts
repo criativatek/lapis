@@ -250,4 +250,19 @@ describe('PrivacyNotice', () => {
         expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
         expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
     });
+
+    it.each([
+        [false, false, 'a Google passa a prestadores anteriores.', '/subcontratantes?versao=proxima'],
+        [false, true, 'a Google passa a prestadores anteriores e a lista passa a indicar a Anthropic como prestador de IA.', '/subcontratantes?versao=proxima'],
+        [true, false, 'a Google passou a prestadores anteriores.', '/subcontratantes'],
+    ])('says what the higher education version changes in the subprocessor list (in force %s, adds %s)', (inForce, adds, sentence, href) => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'higher_education',
+            privacy_notice_higher_education: { effective_from: '2027-01-04', in_force: inForce, google_retired: true, adds_anthropic: adds },
+        });
+
+        expect(wrapper.text().replace(/\s+/g, ' ').replace(/ \./g, '.')).toContain(sentence);
+        expect(wrapper.find(`a[href="${href}"]`).exists()).toBe(true);
+    });
 });

@@ -57,6 +57,18 @@ class LegalController extends Controller
         ]);
     }
 
+    /** As condições específicas do ensino superior: públicas, para se lerem antes de aderir. */
+    public function higherEducation(): Response
+    {
+        $document = LegalDocuments::higherEducationConditions();
+        abort_if($document === null, 404);
+
+        return Inertia::render('legal/Document', [
+            'document' => $document,
+            'controller' => LegalDocuments::controller(),
+        ]);
+    }
+
     /**
      * A lista de subcontratantes.
      *

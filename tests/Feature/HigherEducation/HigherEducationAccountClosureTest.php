@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\TestCase;
 
@@ -31,6 +32,7 @@ use Tests\TestCase;
  */
 class HigherEducationAccountClosureTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsHigherEducationUnits;
     use RefreshDatabase;
 
@@ -251,6 +253,7 @@ class HigherEducationAccountClosureTest extends TestCase
      */
     private function unitIn(Organization $organization, User $owner, User $teacher): void
     {
+        $this->acceptHigherEducationConditions($organization);
         $this->heTeacher = $teacher;
         $this->heOrganization = $organization;
 
