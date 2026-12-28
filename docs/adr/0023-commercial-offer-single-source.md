@@ -21,7 +21,7 @@
 | Conceito | Regra |
 |---|---|
 | Identificação | Lugar confirmado, pagamento Fundador ou marca do operador. Não se perde. |
-| Direito ao desconto | Há um primeiro período pago e não houve interrupção nem reembolso. |
+| Direito ao desconto | Há um primeiro período pago e não houve interrupção. |
 | Validade | Até ao último dia do período pago, inclusive: a renovação pedida até lá é consecutiva, mesmo que o pagamento seja confirmado depois, dentro da janela de transferência. |
 | Interrupção e reativação | Um período pago que começa depois de o anterior acabar, ou um período terminado sem renovação. A reativação paga o preço regular. |
 
@@ -37,7 +37,9 @@ A página anterior anunciava «29,90 € / ano» sem o limitar ao primeiro ano. 
   sobre o regular em vigor;
 - em ambos os casos não há renovação automática, e uma interrupção perde o benefício.
 
-A separação é `billing.founder.legacy_until`, um **instante** (data e hora de Lisboa): conta a
+A separação é `billing.founder.legacy_until`, um **instante** no formato `AAAA-MM-DD HH:MM:SS` (hora de
+Lisboa; qualquer outro valor vale como ausente e fica no log; `lapis:billing-check-founder-cutoff`
+verifica-o na publicação): conta a
 reserva do lugar (ou o pagamento Fundador, ou a marca do operador) feita **antes** dele. O guião de
 publicação define `BILLING_FOUNDER_LEGACY_UNTIL` com o momento do deploy, para que a página nova
 nunca venda o regime antigo. Sem valor em produção, quem já tem lugar fica no regime antigo e os
@@ -50,9 +52,14 @@ instante, mantêm a condição anterior sem gastar um lugar.
 ## Regras do período pago
 
 - O primeiro ano prova-se com um pagamento: um lugar confirmado sem dinheiro não conta.
-- Um reembolso de um pagamento Fundador é uma interrupção.
-- Um registo manual sem datas de período é lido a partir da data do pagamento; pago a tempo,
-  continua o período anterior.
+- A interrupção decide-se pela cobertura dos pagamentos recebidos: devolver um duplicado ou uma
+  renovação só retira o que esse pagamento cobria.
+- **Primeiro ano reembolsado:** não foi uma adesão elegível. A conta deixa de ser Fundadora, com a
+  campanha aberta o lugar volta aos 250, e uma subscrição posterior é ao preço regular. Os Termos
+  não prometem o contrário: descrevem benefícios de quem tem um período pago e dizem que uma
+  subscrição posterior a uma interrupção é ao preço regular.
+- Um registo manual sem datas de período só conta se o valor for o de uma anuidade; é lido a partir
+  da data do pagamento e, pago a tempo, continua o período anterior.
 - Com o período pago e antes da janela de renovação (30 dias antes do fim) não se emite outra
   referência, para Fundadores ou não.
 - Confirmar um pedido antigo exige um lugar: sem lugar, a confirmação é recusada.

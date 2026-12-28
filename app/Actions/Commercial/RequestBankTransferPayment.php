@@ -109,6 +109,12 @@ class RequestBankTransferPayment
         $listPrice = $this->listPriceFor($plan);
 
         return DB::transaction(function () use ($organization, $buyer, $plan, $billing, $listPrice, $voucher, $quotedCents): SubscriptionPayment {
+            // PRIMEIRA instrução da transação: os envios em paralelo da mesma
+            // conta fazem fila aqui, e o segundo já vê o que o primeiro gravou
+            // (perfil e pedido), em vez de um erro de chave duplicada ou de duas
+            // referências.
+            Organization::query()->whereKey($organization->getKey())->lockForUpdate()->first();
+
             $profile = $this->storeBillingProfile($organization, $billing);
 
             // Um segundo clique não gera uma segunda referência: quem voltar ao
@@ -517,12 +523,7 @@ class RequestBankTransferPayment
     public function paidBeyondRenewalWindow(Organization $organization): ?CarbonInterface
     {
         $coveredUntil = $this->standing->for($organization)->coveredUntil
-            ?? SubscriptionPayment::query()
-                ->withoutGlobalScope('organization')
-                ->where('organization_id', $organization->getKey())
-                ->where('status', PaymentStatus::Paid)
-                ->orderByDesc('period_ends_at')
-                ->first()?->period_ends_at;
+            ?? $this->standing->paidCoverage($organization);
 
         if ($coveredUntil === null) {
             return null;
@@ -594,9 +595,15 @@ class RequestBankTransferPayment
     /** @param array<string, mixed> $billing */
     protected function storeBillingProfile(Organization $organization, array $billing): BillingProfile
     {
-        return $this->currentOrganization->runFor($organization, fn (): BillingProfile => BillingProfile::updateOrCreate(
-            ['organization_id' => $organization->getKey()],
-            $billing + ['organization_id' => $organization->getKey()],
-        ));
+        return $this->currentOrganization->runFor($organization, function () use ($organization, $billing): BillingProfile {
+            // Leitura com bloqueio: vê o perfil que outra ligação acabou de
+            // gravar, que a leitura simples (REPEATABLE READ) não veria.
+            $profile = BillingProfile::query()->where('organization_id', $organization->getKey())->lockForUpdate()->first()
+                ?? new BillingProfile(['organization_id' => $organization->getKey()]);
+
+            $profile->fill($billing)->save();
+
+            return $profile;
+        });
     }
 }

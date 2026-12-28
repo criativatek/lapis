@@ -149,11 +149,6 @@ class ConfirmBankTransferRequest
     private function coveredUntil(Organization $organization): ?CarbonInterface
     {
         return $this->standing->for($organization)->coveredUntil
-            ?? SubscriptionPayment::query()
-                ->withoutGlobalScope('organization')
-                ->where('organization_id', $organization->getKey())
-                ->where('status', PaymentStatus::Paid)
-                ->orderByDesc('period_ends_at')
-                ->first()?->period_ends_at;
+            ?? $this->standing->paidCoverage($organization);
     }
 }

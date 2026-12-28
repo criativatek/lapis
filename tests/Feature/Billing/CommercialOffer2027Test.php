@@ -378,18 +378,70 @@ class CommercialOffer2027Test extends TestCase
     }
 
     #[Test]
-    public function a_refund_is_an_interruption(): void
+    public function a_refunded_first_year_frees_the_seat_and_ends_the_founder_condition(): void
     {
         [, $organization] = $this->founder();
-        $operator = $this->operator();
 
-        app(CorrectSubscriptionPayment::class)->refund($this->paymentOf($organization), $organization, $operator, 'Devolvido ao cliente.');
+        app(CorrectSubscriptionPayment::class)->refund($this->paymentOf($organization), $organization, $this->operator(), 'Devolvido ao cliente.');
 
         $standing = app(FounderStanding::class)->for($organization);
-        $this->assertTrue($standing->isMember);
+        $this->assertFalse($standing->isMember);
         $this->assertFalse($standing->hasRenewalDiscount);
-        $this->assertNull($standing->coveredUntil);
+        $this->assertSame(0, FounderSeat::query()->count());
+        $this->assertSame(250, app(FounderAvailability::class)->remaining());
         $this->assertSame(4990, app(CommercialOffer::class)->quoteFor($organization)->cents);
+    }
+
+    #[Test]
+    public function a_first_year_refunded_after_the_campaign_is_not_a_founder_either(): void
+    {
+        [, $organization] = $this->founder();
+        $this->travelTo(Carbon::parse('2027-04-10 10:00', 'Europe/Lisbon'));
+
+        app(CorrectSubscriptionPayment::class)->refund($this->paymentOf($organization), $organization, $this->operator(), 'Devolvido ao cliente.');
+
+        $this->assertFalse(app(FounderStanding::class)->for($organization)->isMember);
+        $this->assertSame(4990, app(CommercialOffer::class)->quoteFor($organization)->cents);
+    }
+
+    #[Test]
+    public function refunding_a_duplicate_payment_keeps_the_benefit_and_the_seat(): void
+    {
+        [, $organization] = $this->founder();
+        $covered = Carbon::instance(app(FounderStanding::class)->for($organization)->coveredUntil);
+        $duplicate = $this->recordManually($organization, '29,90', CommercialCondition::Founder);
+
+        app(CorrectSubscriptionPayment::class)->refund($duplicate, $organization, $this->operator(), 'Pago em duplicado.');
+
+        $standing = app(FounderStanding::class)->for($organization);
+        $this->assertTrue($standing->hasRenewalDiscount);
+        $this->assertSame($covered->toDateString(), $standing->coveredUntil?->toDateString());
+        $this->assertSame(1, FounderSeat::query()->count());
+        $this->assertSame(3992, app(CommercialOffer::class)->quoteFor($organization)->cents);
+    }
+
+    #[Test]
+    public function a_complement_without_dates_does_not_add_a_year(): void
+    {
+        [, $organization] = $this->founder();
+        $covered = Carbon::instance(app(FounderStanding::class)->for($organization)->coveredUntil);
+
+        $this->recordManually($organization, '1,00');
+
+        $this->assertSame($covered->toDateString(), app(FounderStanding::class)->for($organization)->coveredUntil?->toDateString());
+    }
+
+    #[Test]
+    public function a_non_founder_with_an_undated_manual_payment_is_not_asked_to_pay_twice(): void
+    {
+        $this->travelTo(Carbon::parse('2027-05-01 10:00', 'Europe/Lisbon'));
+        [$user, $organization] = $this->owner();
+        $this->recordManually($organization, '49,90');
+
+        $this->subscribe($user, 4990)->assertSessionHasErrors('checkout');
+
+        $this->assertNull(SubscriptionPayment::withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())->where('status', PaymentStatus::Pending)->first());
     }
 
     #[Test]
@@ -647,6 +699,16 @@ class CommercialOffer2027Test extends TestCase
         $operator->forceFill(['is_platform_admin' => true])->save();
 
         $this->actingAs($operator)->post("/admin/accounts/{$organization->ulid}/plan", ['plan_key' => 'pro'])->assertSessionHasNoErrors();
+    }
+
+    private function recordManually(Organization $organization, string $amount, ?CommercialCondition $condition = null): SubscriptionPayment
+    {
+        $this->actingAs($this->operator())->post("/admin/commercial/{$organization->ulid}/payments", array_filter([
+            'amount' => $amount, 'currency' => 'EUR', 'status' => 'paid', 'paid_at' => now()->toDateString(),
+            'commercial_condition' => $condition?->value,
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+
+        return $this->paymentOf($organization);
     }
 
     private function operator(): User

@@ -105,7 +105,11 @@ function submit(): void {
         <Heading
             variant="small"
             title="Subscrever"
-            :description="`Preencha os dados de faturação. A seguir mostramos-lhe o IBAN e a referência para transferir.`"
+            :description="
+                paidUntil
+                    ? 'A sua subscrição está em dia.'
+                    : 'Preencha os dados de faturação. A seguir mostramos-lhe o IBAN e a referência para transferir.'
+            "
         />
 
         <!-- Um pedido já aberto: mostrar antes do formulário, senão a pessoa

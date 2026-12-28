@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Em que situação está um Membro Fundador DEPOIS da adesão (ADR-0023).
@@ -23,9 +24,9 @@ use Illuminate\Support\Collection;
  *    forem consecutivas.
  *  - **Validade** (`coveredUntil`): até quando vai o período já pago. A renovação
  *    é consecutiva se for pedida (ou paga) até esse dia, inclusive.
- *  - **Interrupção**: um período que começa depois de o anterior ter acabado, um
- *    período que acabou sem renovação, ou um reembolso. A reativação paga o
- *    preço regular.
+ *  - **Interrupção**: um período que começa depois de o anterior ter acabado, ou
+ *    um período que acabou sem renovação. A reativação paga o preço regular. Um
+ *    primeiro ano reembolsado não chegou a ser uma adesão.
  *
  * O PRIMEIRO PERÍODO PROVA-SE COM UM PAGAMENTO. Um lugar confirmado sem
  * dinheiro, ou reembolsado, não é um primeiro ano pago.
@@ -42,21 +43,51 @@ class FounderStanding
     /** Quando foi feito o pedido que o pagamento confirmou: a data que conta para o regime. */
     public const JOINED_AT_FLAG = 'founder_joined_at';
 
+    /** O único formato aceite para o instante que separa os dois regimes (hora de Lisboa). */
+    public const CUTOFF_FORMAT = 'Y-m-d H:i:s';
+
     /**
      * O instante que separa os dois regimes, ou null sem valor configurado.
-     * Uma data sem hora vale o dia inteiro.
+     *
+     * NUNCA LANÇA: é lido em cada pedido. Um valor que não seja exatamente
+     * «AAAA-MM-DD HH:MM:SS» de uma data que exista vale como ausente, e fica
+     * registado no log.
      */
     public static function legacyUntil(): ?CarbonImmutable
     {
-        $configured = trim((string) config('billing.founder.legacy_until'));
+        $configured = config('billing.founder.legacy_until');
 
-        if (preg_match('/^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?$/', $configured) !== 1) {
+        if ($configured === null || $configured === '') {
             return null;
         }
 
-        $instant = CarbonImmutable::parse($configured, 'Europe/Lisbon');
+        $instant = self::parseCutoff($configured);
 
-        return strlen($configured) === 10 ? $instant->addDay()->startOfDay() : $instant;
+        if ($instant === null) {
+            $reported = 'billing.invalid_cutoff.'.md5(serialize($configured));
+
+            if (! app()->bound($reported)) {
+                app()->instance($reported, true);
+                Log::error('BILLING_FOUNDER_LEGACY_UNTIL inválido; tratado como ausente.', ['value' => $configured]);
+            }
+        }
+
+        return $instant;
+    }
+
+    public static function parseCutoff(mixed $value): ?CarbonImmutable
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $parsed = \DateTimeImmutable::createFromFormat('!'.self::CUTOFF_FORMAT, $value, new \DateTimeZone('Europe/Lisbon'));
+
+        // Ida e volta: recusa 30 de fevereiro, 24:00:00 e horas que a mudança
+        // de hora saltou, que o PHP converteria em silêncio noutro instante.
+        return $parsed === false || $parsed->format(self::CUTOFF_FORMAT) !== $value
+            ? null
+            : CarbonImmutable::instance($parsed);
     }
 
     /**
@@ -81,16 +112,18 @@ class FounderStanding
     {
         $at ??= Carbon::now();
         $payments = $this->payments($organization);
-        $paid = $payments->where('status', PaymentStatus::Paid)->values();
+        $paid = $this->periodPayments($payments);
         $refunded = $payments->contains(
             fn (SubscriptionPayment $payment): bool => $payment->status === PaymentStatus::Refunded
                 && $payment->commercial_condition === CommercialCondition::Founder,
         );
         $seat = $this->seats->seatOf($organization);
 
+        // Com o primeiro ano reembolsado, um lugar que tenha ficado não faz de
+        // um pagamento posterior um primeiro ano de Fundador.
         $first = $paid->first(
             fn (SubscriptionPayment $payment): bool => $payment->commercial_condition === CommercialCondition::Founder,
-        ) ?? ($seat?->isConfirmed() === true ? $paid->first() : null);
+        ) ?? (! $refunded && $seat?->isConfirmed() === true ? $paid->first() : null);
 
         if ($first === null) {
             return $this->withoutPayment($organization, $seat?->isConfirmed() === true, $refunded, $at);
@@ -99,24 +132,19 @@ class FounderStanding
         $coveredUntil = $first->period_ends_at
             ?? ($first->period_starts_at ?? $first->paid_at ?? $first->created_at)?->copy()->addYear();
 
-        $interrupted = $refunded;
+        // A interrupção decide-se SÓ pelo que está pago: um reembolso (de um
+        // duplicado, de uma renovação) não entra na cobertura, e é a falta de
+        // cobertura que interrompe.
+        $interrupted = false;
 
         foreach ($paid as $payment) {
             if ($payment->getKey() === $first->getKey() || $coveredUntil === null) {
                 continue;
             }
 
-            // Sem datas de período (registo manual), o período infere-se: uma
-            // renovação paga a tempo continua o anterior, e nunca se perde o
-            // benefício só por faltarem datas.
-            $paidAt = $payment->paid_at ?? $payment->created_at;
-            $onTime = ($payment->metadata[self::RENEWAL_FLAG] ?? false) === true
-                || ($paidAt !== null && $paidAt->lessThanOrEqualTo($coveredUntil->copy()->endOfDay()));
-            $starts = $payment->period_starts_at
-                ?? ($onTime || $paidAt === null ? $coveredUntil : $paidAt);
-            $ends = $payment->period_ends_at ?? $starts->copy()->addYear();
+            [$starts, $ends] = $this->periodOf($payment, $coveredUntil);
 
-            if ($ends->lessThanOrEqualTo($coveredUntil)) {
+            if ($ends === null || $ends->lessThanOrEqualTo($coveredUntil)) {
                 continue;
             }
 
@@ -139,14 +167,76 @@ class FounderStanding
     }
 
     /**
-     * Sem um período pago. Três casos: reembolsado (perdeu o benefício); marcado
+     * Até quando vai o que está pago, de Fundador ou não: a mesma leitura dos
+     * registos sem datas, para que ninguém pague duas vezes o mesmo ano.
+     */
+    public function paidCoverage(Organization $organization): ?CarbonInterface
+    {
+        $coveredUntil = null;
+
+        foreach ($this->periodPayments($this->payments($organization)) as $payment) {
+            [, $ends] = $this->periodOf($payment, $coveredUntil);
+
+            if ($ends !== null && ($coveredUntil === null || $ends->greaterThan($coveredUntil))) {
+                $coveredUntil = $ends;
+            }
+        }
+
+        return $coveredUntil;
+    }
+
+    /**
+     * Os pagamentos recebidos que compram um período: os que o dizem (datas) e
+     * os registos manuais sem datas cujo valor é o de uma anuidade. Um
+     * complemento ou um acerto não acrescenta um ano.
+     *
+     * @param  Collection<int, SubscriptionPayment>  $payments
+     * @return Collection<int, SubscriptionPayment>
+     */
+    protected function periodPayments(Collection $payments): Collection
+    {
+        $annual = array_map('intval', [
+            CommercialOffer::regularCents(),
+            CommercialOffer::renewalCents(),
+            config('billing.founder.price_cents'),
+            config('billing.founder.legacy_renewal_price_cents'),
+            ...config('billing.previous_annual_prices_cents', []),
+        ]);
+
+        return $payments
+            ->filter(fn (SubscriptionPayment $payment): bool => $payment->status === PaymentStatus::Paid
+                && ($payment->period_ends_at !== null || in_array($payment->amount_cents, $annual, true)))
+            ->values();
+    }
+
+    /**
+     * O período que um pagamento comprou. Sem datas (registo manual), infere-se:
+     * pago a tempo continua o anterior, e nunca se perde o benefício só por
+     * faltarem datas.
+     *
+     * @return array{?CarbonInterface, ?CarbonInterface}
+     */
+    protected function periodOf(SubscriptionPayment $payment, ?CarbonInterface $coveredUntil): array
+    {
+        $paidAt = $payment->paid_at ?? $payment->created_at;
+        $onTime = $coveredUntil !== null && (($payment->metadata[self::RENEWAL_FLAG] ?? false) === true
+            || ($paidAt !== null && $paidAt->lessThanOrEqualTo($coveredUntil->copy()->endOfDay())));
+        $starts = $payment->period_starts_at ?? ($onTime || $paidAt === null ? $coveredUntil : $paidAt);
+
+        return [$starts, $payment->period_ends_at ?? $starts?->copy()->addYear()];
+    }
+
+    /**
+     * Sem um período pago. Três casos: reembolsado (deixa de ser Fundador); marcado
      * pelo operador antes do instante de corte (tem a condição anterior, sem
      * gastar um lugar novo); ou só identificado.
      */
     protected function withoutPayment(Organization $organization, bool $seatConfirmed, bool $refunded, CarbonInterface $at): FounderStandingResult
     {
+        // Primeiro ano reembolsado: não foi uma adesão, a conta não é Fundadora,
+        // e uma subscrição posterior é ao preço regular.
         if ($refunded) {
-            return new FounderStandingResult(true, false, null, false, forfeited: true);
+            return new FounderStandingResult(false, false, null, false, forfeited: true);
         }
 
         $marked = $this->operatorMark($organization);

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Database;
 
+use App\Actions\Commercial\RequestBankTransferPayment;
+use App\Models\Organization;
 use App\Support\Commercial\FounderSeats;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Artisan;
@@ -192,6 +194,39 @@ class FounderSeatsMysqlGuaranteesTest extends TestCase
         }
     }
 
+    /** Dois envios em paralelo: o segundo tem de ver o perfil que o primeiro gravou. */
+    #[Test]
+    public function a_billing_profile_saved_by_another_connection_is_updated_and_not_duplicated(): void
+    {
+        $previous = DB::getDefaultConnection();
+        DB::setDefaultConnection('founder_scratch');
+
+        try {
+            $connection = $this->scratch();
+            $connection->beginTransaction();
+
+            try {
+                // Fixa o retrato desta transação, antes de o outro gravar.
+                $this->assertSame(0, (int) $connection->table('billing_profiles')->count());
+
+                $billing = ['name' => 'Professora Exemplo', 'tax_number' => null, 'address_line1' => 'Rua Exemplo, 1', 'address_line2' => null,
+                    'postal_code' => '1000-000', 'city' => 'Lisboa', 'country' => 'PT', 'email' => 'faturacao@exemplo.pt'];
+                $this->scratchB()->table('billing_profiles')->insert($billing + ['organization_id' => $this->organizationId(1)]);
+
+                $store = new ReflectionMethod(RequestBankTransferPayment::class, 'storeBillingProfile');
+                $organization = Organization::query()->findOrFail($this->organizationId(1));
+                $profile = $store->invoke(app(RequestBankTransferPayment::class), $organization, ['city' => 'Porto'] + $billing);
+
+                $this->assertSame('Porto', $profile->city);
+                $this->assertSame(1, (int) $connection->table('billing_profiles')->count());
+            } finally {
+                $connection->rollBack();
+            }
+        } finally {
+            DB::setDefaultConnection($previous);
+        }
+    }
+
     // ------------------------------------------------------------ fixtures
 
     private function mysqlIsListening(): bool
@@ -257,6 +292,7 @@ class FounderSeatsMysqlGuaranteesTest extends TestCase
 
         $scratch->statement('SET FOREIGN_KEY_CHECKS = 0');
         $scratch->table('founder_seats')->delete();
+        $scratch->table('billing_profiles')->delete();
         $scratch->table('organizations')->delete();
         $scratch->table('users')->delete();
         $scratch->table('plans')->delete();

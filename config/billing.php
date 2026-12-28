@@ -55,9 +55,11 @@ return [
 
         /*
         | PRESERVAÇÃO DE UM COMPROMISSO (ADR-0023). Quem reservou o lugar ANTES
-        | deste instante (data e hora de Lisboa) renova a 29,90 €. O guião de
-        | publicação define BILLING_FOUNDER_LEGACY_UNTIL com o instante do
-        | deploy; o mesmo valor data a versão dos Termos que o descreve.
+        | deste instante renova a 29,90 €. O guião de publicação define
+        | BILLING_FOUNDER_LEGACY_UNTIL com o instante do deploy, no formato
+        | «AAAA-MM-DD HH:MM:SS» (hora de Lisboa), e verifica-o com
+        | `lapis:billing-check-founder-cutoff`; o mesmo valor data a versão dos
+        | Termos que o descreve. Outro formato é tratado como ausente.
         |
         | SEM VALOR EM PRODUÇÃO, quem já tem lugar fica no regime antigo (o mais
         | favorável), e os Termos não descrevem os dois regimes. O valor por
@@ -99,6 +101,14 @@ return [
             'ends_at' => env('BILLING_FREE_BASE_ENDS_AT', '2027-08-31'),
         ],
     ],
+
+    /*
+    | Anuidades cobradas antes da atual. Só servem para ler um registo manual
+    | antigo sem datas de período: um valor que não seja uma anuidade não
+    | estende a cobertura paga.
+    */
+
+    'previous_annual_prices_cents' => [4490],
 
     'currency' => env('BILLING_CURRENCY', 'EUR'),
 
