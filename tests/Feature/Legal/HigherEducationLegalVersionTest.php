@@ -112,12 +112,12 @@ class HigherEducationLegalVersionTest extends TestCase
             'lapis.legal.controller_name' => 'Entidade Fictícia',
             'retention.personal_account_closure_days' => 30,
         ]);
-        $sections = LegalDocuments::higherEducationConditions()['sections'];
-        $pinned = ['superior-experimental-dados-reais-2026-12-28' => 'edca7958b410d10167bb9652bee35dadb087ab6fb554aa00c680278e665cc7d9'];
+        $annex = LegalDocuments::higherEducationConditions();
+        $pinned = ['superior-experimental-dados-reais-2026-12-28' => '784d2a775799ad0dadf22ca77d2afa25cb463fac0015de23728e681bbebd428b'];
 
         $this->assertSame(
             $pinned[config('higher_education_conditions.real_data.version')] ?? null,
-            hash('sha256', (string) json_encode($sections, JSON_UNESCAPED_UNICODE)),
+            hash('sha256', (string) json_encode([$annex['title'], $annex['intro'], $annex['sections']], JSON_UNESCAPED_UNICODE)),
         );
     }
 
@@ -132,6 +132,21 @@ class HigherEducationLegalVersionTest extends TestCase
 
         $this->assertStringNotContainsString('Google', implode(' ', $active['body']));
         $this->assertStringContainsString('Anthropic', implode(' ', $active['body']));
+    }
+
+    public function test_the_notice_knows_whether_anthropic_is_already_listed(): void
+    {
+        $this->date(now()->addDays(5)->toDateString());
+        config(['lapis.legal.ai_provider_effective_from' => now()->subMonth()->toDateString()]);
+
+        config(['lapis.legal.ai_second_provider_effective_from' => now()->subDays(20)->toDateString()]);
+        $this->assertSame(['google_retired' => true, 'adds_anthropic' => false], LegalDocuments::higherEducationSubprocessorChange());
+
+        config(['lapis.legal.ai_second_provider_effective_from' => null]);
+        $this->assertSame(['google_retired' => true, 'adds_anthropic' => true], LegalDocuments::higherEducationSubprocessorChange());
+
+        config(['lapis.legal.ai_provider_effective_from' => null]);
+        $this->assertSame(['google_retired' => false, 'adds_anthropic' => false], LegalDocuments::higherEducationSubprocessorChange());
     }
 
     public function test_a_future_publication_date_publishes_nothing(): void

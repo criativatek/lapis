@@ -38,7 +38,12 @@ type PrivacyNoticeAuth = {
         | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: { effective_from: string; in_force: boolean } | null;
-    privacy_notice_higher_education?: { effective_from: string; in_force: boolean } | null;
+    privacy_notice_higher_education?: {
+        effective_from: string;
+        in_force: boolean;
+        google_retired?: boolean;
+        adds_anthropic?: boolean;
+    } | null;
     /** O que sobre a IA ainda é novo para esta pessoa; as duas versões têm datas independentes. */
     privacy_notice_ai?: {
         usage_records: boolean;
@@ -200,15 +205,25 @@ function dismiss(): void {
                 A partir de {{ longDate(higherEducation.effective_from) }}, os
                 Termos, a Política de Privacidade e o Acordo de Tratamento de
                 Dados passam a descrever o ensino superior e os deveres de
-                todos os professores, e a Google deixa de constar da lista
-                de subcontratantes.
+                todos os professores.
+                <template v-if="higherEducation.google_retired">
+                    Na
+                    <a href="/subcontratantes?versao=proxima" class="font-medium underline">lista de subcontratantes</a>,
+                    a Google passa a prestadores anteriores<template v-if="higherEducation.adds_anthropic">
+                        e a lista passa a indicar a Anthropic como prestador de IA</template>.
+                </template>
                 <a href="/privacidade?versao=proxima" class="font-medium underline">Ler a nova versão</a>
             </template>
             <template v-else>
                 Atualizámos os Termos, a Política de Privacidade e o Acordo de
                 Tratamento de Dados: descrevem agora o ensino superior e os
-                deveres de todos os professores, e a Google deixou de constar
-                da lista de subcontratantes.
+                deveres de todos os professores.
+                <template v-if="higherEducation.google_retired">
+                    Na
+                    <a href="/subcontratantes" class="font-medium underline">lista de subcontratantes</a>,
+                    a Google passou a prestadores anteriores<template v-if="higherEducation.adds_anthropic">
+                        e a lista passa a indicar a Anthropic como prestador de IA</template>.
+                </template>
             </template>
         </span>
         <span v-else-if="aboutCommercialTerms" data-test="privacy-notice-commercial-terms">

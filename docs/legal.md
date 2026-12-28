@@ -801,8 +801,8 @@ motivos e valores anteriores cifrados: `HigherEducationImprovement`, `HigherEduc
 `SaveHigherEducationExamAttempt`. Acesso técnico da equipa: registado, previsto no Acordo e nos Termos. Corrigir: `CorrectHigherEducationStudent`, `UpdateHigherEducationUnit`.
 Exportação sem a capacidade, com folha por UC: `HigherEducationPersonalExportSheetTest`. Encerramento:
 `AnonymiseClosedAccount::eraseHigherEducationTexts`. IA excluída: grupo `school-class`,
-`HelpAssistantController`, `ReportWritingAssistant`, `ReportPolicy`. Pontuações por questão: só com o modelo
-`HigherEducationGrid` presente. Retirada da identificação e reaplicação após restauro são **procedimentos
+`HelpAssistantController`, `ReportWritingAssistant`, `ReportPolicy`. Pontuações por questão: declaradas sempre
+(as grelhas de correção publicam-se antes ou junto das condições específicas). Retirada da identificação e reaplicação após restauro são **procedimentos
 assistidos** (privados), não funcionalidades: têm de existir no runbook. A eliminação total das classificações
 não se promete. Os 15 dias de conclusão restrita não se anunciam (não existem).
 

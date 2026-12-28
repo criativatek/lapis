@@ -389,6 +389,24 @@ class LegalDocuments
         return self::describesHigherEducation() && self::describesAiProvider();
     }
 
+    /**
+     * O que a versão geral do ensino superior muda na lista de subcontratantes, para a faixa o dizer: a Google
+     * passa a prestadores anteriores e, se a Anthropic só passar a constar nessa versão, a lista passa a indicá-la.
+     *
+     * @return array{google_retired: bool, adds_anthropic: bool}
+     */
+    public static function higherEducationSubprocessorChange(): array
+    {
+        $retires = self::describesAiProvider();
+        $second = PrivacyVersion::aiSecondProviderDate();
+        $from = PrivacyVersion::higherEducationDate();
+
+        return [
+            'google_retired' => $retires,
+            'adds_anthropic' => $retires && ($second === null || ($from !== null && $second->greaterThanOrEqualTo($from))),
+        ];
+    }
+
     /** Há, neste texto, dois prestadores de IA em simultâneo. */
     private static function describesTwoAiProviders(): bool
     {

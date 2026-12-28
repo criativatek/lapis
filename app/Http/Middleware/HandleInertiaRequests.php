@@ -221,6 +221,7 @@ class HandleInertiaRequests extends Middleware
                     'privacy_notice_higher_education' => [
                         'effective_from' => PrivacyVersion::higherEducationDate()->toDateString(),
                         'in_force' => PrivacyVersion::describesHigherEducation(),
+                        ...LegalDocuments::higherEducationSubprocessorChange(),
                     ],
                 ]),
                 // Os avisos sobre a IA ainda por ler, com datas independentes entre si. Como acima, a chave só
