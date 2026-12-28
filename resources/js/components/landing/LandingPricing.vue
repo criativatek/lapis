@@ -5,20 +5,12 @@ import { Button } from '@/components/ui/button';
 import { dashboard, register } from '@/routes';
 import { create as checkout } from '@/routes/settings/checkout';
 import { LANDING_PRIMARY } from './chrome';
-import {
-    FALLBACK_PLAN,
-    FOUNDER,
-    FOUNDER_DEADLINE,
-    FOUNDER_MONTHLY_EQUIVALENT,
-    FOUNDER_PRICE,
-    FOUNDER_SEATS,
-    PLAN_COPY,
-    PRO_MONTHLY_EQUIVALENT,
-    PRO_PRICE_PER_YEAR,
-} from './commercial';
+import { FALLBACK_PLAN, FOUNDER, PLAN_COPY } from './commercial';
 import type { PlanCommercial } from './commercial';
 import LandingFounder from './LandingFounder.vue';
 import LandingSection from './LandingSection.vue';
+import { aiLabel } from './offer';
+import type { Offer } from './offer';
 import RevealOnScroll from './RevealOnScroll.vue';
 import type { LandingPlan } from './types';
 
@@ -66,12 +58,12 @@ const props = defineProps<{
     /** On /planos the page hero already says it; no second heading. */
     headless?: boolean;
     /**
-     * Enquanto a condição de lançamento estiver aberta. Fechada — por lugares
-     * ou por prazo — o distintivo e a banda desaparecem: continuar a oferecer
-     * 29,90 € a quem já não os pode ter era a única frase materialmente falsa
-     * que esta página estava programada para dizer.
+     * Do servidor. Com a condição de lançamento fechada — por lugares ou por
+     * prazo — o distintivo e a banda desaparecem: continuar a oferecê-la a quem
+     * já não a pode ter era a única frase materialmente falsa que esta página
+     * estava programada para dizer.
      */
-    founderOpen: boolean;
+    offer: Offer;
 }>();
 
 const copyFor = (plan: LandingPlan): PlanCommercial =>
@@ -82,17 +74,32 @@ const isPro = (plan: LandingPlan): boolean => plan.key === 'pro';
 function priceView(plan: LandingPlan): PlanCommercial {
     const base = copyFor(plan);
 
-    if (!isPro(plan) || !props.founderOpen) {
+    if (!isPro(plan)) {
         return base;
+    }
+
+    if (!props.offer.founder.open) {
+        return {
+            ...base,
+            price: props.offer.regularPrice,
+            priceNote: props.offer.regularMonthly,
+        };
     }
 
     return {
         ...base,
         priceLead: FOUNDER.badge,
-        price: FOUNDER_PRICE,
-        priceNote: FOUNDER_MONTHLY_EQUIVALENT,
-        priceFootnote: `Preço regular: ${PRO_PRICE_PER_YEAR} · ${PRO_MONTHLY_EQUIVALENT}`,
+        price: props.offer.founder.price,
+        priceUnit: 'nos primeiros 12 meses',
+        priceNote: props.offer.founder.monthly,
+        priceFootnote: `Primeiros 12 meses, preço final. Preço regular: ${props.offer.regularPrice} / ano · ${props.offer.regularMonthly}.`,
     };
+}
+
+function featureText(plan: LandingPlan, feature: string): string {
+    return copyFor(plan).aiFeatures?.includes(feature)
+        ? aiLabel(feature, props.offer)
+        : feature;
 }
 
 /** True when the card's action leaves the app, so it is an <a>, not a <Link>. */
@@ -238,10 +245,10 @@ function visitHref(plan: LandingPlan) {
                     </Button>
 
                     <!-- The Fundador condition, said on the Pro card itself so
-                         nobody has to scroll to learn that 44,90 € is not the
+                         nobody has to scroll to learn that the list price is not the
                          only figure. The band below carries the detail. -->
                     <a
-                        v-if="isPro(plan) && founderOpen"
+                        v-if="isPro(plan) && offer.founder.open"
                         href="#fundadores"
                         class="mt-3 block rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-[13px] leading-relaxed transition-colors hover:bg-blue-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-(--brand-amber)/30 dark:bg-(--brand-amber)/10 dark:hover:bg-(--brand-amber)/15"
                     >
@@ -251,8 +258,8 @@ function visitHref(plan: LandingPlan) {
                             {{ FOUNDER.badge }}
                         </span>
                         <span class="mt-0.5 block text-muted-foreground">
-                            Para os primeiros {{ FOUNDER_SEATS }} professores,
-                            até {{ FOUNDER_DEADLINE }}. Mesmo plano, mesma
+                            Para as primeiras {{ offer.founder.seats }} adesões,
+                            até {{ offer.founder.deadline }}. Mesmo plano, mesma
                             aplicação.
                         </span>
                     </a>
@@ -278,7 +285,7 @@ function visitHref(plan: LandingPlan) {
                                 class="mt-0.5 size-3.5 shrink-0 text-primary transition-transform duration-500 group-hover:scale-110 dark:text-(--brand-amber)"
                             />
                             <span class="text-pretty text-muted-foreground">{{
-                                feature
+                                featureText(plan, feature)
                             }}</span>
                         </li>
                     </ul>
@@ -292,6 +299,10 @@ function visitHref(plan: LandingPlan) {
             </RevealOnScroll>
         </div>
 
-        <LandingFounder v-if="founderOpen" :authenticated="authenticated" />
+        <LandingFounder
+            v-if="offer.founder.open"
+            :authenticated="authenticated"
+            :offer="offer"
+        />
     </LandingSection>
 </template>

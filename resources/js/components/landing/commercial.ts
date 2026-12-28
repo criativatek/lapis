@@ -1,10 +1,11 @@
 /**
  * THE COMMERCIAL OFFER, IN ONE FILE.
  *
- * Prices, the Fundador condition and the comparison rows are written once
- * here and read by LandingPricing, LandingFounder and LandingCompare. Three
- * components that each carried their own «44,90 €» is exactly how a page ends
- * up quoting two different prices after one of them is updated.
+ * The copy and the comparison rows are written once here and read by
+ * LandingPricing, LandingFounder and LandingCompare.
+ *
+ * NO PRICE, DATE OR SEAT COUNT IS WRITTEN HERE. They come from the server as
+ * `Offer` (`offer.ts`), so the page cannot disagree with the checkout.
  *
  * WHAT IS NOT HERE: which plan carries which capability. That is not copy —
  * it is `plan_module`, and the comparison table derives every ✓ from the
@@ -16,17 +17,7 @@
  * monthly/annual toggle, and nothing anywhere charges by the month.
  */
 
-/** The Pro plan, list price. */
-export const PRO_PRICE = '44,90 €';
-export const PRO_PRICE_PER_YEAR = '44,90 € / ano';
-export const PRO_MONTHLY_EQUIVALENT = 'equivalente a menos de 3,75 €/mês';
-
-/** The launch condition on that same Pro plan — not a fourth plan. */
-export const FOUNDER_PRICE = '29,90 €';
-export const FOUNDER_PRICE_PER_YEAR = '29,90 € / ano';
-export const FOUNDER_MONTHLY_EQUIVALENT = 'equivalente a menos de 2,50 €/mês';
-export const FOUNDER_SEATS = 250;
-export const FOUNDER_DEADLINE = '31 de dezembro de 2026';
+import type { Offer } from './offer';
 
 /**
  * The quantitative caps the Base plan really carries (`plans.limits`, seeded
@@ -53,6 +44,8 @@ export type PlanCommercial = {
     priceFootnote?: string;
     cta: string;
     features: readonly string[];
+    /** Features about AI, tagged when the server says it is suspended. */
+    aiFeatures?: readonly string[];
     /** The conceptual boundary, repeated verbatim under the comparison. */
     boundary: string;
 };
@@ -91,10 +84,12 @@ export const PLAN_COPY: Record<string, PlanCommercial> = {
     pro: {
         headline: 'Menos trabalho. Mais compreensão. Mais tempo para ensinar.',
         body: 'Tudo o que existe no Base, acrescentando as ferramentas para comparar, analisar e compreender a evolução dos resultados — e para organizar o dia a dia e ajudar o professor a agir.',
-        price: PRO_PRICE,
+        // O preço vem do servidor: ver `proPrice()`.
+        price: '',
         priceUnit: '/ ano',
-        priceNote: PRO_MONTHLY_EQUIVALENT,
-        priceFootnote: 'Subscrição anual. Não existe pagamento mensal.',
+        priceNote: '',
+        priceFootnote:
+            'Preço final. Subscrição anual, sem renovação automática. Não existe pagamento mensal.',
         cta: 'Escolher Pro',
         features: [
             'Horário do professor',
@@ -114,6 +109,9 @@ export const PLAN_COPY: Record<string, PlanCommercial> = {
             'IA pedagógica: sugere estratégias e ajuda a aperfeiçoar relatórios',
             'Importações avançadas: o calendário publicado pela escola e as grelhas de correção',
             'Cópia de segurança completa, restauro e histórico de backups',
+        ],
+        aiFeatures: [
+            'IA pedagógica: sugere estratégias e ajuda a aperfeiçoar relatórios',
         ],
         boundary: 'Pro cruza, interpreta e ajuda a agir.',
     },
@@ -151,14 +149,13 @@ export const FALLBACK_PLAN: PlanCommercial = {
     boundary: '',
 };
 
+/** A condição de lançamento em palavras; os valores vêm sempre da oferta. */
 export const FOUNDER = {
-    badge: 'Membro Fundador · 2026',
-    title: 'Faça parte dos primeiros 250.',
+    badge: 'Membro Fundador',
     body: 'Os primeiros professores a aderirem ao plano Pro poderão beneficiar de uma condição exclusiva de lançamento.',
     /** Said plainly, because §9 asks the visitor to understand it immediately. */
     clarification:
         'Não é um plano diferente. São exatamente as mesmas funcionalidades do plano Pro, numa condição de adesão distinta.',
-    eligibility: `Disponível até ${FOUNDER_DEADLINE} ou até serem atingidos os primeiros ${FOUNDER_SEATS} Membros Fundadores, consoante o que ocorrer primeiro.`,
     benefits: [
         'Condição comercial exclusiva',
         'Prioridade na análise de problemas reportados',
@@ -169,6 +166,19 @@ export const FOUNDER = {
         'O mesmo plano Pro. Uma condição especial para quem acreditou desde o início.',
     cta: 'Quero ser Membro Fundador',
 } as const;
+
+export function founderTitle(offer: Offer): string {
+    return `Faça parte dos primeiros ${offer.founder.seats}.`;
+}
+
+export function founderEligibility(offer: Offer): string {
+    return `Disponível até ${offer.founder.deadline}, inclusive, ou até ${offer.founder.seats} adesões elegíveis, consoante o que ocorrer primeiro.`;
+}
+
+/** O preço do primeiro ano e o que acontece depois, numa frase. */
+export function founderRenewal(offer: Offer): string {
+    return `Preço final nos primeiros 12 meses. Nas renovações anuais consecutivas, ${offer.founder.renewalDiscountPercent} % de desconto sobre o preço regular em vigor (hoje ${offer.founder.renewalPrice}). Sem renovação automática.`;
+}
 
 /**
  * One line of the comparison table.
@@ -185,6 +195,8 @@ export type CompareRow = {
     modules: readonly string[];
     /** Plan keys where the offer places it but no capability exists yet. */
     planned?: readonly string[];
+    /** About AI: tagged when the server says it is suspended. */
+    ai?: boolean;
 };
 
 /**
@@ -282,10 +294,11 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
     // assessment» — nothing in the code lets a model touch a classification,
     // and naming a capability the product does not have would be inventing
     // one.
-    { label: 'IA pedagógica', modules: ['ai_assistance'] },
+    { label: 'IA pedagógica', modules: ['ai_assistance'], ai: true },
     {
         label: 'IA aplicada a relatórios',
         modules: ['ai_assistance', 'report_pedagogical_analysis'],
+        ai: true,
     },
     // The half of §7 that IS paid. Exporting your own data has no row at all
     // and no key behind it — §20 makes portability a property of the platform

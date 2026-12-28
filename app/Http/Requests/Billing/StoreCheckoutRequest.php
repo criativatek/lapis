@@ -38,13 +38,19 @@ class StoreCheckoutRequest extends FormRequest
             // existência, a janela e a capacidade são decididas pelo motor, no
             // controlador e depois sob lock. Ver `VoucherCode::isWellFormed()`.
             'voucher_code' => ['nullable', 'string', 'max:64'],
+            // O preço que o ecrã mostrou. Não decide nada: só impede que se
+            // emita um pedido ACIMA dele sem a pessoa o ver primeiro.
+            'quoted_price_cents' => ['required', 'integer', 'min:0'],
         ];
     }
 
     /** @return array<string, string> */
     public function messages(): array
     {
-        return ['tax_number.regex' => __('O NIF português tem nove dígitos.')];
+        return [
+            'tax_number.regex' => __('O NIF português tem nove dígitos.'),
+            'quoted_price_cents.required' => __('Recarregue a página para ver a oferta em vigor e volte a confirmar.'),
+        ];
     }
 
     /** @return array<string, string> */

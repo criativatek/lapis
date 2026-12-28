@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { ArrowRight } from '@lucide/vue';
 import { computed } from 'vue';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
+import type { Offer } from '@/components/landing/offer';
 import BenefitCard from '@/components/marketing/BenefitCard.vue';
 import ColorBand from '@/components/marketing/ColorBand.vue';
 import { featureFor } from '@/components/marketing/features';
@@ -20,6 +21,7 @@ const props = defineProps<{
     /** Same string the server renders in <title>; with SSR on, this one wins. */
     seoTitle: string;
     contactEmail: string | null;
+    offer: Offer;
 }>();
 
 const feature = computed(() => featureFor(props.slug));
@@ -57,7 +59,11 @@ const feature = computed(() => featureFor(props.slug));
                     :key="benefit.title"
                     :icon="benefit.icon"
                     :title="benefit.title"
-                    :body="benefit.body"
+                    :body="
+                        benefit.ai
+                            ? `${benefit.body} ${offer.aiNotice}`
+                            : benefit.body
+                    "
                     :tone="
                         (['blue', 'amber', 'emerald', 'blue'] as const)[
                             index % 4

@@ -218,6 +218,8 @@ class AiSecondProviderLegalVersionTest extends TestCase
     #[Test]
     public function the_notice_appears_before_the_date_and_is_not_repeated_to_whoever_closed_it(): void
     {
+        // Este teste atravessa 28/12, dia em que outra versão (a dos Termos, ADR-0023) entra com o seu aviso.
+        config(['billing.founder.legacy_until' => null]);
         config(['lapis.legal.ai_second_provider_effective_from' => '2026-12-28']);
         $closedBefore = User::factory()->create(['privacy_notice_dismissed_at' => '2026-12-20 12:00:00']);
         $closedDuring = User::factory()->create(['privacy_notice_dismissed_at' => '2026-12-21 12:00:00']);

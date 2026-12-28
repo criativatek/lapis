@@ -20,13 +20,22 @@ return [
     |
     */
 
+    /*
+    | Os preços e as condições comerciais públicas NÃO vêm do .env: são decisões
+    | comerciais, revistas e versionadas com o código. Um .env antigo não pode
+    | reverter uma campanha ou um preço sem ninguém o ver.
+    */
+
     'prices' => [
-        'pro' => (int) env('BILLING_PRO_PRICE_CENTS', 4490),
+        // Pro regular: preço final por 12 meses, sem renovação automática.
+        'pro' => 4990,
     ],
 
     /*
-    | A condição Membro Fundador, como a landing a promete: «os primeiros 250»
-    | e «até 31 de dezembro de 2026», o que ocorrer primeiro.
+    | A condição Membro Fundador: até 31 de março de 2027 (fim do dia, Lisboa,
+    | inclusive) ou até 250 adesões elegíveis, o que ocorrer primeiro. O preço é
+    | o dos primeiros 12 meses; nas renovações anuais consecutivas há um desconto
+    | percentual sobre o preço regular então em vigor (ADR-0023).
     |
     | O SERVIDOR TEM DE SABER CONTAR. O número vivia só em `commercial.ts`, que
     | não conta nada — o 251.º comprador veria o preço de fundador numa página
@@ -34,10 +43,30 @@ return [
     */
 
     'founder' => [
-        'price_cents' => (int) env('BILLING_FOUNDER_PRICE_CENTS', 2990),
-        'seats' => (int) env('BILLING_FOUNDER_SEATS', 250),
+        // Primeiros 12 meses, preço final.
+        'price_cents' => 2990,
+        'seats' => 250,
         // Inclusivo: um pedido feito nesse dia ainda conta.
-        'deadline' => env('BILLING_FOUNDER_DEADLINE', '2026-12-31'),
+        'deadline' => '2027-03-31',
+        'renewal_discount_percent' => 20,
+        // A partir de quantos dias antes do fim do período pago se oferece a
+        // renovação na página do plano.
+        'renewal_notice_days' => 30,
+
+        /*
+        | PRESERVAÇÃO DE UM COMPROMISSO (ADR-0023). Quem reservou o lugar ANTES
+        | deste instante renova a 29,90 €. O guião de publicação define
+        | BILLING_FOUNDER_LEGACY_UNTIL com o instante do deploy, no formato
+        | «AAAA-MM-DD HH:MM:SS» (hora de Lisboa), e verifica-o com
+        | `lapis:billing-check-founder-cutoff`; o mesmo valor data a versão dos
+        | Termos que o descreve. Outro formato é tratado como ausente.
+        |
+        | SEM VALOR EM PRODUÇÃO, quem já tem lugar fica no regime antigo (o mais
+        | favorável), e os Termos não descrevem os dois regimes. O valor por
+        | omissão fora de produção é só para desenvolvimento e testes.
+        */
+        'legacy_until' => env('BILLING_FOUNDER_LEGACY_UNTIL', env('APP_ENV', 'production') === 'production' ? null : '2026-12-28 00:00:00'),
+        'legacy_renewal_price_cents' => 2990,
     ],
 
     /*
@@ -72,6 +101,14 @@ return [
             'ends_at' => env('BILLING_FREE_BASE_ENDS_AT', '2027-08-31'),
         ],
     ],
+
+    /*
+    | Anuidades cobradas antes da atual. Só servem para ler um registo manual
+    | antigo sem datas de período: um valor que não seja uma anuidade não
+    | estende a cobertura paga.
+    */
+
+    'previous_annual_prices_cents' => [4490],
 
     'currency' => env('BILLING_CURRENCY', 'EUR'),
 

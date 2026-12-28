@@ -110,13 +110,16 @@ class FounderSeats
         ?User $actor = null,
     ): ?FounderSeat {
         return DB::transaction(function () use ($organization, $payment, $actor): ?FounderSeat {
+            // Primeiro a limpeza, depois a leitura: uma reserva vencida de quem
+            // regressa já não é um lugar, e devolvê-la daria uma referência a
+            // 29,90 € sem nada por trás, anulada e reemitida em cada visita.
+            $this->releaseExpired();
+
             $existing = $this->seatOf($organization);
 
             if ($existing !== null) {
                 return $existing;
             }
-
-            $this->releaseExpired();
 
             if (! $this->availability->isWithinDeadline()) {
                 return null;
@@ -176,6 +179,34 @@ class FounderSeats
             ), ['seat_number' => $seat->seat_number]);
 
             return $seat;
+        });
+    }
+
+    /**
+     * O lugar de um pedido cujo dinheiro vai ser confirmado, ou null se já não
+     * houver nenhum para lhe dar.
+     *
+     * Um lugar que ainda exista, mesmo vencido, continua contado nos 250 e é
+     * desta organização. Já varrido, só se toma outro se sobrar capacidade e o
+     * dinheiro tiver chegado dentro da janela do pedido (ou a campanha ainda
+     * estiver aberta): nunca há um 251.º.
+     */
+    public function claimForConfirmation(Organization $organization, bool $paidInTime, ?User $actor = null): ?FounderSeat
+    {
+        return DB::transaction(function () use ($organization, $paidInTime, $actor): ?FounderSeat {
+            $existing = $this->seatOf($organization);
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            $this->releaseExpired();
+
+            if (! $paidInTime && ! $this->availability->isWithinDeadline()) {
+                return null;
+            }
+
+            return $this->insertNextSeat($organization, null, $actor);
         });
     }
 
@@ -401,7 +432,10 @@ class FounderSeats
     protected function nextSeatNumber(): ?int
     {
         $capacity = $this->availability->capacity();
-        $taken = FounderSeat::query()->orderBy('seat_number')->pluck('seat_number')->all();
+        // LEITURA COM BLOQUEIO, e não uma leitura simples: em REPEATABLE READ a
+        // leitura simples vê o retrato do início da transação, sem os lugares
+        // que outra acabou de gravar enquanto esta esperava pela âncora.
+        $taken = FounderSeat::query()->orderBy('seat_number')->lockForUpdate()->pluck('seat_number')->all();
         $takenSet = array_flip(array_map('intval', $taken));
 
         for ($number = 1; $number <= $capacity; $number++) {

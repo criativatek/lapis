@@ -43,10 +43,10 @@ class ConfirmBankTransferTest extends TestCase
         config([
             'billing.bank_transfer.enabled' => true,
             'billing.bank_transfer.iban' => 'PT50000000000000000000000',
-            'billing.prices.pro' => 4490,
+            'billing.prices.pro' => 4990,
             'billing.founder.price_cents' => 2990,
             'billing.founder.seats' => 250,
-            'billing.founder.deadline' => '2026-12-31',
+            'billing.founder.deadline' => '2027-03-31',
         ]);
 
         $this->travelTo(Carbon::parse('2026-06-01 10:00'));
@@ -74,6 +74,7 @@ class ConfirmBankTransferTest extends TestCase
             'city' => 'Lisboa',
             'country' => 'PT',
             'email' => 'faturacao@exemplo.pt',
+            'quoted_price_cents' => 4990,
         ])->assertSessionHasNoErrors();
 
         return $organization->fresh();

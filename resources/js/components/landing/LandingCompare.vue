@@ -10,6 +10,8 @@ import {
 } from './commercial';
 import type { CompareRow, RowAvailability } from './commercial';
 import LandingSection from './LandingSection.vue';
+import { aiLabel } from './offer';
+import type { Offer } from './offer';
 import RevealOnScroll from './RevealOnScroll.vue';
 import type { LandingPlan } from './types';
 
@@ -35,7 +37,10 @@ import type { LandingPlan } from './types';
  * free, and the browser's own find-in-page can open a closed one.
  */
 
-const props = defineProps<{ plans: LandingPlan[] }>();
+const props = defineProps<{ plans: LandingPlan[]; offer: Offer }>();
+
+const rowLabel = (row: CompareRow): string =>
+    row.ai ? aiLabel(row.label, props.offer) : row.label;
 
 const shortName = (plan: LandingPlan): string =>
     plan.name.replace('Lapispro ', '');
@@ -126,7 +131,7 @@ const hasPlanned = () =>
                                         scope="row"
                                         class="px-4 py-2.5 text-left font-normal text-pretty"
                                     >
-                                        {{ row.label }}
+                                        {{ rowLabel(row) }}
                                     </th>
                                     <td
                                         v-for="plan in plans"
@@ -214,7 +219,7 @@ const hasPlanned = () =>
                                         class="mt-0.5 size-3.5 shrink-0 text-muted-foreground/50"
                                     />
                                     <span class="min-w-0 text-pretty">
-                                        {{ row.label }}
+                                        {{ rowLabel(row) }}
                                         <span
                                             v-if="
                                                 markFor(row, plan) === 'planned'
@@ -263,9 +268,9 @@ const hasPlanned = () =>
                         <p>
                             A IA do Lapispro sugere e reescreve texto — propõe
                             estratégias e ajuda a aperfeiçoar a redação de um
-                            relatório. Não atribui nem decide classificações. O
-                            Lapispro organiza, calcula e acompanha. O professor
-                            observa, decide e ensina.
+                            relatório. Não atribui nem decide classificações.
+                            {{ offer.aiNotice }} O Lapispro organiza, calcula e
+                            acompanha. O professor observa, decide e ensina.
                         </p>
                     </div>
                 </RevealOnScroll>

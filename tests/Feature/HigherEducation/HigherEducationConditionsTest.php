@@ -16,6 +16,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Activation;
+use App\Support\HigherEducation\Conditions;
 use App\Support\Legal\HigherEducationLegalTexts;
 use App\Support\Legal\LegalDocuments;
 use Database\Seeders\EntitlementsSeeder;
@@ -190,6 +191,9 @@ class HigherEducationConditionsTest extends TestCase
 
     public function test_a_change_to_any_of_the_three_documents_asks_again(): void
     {
+        // Uma versão é uma data: com a dos Termos dos Fundadores a cair no mesmo dia, a mudança não se veria.
+        config(['billing.founder.legacy_until' => null]);
+
         foreach (['terms', 'processing', 'privacy'] as $index => $document) {
             $this->accept()->assertSessionHasNoErrors();
             $this->post('/superior/anos', [...self::YEAR, 'label' => "Ano {$index}", 'institution_name' => "Instituição {$index}"])->assertSessionHasNoErrors();
@@ -199,6 +203,24 @@ class HigherEducationConditionsTest extends TestCase
 
             $this->post('/superior/anos', [...self::YEAR, 'label' => "Outro {$index}"])->assertRedirect(route('higher-education.conditions'));
         }
+    }
+
+    /** Os Termos dos Fundadores são uma versão nova dos Termos: a adesão volta a ser pedida. */
+    public function test_the_new_founder_renewal_terms_ask_for_the_acceptance_again(): void
+    {
+        config(['billing.founder.legacy_until' => now()->addDay()->format('Y-m-d H:i:s')]);
+        $this->accept()->assertSessionHasNoErrors();
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher));
+        $before = LegalDocuments::documentVersions()['terms_version'];
+
+        $this->travel(2)->days();
+
+        $this->assertNotSame($before, LegalDocuments::documentVersions()['terms_version']);
+        $this->assertFalse(Conditions::accepted($this->organization, $this->teacher));
+
+        $this->accept()->assertSessionHasNoErrors();
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher));
+        $this->assertSame(2, $this->acceptances());
     }
 
     public function test_merging_student_records_passes_the_gate_only_when_higher_education_is_involved(): void

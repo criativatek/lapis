@@ -224,6 +224,11 @@ class HandleInertiaRequests extends Middleware
                         ...LegalDocuments::higherEducationSubprocessorChange(),
                     ],
                 ]),
+                // Ainda por ler: a versão dos Termos sobre os Membros Fundadores pode ser mais recente e ficar
+                // com o assunto da faixa, e o aviso do ensino superior não se pode calar por isso.
+                ...($user === null || ! PrivacyVersion::pendingHigherEducationNotice($user->privacy_notice_dismissed_at)
+                    ? []
+                    : ['privacy_notice_higher_education_pending' => true]),
                 // Os avisos sobre a IA ainda por ler, com datas independentes entre si. Como acima, a chave só
                 // existe quando há alguma coisa a dizer.
                 ...($user === null || ($aiNotice = PrivacyVersion::pendingAiNotice($user->privacy_notice_dismissed_at)) === null
@@ -242,6 +247,10 @@ class HandleInertiaRequests extends Middleware
                 ...($user === null || ! PrivacyVersion::pendingSelfAssessmentAccessNotice($user->privacy_notice_dismissed_at)
                     ? []
                     : ['privacy_notice_self_assessment_access' => true]),
+                // A versão dos Termos sobre a renovação dos Membros Fundadores, ainda por ler: o mesmo.
+                ...($user === null || ! PrivacyVersion::pendingFounderRenewalNotice($user->privacy_notice_dismissed_at)
+                    ? []
+                    : ['privacy_notice_founder_renewal' => true]),
                 'organization' => $hasOrganization ? [
                     'ulid' => $currentOrganization->get()->ulid,
                     'name' => $currentOrganization->get()->name,

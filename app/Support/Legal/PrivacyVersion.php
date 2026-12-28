@@ -2,6 +2,7 @@
 
 namespace App\Support\Legal;
 
+use App\Support\Commercial\FounderStanding;
 use App\Support\Usage\UsageCoverage;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -57,7 +58,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationNoticeAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationNoticeAt(), self::founderRenewalAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -75,7 +76,10 @@ final class PrivacyVersion
      * colaboração entre contas), `colleague_search` (a versão que descreve a pesquisa de colegas pelo nome), `self_assessment_access` (a versão que descreve o
      * acesso do aluno à autoavaliação), `higher_education` (a versão que descreve o ensino superior, anunciada ou já em vigor) ou `general` (a data escrita à mão). Ganha a mais recente.
      *
-     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'|'higher_education'
+     * `founder_renewal` (a versão dos Termos sobre a renovação dos Membros Fundadores) só muda os Termos: conta
+     * para o aviso, não para a data da Política.
+     *
+     * @return 'founder_renewal'|'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'|'higher_education'
      */
     public static function latestChange(): string
     {
@@ -91,6 +95,7 @@ final class PrivacyVersion
             'colleague_search' => self::colleagueSearchAt(),
             'self_assessment_access' => self::selfAssessmentAccessAt(),
             'higher_education' => self::higherEducationNoticeAt(),
+            'founder_renewal' => self::founderRenewalAt(),
         ];
         $winner = 'general';
         $latest = null;
@@ -382,6 +387,18 @@ final class PrivacyVersion
     }
 
     /**
+     * A VERSÃO DOS TERMOS QUE DESCREVE A RENOVAÇÃO DOS MEMBROS FUNDADORES (ADR-0023). A data é a mesma que separa
+     * os dois regimes (`billing.founder.legacy_until`): uma só, para o texto nunca dizer outra coisa que o preço.
+     * Vale no próprio dia, sem anúncio prévio: acrescenta direitos que já eram oferecidos.
+     */
+    public static function founderRenewalAt(): ?CarbonImmutable
+    {
+        $at = FounderStanding::legacyUntil();
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /**
      * A VERSÃO QUE DESCREVE O ENSINO SUPERIOR JÁ ESTÁ EM VIGOR: há textos (`HigherEducationLegalTexts`), há uma data
      * (`lapis.legal.higher_education_effective_from`) e já chegou. ANUNCIADA com antecedência
      * (ADVANCE_NOTICE_DAYS), como a do serviço letivo. Independente das outras datas.
@@ -397,6 +414,22 @@ final class PrivacyVersion
         $at = self::higherEducationDate();
 
         return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** Como pendingPersonalCollaborationNotice(): aviso próprio, para que nenhum cale o outro. */
+    public static function pendingFounderRenewalNotice(?CarbonInterface $dismissedAt): bool
+    {
+        $since = self::founderRenewalAt();
+
+        return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
+    }
+
+    /** Como pendingPersonalCollaborationNotice(): aviso próprio, desde o anúncio. */
+    public static function pendingHigherEducationNotice(?CarbonInterface $dismissedAt): bool
+    {
+        $since = self::higherEducationNoticeAt();
+
+        return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
     }
 
     /** Anunciada: dentro dos dias de antecedência e ainda sem estar em vigor. */

@@ -59,10 +59,10 @@ class FounderReservationLapseTest extends TestCase
             'billing.bank_transfer.enabled' => true,
             'billing.bank_transfer.iban' => 'PT50000000000000000000000',
             'billing.bank_transfer.window_days' => 14,
-            'billing.prices.pro' => 4490,
+            'billing.prices.pro' => 4990,
             'billing.founder.price_cents' => 2990,
             'billing.founder.seats' => 250,
-            'billing.founder.deadline' => '2026-12-31',
+            'billing.founder.deadline' => '2027-03-31',
         ]);
 
         $this->travelTo(Carbon::parse('2026-06-01 10:00'));
@@ -142,7 +142,7 @@ class FounderReservationLapseTest extends TestCase
 
         // E o novo pedido tem a condição que vale hoje: preço de tabela.
         $this->assertNotSame($antigo->provider_reference, $novo->provider_reference);
-        $this->assertSame(4490, $novo->amount_cents);
+        $this->assertSame(4990, $novo->amount_cents);
         $this->assertSame(CommercialCondition::Standard, $novo->commercial_condition);
         $this->assertNull(app(FounderSeats::class)->seatOf($organization));
 
@@ -171,8 +171,8 @@ class FounderReservationLapseTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('pendingReference', null)
-                ->where('isFounderPrice', false)
-                ->where('price', '44,90 €'));
+                ->where('priceKind', 'standard')
+                ->where('price', '49,90 €'));
 
         $this->assertSame(PaymentStatus::Pending, $this->paymentsOf($organization)->first()->status);
     }

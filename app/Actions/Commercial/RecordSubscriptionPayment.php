@@ -88,7 +88,12 @@ class RecordSubscriptionPayment
 
         // A COPY of an already-recorded fact, never a deduction. If the
         // subscription's condition is itself unrecorded, this stays null.
-        $condition = $commercialCondition ?? $subscription?->commercial_condition;
+        // `Promotional` is never copied: it names the free Base, under which no
+        // money is owed, and the payments table does not accept it — copying it
+        // made recording a payment on a free account fail in MySQL.
+        $inherited = $subscription?->commercial_condition;
+        $condition = $commercialCondition
+            ?? ($inherited === CommercialCondition::Promotional ? null : $inherited);
 
         $payment = SubscriptionPayment::withoutGlobalScope('organization')->create([
             'organization_id' => $organization->getKey(),

@@ -2,6 +2,9 @@
 
 namespace App\Support\Seo;
 
+use App\Services\Ai\AiExternalCommunication;
+use App\Support\Commercial\CommercialOffer;
+
 /**
  * Everything a search engine or a social scraper reads about the public
  * landing page, in one place.
@@ -122,7 +125,8 @@ class LandingSeo
             'Planeamento e sequências de aulas',
             'Agenda do ano letivo',
             'Análise da Avaliação: comparação de períodos e momentos, tendências e documento da análise',
-            'IA pedagógica de apoio à decisão do professor',
+            'IA pedagógica de apoio à decisão do professor'
+                .(app(AiExternalCommunication::class)->allowed() ? '' : ' (temporariamente indisponível)'),
             'Gestão pedagógica para escolas e agrupamentos',
             'Educação Especial e Inclusão: acompanhamento, medidas, objetivos e apoios',
             'Colaboração entre professores',
@@ -135,7 +139,7 @@ class LandingSeo
      *
      * INSTITUCIONAL IS ABSENT ON PURPOSE — its price is «sob consulta», and an
      * `Offer` with no price is not an offer. So is the Fundador condition:
-     * 29,90 € is a launch price that ends on a date or on a seat count,
+     * it is a launch price that ends on a date or on a seat count,
      * whichever comes first, and a promotional figure left in a search index
      * outlives the promotion. Both are on the page, where the conditions are
      * next to them.
@@ -161,7 +165,7 @@ class LandingSeo
             [
                 '@type' => 'Offer',
                 'name' => 'Pro',
-                'price' => '44.90',
+                'price' => number_format(CommercialOffer::regularCents() / 100, 2, '.', ''),
                 'priceCurrency' => 'EUR',
                 'description' => 'Subscrição anual. Não existe pagamento mensal.',
                 'url' => PublicPages::url('/planos'),

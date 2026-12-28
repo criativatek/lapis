@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { testOffer } from '@/components/landing/offer.test.fixture';
 import Welcome from './Welcome.vue';
 
 vi.mock('@inertiajs/vue3', async () => {
@@ -64,7 +65,7 @@ function welcome() {
                 PhotoBand: true,
             },
         },
-        props: { contactEmail: null },
+        props: { contactEmail: null, offer: testOffer() },
     });
 }
 
@@ -72,7 +73,6 @@ describe('the integrated view of the product', () => {
     it('presents four areas, each linking to its feature pages', () => {
         const wrapper = welcome();
         const text = wrapper.text();
-
 
         for (const area of [
             'Planeamento e organização',

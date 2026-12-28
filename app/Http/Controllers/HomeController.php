@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PlatformSetting;
+use App\Support\Commercial\CommercialOffer;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,10 +22,9 @@ use Inertia\Response;
  * is not yet anybody's grandfathered customer.
  *
  * THE PRICES LIVE ON THE PAGE, THE COMPOSITION LIVES HERE. Since the
- * commercial decision was taken (Base gratuito em 2026/27, Pro 44,90 €/ano,
- * Institucional sob consulta, condição Fundador a 29,90 €/ano), the figures
- * are copy and sit with the rest of the copy in
- * `resources/js/components/landing/commercial.ts`. WHICH capabilities each
+ * commercial decision was taken, prices, dates and the Fundador condition come
+ * from the server (`App\Support\Commercial\CommercialOffer`); the rest of the
+ * copy lives in `resources/js/components/landing/commercial.ts`. WHICH capabilities each
  * plan carries is not copy and never becomes copy: it stays here, read from
  * the entitlement tables, and the comparison table derives every ✓ from
  * `moduleKeys` below.
@@ -40,9 +40,10 @@ use Inertia\Response;
  */
 class HomeController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, CommercialOffer $offer): Response
     {
         return Inertia::render('Welcome', [
+            'offer' => fn (): array => $offer->publicPayload(),
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
         ]);
     }

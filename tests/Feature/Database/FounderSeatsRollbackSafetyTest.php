@@ -47,7 +47,7 @@ class FounderSeatsRollbackSafetyTest extends TestCase
         config([
             'billing.founder.price_cents' => 2990,
             'billing.founder.seats' => 250,
-            'billing.founder.deadline' => '2026-12-31',
+            'billing.founder.deadline' => '2027-03-31',
             'billing.bank_transfer.window_days' => 14,
         ]);
 

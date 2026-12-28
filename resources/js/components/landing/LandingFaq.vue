@@ -5,12 +5,8 @@ import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
 import { register } from '@/routes';
 import { LANDING_PRIMARY } from './chrome';
-import {
-    FOUNDER_DEADLINE,
-    FOUNDER_PRICE_PER_YEAR,
-    FOUNDER_SEATS,
-    PRO_PRICE_PER_YEAR,
-} from './commercial';
+import { founderEligibility, founderRenewal } from './commercial';
+import type { Offer } from './offer';
 import RevealOnScroll from './RevealOnScroll.vue';
 
 /**
@@ -23,7 +19,7 @@ import RevealOnScroll from './RevealOnScroll.vue';
  * that would need a feature that does not exist says so instead.
  */
 /**
- * THE FIGURES COME FROM `commercial.ts`, never from a literal typed here. An
+ * THE FIGURES COME FROM THE SERVER (`Offer`), never from a literal typed here. An
  * answer quoting a price the plan cards no longer quote is worse than no
  * answer, and it is the kind of drift nobody notices until a reader does.
  *
@@ -34,17 +30,15 @@ import RevealOnScroll from './RevealOnScroll.vue';
  */
 const props = defineProps<{
     /**
-     * Enquanto a condição de lançamento estiver aberta — lugares E prazo,
-     * decidido no servidor. A resposta sobre o preço do Pro nomeia os «primeiros
-     * 250» e a data-limite; esgotada a condição, essa metade da frase passa a
-     * oferecer o que já não existe, e sai.
+     * Do servidor. Fechada a condição de lançamento — lugares OU prazo — a parte
+     * da resposta que a oferece sai.
      */
-    founderOpen: boolean;
+    offer: Offer;
 }>();
 
 const founderSentence = computed(() =>
-    props.founderOpen
-        ? ` Os primeiros ${FOUNDER_SEATS} professores a aderirem podem beneficiar da condição Membro Fundador, ${FOUNDER_PRICE_PER_YEAR}, disponível até ${FOUNDER_DEADLINE} ou até esses lugares estarem preenchidos, consoante o que ocorrer primeiro. É o mesmo plano Pro, numa condição de adesão distinta.`
+    props.offer.founder.open
+        ? ` Existe ainda a condição Membro Fundador: ${props.offer.founder.price} nos primeiros 12 meses. ${founderEligibility(props.offer)} ${founderRenewal(props.offer)} É o mesmo plano Pro, numa condição de adesão distinta.`
         : '',
 );
 
@@ -60,7 +54,7 @@ const questions = computed(() => [
     },
     {
         question: 'A IA decide as classificações?',
-        answer: 'Não. Nenhuma classificação é atribuída, alterada ou decidida por um modelo. O cálculo é determinístico e explicável, o Lapispro propõe a partir do perfil e do que está registado, e a confirmação é sempre do professor. Se decidir diferente da proposta, a diferença e a razão ficam registadas.',
+        answer: `Não. Nenhuma classificação é atribuída, alterada ou decidida por um modelo. O cálculo é determinístico e explicável, o Lapispro propõe a partir do perfil e do que está registado, e a confirmação é sempre do professor. Se decidir diferente da proposta, a diferença e a razão ficam registadas. ${props.offer.aiNotice}`,
     },
     {
         question: 'Existe uma versão gratuita?',
@@ -68,7 +62,7 @@ const questions = computed(() => [
     },
     {
         question: 'Quanto custa o plano Pro?',
-        answer: `${PRO_PRICE_PER_YEAR}, em subscrição anual — não existe pagamento mensal.${founderSentence.value}`,
+        answer: `${props.offer.regularPrice} por 12 meses, preço final, sem renovação automática — não existe pagamento mensal.${founderSentence.value}`,
     },
     {
         question: 'O que acrescenta o Pro na avaliação?',

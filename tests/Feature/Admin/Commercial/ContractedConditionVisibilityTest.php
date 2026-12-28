@@ -38,10 +38,10 @@ class ContractedConditionVisibilityTest extends TestCase
             'billing.bank_transfer.enabled' => true,
             'billing.bank_transfer.iban' => 'PT50000000000000000000000',
             'billing.bank_transfer.window_days' => 14,
-            'billing.prices.pro' => 4490,
+            'billing.prices.pro' => 4990,
             'billing.founder.price_cents' => 2990,
             'billing.founder.seats' => 250,
-            'billing.founder.deadline' => '2026-12-31',
+            'billing.founder.deadline' => '2027-03-31',
             'billing.promotions.free_base.enabled' => true,
             'billing.promotions.free_base.ends_at' => '2027-08-31',
         ]);

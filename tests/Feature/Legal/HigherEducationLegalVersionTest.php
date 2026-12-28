@@ -197,6 +197,10 @@ class HigherEducationLegalVersionTest extends TestCase
 
     public function test_within_the_notice_period_the_current_text_stays_and_the_next_one_can_be_read(): void
     {
+        // Só o ensino superior: a versão dos Termos dos Fundadores (28/12) tem os seus próprios testes, com a
+        // coexistência das duas em FounderRenewalLegalVersionTest.
+        config(['billing.founder.legacy_until' => null]);
+
         $before = $this->documents();
         $this->texts();
         $date = now()->addDays(5)->toDateString();

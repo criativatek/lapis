@@ -9,6 +9,7 @@ import {
     ScrollText,
 } from '@lucide/vue';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
+import type { Offer } from '@/components/landing/offer';
 import BenefitCard from '@/components/marketing/BenefitCard.vue';
 import ColorBand from '@/components/marketing/ColorBand.vue';
 import MarketingShell from '@/components/marketing/MarketingShell.vue';
@@ -20,7 +21,11 @@ import PhotoBand from '@/components/marketing/PhotoBand.vue';
  * platform. Says only what the product does (LegalPagesTest keeps the legal
  * text honest; this page repeats its claims, not more).
  */
-defineProps<{ seoTitle: string; contactEmail: string | null }>();
+defineProps<{
+    seoTitle: string;
+    contactEmail: string | null;
+    offer: Offer;
+}>();
 
 const measures = [
     {
@@ -46,6 +51,7 @@ const measures = [
     {
         icon: Lock,
         title: 'IA com dados pseudonimizados',
+        ai: true,
         body: 'Antes de qualquer pedido de IA, os nomes dos alunos que a aplicação conhece são substituídos por designações genéricas. A IA não decide classificações, e o Lapispro não guarda o texto dos pedidos nem das respostas.',
     },
     {
@@ -84,7 +90,11 @@ const measures = [
                     :key="measure.title"
                     :icon="measure.icon"
                     :title="measure.title"
-                    :body="measure.body"
+                    :body="
+                        'ai' in measure
+                            ? `${measure.body} ${offer.aiNotice}`
+                            : measure.body
+                    "
                     tone="emerald"
                 />
             </div>

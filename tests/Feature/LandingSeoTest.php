@@ -152,7 +152,7 @@ class LandingSeoTest extends TestCase
     {
         $offers = LandingSeo::structuredData()['offers'];
 
-        $this->assertSame(['0', '44.90'], array_column($offers, 'price'));
+        $this->assertSame(['0', '49.90'], array_column($offers, 'price'));
         $this->assertSame(['EUR', 'EUR'], array_column($offers, 'priceCurrency'));
 
         // The Fundador condition and «sob consulta» are page copy, not schema.

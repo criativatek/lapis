@@ -10,16 +10,17 @@ import {
     BOUNDARIES,
     COMPARE_ROWS,
     FOUNDER,
-    FOUNDER_PRICE,
+    founderTitle,
     PLAN_COPY,
     PRO_HIGHLIGHTS,
-    PRO_PRICE,
 } from './commercial';
 import aiBand from './LandingAi.vue?raw';
 import LandingCompare from './LandingCompare.vue';
 import LandingFaq from './LandingFaq.vue';
 import LandingPricing from './LandingPricing.vue';
 import LandingVoucher from './LandingVoucher.vue';
+import { aiLabel } from './offer';
+import { testOffer } from './offer.test.fixture';
 
 vi.mock('@inertiajs/vue3', async () => {
     const { defineComponent, h } = await import('vue');
@@ -156,7 +157,7 @@ function pricing(contactEmail: string | null = null, founderOpen = true) {
             plans: plans(),
             authenticated: false,
             contactEmail,
-            founderOpen,
+            offer: testOffer(founderOpen),
         },
     });
 }
@@ -177,13 +178,13 @@ describe('the commercial offer', () => {
     it('never offers a monthly purchase', () => {
         const text = pricing().text();
 
-        expect(text).toContain('44,90 €');
+        expect(text).toContain('49,90 €');
         expect(text).toContain('/ ano');
         expect(text).toContain('Não existe pagamento mensal');
 
         // Every monthly figure on the page is introduced as an equivalence,
         // and there is no Mensal/Anual toggle offering one as a purchase.
-        expect(text).toContain('equivalente a menos de 3,75 €/mês');
+        expect(text).toContain('equivalente a menos de 4,20 €/mês');
 
         const withoutEquivalences = text.replace(
             /equivalente a menos de \d,\d{2} €\/mês/g,
@@ -200,25 +201,25 @@ describe('the commercial offer', () => {
 
         expect(primaryPrice.text()).toContain('29,90 €');
         expect(proCard.text()).toContain('Preço regular');
-        expect(proCard.text()).toContain('44,90 €');
+        expect(proCard.text()).toContain('49,90 €');
     });
 
     it('restores the regular Pro price without a founder badge once the condition closes', () => {
         const proCard = pricing(null, false).findAll('article')[1];
         const primaryPrice = proCard.find('.text-3xl');
 
-        expect(primaryPrice.text()).toContain('44,90 €');
+        expect(primaryPrice.text()).toContain('49,90 €');
         expect(proCard.text()).not.toContain('Membro Fundador');
     });
 
     it('presents Fundador as the same Pro at a launch price', () => {
         const text = pricing().text();
 
-        expect(text).toContain(FOUNDER.title);
-        expect(text).toContain(FOUNDER_PRICE);
-        expect(text).toContain(PRO_PRICE);
+        expect(text).toContain(founderTitle(testOffer()));
+        expect(text).toContain('29,90 €');
+        expect(text).toContain('49,90 €');
         expect(text).toContain(FOUNDER.clarification);
-        expect(text).toContain('31 de dezembro de 2026');
+        expect(text).toContain('31 de março de 2027');
         expect(text).toContain('250');
     });
 
@@ -245,13 +246,13 @@ describe('the commercial offer', () => {
     it('stops offering the launch condition once it has closed', () => {
         const text = pricing(null, false).text();
 
-        expect(text).not.toContain(FOUNDER.title);
-        expect(text).not.toContain(FOUNDER_PRICE);
-        expect(text).not.toContain('31 de dezembro de 2026');
+        expect(text).not.toContain(founderTitle(testOffer()));
+        expect(text).not.toContain('29,90 €');
+        expect(text).not.toContain('31 de março de 2027');
 
         // E o Pro continua lá, ao preço de tabela: o que fecha é a condição,
         // não o produto.
-        expect(text).toContain(PRO_PRICE);
+        expect(text).toContain('49,90 €');
         expect(text).toContain('Não existe pagamento mensal');
     });
 
@@ -355,7 +356,7 @@ describe('the comparison table', () => {
 
         // And the page says out loud where the AI stops.
         const text = mount(LandingCompare, {
-            props: { plans: plans() },
+            props: { plans: plans(), offer: testOffer() },
         }).text();
 
         expect(text).toContain('Não atribui nem decide classificações.');
@@ -376,7 +377,9 @@ describe('the comparison table', () => {
     });
 
     it('renders both a table and a per-plan list, from the same rows', () => {
-        const wrapper = mount(LandingCompare, { props: { plans: plans() } });
+        const wrapper = mount(LandingCompare, {
+            props: { plans: plans(), offer: testOffer() },
+        });
 
         expect(wrapper.findAll('tbody tr')).toHaveLength(COMPARE_ROWS.length);
         // One <details> per plan; the outer one is the «Ver a tabela
@@ -494,7 +497,7 @@ describe('the offer against the composition', () => {
                         (benefit) => `${benefit.title} ${benefit.body}`,
                     )
                     .join(' '),
-                mount(LandingFaq, { props: { founderOpen: true } }).text(),
+                mount(LandingFaq, { props: { offer: testOffer() } }).text(),
             ].join(' '),
         );
 
@@ -530,7 +533,11 @@ describe('the offer against the composition', () => {
         // And the section says so out loud, beside a row that names only the
         // half that is paid.
         expect(
-            squish(mount(LandingCompare, { props: { plans: plans() } }).text()),
+            squish(
+                mount(LandingCompare, {
+                    props: { plans: plans(), offer: testOffer() },
+                }).text(),
+            ),
         ).toMatch(
             /exportação dos seus próprios dados existe em todos os planos/i,
         );
@@ -601,7 +608,9 @@ describe('the Análise da Avaliação in the commercial copy', () => {
     });
 
     it('renders them ticked for Pro and Institucional and for nobody in Base', () => {
-        const wrapper = mount(LandingCompare, { props: { plans: plans() } });
+        const wrapper = mount(LandingCompare, {
+            props: { plans: plans(), offer: testOffer() },
+        });
 
         for (const label of labels) {
             const row = wrapper
@@ -628,7 +637,9 @@ describe('the Análise da Avaliação in the commercial copy', () => {
 
     it('says under the table where the Análise stops', () => {
         const text = squish(
-            mount(LandingCompare, { props: { plans: plans() } }).text(),
+            mount(LandingCompare, {
+                props: { plans: plans(), offer: testOffer() },
+            }).text(),
         );
 
         expect(text).toContain(PRO_HIGHLIGHTS.tableNote);
@@ -672,11 +683,9 @@ describe('the Análise da Avaliação in the commercial copy', () => {
     });
 
     it('leaves the prices, the conditions and the three sentences untouched', () => {
-        expect(PRO_PRICE).toBe('44,90 €');
-        expect(FOUNDER_PRICE).toBe('29,90 €');
         expect(PLAN_COPY.base.price).toBe('0 €');
         expect(PLAN_COPY.pro.priceFootnote).toBe(
-            'Subscrição anual. Não existe pagamento mensal.',
+            'Preço final. Subscrição anual, sem renovação automática. Não existe pagamento mensal.',
         );
         expect(BOUNDARIES.map((b) => b.sentence)).toEqual([
             'Base regista e mostra.',
@@ -712,7 +721,9 @@ describe('the Análise da Avaliação in the commercial copy', () => {
     it('answers «O que acrescenta o Pro na avaliação?» with and without the founder condition', () => {
         for (const founderOpen of [true, false]) {
             const text = squish(
-                mount(LandingFaq, { props: { founderOpen } }).text(),
+                mount(LandingFaq, {
+                    props: { offer: testOffer(founderOpen) },
+                }).text(),
             );
 
             expect(text).toContain('O que acrescenta o Pro na avaliação?');
@@ -723,7 +734,9 @@ describe('the Análise da Avaliação in the commercial copy', () => {
                 'Nada disto atribui ou altera classificações.',
             );
             // As respostas de preço não se mexeram.
-            expect(text).toContain('44,90 € / ano, em subscrição anual');
+            expect(text).toContain(
+                '49,90 € por 12 meses, preço final, sem renovação automática',
+            );
             expect(text.includes('Membro Fundador')).toBe(founderOpen);
         }
     });
@@ -739,7 +752,7 @@ describe('the Análise da Avaliação in the commercial copy', () => {
             /\bIA\b|inteligent|deteta|detecta|prevê|prever|risco|insucesso|diagnóstic/i;
 
         const faq = squish(
-            mount(LandingFaq, { props: { founderOpen: true } }).text(),
+            mount(LandingFaq, { props: { offer: testOffer() } }).text(),
         );
 
         const described = [
@@ -874,5 +887,46 @@ describe('the voucher field', () => {
         );
 
         vi.unstubAllGlobals();
+    });
+});
+
+/**
+ * Enquanto o servidor der a IA como suspensa, nenhuma linha que a venda sai sem
+ * o aviso; quando a der como disponível, o aviso sai sozinho.
+ */
+describe('AI is not offered as available while it is suspended', () => {
+    const planAndTable = (aiAvailable: boolean): string =>
+        [
+            mount(LandingPricing, {
+                props: {
+                    plans: plans(),
+                    authenticated: false,
+                    contactEmail: null,
+                    offer: testOffer(true, aiAvailable),
+                },
+            }).text(),
+            mount(LandingCompare, {
+                props: {
+                    plans: plans(),
+                    offer: testOffer(true, aiAvailable),
+                },
+            }).text(),
+        ].join(' ');
+
+    it('tags every plan feature and comparison row that sells it', () => {
+        const sold = [
+            ...(PLAN_COPY.pro.aiFeatures ?? []),
+            ...COMPARE_ROWS.filter((row) => row.ai).map((row) => row.label),
+        ];
+
+        expect(sold).toHaveLength(3);
+
+        const suspended = planAndTable(false);
+        const restored = planAndTable(true);
+
+        sold.forEach((text) => {
+            expect(suspended).toContain(aiLabel(text, testOffer()));
+            expect(restored).not.toContain(aiLabel(text, testOffer()));
+        });
     });
 });

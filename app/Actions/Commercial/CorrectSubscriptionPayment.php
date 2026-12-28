@@ -2,11 +2,13 @@
 
 namespace App\Actions\Commercial;
 
+use App\Models\CommercialCondition;
 use App\Models\Organization;
 use App\Models\PaymentStatus;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Support\Commercial\FounderSeats;
 use App\Support\Commercial\PaymentCorrectionException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Carbon;
@@ -56,7 +58,36 @@ class CorrectSubscriptionPayment
             throw PaymentCorrectionException::notRefundable($payment->status);
         }
 
-        return $this->transition($payment, $organization, $operator, PaymentStatus::Refunded, $reason, 'commercial.payment_refunded', 'Pagamento reembolsado');
+        return DB::transaction(function () use ($payment, $organization, $operator, $reason): SubscriptionPayment {
+            $refunded = $this->transition($payment, $organization, $operator, PaymentStatus::Refunded, $reason, 'commercial.payment_refunded', 'Pagamento reembolsado');
+
+            $this->releaseSeatOfRefundedFirstYear($refunded, $organization, $operator);
+
+            return $refunded;
+        });
+    }
+
+    /**
+     * Um primeiro ano devolvido faz cessar a condição de Membro Fundador e
+     * liberta o lugar (ADR-0023 e Termos). Só quando não sobra nenhum outro
+     * pagamento de Fundador recebido (um duplicado devolvido não mexe em nada).
+     */
+    protected function releaseSeatOfRefundedFirstYear(SubscriptionPayment $payment, Organization $organization, User $operator): void
+    {
+        if ($payment->commercial_condition !== CommercialCondition::Founder) {
+            return;
+        }
+
+        $stillPaid = SubscriptionPayment::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('commercial_condition', CommercialCondition::Founder)
+            ->where('status', PaymentStatus::Paid)
+            ->exists();
+
+        if (! $stillPaid) {
+            app(FounderSeats::class)->release($organization, __('Primeiro ano reembolsado.'), $operator);
+        }
     }
 
     /**

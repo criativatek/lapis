@@ -87,9 +87,22 @@ type Payment = {
     refundable: boolean;
     confirmable: boolean;
 };
-type CapabilityModule={key:string;name:string};
-type CapabilityGrant={ulid:string;source:'voucher'|'direct';reason:string|null;startsAt:string;expiresAt:string;revokedAt:string|null;active:boolean;scheduled?:boolean;modules:CapabilityModule[]};
-type CapabilityDefaults={experimentalKeys:string[];experimentalDays:number};
+type CapabilityModule = { key: string; name: string };
+type CapabilityGrant = {
+    ulid: string;
+    source: 'voucher' | 'direct';
+    reason: string | null;
+    startsAt: string;
+    expiresAt: string;
+    revokedAt: string | null;
+    active: boolean;
+    scheduled?: boolean;
+    modules: CapabilityModule[];
+};
+type CapabilityDefaults = {
+    experimentalKeys: string[];
+    experimentalDays: number;
+};
 
 const props = defineProps<{
     account: {
@@ -182,39 +195,68 @@ const paymentForm = useForm({
 
 const paymentFormOpen = ref(false);
 
-const capabilityGrantForm=useForm({module_keys:[] as string[],duration_days:30,reason:''});
-const experimentalDays=computed(()=>props.capabilityDefaults?.experimentalDays ?? 90);
-const grantsExperimental=computed(()=>capabilityGrantForm.module_keys.some((key)=>(props.capabilityDefaults?.experimentalKeys ?? []).includes(key)));
+const capabilityGrantForm = useForm({
+    module_keys: [] as string[],
+    duration_days: 30,
+    reason: '',
+});
+const experimentalDays = computed(
+    () => props.capabilityDefaults?.experimentalDays ?? 90,
+);
+const grantsExperimental = computed(() =>
+    capabilityGrantForm.module_keys.some((key) =>
+        (props.capabilityDefaults?.experimentalKeys ?? []).includes(key),
+    ),
+);
 // Uma capacidade experimental (o Acompanhamento) sugere 90 dias indicativos, renováveis:
 // a duração só muda sozinha enquanto ninguém a tiver mexido (continua a 30).
-watch(grantsExperimental,(experimental)=>{
-if(experimental&&capabilityGrantForm.duration_days===30){
-capabilityGrantForm.duration_days=experimentalDays.value;
-}
+watch(grantsExperimental, (experimental) => {
+    if (experimental && capabilityGrantForm.duration_days === 30) {
+        capabilityGrantForm.duration_days = experimentalDays.value;
+    }
 });
-function grantCapabilities():void{
-capabilityGrantForm.post(`/admin/accounts/${props.account.ulid}/capability-grants`,{preserveScroll:true,onSuccess:()=>capabilityGrantForm.reset()});
+function grantCapabilities(): void {
+    capabilityGrantForm.post(
+        `/admin/accounts/${props.account.ulid}/capability-grants`,
+        { preserveScroll: true, onSuccess: () => capabilityGrantForm.reset() },
+    );
 }
-function revokeCapabilityGrant(grant:CapabilityGrant):void{
-if(confirm('Revogar esta atribuição temporária? Termina já, com as renovações agendadas das mesmas capacidades. Nenhum dado se apaga.')){
-router.post(`/admin/accounts/${props.account.ulid}/capability-grants/${grant.ulid}/revoke`,{}, {preserveScroll:true});
+function revokeCapabilityGrant(grant: CapabilityGrant): void {
+    if (
+        confirm(
+            'Revogar esta atribuição temporária? Termina já, com as renovações agendadas das mesmas capacidades. Nenhum dado se apaga.',
+        )
+    ) {
+        router.post(
+            `/admin/accounts/${props.account.ulid}/capability-grants/${grant.ulid}/revoke`,
+            {},
+            { preserveScroll: true },
+        );
+    }
 }
+function renewCapabilityGrant(grant: CapabilityGrant): void {
+    if (
+        confirm(
+            `Renovar por mais ${experimentalDays.value} dias, a partir do fim atual?`,
+        )
+    ) {
+        router.post(
+            `/admin/accounts/${props.account.ulid}/capability-grants/${grant.ulid}/renew`,
+            { duration_days: experimentalDays.value },
+            { preserveScroll: true },
+        );
+    }
 }
-function renewCapabilityGrant(grant:CapabilityGrant):void{
-if(confirm(`Renovar por mais ${experimentalDays.value} dias, a partir do fim atual?`)){
-router.post(`/admin/accounts/${props.account.ulid}/capability-grants/${grant.ulid}/renew`,{duration_days:experimentalDays.value}, {preserveScroll:true});
-}
-}
-function grantState(grant:CapabilityGrant):string{
-if(grant.revokedAt){
-return 'Revogada';
-}
+function grantState(grant: CapabilityGrant): string {
+    if (grant.revokedAt) {
+        return 'Revogada';
+    }
 
-if(grant.scheduled){
-return `Começa a ${formatDate(grant.startsAt)}`;
-}
+    if (grant.scheduled) {
+        return `Começa a ${formatDate(grant.startsAt)}`;
+    }
 
-return grant.active ? 'Em vigor' : 'Terminada';
+    return grant.active ? 'Em vigor' : 'Terminada';
 }
 
 function savePayment(): void {
@@ -376,7 +418,10 @@ const hasUnknownCondition = computed(
                 Situação atual
             </h2>
 
-            <EmptyState v-if="current === null" title="Esta conta não tem nenhuma subscrição registada." />
+            <EmptyState
+                v-if="current === null"
+                title="Esta conta não tem nenhuma subscrição registada."
+            />
 
             <div v-else class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div class="rounded-lg border border-border p-4">
@@ -438,9 +483,7 @@ const hasUnknownCondition = computed(
             -->
             <div v-if="current" class="rounded-lg border border-border p-4">
                 <div class="flex items-baseline justify-between gap-3">
-                    <div class="text-xs text-muted-foreground">
-                        Contratado
-                    </div>
+                    <div class="text-xs text-muted-foreground">Contratado</div>
                     <div class="text-xs text-muted-foreground">
                         só de leitura
                     </div>
@@ -476,7 +519,9 @@ const hasUnknownCondition = computed(
                             Periodicidade
                         </dt>
                         <dd class="mt-1 text-sm">
-                            {{ current.billing_period_label ?? 'Não registada' }}
+                            {{
+                                current.billing_period_label ?? 'Não registada'
+                            }}
                         </dd>
                     </div>
                     <div>
@@ -505,20 +550,15 @@ const hasUnknownCondition = computed(
                     class="mt-3 text-xs text-muted-foreground"
                 >
                     O termo comercial diz até quando vale a
-                    <em>condição</em>, não até quando vale o
-                    <em>acesso</em>. Passada esta data a conta não perde nada —
-                    perde o preço que tinha.
+                    <em>condição</em>, não até quando vale o <em>acesso</em>.
+                    Passada esta data a conta não perde nada — perde o preço que
+                    tinha.
                 </p>
             </div>
 
             <!-- O lugar dos «primeiros 250», quando esta conta tem um. -->
-            <div
-                v-if="founderSeat"
-                class="rounded-lg border border-border p-4"
-            >
-                <div class="text-xs text-muted-foreground">
-                    Membro Fundador
-                </div>
+            <div v-if="founderSeat" class="rounded-lg border border-border p-4">
+                <div class="text-xs text-muted-foreground">Membro Fundador</div>
                 <div class="mt-1 text-lg font-semibold">
                     Lugar n.º {{ founderSeat.number }}
                     <span class="text-sm font-normal text-muted-foreground"
@@ -527,16 +567,13 @@ const hasUnknownCondition = computed(
                 </div>
                 <p class="mt-1 text-xs text-muted-foreground">
                     {{ money(founderSeat.price_cents, founderSeat.currency) }},
-                    congelado a
-                    {{ founderSeat.claimed_at }}.
+                    congelado a {{ founderSeat.claimed_at }}.
                     <template v-if="founderSeat.is_confirmed"
-                        >Confirmado a
-                        {{ founderSeat.confirmed_at }}.</template
+                        >Confirmado a {{ founderSeat.confirmed_at }}.</template
                     >
                     <template v-else-if="founderSeat.is_holding"
-                        >Reservado até
-                        {{ founderSeat.reserved_until }}, à espera da
-                        confirmação do pagamento.</template
+                        >Reservado até {{ founderSeat.reserved_until }}, à
+                        espera da confirmação do pagamento.</template
                     >
                     <template v-else
                         >A reserva expirou sem pagamento confirmado.</template
@@ -646,13 +683,105 @@ const hasUnknownCondition = computed(
 
         <!-- Pagamentos -->
         <section class="space-y-4 rounded-lg border border-border p-4">
-            <div><h2 class="font-medium">Capacidades temporárias</h2><p class="text-sm text-muted-foreground">Atribua acesso sem alterar o plano ou a versão contratada.</p><p v-if="grantsExperimental" class="text-sm text-muted-foreground" data-testid="capability-experimental-hint">Disponibilização experimental: {{ experimentalDays }} dias indicativos, renovável e revogável. Quando termina, a área fecha e nenhum dado se apaga.</p></div>
+            <div>
+                <h2 class="font-medium">Capacidades temporárias</h2>
+                <p class="text-sm text-muted-foreground">
+                    Atribua acesso sem alterar o plano ou a versão contratada.
+                </p>
+                <p
+                    v-if="grantsExperimental"
+                    class="text-sm text-muted-foreground"
+                    data-testid="capability-experimental-hint"
+                >
+                    Disponibilização experimental: {{ experimentalDays }} dias
+                    indicativos, renovável e revogável. Quando termina, a área
+                    fecha e nenhum dado se apaga.
+                </p>
+            </div>
             <form class="space-y-3" @submit.prevent="grantCapabilities">
-                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"><label v-for="module in capabilityModules" :key="module.key" class="flex gap-2 text-sm"><input v-model="capabilityGrantForm.module_keys" type="checkbox" :value="module.key" />{{ module.name }}</label></div>
-                <div class="grid gap-3 sm:grid-cols-2"><label class="text-sm">Duração (dias)<input v-model.number="capabilityGrantForm.duration_days" required min="1" type="number" class="mt-1 w-full rounded-md border border-border px-3 py-2" /></label><label class="text-sm">Motivo obrigatório<input v-model="capabilityGrantForm.reason" required maxlength="500" class="mt-1 w-full rounded-md border border-border px-3 py-2" /></label></div>
-                <Button :disabled="capabilityGrantForm.processing">Atribuir diretamente</Button>
+                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    <label
+                        v-for="module in capabilityModules"
+                        :key="module.key"
+                        class="flex gap-2 text-sm"
+                        ><input
+                            v-model="capabilityGrantForm.module_keys"
+                            type="checkbox"
+                            :value="module.key"
+                        />{{ module.name }}</label
+                    >
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="text-sm"
+                        >Duração (dias)<input
+                            v-model.number="capabilityGrantForm.duration_days"
+                            required
+                            min="1"
+                            type="number"
+                            class="mt-1 w-full rounded-md border border-border px-3 py-2" /></label
+                    ><label class="text-sm"
+                        >Motivo obrigatório<input
+                            v-model="capabilityGrantForm.reason"
+                            required
+                            maxlength="500"
+                            class="mt-1 w-full rounded-md border border-border px-3 py-2"
+                    /></label>
+                </div>
+                <Button :disabled="capabilityGrantForm.processing"
+                    >Atribuir diretamente</Button
+                >
             </form>
-            <div class="space-y-2"><div v-for="grant in capabilityGrants" :key="grant.ulid" class="flex items-center justify-between gap-3 rounded-md bg-muted/30 p-3 text-sm"><div><p>{{ grant.modules.map((module)=>module.name).join(', ') }}</p><p class="text-xs text-muted-foreground">{{ grant.source === 'direct' ? 'Atribuição direta' : 'Código' }} · até {{ formatDate(grant.expiresAt) }} · {{ grantState(grant) }}<span v-if="grant.reason"> · {{ grant.reason }}</span></p></div><div class="flex shrink-0 gap-2"><Button v-if="!grant.revokedAt && !grant.scheduled" variant="outline" size="sm" data-testid="capability-grant-renew" @click="renewCapabilityGrant(grant)">Renovar</Button><Button v-if="grant.active || grant.scheduled" variant="outline" size="sm" @click="revokeCapabilityGrant(grant)">Revogar</Button></div></div><p v-if="capabilityGrants.length===0" class="text-sm text-muted-foreground">Sem atribuições.</p></div>
+            <div class="space-y-2">
+                <div
+                    v-for="grant in capabilityGrants"
+                    :key="grant.ulid"
+                    class="flex items-center justify-between gap-3 rounded-md bg-muted/30 p-3 text-sm"
+                >
+                    <div>
+                        <p>
+                            {{
+                                grant.modules
+                                    .map((module) => module.name)
+                                    .join(', ')
+                            }}
+                        </p>
+                        <p class="text-xs text-muted-foreground">
+                            {{
+                                grant.source === 'direct'
+                                    ? 'Atribuição direta'
+                                    : 'Código'
+                            }}
+                            · até {{ formatDate(grant.expiresAt) }} ·
+                            {{ grantState(grant)
+                            }}<span v-if="grant.reason">
+                                · {{ grant.reason }}</span
+                            >
+                        </p>
+                    </div>
+                    <div class="flex shrink-0 gap-2">
+                        <Button
+                            v-if="!grant.revokedAt && !grant.scheduled"
+                            variant="outline"
+                            size="sm"
+                            data-testid="capability-grant-renew"
+                            @click="renewCapabilityGrant(grant)"
+                            >Renovar</Button
+                        ><Button
+                            v-if="grant.active || grant.scheduled"
+                            variant="outline"
+                            size="sm"
+                            @click="revokeCapabilityGrant(grant)"
+                            >Revogar</Button
+                        >
+                    </div>
+                </div>
+                <p
+                    v-if="capabilityGrants.length === 0"
+                    class="text-sm text-muted-foreground"
+                >
+                    Sem atribuições.
+                </p>
+            </div>
         </section>
 
         <section aria-labelledby="payments-title" class="space-y-3">
@@ -827,6 +956,15 @@ const hasUnknownCondition = computed(
                     </label>
                 </div>
 
+                <p class="text-xs text-muted-foreground md:col-span-3">
+                    O período é obrigatório num pagamento de Membro Fundador.
+                </p>
+                <p
+                    v-if="paymentForm.errors.period_starts_at"
+                    class="text-sm text-red-600 md:col-span-3"
+                >
+                    {{ paymentForm.errors.period_starts_at }}
+                </p>
                 <p
                     v-if="paymentForm.errors.period_ends_at"
                     class="text-sm text-red-600 md:col-span-3"
@@ -1288,7 +1426,10 @@ const hasUnknownCondition = computed(
                     </p>
                 </li>
             </ol>
-            <EmptyState v-else title="Ainda não há alterações comerciais registadas para esta conta." />
+            <EmptyState
+                v-else
+                title="Ainda não há alterações comerciais registadas para esta conta."
+            />
         </section>
     </div>
 </template>

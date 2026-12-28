@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.9] — 2026-12-28
+
+> **Campanha Membro Fundador prolongada até 31 de março de 2027 e preços numa só fonte.** Sem migrações.
+
+### Novo
+- **Membro Fundador até 31 de março de 2027**, ou até serem atingidas 250 adesões: 29,90 € nos primeiros 12 meses, no
+  mesmo plano Pro. Nas renovações anuais consecutivas, os Membros Fundadores têm 20 % de desconto sobre o preço regular;
+  quem já tinha lugar antes desta alteração mantém a renovação a 29,90 €. A condição de Membro Fundador aparece na sua
+  conta.
+- **Plano Pro: 49,90 € por 12 meses**, sem renovação automática.
+- Os Termos de Utilização descrevem as condições de renovação dos Membros Fundadores.
+
+### Melhorado
+- O preço que vê é sempre o que lhe é pedido: se mudar entre a página e a confirmação, a aplicação diz-lho e pede nova
+  confirmação.
+- Quem já tem o período pago vê até quando está coberto, sem poder pagar duas vezes por engano; a renovação pode ser
+  pedida nos 30 dias antes do fim.
+- A informação sobre a inteligência artificial nas páginas públicas e nos planos segue o estado real do serviço.
+
+### Corrigido
+- Dois pedidos de subscrição ao mesmo tempo já não dão erro, e os lugares da campanha são sempre numerados sem
+  repetições nem excedentes.
+
 ## [0.335.8] — 2026-12-28
 
 > **Ensino Superior: corrigir provas por questões.** Duas migrações que só acrescentam tabelas e colunas; nenhum dado

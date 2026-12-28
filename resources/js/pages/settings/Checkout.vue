@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import type { Offer } from '@/components/landing/offer';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -33,8 +34,15 @@ type Billing = {
 const props = defineProps<{
     plan: { key: string; name: string };
     price: string;
+    priceCents: number;
+    priceKind: 'founder' | 'founder_renewal' | 'standard';
+    keepsFounderPrice: boolean;
+    paidUntil: string | null;
+    renewalNoticeDays: number;
+    legacyUntil: string | null;
+    renewalPrice: string;
     standardPrice: string;
-    isFounderPrice: boolean;
+    offer: Offer;
     founderSeatsRemaining: number;
     billing: Billing | null;
     pendingReference: string | null;
@@ -65,7 +73,17 @@ const form = useForm({
     // referência que sai já vem com a quantia certa, e se não beneficiar face
     // à oferta em vigor o servidor não o consome.
     voucher_code: '',
+    // O preço que este ecrã mostra. O servidor nunca emite um pedido acima
+    // dele sem o voltar a mostrar.
+    quoted_price_cents: props.priceCents,
 });
+
+// Depois de uma recusa por a oferta ter mudado, a página chega com o preço
+// novo: é esse que o clique seguinte aceita.
+watch(
+    () => props.priceCents,
+    (cents) => (form.quoted_price_cents = cents),
+);
 
 // Erro que vem do domínio (App\Support\Commercial\CheckoutUnavailable) e não de
 // um campo — lido pelo índice, como o Plan.vue faz com `trial`.
@@ -87,7 +105,11 @@ function submit(): void {
         <Heading
             variant="small"
             title="Subscrever"
-            :description="`Preencha os dados de faturação. A seguir mostramos-lhe o IBAN e a referência para transferir.`"
+            :description="
+                paidUntil
+                    ? 'A sua subscrição está em dia.'
+                    : 'Preencha os dados de faturação. A seguir mostramos-lhe o IBAN e a referência para transferir.'
+            "
         />
 
         <!-- Um pedido já aberto: mostrar antes do formulário, senão a pessoa
@@ -120,30 +142,86 @@ function submit(): void {
             </p>
         </div>
 
-        <div class="rounded-lg border border-border p-4">
+        <div v-if="!paidUntil" class="rounded-lg border border-border p-4">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 class="text-sm font-medium">{{ plan.name }}</h2>
                 <p class="text-2xl font-semibold tracking-tight">
                     {{ price }}
-                    <span class="text-sm font-normal text-muted-foreground"
-                        >/ ano</span
-                    >
+                    <span class="text-sm font-normal text-muted-foreground">{{
+                        priceKind === 'founder'
+                            ? 'nos primeiros 12 meses'
+                            : 'por 12 meses'
+                    }}</span>
                 </p>
             </div>
 
-            <p v-if="isFounderPrice" class="mt-2 text-sm text-muted-foreground">
+            <p
+                v-if="priceKind === 'founder' && keepsFounderPrice"
+                class="mt-2 text-sm text-muted-foreground"
+            >
+                Condição Membro Fundador. O seu lugar foi adquirido
+                {{
+                    legacyUntil
+                        ? `antes de ${legacyUntil}`
+                        : 'antes da alteração das condições'
+                }}, por isso nas renovações anuais consecutivas paga
+                {{ renewalPrice }}.
+            </p>
+            <p
+                v-else-if="priceKind === 'founder'"
+                class="mt-2 text-sm text-muted-foreground"
+            >
                 Condição Membro Fundador aplicada — em vez de
                 <span class="line-through">{{ standardPrice }}</span
-                >. Restam {{ founderSeatsRemaining }} lugares.
+                >. Nas renovações anuais consecutivas,
+                {{ offer.founder.renewalDiscountPercent }} % de desconto sobre o
+                preço regular em vigor. Restam {{ founderSeatsRemaining }}
+                lugares.
+            </p>
+            <p
+                v-else-if="priceKind === 'founder_renewal' && keepsFounderPrice"
+                class="mt-2 text-sm text-muted-foreground"
+            >
+                Renovação Membro Fundador: mantém a condição mais favorável de
+                quando aderiu.
+            </p>
+            <p
+                v-else-if="priceKind === 'founder_renewal'"
+                class="mt-2 text-sm text-muted-foreground"
+            >
+                Renovação Membro Fundador:
+                {{ offer.founder.renewalDiscountPercent }} % de desconto sobre
+                <span class="line-through">{{ standardPrice }}</span
+                >.
             </p>
 
             <p class="mt-2 text-xs text-muted-foreground">
-                Subscrição anual. O plano é ativado depois de confirmarmos a
-                entrada do pagamento; até lá a sua conta mantém o plano atual.
+                Preço final, sem renovação automática. O plano é ativado depois
+                de confirmarmos a entrada do pagamento; até lá a sua conta
+                mantém o plano atual.
+            </p>
+            <p class="mt-2 text-xs font-medium" data-test="ai-unavailable">
+                {{ offer.aiNotice }}
             </p>
         </div>
 
-        <form class="space-y-4" @submit.prevent="submit">
+        <div
+            v-if="paidUntil"
+            class="space-y-3 rounded-lg border border-border p-4 text-sm"
+            data-test="already-paid"
+        >
+            <p class="font-medium">O seu plano Pro já está pago.</p>
+            <p class="text-muted-foreground">
+                Está pago até {{ paidUntil }}. Não precisa de pagar outra vez:
+                pode pedir a renovação nos {{ renewalNoticeDays }} dias antes
+                dessa data.
+            </p>
+            <Button as-child variant="outline" size="sm">
+                <a href="/settings/plan">Ver o meu plano</a>
+            </Button>
+        </div>
+
+        <form v-else class="space-y-4" @submit.prevent="submit">
             <p class="text-sm font-medium">Dados de faturação</p>
 
             <div class="grid gap-4 sm:grid-cols-2">
@@ -271,12 +349,13 @@ function submit(): void {
                 <InputError :message="form.errors.voucher_code" />
                 <span class="mt-1 block text-xs text-muted-foreground">
                     O código é validado ao pedir os dados de pagamento. Só é
-                    consumido se melhorar o preço em vigor — caso contrário
-                    fica por usar.
+                    consumido se melhorar o preço em vigor — caso contrário fica
+                    por usar.
                 </span>
             </label>
 
             <InputError :message="checkoutError" />
+            <InputError :message="form.errors.quoted_price_cents" />
 
             <Button
                 type="submit"

@@ -3,6 +3,7 @@ import { Head, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import type { Offer } from '@/components/landing/offer';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -34,9 +35,23 @@ type SubscribeOffer = {
     price: string;
     standardPrice: string;
     isFounder: boolean;
+    isRenewal: boolean;
     seatsRemaining: number;
     pendingUlid: string | null;
     pendingReference: string | null;
+};
+
+type FounderMembership = {
+    discountActive: boolean;
+    /** Aderiu antes das condições atuais e mantém o valor anunciado então. */
+    keepsPrice: boolean;
+    coveredUntil: string | null;
+    renewalPrice: string;
+    discountPercent: number;
+    /** O dia que separa os dois regimes, por extenso. */
+    legacyUntil: string | null;
+    noticeDays: number;
+    pendingRenewal: boolean;
 };
 
 type ActiveCapabilityBenefit = {
@@ -55,6 +70,8 @@ defineProps<{
     usedTrialBefore: boolean | null;
     canRedeemCode: boolean;
     activeCapabilityBenefits: ActiveCapabilityBenefit[];
+    founderMembership: FounderMembership | null;
+    offer: Offer;
     /** Null quando não há quota ou não há IA disponível. */
     aiUsagePercent?: number | null;
 }>();
@@ -101,6 +118,64 @@ function formatDate(iso: string): string {
             title="Plano"
             description="Consulte e faça a gestão do plano da sua organização."
         />
+
+        <!-- Identificação discreta: quem aderiu como fundador e o que mantém. -->
+        <div
+            v-if="founderMembership"
+            class="space-y-1 rounded-lg border border-border p-4"
+            data-test="founder-membership"
+        >
+            <h3 class="text-sm font-medium">Membro Fundador</h3>
+            <p
+                v-if="founderMembership.pendingRenewal"
+                class="text-sm text-muted-foreground"
+            >
+                Tem um pedido de renovação em curso. A condição de Membro
+                Fundador fica assegurada com o pagamento desse pedido dentro do
+                prazo indicado.
+            </p>
+            <template
+                v-else-if="
+                    founderMembership.discountActive &&
+                    founderMembership.coveredUntil
+                "
+            >
+                <p
+                    v-if="founderMembership.keepsPrice"
+                    class="text-sm text-muted-foreground"
+                >
+                    O seu lugar foi adquirido
+                    {{
+                        founderMembership.legacyUntil
+                            ? `antes de ${founderMembership.legacyUntil}`
+                            : 'antes da alteração das condições'
+                    }}, por isso mantém uma condição mais favorável: se renovar
+                    até {{ formatDate(founderMembership.coveredUntil) }}, paga
+                    {{ founderMembership.renewalPrice }} por mais 12 meses. A
+                    renovação não é automática.
+                </p>
+                <p v-else class="text-sm text-muted-foreground">
+                    Se renovar até
+                    {{ formatDate(founderMembership.coveredUntil) }}, tem
+                    {{ founderMembership.discountPercent }} % de desconto sobre
+                    o preço regular em vigor (hoje
+                    {{ founderMembership.renewalPrice }}). A renovação não é
+                    automática.
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    O botão para pedir a renovação aparece
+                    {{ founderMembership.noticeDays }} dias antes dessa data.
+                </p>
+            </template>
+            <p
+                v-else-if="founderMembership.coveredUntil"
+                class="text-sm text-muted-foreground"
+            >
+                A condição de renovação aplica-se a renovações anuais
+                consecutivas e não está ativa: o período pago terminou ou houve
+                uma interrupção.
+            </p>
+        </div>
 
         <!-- eligible: the offer. -->
         <div
@@ -242,22 +317,39 @@ function formatDate(iso: string): string {
             class="space-y-3 rounded-lg border border-border p-4"
         >
             <div class="space-y-1">
-                <h3 class="text-sm font-medium">Subscrever o plano Pro</h3>
+                <h3 class="text-sm font-medium">
+                    {{
+                        subscribe.isRenewal || state === 'pro_active'
+                            ? 'Renovar o plano Pro'
+                            : 'Subscrever o plano Pro'
+                    }}
+                </h3>
                 <p class="text-sm text-muted-foreground">
-                    <strong>{{ subscribe.price }}</strong> por ano, por
-                    transferência bancária.
+                    <strong>{{ subscribe.price }}</strong> por 12 meses, preço
+                    final, por transferência bancária.
                     <template v-if="subscribe.isFounder">
-                        Condição Membro Fundador, em vez de
+                        Condição Membro Fundador nos primeiros 12 meses, em vez
+                        de
                         <span class="line-through">{{
                             subscribe.standardPrice
                         }}</span>
                         — restam {{ subscribe.seatsRemaining }} lugares.
                     </template>
+                    <template v-else-if="subscribe.isRenewal">
+                        Renovação Membro Fundador, em vez de
+                        <span class="line-through">{{
+                            subscribe.standardPrice
+                        }}</span
+                        >.
+                    </template>
                 </p>
                 <p class="text-sm text-muted-foreground">
-                    Depois de preenchidos os dados de faturação, recebe o IBAN
-                    e uma referência. O plano é ativado depois de confirmarmos a
+                    Depois de preenchidos os dados de faturação, recebe o IBAN e
+                    uma referência. O plano é ativado depois de confirmarmos a
                     entrada do pagamento.
+                </p>
+                <p class="text-sm font-medium" data-test="ai-unavailable">
+                    {{ offer.aiNotice }}
                 </p>
             </div>
 
@@ -281,7 +373,9 @@ function formatDate(iso: string): string {
                     {{
                         subscribe.pendingReference
                             ? 'Ver os dados para pagamento'
-                            : 'Subscrever o Pro'
+                            : state === 'pro_active'
+                              ? 'Pedir a renovação'
+                              : 'Subscrever o Pro'
                     }}
                 </a>
             </Button>
@@ -298,8 +392,8 @@ function formatDate(iso: string): string {
             <div class="space-y-1">
                 <h3 class="text-sm font-medium">Tem um código?</h3>
                 <p class="text-sm text-muted-foreground">
-                    Introduza um código promocional ou de acesso fornecido
-                    pela equipa Lapispro.
+                    Introduza um código promocional ou de acesso fornecido pela
+                    equipa Lapispro.
                 </p>
             </div>
 

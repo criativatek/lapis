@@ -2,7 +2,11 @@
 
 namespace App\Mail;
 
+use App\Models\CommercialCondition;
+use App\Models\Organization;
 use App\Models\SubscriptionPayment;
+use App\Support\Commercial\CommercialOffer;
+use App\Support\Commercial\FounderStanding;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
@@ -42,6 +46,35 @@ class BankTransferInstructionsMail extends Mailable
                 'iban' => config('billing.bank_transfer.iban'),
                 'bic' => config('billing.bank_transfer.bic'),
                 'expiresAt' => $expira === null ? null : Carbon::parse((string) $expira),
+                'founderTerms' => $this->founderTerms(),
             ]);
+    }
+
+    /** O que este valor de Membro Fundador abrange, ou null quando não é um pedido de fundador. */
+    private function founderTerms(): ?string
+    {
+        if ($this->payment->commercial_condition !== CommercialCondition::Founder) {
+            return null;
+        }
+
+        $discount = (int) config('billing.founder.renewal_discount_percent');
+        $organization = Organization::withoutGlobalScopes()->findOrFail($this->payment->organization_id);
+
+        if (app(FounderStanding::class)->keepsFounderPrice($organization)) {
+            $price = CommercialOffer::money(app(CommercialOffer::class)->renewalCentsFor($organization));
+
+            $date = CommercialOffer::legacyUntilLabel();
+            $why = $date === null
+                ? __('O seu lugar foi adquirido antes da alteração das condições')
+                : __('O seu lugar foi adquirido antes de :date', ['date' => $date]);
+
+            return ($this->payment->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true
+                ? __('Renovação Membro Fundador. :why, por isso mantém este valor nas renovações consecutivas.', ['why' => $why])
+                : __('Condição Membro Fundador. :why, por isso nas renovações anuais consecutivas paga :price.', ['why' => $why, 'price' => $price]);
+        }
+
+        return ($this->payment->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true
+            ? __('Renovação Membro Fundador, com :discount % de desconto sobre o preço regular em vigor.', ['discount' => $discount])
+            : __('Condição Membro Fundador: este valor vale para os primeiros 12 meses. Nas renovações anuais consecutivas tem :discount % de desconto sobre o preço regular em vigor.', ['discount' => $discount]);
     }
 }

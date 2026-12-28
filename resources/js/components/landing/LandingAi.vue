@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { Check, Sparkles } from '@lucide/vue';
 import LandingSection from './LandingSection.vue';
+import type { Offer } from './offer';
 import RevealOnScroll from './RevealOnScroll.vue';
 
 /**
@@ -46,6 +47,8 @@ const uses = [
         body: 'Reescreve o que o Lapispro já compôs. Números e datas saem como marcadores e um guarda recusa o que voltar alterado.',
     },
 ] as const;
+
+defineProps<{ offer: Offer }>();
 </script>
 
 <template>
@@ -55,6 +58,13 @@ const uses = [
         title="IA para professores. O professor mantém sempre a decisão final."
         lead="Um apoio transversal ao trabalho do professor, no acompanhamento dos alunos, nas estratégias e na redação de relatórios. A IA pedagógica do Lapispro não escreve a avaliação por si: lê a informação que já registou e propõe um caminho, que o professor confirma, corrige ou descarta."
     >
+        <p
+            class="mb-8 rounded-lg border border-border bg-muted px-4 py-3 text-sm font-medium"
+            data-test="ai-unavailable"
+        >
+            {{ offer.aiNotice }}
+        </p>
+
         <div
             class="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16"
         >
