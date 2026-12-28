@@ -6,6 +6,7 @@ use App\Domain\HigherEducation\DecimalString;
 use App\Models\HigherEducationGrid;
 use App\Models\HigherEducationGridCell;
 use App\Models\HigherEducationGridItem;
+use App\Models\InstrumentItem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -18,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 class SaveGridStructure
 {
     /**
-     * @param  list<array{ulid?: string|null, group?: string|null, label: string, max_points: string|int|float}>  $items
+     * @param  list<array{ulid?: string|null, group?: string|null, label: string, max_points: string|int|float, criterion?: string|null}>  $items
      */
     public function execute(HigherEducationGrid $grid, int $revision, array $items, ?string $appliedOn): void
     {
@@ -40,6 +41,11 @@ class SaveGridStructure
                     'label' => trim($data['label']),
                     'max_points' => bcadd(DecimalString::from($data['max_points']), '0', 2),
                 ];
+                // Um pedido sem a chave (uma janela aberta antes de os critérios existirem) não apaga o que lá está.
+                if (array_key_exists('criterion', $data)) {
+                    $note = InstrumentItem::normalizeNote((string) $data['criterion']);
+                    $attributes['criterion_note'] = $note === '' ? null : $note;
+                }
 
                 if (! $item instanceof HigherEducationGridItem) {
                     $locked->items()->create($attributes);

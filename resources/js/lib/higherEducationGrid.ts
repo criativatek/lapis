@@ -12,7 +12,109 @@ export type GridItem = {
     group: string | null;
     label: string;
     max_points: string;
+    /** O critério de correção, quando o docente o escreveu. */
+    criterion?: string | null;
 };
+
+/** Uma linha do formulário de questões. */
+export type ItemDraft = {
+    group: string;
+    label: string;
+    max_points: string;
+};
+
+const LETTERED = /^(.*?)\s*([a-z])\)$/;
+
+/**
+ * «Dividir em alíneas»: «3» com 5 pontos passa a «3 a)» e «3 b)», com 2,5 cada (o cêntimo que sobra
+ * fica na última). Numa alínea, junta a seguinte, sem cotação. Cada alínea é uma questão como as
+ * outras: não há outro nível de cálculo.
+ */
+export function splitIntoParts<T extends ItemDraft>(
+    items: T[],
+    index: number,
+    make: (label: string, max: string, group: string) => T,
+): T[] {
+    const item = items[index];
+    const lettered = LETTERED.exec(item.label.trim());
+    const next = [...items];
+
+    if (lettered) {
+        const [, stem] = lettered;
+        let last = index;
+        const letters: string[] = [];
+
+        items.forEach((other, position) => {
+            const match = LETTERED.exec(other.label.trim());
+
+            if (match && match[1] === stem && other.group === item.group) {
+                letters.push(match[2]);
+                last = Math.max(last, position);
+            }
+        });
+
+        const code = Math.max(...letters.map((one) => one.charCodeAt(0))) + 1;
+
+        if (code > 'z'.charCodeAt(0)) {
+            return next;
+        }
+
+        next.splice(
+            last + 1,
+            0,
+            make(
+                `${stem} ${String.fromCharCode(code)})`.trim(),
+                '',
+                item.group,
+            ),
+        );
+
+        return next;
+    }
+
+    const stem = item.label.trim() || String(index + 1);
+    const total = cents(item.max_points.trim() || '0');
+    const usable = Number.isFinite(total) && total > 0;
+    const first = usable ? Math.floor(total / 2) : 0;
+
+    next.splice(
+        index,
+        1,
+        make(`${stem} a)`, usable ? formatCents(first) : '', item.group),
+        make(
+            `${stem} b)`,
+            usable ? formatCents(total - first) : '',
+            item.group,
+        ),
+    );
+
+    return next;
+}
+
+/** O total de cada grupo, pela ordem em que aparecem. Sem grupos, lista vazia. */
+export function groupTotals(
+    items: ItemDraft[],
+): { group: string; total: string }[] {
+    if (items.every((item) => !item.group.trim())) {
+        return [];
+    }
+
+    const totals = new Map<string, number>();
+
+    for (const item of items) {
+        const group = item.group.trim() || 'Sem grupo';
+        const value = cents(item.max_points.trim() || '0');
+        totals.set(
+            group,
+            (totals.get(group) ?? 0) + (Number.isFinite(value) ? value : 0),
+        );
+    }
+
+    return [...totals].map(([group, total]) => ({
+        group,
+        total: formatCents(total),
+    }));
+}
 
 /** A designação com o grupo: «Grupo I · 1» e «Grupo II · 1» são questões diferentes. */
 export function itemName(item: GridItem): string {

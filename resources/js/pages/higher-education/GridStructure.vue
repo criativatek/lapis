@@ -1,5 +1,8 @@
 <script setup lang="ts">
-/** As questões de uma grelha: grupo (opcional), designação e cotação. */
+/**
+ * As questões de uma grelha: grupo (opcional), designação, cotação e, se quiser, o critério. Numa
+ * grelha nova podem copiar-se as de outra, sem pontuações nem estudantes.
+ */
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Trash2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -17,8 +20,15 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
-import { cents, formatCents, formatPoints } from '@/lib/higherEducationGrid';
+import {
+    cents,
+    formatCents,
+    formatPoints,
+    groupTotals,
+    splitIntoParts,
+} from '@/lib/higherEducationGrid';
 
 const props = defineProps<{
     unit: { ulid: string; name: string; label: string; year_label: string };
@@ -33,7 +43,18 @@ const props = defineProps<{
         group: string | null;
         label: string;
         max_points: string;
+        criterion: string | null;
         has_scores: boolean;
+    }[];
+    sources?: {
+        ulid: string;
+        title: string;
+        items: {
+            group: string | null;
+            label: string;
+            max_points: string;
+            criterion: string | null;
+        }[];
     }[];
     deletable: boolean;
     canEdit: boolean;
@@ -46,6 +67,8 @@ type Row = {
     group: string;
     label: string;
     max_points: string;
+    criterion: string;
+    showCriterion: boolean;
 };
 
 const base = `/superior/grelhas/${props.grid.ulid}`;
@@ -57,8 +80,17 @@ function row(
     max = '',
     group = '',
     ulid: string | null = null,
+    criterion = '',
 ): Row {
-    return { key: next++, ulid, group, label, max_points: max };
+    return {
+        key: next++,
+        ulid,
+        group,
+        label,
+        max_points: max,
+        criterion,
+        showCriterion: criterion !== '',
+    };
 }
 
 const form = useForm({
@@ -73,6 +105,7 @@ const form = useForm({
                       formatPoints(item.max_points),
                       item.group ?? '',
                       item.ulid,
+                      item.criterion ?? '',
                   ),
               )
             : [row('Q1'), row('Q2'), row('Q3')],
@@ -121,17 +154,58 @@ function addMany(): void {
     }
 }
 
+const subtotals = computed(() => groupTotals(form.items));
+
+function split(index: number): void {
+    form.items = splitIntoParts(form.items, index, (label, max, group) =>
+        row(label, max, group),
+    );
+}
+
+const source = ref('');
+
+/** Entram depois do que já foi escrito; as linhas de exemplo ainda em branco saem. Nada se grava aqui. */
+function copyFrom(): void {
+    const chosen = props.sources?.find((other) => other.ulid === source.value);
+
+    if (!chosen) {
+        return;
+    }
+
+    form.items = [
+        ...form.items.filter(
+            (item) =>
+                item.ulid !== null ||
+                item.max_points.trim() !== '' ||
+                item.criterion.trim() !== '',
+        ),
+        ...chosen.items.map((item) =>
+            row(
+                item.label,
+                formatPoints(item.max_points),
+                item.group ?? '',
+                null,
+                item.criterion ?? '',
+            ),
+        ),
+    ];
+    source.value = '';
+}
+
 function save(): void {
     form.transform((data) => ({
         ...data,
         applied_on: data.applied_on || null,
         expected_total: data.expected_total || null,
-        items: data.items.map(({ ulid, group, label, max_points }) => ({
-            ulid,
-            group: group || null,
-            label,
-            max_points,
-        })),
+        items: data.items.map(
+            ({ ulid, group, label, max_points, criterion }) => ({
+                ulid,
+                group: group || null,
+                label,
+                max_points,
+                criterion: criterion.trim() || null,
+            }),
+        ),
     })).put(`${base}/questoes`, { preserveScroll: true });
 }
 
@@ -198,8 +272,50 @@ function destroy(): void {
                 </div>
             </div>
 
+            <div
+                v-if="canEdit && sources && sources.length > 0"
+                class="flex flex-wrap items-end gap-2 rounded-lg border border-border p-3"
+                data-test="copy-structure"
+            >
+                <div class="grid min-w-0 flex-1 gap-1">
+                    <Label for="copy-source"
+                        >Partir de uma grelha que já fez (opcional)</Label
+                    >
+                    <select
+                        id="copy-source"
+                        v-model="source"
+                        class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm pointer-coarse:h-11"
+                        data-test="copy-source"
+                    >
+                        <option value="">Escolher…</option>
+                        <option
+                            v-for="other in sources"
+                            :key="other.ulid"
+                            :value="other.ulid"
+                        >
+                            {{ other.title }}
+                        </option>
+                    </select>
+                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="source === ''"
+                    data-test="copy-apply"
+                    @click="copyFrom"
+                    >Copiar questões</Button
+                >
+                <p class="w-full text-xs text-muted-foreground">
+                    Copia questões, cotações e critérios. Não copia pontuações
+                    nem estudantes, e nada fica guardado até guardar.
+                </p>
+            </div>
+
             <fieldset class="space-y-2">
                 <legend class="text-sm font-semibold">Questões</legend>
+                <p class="text-xs text-muted-foreground">
+                    Num trabalho ou numa apresentação, cada linha é um critério.
+                </p>
                 <div
                     class="hidden grid-cols-[1fr_1fr_7rem_2.75rem] gap-2 text-xs text-muted-foreground sm:grid"
                     aria-hidden="true"
@@ -255,10 +371,71 @@ function destroy(): void {
                     >
                         <Trash2 class="size-4" />
                     </Button>
+                    <div
+                        v-if="canEdit || item.criterion !== ''"
+                        class="col-span-full flex flex-wrap items-center gap-x-4"
+                    >
+                        <button
+                            type="button"
+                            class="min-h-8 text-xs text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                            :aria-expanded="item.showCriterion"
+                            :data-test="`toggle-criterion-${index}`"
+                            @click="item.showCriterion = !item.showCriterion"
+                        >
+                            {{
+                                item.criterion !== ''
+                                    ? 'Critério de correção'
+                                    : 'Juntar critério'
+                            }}
+                        </button>
+                        <button
+                            v-if="
+                                canEdit &&
+                                !(
+                                    item.ulid !== null &&
+                                    hasScores.has(item.ulid)
+                                )
+                            "
+                            type="button"
+                            class="min-h-8 text-xs text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                            :data-test="`split-${index}`"
+                            @click="split(index)"
+                        >
+                            Dividir em alíneas
+                        </button>
+                        <div
+                            v-if="item.showCriterion"
+                            class="grid w-full gap-1"
+                        >
+                            <Textarea
+                                v-model="item.criterion"
+                                rows="3"
+                                maxlength="10000"
+                                :aria-label="`Critério de correção da questão ${item.label || index + 1}`"
+                                :data-test="`item-criterion-${index}`"
+                                :disabled="!canEdit"
+                            />
+                            <InputError
+                                :message="errors[`items.${index}.criterion`]"
+                            />
+                        </div>
+                    </div>
                 </div>
                 <InputError :message="errors.items ?? errors.conditions" />
                 <p class="text-sm font-semibold" data-test="items-total">
                     Total: {{ total }} pontos
+                </p>
+                <p
+                    v-if="subtotals.length > 0"
+                    class="text-xs text-muted-foreground"
+                    data-test="group-totals"
+                >
+                    <template
+                        v-for="(subtotal, position) in subtotals"
+                        :key="subtotal.group"
+                        ><template v-if="position > 0"> · </template
+                        >{{ subtotal.group }}: {{ subtotal.total }}</template
+                    >
                 </p>
             </fieldset>
 
