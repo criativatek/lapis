@@ -10,6 +10,10 @@ use App\Models\Enrollment;
 use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationComponentScore;
 use App\Models\HigherEducationExamAttempt;
+use App\Models\HigherEducationGrid;
+use App\Models\HigherEducationGridCell;
+use App\Models\HigherEducationGridItem;
+use App\Models\HigherEducationGridStudent;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
 use App\Models\Organization;
@@ -269,6 +273,30 @@ class HigherEducationBackupTest extends TestCase
     }
 
     #[Test]
+    public function a_grid_restores_with_its_criterion_and_the_comment_about_a_student(): void
+    {
+        ['class' => $class] = $this->scenario($this->teacher, $this->organization);
+        $this->inTenant($this->organization, function () use ($class): void {
+            $component = HigherEducationComponent::query()->whereHas('regime', fn ($query) => $query->where('class_id', $class->id))->orderBy('position')->firstOrFail();
+            $grid = HigherEducationGrid::create(['class_id' => $class->id, 'component_id' => $component->id]);
+            $item = HigherEducationGridItem::create(['grid_id' => $grid->id, 'position' => 1, 'label' => 'Q1', 'max_points' => '10.00', 'criterion_note' => 'Critério fictício.']);
+            $enrollment = Enrollment::query()->where('class_id', $class->id)->orderBy('id')->firstOrFail();
+            HigherEducationGridStudent::create(['grid_id' => $grid->id, 'enrollment_id' => $enrollment->id, 'status' => 'pending', 'version' => 0, 'comment' => 'Comentário fictício.', 'comment_version' => 2]);
+            HigherEducationGridCell::create(['grid_id' => $grid->id, 'item_id' => $item->id, 'enrollment_id' => $enrollment->id, 'state' => 'scored', 'points' => '7.50', 'version' => 1]);
+        });
+
+        $file = $this->backupUpload($this->teacher, $this->organization);
+        [$actor, $destination] = $this->destination('Docente Fictício Destino');
+        $this->confirm($this->upload($file, $actor, $destination), $actor, $destination);
+
+        $this->inTenant($destination, function (): void {
+            $this->assertSame('Critério fictício.', HigherEducationGridItem::query()->sole()->criterion_note);
+            $student = HigherEducationGridStudent::query()->sole();
+            $this->assertSame(['Comentário fictício.', 2], [$student->comment, $student->comment_version]);
+        });
+    }
+
+    #[Test]
     public function the_backup_carries_the_module_without_the_capability_and_the_decimals_as_exact_text(): void
     {
         $this->scenario($this->teacher, $this->organization);
@@ -277,8 +305,8 @@ class HigherEducationBackupTest extends TestCase
         $file = $this->backupUpload($this->teacher, $this->organization);
         $backup = $this->backupJson($file);
 
-        $this->assertSame(59, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(59, $backup['schema_version']);
+        $this->assertSame(60, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(60, $backup['schema_version']);
         foreach (self::TABLES as $table) {
             $this->assertContains($table, $backup['capabilities']);
         }

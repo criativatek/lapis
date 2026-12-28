@@ -7,6 +7,8 @@ use App\Models\AcademicYear;
 use App\Models\AuditEvent;
 use App\Models\EducationLevel;
 use App\Models\HigherEducationExamAttempt;
+use App\Models\HigherEducationGrid;
+use App\Models\HigherEducationGridStudent;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
 use App\Models\Organization;
@@ -110,6 +112,21 @@ class HigherEducationAccountClosureTest extends TestCase
         $this->assertSame(1, $removed['higher_education_correction_texts']);
         $row = DB::table('higher_education_corrections')->sole();
         $this->assertSame([null, null, null], [$row->previous, $row->new, $row->reason]);
+    }
+
+    #[Test]
+    public function the_comments_about_students_in_the_grids_are_erased(): void
+    {
+        $this->higherUnit(1);
+        $this->inTenant($this->heOrganization, function (): void {
+            $grid = HigherEducationGrid::create(['class_id' => $this->heClass->id, 'season' => 'normal']);
+            HigherEducationGridStudent::create(['grid_id' => $grid->id, 'enrollment_id' => $this->heEnrollments[0]->id, 'status' => 'pending', 'version' => 0, 'comment' => 'COMENTARIO-FICTICIO', 'comment_version' => 1]);
+        });
+
+        $removed = app(AnonymiseClosedAccount::class)->execute($this->heTeacher);
+
+        $this->assertSame(1, $removed['higher_education_grid_comments']);
+        $this->assertNull(DB::table('higher_education_grid_students')->sole()->comment);
     }
 
     #[Test]

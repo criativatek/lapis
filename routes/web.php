@@ -925,7 +925,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('grelhas/{grid}/questoes', [HigherEducationGridController::class, 'structure'])->name('grids.structure');
         Route::put('grelhas/{grid}/questoes', [HigherEducationGridController::class, 'updateStructure'])->name('grids.structure.update');
         Route::put('grelhas/{grid}/celulas', [HigherEducationGridController::class, 'updateCells'])->middleware('throttle:600,1,he-grid-cells')->name('grids.cells.update');
+        Route::put('grelhas/{grid}/comentario', [HigherEducationGridController::class, 'updateComment'])->middleware('throttle:120,1,he-grid-comment')->name('grids.comment.update');
         Route::get('grelhas/{grid}/conferencia', [HigherEducationGridController::class, 'review'])->name('grids.review');
+        Route::get('grelhas/{grid}/imprimir', [HigherEducationGridController::class, 'print'])->name('grids.print');
+        Route::get('grelhas/{grid}/exportar', [HigherEducationGridController::class, 'export'])->name('grids.export');
         Route::post('grelhas/{grid}/confirmar', [HigherEducationGridController::class, 'confirm'])->name('grids.confirm');
         Route::post('unidades/{class}/melhorias/concluir', [HigherEducationController::class, 'concludeImprovements'])->name('improvements.conclude');
     });

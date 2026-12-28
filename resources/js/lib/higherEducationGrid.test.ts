@@ -5,6 +5,8 @@ import {
     parseCell,
     partialText,
     tally,
+    groupTotals,
+    splitIntoParts,
 } from '@/lib/higherEducationGrid';
 
 const items = [
@@ -99,5 +101,50 @@ describe('grelha do Ensino Superior', () => {
         ]);
         expect(cellText({ state: 'pending', points: null })).toBe('');
         expect(cellText(scored('0.00'))).toBe('0');
+    });
+});
+
+describe('estrutura: alíneas e subtotais', () => {
+    const make = (
+        label: string,
+        max_points: string,
+        group: string,
+        criterion = '',
+    ) => ({ group, label, max_points, criterion });
+
+    it('divide uma questão em alíneas sem perder um cêntimo, e o critério fica na a)', () => {
+        const parts = splitIntoParts(
+            [make('3', '2,01', 'I', 'Define o conceito.')],
+            0,
+            make,
+        );
+
+        expect(parts).toEqual([
+            make('3 a)', '1', 'I', 'Define o conceito.'),
+            make('3 b)', '1,01', 'I'),
+        ]);
+    });
+
+    it('numa alínea junta a seguinte, sem cotação, depois da última', () => {
+        const items = [make('3 a)', '1', ''), make('3 b)', '1', '')];
+
+        expect(splitIntoParts(items, 0, make)).toEqual([
+            ...items,
+            make('3 c)', '', ''),
+        ]);
+    });
+
+    it('soma por grupo e não mostra nada sem grupos', () => {
+        expect(
+            groupTotals([
+                make('1', '2,5', 'I'),
+                make('2', '2,5', 'I'),
+                make('3', '', 'II'),
+            ]),
+        ).toEqual([
+            { group: 'I', total: '5' },
+            { group: 'II', total: '0' },
+        ]);
+        expect(groupTotals([make('1', '2', '')])).toEqual([]);
     });
 });

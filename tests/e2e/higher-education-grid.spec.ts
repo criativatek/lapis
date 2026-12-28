@@ -168,3 +168,86 @@ test('dois separadores: o segundo recebe um conflito, sem sobrepor', async ({
     await expect(cell(other, 'Ana Exemplo', 'Q1')).toHaveValue('9');
     await expect(saveStatus(other)).toHaveText('Guardado');
 });
+
+test('grelha: copiar a estrutura, critério, exportar e imprimir', async ({
+    page,
+}) => {
+    await signIn(page);
+    const unit = `/superior/unidades/${unitUlid()}?separador=classificacoes`;
+    await page.goto(unit);
+    await page.getByText('Corrigir uma prova por questões').click();
+    await page
+        .getByRole('button', { name: /Criar grelha de/ })
+        .first()
+        .click();
+
+    await page.getByTestId('item-max-0').fill('5');
+    // O critério escrito antes de dividir fica na alínea a).
+    await page.getByTestId('item-menu-0').click();
+    await page.getByTestId('toggle-criterion-0').click();
+    await page.getByTestId('item-criterion-0').fill('Define o conceito.');
+    await page.getByTestId('item-menu-0').click();
+    await page.getByTestId('split-0').click();
+    await expect(page.getByTestId('item-criterion-0')).toHaveValue(
+        'Define o conceito.',
+    );
+    await page.getByTestId('item-max-2').fill('10');
+    await page.getByTestId('item-max-3').fill('5');
+    await expect(page.getByTestId('items-total')).toHaveText(
+        'Total: 20 pontos',
+    );
+
+    // Em ecrã estreito o grupo passa para cima e a designação fica com largura para se ler.
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    const box = (await page.getByTestId('item-label-0').boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(150);
+    expect(
+        await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+    ).toBe(true);
+    await page.getByTestId('save-items').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: 'test-results/grelha-questoes-390.png' });
+    await page.setViewportSize(viewport);
+
+    await page.getByTestId('save-items').click();
+    await page.waitForURL(/\/superior\/grelhas\/[^/]+$/);
+
+    await cell(page, 'Ana Exemplo', 'Q1 a)').click();
+    await page.getByText('Critério de correção').click();
+    await expect(page.getByTestId('active-criterion')).toContainText(
+        'Define o conceito.',
+    );
+    await cell(page, 'Ana Exemplo', 'Q1 a)').fill('2');
+    // Exportar guarda primeiro o que falta.
+    await page.getByTestId('open-print').click();
+    await page.waitForURL(/\/imprimir$/);
+    await expect(page.getByTestId('print-block-0')).toContainText('2,5');
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByTestId('export-csv').click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(
+        /^ensino-superior-grelha-\d{8}\.csv$/,
+    );
+    await page.getByTestId('with-criteria').check();
+    await expect(page.getByTestId('print-criteria')).toContainText(
+        'Define o conceito.',
+    );
+
+    // Outra prova, a partir da mesma estrutura, sem pontuações.
+    await page.goto(unit);
+    await page
+        .getByRole('button', { name: /Criar grelha de/ })
+        .first()
+        .click();
+    await page.getByTestId('copy-source').selectOption({ index: 1 });
+    await page.getByTestId('copy-apply').click();
+    await expect(page.getByTestId('items-total')).toHaveText(
+        'Total: 20 pontos',
+    );
+    await page.getByTestId('save-items').click();
+    await page.waitForURL(/\/superior\/grelhas\/[^/]+$/);
+    await expect(cell(page, 'Ana Exemplo', 'Q1 a)')).toHaveValue('');
+});

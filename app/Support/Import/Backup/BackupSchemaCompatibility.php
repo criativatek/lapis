@@ -7,7 +7,11 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (59) is what GenerateDataExport writes today. Version 59 (grelhas de correção por questões, Ensino
+ * CURRENT (60) is what GenerateDataExport writes today. Version 60 (grelhas do Ensino Superior, entrega 2) adds,
+ * inside `higher_education_grids`, `items[].criterion_note` and `students[].comment`/`comment_version` (both absent
+ * in a backup ≤59 ⇒ null/0). Earlier code refuses a v60 backup.
+ *
+ * Version 59 (grelhas de correção por questões, Ensino
  * Superior) adds the collection `higher_education_grids` (`ulid`, `class_ulid`, `component_ulid` or `season`,
  * `applied_on`, `revision`, `confirmed_at`, `confirmed_by_email`, and, nested, `items`, `cells` and `students` —
  * a grid is restored whole or not at all, never merged into an existing one) and, on each row of
@@ -466,7 +470,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 59;
+    public const int CURRENT = 60;
 
     public const int MINIMUM_SUPPORTED = 2;
 

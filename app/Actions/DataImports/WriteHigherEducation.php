@@ -288,6 +288,7 @@ class WriteHigherEducation
                     'ulid' => HigherEducationGridItem::query()->withoutGlobalScope('organization')->where('ulid', $item['ulid'])->exists() ? null : $item['ulid'],
                     'organization_id' => $organizationId, 'grid_id' => $grid->id, 'position' => $item['position'],
                     'group_label' => $item['group_label'], 'label' => $item['label'], 'max_points' => $item['max_points'],
+                    'criterion_note' => $item['criterion_note'],
                 ])->save();
                 $itemIds[(string) $item['ulid']] = (int) $model->getKey();
             }
@@ -305,6 +306,7 @@ class WriteHigherEducation
                     'organization_id' => $organizationId, 'grid_id' => $grid->id,
                     'enrollment_id' => $this->resolveRequiredId($student['enrollment_ulid'], $enrollmentsByUlid, 'inscrição da grelha de correção'),
                     'status' => $student['status'], 'version' => $student['version'], 'updated_by' => $student['updated_by'],
+                    'comment' => $student['comment'], 'comment_version' => $student['comment_version'],
                     'transferred_event_id' => $student['transferred_event_ulid'] === null ? null
                         : HigherEducationScoreEvent::query()->where('class_id', $classId)->where('ulid', $student['transferred_event_ulid'])->value('id'),
                     'transferred_attempt_id' => $student['transferred_attempt_ulid'] === null ? null : ($attemptIds[(string) $student['transferred_attempt_ulid']] ?? null),

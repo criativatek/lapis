@@ -186,7 +186,7 @@ class EnrollmentHistory
         return match ($table) {
             'higher_education_grid_cells' => DB::table($table)->where('state', '!=', 'pending'),
             'higher_education_grid_students' => DB::table($table)->where(fn (Builder $query) => $query->where('status', '!=', 'pending')
-                ->orWhereNotNull('transferred_event_id')->orWhereNotNull('transferred_attempt_id')),
+                ->orWhereNotNull('transferred_event_id')->orWhereNotNull('transferred_attempt_id')->orWhereNotNull('comment')),
             default => DB::table($table),
         };
     }
@@ -211,7 +211,7 @@ class EnrollmentHistory
         // Só as vazias: uma correção lançada entretanto fica, e a chave estrangeira trava a remoção.
         DB::table('higher_education_grid_cells')->where('enrollment_id', $enrollment->getKey())->where('state', 'pending')->delete();
         DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->getKey())->where('status', 'pending')
-            ->whereNull('transferred_event_id')->whereNull('transferred_attempt_id')->delete();
+            ->whereNull('transferred_event_id')->whereNull('transferred_attempt_id')->whereNull('comment')->delete();
     }
 
     /**

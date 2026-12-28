@@ -4,6 +4,7 @@ namespace App\Services\HigherEducation\Grid;
 
 use App\Domain\HigherEducation\DecimalString;
 use App\Models\ClassGroup;
+use App\Models\EducationLevel;
 use App\Models\HigherEducationGrid;
 use App\Models\HigherEducationGridCell;
 use App\Models\HigherEducationGridStudent;
@@ -41,11 +42,16 @@ class GridView
                 ];
             }
         }
+        $commentsEnabled = (bool) config('lapis.higher_education.grid_comments');
         $statuses = [];
+        $comments = [];
         foreach ($this->state->students($grid) as $enrollmentId => $student) {
             $enrollment = $enrollmentUlids->get($enrollmentId);
             if ($enrollment !== null) {
                 $statuses[$enrollment] = ['status' => $student->status, 'version' => $student->version];
+                if ($commentsEnabled && $student->comment_version > 0) {
+                    $comments[$enrollment] = ['comment' => $student->comment, 'version' => $student->comment_version];
+                }
             }
         }
 
@@ -64,6 +70,8 @@ class GridView
             'groups' => $groups->map(fn (ClassGroup $group): array => ['ulid' => $group->ulid, 'name' => $group->label])->values()->all(),
             'cells' => (object) $cells,
             'statuses' => (object) $statuses,
+            'commentsEnabled' => $commentsEnabled,
+            'comments' => (object) $comments,
             'scope' => [
                 'organizationUlid' => app(CurrentOrganization::class)->get()->ulid,
                 'userId' => auth()->id(),
@@ -88,8 +96,39 @@ class GridView
                 $grid->items->all(),
             ),
             'deletable' => $withData === [] && ! $grid->students()->where(fn ($query) => $query->where('status', '!=', HigherEducationGridStudent::STATUS_PENDING)
-                ->orWhereNotNull('transferred_event_id')->orWhereNotNull('transferred_attempt_id'))->exists(),
+                ->orWhereNotNull('transferred_event_id')->orWhereNotNull('transferred_attempt_id')->orWhereNotNull('comment'))->exists(),
+            // Só numa grelha ainda sem questões: copiar por cima de questões gravadas não é o que se quer.
+            'sources' => $grid->items->isEmpty() && $this->canEdit($grid->schoolClass) ? $this->sources($grid) : [],
         ];
+    }
+
+    /**
+     * As estruturas que o docente pode reutilizar: as grelhas com questões das unidades do Ensino
+     * Superior em que é docente com escrita (não como observador), nesta organização. O filtro vai na
+     * consulta, antes do limite. Só questões, cotações e critérios; nada de estudantes.
+     *
+     * @return list<array{ulid: string, title: string, items: list<array{group: string|null, label: string, max_points: string, criterion: string|null}>}>
+     */
+    private function sources(HigherEducationGrid $grid): array
+    {
+        $grids = HigherEducationGrid::query()
+            ->whereKeyNot($grid->getKey())
+            ->whereHas('items')
+            ->whereHas('schoolClass', fn ($query) => $query
+                ->whereHas('academicYear', fn ($year) => $year->where('education_level', EducationLevel::Higher))
+                ->whereHas('teachers', fn ($teachers) => $teachers->whereKey(auth()->id())->where('class_teachers.role', '!=', 'observer')))
+            ->with(['items', 'component', 'schoolClass.subject', 'schoolClass.academicYear'])
+            ->latest('id')
+            ->limit(200)
+            ->get();
+
+        return array_values($grids->map(fn (HigherEducationGrid $source): array => [
+            'ulid' => $source->ulid,
+            'title' => "{$source->title()} · {$source->schoolClass->subject->name} ({$source->schoolClass->label}, {$source->schoolClass->academicYear->label})",
+            'items' => array_map(fn (array $item): array => [
+                'group' => $item['group'], 'label' => $item['label'], 'max_points' => $item['max_points'], 'criterion' => $item['criterion'],
+            ], $this->items($source)),
+        ])->all());
     }
 
     /**
@@ -102,7 +141,7 @@ class GridView
         return [
             ...$this->header($grid),
             'rows' => array_map(
-                fn (array $row): array => Arr::except($row, ['enrollment_id', 'attempt_id', 'portfolio_points']),
+                fn (array $row): array => Arr::except($row, ['enrollment_id', 'attempt_id', 'portfolio_points', 'ambiguous', 'on_sheet']),
                 $this->review->rows($grid),
             ),
             'closed' => $this->state->closedReason($grid->schoolClass),
@@ -140,7 +179,7 @@ class GridView
     }
 
     /**
-     * @return list<array{ulid: string, group: string|null, label: string, max_points: string}>
+     * @return list<array{ulid: string, group: string|null, label: string, max_points: string, criterion: string|null}>
      */
     private function items(HigherEducationGrid $grid): array
     {
@@ -149,6 +188,7 @@ class GridView
             'group' => $item->group_label,
             'label' => $item->label,
             'max_points' => $item->max_points,
+            'criterion' => $item->criterion_note,
         ])->all());
     }
 
