@@ -56,6 +56,7 @@ class AiUsageSummary
         return $this->summarise(
             AiUsageEvent::query()
                 ->forOrganization($organization->getKey())
+                ->platformFunded()
                 ->where('created_at', '>=', $since)
                 ->get(),
             $since,
@@ -79,7 +80,7 @@ class AiUsageSummary
     public function platform(CarbonInterface $since): array
     {
         return $this->summarise(
-            AiUsageEvent::query()->where('created_at', '>=', $since)->get(),
+            AiUsageEvent::query()->platformFunded()->where('created_at', '>=', $since)->get(),
             $since,
         );
     }

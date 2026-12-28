@@ -11,10 +11,16 @@ namespace App\Services\Ai\Budget;
  * accounts (`AiExemptAccounts`): reserved, settled and reconciled the same way,
  * but totalled apart and with no money limit, so that it never lowers the
  * balance everybody else has. Anything unmarked is `Platform`.
+ *
+ * `Personal` is the teacher's own account at a vendor (ADR-0024): the vendor
+ * charges the teacher, the platform pays nothing, and it NEVER enters the
+ * ledger — `AiBudgetLedger::reserve()` refuses it.
  */
 enum AiFundingSource: string
 {
     case Platform = 'platform';
 
     case Exempt = 'exempt';
+
+    case Personal = 'personal';
 }
