@@ -190,7 +190,7 @@ describe('UMA figura de cada vez', () => {
 });
 
 describe('presença', () => {
-    it('desligada (a omissão): nenhuma figura, nem em conta nova, nem no painel', async () => {
+    it('desligada (escolha expressa): nenhuma figura, nem em conta nova, nem no painel', async () => {
         await render(lapisProps({ presence: 'desligado' }), [welcome()]);
         expect(figures()).toHaveLength(0);
         expect(access()).toBeNull();
@@ -317,6 +317,14 @@ describe('o acolhimento', () => {
 
         await click(document.querySelector('[data-lapis-enable]'));
         expect(put).toHaveBeenCalledWith('/settings/lapis-presence', { presence: 'completo' }, expect.anything());
+    });
+
+    it.each(['discreto', 'completo'])('na presença «%s» (já ativa, «discreto» é a omissão) não há convite para ligar', async (value) => {
+        await render(lapisProps({ presence: value }), [welcome()]);
+
+        expect(document.querySelector('[data-lapis-moment]')).not.toBeNull();
+        expect(document.querySelector('[data-lapis-enable]')).toBeNull();
+        expect(document.querySelector('[data-lapis-moment]')?.textContent).not.toContain('Ligar o Lápis');
     });
 });
 

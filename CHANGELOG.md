@@ -27,7 +27,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.335.10] — 2026-12-28
 
-> **A turma de demonstração sempre à mão.** Sem migrações; a demonstração e os dados não mudam.
+> **O Lápis, discreto, e a turma de demonstração sempre à mão.** Sem migrações; a demonstração e os dados não mudam.
+
+### Novo
+- Conheça o Lápis, o seu companheiro de ajuda no LÁPISPRO. Disponível de forma discreta para o acompanhar na utilização da plataforma. Pode personalizar a sua presença ou desligá-lo em Configurações → Aparência.
 
 ### Melhorado
 - A turma de demonstração passa a ter uma ligação permanente em **Configuração e ajuda › Ajuda**, entre o Centro de

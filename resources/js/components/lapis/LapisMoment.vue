@@ -8,7 +8,8 @@ import { useLapisHelp } from '@/composables/useLapisHelp';
 /**
  * O acolhimento de uma conta nova: um cartão neutro em fluxo (nunca um diálogo, nunca rouba o
  * foco), mostrado UMA vez a cada conta neste browser e dispensável. O texto vale sem a figura.
- * A figura nasce desligada: o cartão deixa ligá-la ali mesmo, sem nunca o fazer sozinho.
+ * Sem escolha a presença é «Discreta» (já ativa): o cartão não convida a ligar nada. Só a quem a
+ * desligou expressamente o cartão deixa ligá-la ali mesmo, sem nunca o fazer sozinho.
  */
 defineProps<{ title: string }>();
 
