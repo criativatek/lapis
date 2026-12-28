@@ -9,7 +9,7 @@ php artisan lapis:student-erase <organização> <ulid-estudante>
 php artisan lapis:student-erase <organização> <ulid-estudante> --apply --operator=<id> --instructed-by=<id-titular> --ref=REF-2027-001
 ```
 
-Sem `--unit`, retira a identificação do estudante: o nome passa a uma designação neutra e saem o número, a data de nascimento e os textos livres. As classificações ficam sob o pseudónimo, por isso não é anonimização.
+Sem `--unit`, retira a identificação do estudante: o nome passa a uma designação neutra e saem o número, a data de nascimento e os textos livres (justificações, motivos, retificações e comentários das grelhas de correção). As classificações ficam sob o pseudónimo, por isso não é anonimização.
 
 | Opção | Efeito |
 |---|---|

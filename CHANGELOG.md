@@ -37,7 +37,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - As páginas públicas, a comparação de planos e o Plano passam a dizer com mais rigor o que está incluído em cada plano: o que é do plano Pro aparece assinalado, e as áreas em fase experimental (Educação Especial e Inclusão, Ensino Superior) aparecem como tal, com uma ligação para falar connosco.
 - A colaboração entre colegas fica explicada: receber, aceitar e responder a pedidos está em todos os planos; convidar colegas e iniciar pedidos diretos é do plano Pro.
 - O Centro de Ajuda ganha um artigo sobre planos e renovação.
-- Ensino Superior: se um acesso terminar, a área continua disponível para consulta e exportação do que já fez — o seu trabalho nunca fica fechado.
+- Ensino Superior: se um acesso chegar ao fim do prazo, a área continua disponível para consulta e exportação do que já fez.
 
 ### Interno
 - Comandos de apoio a pedidos de apagamento, com simulação por omissão e registo na auditoria.

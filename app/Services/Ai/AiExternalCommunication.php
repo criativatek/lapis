@@ -46,6 +46,16 @@ class AiExternalCommunication
         return $this->providers->configuredDriver() === null ? 'no_engine' : null;
     }
 
+    /**
+     * Allowed AND a vendor credential is in place: what a page that only
+     * announces AI (the commercial offer) needs to know, without reaching the
+     * registry itself.
+     */
+    public function readyToServe(): bool
+    {
+        return $this->allowed() && $this->providers->isConfigured();
+    }
+
     /** The sentence an operator reads when a refresh is refused. */
     public function message(): string
     {

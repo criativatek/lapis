@@ -4,7 +4,6 @@ namespace App\Support\Commercial;
 
 use App\Models\Organization;
 use App\Services\Ai\AiExternalCommunication;
-use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Services\Ai\Gateway\AiUseCase;
 use Illuminate\Support\Carbon;
@@ -37,7 +36,6 @@ class CommercialOffer
         protected FounderSeats $seats,
         protected AiExternalCommunication $ai,
         protected AiFeatureSwitches $aiSwitches,
-        protected AiTextProviders $aiProviders,
     ) {}
 
     public static function regularCents(): int
@@ -119,7 +117,7 @@ class CommercialOffer
         $state = $attributes->get(self::class.'.ai');
 
         if (! is_array($state)) {
-            $connected = $this->ai->allowed() && $this->aiProviders->isConfigured();
+            $connected = $this->ai->readyToServe();
             $on = fn (AiUseCase $useCase): bool => $connected && $this->aiSwitches->isOn($useCase);
 
             $state = [

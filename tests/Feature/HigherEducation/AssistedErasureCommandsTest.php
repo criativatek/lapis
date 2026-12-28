@@ -309,6 +309,24 @@ class AssistedErasureCommandsTest extends TestCase
         $this->assertSame(0, DB::table('student_merges')->whereNotNull('discarded_identity')->count());
     }
 
+    public function test_the_grid_comment_on_the_student_is_reported_and_cleared(): void
+    {
+        config(['lapis.higher_education.grid_comments' => true]);
+        $grid = $this->grid(0, ['10']);
+        $enrollment = $this->inTenant($this->heOrganization, fn () => $this->target()->enrollments()->firstOrFail());
+        $this->heAct()->put("/superior/grelhas/{$grid->ulid}/comentario", [
+            'enrollment' => $enrollment->ulid, 'comment' => 'Texto fictício sobre o estudante', 'version' => 0,
+        ])->assertOk();
+        $versionBefore = (int) DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment_version');
+
+        $this->assertSame(1, $this->report()['details']['grid_comments']);
+        $this->assertSame('applied', $this->report($this->applying())['status']);
+
+        $this->assertSame(0, DB::table('higher_education_grid_students')->whereNotNull('comment')->count());
+        $this->assertSame($versionBefore + 1, (int) DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment_version'));
+        $this->assertSame('nothing', $this->report($this->applying())['status']);
+    }
+
     public function test_purging_exports_removes_the_files_and_is_audited(): void
     {
         Storage::fake('local');

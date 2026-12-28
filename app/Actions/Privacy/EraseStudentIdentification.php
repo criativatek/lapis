@@ -50,6 +50,8 @@ class EraseStudentIdentification
                 ->count(),
             'event_texts' => $this->texts($student, 'higher_education_score_events', ['justification', 'reason'])->count(),
             'correction_texts' => $this->texts($student, 'higher_education_corrections', ['previous', 'new', 'reason'])->count(),
+            // Comentário do docente na grelha de correção: texto livre sobre o estudante.
+            'grid_comments' => $this->texts($student, 'higher_education_grid_students', ['comment'])->count(),
             // Identificação que uma união de registos descartou (nome, número, data, fotografia).
             'merge_identities' => $this->mergeIdentities($student)->count(),
         ];
@@ -59,7 +61,7 @@ class EraseStudentIdentification
     public function isDone(array $found): bool
     {
         return $found['neutral_name'] && ! $found['number'] && ! $found['birth_date']
-            && $found['improvement_texts'] === 0 && $found['event_texts'] === 0 && $found['correction_texts'] === 0 && $found['merge_identities'] === 0;
+            && $found['improvement_texts'] === 0 && $found['event_texts'] === 0 && $found['correction_texts'] === 0 && $found['grid_comments'] === 0 && $found['merge_identities'] === 0;
     }
 
     public function apply(Student $student, User $operator, int $instructedBy, string $reference): void
@@ -79,6 +81,9 @@ class EraseStudentIdentification
                 ->update(['justification' => null, 'reason' => null]);
             $this->texts($student, 'higher_education_corrections', ['previous', 'new', 'reason'])
                 ->update(['previous' => null, 'new' => null, 'reason' => null]);
+            // A versão sobe para que um separador ainda aberto não volte a gravar o texto antigo.
+            $this->texts($student, 'higher_education_grid_students', ['comment'])
+                ->update(['comment' => null, 'comment_version' => DB::raw('comment_version + 1')]);
             $this->mergeIdentities($student)->update(['discarded_identity' => null]);
 
             $this->audit->record(self::EVENT, $student, $operator,
@@ -90,6 +95,7 @@ class EraseStudentIdentification
                     'improvement_texts' => $found['improvement_texts'],
                     'event_texts' => $found['event_texts'],
                     'correction_texts' => $found['correction_texts'],
+                    'grid_comments' => $found['grid_comments'],
                     'merge_identities' => $found['merge_identities'],
                 ]);
         });
