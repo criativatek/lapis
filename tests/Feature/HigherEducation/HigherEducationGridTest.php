@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationGrids;
 use Tests\TestCase;
 
@@ -24,6 +25,7 @@ use Tests\TestCase;
  */
 class HigherEducationGridTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsHigherEducationGrids;
     use RefreshDatabase;
 
@@ -327,8 +329,16 @@ class HigherEducationGridTest extends TestCase
         [$this->heTeacher, $this->heOrganization, $this->heClass] = $owner;
         $colleague = $this->plainUser('Colega Fictício');
         $this->heOrganization->members()->attach($colleague, ['joined_at' => now()]);
-        $this->actAs($colleague, $this->heOrganization)->get("/superior/grelhas/{$grid->ulid}")->assertForbidden();
-        $this->actAs($colleague, $this->heOrganization)->put("/superior/grelhas/{$grid->ulid}/celulas", ['cells' => [], 'students' => []])->assertForbidden();
+        $as = fn (): static => $this->actAs($colleague, $this->heOrganization);
+        $as()->get("/superior/grelhas/{$grid->ulid}")->assertForbidden();
+        // Antes de aceitar as condições quem responde é o portão; depois, a Policy.
+        $as()->put("/superior/grelhas/{$grid->ulid}/celulas", ['cells' => [], 'students' => []])->assertRedirect('/superior/condicoes');
+        $as()->putJson("/superior/grelhas/{$grid->ulid}/celulas", ['cells' => [], 'students' => []])
+            ->assertForbidden()->assertJsonPath('reason', 'higher_education_conditions');
+        $this->acceptHigherEducationConditions($this->heOrganization);
+        $as()->put("/superior/grelhas/{$grid->ulid}/celulas", ['cells' => [], 'students' => []])->assertForbidden();
+        $as()->putJson("/superior/grelhas/{$grid->ulid}/celulas", ['cells' => [], 'students' => []])
+            ->assertForbidden()->assertJsonMissingPath('reason');
     }
 
     #[Test]
@@ -542,5 +552,20 @@ class HigherEducationGridTest extends TestCase
         $attempt = $this->inTenant($this->heOrganization, fn () => HigherEducationExamAttempt::query()->sole());
 
         return [$attempt->status, $attempt->score];
+    }
+
+    #[Test]
+    public function pending_conditions_make_the_grid_read_only_and_say_why(): void
+    {
+        $this->higherUnit();
+        $grid = $this->grid(0, ['20']);
+        DB::table('higher_education_condition_acceptances')->delete();
+
+        $this->heAct()->get("/superior/grelhas/{$grid->ulid}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canEdit', false)->where('conditionsNotice', fn (?string $notice): bool => str_contains((string) $notice, 'aceitar as condições')));
+        $this->heAct()->putJson("/superior/grelhas/{$grid->ulid}/celulas", ['cells' => [], 'students' => []])
+            ->assertForbidden()->assertJsonPath('reason', 'higher_education_conditions');
+        $this->heAct()->withHeader('X-Inertia', 'true')->post("/superior/grelhas/{$grid->ulid}/confirmar", ['rows' => []])
+            ->assertSessionHasErrors('conditions');
     }
 }

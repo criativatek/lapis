@@ -50,6 +50,7 @@ const props = defineProps<{
     rows: ReviewRow[];
     closed: string | null;
     canEdit: boolean;
+    conditionsNotice?: string | null;
 }>();
 
 const base = `/superior/grelhas/${props.grid.ulid}`;
@@ -213,6 +214,17 @@ const ACTIONS: Record<string, string> = {
             >
         </p>
         <SyntheticDataNotice />
+        <p
+            v-if="conditionsNotice"
+            class="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+            role="note"
+            data-test="conditions-notice"
+        >
+            {{ conditionsNotice }}
+            <a href="/superior/condicoes" class="text-primary underline"
+                >Ver condições</a
+            >
+        </p>
         <PageHeader
             :title="`Conferência · ${grid.title}`"
             :description="`${unit.name} · ${unit.label} · ${unit.year_label} · classificação em ${formatPoints(grid.scale)}`"

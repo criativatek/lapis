@@ -9,6 +9,7 @@ use App\Models\HigherEducationGridCell;
 use App\Models\HigherEducationGridStudent;
 use App\Models\SchoolClass;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\Conditions;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
@@ -134,6 +135,7 @@ class GridView
                 'confirmed_at' => $grid->confirmed_at?->toIso8601String(),
             ],
             'canEdit' => $this->canEdit($class),
+            'conditionsNotice' => $this->conditionsNotice($class),
         ];
     }
 
@@ -152,6 +154,19 @@ class GridView
 
     private function canEdit(SchoolClass $class): bool
     {
-        return Gate::allows('manageAssessmentMoments', $class) && app(Entitlements::class)->allows('higher_education');
+        return Gate::allows('manageAssessmentMoments', $class) && app(Entitlements::class)->allows('higher_education')
+            && $this->conditionsNotice($class) === null;
+    }
+
+    /** O motivo do portão das condições, para quem escreveria nesta unidade e agora não pode. */
+    private function conditionsNotice(SchoolClass $class): ?string
+    {
+        $user = auth()->user();
+        if ($user === null || ! Gate::allows('manageAssessmentMoments', $class)) {
+            return null;
+        }
+        $organization = app(CurrentOrganization::class)->get();
+
+        return Conditions::canWrite($organization, $user) ? null : Conditions::refusal($organization, $user);
     }
 }

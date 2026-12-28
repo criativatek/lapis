@@ -390,4 +390,30 @@ describe('grelha de correção do Ensino Superior', () => {
             localStorage.getItem('lapis:grid-draft:o1:1:g1~fechado'),
         ).toBeNull();
     });
+
+    it('a recusa das condições diz o motivo e guarda o que se escreveu', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 403,
+                json: async () => ({
+                    reason: 'higher_education_conditions',
+                    message:
+                        'Antes de alterar, é preciso aceitar as condições.',
+                }),
+            })),
+        );
+        open();
+        await type('e1', 'q1', '8');
+        await settle();
+
+        const failure = wrapper!.get('[data-test="save-failure"]');
+        expect(failure.text()).toContain('aceitar as condições');
+        expect(failure.text()).not.toContain('Já não pode alterar');
+        expect(failure.get('a').attributes('href')).toBe('/superior/condicoes');
+        expect(wrapper!.get('[data-test="save-status"]').text()).toBe(
+            'Por guardar',
+        );
+    });
 });

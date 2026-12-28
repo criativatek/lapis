@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
+use App\Actions\HigherEducation\AcceptHigherEducationConditions;
 use App\Actions\HigherEducation\SaveHigherEducationRegime;
 use App\Domain\HigherEducation\RegimeTemplate;
 use App\Models\AcademicYear;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Services\ClassService;
 use App\Services\StudentEnrollmentService;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\Conditions;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Env;
@@ -51,6 +53,9 @@ class E2EHigherEducationSeeder extends Seeder
         app(GrantCapabilitiesDirectly::class)->handle($organization, $lecturer, ['higher_education'], 90, 'Cenário fictício dos testes');
         $lecturer->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
+
+        // Sem a aceitação das condições a área fica só para consulta.
+        app(AcceptHigherEducationConditions::class)->handle($organization, $lecturer, Conditions::SYNTHETIC);
 
         app(CurrentOrganization::class)->runFor($organization, function () use ($lecturer): void {
             Auth::setUser($lecturer);

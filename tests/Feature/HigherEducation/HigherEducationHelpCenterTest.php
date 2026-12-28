@@ -87,7 +87,7 @@ class HigherEducationHelpCenterTest extends TestCase
         $center = app(HelpCenter::class);
         $articles = $center->all()->filter(fn (HelpArticle $article): bool => $article->audience === HelpArticle::HIGHER_EDUCATION);
 
-        $this->assertCount(6, $articles);
+        $this->assertCount(7, $articles);
 
         foreach ($articles as $article) {
             foreach ($article->related as $id) {

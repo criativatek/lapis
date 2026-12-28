@@ -77,6 +77,8 @@ export function useHigherEducationGridSync(options: {
     const errors = reactive<Record<string, string>>({});
     const saving = ref(false);
     const failure = ref<string | null>(null);
+    /** A recusa veio do portão das condições: a página oferece a ligação para as ler. */
+    const conditions = ref(false);
     const restored = ref(0);
     /** O que vai a caminho: enquanto lá está, o que se vê nunca se dá por guardado. */
     const inFlight = new Map<string, CellValue>();
@@ -240,6 +242,21 @@ export function useHigherEducationGridSync(options: {
 
             if (!response.ok) {
                 const expired = [401, 419].includes(response.status);
+                const refusal =
+                    response.status === 403
+                        ? ((await response.json().catch(() => null)) as {
+                              reason?: string;
+                              message?: string;
+                          } | null)
+                        : null;
+
+                if (refusal?.reason === 'higher_education_conditions') {
+                    failure.value = `${refusal.message} O que escreveu fica neste dispositivo.`;
+                    conditions.value = true;
+
+                    return;
+                }
+
                 failure.value = expired
                     ? 'A sessão terminou. O que escreveu fica neste dispositivo: recarregue a página e inicie sessão.'
                     : response.status === 403
@@ -258,6 +275,7 @@ export function useHigherEducationGridSync(options: {
                 students: CellResult[];
             };
             failure.value = null;
+            conditions.value = false;
             attempt = 0;
 
             for (const result of reply.cells) {
@@ -521,6 +539,7 @@ export function useHigherEducationGridSync(options: {
     return {
         status,
         failure,
+        conditions,
         restored,
         conflicts,
         errors,

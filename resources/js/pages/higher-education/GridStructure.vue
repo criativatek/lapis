@@ -37,6 +37,7 @@ const props = defineProps<{
     }[];
     deletable: boolean;
     canEdit: boolean;
+    conditionsNotice?: string | null;
 }>();
 
 type Row = {
@@ -155,6 +156,17 @@ function destroy(): void {
             >
         </p>
         <SyntheticDataNotice />
+        <p
+            v-if="conditionsNotice"
+            class="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+            role="note"
+            data-test="conditions-notice"
+        >
+            {{ conditionsNotice }}
+            <a href="/superior/condicoes" class="text-primary underline"
+                >Ver condições</a
+            >
+        </p>
         <PageHeader
             :title="`Questões · ${grid.title}`"
             :description="`${unit.name} · ${unit.label} · ${unit.year_label}. A cotação total é a que quiser (10, 20, 100, 200…).`"
@@ -244,7 +256,7 @@ function destroy(): void {
                         <Trash2 class="size-4" />
                     </Button>
                 </div>
-                <InputError :message="errors.items" />
+                <InputError :message="errors.items ?? errors.conditions" />
                 <p class="text-sm font-semibold" data-test="items-total">
                     Total: {{ total }} pontos
                 </p>

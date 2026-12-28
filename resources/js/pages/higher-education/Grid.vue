@@ -58,6 +58,7 @@ const props = defineProps<{
     statuses: Record<string, { status: string; version: number }>;
     scope: GridDraftScope;
     canEdit: boolean;
+    conditionsNotice?: string | null;
 }>();
 
 const base = `/superior/grelhas/${props.grid.ulid}`;
@@ -440,6 +441,17 @@ async function openReview(): Promise<void> {
             >
         </p>
         <SyntheticDataNotice />
+        <p
+            v-if="conditionsNotice"
+            class="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+            role="note"
+            data-test="conditions-notice"
+        >
+            {{ conditionsNotice }}
+            <a href="/superior/condicoes" class="text-primary underline"
+                >Ver condições</a
+            >
+        </p>
         <PageHeader
             :title="grid.title"
             :description="`${unit.name} · ${unit.label} · ${unit.year_label} · cotação total ${formatPoints(grid.total)} · classificação em ${formatPoints(grid.scale)}`"
@@ -561,6 +573,13 @@ async function openReview(): Promise<void> {
                 data-test="save-failure"
             >
                 {{ sync.failure.value }}
+                <a
+                    v-if="sync.conditions.value"
+                    href="/superior/condicoes"
+                    target="_blank"
+                    class="text-primary underline"
+                    >Ver condições</a
+                >
             </p>
             <p
                 v-if="sync.restored.value > 0"
