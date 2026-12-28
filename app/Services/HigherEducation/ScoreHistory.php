@@ -119,6 +119,40 @@ class ScoreHistory
         ]);
     }
 
+    /**
+     * Várias linhas numa só inserção (a confirmação de uma grelha inteira). Os valores passam pelo
+     * modelo, por isso os textos ficam cifrados como em `record()`.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    public function recordMany(SchoolClass $class, User $recorder, ?string $operation, array $rows): void
+    {
+        $now = now();
+        $events = array_map(function (array $attributes) use ($class, $recorder, $operation, $now): array {
+            $event = new HigherEducationScoreEvent([
+                ...$attributes,
+                'class_id' => $class->id,
+                'operation_ulid' => $operation,
+                'recorded_by' => $recorder->id,
+            ]);
+            $event->forceFill(['ulid' => $event->newUniqueId(), 'organization_id' => $class->organization_id, 'created_at' => $now]);
+
+            // A mesma lista de colunas em todas as linhas: é uma só inserção.
+            return $event->getAttributes() + array_fill_keys([
+                'component_id', 'exam_attempt_id', 'previous_status', 'previous_value', 'previous_portfolio_points',
+                'new_status', 'new_value', 'new_portfolio_points', 'max_score', 'justification', 'reason',
+            ], null);
+        }, $rows);
+
+        foreach (array_chunk($events, 200) as $chunk) {
+            HigherEducationScoreEvent::query()->insert(array_map(function (array $event): array {
+                ksort($event);
+
+                return $event;
+            }, $chunk));
+        }
+    }
+
     public static function scoreKey(int $enrollmentId, int $componentId): string
     {
         return "{$enrollmentId}|{$componentId}";

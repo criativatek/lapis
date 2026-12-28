@@ -498,6 +498,7 @@ class EnrollmentRemovalTest extends TestCase
         // Uma query pelos ids da turma, mais uma por relação. NUNCA uma por
         // aluno: doze alunos ou trinta, o custo é o mesmo — que é a condição
         // sob a qual esta antecipação pode viver no ecrã da turma.
+        // 22, com as duas relações da grelha de correção do superior (células e estados).
         // 20, MEDIDO E NÃO DEDUZIDO — 1 + 18 + 1 (as três tabelas do ensino superior
         // experimental — provas, melhorias e exames — passaram a ser relações, e o
         // histórico das classificações do superior é a quarta).
@@ -520,7 +521,7 @@ class EnrollmentRemovalTest extends TestCase
         // VINTE E UMA desde o histórico das retificações do Ensino Superior: é mais
         // uma entrada de `RELATIONS` (`higher_education_corrections`), logo mais uma
         // query fixa, que continua a não depender do número de alunos.
-        $this->assertLessThanOrEqual(21, $queries, 'idsWithHistoryIn cresceu com o número de alunos.');
+        $this->assertLessThanOrEqual(23, $queries, 'idsWithHistoryIn cresceu com o número de alunos.');
     }
 
     #[Test]

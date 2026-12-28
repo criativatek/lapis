@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai;
 
+use App\Models\PlatformSetting;
 use App\Services\Ai\Providers\AnthropicProvider;
 use App\Services\Ai\Providers\ChatCompletionsProvider;
 use App\Services\Ai\Providers\FakeAiTextProvider;
@@ -87,8 +88,8 @@ class AiTextProviders
         }
 
         return match ($configured) {
-            'gemini', 'anthropic' => $this->missingSetting(['key', 'model']),
-            'chat-completions' => $this->missingSetting(['endpoint', 'key', 'model']),
+            'gemini', 'anthropic' => $this->missingSetting(['key', 'model']) ?? $this->sharedCredentialReason(),
+            'chat-completions' => $this->missingSetting(['endpoint', 'key', 'model']) ?? $this->sharedCredentialReason(),
             'fake' => $this->app->isProduction() ? 'fake_in_production' : null,
             default => 'unknown_driver',
         };
@@ -111,6 +112,100 @@ class AiTextProviders
         // two calls in one request see the same engine — which is what lets a
         // test script a sequence of answers and have them arrive in order.
         return $this->app->make($driver);
+    }
+
+    /**
+     * Why the administration workspace cannot be used, or null when it can.
+     *
+     * IT IS JUDGED WITH ITS OWN CREDENTIAL ONLY, and there is no fallback in
+     * either direction: without it the exempt accounts have no engine, and the
+     * production credential is never lent to them. The credential belongs to
+     * one vendor, so with any other vendor in force there is none to send.
+     */
+    public function administrationUnavailableReason(): ?string
+    {
+        $configured = $this->configuredDriver();
+
+        if ($configured === null) {
+            return 'off';
+        }
+
+        if ($configured === 'fake' && $this->app->isProduction()) {
+            return 'fake_in_production';
+        }
+
+        if ($configured !== 'fake') {
+            // A mesma lista fechada de fornecedores aprovados das contas regulares.
+            if (in_array($configured, ['gemini', 'chat-completions', 'anthropic'], strict: true) && ! $this->isApproved($configured)) {
+                return 'provider_not_approved';
+            }
+
+            // E a credencial é de um só fornecedor.
+            if ($configured !== 'anthropic') {
+                return 'credential_missing';
+            }
+
+            if (($reason = $this->missingSetting(['model'])) !== null) {
+                return $reason;
+            }
+        }
+
+        return $this->administrationKey() === null ? 'credential_missing' : null;
+    }
+
+    /**
+     * An engine holding the administration credential. Built for the one call
+     * and never shared: the engine regular users get cannot end up with it.
+     *
+     * @throws AiUnavailable when the administration workspace cannot be used
+     */
+    public function makeForAdministration(): AiTextProvider
+    {
+        if ($this->administrationUnavailableReason() !== null) {
+            throw AiUnavailable::administrationCredential();
+        }
+
+        return $this->configuredDriver() === 'fake'
+            ? $this->app->make(FakeAiTextProvider::class)
+            : $this->app->make(AnthropicProvider::class, ['key' => $this->administrationKey()]);
+    }
+
+    /** Whether this is the administration credential, stored or from the server. */
+    public function isAdministrationKey(string $key): bool
+    {
+        foreach ([$this->storedAdministrationKey(), config('lapis.ai.admin_key')] as $administration) {
+            $administration = trim((string) $administration);
+
+            if ($administration !== '' && hash_equals($administration, trim($key))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The production engine never runs on the administration credential. */
+    protected function sharedCredentialReason(): ?string
+    {
+        return $this->isAdministrationKey((string) config('lapis.ai.key')) ? 'credential_shared' : null;
+    }
+
+    /**
+     * Stored in the backoffice, or from the private server setting. The same
+     * value as the production one counts as none: it would bill the production
+     * workspace.
+     */
+    protected function administrationKey(): ?string
+    {
+        $key = trim((string) ($this->storedAdministrationKey() ?? config('lapis.ai.admin_key')));
+
+        return $key === '' || hash_equals(trim((string) config('lapis.ai.key')), $key) ? null : $key;
+    }
+
+    /** Null as well where there is no settings table to read yet. */
+    protected function storedAdministrationKey(): ?string
+    {
+        return rescue(fn (): ?string => PlatformSetting::query()->first()?->aiAdminCredential(), null, report: false);
     }
 
     /**

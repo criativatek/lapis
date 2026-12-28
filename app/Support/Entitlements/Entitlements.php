@@ -66,6 +66,21 @@ class Entitlements
     }
 
     /**
+     * Whether an override in force explicitly withdraws this module from the
+     * organization — as opposed to its plan merely not including it.
+     */
+    public function isSwitchedOffFor(Organization $organization, string $moduleKey): bool
+    {
+        return OrganizationModuleOverride::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('enabled', false)
+            ->whereHas('module', fn ($query) => $query->where('key', $moduleKey))
+            ->get()
+            ->contains(fn (OrganizationModuleOverride $override): bool => $override->isInForce());
+    }
+
+    /**
      * @return array<string, AccessState>
      */
     public function accessStates(): array

@@ -3144,7 +3144,7 @@ class GenerateDataExport
      * @param  list<array<string, mixed>>  $studentNotebookRows  schema v41: the exporter's own pedagogical notebook entries
      * @param  list<array<string, mixed>>  $collaborationRequestRows  schema v42: the exporter's own external collaboration requests
      * @param  list<array<string, mixed>>  $directCollaborationRows  schema v47: the direct requests between personal accounts the exporter took part in (read-only record)
-     * @param  array{regimes?: list<array<string, mixed>>, components?: list<array<string, mixed>>, scores?: list<array<string, mixed>>, improvements?: list<array<string, mixed>>, attempts?: list<array<string, mixed>>, events?: list<array<string, mixed>>, corrections?: list<array<string, mixed>>}  $higherEducationRows  schema v55/v56: the higher education regimes, components, scores, improvements and exam attempts
+     * @param  array{regimes?: list<array<string, mixed>>, components?: list<array<string, mixed>>, scores?: list<array<string, mixed>>, improvements?: list<array<string, mixed>>, attempts?: list<array<string, mixed>>, events?: list<array<string, mixed>>, corrections?: list<array<string, mixed>>, grids?: list<array<string, mixed>>}  $higherEducationRows  schema v55/v56: the higher education regimes, components, scores, improvements and exam attempts
      * @param  array{pedagogical_resources: list<array<string, mixed>>, pedagogical_resource_links: list<array<string, mixed>>}|null  $resourceRows  schema v43
      * @param  list<array{material_key: string, label: string|null, hidden: bool, position: int}>  $materialPreferenceRows  schema v57: the exporter's own customisation of the materials catalogue
      * @param  list<array{consequence_ulid: string, fact_ulid: string, created_by: int}>  $consequenceLinks  schema v57: a warning (G2) and the facts that motivated it
@@ -3285,6 +3285,7 @@ class GenerateDataExport
                 'higher_education_exam_attempts',
                 'higher_education_score_events',
                 'higher_education_corrections',
+                'higher_education_grids',
                 'record_material_preferences',
                 'evidence_record_consequences',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
@@ -3435,6 +3436,7 @@ class GenerateDataExport
             'higher_education_score_events' => $higherEducationRows['events'] ?? [],
             // Schema v58 — o histórico das retificações (nome e número, inscrições e unidade), só acrescentado.
             'higher_education_corrections' => $higherEducationRows['corrections'] ?? [],
+            'higher_education_grids' => $higherEducationRows['grids'] ?? [],
             // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags (personal,
             // private) and the favourites/hidden marks they set on the system set (by `system_code`).
             'diary_tags' => $diaryTagRows['diary_tags'] ?? [],

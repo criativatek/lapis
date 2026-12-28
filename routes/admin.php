@@ -147,6 +147,12 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
             ->name('ai.models');
         Route::post('ai/credential', [AdminAiController::class, 'storeCredential'])->name('ai.credential.store');
         Route::delete('ai/credential', [AdminAiController::class, 'destroyCredential'])->name('ai.credential.destroy');
+        // The separate credential of the administration workspace.
+        Route::post('ai/admin-credential', [AdminAiController::class, 'storeAdminCredential'])->name('ai.admin-credential.store');
+        Route::delete('ai/admin-credential', [AdminAiController::class, 'destroyAdminCredential'])->name('ai.admin-credential.destroy');
+        Route::post('ai/admin-test', [AdminAiController::class, 'testAdminCredential'])
+            ->middleware('throttle:3,1,ai-admin-test')
+            ->name('ai.admin-test');
         // Spends real tokens on the operator's own account, so it is throttled.
         // An idle click is cheap; a stuck one, or a held-down button, is not.
         Route::post('ai/test', [AdminAiController::class, 'test'])

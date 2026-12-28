@@ -443,6 +443,7 @@ class ExecuteDataImport
                 'higher_education_exam_attempts_created' => $higherEducationCounts['higher_education_exam_attempts_created'],
                 'higher_education_score_events_created' => $higherEducationCounts['higher_education_score_events_created'],
                 'higher_education_corrections_created' => $higherEducationCounts['higher_education_corrections_created'],
+                'higher_education_grids_created' => $higherEducationCounts['higher_education_grids_created'],
                 'intervention_reading_anchors_created' => $readingAnchorsCreated,
                 'class_notebook_entries_created' => $classNotebookEntriesCreated,
                 'accompaniments_created' => $accompanimentsCreated,

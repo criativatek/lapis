@@ -18,8 +18,14 @@ use Illuminate\Support\Carbon;
  * @property int $settled_micros
  * @property int $alert_level
  * @property Carbon|null $exhausted_at
+ * @property int $exempt_reserved_micros
+ * @property int $exempt_settled_micros
+ * @property int $exempt_alerted_micros
  */
-#[Fillable(['month', 'reserved_micros', 'settled_micros', 'alert_level', 'exhausted_at'])]
+#[Fillable([
+    'month', 'reserved_micros', 'settled_micros', 'alert_level', 'exhausted_at',
+    'exempt_reserved_micros', 'exempt_settled_micros', 'exempt_alerted_micros',
+])]
 class AiBudgetMonth extends Model
 {
     protected function casts(): array
@@ -29,6 +35,9 @@ class AiBudgetMonth extends Model
             'settled_micros' => 'integer',
             'alert_level' => 'integer',
             'exhausted_at' => 'datetime',
+            'exempt_reserved_micros' => 'integer',
+            'exempt_settled_micros' => 'integer',
+            'exempt_alerted_micros' => 'integer',
         ];
     }
 }

@@ -25,6 +25,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.8] — 2026-12-28
+
+> **Ensino Superior: corrigir provas por questões.** Duas migrações que só acrescentam tabelas e colunas; nenhum dado
+> existente é alterado.
+
+### Ensino Superior (experimental)
+- **Grelha de correção por questões.** Numa prova ou num exame de época, crie a grelha com as questões e as cotações
+  (com grupos e decimais), corrija estudante a estudante ou questão a questão, com teclado, e veja o total e a
+  classificação na escala da unidade curricular. A correção grava-se sozinha e pode ser retomada mais tarde; um valor
+  alterado noutra janela aparece como conflito para decidir, nunca por cima do mais recente.
+- **Conferir e confirmar.** Nada passa para a pauta sem confirmação. A conferência mostra só o que muda, avisa quando
+  a correção está incompleta, e uma classificação lançada à mão nunca é substituída sem o dizer. Faltas, dispensas,
+  respostas em branco e zero são distintos; uma questão por corrigir nunca conta como zero.
+- O lançamento direto da classificação continua igual. Ajuda: «Corrigir uma prova por questões».
+
+### Interno
+- Cálculo com a fração exata da prova antes do arredondamento previsto no regime; confirmação em lote; teste da Sala de
+  Aula com nomes que o gerador aleatório não produz.
+
+## [0.335.7] — 2026-12-28
+
+> **Preparação do regresso da inteligência artificial: separação de consumos.** Uma migração que só acrescenta colunas;
+> nenhum dado existente é alterado. A inteligência artificial continua temporariamente indisponível.
+
+### Interno
+- Contas de administração e demonstração da plataforma configuradas em privado, com consumo registado à parte que não
+  reduz a capacidade disponível para os professores; credencial própria do fornecedor para essas contas, nunca usada
+  por outras e sem recurso automático entre credenciais; recusa da IA durante sessões de apoio a essas contas; painel do
+  Backoffice com consumo regular, de administração e total.
+
 ## [0.335.6] — 2026-12-28
 
 > **Condições do Ensino Superior com aceitação simples e documentos atualizados.** Uma migração que só acrescenta uma

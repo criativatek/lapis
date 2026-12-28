@@ -3,15 +3,18 @@
 namespace App\Services\Ai\Budget;
 
 /**
- * Who pays the vendor for one call.
+ * Which account of the ledger one call goes into. The platform pays the vendor
+ * in both, through a separate credential and workspace for each.
  *
- * Only `Platform` exists today, and every call of it is counted in the global
- * monthly ledger whatever the provider or model. This is the single extension
- * point for a future personal connection billed straight to a teacher: it would
- * add a case here, and only a call explicitly marked with it would stay outside
- * the ledger. Anything unmarked is the platform's money.
+ * `Platform` is the regular use: the production credential, counted against the
+ * monthly budget. `Exempt` is the administration use of the configured exempt
+ * accounts (`AiExemptAccounts`): reserved, settled and reconciled the same way,
+ * but totalled apart and with no money limit, so that it never lowers the
+ * balance everybody else has. Anything unmarked is `Platform`.
  */
 enum AiFundingSource: string
 {
     case Platform = 'platform';
+
+    case Exempt = 'exempt';
 }

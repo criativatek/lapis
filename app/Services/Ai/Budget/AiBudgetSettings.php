@@ -20,7 +20,23 @@ class AiBudgetSettings
     /** The monthly budget, or null when it is not configured. */
     public function monthlyMicros(): ?int
     {
-        $cents = config('lapis.ai.budget.monthly_cents');
+        return $this->micros('monthly_cents');
+    }
+
+    /**
+     * The step of the informative warnings about the exempt accounts, or null
+     * for none. It never refuses anything.
+     */
+    public function exemptAlertMicros(): ?int
+    {
+        $micros = $this->micros('exempt_alert_cents');
+
+        return $micros === 0 ? null : $micros;
+    }
+
+    private function micros(string $key): ?int
+    {
+        $cents = config('lapis.ai.budget.'.$key);
 
         if (is_int($cents)) {
             $cents = (string) $cents;

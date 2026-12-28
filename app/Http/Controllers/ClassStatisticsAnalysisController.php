@@ -78,7 +78,9 @@ class ClassStatisticsAnalysisController extends Controller
             // `isAvailable()` was checked above; this only fires in a race no
             // ordinary request hits. Worded here rather than through
             // `publicMessage()`, which names «o apoio à redação».
-            return $this->failed(self::unavailableMessage($exception->reason()));
+            return $this->failed($exception->reason() === AiUnavailable::SUPPORT_SESSION
+                ? $exception->publicMessage()
+                : self::unavailableMessage($exception->reason()));
         } catch (AiQuotaExceeded $exception) {
             // A ceiling, not a failure. `publicMessage()` already says whether
             // the exhausted window is the teacher's day or the school's month.

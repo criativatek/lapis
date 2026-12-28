@@ -5,6 +5,7 @@ namespace App\Services\Ai\Gateway;
 use App\Models\AiUsageEvent;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Ai\Budget\AiExemptAccounts;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -32,6 +33,7 @@ class AiUsagePerUser
     public function __construct(
         protected AiPriceTable $prices,
         protected AiQuota $quota,
+        protected AiExemptAccounts $exempt,
     ) {}
 
     /**
@@ -83,7 +85,10 @@ class AiUsagePerUser
                     $ceilings[$ceilingKey] = $this->quota->userMonthlyTokenLimit($organization);
                 }
 
-                $quota = ['tokens' => $tokensByUser[$first->user_id], 'ceiling' => $ceilings[$ceilingKey]];
+                $quota = [
+                    'tokens' => $tokensByUser[$first->user_id],
+                    'ceiling' => in_array((int) $first->user_id, $this->exempt->ids(), strict: true) ? null : $ceilings[$ceilingKey],
+                ];
             }
 
             $rows[] = [

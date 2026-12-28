@@ -167,8 +167,9 @@ class ClassroomPageTest extends TestCase
         // únicas, procuradas em TODAS as props da página — as partilhadas também.
         $this->enable();
         $lesson = $this->makeLesson();
-        $present = $this->enroll('Beatriz Marcadora');
-        $absent = $this->enroll('Duarte Marcador');
+        // Nomes com marcas que o faker nunca gera (o nome do docente é aleatório e podia ser «Duarte…»).
+        $present = $this->enroll('Qzbeatriz Marcadora');
+        $absent = $this->enroll('Qzduarte Marcador');
         $this->inTenant($this->organization, function () use ($lesson, $present, $absent): void {
             $present->student->identity->update(['school_number' => '20269990001']);
             LessonAttendance::create(['lesson_id' => $lesson->id, 'enrollment_id' => $present->id, 'student_id' => $present->student_id, 'status' => AttendanceStatus::Present, 'updated_by' => $this->teacher->id]);
@@ -187,7 +188,7 @@ class ClassroomPageTest extends TestCase
         $props = $this->asTeacher()->get('/sala-de-aula?aula='.$lesson->ulid)->assertOk()->viewData('page')['props'];
         $json = json_encode($props, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
-        foreach (['Beatriz', 'Duarte', 'Marcador', '20269990001', 'MARCA-OBS', '912000111', 'médico', $present->ulid, $absent->ulid, $present->student->ulid] as $marker) {
+        foreach (['Qzbeatriz', 'Qzduarte', 'Marcador', '20269990001', 'MARCA-OBS', '912000111', 'médico', $present->ulid, $absent->ulid, $present->student->ulid] as $marker) {
             $this->assertStringNotContainsString($marker, $json, "«{$marker}» chegou à página da Sala de Aula.");
         }
     }

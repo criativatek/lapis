@@ -7,7 +7,14 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (58) is what GenerateDataExport writes today. Version 58 (retificação no Ensino Superior) adds
+ * CURRENT (59) is what GenerateDataExport writes today. Version 59 (grelhas de correção por questões, Ensino
+ * Superior) adds the collection `higher_education_grids` (`ulid`, `class_ulid`, `component_ulid` or `season`,
+ * `applied_on`, `revision`, `confirmed_at`, `confirmed_by_email`, and, nested, `items`, `cells` and `students` —
+ * a grid is restored whole or not at all, never merged into an existing one) and, on each row of
+ * `higher_education_component_scores` and `higher_education_exam_attempts`, `raw_points`/`raw_max` (the exact
+ * fraction of a result that came from a grid; absent in a backup ≤58 ⇒ null). Earlier code refuses a v59 backup.
+ *
+ * Version 58 (retificação no Ensino Superior) adds
  * `status_reason` to each enrolment row (the value `annulled_by_mistake` keeps an annulled enrolment out of
  * the sheets) and the collection `higher_education_corrections`; exam attempts may carry `status = annulled`
  * and the history the actions `exam_annulled`/`exam_restored`. Earlier code refuses a v58 backup.
@@ -459,7 +466,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 58;
+    public const int CURRENT = 59;
 
     public const int MINIMUM_SUPPORTED = 2;
 

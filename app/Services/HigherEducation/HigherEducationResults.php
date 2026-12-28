@@ -54,7 +54,7 @@ class HigherEducationResults
                 $this->scoreInputs($regime, $enrollment),
                 $improvements->get($enrollment->id)?->value,
                 array_values($attempts->get($enrollment->id, collect())
-                    ->map(fn (HigherEducationExamAttempt $attempt) => new ExamAttemptInput($attempt->ulid, $attempt->season, $attempt->score, $attempt->status))
+                    ->map(fn (HigherEducationExamAttempt $attempt) => new ExamAttemptInput($attempt->ulid, $attempt->season, $attempt->score, $attempt->status, $attempt->raw_points, $attempt->raw_max))
                     ->all()),
                 $decision === null ? null : $attemptUlids->get((int) $decision->exam_attempt_id),
             ));
@@ -237,7 +237,7 @@ class HigherEducationResults
             $record = $component->scores->first(fn ($score) => $score->enrollment_id === $enrollment->id);
             $scoreInputs[$component->ulid] = $record === null
                 ? new ScoreInput(null, 'recorded')
-                : new ScoreInput($record->score, $record->status);
+                : new ScoreInput($record->score, $record->status, $record->raw_points, $record->raw_max);
         }
 
         return $scoreInputs;

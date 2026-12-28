@@ -4,6 +4,7 @@ namespace App\Actions\HigherEducation;
 
 use App\Domain\HigherEducation\DecimalString;
 use App\Models\HigherEducationComponent;
+use App\Models\HigherEducationGrid;
 use App\Models\HigherEducationRegime;
 use App\Models\SchoolClass;
 use App\Services\HigherEducation\ClassificationRecords;
@@ -190,6 +191,12 @@ class SaveHigherEducationRegime
             $keptIds[] = $component->id;
         }
 
-        $regime->components()->whereNotIn('id', $keptIds)->delete();
+        $removed = $regime->components()->whereNotIn('id', $keptIds);
+        if (HigherEducationGrid::query()->whereIn('component_id', (clone $removed)->pluck('id'))->exists()) {
+            throw ValidationException::withMessages([
+                'components' => __('Uma das provas que ia remover tem uma grelha de correção. Elimine primeiro a grelha.'),
+            ]);
+        }
+        $removed->delete();
     }
 }

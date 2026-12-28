@@ -3,6 +3,8 @@
 namespace App\Services\Import\Backup;
 
 use App\Domain\HigherEducation\DecimalString;
+use App\Models\HigherEducationGridCell;
+use App\Models\HigherEducationGridStudent;
 use App\Models\HigherEducationScoreEvent;
 use Illuminate\Support\Str;
 
@@ -41,6 +43,9 @@ final class ValidateHigherEducationRows
     /** Schema v58. */
     private const CORRECTIONS = 'higher_education_corrections';
 
+    /** Schema v59. */
+    private const GRIDS = 'higher_education_grids';
+
     private const CORRECTION_KINDS = ['student', 'enrollment', 'unit'];
 
     private const CORRECTION_FIELDS = ['name', 'number', 'status', 'status_reason', 'code', 'label'];
@@ -76,7 +81,7 @@ final class ValidateHigherEducationRows
     /**
      * @param  array<string, mixed>  $decoded
      * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
-     * @return array{higher_education_regimes: list<array<string, mixed>>, higher_education_components: list<array<string, mixed>>, higher_education_component_scores: list<array<string, mixed>>, higher_education_improvements: list<array<string, mixed>>, higher_education_exam_attempts: list<array<string, mixed>>, higher_education_score_events: list<array<string, mixed>>, higher_education_corrections: list<array<string, mixed>>}
+     * @return array{higher_education_regimes: list<array<string, mixed>>, higher_education_components: list<array<string, mixed>>, higher_education_component_scores: list<array<string, mixed>>, higher_education_improvements: list<array<string, mixed>>, higher_education_exam_attempts: list<array<string, mixed>>, higher_education_score_events: list<array<string, mixed>>, higher_education_corrections: list<array<string, mixed>>, higher_education_grids: list<array<string, mixed>>}
      */
     public function validate(array $decoded, array &$rowIssues): array
     {
@@ -133,6 +138,7 @@ final class ValidateHigherEducationRows
             self::SCORES => $this->scores($decoded, $componentsByUlid, $regimes, $classOfEnrollment, $rowIssues),
             self::IMPROVEMENTS => $this->improvements($decoded, $regimeOfClass, $classOfEnrollment, $rowIssues),
             self::ATTEMPTS => $attempts = $this->attempts($decoded, $regimeOfClass, $classOfEnrollment, $rowIssues),
+            self::GRIDS => $this->grids($decoded, $componentsByUlid, $regimes, $regimeOfClass, $classOfEnrollment, $rowIssues),
             self::EVENTS => $this->events($decoded, $regimeOfClass, $componentsByUlid, $regimes, $attempts, $classOfEnrollment, $rowIssues),
             self::CORRECTIONS => $this->corrections($decoded, $classUlids, $classOfEnrollment, $rowIssues),
         ];
@@ -422,6 +428,7 @@ final class ValidateHigherEducationRows
         return [
             'component_ulid' => $component['ulid'], 'enrollment_ulid' => $enrollmentUlid, 'score' => $score, 'status' => $status,
             'portfolio_points' => $points, 'recorded_by_email' => $this->email($row['recorded_by_email'] ?? null),
+            ...$this->fraction($row),
             'created_at' => $this->moment($row['created_at'] ?? null), 'updated_at' => $this->moment($row['updated_at'] ?? null),
         ];
     }
@@ -501,6 +508,7 @@ final class ValidateHigherEducationRows
             $valid[] = [
                 'ulid' => $ulid, 'class_ulid' => $classUlid, 'enrollment_ulid' => $enrollmentUlid, 'season' => $row['season'],
                 'taken_on' => $takenOn, 'score' => $score, 'status' => $status,
+                ...$this->fraction($row),
                 'recorded_by_email' => $this->email($row['recorded_by_email'] ?? null),
                 'created_at' => $this->moment($row['created_at'] ?? null), 'updated_at' => $this->moment($row['updated_at'] ?? null),
             ];
@@ -657,13 +665,13 @@ final class ValidateHigherEducationRows
      *
      * @return numeric-string|null
      */
-    private function decimal(mixed $value, string $minimum, string $maximum): ?string
+    private function decimal(mixed $value, string $minimum, string $maximum, int $digits = 4): ?string
     {
         if (is_int($value)) {
             $value = (string) $value;
         }
 
-        if (! is_string($value) || preg_match('/^\d{1,4}(\.\d{1,2})?$/', $value) !== 1) {
+        if (! is_string($value) || preg_match('/^\d{1,'.$digits.'}(\.\d{1,2})?$/', $value) !== 1) {
             return null;
         }
 
@@ -684,5 +692,149 @@ final class ValidateHigherEducationRows
     private function moment(mixed $value): ?string
     {
         return is_string($value) && $value !== '' && strtotime($value) !== false ? $value : null;
+    }
+
+    /**
+     * Schema v59 — a fração exata de uma classificação de grelha; uma fração incoerente ignora-se
+     * (fica a classificação, sem a fração).
+     *
+     * @param  array<string, mixed>  $row
+     * @return array{raw_points: string|null, raw_max: string|null}
+     */
+    private function fraction(array $row): array
+    {
+        $points = $this->decimal($row['raw_points'] ?? null, '0', '999999.99', 6);
+        $max = $this->decimal($row['raw_max'] ?? null, '0.01', '999999.99', 6);
+
+        if ($points === null || $max === null || bccomp(DecimalString::from($points), DecimalString::from($max), 2) > 0) {
+            return ['raw_points' => null, 'raw_max' => null];
+        }
+
+        return ['raw_points' => $points, 'raw_max' => $max];
+    }
+
+    /**
+     * Schema v59 — uma grelha entra inteira ou fica de fora: a prova ou a época, as questões, as
+     * células dentro da cotação e os estados de estudantes desta unidade.
+     *
+     * @param  array<string, mixed>  $decoded
+     * @param  array<string, array<string, mixed>>  $components
+     * @param  array<string, array<string, mixed>>  $regimes
+     * @param  array<string, array<string, mixed>>  $regimeOfClass
+     * @param  array<string, string>  $classOfEnrollment
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function grids(array $decoded, array $components, array $regimes, array $regimeOfClass, array $classOfEnrollment, array &$rowIssues): array
+    {
+        $valid = [];
+        $taken = [];
+
+        foreach ($this->rowsOf($decoded, self::GRIDS) as $row) {
+            $ulid = $this->ulidOf($row);
+            $grid = $this->grid($row, $components, $regimes, $regimeOfClass, $classOfEnrollment);
+            $target = $grid === null ? '' : ($grid['component_ulid'] ?? "{$grid['class_ulid']}:{$grid['season']}");
+
+            if ($grid === null || isset($valid[$grid['ulid']]) || isset($taken[$target])) {
+                $rowIssues[] = ['domain' => self::GRIDS, 'ulid' => $ulid, 'reason' => (string) __('Grelha de correção com campos em falta, inválidos, repetida ou sem a prova neste ficheiro.')];
+
+                continue;
+            }
+
+            $taken[$target] = true;
+            $valid[$grid['ulid']] = $grid;
+        }
+
+        return array_values($valid);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, array<string, mixed>>  $components
+     * @param  array<string, array<string, mixed>>  $regimes
+     * @param  array<string, array<string, mixed>>  $regimeOfClass
+     * @param  array<string, string>  $classOfEnrollment
+     * @return array<string, mixed>|null
+     */
+    private function grid(array $row, array $components, array $regimes, array $regimeOfClass, array $classOfEnrollment): ?array
+    {
+        $classUlid = $row['class_ulid'] ?? null;
+        $componentUlid = $row['component_ulid'] ?? null;
+        $season = $row['season'] ?? null;
+        $revision = $row['revision'] ?? null;
+
+        if (! $this->isUlid($row['ulid'] ?? null) || ! is_string($classUlid) || ! isset($regimeOfClass[$classUlid])
+            || ! is_int($revision) || $revision < 1 || ($componentUlid === null) === ($season === null)
+            || ($season !== null && ! in_array($season, self::SEASONS, true))
+            || ! is_array($row['items'] ?? null) || ! is_array($row['cells'] ?? null) || ! is_array($row['students'] ?? null)
+            || count($row['items']) > 100) {
+            return null;
+        }
+
+        if ($componentUlid !== null) {
+            $component = is_string($componentUlid) ? ($components[$componentUlid] ?? null) : null;
+            if ($component === null || ($regimes[$component['regime_ulid']]['class_ulid'] ?? null) !== $classUlid) {
+                return null;
+            }
+        }
+
+        $items = [];
+        foreach ($row['items'] as $item) {
+            $max = is_array($item) ? $this->decimal($item['max_points'] ?? null, '0.01', '9999.99') : null;
+            $group = is_array($item) ? ($item['group_label'] ?? null) : null;
+            if ($max === null || ! $this->isUlid($item['ulid'] ?? null) || isset($items[$item['ulid']])
+                || ! is_string($item['label'] ?? null) || trim($item['label']) === '' || mb_strlen($item['label']) > 60
+                || ($group !== null && (! is_string($group) || mb_strlen($group) > 60))
+                || ! is_int($item['position'] ?? null) || $item['position'] < 1 || $item['position'] > 65535) {
+                return null;
+            }
+            $items[$item['ulid']] = ['ulid' => $item['ulid'], 'position' => $item['position'], 'group_label' => $group, 'label' => $item['label'], 'max_points' => $max];
+        }
+
+        $cells = [];
+        foreach ($row['cells'] as $cell) {
+            $itemUlid = is_array($cell) ? ($cell['item_ulid'] ?? null) : null;
+            $enrollment = is_array($cell) ? ($cell['enrollment_ulid'] ?? null) : null;
+            if (! is_string($itemUlid) || ! isset($items[$itemUlid]) || ! is_string($enrollment) || ($classOfEnrollment[$enrollment] ?? null) !== $classUlid
+                || ! in_array($cell['state'] ?? null, HigherEducationGridCell::STATES, true) || ! is_int($cell['version'] ?? null) || $cell['version'] < 1
+                || isset($cells["{$enrollment}:{$itemUlid}"])) {
+                return null;
+            }
+            $points = ($cell['points'] ?? null) === null ? null : $this->decimal($cell['points'], '0', (string) $items[$itemUlid]['max_points']);
+            if (($cell['state'] === HigherEducationGridCell::STATE_SCORED) !== ($points !== null)) {
+                return null;
+            }
+            $cells["{$enrollment}:{$itemUlid}"] = [
+                'item_ulid' => $itemUlid, 'enrollment_ulid' => $enrollment, 'state' => $cell['state'], 'points' => $points,
+                'version' => $cell['version'], 'updated_by_email' => $this->email($cell['updated_by_email'] ?? null),
+            ];
+        }
+
+        $students = [];
+        foreach ($row['students'] as $student) {
+            $enrollment = is_array($student) ? ($student['enrollment_ulid'] ?? null) : null;
+            if (! is_string($enrollment) || ($classOfEnrollment[$enrollment] ?? null) !== $classUlid || isset($students[$enrollment])
+                || ! in_array($student['status'] ?? null, HigherEducationGridStudent::STATUSES, true)
+                || ! is_int($student['version'] ?? null) || $student['version'] < 0) {
+                return null;
+            }
+            $students[$enrollment] = [
+                'enrollment_ulid' => $enrollment, 'status' => $student['status'], 'version' => $student['version'],
+                'transferred_event_ulid' => $this->isUlid($student['transferred_event_ulid'] ?? null) ? $student['transferred_event_ulid'] : null,
+                'transferred_attempt_ulid' => $this->isUlid($student['transferred_attempt_ulid'] ?? null) ? $student['transferred_attempt_ulid'] : null,
+                'updated_by_email' => $this->email($student['updated_by_email'] ?? null),
+            ];
+        }
+
+        $appliedOn = $row['applied_on'] ?? null;
+
+        return [
+            'ulid' => $row['ulid'], 'class_ulid' => $classUlid, 'component_ulid' => $componentUlid, 'season' => $season,
+            'applied_on' => is_string($appliedOn) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $appliedOn) === 1 ? $appliedOn : null,
+            'revision' => $revision, 'confirmed_at' => $this->moment($row['confirmed_at'] ?? null),
+            'confirmed_by_email' => $this->email($row['confirmed_by_email'] ?? null),
+            'created_at' => $this->moment($row['created_at'] ?? null), 'updated_at' => $this->moment($row['updated_at'] ?? null),
+            'items' => array_values($items), 'cells' => array_values($cells), 'students' => array_values($students),
+        ];
     }
 }

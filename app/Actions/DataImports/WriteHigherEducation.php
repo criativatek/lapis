@@ -8,6 +8,10 @@ use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationComponentScore;
 use App\Models\HigherEducationCorrection;
 use App\Models\HigherEducationExamAttempt;
+use App\Models\HigherEducationGrid;
+use App\Models\HigherEducationGridCell;
+use App\Models\HigherEducationGridItem;
+use App\Models\HigherEducationGridStudent;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
 use App\Models\HigherEducationScoreEvent;
@@ -37,7 +41,7 @@ class WriteHigherEducation
      * @param  array<string, mixed>  $canonical  the snapshot (the justifications)
      * @param  array<string, int>  $classesByUlid
      * @param  array<string, int>  $enrollmentsByUlid
-     * @return array{higher_education_regimes_created: int, higher_education_components_created: int, higher_education_component_scores_created: int, higher_education_improvements_created: int, higher_education_exam_attempts_created: int, higher_education_score_events_created: int, higher_education_corrections_created: int} the rows written
+     * @return array{higher_education_regimes_created: int, higher_education_components_created: int, higher_education_component_scores_created: int, higher_education_improvements_created: int, higher_education_exam_attempts_created: int, higher_education_score_events_created: int, higher_education_corrections_created: int, higher_education_grids_created: int} the rows written
      */
     public function write(array $rows, array $canonical, array $classesByUlid, array $enrollmentsByUlid, Organization $organization, ?User $actor = null): array
     {
@@ -45,7 +49,7 @@ class WriteHigherEducation
         $counts = [
             'higher_education_regimes_created' => 0, 'higher_education_components_created' => 0, 'higher_education_component_scores_created' => 0,
             'higher_education_improvements_created' => 0, 'higher_education_exam_attempts_created' => 0, 'higher_education_score_events_created' => 0,
-            'higher_education_corrections_created' => 0,
+            'higher_education_corrections_created' => 0, 'higher_education_grids_created' => 0,
         ];
         // A backup ≤55 has no history: each cell it writes gets one line saying where its value came from.
         $importedFrom = (int) ($canonical['schema_version'] ?? 0);
@@ -119,6 +123,7 @@ class WriteHigherEducation
                 'component_id' => $this->resolveRequiredId($row['component_ulid'], $componentIds, 'prova da classificação'),
                 'enrollment_id' => $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'inscrição da classificação'),
                 'score' => $row['score'], 'status' => $row['status'], 'portfolio_points' => $row['portfolio_points'], 'recorded_by' => $row['recorded_by'],
+                'raw_points' => $row['raw_points'] ?? null, 'raw_max' => $row['raw_max'] ?? null,
             ] + $this->moments($row))->save();
             $counts['higher_education_component_scores_created']++;
             $component = $componentFacts[(int) $score->component_id] ??= HigherEducationComponent::query()->with('regime')->findOrFail($score->component_id);
@@ -177,6 +182,7 @@ class WriteHigherEducation
                 'class_id' => $this->resolveRequiredId($row['class_ulid'], $classesByUlid, 'turma da tentativa de exame'),
                 'enrollment_id' => $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'inscrição da tentativa de exame'),
                 'season' => $row['season'], 'taken_on' => $row['taken_on'], 'score' => $row['score'], 'status' => $row['status'], 'recorded_by' => $row['recorded_by'],
+                'raw_points' => $row['raw_points'] ?? null, 'raw_max' => $row['raw_max'] ?? null,
             ] + $this->moments($row))->save();
             $attemptIds[(string) $row['ulid']] = (int) $attempt->getKey();
             $counts['higher_education_exam_attempts_created']++;
@@ -190,6 +196,8 @@ class WriteHigherEducation
         $counts['higher_education_score_events_created'] = $this->writeEvents($rows['higher_education_score_events'] ?? [], $canonical, $organization, $classesByUlid, $enrollmentsByUlid, $componentIds, $attemptIds);
 
         $counts['higher_education_corrections_created'] = $this->writeCorrections($rows['higher_education_corrections'] ?? [], $canonical, $organization, $classesByUlid, $enrollmentsByUlid);
+
+        $counts['higher_education_grids_created'] = $this->writeGrids($rows['higher_education_grids'] ?? [], $organization, $classesByUlid, $enrollmentsByUlid, $componentIds, $attemptIds);
 
         if ($needsOrigin) {
             $counts['higher_education_score_events_created'] += $this->writeOrigins($cells, $importedFrom, $organization, $actor);
@@ -233,6 +241,78 @@ class WriteHigherEducation
         }
 
         return $created;
+    }
+
+    /**
+     * Schema v59 — cada grelha `new` entra inteira: questões, células e estados. A ligação à linha do
+     * histórico que a confirmação escreveu só se refaz quando essa linha manteve o ulid; sem ela a
+     * classificação passa a contar como lançada à mão, e substituí-la volta a pedir confirmação.
+     *
+     * @param  array<int, array<string, mixed>>  $gridRows
+     * @param  array<string, int>  $classesByUlid
+     * @param  array<string, int>  $enrollmentsByUlid
+     * @param  array<string, int>  $componentIds
+     * @param  array<string, int>  $attemptIds
+     */
+    private function writeGrids(array $gridRows, Organization $organization, array $classesByUlid, array $enrollmentsByUlid, array $componentIds, array $attemptIds): int
+    {
+        $organizationId = (int) $organization->getKey();
+        $written = 0;
+
+        foreach ($gridRows as $row) {
+            if ($row['classification'] !== 'new') {
+                continue;
+            }
+
+            $classId = $this->resolveRequiredId($row['class_ulid'], $classesByUlid, 'unidade da grelha de correção');
+            $componentId = $row['component_ulid'] === null ? null : ($componentIds[(string) $row['component_ulid']]
+                ?? HigherEducationComponent::query()->where('ulid', $row['component_ulid'])->value('id'));
+            if ($row['component_ulid'] !== null && $componentId === null) {
+                throw UnresolvedRestoreReferenceException::for('prova da grelha de correção');
+            }
+
+            $grid = new HigherEducationGrid;
+            $grid->timestamps = false;
+            $grid->forceFill([
+                'ulid' => $this->writableUlid($row), 'organization_id' => $organizationId, 'class_id' => $classId,
+                'component_id' => $componentId, 'season' => $row['season'], 'applied_on' => $row['applied_on'], 'revision' => $row['revision'],
+                'confirmed_at' => $row['confirmed_at'] === null ? null : Carbon::parse($row['confirmed_at'])->setTimezone((string) config('app.timezone')),
+                'confirmed_by' => $row['confirmed_by'],
+            ] + $this->moments($row))->save();
+            $written++;
+
+            $itemIds = [];
+            foreach ($row['items'] as $item) {
+                $model = new HigherEducationGridItem;
+                $model->forceFill([
+                    'ulid' => HigherEducationGridItem::query()->withoutGlobalScope('organization')->where('ulid', $item['ulid'])->exists() ? null : $item['ulid'],
+                    'organization_id' => $organizationId, 'grid_id' => $grid->id, 'position' => $item['position'],
+                    'group_label' => $item['group_label'], 'label' => $item['label'], 'max_points' => $item['max_points'],
+                ])->save();
+                $itemIds[(string) $item['ulid']] = (int) $model->getKey();
+            }
+
+            foreach ($row['cells'] as $cell) {
+                (new HigherEducationGridCell)->forceFill([
+                    'organization_id' => $organizationId, 'grid_id' => $grid->id, 'item_id' => $itemIds[(string) $cell['item_ulid']],
+                    'enrollment_id' => $this->resolveRequiredId($cell['enrollment_ulid'], $enrollmentsByUlid, 'inscrição da grelha de correção'),
+                    'state' => $cell['state'], 'points' => $cell['points'], 'version' => $cell['version'], 'updated_by' => $cell['updated_by'],
+                ])->save();
+            }
+
+            foreach ($row['students'] as $student) {
+                (new HigherEducationGridStudent)->forceFill([
+                    'organization_id' => $organizationId, 'grid_id' => $grid->id,
+                    'enrollment_id' => $this->resolveRequiredId($student['enrollment_ulid'], $enrollmentsByUlid, 'inscrição da grelha de correção'),
+                    'status' => $student['status'], 'version' => $student['version'], 'updated_by' => $student['updated_by'],
+                    'transferred_event_id' => $student['transferred_event_ulid'] === null ? null
+                        : HigherEducationScoreEvent::query()->where('class_id', $classId)->where('ulid', $student['transferred_event_ulid'])->value('id'),
+                    'transferred_attempt_id' => $student['transferred_attempt_ulid'] === null ? null : ($attemptIds[(string) $student['transferred_attempt_ulid']] ?? null),
+                ])->save();
+            }
+        }
+
+        return $written;
     }
 
     /**

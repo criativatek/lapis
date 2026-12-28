@@ -20,9 +20,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $taken_on
  * @property numeric-string|null $score
  * @property string $status
+ * @property numeric-string|null $raw_points A fração exata quando veio de uma grelha.
+ * @property numeric-string|null $raw_max
  * @property int|null $recorded_by
  */
-#[Fillable(['class_id', 'enrollment_id', 'season', 'taken_on', 'score', 'status', 'recorded_by'])]
+#[Fillable(['class_id', 'enrollment_id', 'season', 'taken_on', 'score', 'status', 'recorded_by', 'raw_points', 'raw_max'])]
 class HigherEducationExamAttempt extends Model
 {
     use BelongsToOrganization, HasUlids;
@@ -44,6 +46,6 @@ class HigherEducationExamAttempt extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['taken_on' => 'date', 'score' => 'decimal:2'];
+        return ['taken_on' => 'date', 'score' => 'decimal:2', 'raw_points' => 'decimal:2', 'raw_max' => 'decimal:2'];
     }
 }

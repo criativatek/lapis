@@ -7,6 +7,10 @@ use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationComponentScore;
 use App\Models\HigherEducationCorrection;
 use App\Models\HigherEducationExamAttempt;
+use App\Models\HigherEducationGrid;
+use App\Models\HigherEducationGridCell;
+use App\Models\HigherEducationGridItem;
+use App\Models\HigherEducationGridStudent;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
 use App\Models\HigherEducationScoreEvent;
@@ -34,7 +38,7 @@ class HigherEducationBackupRows
     /**
      * @param  Collection<int, SchoolClass>  $classes
      * @param  Collection<int, Enrollment>  $enrollments
-     * @return array{regimes: list<array<string, mixed>>, components: list<array<string, mixed>>, scores: list<array<string, mixed>>, improvements: list<array<string, mixed>>, attempts: list<array<string, mixed>>, events: list<array<string, mixed>>, corrections: list<array<string, mixed>>}
+     * @return array{regimes: list<array<string, mixed>>, components: list<array<string, mixed>>, scores: list<array<string, mixed>>, improvements: list<array<string, mixed>>, attempts: list<array<string, mixed>>, events: list<array<string, mixed>>, corrections: list<array<string, mixed>>, grids: list<array<string, mixed>>}
      */
     public function for(Collection $classes, Collection $enrollments): array
     {
@@ -59,7 +63,10 @@ class HigherEducationBackupRows
         $componentUlids = $components->pluck('ulid', 'id');
         $attemptUlids = $attempts->pluck('ulid', 'id');
 
+        $grids = $this->grids($classUlids, $enrollmentUlids, $componentUlids, $attemptUlids, $events->pluck('ulid', 'id'), $moment);
+
         return [
+            'grids' => $grids,
             'regimes' => array_values($regimes->map(fn (HigherEducationRegime $regime): array => [
                 'ulid' => $regime->ulid,
                 'class_ulid' => $classUlids->get($regime->class_id),
@@ -92,6 +99,9 @@ class HigherEducationBackupRows
                     'component_ulid' => $componentUlids->get($score->component_id),
                     'enrollment_ulid' => $enrollmentUlids->get($score->enrollment_id),
                     'score' => $score->score,
+                    // Schema v59 — a fração exata de uma classificação que veio de uma grelha.
+                    'raw_points' => $score->raw_points,
+                    'raw_max' => $score->raw_max,
                     'status' => $score->status,
                     'portfolio_points' => $score->portfolio_points,
                     'recorded_by_email' => $emailOf($score->recorded_by),
@@ -116,6 +126,8 @@ class HigherEducationBackupRows
                     'season' => $attempt->season,
                     'taken_on' => $attempt->taken_on?->toDateString(),
                     'score' => $attempt->score,
+                    'raw_points' => $attempt->raw_points,
+                    'raw_max' => $attempt->raw_max,
                     'status' => $attempt->status,
                     'recorded_by_email' => $emailOf($attempt->recorded_by),
                     'created_at' => $moment($attempt->created_at),
@@ -159,5 +171,67 @@ class HigherEducationBackupRows
                     'created_at' => $moment($correction->created_at),
                 ])->all()),
         ];
+    }
+
+    /**
+     * Schema v59 — as grelhas de correção por questões, cada uma com as suas questões, células e
+     * estados lá dentro: uma grelha só se restaura inteira.
+     *
+     * @param  Collection<int|string, string>  $classUlids
+     * @param  Collection<int|string, string>  $enrollmentUlids
+     * @param  Collection<int|string, string>  $componentUlids
+     * @param  Collection<int|string, string>  $attemptUlids
+     * @param  Collection<int|string, string>  $eventUlids
+     * @param  \Closure(?CarbonInterface): ?string  $moment
+     * @return list<array<string, mixed>>
+     */
+    private function grids(Collection $classUlids, Collection $enrollmentUlids, Collection $componentUlids, Collection $attemptUlids, Collection $eventUlids, \Closure $moment): array
+    {
+        $grids = HigherEducationGrid::query()->whereIn('class_id', $classUlids->keys())->with(['items', 'cells', 'students'])->orderBy('id')->get();
+        $emails = User::query()->withoutGlobalScopes()
+            ->whereIn('id', $grids->flatMap(fn (HigherEducationGrid $grid) => $grid->cells->pluck('updated_by')->merge($grid->students->pluck('updated_by'))->push($grid->confirmed_by))->filter()->unique())
+            ->pluck('email', 'id');
+
+        return array_values($grids->map(function (HigherEducationGrid $grid) use ($classUlids, $enrollmentUlids, $componentUlids, $attemptUlids, $eventUlids, $emails, $moment): array {
+            $itemUlids = $grid->items->pluck('ulid', 'id');
+
+            return [
+                'ulid' => $grid->ulid,
+                'class_ulid' => $classUlids->get($grid->class_id),
+                'component_ulid' => $grid->component_id === null ? null : $componentUlids->get($grid->component_id),
+                'season' => $grid->season,
+                'applied_on' => $grid->applied_on?->toDateString(),
+                'revision' => $grid->revision,
+                'confirmed_at' => $moment($grid->confirmed_at),
+                'confirmed_by_email' => $grid->confirmed_by === null ? null : $emails->get($grid->confirmed_by),
+                'created_at' => $moment($grid->created_at),
+                'updated_at' => $moment($grid->updated_at),
+                'items' => array_values($grid->items->map(fn (HigherEducationGridItem $item): array => [
+                    'ulid' => $item->ulid,
+                    'position' => $item->position,
+                    'group_label' => $item->group_label,
+                    'label' => $item->label,
+                    'max_points' => $item->max_points,
+                ])->all()),
+                'cells' => array_values($grid->cells->filter(fn (HigherEducationGridCell $cell): bool => $enrollmentUlids->has($cell->enrollment_id))
+                    ->map(fn (HigherEducationGridCell $cell): array => [
+                        'item_ulid' => $itemUlids->get($cell->item_id),
+                        'enrollment_ulid' => $enrollmentUlids->get($cell->enrollment_id),
+                        'state' => $cell->state,
+                        'points' => $cell->points,
+                        'version' => $cell->version,
+                        'updated_by_email' => $cell->updated_by === null ? null : $emails->get($cell->updated_by),
+                    ])->all()),
+                'students' => array_values($grid->students->filter(fn (HigherEducationGridStudent $student): bool => $enrollmentUlids->has($student->enrollment_id))
+                    ->map(fn (HigherEducationGridStudent $student): array => [
+                        'enrollment_ulid' => $enrollmentUlids->get($student->enrollment_id),
+                        'status' => $student->status,
+                        'version' => $student->version,
+                        'transferred_event_ulid' => $student->transferred_event_id === null ? null : $eventUlids->get($student->transferred_event_id),
+                        'transferred_attempt_ulid' => $student->transferred_attempt_id === null ? null : $attemptUlids->get($student->transferred_attempt_id),
+                        'updated_by_email' => $student->updated_by === null ? null : $emails->get($student->updated_by),
+                    ])->all()),
+            ];
+        })->all());
     }
 }

@@ -40,11 +40,12 @@ use Illuminate\Support\Carbon;
  * @property string|null $error_category
  * @property string|null $subject_hash
  * @property Carbon $created_at
+ * @property bool $budget_exempt
  */
 #[Fillable([
     'organization_id', 'user_id', 'capability', 'use_case', 'provider', 'model',
     'input_tokens', 'output_tokens', 'total_tokens', 'duration_ms',
-    'status', 'error_category', 'subject_hash', 'created_at',
+    'status', 'error_category', 'subject_hash', 'created_at', 'budget_exempt',
 ])]
 class AiUsageEvent extends Model
 {
@@ -73,6 +74,7 @@ class AiUsageEvent extends Model
             'total_tokens' => 'integer',
             'duration_ms' => 'integer',
             'created_at' => 'datetime',
+            'budget_exempt' => 'boolean',
         ];
     }
 
@@ -121,5 +123,17 @@ class AiUsageEvent extends Model
     public function scopeBillable(Builder $query): Builder
     {
         return $query->whereIn('status', [self::SUCCEEDED, self::FAILED]);
+    }
+
+    /**
+     * What counts against a quota, anybody's: billable, and not spent by an
+     * exempt account — whose use must never leave less for the others.
+     *
+     * @param  Builder<AiUsageEvent>  $query
+     * @return Builder<AiUsageEvent>
+     */
+    public function scopeCountsTowardsQuota(Builder $query): Builder
+    {
+        return $this->scopeBillable($query)->where('budget_exempt', false);
     }
 }
