@@ -109,12 +109,14 @@ function selectAcademicYear(ulid: string, isCurrent: boolean): void {
                         aria-hidden="true"
                     />
                     <span class="sr-only">Ano letivo:</span>
-                    <span class="truncate whitespace-nowrap">{{
+                    <!-- A partir de `sm` o ano fica inteiro e é a instituição que encolhe; no
+                         telemóvel (sem instituição) é o ano que leva reticências. -->
+                    <span class="truncate whitespace-nowrap sm:shrink-0">{{
                         academicYearChipText
                     }}</span>
                     <span
                         v-if="currentInstitution"
-                        class="hidden text-xs whitespace-nowrap opacity-80 sm:inline"
+                        class="hidden min-w-0 truncate text-xs whitespace-nowrap opacity-80 sm:inline"
                         data-testid="institution-chip"
                         >· {{ currentInstitution }}</span
                     >
