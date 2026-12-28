@@ -22,7 +22,7 @@ class StoreCapabilityVoucherRequest extends FormRequest
         $duration = $this->input('duration_days');
 
         if (($duration === null || $duration === '') && ExperimentalCapabilities::includesAny((array) $this->input('module_keys', []))) {
-            $this->merge(['duration_days' => ExperimentalCapabilities::DEFAULT_DAYS]);
+            $this->merge(['duration_days' => ExperimentalCapabilities::suggestedDays((array) $this->input('module_keys', []))]);
         }
     }
 

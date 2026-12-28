@@ -81,7 +81,7 @@ const areas = [
     {
         icon: HeartHandshake,
         title: 'Acompanhamento e inclusão',
-        body: 'A evolução de cada aluno, as estratégias e medidas adotadas e o acompanhamento em Educação Especial e Inclusão.',
+        body: 'A evolução de cada aluno, as estratégias e medidas adotadas e o acompanhamento em Educação Especial e Inclusão (em fase experimental).',
         links: [
             {
                 label: 'Acompanhamento',
@@ -96,7 +96,7 @@ const areas = [
     {
         icon: UsersRound,
         title: 'Colaboração entre professores',
-        body: 'Pedidos entre colegas, partilha de configurações e continuidade do trabalho quando há substituição.',
+        body: 'Pedidos entre colegas, com prazos e respostas registadas, e partilha da configuração de avaliação.',
         links: [{ label: 'Colaboração', href: '/funcionalidades/colaboracao' }],
     },
 ] as const;

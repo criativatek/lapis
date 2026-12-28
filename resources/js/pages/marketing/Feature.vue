@@ -39,7 +39,21 @@ const feature = computed(() => featureFor(props.slug));
             :image="feature.figure"
             image-kind="screenshot"
             :authenticated="authenticated"
-        />
+        >
+            <template v-if="feature.access" #note>
+                <p
+                    data-test="feature-access"
+                    class="mt-4 max-w-xl text-sm leading-relaxed text-pretty text-slate-700"
+                >
+                    {{ feature.access }}
+                    <Link
+                        href="/contacto"
+                        class="font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >Falar connosco</Link
+                    >
+                </p>
+            </template>
+        </PageHero>
 
         <ColorBand tone="blue" :title="feature.claim">
             <ScreenFrame
@@ -59,6 +73,7 @@ const feature = computed(() => featureFor(props.slug));
                     :key="benefit.title"
                     :icon="benefit.icon"
                     :title="benefit.title"
+                    :tag="benefit.pro ? 'Pro' : undefined"
                     :body="
                         benefit.ai
                             ? `${benefit.body} ${offer.aiNotice}`

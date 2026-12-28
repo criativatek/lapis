@@ -16,6 +16,8 @@ use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBenefitType;
 use App\Services\Ai\AiExternalCommunication;
+use App\Services\Ai\Gateway\AiFeatureSwitches;
+use App\Services\Ai\Gateway\AiUseCase;
 use App\Support\Commercial\CheckoutUnavailable;
 use App\Support\Commercial\CommercialOffer;
 use App\Support\Commercial\FounderAvailability;
@@ -619,24 +621,53 @@ class CommercialOffer2027Test extends TestCase
 
     #[Test]
     #[DataProvider('aiStates')]
-    public function the_ai_notice_follows_the_server_suspension(bool $allowed, string $notice): void
+    public function the_ai_notice_follows_the_server_suspension(bool $allowed, array $on, bool $strategies, bool $reports, string $notice, string $suffix): void
     {
+        config(['lapis.ai.driver' => 'fake']);
         $this->mock(AiExternalCommunication::class, fn (MockInterface $mock) => $mock->shouldReceive('allowed')->andReturn($allowed));
+        // Os testes ligam todas as funcionalidades (AllAiFeaturesOn); aqui valem os interruptores reais.
+        $this->app->bind(AiFeatureSwitches::class, AiFeatureSwitches::class);
+        foreach ($on as $useCase) {
+            app(AiFeatureSwitches::class)->set($useCase, true);
+        }
 
         $offer = app(CommercialOffer::class)->publicPayload();
-        $listed = collect(LandingSeo::featureList())->first(fn (string $line): bool => str_starts_with($line, 'IA '));
+        $listed = (string) collect(LandingSeo::featureList())->first(fn (string $line): bool => str_starts_with($line, 'IA '));
 
         $this->assertSame($notice, $offer['aiNotice']);
-        $this->assertSame(! $allowed, str_contains((string) $listed, 'temporariamente indisponível'));
+        $this->assertSame($strategies, $offer['aiStrategies']);
+        $this->assertSame($reports, $offer['aiReports']);
+        $this->assertSame($strategies && $reports, $offer['aiAvailable']);
+        $this->assertSame('IA pedagógica de apoio à decisão do professor'.$suffix, $listed);
     }
 
-    /** @return array<string, array{bool, string}> */
+    /** @return array<string, array{bool, list<AiUseCase>, bool, bool, string, string}> */
     public static function aiStates(): array
     {
+        $strategies = AiUseCase::PedagogicalStrategySuggestion;
+        $rewrite = AiUseCase::ReportSectionRewrite;
+        $help = AiUseCase::HelpAnswer;
+        $off = ' (temporariamente indisponível)';
+        $part = ' (disponível em parte)';
+
         return [
-            'suspensa' => [false, CommercialOffer::AI_SUSPENDED_NOTICE],
-            'ativa' => [true, CommercialOffer::AI_EXPERIMENTAL_NOTICE],
+            'suspensa' => [false, [$strategies, $rewrite, $help], false, false, CommercialOffer::AI_SUSPENDED_NOTICE, $off],
+            'ligada sem funcionalidades' => [true, [], false, false, CommercialOffer::AI_SUSPENDED_NOTICE, $off],
+            'só o assistente de ajuda' => [true, [$help], false, false, CommercialOffer::AI_PEDAGOGICAL_SUSPENDED_NOTICE, $off],
+            'só redação' => [true, [$rewrite], false, true, CommercialOffer::AI_PARTIAL_NOTICE, $part],
+            'só estratégias' => [true, [$help, $strategies], true, false, CommercialOffer::AI_PARTIAL_NOTICE, $part],
+            'só análises' => [true, [AiUseCase::AssessmentAnalysis], false, false, CommercialOffer::AI_PARTIAL_NOTICE, $part],
+            'estratégias e redação sem assistente' => [true, [$strategies, $rewrite], true, true, CommercialOffer::AI_EXPERIMENTAL_NOTICE, ''],
         ];
+    }
+
+    #[Test]
+    public function the_ai_is_not_announced_without_a_configured_provider(): void
+    {
+        config(['lapis.ai.driver' => null]);
+        $this->mock(AiExternalCommunication::class, fn (MockInterface $mock) => $mock->shouldReceive('allowed')->andReturn(true));
+
+        $this->assertSame(CommercialOffer::AI_SUSPENDED_NOTICE, app(CommercialOffer::class)->aiNotice());
     }
 
     // ------------------------------------------------------- fonte única

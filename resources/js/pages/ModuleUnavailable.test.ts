@@ -46,4 +46,15 @@ describe('ModuleUnavailable', () => {
         expect(wrapper.find('a[href="/settings/plan"]').exists()).toBe(false);
         expect(wrapper.text()).toContain('responsável da sua organização');
     });
+
+    it('não convida a mudar de plano quando nenhum plano dá a área', () => {
+        const wrapper = mount(ModuleUnavailable, {
+            props: { canManagePlan: true, experimental: true },
+        });
+
+        expect(wrapper.text()).toContain('fase experimental');
+        expect(wrapper.text()).not.toContain('mudar de plano');
+        expect(wrapper.find('a[href="/settings/plan"]').exists()).toBe(false);
+        expect(wrapper.find('a[href="/support/novo"]').exists()).toBe(true);
+    });
 });

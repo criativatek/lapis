@@ -42,12 +42,12 @@ const areas = [
     },
     {
         title: 'Educação Especial e Inclusão',
-        body: 'Acompanhamento de alunos com ou sem turma, medidas e adaptações, objetivos, apoios no horário e trabalho em equipa.',
+        body: 'Em fase experimental: acompanhamento de alunos com ou sem turma, medidas e adaptações, objetivos, apoios no horário e trabalho em equipa.',
         href: '/funcionalidades/educacao-especial-e-inclusao',
     },
     {
         title: 'Colaboração',
-        body: 'Pedidos de colaboração entre colegas com prazos e respostas registadas, e continuidade quando há substituição.',
+        body: 'Pedidos de colaboração entre colegas com prazos e respostas registadas, e partilha da configuração de avaliação.',
         href: '/funcionalidades/colaboracao',
     },
     {
@@ -113,10 +113,10 @@ const areas = [
                         Apoio com inteligência artificial
                     </h2>
                     <p class="mt-2 leading-relaxed text-slate-700">
-                        Inteligência artificial que apoia — sínteses do
-                        acompanhamento, propostas de estratégias e revisão da
-                        redação de relatórios — a partir do que o Lapispro já
-                        calculou. O professor decide sempre.
+                        Inteligência artificial que apoia — propostas de
+                        estratégias e revisão da redação de relatórios — a
+                        partir do que o Lapispro já calculou. O professor decide
+                        sempre.
                     </p>
                     <p class="mt-2 font-medium text-slate-900">
                         {{ offer.aiNotice }}

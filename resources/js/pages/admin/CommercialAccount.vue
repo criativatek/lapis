@@ -98,10 +98,14 @@ type CapabilityGrant = {
     active: boolean;
     scheduled?: boolean;
     modules: CapabilityModule[];
+    /** Dias sugeridos para a renovar, a contar do fim atual. */
+    renewalDays?: number;
 };
 type CapabilityDefaults = {
     experimentalKeys: string[];
     experimentalDays: number;
+    /** Até ao fim da fase experimental do Ensino Superior. */
+    higherEducationDays?: number;
 };
 
 const props = defineProps<{
@@ -208,11 +212,27 @@ const grantsExperimental = computed(() =>
         (props.capabilityDefaults?.experimentalKeys ?? []).includes(key),
     ),
 );
-// Uma capacidade experimental (o Acompanhamento) sugere 90 dias indicativos, renováveis:
-// a duração só muda sozinha enquanto ninguém a tiver mexido (continua a 30).
-watch(grantsExperimental, (experimental) => {
-    if (experimental && capabilityGrantForm.duration_days === 30) {
-        capabilityGrantForm.duration_days = experimentalDays.value;
+const grantsHigherEducation = computed(() =>
+    capabilityGrantForm.module_keys.includes('higher_education'),
+);
+const suggestedDays = computed(() => {
+    if (grantsHigherEducation.value) {
+        return (
+            props.capabilityDefaults?.higherEducationDays ??
+            experimentalDays.value
+        );
+    }
+
+    return grantsExperimental.value ? experimentalDays.value : null;
+});
+// Uma capacidade experimental sugere a sua duração (o Ensino Superior, até ao fim da fase
+// experimental): só muda sozinha enquanto ninguém a tiver mexido (30 ou a sugestão anterior).
+watch(suggestedDays, (days, previous) => {
+    if (
+        days !== null &&
+        [30, previous].includes(capabilityGrantForm.duration_days)
+    ) {
+        capabilityGrantForm.duration_days = days;
     }
 });
 function grantCapabilities(): void {
@@ -235,14 +255,12 @@ function revokeCapabilityGrant(grant: CapabilityGrant): void {
     }
 }
 function renewCapabilityGrant(grant: CapabilityGrant): void {
-    if (
-        confirm(
-            `Renovar por mais ${experimentalDays.value} dias, a partir do fim atual?`,
-        )
-    ) {
+    const days = grant.renewalDays ?? experimentalDays.value;
+
+    if (confirm(`Renovar por mais ${days} dias, a partir do fim atual?`)) {
         router.post(
             `/admin/accounts/${props.account.ulid}/capability-grants/${grant.ulid}/renew`,
-            { duration_days: experimentalDays.value },
+            { duration_days: days },
             { preserveScroll: true },
         );
     }
@@ -693,9 +711,12 @@ const hasUnknownCondition = computed(
                     class="text-sm text-muted-foreground"
                     data-testid="capability-experimental-hint"
                 >
-                    Disponibilização experimental: {{ experimentalDays }} dias
-                    indicativos, renovável e revogável. Quando termina, a área
-                    fecha e nenhum dado se apaga.
+                    Disponibilização experimental: {{ suggestedDays }} dias
+                    sugeridos<template v-if="grantsHigherEducation">
+                        (até ao fim da fase experimental do Ensino
+                        Superior)</template
+                    >, renovável e revogável. Quando termina, a área fecha e
+                    nenhum dado se apaga.
                 </p>
             </div>
             <form class="space-y-3" @submit.prevent="grantCapabilities">

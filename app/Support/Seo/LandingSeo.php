@@ -2,7 +2,6 @@
 
 namespace App\Support\Seo;
 
-use App\Services\Ai\AiExternalCommunication;
 use App\Support\Commercial\CommercialOffer;
 
 /**
@@ -126,12 +125,23 @@ class LandingSeo
             'Agenda do ano letivo',
             'Análise da Avaliação: comparação de períodos e momentos, tendências e documento da análise',
             'IA pedagógica de apoio à decisão do professor'
-                .(app(AiExternalCommunication::class)->allowed() ? '' : ' (temporariamente indisponível)'),
+                .self::aiAvailabilitySuffix(),
             'Gestão pedagógica para escolas e agrupamentos',
-            'Educação Especial e Inclusão: acompanhamento, medidas, objetivos e apoios',
+            'Educação Especial e Inclusão (em fase experimental): acompanhamento, medidas, objetivos e apoios',
             'Colaboração entre professores',
             'Importação de grelhas do Intuitivo e preenchimento de grelhas do INOVAR',
         ];
+    }
+
+    private static function aiAvailabilitySuffix(): string
+    {
+        $offer = app(CommercialOffer::class);
+
+        return match (true) {
+            $offer->aiAvailable() => '',
+            $offer->anyPedagogicalAi() => ' (disponível em parte)',
+            default => ' (temporariamente indisponível)',
+        };
     }
 
     /**

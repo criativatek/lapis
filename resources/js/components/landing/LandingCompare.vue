@@ -6,6 +6,7 @@ import {
     BASE_ACTIVE_STUDENTS,
     BOUNDARIES,
     COMPARE_ROWS,
+    EXPERIMENTAL_AREAS_NOTE,
     PRO_HIGHLIGHTS,
 } from './commercial';
 import type { CompareRow, RowAvailability } from './commercial';
@@ -40,7 +41,7 @@ import type { LandingPlan } from './types';
 const props = defineProps<{ plans: LandingPlan[]; offer: Offer }>();
 
 const rowLabel = (row: CompareRow): string =>
-    row.ai ? aiLabel(row.label, props.offer) : row.label;
+    row.ai ? aiLabel(row.label, props.offer, row.ai) : row.label;
 
 const shortName = (plan: LandingPlan): string =>
     plan.name.replace('Lapispro ', '');
@@ -316,5 +317,13 @@ const hasPlanned = () =>
                 </RevealOnScroll>
             </div>
         </details>
+
+        <!-- Fora do <details>: quem não abre a tabela também tem de saber. -->
+        <p
+            data-test="experimental-areas"
+            class="mt-6 max-w-3xl text-sm leading-relaxed text-pretty text-muted-foreground"
+        >
+            {{ EXPERIMENTAL_AREAS_NOTE }}
+        </p>
     </LandingSection>
 </template>

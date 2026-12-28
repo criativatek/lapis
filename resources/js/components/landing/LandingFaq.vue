@@ -73,6 +73,15 @@ const questions = computed(() => [
         answer: 'Existe o plano Institucional, que acrescenta ao Pro a gestão de vários professores, os modelos e perfis de avaliação institucionais, a visão agregada e a governação — coordenação à escala da escola, sem retirar autonomia pedagógica a cada professor. Ainda não está disponível para adesão: falta fechar o enquadramento contratual com as escolas. Fale connosco e avisamos quando abrir.',
     },
     {
+        question: 'O Lapispro serve para o Ensino Superior?',
+        answer: 'Há uma área de Ensino Superior em fase experimental, prevista até 31 de agosto de 2027 e que pode ser prolongada. Não está aberta à ativação direta: o acesso é ativado caso a caso e, salvo autorização expressa, é para dados fictícios. Durante esta fase é gratuita e não há cobrança automática. A continuidade depois desse termo depende de uma subscrição que a inclua, se estiver disponível, nas condições então em vigor, comunicadas com pelo menos 30 dias de antecedência e aplicáveis só a quem as aceitar expressamente. A inteligência artificial não faz parte desta área.',
+    },
+    {
+        question:
+            'A área de Educação Especial e Inclusão está incluída nos planos?',
+        answer: 'Ainda não vem incluída automaticamente em nenhum plano: está em fase experimental e o acesso é ativado caso a caso. Para saber como ter acesso, fale connosco. As medidas, estratégias e registos das suas turmas fazem parte dos planos.',
+    },
+    {
         question: 'Os dados dos meus alunos estão seguros?',
         answer: 'O nome e o número de processo ficam numa tabela separada e cifrada; o resto da aplicação usa um pseudónimo. Cada organização só acede ao que é seu, imposto no servidor. A conta protege-se com dois passos ou passkey.',
     },

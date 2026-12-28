@@ -4,6 +4,9 @@ namespace App\Support\Commercial;
 
 use App\Models\Organization;
 use App\Services\Ai\AiExternalCommunication;
+use App\Services\Ai\AiTextProviders;
+use App\Services\Ai\Gateway\AiFeatureSwitches;
+use App\Services\Ai\Gateway\AiUseCase;
 use Illuminate\Support\Carbon;
 
 /**
@@ -19,6 +22,12 @@ class CommercialOffer
     /** Texto durante a suspensão da IA. */
     public const AI_SUSPENDED_NOTICE = 'As funcionalidades de IA estão temporariamente indisponíveis.';
 
+    /** Só há funcionalidades não pedagógicas (p. ex. o assistente de ajuda). */
+    public const AI_PEDAGOGICAL_SUSPENDED_NOTICE = 'As funcionalidades pedagógicas de IA estão temporariamente indisponíveis.';
+
+    /** Parte das funcionalidades pedagógicas está ligada: não se promete nenhuma das outras. */
+    public const AI_PARTIAL_NOTICE = 'Algumas funcionalidades de IA estão disponíveis; outras continuam temporariamente indisponíveis.';
+
     /** Texto preparado para quando a IA voltar; só aparece se o servidor a der como disponível. */
     public const AI_EXPERIMENTAL_NOTICE = 'Durante esta fase experimental, o LÁPISPRO suporta os custos das funcionalidades de inteligência artificial disponibilizadas pela plataforma, dentro dos limites de utilização e da capacidade disponível. A utilização poderá ficar temporariamente indisponível quando forem atingidos esses limites.';
 
@@ -27,6 +36,8 @@ class CommercialOffer
         protected FounderStanding $standing,
         protected FounderSeats $seats,
         protected AiExternalCommunication $ai,
+        protected AiFeatureSwitches $aiSwitches,
+        protected AiTextProviders $aiProviders,
     ) {}
 
     public static function regularCents(): int
@@ -69,9 +80,59 @@ class CommercialOffer
         return 'equivalente a menos de '.self::money($ceiling).'/mês';
     }
 
+    /** Se tudo o que o site descreve como IA pedagógica (estratégias e redação) está ligado. */
     public function aiAvailable(): bool
     {
-        return $this->ai->allowed();
+        $state = $this->aiState();
+
+        return $state['strategies'] && $state['reports'];
+    }
+
+    /** Se alguma funcionalidade pedagógica de IA está ligada. */
+    public function anyPedagogicalAi(): bool
+    {
+        $state = $this->aiState();
+
+        return $state['strategies'] || $state['reports'] || $state['analyses'];
+    }
+
+    /** O texto que acompanha o que se anuncia sobre IA. */
+    public function aiNotice(): string
+    {
+        return match (true) {
+            $this->aiAvailable() => self::AI_EXPERIMENTAL_NOTICE,
+            $this->anyPedagogicalAi() => self::AI_PARTIAL_NOTICE,
+            $this->aiState()['help'] => self::AI_PEDAGOGICAL_SUSPENDED_NOTICE,
+            default => self::AI_SUSPENDED_NOTICE,
+        };
+    }
+
+    /**
+     * Lido uma vez por pedido HTTP: a mesma página pergunta isto várias vezes (props, SEO,
+     * descrição). Ligação permitida, fornecedor configurado e o interruptor de cada funcionalidade.
+     *
+     * @return array{strategies: bool, reports: bool, analyses: bool, help: bool}
+     */
+    protected function aiState(): array
+    {
+        $attributes = request()->attributes;
+        $state = $attributes->get(self::class.'.ai');
+
+        if (! is_array($state)) {
+            $connected = $this->ai->allowed() && $this->aiProviders->isConfigured();
+            $on = fn (AiUseCase $useCase): bool => $connected && $this->aiSwitches->isOn($useCase);
+
+            $state = [
+                'strategies' => $on(AiUseCase::PedagogicalStrategySuggestion),
+                'reports' => $on(AiUseCase::ReportSectionRewrite),
+                'analyses' => $on(AiUseCase::PedagogicalAnalysis) || $on(AiUseCase::AssessmentAnalysis),
+                'help' => $on(AiUseCase::HelpAnswer),
+            ];
+            $attributes->set(self::class.'.ai', $state);
+        }
+
+        /** @var array{strategies: bool, reports: bool, analyses: bool, help: bool} $state */
+        return $state;
     }
 
     /**
@@ -83,7 +144,6 @@ class CommercialOffer
     public function publicPayload(): array
     {
         $founderCents = $this->founder->priceCents();
-        $aiAvailable = $this->aiAvailable();
 
         return [
             'regularPrice' => self::money(self::regularCents()),
@@ -97,8 +157,10 @@ class CommercialOffer
                 'renewalDiscountPercent' => (int) config('billing.founder.renewal_discount_percent'),
                 'renewalPrice' => self::money(self::renewalCents()),
             ],
-            'aiAvailable' => $aiAvailable,
-            'aiNotice' => $aiAvailable ? self::AI_EXPERIMENTAL_NOTICE : self::AI_SUSPENDED_NOTICE,
+            'aiAvailable' => $this->aiAvailable(),
+            'aiStrategies' => $this->aiState()['strategies'],
+            'aiReports' => $this->aiState()['reports'],
+            'aiNotice' => $this->aiNotice(),
         ];
     }
 
