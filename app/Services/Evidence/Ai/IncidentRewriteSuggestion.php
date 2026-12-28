@@ -39,6 +39,7 @@ readonly class IncidentRewriteSuggestion
         return [
             'current' => $this->current,
             'text' => $this->isUsable() ? $this->text : null,
+            'ai_generated' => true,
             'provider' => $this->provider,
             'model' => $this->model,
             'pseudonymised' => $this->pseudonymised,

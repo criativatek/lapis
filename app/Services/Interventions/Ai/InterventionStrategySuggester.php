@@ -3,6 +3,7 @@
 namespace App\Services\Interventions\Ai;
 
 use App\Models\InterventionPurpose;
+use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
@@ -88,9 +89,9 @@ class InterventionStrategySuggester
         protected FreeTextGuard $freeText,
     ) {}
 
-    public function isAvailable(): bool
+    public function isAvailable(?SchoolClass $class): bool
     {
-        return $this->gateway->isAvailable(AiCapability::Strategies);
+        return $this->gateway->isAvailableFor(AiUseCase::PedagogicalStrategySuggestion, $class);
     }
 
     /**
@@ -106,13 +107,13 @@ class InterventionStrategySuggester
      * this is the same vocabulary «Aperfeiçoar redação» has always given its
      * own screen.
      */
-    public function unavailableReason(): ?string
+    public function unavailableReason(?SchoolClass $class): ?string
     {
-        $reason = $this->gateway->unavailableReason(AiCapability::Strategies);
+        $reason = $this->gateway->unavailableReasonFor(AiUseCase::PedagogicalStrategySuggestion, $class);
 
         return match (true) {
             $reason === null => null,
-            $reason === 'plan' => 'plan',
+            in_array($reason, ['plan', 'off', 'excluded'], strict: true) => $reason,
             default => 'provider',
         };
     }
@@ -135,6 +136,7 @@ class InterventionStrategySuggester
         ?string $teacherObjective,
         Pseudonyms $classNames,
         User $author,
+        SchoolClass $class,
     ): array {
         $existingStrategyTypes = array_values(array_unique(array_filter(
             array_map(fn (string $type): string => trim($type), $existingStrategyTypes),
@@ -160,6 +162,7 @@ class InterventionStrategySuggester
             instruction: InterventionSuggestionPrompt::text($purpose),
             content: $context,
             promptVersion: InterventionSuggestionPrompt::VERSION,
+            class: $class,
         ), $author);
 
         $suggestions = InterventionSuggestionParser::parse($answer->text, $purpose);

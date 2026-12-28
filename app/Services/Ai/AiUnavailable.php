@@ -50,12 +50,32 @@ class AiUnavailable extends RuntimeException
         );
     }
 
+    /** A funcionalidade está desligada no backoffice. */
+    public static function featureOff(): self
+    {
+        return new self(
+            'This AI feature is switched off.',
+            'Esta funcionalidade de inteligência artificial não está ativada.',
+            'off',
+        );
+    }
+
+    /** Excluída no código (`AiExclusions`): não há quem a possa ligar. */
+    public static function excluded(): self
+    {
+        return new self(
+            'This content is excluded from AI processing.',
+            'A inteligência artificial não está disponível para este conteúdo.',
+            'excluded',
+        );
+    }
+
     public function publicMessage(): string
     {
         return $this->publicMessage;
     }
 
-    /** `plan` or `provider`. */
+    /** `plan`, `provider`, `off` or `excluded`. */
     public function reason(): string
     {
         return $this->reason;

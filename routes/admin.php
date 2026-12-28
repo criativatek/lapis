@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminAccountController;
 use App\Http\Controllers\Admin\AdminAiController;
+use App\Http\Controllers\Admin\AdminAiFeatureController;
 use App\Http\Controllers\Admin\AdminAiUsageController;
 use App\Http\Controllers\Admin\AdminCapabilityGrantController;
 use App\Http\Controllers\Admin\AdminCapabilityPresetController;
@@ -137,6 +138,8 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         // that exists (§4 of the AI Core brief).
         Route::get('ai', [AdminAiController::class, 'edit'])->name('ai.edit');
         Route::put('ai', [AdminAiController::class, 'update'])->name('ai.update');
+        // Ligar ou desligar uma funcionalidade de IA, independente do interruptor global.
+        Route::put('ai/features/{useCase}', [AdminAiFeatureController::class, 'update'])->name('ai.features.update');
         // The vendor's model list, asked for by the screen. Its own throttle
         // bucket, so that browsing models never uses up the tests below.
         Route::get('ai/models', [AdminAiController::class, 'models'])

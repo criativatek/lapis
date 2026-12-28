@@ -291,6 +291,15 @@ return [
 
     'ai' => [
 
+        /*
+         | OS FORNECEDORES APROVADOS. Falha fechada: um fornecedor que não esteja nesta
+         | lista não recebe pedidos nem o catálogo de modelos, esteja o que estiver no
+         | .env, no backoffice ou numa ligação futura. Sem variável de ambiente, de
+         | propósito: acrescentar um é uma alteração revista (subcontratantes, textos
+         | legais, AIPD). O motor simulado só conta fora de produção.
+         */
+        'approved_providers' => ['anthropic'],
+
         // null | 'gemini' | 'anthropic' | 'chat-completions' | 'fake'. Null means the feature is off.
         // 'anthropic' needs a key and a model (e.g. claude-sonnet-5-5, no date suffix).
         'driver' => env('LAPIS_AI_DRIVER'),

@@ -7,12 +7,13 @@ use App\Domain\Reporting\SectionKey;
 use App\Models\Domain;
 use App\Models\Report;
 use App\Models\ReportSection;
+use App\Models\ReportType;
+use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiAsk;
-use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Ai\Gateway\AiUseCase;
@@ -107,9 +108,9 @@ class ReportWritingAssistant
      * ASKED OF THE GATEWAY NOW, not of a provider registry directly, so this
      * screen and the enforcement in `ask()` cannot disagree.
      */
-    public function isAvailable(): bool
+    public function isAvailable(?SchoolClass $class): bool
     {
-        return $this->gateway->isAvailable(AiCapability::Reports);
+        return $this->gateway->isAvailableFor(AiUseCase::ReportSectionRewrite, $class);
     }
 
     /**
@@ -124,13 +125,13 @@ class ReportWritingAssistant
      * Widening the vocabulary here would change a payload the frontend already
      * reads, for no gain to the person reading the screen.
      */
-    public function unavailableReason(): ?string
+    public function unavailableReason(?SchoolClass $class): ?string
     {
-        $reason = $this->gateway->unavailableReason(AiCapability::Reports);
+        $reason = $this->gateway->unavailableReasonFor(AiUseCase::ReportSectionRewrite, $class);
 
         return match (true) {
             $reason === null => null,
-            $reason === 'plan' => 'plan',
+            in_array($reason, ['plan', 'off', 'excluded'], strict: true) => $reason,
             default => 'provider',
         };
     }
@@ -144,6 +145,20 @@ class ReportWritingAssistant
     public function mayRewrite(Report $report, ReportSection $section): bool
     {
         if ($report->isHigherEducation()) {
+            return false;
+        }
+
+        // Sem turma («Todas as turmas») não há nomes a pseudonimizar nem como saber
+        // se o âmbito inclui uma turma de apoio: nenhuma secção é reescrita.
+        if ($report->schoolClass === null) {
+            return false;
+        }
+
+        // Acompanhamento especializado (Educação Especial): nem a síntese de
+        // acompanhamento, nem um relatório de uma turma de apoio.
+        if ($report->type === ReportType::AccompanimentSynthesis
+            || $report->accompaniment_id !== null
+            || $report->schoolClass->is_support_class) {
             return false;
         }
 
@@ -241,6 +256,7 @@ class ReportWritingAssistant
             instruction: WritingPrompt::for($mode),
             content: $payload,
             promptVersion: WritingPrompt::VERSION,
+            class: $report->schoolClass,
         ), $author);
 
         $normalised = $this->guard->normalise($answer->text, $payload->text);

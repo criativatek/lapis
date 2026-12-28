@@ -75,8 +75,8 @@ class ResultsController extends Controller
             // corrected instruments is a teacher who should come back later.
             // Telling one that it is the other wastes an afternoon (§41).
             'ai' => [
-                'available' => $this->analyst->isAvailable(),
-                'reason' => $this->analyst->unavailableReason(),
+                'available' => $this->analyst->isAvailable($class),
+                'reason' => $this->analyst->unavailableReason($class),
                 'has_enough_evidence' => $this->analyst->hasEnoughEvidence($view),
                 'minimum_students' => ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT,
                 // Built here rather than in the browser: the panel posts to a
@@ -120,8 +120,8 @@ class ResultsController extends Controller
     {
         Gate::authorize('view', $class);
 
-        if (! $this->analyst->isAvailable()) {
-            return $this->analysisFailed(self::unavailableMessage($this->analyst->unavailableReason()));
+        if (! $this->analyst->isAvailable($class)) {
+            return $this->analysisFailed(self::unavailableMessage($this->analyst->unavailableReason($class)));
         }
 
         $view = $this->periodView($class, $period);
@@ -156,6 +156,7 @@ class ResultsController extends Controller
         }
 
         return back()->with('resultsAiAnalysis', [
+            'ai_generated' => true,
             // Which period this reading is OF, so a panel left open while the
             // period selector moves cannot present an old analysis as the new
             // period's.
@@ -186,6 +187,7 @@ class ResultsController extends Controller
         return match ($reason) {
             'plan' => 'A análise da avaliação com IA não está incluída no plano desta organização.',
             'off' => 'A análise da avaliação com IA não está ativada nesta instalação.',
+            'excluded' => 'A análise da avaliação com IA não está disponível nesta turma.',
             default => 'A análise da avaliação com IA não está configurada nesta instalação.',
         };
     }

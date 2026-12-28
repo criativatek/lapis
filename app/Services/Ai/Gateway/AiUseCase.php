@@ -103,6 +103,63 @@ enum AiUseCase: string
     case AdminCapabilityProbe = 'admin_capability_probe';
 
     /**
+     * Porque é que este caso de uso está FECHADO nesta fase, ou null quando pode
+     * ser ligado. Ver `AiExclusions`.
+     *
+     *   free_text_occurrence  a descrição de uma ocorrência é texto livre sobre
+     *                         a conduta de um aluno, muitas vezes com terceiros;
+     *                         a pseudonimização e a lista de termos sensíveis não
+     *                         garantem a proteção do que lá vai escrito.
+     *   awaiting_legal_validation
+     *                         a síntese de acompanhamento de um aluno: fechada até
+     *                         validação jurídica (decisão de 06/12, reafirmada a 27/12).
+     *   not_implemented       não há ecrã nem serviço que o use.
+     */
+    public function exclusion(): ?string
+    {
+        return match ($this) {
+            self::EvidenceDescriptionRewrite => 'free_text_occurrence',
+            self::FollowupSynthesis => 'awaiting_legal_validation',
+            self::HelpArticleSuggestion => 'not_implemented',
+            default => null,
+        };
+    }
+
+    /** A exclusão em pt-PT, para o ecrã do operador. */
+    public function exclusionSentence(): ?string
+    {
+        return match ($this->exclusion()) {
+            'free_text_occurrence' => 'Bloqueada nesta fase: o texto de uma ocorrência não pode ser protegido com garantia antes do envio.',
+            'awaiting_legal_validation' => 'Bloqueada: a síntese de acompanhamento aguarda validação jurídica.',
+            'not_implemented' => 'Sem funcionalidade na aplicação.',
+            default => null,
+        };
+    }
+
+    /**
+     * Se o conteúdo é sobre uma turma concreta. Sem ela não se sabe se é de apoio
+     * ou do superior, nem que nomes proteger: `AiExclusions` recusa (falha fechado).
+     */
+    public function requiresClass(): bool
+    {
+        return match ($this) {
+            self::PedagogicalAnalysis,
+            self::AssessmentAnalysis,
+            self::FollowupSynthesis,
+            self::PedagogicalStrategySuggestion,
+            self::ReportSectionRewrite,
+            self::EvidenceDescriptionRewrite => true,
+            default => false,
+        };
+    }
+
+    /** Se um operador a pode ligar no backoffice. */
+    public function isSwitchable(): bool
+    {
+        return $this->capability() !== null && $this->exclusion() === null;
+    }
+
+    /**
      * The entitlement this use case needs, or null when it needs none.
      *
      * Only the two backoffice diagnostics return null, and both are reachable

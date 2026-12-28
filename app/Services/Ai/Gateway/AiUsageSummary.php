@@ -221,6 +221,8 @@ class AiUsageSummary
             'provider_unavailable' => 'Motor de IA não configurado',
             'switched_off' => 'IA desativada nesta instalação',
             'no_engine' => 'Nenhum motor de IA em vigor',
+            'excluded' => 'Conteúdo excluído da IA',
+            'feature_off' => 'Funcionalidade desligada',
             'rate_limited' => 'Demasiados pedidos por minuto',
             'user_daily' => 'Limite diário do utilizador',
             'organization_monthly' => 'Limite mensal da organização',

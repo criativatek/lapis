@@ -991,6 +991,7 @@ const canRewriteIncidentDescription = computed(
 const incidentAiUnavailableText: Record<string, string> = {
     plan: 'O apoio à redação faz parte dos planos Pro e Institucional.',
     provider: 'O apoio à redação não está configurado nesta instalação.',
+    off: 'O apoio à redação não está ativado nesta instalação.',
 };
 
 // The same «detectar → avisar → confirmar» every other screen that sends
@@ -1472,13 +1473,13 @@ watch(
                         @proceed="incidentPrivacy.proceed()"
                     />
                 </div>
-                <p v-else class="text-xs text-muted-foreground">
-                    {{ incidentAiUnavailableText[ai.reason ?? ''] ?? '' }}
+                <p v-else-if="incidentAiUnavailableText[ai.reason ?? '']" class="text-xs text-muted-foreground">
+                    {{ incidentAiUnavailableText[ai.reason ?? ''] }}
                 </p>
 
                 <p v-if="incidentRewriteErrorMessage" class="text-xs text-red-600">{{ incidentRewriteErrorMessage }}</p>
 
-                <div v-if="incidentRewriteSuggestion" class="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
+                <div v-if="incidentRewriteSuggestion" class="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-3" data-ai-generated="true">
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
                         <p class="text-sm font-medium">Sugestão de redação</p>
                         <p class="text-xs text-muted-foreground">
