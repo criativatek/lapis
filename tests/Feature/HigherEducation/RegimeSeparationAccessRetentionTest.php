@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\TestCase;
 
 /**
@@ -33,6 +34,7 @@ use Tests\TestCase;
  */
 class RegimeSeparationAccessRetentionTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsAccompanimentFixtures;
     use RefreshDatabase;
 
@@ -77,6 +79,7 @@ class RegimeSeparationAccessRetentionTest extends TestCase
     {
         $operator->forceFill(['is_platform_admin' => true])->save();
         app(GrantCapabilitiesDirectly::class)->handle($organization, $operator, ['higher_education'], 90, 'Piloto fictício');
+        $this->acceptHigherEducationConditions($organization);
         $operator->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
     }

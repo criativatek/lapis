@@ -2,7 +2,7 @@
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
-/** A salvaguarda informativa da fase experimental: não deteta nem impede dados reais. */
+/** A salvaguarda da fase experimental: informa; quem impede a escrita sem aceitação é o servidor. */
 const page = usePage();
 const experiment = computed(() => page.props.higherExperiment ?? null);
 </script>
@@ -19,7 +19,47 @@ const experiment = computed(() => page.props.higherExperiment ?? null);
             não é possível alterar.
         </p>
         <p v-if="experiment.syntheticDataOnly">
-            <strong>Experimental</strong> · use apenas dados fictícios.
+            <strong>Experimental</strong> · por agora, use apenas dados
+            fictícios.
+        </p>
+        <p v-else-if="!experiment.ended && !experiment.endsOn">
+            <strong>Experimental</strong
+            >{{
+                experiment.experimentalUntil
+                    ? ` até ${experiment.experimentalUntil}.`
+                    : '.'
+            }}
+        </p>
+        <p v-if="experiment.conditionsPending" data-test="conditions-pending">
+            Para alterar dados é preciso aceitar as condições; consultar e
+            exportar continua disponível.
+            <a
+                target="_blank"
+                rel="noopener"
+                href="/superior/condicoes"
+                class="inline-flex min-h-11 items-center font-medium underline sm:min-h-0"
+                >Ler e aceitar</a
+            >
+        </p>
+        <p v-if="experiment.twoFactorRequired" data-test="two-factor-required">
+            Para alterar dados,
+            <a
+                target="_blank"
+                rel="noopener"
+                href="/settings/security"
+                class="inline-flex min-h-11 items-center font-medium underline sm:min-h-0"
+                >ative a autenticação em dois passos</a
+            >.
+        </p>
+        <p v-if="!experiment.conditionsPending && !experiment.ended">
+            <a
+                target="_blank"
+                rel="noopener"
+                href="/superior/condicoes"
+                class="inline-flex min-h-11 items-center underline sm:min-h-0"
+                data-test="read-conditions"
+                >Ver as condições</a
+            >
         </p>
         <p v-if="experiment.endsOn" data-test="experiment-ending">
             A fase experimental termina a {{ experiment.endsOn }}. Os dados

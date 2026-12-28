@@ -399,7 +399,11 @@ const TOO_MANY_REQUESTS_MESSAGE =
 
 function failureMessage(
     status: number,
-    body: { message?: string; errors?: Record<string, string[]> } | null,
+    body: {
+        message?: string;
+        reason?: string;
+        errors?: Record<string, string[]>;
+    } | null,
 ): string {
     // Uma falha do servidor traz texto técnico ou em inglês («Server Error»): não se mostra.
     if (status >= 500) {
@@ -408,6 +412,11 @@ function failureMessage(
 
     if (status === 401) {
         return 'A sessão terminou. Copie a lista, inicie sessão de novo e tente outra vez.';
+    }
+
+    // O bloqueio das condições do superior diz o que falta fazer.
+    if (status === 403 && body?.reason === 'higher_education_conditions') {
+        return `${body.message} A sua lista continua aqui.`;
     }
 
     if (status === 403) {

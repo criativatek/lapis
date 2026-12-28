@@ -76,6 +76,7 @@ use App\Http\Controllers\FirstAccessController;
 use App\Http\Controllers\HelpAssistantController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HigherEducationActivationController;
+use App\Http\Controllers\HigherEducationConditionsController;
 use App\Http\Controllers\HigherEducationController;
 use App\Http\Controllers\HigherEducationExportController;
 use App\Http\Controllers\HigherEducationGridController;
@@ -204,6 +205,7 @@ Route::get('termos', [LegalController::class, 'terms'])->name('legal.terms');
 Route::get('privacidade', [LegalController::class, 'privacy'])->name('legal.privacy');
 Route::get('tratamento-de-dados', [LegalController::class, 'processing'])->name('legal.processing');
 Route::get('subcontratantes', [LegalController::class, 'subprocessors'])->name('legal.subprocessors');
+Route::get('condicoes-ensino-superior', [LegalController::class, 'higherEducation'])->name('legal.higher-education');
 
 // Not tenant data — the changelog is the same for everyone, so it stays
 // outside the 'organization' group (no tenant resolution needed).
@@ -790,8 +792,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // nenhum curinga.
     Route::get('alunos-duplicados', [StudentMergeController::class, 'index'])->name('students.duplicates.index');
     Route::get('alunos-duplicados/rever', [StudentMergeController::class, 'review'])->name('students.duplicates.review');
-    Route::post('alunos-duplicados/unir', [StudentMergeController::class, 'store'])->name('students.duplicates.merge');
-    Route::post('alunos-duplicados/regularizar', [StudentMergeController::class, 'regularize'])->name('students.duplicates.regularize');
+    Route::post('alunos-duplicados/unir', [StudentMergeController::class, 'store'])->name('students.duplicates.merge')
+        ->middleware('higher-education-conditions:students');
+    Route::post('alunos-duplicados/regularizar', [StudentMergeController::class, 'regularize'])->name('students.duplicates.regularize')
+        ->middleware('higher-education-conditions:students');
     Route::post('alunos-duplicados/diferentes', [StudentMergeController::class, 'distinct'])->name('students.duplicates.distinct');
 
     // «Alunos» — the directory. Its own module gate, `students`, which is the
@@ -875,7 +879,15 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::any('acompanhamento/pedidos/{rest?}', [CollaborationRequestController::class, 'legacy'])->where('rest', '.*')->name('legacy.collaboration-requests');
     Route::any('acompanhamento/alunos/{studentUlid}/pedidos/{rest?}', [CollaborationRequestController::class, 'legacy'])->where('rest', '.*')->name('legacy.collaboration-requests.student');
 
+    // As condições do superior: fora do portão da aceitação, que protege o grupo seguinte.
     Route::middleware('module:higher_education')->prefix('superior')->name('higher-education.')->group(function () {
+        Route::get('condicoes', [HigherEducationConditionsController::class, 'show'])->name('conditions');
+        Route::post('condicoes', [HigherEducationConditionsController::class, 'store'])
+            ->middleware('throttle:10,1,he-conditions')->name('conditions.accept');
+    });
+
+    // `higher-education-conditions`: sem aceitar a versão em vigor, só se consulta e exporta.
+    Route::middleware(['module:higher_education', 'higher-education-conditions'])->prefix('superior')->name('higher-education.')->group(function () {
         Route::get('/', [HigherEducationController::class, 'index'])->name('index');
         Route::post('anos', [HigherEducationController::class, 'storeYear'])->name('years.store');
         Route::put('anos/{year}', [HigherEducationYearController::class, 'update'])->name('years.update');

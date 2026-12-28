@@ -23,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\RateLimiter;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\Support\ApprovesEveryAiVendor;
 use Tests\TestCase;
 
@@ -44,6 +45,7 @@ use Tests\TestCase;
  */
 class HelpAssistantTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use ApprovesEveryAiVendor;
     use RefreshDatabase;
 
@@ -569,6 +571,7 @@ class HelpAssistantTest extends TestCase
     {
         $this->teacher->forceFill(['is_platform_admin' => true])->save();
         app(GrantCapabilitiesDirectly::class)->handle($this->organization, $this->teacher, ['higher_education'], 90, 'Piloto fictício');
+        $this->acceptHigherEducationConditions($this->organization);
         $this->teacher->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
     }

@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\PublishesPlanVersions;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\TestCase;
 
 /**
@@ -28,6 +29,7 @@ use Tests\TestCase;
  */
 class HigherEducationUnitsLimitTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use PublishesPlanVersions, RefreshDatabase;
 
     private User $user;
@@ -47,6 +49,7 @@ class HigherEducationUnitsLimitTest extends TestCase
 
         $this->user->forceFill(['is_platform_admin' => true])->save();
         app(GrantCapabilitiesDirectly::class)->handle($organization, $this->user, ['higher_education'], 90, 'Piloto fictício');
+        $this->acceptHigherEducationConditions($organization);
         $this->user->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
 

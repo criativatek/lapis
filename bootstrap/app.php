@@ -16,6 +16,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\KeepSignedInPagesPrivate;
 use App\Http\Middleware\RecordUsage;
 use App\Http\Middleware\RequireDemoClass;
+use App\Http\Middleware\RequireHigherEducationConditions;
 use App\Http\Middleware\RequireModule;
 use App\Http\Middleware\RequireOrganization;
 use App\Http\Middleware\RequirePersonalCollaboration;
@@ -64,6 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'organization' => RequireOrganization::class,
             'school-class' => EnsureSchoolClass::class,
+            'higher-education-conditions' => RequireHigherEducationConditions::class,
             'school-year' => EnsureSchoolAcademicYear::class,
             'module' => RequireModule::class,
             'platform-admin' => EnsurePlatformAdmin::class,

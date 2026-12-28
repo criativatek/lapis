@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\TestCase;
 
 /**
@@ -24,6 +25,7 @@ use Tests\TestCase;
  */
 class HigherEducationYearLabelTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsAccompanimentFixtures;
     use RefreshDatabase;
 
@@ -42,6 +44,7 @@ class HigherEducationYearLabelTest extends TestCase
         [$this->teacher, $this->organization] = $this->personalAccount('Docente Teste Designação');
         $this->teacher->forceFill(['is_platform_admin' => true])->save();
         app(GrantCapabilitiesDirectly::class)->handle($this->organization, $this->teacher, ['higher_education'], 90, 'Piloto fictício');
+        $this->acceptHigherEducationConditions($this->organization);
         $this->teacher->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
     }

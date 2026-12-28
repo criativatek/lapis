@@ -39,7 +39,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -57,7 +57,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationNoticeAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -73,9 +73,9 @@ final class PrivacyVersion
      * `ai_second_provider` (a versão que acrescenta o segundo prestador de IA, anunciada ou já em vigor),
      * `commercial_terms` (a versão das condições comerciais), `personal_collaboration` (a versão que descreve a
      * colaboração entre contas), `colleague_search` (a versão que descreve a pesquisa de colegas pelo nome), `self_assessment_access` (a versão que descreve o
-     * acesso do aluno à autoavaliação) ou `general` (a data escrita à mão). Ganha a mais recente.
+     * acesso do aluno à autoavaliação), `higher_education` (a versão que descreve o ensino superior, anunciada ou já em vigor) ou `general` (a data escrita à mão). Ganha a mais recente.
      *
-     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'
+     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'|'higher_education'
      */
     public static function latestChange(): string
     {
@@ -90,6 +90,7 @@ final class PrivacyVersion
             'personal_collaboration' => self::personalCollaborationAt(),
             'colleague_search' => self::colleagueSearchAt(),
             'self_assessment_access' => self::selfAssessmentAccessAt(),
+            'higher_education' => self::higherEducationNoticeAt(),
         ];
         $winner = 'general';
         $latest = null;
@@ -378,6 +379,64 @@ final class PrivacyVersion
         $since = self::selfAssessmentAccessAt();
 
         return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
+    }
+
+    /**
+     * A VERSÃO QUE DESCREVE O ENSINO SUPERIOR JÁ ESTÁ EM VIGOR: há textos (`HigherEducationLegalTexts`), há uma data
+     * (`lapis.legal.higher_education_effective_from`) e já chegou. ANUNCIADA com antecedência
+     * (ADVANCE_NOTICE_DAYS), como a do serviço letivo. Independente das outras datas.
+     */
+    public static function describesHigherEducation(): bool
+    {
+        return self::higherEducationAt() !== null;
+    }
+
+    /** O instante em que a versão do ensino superior entra em vigor, ou nulo enquanto não vale. */
+    public static function higherEducationAt(): ?CarbonImmutable
+    {
+        $at = self::higherEducationDate();
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** Anunciada: dentro dos dias de antecedência e ainda sem estar em vigor. */
+    public static function announcesHigherEducation(): bool
+    {
+        return self::higherEducationNoticeAt() !== null && self::higherEducationAt() === null;
+    }
+
+    /** O início do anúncio (data − 7 dias), ou nulo sem data válida ou se ainda não começou. */
+    public static function higherEducationNoticeAt(): ?CarbonImmutable
+    {
+        $at = self::higherEducationDate()?->subDays(self::ADVANCE_NOTICE_DAYS);
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** A data configurada, válida e exacta — nula enquanto não houver textos, mesmo com data no ambiente. */
+    public static function higherEducationDate(): ?CarbonImmutable
+    {
+        return app(HigherEducationLegalTexts::class)->available()
+            ? self::configuredDate('lapis.legal.higher_education_effective_from')
+            : null;
+    }
+
+    /**
+     * AS CONDIÇÕES ESPECÍFICAS DO ENSINO SUPERIOR ESTÃO PUBLICADAS: consultáveis por qualquer pessoa e
+     * aplicáveis a quem as aceitar expressamente. Data própria
+     * (`lapis.legal.higher_education_conditions_published_on`), SEM antecedência: não mudam nada a quem não
+     * adere, e por isso não dependem de ADVANCE_NOTICE_DAYS nem mudam a versão dos documentos gerais. Com os
+     * documentos gerais já a descrever o ensino superior, contam como publicadas.
+     */
+    public static function higherEducationConditionsDate(): ?CarbonImmutable
+    {
+        if (! app(HigherEducationLegalTexts::class)->available()) {
+            return null;
+        }
+
+        $at = self::configuredDate('lapis.legal.higher_education_conditions_published_on');
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : self::higherEducationAt();
     }
 
     /** Uma data de configuração (AAAA-MM-DD), válida e exacta, ou nulo. */

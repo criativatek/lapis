@@ -19,6 +19,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\TestCase;
 
@@ -29,6 +30,7 @@ use Tests\TestCase;
  */
 class HigherEducationStudentEnrollmentHardeningTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsHigherEducationUnits;
     use RefreshDatabase;
 
@@ -63,6 +65,7 @@ class HigherEducationStudentEnrollmentHardeningTest extends TestCase
     {
         $user = User::factory()->create(['name' => 'Colega Fictício '.$role]);
         $this->heOrganization->members()->attach($user, ['joined_at' => now()]);
+        $this->acceptHigherEducationConditions($this->heOrganization);
         $this->inTenant($this->heOrganization, fn () => $this->heClass->teachers()->attach($user->id, ['role' => $role]));
 
         return $user;
