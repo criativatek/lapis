@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Actions\HigherEducation\AcceptHigherEducationConditions;
 use App\Models\User;
-use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Conditions;
 use App\Support\HigherEducation\ExperimentNotice;
@@ -37,7 +36,7 @@ class HigherEducationConditionsController extends Controller
             // Autorizada para dados reais mas sem autenticação em dois passos: o ecrã só diz como a ativar.
             'twoFactorRequired' => Conditions::needsTwoFactor($organization, $user),
             // Uma conta só de consulta não pode aceitar: vê as condições, sem caixa.
-            'readOnly' => $entitlements->accessStateFor($organization, 'higher_education') !== AccessState::Allowed,
+            'readOnly' => ! $entitlements->accessStateFor($organization, 'higher_education')->permitsWrite(),
             'acceptedOn' => $acceptance?->accepted_at->setTimezone($organization->timezone)->format('d/m/Y'),
             'specificConditionsPublished' => PrivacyVersion::higherEducationConditionsDate() !== null,
         ]);

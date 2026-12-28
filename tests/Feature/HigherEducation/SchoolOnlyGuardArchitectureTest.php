@@ -38,6 +38,9 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
         'Actions/DataExports/GenerateDataExport.php' => [
             "\$classes = SchoolClass::query()->whereHas('teachers', fn (\$query) => \$query->whereKey(\$user->getKey()))" => 'exporta os dados do próprio utilizador (também os do superior, que lhe pertencem).',
         ],
+        'Actions/Privacy/RunStudentErasure.php' => [
+            "\$class = SchoolClass::query()->where('ulid', \$unitUlid)->first()" => 'apagamento assistido do superior: procura a UC e recusa logo a que não for do superior.',
+        ],
         'Actions/Lessons/ReconcileLessonsWithCalendarExceptions.php' => [
             '$query->writtenBy($scope->teacher)' => 'o âmbito já vem de aulas e turmas escolares selecionadas pelo calendário da escola.',
         ],

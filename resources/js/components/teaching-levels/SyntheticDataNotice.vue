@@ -18,11 +18,24 @@ const experiment = computed(() => page.props.higherExperiment ?? null);
             A fase experimental terminou. Pode consultar e exportar o que fez;
             não é possível alterar.
         </p>
+        <p v-if="experiment.concludingUntil" data-test="experiment-concluding">
+            O acesso terminou. No período de conclusão, até
+            {{ experiment.concludingUntil }}, pode consultar, terminar o
+            trabalho em curso e exportar; não é possível criar anos letivos,
+            unidades curriculares, estudantes nem grelhas. Depois, os dados
+            mantêm-se para consulta e exportação.
+        </p>
         <p v-if="experiment.syntheticDataOnly">
             <strong>Experimental</strong> · por agora, use apenas dados
             fictícios.
         </p>
-        <p v-else-if="!experiment.ended && !experiment.endsOn">
+        <p
+            v-else-if="
+                !experiment.ended &&
+                !experiment.endsOn &&
+                !experiment.concludingUntil
+            "
+        >
             <strong>Experimental</strong
             >{{
                 experiment.experimentalUntil
@@ -62,8 +75,12 @@ const experiment = computed(() => page.props.higherExperiment ?? null);
             >
         </p>
         <p v-if="experiment.endsOn" data-test="experiment-ending">
-            A fase experimental termina a {{ experiment.endsOn }}. Os dados
-            mantêm-se e pode exportá-los em Configurações › Perfil.
+            A fase experimental termina a {{ experiment.endsOn }}.
+            <template v-if="experiment.conclusionEndsOn">
+                Depois há um período de conclusão do trabalho em curso, até
+                {{ experiment.conclusionEndsOn }}.
+            </template>
+            Os dados mantêm-se e pode exportá-los em Configurações › Perfil.
         </p>
     </div>
 </template>

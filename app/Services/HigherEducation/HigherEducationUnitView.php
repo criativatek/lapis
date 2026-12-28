@@ -15,6 +15,7 @@ use App\Models\HigherEducationRegime;
 use App\Models\HigherEducationScoreEvent;
 use App\Models\SchoolClass;
 use App\Services\HigherEducation\StudentList\StudentListNormalizer;
+use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -102,6 +103,8 @@ class HigherEducationUnitView
             'revisions' => $this->revisionProps($class, $regime, $enrollments, $examAttempts),
             'history' => $this->historyProps($class, $regime, $enrollments),
             'canEdit' => $this->canEdit($class),
+            // Na conclusão restrita corrige-se o que há, mas não se acrescentam estudantes nem grelhas.
+            'creationClosed' => app(Entitlements::class)->accessState('higher_education') === AccessState::Concluding,
             'grids' => $this->gridProps($class),
         ];
     }

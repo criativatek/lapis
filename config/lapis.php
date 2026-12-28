@@ -810,6 +810,11 @@ return [
         // ativações autónomas, revista aqui. Sem data, ninguém se ativa sozinho.
         'experimental_until' => env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_UNTIL'),
 
+        // PERÍODO DE CONCLUSÃO: dias, depois do fim do acesso (concessão ou exceção com data), em que se pode
+        // consultar, terminar o trabalho em curso e exportar, sem criar de novo. Depois, só consulta e
+        // exportação. 0 (omissão) = desligado.
+        'conclusion_days' => (int) env('LAPIS_HIGHER_EDUCATION_CONCLUSION_DAYS', 0),
+
         // Modalidade «dados reais» das condições (App\Support\HigherEducation\Conditions). DESLIGADA por omissão:
         // ligar é a autorização do responsável, para todas as contas (`real_data_enabled`) ou só para as
         // organizações listadas (ids separados por vírgulas — a Fase 1). Em ambos os casos só se aplica com os

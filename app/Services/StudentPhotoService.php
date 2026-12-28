@@ -113,6 +113,12 @@ class StudentPhotoService
         return $path;
     }
 
+    /** O ficheiro de uma identidade que acabou de ser eliminada (já não há linha para atualizar). */
+    public function discardOrphan(string $path): void
+    {
+        $this->deleteFile($path);
+    }
+
     /**
      * A failed cleanup is a leftover file, not a broken record — worth knowing
      * about, never worth undoing the database change for.
