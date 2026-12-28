@@ -63,6 +63,18 @@ class AiUnavailable extends RuntimeException
         );
     }
 
+    public const SUPPORT_SESSION = 'support_session';
+
+    /** A technician inside an exempt account: see `AiExemptAccounts::isInSupportSession()`. */
+    public static function supportSession(): self
+    {
+        return new self(
+            'AI is not used in a support session on an exempt account.',
+            'Numa sessão de apoio técnico nesta conta, a inteligência artificial não pode ser usada: a conta tem um regime próprio, que só a própria pessoa utiliza. Nenhum pedido foi enviado.',
+            self::SUPPORT_SESSION,
+        );
+    }
+
     /** A funcionalidade está desligada no backoffice. */
     public static function featureOff(): self
     {

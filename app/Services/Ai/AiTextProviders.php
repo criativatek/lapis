@@ -88,8 +88,8 @@ class AiTextProviders
         }
 
         return match ($configured) {
-            'gemini', 'anthropic' => $this->missingSetting(['key', 'model']),
-            'chat-completions' => $this->missingSetting(['endpoint', 'key', 'model']),
+            'gemini', 'anthropic' => $this->missingSetting(['key', 'model']) ?? $this->sharedCredentialReason(),
+            'chat-completions' => $this->missingSetting(['endpoint', 'key', 'model']) ?? $this->sharedCredentialReason(),
             'fake' => $this->app->isProduction() ? 'fake_in_production' : null,
             default => 'unknown_driver',
         };
@@ -170,6 +170,26 @@ class AiTextProviders
             : $this->app->make(AnthropicProvider::class, ['key' => $this->administrationKey()]);
     }
 
+    /** Whether this is the administration credential, stored or from the server. */
+    public function isAdministrationKey(string $key): bool
+    {
+        foreach ([$this->storedAdministrationKey(), config('lapis.ai.admin_key')] as $administration) {
+            $administration = trim((string) $administration);
+
+            if ($administration !== '' && hash_equals($administration, trim($key))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The production engine never runs on the administration credential. */
+    protected function sharedCredentialReason(): ?string
+    {
+        return $this->isAdministrationKey((string) config('lapis.ai.key')) ? 'credential_shared' : null;
+    }
+
     /**
      * Stored in the backoffice, or from the private server setting. The same
      * value as the production one counts as none: it would bill the production
@@ -177,9 +197,15 @@ class AiTextProviders
      */
     protected function administrationKey(): ?string
     {
-        $key = trim((string) (PlatformSetting::query()->first()?->aiAdminCredential() ?? config('lapis.ai.admin_key')));
+        $key = trim((string) ($this->storedAdministrationKey() ?? config('lapis.ai.admin_key')));
 
         return $key === '' || hash_equals(trim((string) config('lapis.ai.key')), $key) ? null : $key;
+    }
+
+    /** Null as well where there is no settings table to read yet. */
+    protected function storedAdministrationKey(): ?string
+    {
+        return rescue(fn (): ?string => PlatformSetting::query()->first()?->aiAdminCredential(), null, report: false);
     }
 
     /**

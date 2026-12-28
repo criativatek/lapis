@@ -235,6 +235,12 @@ class AdminAiController extends Controller
     {
         $settings = PlatformSetting::current();
 
+        if ($this->providers->isAdministrationKey($request->credential())) {
+            throw ValidationException::withMessages([
+                'ai_credential' => 'Esta é a credencial de administração. A produção precisa de uma chave própria.',
+            ]);
+        }
+
         $replacing = $settings->aiCredentialConfigured();
 
         $settings->storeAiCredential($request->credential());
@@ -287,7 +293,9 @@ class AdminAiController extends Controller
     {
         $settings = PlatformSetting::current();
 
-        if (hash_equals(trim((string) config('lapis.ai.key')), $request->credential())) {
+        $production = [trim((string) config('lapis.ai.key')), trim((string) $settings->aiCredential())];
+
+        if (in_array($request->credential(), $production, strict: true)) {
             throw ValidationException::withMessages([
                 'ai_credential' => 'Esta é a credencial de produção. O workspace de administração precisa de uma chave própria.',
             ]);

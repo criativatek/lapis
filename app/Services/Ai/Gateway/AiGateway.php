@@ -206,18 +206,26 @@ class AiGateway
      */
     protected function isEntitled(Organization $organization, AiCapability $capability, ?User $user): bool
     {
-        // Engine capabilities only: what administers AI stays a matter of plan.
-        if ($capability->isMetered() && $this->exemptAccounts()->includes($user)) {
-            return true;
-        }
-
         foreach ($capability->moduleKeys() as $moduleKey) {
             if ($this->entitlements->allowsFor($organization, $moduleKey)) {
                 return true;
             }
         }
 
-        return false;
+        // An exempt account needs no plan — for engine capabilities only. A
+        // module switched off for the organization is not a matter of plan (it
+        // may be the school's own restriction) and stays off.
+        if (! $capability->isMetered() || ! $this->exemptAccounts()->includes($user)) {
+            return false;
+        }
+
+        foreach ($capability->moduleKeys() as $moduleKey) {
+            if ($this->entitlements->isSwitchedOffFor($organization, $moduleKey)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -243,6 +251,8 @@ class AiGateway
         $organization = $this->currentOrganization->isResolved()
             ? $this->currentOrganization->get()
             : null;
+
+        $this->refuseSupportSession($ask, $organization, $user);
 
         if ($organization === null || ! $this->isEntitled($organization, $capability, $user)) {
             $this->usage->blocked($ask, $organization, $user, 'not_entitled');
@@ -381,6 +391,7 @@ class AiGateway
     protected function send(AiAsk $ask, ?Organization $organization, ?User $user, ?bool $administration = null): AiAnswer
     {
         $this->sanitizer->assertClean($ask->content);
+        $this->refuseSupportSession($ask, $organization, $user);
 
         // THE GLOBAL SWITCH, ONCE MORE, AT THE WIRE. Every route above already
         // finds no engine while it is off (the boot override nulls the driver),
@@ -401,7 +412,7 @@ class AiGateway
             throw AiUnavailable::notConfigured();
         }
 
-        // WHICH WORKSPACE, decided here and only here. The platform's own
+        // WHICH CREDENTIAL, decided here and only here. The platform's own
         // diagnostics test the production engine whoever presses the button.
         $administration ??= $ask->capability() !== null && $this->exemptAccounts()->includes($user);
 
@@ -414,7 +425,12 @@ class AiGateway
         }
 
         $provider = $administration ? $this->providers->makeForAdministration() : $this->providers->make();
-        $funding = $administration ? AiFundingSource::Exempt : AiFundingSource::Platform;
+        // WHO IT COUNTS AGAINST is a separate question: an exempt account's
+        // diagnostics use the production credential and are still not the
+        // regular users' money.
+        $funding = $administration || $this->exemptAccounts()->includes($user)
+            ? AiFundingSource::Exempt
+            : AiFundingSource::Platform;
         $startedAt = hrtime(true);
 
         try {
@@ -499,6 +515,20 @@ class AiGateway
         $this->usage->succeeded($ask, $answer, $organization, $user, $this->elapsed($startedAt));
 
         return $answer;
+    }
+
+    /** @throws AiUnavailable */
+    protected function refuseSupportSession(AiAsk $ask, ?Organization $organization, ?User $user): void
+    {
+        if (! $this->exemptAccounts()->isInSupportSession($user)) {
+            return;
+        }
+
+        if ($ask->capability() !== null) {
+            $this->usage->blocked($ask, $organization, $user, AiUnavailable::SUPPORT_SESSION);
+        }
+
+        throw AiUnavailable::supportSession();
     }
 
     protected function exemptAccounts(): AiExemptAccounts

@@ -248,6 +248,8 @@ const replacing = ref(!props.settings.credential_set);
 const reasons: Record<string, string> = {
     off: 'A IA está desativada nesta instalação.',
     credential_missing: 'Falta a credencial do fornecedor.',
+    credential_shared:
+        'A credencial de produção é igual à de administração: nenhum pedido é enviado com ela.',
     model_missing: 'Falta indicar o modelo.',
     endpoint_missing: 'Falta indicar o endpoint.',
     unknown_driver: 'O fornecedor configurado não existe nesta instalação.',

@@ -94,13 +94,13 @@ const reasons: Record<string, string> = {
 
 const split = computed(() => [
     {
-        label: 'Produção (utilizadores regulares)',
+        label: 'Utilizadores regulares',
         consumed: props.budget.consumed_cents,
         reserved: props.budget.reserved_cents,
         total: false,
     },
     {
-        label: 'Administração',
+        label: 'Contas de administração',
         consumed: props.budget.exempt.consumed_cents,
         reserved: props.budget.exempt.reserved_cents,
         total: false,
@@ -242,14 +242,14 @@ const tables = computed(() => [
                 <caption
                     class="pb-1 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase"
                 >
-                    Consumo total efetivo do mês, por workspace
+                    Consumo total efetivo do mês
                 </caption>
                 <thead>
                     <tr
                         class="border-b border-border text-left text-xs text-muted-foreground"
                     >
                         <th scope="col" class="py-1.5 pr-3 font-medium">
-                            Workspace
+                            Consumo
                         </th>
                         <th
                             scope="col"
@@ -285,9 +285,11 @@ const tables = computed(() => [
                 </tbody>
             </table>
             <p class="mt-1 text-xs text-muted-foreground">
-                Valores estimados pela aplicação, com o preço de tabela e
-                margens. Créditos promocionais e despesa faturada só se veem na
-                consola do fornecedor.
+                Cada grupo usa o seu workspace no fornecedor; os testes de
+                ligação feitos por uma conta de administração usam o de
+                produção. Valores estimados pela aplicação, com o preço de
+                tabela e margens. Créditos promocionais e despesa faturada só se
+                veem na consola do fornecedor.
                 {{
                     budget.exempt.accounts === 0
                         ? 'Não há contas de administração configuradas.'
@@ -390,8 +392,10 @@ const tables = computed(() => [
                 Pendentes de reconciliação
             </h3>
             <p class="mt-1 text-xs text-muted-foreground">
-                Continuam a contar no saldo. Confirme na consola do fornecedor e
-                feche cada um com
+                Os dos utilizadores regulares continuam a contar no saldo; os
+                assinalados «administração» contam apenas no total das contas de
+                administração. Confirme na consola do fornecedor e feche cada um
+                com
                 <code
                     >php artisan lapis:ai-budget-reconcile {operação}
                     --charged</code

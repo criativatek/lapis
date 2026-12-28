@@ -397,6 +397,79 @@ class AiExemptAccountsTest extends TestCase
         $this->assertNull(SchoolClass::query()->find($class->id));
     }
 
+    #[Test]
+    public function a_support_session_on_an_exempt_account_sends_nothing_and_says_why(): void
+    {
+        $keys = $this->fakeAnthropic();
+        $technician = User::factory()->create();
+        $technician->forceFill(['is_platform_admin' => true, 'is_support_technician' => true])->save();
+        $this->actingAs($this->exempt)->withSession(['impersonator_id' => $technician->id]);
+        app(CurrentOrganization::class)->set($this->exempt->personalOrganization());
+
+        $this->post('/help/assistente', ['question' => 'Como criar uma turma?'])
+            ->assertSessionHas('helpAnswerError');
+
+        $this->assertStringContainsString('sessão de apoio', (string) session('helpAnswerError.message'));
+        $this->assertCount(0, $keys);
+        $this->assertSame(0, AiBudgetOperation::query()->count());
+        $this->assertSame(['support_session'], AiUsageEvent::query()->pluck('error_category')->all());
+
+        // The same technician inside a regular account changes nothing for it.
+        $this->actingAs($this->regular);
+        $this->ask($this->regular);
+        $this->assertSame([self::PRODUCTION_KEY], $keys->getArrayCopy());
+    }
+
+    #[Test]
+    public function the_production_side_never_stores_or_sends_the_administration_credential(): void
+    {
+        $keys = $this->fakeAnthropic();
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_platform_admin' => true])->save();
+        $this->actingAs($admin);
+
+        // From the server setting, then one stored in the backoffice.
+        $this->post('/admin/ai/credential', ['ai_credential' => self::ADMIN_KEY])->assertSessionHasErrors('ai_credential');
+        config(['lapis.ai.admin_key' => null]);
+        PlatformSetting::current()->storeAiAdminCredential(self::ADMIN_KEY);
+        $this->post('/admin/ai/credential', ['ai_credential' => self::ADMIN_KEY])->assertSessionHasErrors('ai_credential');
+        $this->assertFalse(PlatformSetting::current()->aiCredentialConfigured());
+
+        // However it got there, it is not sent for a regular account.
+        config(['lapis.ai.key' => self::ADMIN_KEY]);
+        $this->refused($this->regular, AiUnavailable::class);
+        $this->assertCount(0, $keys);
+        $this->assertSame(0, AiBudgetOperation::query()->count());
+    }
+
+    #[Test]
+    public function the_connection_test_counts_against_whoever_ran_it_on_the_production_credential(): void
+    {
+        $keys = $this->fakeAnthropic();
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_platform_admin' => true])->save();
+        $this->actingAs($admin)->post('/admin/ai/test');
+        $this->exemptIds((string) $admin->id);
+        $this->post('/admin/ai/test');
+
+        $this->assertSame([self::PRODUCTION_KEY, self::PRODUCTION_KEY], $keys->getArrayCopy());
+        $this->assertSame(['platform', 'exempt'], AiBudgetOperation::query()->orderBy('id')->pluck('funding_source')->all());
+        $this->assertSame($this->month()->settled_micros, $this->month()->exempt_settled_micros);
+    }
+
+    #[Test]
+    public function a_module_switched_off_for_the_organization_stays_off_for_the_exempt_account(): void
+    {
+        DB::table('organization_module_overrides')->insert([
+            'organization_id' => $this->exempt->personalOrganization()->id,
+            'module_id' => DB::table('modules')->where('key', 'help_assistant')->value('id'),
+            'enabled' => false, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->assertSame('plan', $this->refused($this->exempt, AiUnavailable::class)->reason());
+        $this->assertSame([], $this->engine->received);
+    }
+
     /** @return list<string> the API key of each request that left */
     private function fakeAnthropic(int $status = 200): \ArrayObject
     {
@@ -558,9 +631,9 @@ class AiExemptAccountsTest extends TestCase
         $this->post('/admin/ai/admin-test');
         $this->assertSame('exempt', AiBudgetOperation::query()->sole()->funding_source);
 
-        // The ordinary connection test stays the production one.
+        // The ordinary connection test of an exempt account is not the others' money.
         $this->post('/admin/ai/test');
-        $this->assertSame(['exempt', 'platform'], AiBudgetOperation::query()->orderBy('id')->pluck('funding_source')->all());
+        $this->assertSame(['exempt', 'exempt'], AiBudgetOperation::query()->orderBy('id')->pluck('funding_source')->all());
 
         $this->delete('/admin/ai/admin-credential');
         $this->assertFalse(PlatformSetting::current()->aiAdminCredentialConfigured());
