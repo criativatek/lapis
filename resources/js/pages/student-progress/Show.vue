@@ -857,10 +857,6 @@ const synthesisUnavailableMessage = computed(() => {
         return 'A síntese de acompanhamento com IA não está ativada nesta instalação.';
     }
 
-    if (props.aiSynthesis.reason === 'excluded') {
-        return 'A síntese de acompanhamento com IA não está disponível nesta fase.';
-    }
-
     return 'A síntese de acompanhamento com IA não está configurada nesta instalação.';
 });
 
@@ -1973,7 +1969,8 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                  «Factos a assinalar», «Pontos fortes», the domains, the
                  records and the interventions. An interpretation shown before
                  its own evidence is an interpretation nobody can check. -->
-            <div :class="CARD">
+            <!-- Fechada nesta fase (ou numa turma sem IA): não se anuncia o que não existe. -->
+            <div v-if="aiSynthesis.reason !== 'excluded'" :class="CARD">
                 <AiReadingPanel
                     heading-id="sintese-acompanhamento-ia"
                     title="Síntese de acompanhamento com IA"

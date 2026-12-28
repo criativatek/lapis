@@ -992,8 +992,6 @@ const incidentAiUnavailableText: Record<string, string> = {
     plan: 'O apoio à redação faz parte dos planos Pro e Institucional.',
     provider: 'O apoio à redação não está configurado nesta instalação.',
     off: 'O apoio à redação não está ativado nesta instalação.',
-    // Fechado a todos nesta fase (`AiUseCase::exclusion()`).
-    excluded: 'O aperfeiçoamento da redação das ocorrências não está disponível nesta fase.',
 };
 
 // The same «detectar → avisar → confirmar» every other screen that sends
@@ -1475,8 +1473,8 @@ watch(
                         @proceed="incidentPrivacy.proceed()"
                     />
                 </div>
-                <p v-else class="text-xs text-muted-foreground">
-                    {{ incidentAiUnavailableText[ai.reason ?? ''] ?? '' }}
+                <p v-else-if="incidentAiUnavailableText[ai.reason ?? '']" class="text-xs text-muted-foreground">
+                    {{ incidentAiUnavailableText[ai.reason ?? ''] }}
                 </p>
 
                 <p v-if="incidentRewriteErrorMessage" class="text-xs text-red-600">{{ incidentRewriteErrorMessage }}</p>

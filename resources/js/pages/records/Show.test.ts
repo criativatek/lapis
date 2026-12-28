@@ -90,6 +90,16 @@ describe('records Show — aperfeiçoar redação', () => {
         expect(wrapper.text()).toContain('Pro e Institucional');
     });
 
+    it('says nothing at all when the feature is closed to everybody', async () => {
+        const wrapper = mountShow({ ai: { available: false, reason: 'excluded' } });
+
+        await wrapper.find('select').setValue('incident');
+
+        expect(wrapper.text()).not.toContain('apoio à redação');
+        expect(wrapper.text()).not.toContain('não está disponível nesta fase');
+        expect(wrapper.text()).not.toContain('Aperfeiçoar redação');
+    });
+
     it('posts the class-scoped endpoint with the current draft, never a save route', async () => {
         const wrapper = mountShow();
 
