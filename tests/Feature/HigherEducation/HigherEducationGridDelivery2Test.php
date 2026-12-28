@@ -2,9 +2,16 @@
 
 namespace Tests\Feature\HigherEducation;
 
+use App\Models\AcademicYear;
+use App\Models\EducationLevel;
 use App\Models\HigherEducationGrid;
 use App\Models\HigherEducationGridItem;
 use App\Models\HigherEducationGridStudent;
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Models\User;
+use App\Services\EnrollmentHistory;
+use App\Services\HigherEducation\Grid\GridSheet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -156,6 +163,113 @@ class HigherEducationGridDelivery2Test extends TestCase
         $this->assertStringContainsString('Rever', (string) $this->export($grid, ['formato' => 'csv', 'comentarios' => 1])->getContent());
 
         $this->heAct()->delete(route('higher-education.grids.destroy', $grid))->assertSessionHasErrors('grid');
+    }
+
+    #[Test]
+    public function reuse_offers_only_units_the_teacher_writes_in_never_another_teacher_or_organization(): void
+    {
+        $this->higherUnit();
+        $source = $this->grid(0, ['10']);
+        $empty = $this->emptyGrid(1);
+        $mine = $source->class_id;
+        $other = User::factory()->create();
+
+        // A mesma organização, outra unidade, outro docente; e outra organização.
+        $colleague = $this->inTenant($this->heOrganization, function () use ($mine, $other): HigherEducationGrid {
+            $class = SchoolClass::query()->findOrFail($mine)->replicate(['ulid']);
+            $class->label = 'Turma de outro docente';
+            $class->save();
+            $class->teachers()->attach($other->id, ['role' => 'owner']);
+
+            return $this->gridWithOneItem($class->id);
+        });
+        $elsewhere = $other->personalOrganization();
+        $this->inTenant($elsewhere, function () use ($elsewhere, $other): void {
+            $year = AcademicYear::factory()->recycle($elsewhere)->create(['education_level' => EducationLevel::Higher, 'institution_name' => 'Outra Instituição Fictícia']);
+            $class = SchoolClass::factory()->recycle($elsewhere)->create(['academic_year_id' => $year->id, 'subject_id' => Subject::factory()->recycle($elsewhere)->create()->id]);
+            $class->teachers()->attach($other->id, ['role' => 'owner']);
+            $class->teachers()->attach($this->heTeacher->id, ['role' => 'owner']);
+            $this->gridWithOneItem($class->id);
+        });
+
+        $sources = fn () => $this->heAct()->get(route('higher-education.grids.structure', $empty))->assertOk();
+        $sources()->assertInertia(fn (AssertableInertia $page) => $page->has('sources', 1)->where('sources.0.ulid', $source->ulid));
+
+        // Coprofessor conta; observador não.
+        DB::table('class_teachers')->insert(['class_id' => $colleague->class_id, 'user_id' => $this->heTeacher->id, 'role' => 'co-teacher', 'created_at' => now(), 'updated_at' => now()]);
+        $sources()->assertInertia(fn (AssertableInertia $page) => $page->has('sources', 2));
+        DB::table('class_teachers')->where('class_id', $colleague->class_id)->where('user_id', $this->heTeacher->id)->update(['role' => 'observer']);
+        $sources()->assertInertia(fn (AssertableInertia $page) => $page->has('sources', 1));
+    }
+
+    #[Test]
+    public function the_exported_grid_says_what_the_marks_sheet_has_and_the_applicable_points_of_each_group(): void
+    {
+        $this->higherUnit(2);
+        $grid = $this->grid(0, ['10', '10']);
+        DB::table('higher_education_grid_items')->where('grid_id', $grid->id)->update(['group_label' => 'I']);
+        $this->cells($grid, [0 => ['8', 'na'], 1 => ['5', '5']])->assertOk();
+
+        $build = fn (): array => $this->inTenant($this->heOrganization, fn () => app(GridSheet::class)->build($this->fresh($grid)));
+        $before = $build()['students'][0];
+        $this->assertSame([['obtained' => '8.00', 'applicable' => '10.00']], $before['subtotals']);
+        $this->assertSame([null, 'Sem classificação'], [$before['record_value'], $before['record_status']]);
+
+        $this->confirm($grid)->assertSessionHasNoErrors();
+        $this->cells($grid, [0 => ['4']])->assertOk();
+
+        $after = $build()['students'][0];
+        $this->assertSame(['8.00', '16.00', 'Registada'], [$after['value'], $after['record_value'], $after['record_status']]);
+        $csv = (string) $this->export($grid, ['formato' => 'csv'])->getContent();
+        $this->assertStringContainsString('"Classificação pela grelha";"Estado da correção";"Na pauta";"Estado na pauta"', $csv);
+    }
+
+    #[Test]
+    public function a_student_name_that_looks_like_a_formula_stays_text(): void
+    {
+        $this->higherUnit();
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/estudantes", ['name' => '=1+1', 'number' => 'F99'])->assertSessionHasNoErrors();
+        $grid = $this->grid(0, ['10']);
+
+        $this->assertStringContainsString("F99;'=1+1;", (string) $this->export($grid, ['formato' => 'csv'])->getContent());
+
+        $path = tempnam(sys_get_temp_dir(), 'grid');
+        file_put_contents($path, (string) $this->export($grid)->getContent());
+        $sheet = IOFactory::load($path)->getActiveSheet();
+        unlink($path);
+        $found = null;
+        foreach ($sheet->getRowIterator() as $row) {
+            $cell = $sheet->getCell('B'.$row->getRowIndex());
+            if ($cell->getValue() === '=1+1') {
+                $found = $cell;
+            }
+        }
+        $this->assertNotNull($found);
+        $this->assertSame('s', $found->getDataType());
+    }
+
+    #[Test]
+    public function a_comment_keeps_the_enrollment_from_being_removed_in_silence(): void
+    {
+        config(['lapis.higher_education.grid_comments' => true]);
+        $this->higherUnit();
+        $grid = $this->grid(0, ['10']);
+        $this->comment($grid, 0, 'Texto fictício.', 0)->assertOk();
+
+        $this->inTenant($this->heOrganization, function (): void {
+            $history = app(EnrollmentHistory::class);
+            $this->assertContains('estados nas grelhas de correção', $history->blocking($this->heEnrollments[0]));
+            $history->clearAccompanying($this->heEnrollments[0]);
+        });
+        $this->assertSame(1, DB::table('higher_education_grid_students')->count());
+    }
+
+    private function gridWithOneItem(int $classId): HigherEducationGrid
+    {
+        $grid = HigherEducationGrid::create(['class_id' => $classId, 'season' => 'normal']);
+        HigherEducationGridItem::create(['grid_id' => $grid->id, 'position' => 1, 'label' => 'Alheia', 'max_points' => '10.00']);
+
+        return $grid;
     }
 
     private function emptyGrid(int $component): HigherEducationGrid

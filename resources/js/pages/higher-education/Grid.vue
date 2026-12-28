@@ -444,7 +444,7 @@ async function leaveTo(url: string, purpose: string): Promise<void> {
             sync.failure.value ??
             (Object.keys(sync.conflicts).length > 0
                 ? `Há valores em conflito. Decida quais ficam antes de ${purpose}.`
-                : 'Ainda há alterações por guardar. Resolva-as antes de conferir.');
+                : `Ainda há alterações por guardar. Resolva-as antes de ${purpose}.`);
 
         return;
     }

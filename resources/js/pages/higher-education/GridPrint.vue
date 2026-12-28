@@ -15,7 +15,9 @@ type SheetStudent = {
     number: string | null;
     name: string;
     cells: { state: string; points: string | null }[];
-    subtotals: (string | null)[];
+    subtotals: ({ obtained: string; applicable: string } | null)[];
+    record_value: string | null;
+    record_status: string;
     obtained: string | null;
     applicable: string | null;
     value: string | null;
@@ -216,9 +218,10 @@ function print(): void {
                             </th>
                             <th class="border border-border px-1">Total</th>
                             <th class="border border-border px-1">
-                                Classificação
+                                Classificação pela grelha
                             </th>
                             <th class="border border-border px-1">Estado</th>
+                            <th class="border border-border px-1">Na pauta</th>
                         </template>
                     </tr>
                 </thead>
@@ -246,7 +249,11 @@ function print(): void {
                                 :key="index"
                                 class="border border-border px-1 text-right tabular-nums"
                             >
-                                {{ shown(subtotal) }}
+                                <template v-if="subtotal"
+                                    >{{ shown(subtotal.obtained) }} /
+                                    {{ shown(subtotal.applicable) }}</template
+                                >
+                                <template v-else>—</template>
                             </td>
                             <td
                                 class="border border-border px-1 text-right tabular-nums"
@@ -264,6 +271,12 @@ function print(): void {
                             </td>
                             <td class="border border-border px-1">
                                 {{ student.status }}
+                            </td>
+                            <td class="border border-border px-1">
+                                <template v-if="student.record_value !== null">
+                                    {{ formatPoints(student.record_value) }} ·
+                                </template>
+                                {{ student.record_status }}
                             </td>
                         </template>
                     </tr>

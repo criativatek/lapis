@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $grid_id
  * @property int $enrollment_id
  * @property string $status
- * @property string|null $comment Comentário privado do docente, cifrado; nunca entra em cálculos.
+ * @property string|null $comment Comentário do docente, cifrado; nunca entra em cálculos.
  * @property int $comment_version
  * @property int $version
  * @property int|null $transferred_event_id

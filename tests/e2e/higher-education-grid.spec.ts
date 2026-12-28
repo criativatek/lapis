@@ -182,9 +182,15 @@ test('grelha: copiar a estrutura, critério, exportar e imprimir', async ({
         .click();
 
     await page.getByTestId('item-max-0').fill('5');
-    await page.getByTestId('split-0').click();
+    // O critério escrito antes de dividir fica na alínea a).
+    await page.getByTestId('item-menu-0').click();
     await page.getByTestId('toggle-criterion-0').click();
     await page.getByTestId('item-criterion-0').fill('Define o conceito.');
+    await page.getByTestId('item-menu-0').click();
+    await page.getByTestId('split-0').click();
+    await expect(page.getByTestId('item-criterion-0')).toHaveValue(
+        'Define o conceito.',
+    );
     await page.getByTestId('item-max-2').fill('10');
     await page.getByTestId('item-max-3').fill('5');
     await expect(page.getByTestId('items-total')).toHaveText(

@@ -102,4 +102,33 @@ describe('GridCommentDialog', () => {
         );
         expect(wrapper.get('textarea').element.value).toBe('O meu');
     });
+
+    it('depois de um conflito só substitui quando se diz, e o aviso é só desse estudante', async () => {
+        const fetch = vi.fn<
+            (url: string, init: RequestInit) => Promise<object>
+        >(async () => ({
+            ok: false,
+            status: 409,
+            json: async () => ({ comment: 'De outra janela', version: 4 }),
+        }));
+        vi.stubGlobal('fetch', fetch);
+        const wrapper = open();
+
+        await wrapper.get('textarea').setValue('O meu');
+        await wrapper.get('[data-test="comment-save"]').trigger('click');
+        await flushPromises();
+
+        expect(
+            wrapper.get('[data-test="comment-save"]').attributes('disabled'),
+        ).toBeDefined();
+        await wrapper.setProps({ enrollment: 'e2' });
+        expect(wrapper.find('[data-test="comment-conflict"]').exists()).toBe(
+            false,
+        );
+
+        await wrapper.setProps({ enrollment: 'e1' });
+        await wrapper.get('[data-test="comment-replace"]').trigger('click');
+        await flushPromises();
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
 });

@@ -98,6 +98,8 @@ class GridReview
                 'portfolio_points' => $record['portfolio_points'] ?? null,
                 'action' => $action,
                 'reason' => $reason,
+                // Várias tentativas na época e nenhuma desta grelha: nenhuma delas é «a» da pauta.
+                'ambiguous' => $grid->isExam() && $student?->transferred_attempt_id === null && $records->count() > 1,
             ];
         })->all());
     }

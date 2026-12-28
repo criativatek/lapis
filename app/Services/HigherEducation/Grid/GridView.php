@@ -104,7 +104,8 @@ class GridView
 
     /**
      * As estruturas que o docente pode reutilizar: as grelhas com questões das unidades do Ensino
-     * Superior que leciona (nesta organização). Só questões, cotações e critérios; nada de estudantes.
+     * Superior em que é docente com escrita (não como observador), nesta organização. O filtro vai na
+     * consulta, antes do limite. Só questões, cotações e critérios; nada de estudantes.
      *
      * @return list<array{ulid: string, title: string, items: list<array{group: string|null, label: string, max_points: string, criterion: string|null}>}>
      */
@@ -113,12 +114,13 @@ class GridView
         $grids = HigherEducationGrid::query()
             ->whereKeyNot($grid->getKey())
             ->whereHas('items')
-            ->whereHas('schoolClass', fn ($query) => $query->whereHas('academicYear', fn ($year) => $year->where('education_level', EducationLevel::Higher)))
+            ->whereHas('schoolClass', fn ($query) => $query
+                ->whereHas('academicYear', fn ($year) => $year->where('education_level', EducationLevel::Higher))
+                ->whereHas('teachers', fn ($teachers) => $teachers->whereKey(auth()->id())->where('class_teachers.role', '!=', 'observer')))
             ->with(['items', 'component', 'schoolClass.subject', 'schoolClass.academicYear'])
             ->latest('id')
             ->limit(200)
-            ->get()
-            ->filter(fn (HigherEducationGrid $source): bool => Gate::allows('view', $source->schoolClass));
+            ->get();
 
         return array_values($grids->map(fn (HigherEducationGrid $source): array => [
             'ulid' => $source->ulid,
@@ -139,7 +141,7 @@ class GridView
         return [
             ...$this->header($grid),
             'rows' => array_map(
-                fn (array $row): array => Arr::except($row, ['enrollment_id', 'attempt_id', 'portfolio_points']),
+                fn (array $row): array => Arr::except($row, ['enrollment_id', 'attempt_id', 'portfolio_points', 'ambiguous']),
                 $this->review->rows($grid),
             ),
             'closed' => $this->state->closedReason($grid->schoolClass),

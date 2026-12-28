@@ -21,19 +21,24 @@ export type ItemDraft = {
     group: string;
     label: string;
     max_points: string;
+    criterion?: string;
 };
 
 const LETTERED = /^(.*?)\s*([a-z])\)$/;
 
+export function isPart(label: string): boolean {
+    return LETTERED.test(label.trim());
+}
+
 /**
  * «Dividir em alíneas»: «3» com 5 pontos passa a «3 a)» e «3 b)», com 2,5 cada (o cêntimo que sobra
- * fica na última). Numa alínea, junta a seguinte, sem cotação. Cada alínea é uma questão como as
- * outras: não há outro nível de cálculo.
+ * fica na última) e o critério passa para a alínea a). Numa alínea, «Juntar alínea» acrescenta a
+ * seguinte, sem cotação. Cada alínea é uma questão como as outras: não há outro nível de cálculo.
  */
 export function splitIntoParts<T extends ItemDraft>(
     items: T[],
     index: number,
-    make: (label: string, max: string, group: string) => T,
+    make: (label: string, max: string, group: string, criterion: string) => T,
 ): T[] {
     const item = items[index];
     const lettered = LETTERED.exec(item.label.trim());
@@ -66,6 +71,7 @@ export function splitIntoParts<T extends ItemDraft>(
                 `${stem} ${String.fromCharCode(code)})`.trim(),
                 '',
                 item.group,
+                '',
             ),
         );
 
@@ -80,11 +86,17 @@ export function splitIntoParts<T extends ItemDraft>(
     next.splice(
         index,
         1,
-        make(`${stem} a)`, usable ? formatCents(first) : '', item.group),
+        make(
+            `${stem} a)`,
+            usable ? formatCents(first) : '',
+            item.group,
+            item.criterion ?? '',
+        ),
         make(
             `${stem} b)`,
             usable ? formatCents(total - first) : '',
             item.group,
+            '',
         ),
     );
 

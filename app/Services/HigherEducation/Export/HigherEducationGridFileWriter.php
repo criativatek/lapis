@@ -26,6 +26,7 @@ class HigherEducationGridFileWriter
         $page->setTitle('Grelha');
 
         $row = 0;
+        $columns = 1;
         foreach ($this->rows($sheet) as $line) {
             $row++;
             foreach ($line as $column => $value) {
@@ -33,18 +34,19 @@ class HigherEducationGridFileWriter
                 if ($value === null || $value === '') {
                     continue;
                 }
+                // Formato «Geral»: mostra 10 e 7,5 sem vírgulas soltas.
                 if (is_array($value)) {
                     $page->setCellValueExplicit($cell, (float) $value['number'], DataType::TYPE_NUMERIC);
-                    $page->getStyle($cell)->getNumberFormat()->setFormatCode('0.##');
 
                     continue;
                 }
                 $page->setCellValueExplicit($cell, $value, DataType::TYPE_STRING);
-                if (str_contains($value, "\n")) {
-                    $page->getStyle($cell)->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
-                }
             }
+            $columns = max($columns, count($line));
         }
+
+        // Um só intervalo, não célula a célula.
+        $page->getStyle('A1:'.Coordinate::stringFromColumnIndex($columns).max($row, 1))->getAlignment()->setVertical(Alignment::VERTICAL_TOP)->setWrapText(true);
 
         $page->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $page->getColumnDimension('A')->setWidth(14);
@@ -137,11 +139,11 @@ class HigherEducationGridFileWriter
             $maxima[] = $number($item['max_points']);
         }
         foreach ($groups as $group) {
-            $header[] = 'Subtotal '.$group['label'];
-            $maxima[] = $number($group['max_points']);
+            array_push($header, 'Subtotal '.$group['label'], 'Aplicável '.$group['label']);
+            array_push($maxima, $number($group['max_points']), null);
         }
-        array_push($header, 'Total obtido', 'Cotação aplicável', 'Classificação', 'Estado');
-        array_push($maxima, $number($sheet['total']), null, $number($sheet['scale']));
+        array_push($header, 'Total obtido', 'Cotação aplicável', 'Classificação pela grelha', 'Estado da correção', 'Na pauta', 'Estado na pauta');
+        array_push($maxima, $number($sheet['total']), null, $number($sheet['scale']), null, $number($sheet['scale']), null);
         if ($withComments) {
             $header[] = 'Comentário';
         }
@@ -159,9 +161,9 @@ class HigherEducationGridFileWriter
                 };
             }
             foreach ($student['subtotals'] as $subtotal) {
-                $line[] = $number($subtotal);
+                array_push($line, $number($subtotal['obtained'] ?? null), $number($subtotal['applicable'] ?? null));
             }
-            array_push($line, $number($student['obtained']), $number($student['applicable']), $number($student['value']), $student['status']);
+            array_push($line, $number($student['obtained']), $number($student['applicable']), $number($student['value']), $student['status'], $number($student['record_value']), $student['record_status']);
             if ($withComments) {
                 $line[] = $student['comment'];
             }

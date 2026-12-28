@@ -37,8 +37,15 @@ const emit = defineEmits<{
 /** Só o que difere do guardado. */
 const drafts = reactive<Record<string, string>>({});
 const saving = ref(false);
-const failure = ref<string | null>(null);
-const conflict = ref<GridComment | null>(null);
+/** Por estudante: o erro de um não aparece no diálogo de outro. */
+const failures = reactive<Record<string, string>>({});
+const conflicts = reactive<Record<string, GridComment>>({});
+const failure = computed(() =>
+    props.enrollment === null ? null : (failures[props.enrollment] ?? null),
+);
+const conflict = computed(() =>
+    props.enrollment === null ? null : (conflicts[props.enrollment] ?? null),
+);
 
 const stored = (enrollment: string) =>
     props.comments[enrollment]?.comment ?? '';
@@ -70,8 +77,13 @@ async function save(enrollment: string): Promise<boolean> {
         return true;
     }
 
+    // Há um texto mais recente por ver: nada se substitui sem o docente o dizer.
+    if (conflicts[enrollment]) {
+        return false;
+    }
+
     saving.value = true;
-    failure.value = null;
+    delete failures[enrollment];
 
     try {
         const response = await fetch(props.url, {
@@ -94,17 +106,17 @@ async function save(enrollment: string): Promise<boolean> {
             (GridComment & { message?: string }) | null;
 
         if (response.status === 409 && reply) {
-            conflict.value = {
+            conflicts[enrollment] = {
                 comment: reply.comment,
                 version: reply.version,
             };
-            emit('saved', enrollment, conflict.value);
+            emit('saved', enrollment, conflicts[enrollment]);
 
             return false;
         }
 
         if (!response.ok || !reply) {
-            failure.value =
+            failures[enrollment] =
                 response.status === 422 && reply?.message
                     ? reply.message
                     : 'Não foi possível guardar. O texto continua aqui: tente de novo.';
@@ -112,7 +124,6 @@ async function save(enrollment: string): Promise<boolean> {
             return false;
         }
 
-        conflict.value = null;
         emit('saved', enrollment, {
             comment: reply.comment,
             version: reply.version,
@@ -125,7 +136,8 @@ async function save(enrollment: string): Promise<boolean> {
 
         return true;
     } catch {
-        failure.value = 'Sem ligação. O texto continua aqui: tente de novo.';
+        failures[enrollment] =
+            'Sem ligação. O texto continua aqui: tente de novo.';
 
         return false;
     } finally {
@@ -140,17 +152,21 @@ async function saveAndClose(): Promise<void> {
 }
 
 function close(): void {
-    failure.value = null;
-    conflict.value = null;
     emit('close');
 }
 
 function takeStored(): void {
     if (props.enrollment !== null) {
         delete drafts[props.enrollment];
+        delete conflicts[props.enrollment];
     }
+}
 
-    conflict.value = null;
+async function replaceStored(): Promise<void> {
+    if (props.enrollment !== null) {
+        delete conflicts[props.enrollment];
+        await saveAndClose();
+    }
 }
 
 useUnsavedSource({
@@ -166,7 +182,10 @@ useUnsavedSource({
         return true;
     },
     discard: () => {
-        Object.keys(drafts).forEach((enrollment) => delete drafts[enrollment]);
+        Object.keys(drafts).forEach((enrollment) => {
+            delete drafts[enrollment];
+            delete conflicts[enrollment];
+        });
     },
     label: 'nos comentários da grelha',
 });
@@ -181,8 +200,9 @@ useUnsavedSource({
             <DialogHeader>
                 <DialogTitle>Comentário · {{ name }}</DialogTitle>
                 <DialogDescription>
-                    Só o docente o vê. Não entra na classificação. Não escreva
-                    informação de saúde nem outra de categoria especial.
+                    Visível para quem tem acesso a esta unidade curricular. Não
+                    entra na classificação. Não escreva informação de saúde nem
+                    outra de categoria especial.
                 </DialogDescription>
             </DialogHeader>
             <Textarea
@@ -191,7 +211,7 @@ useUnsavedSource({
                 maxlength="10000"
                 aria-label="Comentário sobre o estudante"
                 data-test="comment-text"
-                :disabled="!canEdit"
+                :readonly="!canEdit"
             />
             <div
                 v-if="conflict"
@@ -206,16 +226,25 @@ useUnsavedSource({
                 <p class="max-h-32 overflow-auto whitespace-pre-wrap">
                     {{ conflict.comment ?? '(sem comentário)' }}
                 </p>
-                <p>
-                    «Guardar» substitui-o pelo seu texto.
-                    <button
+                <div class="flex flex-wrap gap-2">
+                    <Button
                         type="button"
-                        class="text-primary underline"
+                        size="sm"
+                        variant="outline"
+                        data-test="comment-keep"
                         @click="takeStored"
+                        >Manter o guardado</Button
                     >
-                        Manter o guardado
-                    </button>
-                </p>
+                    <Button
+                        v-if="canEdit"
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        data-test="comment-replace"
+                        @click="replaceStored"
+                        >Substituir pelo meu texto</Button
+                    >
+                </div>
             </div>
             <p v-if="failure" class="text-sm text-destructive" role="alert">
                 {{ failure }}
@@ -227,7 +256,7 @@ useUnsavedSource({
                 <Button
                     v-if="canEdit"
                     type="button"
-                    :disabled="saving"
+                    :disabled="saving || conflict !== null"
                     data-test="comment-save"
                     @click="saveAndClose"
                     >Guardar</Button

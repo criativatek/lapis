@@ -20,6 +20,8 @@ class GridSheet
         HigherEducationGridStudent::STATUS_EXCUSED => 'Dispensado',
     ];
 
+    private const RECORD_LABELS = ['recorded' => 'Registada', 'absent' => 'Falta', 'alternative' => 'Realização alternativa autorizada'];
+
     public function __construct(private readonly GridState $state, private readonly GridReview $review) {}
 
     /**
@@ -31,8 +33,9 @@ class GridSheet
      *     students: list<array{
      *         number: string|null, name: string,
      *         cells: list<array{state: string, points: string|null}>,
-     *         subtotals: list<string|null>,
+     *         subtotals: list<array{obtained: string, applicable: string}|null>,
      *         obtained: string|null, applicable: string|null, value: string|null,
+     *         record_value: string|null, record_status: string,
      *         status: string, comment: string|null
      *     }>
      * }
@@ -64,8 +67,11 @@ class GridSheet
                 $maxima = $members->mapWithKeys(fn ($item): array => [$item->id => $item->max_points])->all();
                 $tally = $this->state->tally($maxima, array_intersect_key($own, $maxima));
                 // Um grupo por acabar não tem subtotal: um parcial leria-se como o resultado.
-                $subtotals[] = ! $out && $tally->isComplete() ? $tally->obtained : null;
+                // «Não aplicável» sai da cotação: o subtotal leva a que de facto se aplica.
+                $subtotals[] = ! $out && $tally->isComplete() ? ['obtained' => $tally->obtained, 'applicable' => $tally->applicable] : null;
             }
+
+            $record = $row['ambiguous'] ? null : $row['current'];
 
             $students[] = [
                 'number' => $row['number'],
@@ -78,6 +84,13 @@ class GridSheet
                 'obtained' => $row['status'] === 'complete' ? $row['obtained'] : null,
                 'applicable' => $row['status'] === 'complete' ? $row['applicable'] : null,
                 'value' => $row['value'],
+                // O que está mesmo na pauta, que pode não ser o que a grelha dá.
+                'record_value' => $record['value'] ?? null,
+                'record_status' => match (true) {
+                    $row['ambiguous'] => __('Várias tentativas'),
+                    $record === null => __('Sem classificação'),
+                    default => __(self::RECORD_LABELS[$record['status']] ?? $record['status']),
+                },
                 'status' => __(self::STATUS_LABELS[$row['status']]),
                 'comment' => $comments->get($row['enrollment_id'])?->comment,
             ];
