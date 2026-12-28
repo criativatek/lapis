@@ -27,7 +27,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.335.11] — 2026-12-28
 
-> **Grelhas de correção do Ensino Superior mais completas, site e planos rigorosos, e consulta e exportação do Ensino Superior garantidas no fim de um acesso.** Sem alterações aos seus dados.
+> **Grelhas de correção do Ensino Superior mais completas, site e planos rigorosos, e consulta e exportação do Ensino Superior mantidas quando um acesso chega ao fim do prazo.** Sem alterações aos seus dados.
 
 ### Novo
 - Ensino Superior — grelhas de correção: pode reutilizar a estrutura de outra grelha sua (questões, cotações e critérios, sem pontuações), dividir uma questão em alíneas, ver subtotais por grupo e escrever o critério de correção de cada questão, visível durante a correção.
