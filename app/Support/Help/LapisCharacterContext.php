@@ -13,9 +13,12 @@ use Illuminate\Support\Str;
 /**
  * Onde a personagem «Lápis» pode aparecer, e o que o seu painel recebe.
  *
- * A presença nasce «Desligada», e desligada a interface é a de sempre (`active` falso). Só quem
- * escolhe «Completa» ou «Discreta», com os recursos gráficos no servidor, vê a nova disposição:
- * «Ajuda» e «Reportar problema» na barra de topo. Por rota muda apenas a FIGURA.
+ * Sem escolha a presença é «Discreta» (DEC-RESP-20261228-AH, 0.335.10): quem nunca escolheu vê a
+ * nova disposição — «Ajuda» e «Reportar problema» na barra de topo, figura só dentro do painel.
+ * As escolhas expressas guardam-se e prevalecem: «Completa» e «Desligada» (e desligada a
+ * interface é a de sempre, `active` falso). A ausência de escolha é `lapis_presence` NULL e não
+ * se confunde com «desligado», que só existe quando o professor o escolheu. Sem os recursos
+ * gráficos no servidor nada disto se ativa. Por rota muda apenas a FIGURA.
  *
  * A LISTA DE AUSÊNCIA É FECHADA E VIVE AQUI, por nome de rota: grelhas e correção, resultados,
  * pautas, quadro síntese, classificações, avaliação individual, relatórios, impressões, PDF e
@@ -40,6 +43,8 @@ final class LapisCharacterContext
         'evaluation-sheets.*',
         'classifications.*',
         'higher-education.units.show',
+        // Grelhas de correção do Ensino Superior (questões, correção e conferência).
+        'higher-education.grids.*',
         // Avaliação individual e autoavaliação.
         'student-progress.*',
         'self-assessments.*',
@@ -100,7 +105,8 @@ final class LapisCharacterContext
         // O assistente por IA tem entrada própria (o Centro de Ajuda): ali não há figura.
         $figure = $available && self::showsOn($route) && ! ($route === 'help.index' && $this->assistant->isAvailable());
 
-        $presence = LapisPresence::tryFrom((string) $user?->lapis_presence) ?? LapisPresence::Off;
+        // NULL (ou um valor ilegível) é «sem escolha»: Discreta. Só «desligado» guardado desliga.
+        $presence = LapisPresence::tryFrom((string) $user?->lapis_presence) ?? LapisPresence::Discreet;
 
         $articles = array_values($this->helpCenter->forContext((string) $route)
             ->take(3)

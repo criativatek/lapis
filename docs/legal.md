@@ -270,9 +270,21 @@ página um nome plausível mas não verificado.
 - O tráfego passa pela rede da **Cloudflare**, sociedade **norte-americana** com
   pontos de presença em vários países. A página diz que não pode afirmar que
   todo o tratamento por essa via ocorre no EEE.
-- **Não se invocam cláusulas contratuais-tipo nem qualquer outro mecanismo de
-  transferência**, porque nenhum foi verificado. A avaliação está declarada como
-  em curso.
+- **Até à versão geral do ensino superior**, a página não invoca cláusulas
+  contratuais-tipo nem outro mecanismo de transferência e declara a avaliação
+  em curso. A partir dessa versão passa a nomear os mecanismos (ver abaixo).
+
+**Avaliação concluída (27/12/2026), publicada com a versão geral do ensino superior.** O texto aprovado
+(`TEXTOS-FINAIS-AJUSTADOS.md` §5, com a redação da pseudonimização ajustada depois da revisão independente, ao abrigo do mandato AA §5) só aparece com `LAPIS_LEGAL_HIGHER_EDUCATION_DATE` (e na pré-visualização
+`?versao=proxima` durante o anúncio): Cloudflare e GitHub certificadas no Data Privacy Framework; para a IA, as
+cláusulas contratuais-tipo do DPA da Anthropic (módulos 2 e 3), que **não** está no DPF, com a avaliação do
+impacto. Antes dessa data a secção, a data e as versões aceites ficam como estavam
+(`InternationalTransfersLegalVersionTest`).
+
+**Verificações datadas:**
+
+- Reverificar a certificação DPF da Cloudflare e do GitHub antes de 03/08/2027.
+- Rever a avaliação do impacto da transferência para a Anthropic até 27/12/2027 (o texto da Política promete uma revisão anual), e sempre que mudem as regiões, a retenção, os subcontratantes ou o modelo usado. A avaliação está registada na documentação privada de conformidade.
 
 ## Nota interna — Regulamento da IA
 
@@ -843,7 +855,8 @@ Escritos de forma prudente, e por confirmar:
 4. **Cookies** — a auditoria técnica não encontrou cookies não essenciais. A
    qualificação jurídica de cada elemento fica por confirmar, e o texto diz isso
    em vez de concluir.
-5. **Transferências internacionais** — ver acima. Avaliação por fazer.
+5. **Transferências internacionais** — ver acima. Avaliação concluída a 27/12/2026 e confirmada a 28/12/2026
+   (armazenamento nos EUA, inferência global, retenção de 30 dias); o texto entra com a versão geral do ensino superior.
 6. **Limitação de responsabilidade** — formulação prudente, não validada.
 7. **Direitos dos titulares** — a distinção entre a exportação do produto e o
    direito de portabilidade está feita; o conjunto exato aplicável por

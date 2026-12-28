@@ -2,6 +2,7 @@
 
 namespace App\Support\Navigation;
 
+use App\Http\Middleware\RequireDemoClass;
 use App\Models\OrganizationType;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
@@ -83,6 +84,13 @@ class NavigationBuilder
             // ao tipo da organização), por isso um responsável de conta pessoal
             // não vê uma entrada que daria 403.
             if (! empty($item['institutional_only']) && ! $this->isInstitutionalOrganization()) {
+                continue;
+            }
+
+            // «Turma de demonstração»: só com a chave ligada, e pela MESMA pergunta que o
+            // middleware `demo-class` faz às rotas `/demonstracao/*` — o menu nunca aponta
+            // para um 404. O módulo (`classes`) já foi verificado acima, como no grupo.
+            if (! empty($item['demo_class']) && ! RequireDemoClass::enabled()) {
                 continue;
             }
 

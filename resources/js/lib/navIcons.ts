@@ -16,6 +16,8 @@ import {
     Handshake,
     HeartHandshake,
     LayoutGrid,
+    LifeBuoy,
+    MonitorPlay,
     NotebookPen,
     PenLine,
     PieChart,
@@ -23,6 +25,7 @@ import {
     Settings,
     Share2,
     ShieldCheck,
+    Shuffle,
     SlidersHorizontal,
     Table2,
     TrendingUp,
@@ -79,9 +82,16 @@ const icons: Record<string, LucideIcon> = {
     Building2,
     // «Auditoria da organização» — the same shield the activity page uses.
     ShieldCheck,
+    // «Turmas a Reatribuir»: turmas que mudam de mãos. Sem ele caía no ícone neutro.
+    Shuffle,
     Settings,
     Share2,
     CircleHelp,
+    // «Suporte»: a boia de salvação. Sem ela, a entrada caía no ícone neutro.
+    LifeBuoy,
+    // «Turma de demonstração»: um ecrã com «play», algo para explorar. Não o quadro
+    // (Presentation) de «Aulas e Sumários», para as duas não se confundirem.
+    MonitorPlay,
     Table2,
     // «Ensino Superior»: o edifício da universidade, distinto do capelo de «Alunos».
     University,

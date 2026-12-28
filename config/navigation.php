@@ -34,6 +34,9 @@
 | match: extra path fragments that should light this item up. Needed where one
 | entry answers for several historical routes — the active state is an exact
 | path match otherwise.
+| demo_class: shown only while the demo class is switched on
+| (`lapis.demo_class_enabled`, read through RequireDemoClass::enabled() — the
+| same question the `demo-class` route middleware asks).
 |
 | THE `key` IS AN IDENTIFIER AND THE `label` IS COPY. Renaming a label changes
 | what a teacher reads; renaming a key would change a route, because
@@ -251,6 +254,16 @@ return [
             'label' => 'Ajuda',
             'items' => [
                 ['key' => 'help', 'label' => 'Centro de Ajuda', 'icon' => 'CircleHelp', 'module' => null, 'phase' => 8, 'route' => 'help.index', 'built' => true, 'description' => 'Consultar artigos de ajuda e pesquisar dúvidas.', 'match' => ['/help/']],
+                // A turma de demonstração (DEC-RESP-20261228-AF): uma ligação permanente,
+                // que não depende do convite do Painel. Abre a pauta e fica ativa em
+                // qualquer página `/demonstracao/*`. Aparece nas MESMAS condições das
+                // rotas `demo.*`: `demo_class` pede a chave `lapis.demo_class_enabled`
+                // (RequireDemoClass::enabled(), a mesma pergunta do middleware) e o
+                // módulo é o `classes` do grupo. `built`: usa a rota existente, nenhuma
+                // rota nova é registada para esta key. O menu do superior não a tem.
+                // A descrição vai em todas as páginas: nada de «fictí…» (DemoEntryPathsTest
+                // procura essa marca nas listas reais).
+                ['key' => 'demo-class', 'label' => 'Turma de demonstração', 'icon' => 'MonitorPlay', 'module' => 'classes', 'demo_class' => true, 'phase' => 1, 'route' => 'demo.sheet', 'built' => true, 'description' => 'Explorar uma turma de exemplo, sem dados reais.', 'match' => ['/demonstracao']],
                 // Suporte humano. `module => null` como o Centro de Ajuda acima: nao
                 // e capability, nao entra em PlanVersion, e existe igual no Base, no
                 // Pro e no Institucional (ADR-0011).

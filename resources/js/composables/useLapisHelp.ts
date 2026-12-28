@@ -23,7 +23,7 @@ export type LapisProps = {
     base: string;
 };
 
-/** «completo»: canto, painel e acolhimento · «discreto»: só no painel · «desligado» (omissão): nunca. */
+/** «completo»: canto, painel e acolhimento · «discreto» (sem escolha, a omissão do servidor): só no painel · «desligado» (escolha expressa, ou sem a prop): nunca. */
 export type LapisPresence = 'completo' | 'discreto' | 'desligado';
 
 const open = ref(false);

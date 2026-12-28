@@ -125,12 +125,15 @@ describe('presença desligada: a interface é a de sempre', () => {
 });
 
 describe('com o Lápis ligado, «Ajuda» está na barra de topo', () => {
-    it.each(['completo', 'discreto'])('na presença «%s», com texto e sem esconder por largura', async (value) => {
+    it.each(['completo', 'discreto'])('na presença «%s», com o nome «Ajuda» e só o ícone abaixo de lg', async (value) => {
         await render(lapisProps({ presence: value }));
 
+        // O nome acessível é sempre «Ajuda»; o texto só se esconde visualmente abaixo de `lg`.
         expect(header()!.textContent?.trim()).toBe('Ajuda');
-        expect(header()!.className).not.toMatch(/md:hidden|sr-only/);
+        expect(header()!.className).not.toMatch(/md:hidden|(^|\s)sr-only/);
+        expect(header()!.querySelector('span')!.className).toBe('max-lg:sr-only');
         expect(header()!.className).toContain('min-h-11');
+        expect(header()!.className).toContain('min-w-11');
     });
 
     it('também numa página de ausência, onde não há figura em lado nenhum, nem no painel', async () => {
@@ -190,7 +193,7 @@ describe('UMA figura de cada vez', () => {
 });
 
 describe('presença', () => {
-    it('desligada (a omissão): nenhuma figura, nem em conta nova, nem no painel', async () => {
+    it('desligada (escolha expressa): nenhuma figura, nem em conta nova, nem no painel', async () => {
         await render(lapisProps({ presence: 'desligado' }), [welcome()]);
         expect(figures()).toHaveLength(0);
         expect(access()).toBeNull();
@@ -317,6 +320,14 @@ describe('o acolhimento', () => {
 
         await click(document.querySelector('[data-lapis-enable]'));
         expect(put).toHaveBeenCalledWith('/settings/lapis-presence', { presence: 'completo' }, expect.anything());
+    });
+
+    it.each(['discreto', 'completo'])('na presença «%s» (já ativa, «discreto» é a omissão) não há convite para ligar', async (value) => {
+        await render(lapisProps({ presence: value }), [welcome()]);
+
+        expect(document.querySelector('[data-lapis-moment]')).not.toBeNull();
+        expect(document.querySelector('[data-lapis-enable]')).toBeNull();
+        expect(document.querySelector('[data-lapis-moment]')?.textContent).not.toContain('Ligar o Lápis');
     });
 });
 

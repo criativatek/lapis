@@ -3,7 +3,8 @@
 namespace App\Enums;
 
 /**
- * Quanto o professor quer ver o «Lápis». Sem escolha é «Desligada».
+ * Quanto o professor quer ver o «Lápis». Sem escolha (NULL) é «Discreta»; «Desligada» só por
+ * escolha expressa, que se preserva.
  */
 enum LapisPresence: string
 {

@@ -17,20 +17,25 @@ aplicação fica como sempre.
 
 Ligado, cada professor escolhe em Definições → Aparência: **Completa** (canto, painel de ajuda e
 acolhimento), **Discreta** (só no painel de ajuda) ou **Desligada** (sem figura). **A omissão é
-«Desligada» para todos.** A escolha fica na conta (`users.lapis_presence`, migração aditiva e
-reversível; vazio = desligada) e não no browser, para não passar de um professor para outro no
+«Discreta»** desde a 0.335.10 (DEC-RESP-20261228-AH), para contas novas e para as existentes que
+nunca escolheram; as escolhas expressas («Completa», «Desligada») preservam-se. A escolha fica na
+conta (`users.lapis_presence`, migração aditiva e reversível; vazio = sem escolha = discreta,
+e «desligado» só existe se o professor o escolheu) e não no browser, para não passar de um professor para outro no
 mesmo computador. É apagada na anonimização da conta. Não entra na cópia de segurança dos dados.
 
 No browser fica só a marca «já viu o acolhimento», por conta (`lapis.moment.welcome.<id>`).
 
 ## O que muda na interface
 
-Com a presença «Desligada» (a omissão) **nada muda**: o acesso à ajuda e o botão flutuante
-«Reportar problema» ficam como sempre. A única novidade é a escolha em Definições → Aparência (e,
-nas contas novas, o cartão de acolhimento).
+Com a presença «Desligada» (só por escolha expressa) **nada muda**: o acesso à ajuda e o botão
+flutuante «Reportar problema» ficam como sempre. A única novidade é a escolha em Definições →
+Aparência (e, nas contas novas, o cartão de acolhimento, que só oferece «Ligar o Lápis» a quem o
+desligou; a quem já o tem em «Discreta» ou «Completa» não há convite).
 
-Só com «Completa» ou «Discreta» há «Ajuda» em texto e o ícone «Reportar problema» na barra de
-topo, sem botão flutuante. O painel tem só ajuda local (artigos da página, pesquisa, Centro de
+Só com «Completa» ou «Discreta» há «Ajuda» e o ícone «Reportar problema» na barra de topo, sem
+botão flutuante. «Ajuda» tem texto a partir de `lg`; no telemóvel e no tablet é só o ícone (nome acessível
+«Ajuda»), e os chips do ano e da turma encolhem com reticências, para a barra ficar numa linha
+de 56 px sem se sobrepor aos atalhos (0.335.10). O painel tem só ajuda local (artigos da página, pesquisa, Centro de
 Ajuda, reporte). Nada disto depende da IA. Sem os recursos gráficos, comporta-se como desligada.
 
 ## Onde há figura
@@ -38,7 +43,7 @@ Ajuda, reporte). Nada disto depende da IA. Sem os recursos gráficos, comporta-s
 | Contexto | Atitude | Altura | Quando |
 |---|---|---|---|
 | Painel de ajuda | 01; 05 com artigos; 03 na pesquisa | 64 | «Completa» ou «Discreta» |
-| Acolhimento no Painel | 02 | 72 | conta nova sem turma, uma vez; «Completa» (desligada, o cartão deixa ligar) |
+| Acolhimento no Painel | 02 | 72 | conta nova sem turma, uma vez; «Completa» (com «Desligada», o cartão deixa ligar; com «Discreta», o cartão não tem figura nem convite) |
 | Canto, a partir de 768 px | 11 | 72 | «Completa» |
 
 Uma figura de cada vez: painel, depois acolhimento, depois canto. O canto tem 44×72 px de área

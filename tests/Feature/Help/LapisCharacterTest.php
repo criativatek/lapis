@@ -15,7 +15,8 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * A personagem «Lápis»: interruptor e presença desligados por omissão, ausente por rota de tudo
+ * A personagem «Lápis»: interruptor desligado por omissão, presença «Discreta» quando o professor
+ * nunca escolheu (as escolhas expressas preservam-se), ausente por rota de tudo
  * o que é avaliação, documentos, projeção ou demonstração, e sem figura quando faltam os
  * recursos privados.
  */
@@ -77,8 +78,8 @@ class LapisCharacterTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('lapisCharacter.available', true)
                 ->where('lapisCharacter.figure', true)
-                ->where('lapisCharacter.presence', 'desligado')
-                ->where('lapisCharacter.active', false)
+                ->where('lapisCharacter.presence', 'discreto')
+                ->where('lapisCharacter.active', true)
                 ->where('lapisCharacter.newAccount', false)
                 ->has('lapisCharacter.articles')
                 ->where('lapisCharacter.base', '/'.self::DIRECTORY));
@@ -118,18 +119,68 @@ class LapisCharacterTest extends TestCase
         $this->actingAs($first)->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page->where('lapisCharacter.presence', 'completo'));
         $this->actingAs($second)->get(route('dashboard'))
-            ->assertInertia(fn (Assert $page) => $page->where('lapisCharacter.presence', 'desligado'));
+            ->assertInertia(fn (Assert $page) => $page->where('lapisCharacter.presence', 'discreto'));
     }
 
     /** @return array<string, array{string|null, bool}> */
     public static function presences(): array
     {
-        return ['sem escolha' => [null, false], 'desligada' => ['desligado', false], 'discreta' => ['discreto', true], 'completa' => ['completo', true]];
+        return ['sem escolha' => [null, true], 'desligada' => ['desligado', false], 'discreta' => ['discreto', true], 'completa' => ['completo', true]];
+    }
+
+    /**
+     * DEC-RESP-20261228-AH: sem escolha (NULL, ou um valor ilegível) é «Discreta»; as escolhas
+     * expressas «Completa» e «Desligada» preservam-se e não são reescritas.
+     *
+     * @return array<string, array{string|null, string, bool}>
+     */
+    public static function defaults(): array
+    {
+        return [
+            'sem escolha' => [null, 'discreto', true],
+            'valor ilegível' => ['sempre', 'discreto', true],
+            'desligada por escolha' => ['desligado', 'desligado', false],
+            'completa por escolha' => ['completo', 'completo', true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('defaults')]
+    public function without_a_choice_the_presence_is_discreet_and_a_choice_is_kept(?string $stored, string $presence, bool $active): void
+    {
+        config(['lapis.character.enabled' => true]);
+        $this->publishAssets();
+        $user = User::factory()->create(['lapis_presence' => $stored]);
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('lapisCharacter.presence', $presence)
+                ->where('lapisCharacter.active', $active)
+                ->where('lapisCharacter.figure', true));
+
+        // Ler a página não grava nada: a ausência de escolha continua a ser NULL.
+        $this->assertSame($stored, $user->refresh()->lapis_presence);
+    }
+
+    #[Test]
+    public function without_a_choice_an_excluded_route_still_has_no_figure(): void
+    {
+        config(['lapis.character.enabled' => true]);
+        $this->publishAssets();
+
+        $this->actingAs(User::factory()->create(['lapis_presence' => null]))
+            ->get(route('instruments.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('lapisCharacter.presence', 'discreto')
+                ->where('lapisCharacter.figure', false));
     }
 
     #[Test]
     #[DataProvider('presences')]
-    public function only_a_chosen_presence_changes_the_interface(?string $presence, bool $active): void
+    public function the_presence_decides_whether_the_character_is_active(?string $presence, bool $active): void
     {
         config(['lapis.character.enabled' => true]);
         $this->publishAssets();
@@ -176,7 +227,8 @@ class LapisCharacterTest extends TestCase
             'assessments.show', 'correction-imports.edit', 'results.index', 'results.summary',
             'results.statistics', 'interim-assessments.show', 'assessment-moments.synthesis',
             'assessment-analysis.show', 'evaluation-sheets.show', 'classifications.show',
-            'higher-education.units.show', 'student-progress.student', 'self-assessments.show',
+            'higher-education.units.show', 'higher-education.grids.show', 'higher-education.grids.structure',
+            'higher-education.grids.review', 'student-progress.student', 'self-assessments.show',
             'reports.show', 'reports.export.pdf', 'accompaniment.syntheses.show', 'lessons.service-report',
             'student-progress.print', 'classroom.index', 'demo.index', 'demo.sheet',
         ];
