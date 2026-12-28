@@ -275,7 +275,7 @@ página um nome plausível mas não verificado.
   em curso. A partir dessa versão passa a nomear os mecanismos (ver abaixo).
 
 **Avaliação concluída (27/12/2026), publicada com a versão geral do ensino superior.** O texto aprovado
-(`TEXTOS-FINAIS-AJUSTADOS.md` §5) só aparece com `LAPIS_LEGAL_HIGHER_EDUCATION_DATE` (e na pré-visualização
+(`TEXTOS-FINAIS-AJUSTADOS.md` §5, com a redação da pseudonimização ajustada depois da revisão independente, ao abrigo do mandato AA §5) só aparece com `LAPIS_LEGAL_HIGHER_EDUCATION_DATE` (e na pré-visualização
 `?versao=proxima` durante o anúncio): Cloudflare e GitHub certificadas no Data Privacy Framework; para a IA, as
 cláusulas contratuais-tipo do DPA da Anthropic (módulos 2 e 3), que **não** está no DPF, com a avaliação do
 impacto. Antes dessa data a secção, a data e as versões aceites ficam como estavam
