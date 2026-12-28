@@ -25,6 +25,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.11] — 2026-12-28
+
+> **O site e os planos dizem exatamente o que está disponível, e o trabalho do Ensino Superior nunca fica fechado.** Sem alterações aos seus dados.
+
+### Melhorado
+- As páginas públicas, a comparação de planos e o Plano passam a dizer com mais rigor o que está incluído em cada plano: o que é do plano Pro aparece assinalado, e as áreas em fase experimental (Educação Especial e Inclusão, Ensino Superior) aparecem como tal, com uma ligação para falar connosco.
+- A colaboração entre colegas fica explicada: receber, aceitar e responder a pedidos está em todos os planos; convidar colegas e iniciar pedidos diretos é do plano Pro.
+- O Centro de Ajuda ganha um artigo sobre planos e renovação.
+- Ensino Superior: se um acesso terminar, a área continua disponível para consulta e exportação do que já fez — o seu trabalho nunca fica fechado.
+
+### Interno
+- Comandos de apoio a pedidos de apagamento, com simulação por omissão e registo na auditoria.
+- Revisão dos textos sobre a inteligência artificial nas páginas públicas: só anunciam o que estiver ligado.
+
 ## [0.335.10] — 2026-12-28
 
 > **O Lápis, discreto, e a turma de demonstração sempre à mão.** Sem migrações; a demonstração e os dados não mudam.
