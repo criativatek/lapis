@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 
@@ -12,14 +13,24 @@ defineOptions({
     },
 });
 
-defineProps<{
+const props = defineProps<{
     conditions: {
+        version: string;
         items: { title: string; body: string }[];
         acceptance: string;
     };
 }>();
 
-const form = useForm({ accept: false });
+const form = useForm({ version: props.conditions.version, accept: false });
+
+// Uma versão nova com o ecrã aberto pede nova leitura.
+watch(
+    () => props.conditions.version,
+    (version) => {
+        form.version = version;
+        form.accept = false;
+    },
+);
 
 function submit(): void {
     form.post('/ensino-superior/ativar');
@@ -39,6 +50,17 @@ function submit(): void {
                 >{{ item.body.startsWith(',') ? '' : ' ' }}{{ item.body }}
             </li>
         </ul>
+
+        <p class="text-sm">
+            <a href="/termos" target="_blank" class="underline">Termos</a> ·
+            <a href="/privacidade" target="_blank" class="underline"
+                >Política de Privacidade</a
+            >
+            ·
+            <a href="/tratamento-de-dados" target="_blank" class="underline"
+                >Acordo de Tratamento de Dados</a
+            >
+        </p>
 
         <label class="flex min-h-11 items-start gap-3 text-sm">
             <input

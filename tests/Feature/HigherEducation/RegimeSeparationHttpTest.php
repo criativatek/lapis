@@ -20,6 +20,7 @@ use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\Feature\Collaboration\Concerns\BuildsPersonalCollaborationFixtures;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\TestCase;
 
 /**
@@ -28,6 +29,7 @@ use Tests\TestCase;
  */
 class RegimeSeparationHttpTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsAccompanimentFixtures;
     use BuildsPersonalCollaborationFixtures;
     use RefreshDatabase;
@@ -63,6 +65,7 @@ class RegimeSeparationHttpTest extends TestCase
     {
         $operator->forceFill(['is_platform_admin' => true])->save();
         app(GrantCapabilitiesDirectly::class)->handle($organization, $operator, ['higher_education'], 90, 'Piloto fictício');
+        $this->acceptHigherEducationConditions($organization);
         $operator->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
     }

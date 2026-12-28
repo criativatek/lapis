@@ -23,4 +23,24 @@ describe('SyntheticDataNotice', () => {
         expect(text).toContain('consultar e exportar');
         expect(text).not.toContain('termina a');
     });
+
+    it('sem aceitação diz que só se consulta e exporta, com ligação para as condições', () => {
+        props.current = {
+            higherExperiment: {
+                syntheticDataOnly: true,
+                experimentalUntil: null,
+                endsOn: null,
+                ended: false,
+                conditionsPending: true,
+            },
+        };
+        const wrapper = mount(SyntheticDataNotice);
+
+        expect(wrapper.find('[data-test="conditions-pending"]').exists()).toBe(
+            true,
+        );
+        expect(wrapper.find('a').attributes('href')).toBe(
+            '/superior/condicoes',
+        );
+    });
 });

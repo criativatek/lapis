@@ -17,6 +17,8 @@ export type FlashToast = {
 export type FlashToastAction = {
     label: string;
     href: string;
+    /** Abre noutro separador, para a página atual (e o que está por guardar) ficar como está. */
+    newTab?: boolean;
     /** Por omissão uma visita (GET). «Desfazer» é um POST com os dados do que se desfaz. */
     method?: 'get' | 'post';
     data?: Record<string, unknown>;

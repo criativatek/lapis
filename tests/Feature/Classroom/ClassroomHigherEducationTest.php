@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\Feature\Lessons\Concerns\BuildsLessonFixtures;
 use Tests\TestCase;
 
@@ -24,6 +25,7 @@ use Tests\TestCase;
  */
 class ClassroomHigherEducationTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsLessonFixtures, RefreshDatabase;
 
     private SchoolClass $unit;
@@ -41,6 +43,7 @@ class ClassroomHigherEducationTest extends TestCase
     {
         $this->teacher->forceFill(['is_platform_admin' => true])->save();
         app(GrantCapabilitiesDirectly::class)->handle($this->organization, $this->teacher, ['higher_education'], 90, 'Piloto fictício');
+        $this->acceptHigherEducationConditions($this->organization);
         $this->teacher->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
 

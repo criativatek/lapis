@@ -4,6 +4,12 @@ import { deferWhileProjecting } from '@/lib/projection';
 import type { FlashToast, FlashToastAction } from '@/types/ui';
 
 function follow(action: FlashToastAction): void {
+    if (action.newTab) {
+        window.open(action.href, '_blank', 'noopener');
+
+        return;
+    }
+
     if (action.method === 'post') {
         router.post(action.href, (action.data ?? {}) as never, { preserveScroll: true });
 
