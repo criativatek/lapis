@@ -1,10 +1,10 @@
+import { router } from '@inertiajs/vue3';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { resetUnsavedFormsForTests } from '@/composables/useUnsavedForms';
 import Grid from './Grid.vue';
-import { router } from '@inertiajs/vue3';
 
 /** A correção por questões: teclado, assinalar o inválido, gravar sozinha, rascunho e conflito. */
 vi.mock('@inertiajs/vue3', () => ({
