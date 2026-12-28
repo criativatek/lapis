@@ -34,7 +34,8 @@ final class Activation
 
     public function status(Organization $organization, User $user): string
     {
-        if ($this->entitlements->allowsFor($organization, 'higher_education')) {
+        // Um período de conclusão não é um acesso ativo: o que se segue decide como se tivesse terminado.
+        if ($this->entitlements->accessStateFor($organization, 'higher_education')->permitsCreate()) {
             return self::ACTIVE;
         }
 
@@ -47,13 +48,17 @@ final class Activation
             return self::ENDED;
         }
 
+        // O que só resta de um acesso terminado (conclusão ou consulta) não é um acesso: não impede a
+        // ativação, tal como antes não impedia.
+        $state = $this->entitlements->accessStateFor($organization, 'higher_education');
+
         // Um bloqueio posto pela administração da plataforma não se contorna, nem deixa uma
         // concessão latente à espera de ele sair.
         if (! SelfService::enabled()
             || ! self::eligible($organization)
             || $this->disabledByAdministration($organization)
             || ! $user->owns($organization)
-            || $this->entitlements->accessStateFor($organization, 'higher_education') !== AccessState::Locked
+            || ($state !== AccessState::Locked && RestrictedConclusion::endedAt($organization) === null)
             || ExperimentalPeriod::endsAt($organization->timezone) === null
             || $this->wasRevoked($organization)) {
             return self::UNAVAILABLE;
@@ -134,8 +139,9 @@ final class Activation
 
         return (clone $grants)->where('reason', self::GRANT_REASON)->exists()
             && ! $grants->where(fn ($query) => $query->whereNull('reason')->orWhere('reason', '!=', self::GRANT_REASON))
+                // Na conclusão restrita o acesso continua a ser o mesmo que terminou.
                 ->where('starts_at', '<=', now())
-                ->where('expires_at', '>', now())
+                ->where('expires_at', '>', now()->subDays(RestrictedConclusion::days()))
                 ->exists();
     }
 

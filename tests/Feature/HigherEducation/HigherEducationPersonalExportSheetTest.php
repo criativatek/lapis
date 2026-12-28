@@ -157,16 +157,17 @@ class HigherEducationPersonalExportSheetTest extends TestCase
     }
 
     #[Test]
-    public function after_the_access_expires_or_is_revoked_the_sheet_still_comes_and_the_area_stays_closed(): void
+    public function after_the_access_expires_or_is_revoked_the_sheet_still_comes(): void
     {
         $this->gradedUnit();
         $expected = $this->cells($this->unitWorkbook()->getSheet(0));
 
-        // Expirada: a concessão começou há 10 dias e acabou ontem (o MySQL exige starts_at < expires_at).
+        // Expirada: a concessão começou há 10 dias e acabou ontem (o MySQL exige starts_at < expires_at). Fica só de consulta.
         DB::table('capability_grants')->where('organization_id', $this->heOrganization->id)->update(['starts_at' => now()->subDays(10), 'expires_at' => now()->subDay()]);
         app(Entitlements::class)->flush();
-        $this->heAct()->get("/superior/unidades/{$this->heClass->ulid}")->assertForbidden();
-        $this->heAct()->get("/superior/unidades/{$this->heClass->ulid}/exportar")->assertForbidden();
+        $this->heAct()->get("/superior/unidades/{$this->heClass->ulid}")->assertOk();
+        $this->heAct()->get("/superior/unidades/{$this->heClass->ulid}/exportar")->assertOk();
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/estudantes", ['name' => 'Outro Fictício'])->assertForbidden();
         $this->assertSame($expected, $this->cells($this->heSheet($this->personalWorkbook($this->heTeacher, $this->heOrganization))));
 
         // Revogada.

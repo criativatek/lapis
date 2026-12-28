@@ -6,6 +6,7 @@ use App\Http\Middleware\Concerns\ChecksSafeHttpMethod;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Activation;
+use App\Support\HigherEducation\RestrictedConclusion;
 use App\Support\Tenancy\CurrentOrganization;
 use Closure;
 use Illuminate\Http\Request;
@@ -54,7 +55,8 @@ class RequireModule
         }
 
         if ($state === AccessState::ReadOnly && ! $this->requestIsSafe($request)) {
-            if ($module === 'higher_education' && Activation::selfActivated(app(CurrentOrganization::class)->get())) {
+            if ($module === 'higher_education' && (Activation::selfActivated(app(CurrentOrganization::class)->get())
+                || RestrictedConclusion::endedAt(app(CurrentOrganization::class)->get()) !== null)) {
                 abort(403, __('A experimentação do ensino superior terminou ou a conta está suspensa: pode consultar e exportar, mas não alterar.'));
             }
 

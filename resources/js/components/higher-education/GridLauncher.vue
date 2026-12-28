@@ -22,6 +22,8 @@ const props = defineProps<{
     components: { ulid: string; label: string }[];
     grids: GridSummary[];
     canEdit: boolean;
+    /** Na conclusão restrita: abrem-se as grelhas que há, não se criam outras. */
+    creationClosed?: boolean;
 }>();
 
 const targets = computed(() => [
@@ -78,7 +80,7 @@ function create(payload: Record<string, string>): void {
                     >
                 </Button>
                 <Button
-                    v-else-if="canEdit"
+                    v-else-if="canEdit && !creationClosed"
                     type="button"
                     size="sm"
                     variant="ghost"

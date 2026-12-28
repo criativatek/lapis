@@ -16,6 +16,12 @@ namespace App\Support\Entitlements;
 enum AccessState: string
 {
     case Allowed = 'allowed';
+
+    /**
+     * Conclusão restrita (Ensino Superior, depois do fim do acesso): pode escrever no que já existe,
+     * não pode criar de novo. Ver App\Support\HigherEducation\RestrictedConclusion.
+     */
+    case Concluding = 'concluding';
     case ReadOnly = 'read_only';
     case Locked = 'locked';
 
@@ -25,8 +31,14 @@ enum AccessState: string
         return $this !== self::Locked;
     }
 
-    /** May the organization create or change this module's data? True only for Allowed. */
+    /** May the organization change this module's data? True for Allowed and Concluding. */
     public function permitsWrite(): bool
+    {
+        return $this === self::Allowed || $this === self::Concluding;
+    }
+
+    /** May the organization start something new in this module? True only for Allowed. */
+    public function permitsCreate(): bool
     {
         return $this === self::Allowed;
     }

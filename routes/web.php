@@ -889,17 +889,17 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // `higher-education-conditions`: sem aceitar a versão em vigor, só se consulta e exporta.
     Route::middleware(['module:higher_education', 'higher-education-conditions'])->prefix('superior')->name('higher-education.')->group(function () {
         Route::get('/', [HigherEducationController::class, 'index'])->name('index');
-        Route::post('anos', [HigherEducationController::class, 'storeYear'])->name('years.store');
+        Route::post('anos', [HigherEducationController::class, 'storeYear'])->name('years.store')->middleware('higher-education-creation');
         Route::put('anos/{year}', [HigherEducationYearController::class, 'update'])->name('years.update');
         // Exportação Excel da pauta (E5): uma folha por unidade curricular.
         Route::get('unidades/{class}/exportar', [HigherEducationExportController::class, 'unit'])->name('exports.unit');
         Route::get('anos/{year}/exportar', [HigherEducationExportController::class, 'year'])->name('exports.year');
-        Route::post('unidades', [HigherEducationController::class, 'storeUnit'])->name('units.store');
+        Route::post('unidades', [HigherEducationController::class, 'storeUnit'])->name('units.store')->middleware('higher-education-creation');
         Route::get('unidades/{class}', [HigherEducationController::class, 'show'])->name('units.show');
         Route::put('unidades/{class}', [HigherEducationController::class, 'update'])->name('units.update');
         Route::put('unidades/{class}/regime', [HigherEducationController::class, 'saveRegime'])->name('regimes.update');
         Route::post('unidades/{class}/regime/modelo', [HigherEducationController::class, 'applyTemplate'])->name('regimes.template');
-        Route::post('unidades/{class}/estudantes', [HigherEducationController::class, 'storeStudent'])->name('students.store');
+        Route::post('unidades/{class}/estudantes', [HigherEducationController::class, 'storeStudent'])->name('students.store')->middleware('higher-education-creation');
         Route::put('unidades/{class}/estudantes/{enrollment}', [HigherEducationController::class, 'updateStudent'])->name('students.update');
         Route::post('unidades/{class}/estudantes/{enrollment}/anular', [HigherEducationController::class, 'annulEnrollment'])->name('students.annul');
         Route::post('unidades/{class}/estudantes/{enrollment}/repor', [HigherEducationController::class, 'restoreEnrollment'])->name('students.restore');
@@ -910,8 +910,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // mantém os 30/min. Cada uma com o SEU contador (o 3.º parâmetro, prefixo): sem ele, o
         // throttle conta por utilizador em todas as rotas, e as pré-visualizações esgotavam o
         // limite da confirmação (ensaio do piloto: a confirmação recebia 429 à primeira tentativa).
-        Route::post('unidades/{class}/estudantes/lista/pre-visualizar', [HigherEducationStudentImportController::class, 'preview'])->middleware('throttle:120,1,he-list-preview')->name('students.import.preview');
-        Route::post('unidades/{class}/estudantes/lista', [HigherEducationStudentImportController::class, 'confirm'])->middleware('throttle:30,1,he-list-confirm')->name('students.import.confirm');
+        Route::post('unidades/{class}/estudantes/lista/pre-visualizar', [HigherEducationStudentImportController::class, 'preview'])->middleware('throttle:120,1,he-list-preview')->name('students.import.preview')->middleware('higher-education-creation');
+        Route::post('unidades/{class}/estudantes/lista', [HigherEducationStudentImportController::class, 'confirm'])->middleware('throttle:30,1,he-list-confirm')->name('students.import.confirm')->middleware('higher-education-creation');
         Route::put('unidades/{class}/classificacoes', [HigherEducationController::class, 'saveClassifications'])->name('classifications.update');
         Route::post('unidades/{class}/exames', [HigherEducationController::class, 'storeExam'])->name('exams.store');
         Route::put('exames/{attempt}', [HigherEducationController::class, 'updateExam'])->name('exams.update');
@@ -919,7 +919,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('exames/{attempt}/repor', [HigherEducationController::class, 'restoreExam'])->name('exams.restore');
         Route::post('unidades/{class}/exames/decisao', [HigherEducationController::class, 'considerExamAttempt'])->name('exams.consider');
         // Grelha de correção por questões (entrega 1). A gravação automática é frequente: limite próprio.
-        Route::post('unidades/{class}/grelhas', [HigherEducationGridController::class, 'store'])->name('grids.store');
+        Route::post('unidades/{class}/grelhas', [HigherEducationGridController::class, 'store'])->name('grids.store')->middleware('higher-education-creation');
         Route::get('grelhas/{grid}', [HigherEducationGridController::class, 'show'])->name('grids.show');
         Route::delete('grelhas/{grid}', [HigherEducationGridController::class, 'destroy'])->name('grids.destroy');
         Route::get('grelhas/{grid}/questoes', [HigherEducationGridController::class, 'structure'])->name('grids.structure');

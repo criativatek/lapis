@@ -164,6 +164,10 @@ export type SharedHigherExperiment = {
     endsOn: string | null;
     /** O período terminou: a área está só para consulta. */
     ended: boolean;
+    /** `dd/mm/aaaa`, o último dia do período de conclusão em curso. */
+    concludingUntil?: string | null;
+    /** `dd/mm/aaaa`, com o fim próximo: até quando ainda se poderá concluir. */
+    conclusionEndsOn?: string | null;
     /** `dd/mm/aaaa`, só com dados reais e sem o fim próximo. */
     experimentalUntil: string | null;
     /** Falta aceitar a versão em vigor das condições: não se pode alterar. */
