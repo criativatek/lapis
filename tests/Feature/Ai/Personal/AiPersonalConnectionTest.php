@@ -85,7 +85,7 @@ class AiPersonalConnectionTest extends TestCase
     }
 
     #[Test]
-    public function every_route_is_404_while_switched_off(): void
+    public function every_route_is_404_while_switched_off_for_who_has_no_connection(): void
     {
         $this->enablePersonalAi(false);
         $this->teacher();
@@ -341,7 +341,7 @@ class AiPersonalConnectionTest extends TestCase
         $this->followingRedirects()->delete('/settings/ai/openrouter')->assertOk()
             ->assertInertia(fn ($inertia) => $inertia->component('settings/Ai')
                 ->where('connection', null)
-                ->where('previousKey.keyPageUrl', 'https://openrouter.ai/keys/'.$connection->credential_fingerprint));
+                ->where('previousKeys.0.keyPageUrl', 'https://openrouter.ai/keys/'.$connection->credential_fingerprint));
     }
 
     #[Test]
@@ -352,7 +352,7 @@ class AiPersonalConnectionTest extends TestCase
         $this->connect();
 
         $this->get('/settings/ai')->assertInertia(fn ($inertia) => $inertia
-            ->where('previousKey.keyPageUrl', 'https://openrouter.ai/keys/'.$old->credential_fingerprint));
+            ->where('previousKeys.0.keyPageUrl', 'https://openrouter.ai/keys/'.$old->credential_fingerprint));
     }
 
     #[Test]
@@ -450,5 +450,42 @@ class AiPersonalConnectionTest extends TestCase
             $this->assertStringNotContainsString(PersonalAi::MODULE, $content, $url);
             $this->assertStringNotContainsString('OpenRouter', $content, $url);
         }
+    }
+
+    #[Test]
+    public function while_switched_off_who_has_a_connection_can_untick_and_delete_it_but_not_connect(): void
+    {
+        $user = $this->teacher();
+        $connection = $this->connectionFor($user);
+        $this->enablePersonalAi(false);
+
+        $this->get('/settings/ai')->assertOk()->assertInertia(fn ($inertia) => $inertia->where('entitled', false));
+        $this->post('/settings/ai/openrouter/connect')->assertNotFound();
+        $this->post('/settings/ai/openrouter/verify')->assertNotFound();
+        $this->get('/settings/ai/openrouter/callback?code=a&state=b')->assertNotFound();
+        $this->put('/settings/ai/openrouter/preferences', ['is_default_funding' => true])->assertForbidden();
+        $this->put('/settings/ai/openrouter/preferences', ['is_default_funding' => false])->assertRedirect('/settings/ai');
+        $this->assertFalse($connection->refresh()->is_default_funding);
+
+        $this->followingRedirects()->delete('/settings/ai/openrouter')->assertOk()
+            ->assertInertia(fn ($inertia) => $inertia->where('previousKeys.0.keyPageUrl', 'https://openrouter.ai/keys/'.$connection->credential_fingerprint));
+        $this->assertNull($connection->refresh()->credential);
+    }
+
+    #[Test]
+    public function every_recently_replaced_key_is_listed(): void
+    {
+        $user = $this->teacher();
+
+        foreach (['primeira', 'segunda'] as $name) {
+            $this->connectionFor($user, [
+                'status' => AiPersonalConnection::REVOKED, 'credential' => null, 'is_default_funding' => false,
+                'credential_fingerprint' => hash('sha256', $name), 'revoked_at' => now(),
+            ]);
+        }
+
+        $this->connectionFor($user);
+
+        $this->get('/settings/ai')->assertInertia(fn ($inertia) => $inertia->has('previousKeys', 2));
     }
 }

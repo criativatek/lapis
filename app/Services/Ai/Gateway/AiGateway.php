@@ -135,7 +135,7 @@ class AiGateway
         }
 
         // Quem escolheu pagar com a sua conta é avaliado por ela, e só por ela.
-        if ($capability->isMetered() && $user !== null && $this->funding()->isPersonal(null, $user, $organization)) {
+        if ($capability->isMetered() && $user !== null && $this->funding()->isPersonal(null, $user)) {
             try {
                 $this->funding()->resolve($organization, $user);
                 $engine = $this->externalSwitch()->allowed() ? null : 'provider';
@@ -197,7 +197,7 @@ class AiGateway
         }
 
         // Os limites da plataforma não medem o dinheiro do professor.
-        if ($user instanceof User && $this->funding()->isPersonal(null, $user, $this->currentOrganization->get())) {
+        if ($user instanceof User && $this->funding()->isPersonal(null, $user)) {
             return null;
         }
 
@@ -284,9 +284,10 @@ class AiGateway
 
         // QUEM PAGA, por escolha da pessoa (ADR-0024). Pela via pessoal o motor da
         // plataforma não conta, nem a sua falta; e não há troca em caso de falha.
-        // Uma ligação fixada no pedido é, por si, a escolha de pagar com ela.
-        $isPersonal = $ask->personalConnectionId !== null
-            || $this->funding()->isPersonal($ask->funding, $user, $organization);
+        // Uma ligação fixada no pedido é, por si, a escolha de pagar com ela; um
+        // pedido que diz «plataforma» nunca vai pela via pessoal, traga o que trouxer.
+        $isPersonal = $ask->funding !== AiFundingSource::Platform
+            && ($ask->personalConnectionId !== null || $this->funding()->isPersonal($ask->funding, $user));
 
         $administration = ! $isPersonal && $this->exemptAccounts()->includes($user);
         $engine = match (true) {

@@ -109,6 +109,11 @@ class OpenRouterPersonalProvider implements AiTextProvider
             throw $billed(AiRequestFailed::truncatedAnswer('finish_reason length'));
         }
 
+        // Um erro a meio da geração deixa texto parcial: não é uma resposta.
+        if ($response->json('choices.0.finish_reason') === 'error') {
+            throw $billed(AiRequestFailed::unusableAnswer('finish_reason error'));
+        }
+
         $text = $response->json('choices.0.message.content');
 
         if (! is_string($text) || trim($text) === '') {

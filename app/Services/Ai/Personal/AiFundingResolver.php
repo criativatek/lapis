@@ -30,18 +30,16 @@ class AiFundingResolver
     /**
      * Se este pedido é para pagar com a ligação pessoal (ainda sem dizer se pode).
      *
-     * A escolha feita NO pedido vale sempre. A predefinição guardada é ignorada
-     * quando o plano ou a organização não permitem a via pessoal: não pode tirar
-     * a ninguém a IA da plataforma a que tem direito.
+     * A escolha feita NO pedido vale; sem ela, vale a predefinição guardada, mesmo
+     * que a via pessoal não seja permitida aqui: nesse caso `resolve()` recusa.
      */
-    public function isPersonal(?AiFundingSource $chosen, User $user, Organization $organization): bool
+    public function isPersonal(?AiFundingSource $chosen, User $user): bool
     {
         if ($chosen !== null) {
             return $chosen === AiFundingSource::Personal;
         }
 
-        return AiPersonalConnection::currentFor($user)?->is_default_funding === true
-            && $this->entitlements->allowsFor($organization, PersonalAi::MODULE);
+        return AiPersonalConnection::currentFor($user)?->is_default_funding === true;
     }
 
     /**
@@ -51,8 +49,11 @@ class AiFundingResolver
      */
     public function resolve(Organization $organization, User $user, ?AiAsk $ask = null): AiFundingDecision
     {
+        // Se é a predefinição guardada que manda, a recusa diz como a mudar.
+        $byPreference = $ask?->funding === null && $ask?->personalConnectionId === null;
+
         if (! $this->personal->enabled()) {
-            throw AiUnavailable::personal('personal_disabled');
+            throw AiUnavailable::personal($byPreference ? 'personal_preference_unavailable' : 'personal_disabled');
         }
 
         // A credencial é do próprio: um técnico dentro da conta não a gasta.
@@ -61,9 +62,11 @@ class AiFundingResolver
         }
 
         if (! $this->entitlements->allowsFor($organization, PersonalAi::MODULE)) {
-            throw AiUnavailable::personal($this->entitlements->isSwitchedOffFor($organization, PersonalAi::MODULE)
-                ? 'personal_disallowed_by_organization'
-                : 'personal_not_entitled');
+            throw AiUnavailable::personal(match (true) {
+                $byPreference => 'personal_preference_unavailable',
+                $this->entitlements->isSwitchedOffFor($organization, PersonalAi::MODULE) => 'personal_disallowed_by_organization',
+                default => 'personal_not_entitled',
+            });
         }
 
         if ($ask !== null && ! $this->policy->allows($ask->useCase, $ask->class)) {

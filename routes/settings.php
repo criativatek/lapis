@@ -77,18 +77,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
      * (desligado: 404). Ligar e verificar exigem o direito; ver, DESLIGAR e deixar
      * de pagar por omissão não, porque quem o perde tem de o poder fazer.
      */
-    Route::middleware(['ai-personal', 'organization'])->group(function (): void {
+    // Gerir o que já existe: aberto mesmo com o interruptor desligado, a quem tem ligação.
+    Route::middleware(['ai-personal:keep', 'organization'])->group(function (): void {
         Route::get('settings/ai', [AiConnectionController::class, 'show'])->name('settings.ai.show');
         Route::delete('settings/ai/openrouter', [AiConnectionController::class, 'disconnect'])->name('settings.ai.openrouter.disconnect');
-
-        Route::middleware(['module:ai_personal_connection', 'throttle:10,1'])->group(function (): void {
-            Route::post('settings/ai/openrouter/connect', [AiConnectionController::class, 'connect'])->name('settings.ai.openrouter.connect');
-            Route::get('settings/ai/openrouter/callback', [AiConnectionController::class, 'callback'])->name('settings.ai.openrouter.callback');
-            Route::post('settings/ai/openrouter/verify', [AiConnectionController::class, 'verify'])->name('settings.ai.openrouter.verify');
-        });
-
         Route::put('settings/ai/openrouter/preferences', [AiConnectionController::class, 'preferences'])
             ->middleware('throttle:10,1')->name('settings.ai.openrouter.preferences');
+    });
+
+    Route::middleware(['ai-personal', 'organization', 'module:ai_personal_connection', 'throttle:10,1'])->group(function (): void {
+        Route::post('settings/ai/openrouter/connect', [AiConnectionController::class, 'connect'])->name('settings.ai.openrouter.connect');
+        Route::get('settings/ai/openrouter/callback', [AiConnectionController::class, 'callback'])->name('settings.ai.openrouter.callback');
+        Route::post('settings/ai/openrouter/verify', [AiConnectionController::class, 'verify'])->name('settings.ai.openrouter.verify');
     });
 
     Route::get('settings/security', [SecurityController::class, 'edit'])

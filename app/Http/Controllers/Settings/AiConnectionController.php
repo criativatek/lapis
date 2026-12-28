@@ -33,9 +33,6 @@ class AiConnectionController extends Controller
 
     private const ORPHAN_KEY = 'ai.personal.orphan_key';
 
-    /** Durante quanto tempo se mostra o caminho para apagar uma chave já desligada. */
-    private const RECENT_DAYS = 30;
-
     public function __construct(
         protected PersonalConnections $connections,
         protected OpenRouterAuthorization $authorization,
@@ -48,17 +45,19 @@ class AiConnectionController extends Controller
     {
         $user = $this->user($request);
         $connection = AiPersonalConnection::currentFor($user);
-        $entitled = $this->entitlements->allows(PersonalAi::MODULE);
+        $entitled = $this->mayUse();
 
-        // A chave desligada ou substituída há pouco continua a existir no fornecedor.
+        // Todas as chaves desligadas ou substituídas há pouco continuam a existir no fornecedor.
         $previous = AiPersonalConnection::query()->ownedBy($user)
             ->where('status', AiPersonalConnection::REVOKED)
-            ->where('revoked_at', '>=', now()->subDays(self::RECENT_DAYS))
+            ->where('revoked_at', '>=', now()->subDays(AiPersonalConnection::OLD_KEY_DAYS))
             ->when($connection !== null, fn ($query) => $query->where('credential_fingerprint', '!=', $connection->credential_fingerprint))
             ->latest('id')
-            ->first();
+            ->get()
+            ->unique('credential_fingerprint')
+            ->values();
 
-        abort_unless($entitled || $connection !== null || $previous !== null, 403, __('O seu plano não inclui a ligação pessoal a um fornecedor de IA.'));
+        abort_unless($entitled || $connection !== null || $previous->isNotEmpty(), 403, __('O seu plano não inclui a ligação pessoal a um fornecedor de IA.'));
 
         // Numa sessão de apoio técnico não se vê o histórico nem a impressão da chave.
         $support = $request->session()->has('impersonator_id');
@@ -81,10 +80,10 @@ class AiConnectionController extends Controller
             ],
             'models' => collect($this->personal->models())->map(fn (array $model, string $id): array => ['id' => $id, 'label' => $model['label']])->values(),
             'verification' => $request->session()->get(self::VERIFICATION),
-            'previousKey' => $previous === null || $support ? null : [
-                'hint' => $previous->credential_hint,
-                'keyPageUrl' => OpenRouterEndpoints::KEY_PAGE.$previous->credential_fingerprint,
-            ],
+            'previousKeys' => $support ? [] : $previous->map(fn (AiPersonalConnection $old): array => [
+                'hint' => $old->credential_hint,
+                'keyPageUrl' => OpenRouterEndpoints::KEY_PAGE.$old->credential_fingerprint,
+            ]),
             'orphanKeyUrl' => $support ? null : $request->session()->get(self::ORPHAN_KEY),
             'history' => $support ? [] : AiUsageEvent::query()
                 ->where('user_id', $user->getKey())
@@ -159,8 +158,8 @@ class AiConnectionController extends Controller
         $connection = $this->current($this->user($request));
         Gate::authorize('update', $connection);
 
-        // Sem o direito, só se pode deixar de pagar por omissão.
-        if (! $this->entitlements->allows(PersonalAi::MODULE)) {
+        // Sem o direito, ou com o interruptor desligado, só se pode deixar de pagar por omissão.
+        if (! $this->mayUse()) {
             abort_if($request->boolean('is_default_funding'), 403);
             $changes = ['is_default_funding' => false];
         } else {
@@ -185,6 +184,12 @@ class AiConnectionController extends Controller
         $this->connections->disconnect($this->user($request));
 
         return $this->back('success', __('Ligação desligada e chave apagada no Lapispro. Apague-a também na sua conta OpenRouter.'));
+    }
+
+    private function mayUse(): bool
+    {
+        return $this->personal->providerEnabled(AiPersonalConnection::PROVIDER_OPENROUTER)
+            && $this->entitlements->allows(PersonalAi::MODULE);
     }
 
     private function current(User $user): AiPersonalConnection

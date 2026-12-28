@@ -51,6 +51,9 @@ class AiPersonalConnection extends Model
 
     public const PROVIDER_OPENROUTER = 'openrouter';
 
+    /** Durante quanto tempo se mostra o caminho para apagar uma chave já desligada. */
+    public const OLD_KEY_DAYS = 30;
+
     /** Pronta a usar. */
     public const ACTIVE = 'active';
 

@@ -92,6 +92,7 @@ class AiUnavailable extends RuntimeException
     public static function personalSentence(?string $reason): ?string
     {
         return match ($reason) {
+            'personal_preference_unavailable' => 'A sua preferência é usar a sua conta OpenRouter, que não está disponível aqui. Pode mudar a preferência em A minha conta › Inteligência Artificial.',
             'personal_disabled' => 'A ligação pessoal a um fornecedor de IA não está disponível neste momento. O pedido não foi enviado nem passou para a IA da plataforma.',
             'personal_not_entitled' => 'O plano atual não inclui a ligação pessoal a um fornecedor de IA.',
             'personal_disallowed_by_organization' => 'A sua organização não permite ligações pessoais de IA.',

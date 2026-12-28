@@ -28,6 +28,8 @@ use App\Services\Ai\Gateway\AiQuota;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Ai\Personal\AiDataPolicy;
 use App\Services\Ai\Personal\PersonalAi;
+use App\Services\Interventions\Ai\InterventionStrategySuggester;
+use App\Services\Reporting\Writing\ReportWritingAssistant;
 use App\Support\Navigation\HigherEducationContext;
 use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
@@ -247,9 +249,12 @@ class AiPersonalFundingTest extends TestCase
         $this->assertRefused('personal_disallowed_by_organization', $this->ask(funding: AiFundingSource::Personal), $user);
         Http::assertNothingSent();
 
-        // A predefinição não permitida é ignorada: segue pela plataforma.
-        $this->assertSame('fake', app(AiGateway::class)->ask($this->ask(), $user)->provider);
-        $this->assertNull(app(AiGateway::class)->unavailableReason(AiCapability::HelpAssistant));
+        // A predefinição não permitida recusa: nunca passa para a plataforma.
+        $this->assertRefused('personal_preference_unavailable', $this->ask(), $user);
+        $this->actingAs($user);
+        $this->assertSame('personal_preference_unavailable', app(AiGateway::class)->unavailableReason(AiCapability::HelpAssistant));
+        $this->assertStringContainsString('Pode mudar a preferência', (string) AiUnavailable::personalSentence('personal_preference_unavailable'));
+        $this->assertLedgerUntouched();
     }
 
     #[Test]
@@ -414,7 +419,8 @@ class AiPersonalFundingTest extends TestCase
         $this->enablePersonalAi(false);
         $this->platformEngineMustNotBeBuilt();
 
-        $this->assertRefused('personal_disabled', $this->ask(), $user);
+        $this->assertRefused('personal_preference_unavailable', $this->ask(), $user);
+        $this->assertRefused('personal_disabled', $this->ask(funding: AiFundingSource::Personal), $user);
     }
 
     #[Test]
@@ -554,5 +560,74 @@ class AiPersonalFundingTest extends TestCase
             $this->assertSame($sentence, ResultsController::unavailableMessage($reason));
             $this->assertSame($sentence, StudentProgressController::synthesisUnavailableMessage($reason));
         }
+    }
+
+    #[Test]
+    public function a_lost_plan_right_refuses_instead_of_using_the_platform(): void
+    {
+        // Sem exceção nem plano que dê o direito: a predefinição fica de quando o tinha.
+        $user = User::factory()->create();
+        app(CurrentOrganization::class)->set($user->personalOrganization());
+        $this->connectionFor($user);
+        $this->platformEngineMustNotBeBuilt();
+        Http::fake();
+
+        $this->assertRefused('personal_preference_unavailable', $this->ask(), $user);
+        Http::assertNothingSent();
+        $this->assertLedgerUntouched();
+    }
+
+    #[Test]
+    public function an_exempt_account_is_refused_without_touching_the_administration_credential(): void
+    {
+        $user = $this->entitledTeacher();
+        $this->connectionFor($user);
+        $this->override($user->personalOrganization(), PersonalAi::MODULE, false);
+        config(['lapis.ai.budget.exempt_user_ids' => (string) $user->id]);
+        $this->platformEngineMustNotBeBuilt();
+
+        $this->assertRefused('personal_preference_unavailable', $this->ask(), $user);
+        $this->assertLedgerUntouched();
+    }
+
+    #[Test]
+    public function an_explicit_platform_request_ignores_a_pinned_connection(): void
+    {
+        $user = $this->entitledTeacher();
+        $connection = $this->connectionFor($user);
+        Http::fake();
+
+        $answer = app(AiGateway::class)->ask($this->ask(funding: AiFundingSource::Platform, connectionId: $connection->id), $user);
+
+        $this->assertSame('fake', $answer->provider);
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function a_partial_answer_with_finish_reason_error_is_refused(): void
+    {
+        $user = $this->entitledTeacher();
+        $this->connectionFor($user);
+        $body = $this->completion();
+        $body['choices'][0]['finish_reason'] = 'error';
+        Http::fake(['*' => Http::response($body)]);
+
+        $this->expectException(AiRequestFailed::class);
+
+        app(AiGateway::class)->ask($this->ask(), $user);
+    }
+
+    #[Test]
+    public function the_report_and_strategy_screens_receive_the_personal_reason(): void
+    {
+        $user = $this->entitledTeacher();
+        $this->connectionFor($user, ['status' => AiPersonalConnection::INVALID]);
+        $this->override($user->personalOrganization(), 'ai_reports');
+        $this->override($user->personalOrganization(), 'ai_strategies');
+        $this->actingAs($user);
+        $class = new SchoolClass;
+
+        $this->assertSame('connection_invalid', app(ReportWritingAssistant::class)->unavailableReason($class));
+        $this->assertSame('connection_invalid', app(InterventionStrategySuggester::class)->unavailableReason($class));
     }
 }
