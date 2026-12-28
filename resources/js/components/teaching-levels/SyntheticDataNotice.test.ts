@@ -5,7 +5,6 @@ import SyntheticDataNotice from './SyntheticDataNotice.vue';
 
 const props = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock('@inertiajs/vue3', () => ({
-    Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
     usePage: () => ({ props: props.current }),
 }));
 

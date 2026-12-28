@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, reactive } from 'vue';
 import type { Props } from './Unit.vue';
 import Unit from './Unit.vue';
 
@@ -20,7 +20,7 @@ vi.mock('@inertiajs/vue3', () => ({
     useForm: (data: Record<string, unknown>) => {
         const form: Record<string, any> = {
             ...data,
-            errors: {},
+            errors: reactive({}) as Record<string, string>,
             processing: false,
             reset: vi.fn(),
             clearErrors: vi.fn(),
@@ -221,6 +221,30 @@ describe('higher-education/Unit', () => {
         ]);
         expect(grades?.transformed.operation).toMatch(
             /^[0-9A-HJKMNP-TV-Z]{26}$/,
+        );
+    });
+
+    it('o bloqueio das condições diz o motivo, com ligação, e não conta como valor a corrigir', async () => {
+        forms.length = 0;
+        const wrapper = mount(Unit, { props: base });
+        await wrapper.get('[data-test="tab-classificacoes"]').trigger('click');
+        await wrapper.get('#s-e1-c1').setValue('12');
+        await wrapper.get('form').trigger('submit');
+
+        const grades = forms.find((form) => 'scores' in form)!;
+        const message = 'É preciso aceitar as condições. Nada foi gravado.';
+        grades.errors.conditions = message;
+        grades.lastOptions.onError({ conditions: message });
+        await wrapper.vm.$nextTick();
+
+        const problem = wrapper.get('[data-test="grades-problem"]');
+        expect(problem.text()).toContain(message);
+        expect(problem.text()).not.toContain('Corrija');
+        const link = wrapper.get('[data-test="grades-conditions-link"]');
+        expect(link.attributes('href')).toBe('/superior/condicoes');
+        expect(link.attributes('target')).toBe('_blank');
+        expect(wrapper.find('[data-test="grades-summary"]').exists()).toBe(
+            false,
         );
     });
 

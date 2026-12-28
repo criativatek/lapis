@@ -23,6 +23,7 @@ const props = defineProps<{
     };
     twoFactorRequired: boolean;
     acceptedOn: string | null;
+    readOnly?: boolean;
 }>();
 
 const form = useForm({
@@ -54,8 +55,8 @@ function submit(): void {
             class="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm"
             data-test="two-factor-required"
         >
-            Para registar ou alterar dados é preciso ter a autenticação em
-            dois passos ativa. Ative-a em
+            Para registar ou alterar dados é preciso ter a autenticação em dois
+            passos ativa. Ative-a em
             <Link href="/settings/security" class="font-medium underline"
                 >Configurações › Segurança</Link
             >
@@ -90,7 +91,7 @@ function submit(): void {
         >
             Aceitou estas condições em {{ acceptedOn }}.
         </p>
-        <template v-else-if="!twoFactorRequired">
+        <template v-else-if="!twoFactorRequired && !readOnly">
             <label class="flex min-h-11 items-start gap-3 text-sm">
                 <input
                     v-model="form.accept"
@@ -111,11 +112,11 @@ function submit(): void {
             >
         </template>
         <Button variant="ghost" class="min-h-11 w-full" as-child>
-            <Link href="/superior" data-test="accept-later"
-                >{{
-                    acceptedOn ? 'Voltar ao ensino superior' : 'Só consultar, por agora'
-                }}</Link
-            >
+            <Link href="/superior" data-test="accept-later">{{
+                acceptedOn || readOnly
+                    ? 'Voltar ao ensino superior'
+                    : 'Só consultar, por agora'
+            }}</Link>
         </Button>
     </form>
 </template>

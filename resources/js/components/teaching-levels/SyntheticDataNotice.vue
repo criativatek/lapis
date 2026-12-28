@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 /** A salvaguarda da fase experimental: informa; quem impede a escrita sem aceitação é o servidor. */
@@ -33,26 +33,32 @@ const experiment = computed(() => page.props.higherExperiment ?? null);
         <p v-if="experiment.conditionsPending" data-test="conditions-pending">
             Para alterar dados é preciso aceitar as condições; consultar e
             exportar continua disponível.
-            <Link
+            <a
+                target="_blank"
+                rel="noopener"
                 href="/superior/condicoes"
                 class="inline-flex min-h-11 items-center font-medium underline sm:min-h-0"
-                >Ler e aceitar</Link
+                >Ler e aceitar</a
             >
         </p>
         <p v-if="experiment.twoFactorRequired" data-test="two-factor-required">
             Para alterar dados,
-            <Link
+            <a
+                target="_blank"
+                rel="noopener"
                 href="/settings/security"
                 class="inline-flex min-h-11 items-center font-medium underline sm:min-h-0"
-                >ative a autenticação em dois passos</Link
+                >ative a autenticação em dois passos</a
             >.
         </p>
         <p v-if="!experiment.conditionsPending && !experiment.ended">
-            <Link
+            <a
+                target="_blank"
+                rel="noopener"
                 href="/superior/condicoes"
                 class="inline-flex min-h-11 items-center underline sm:min-h-0"
                 data-test="read-conditions"
-                >Ver as condições</Link
+                >Ver as condições</a
             >
         </p>
         <p v-if="experiment.endsOn" data-test="experiment-ending">

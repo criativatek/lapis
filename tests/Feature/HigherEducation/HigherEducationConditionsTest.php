@@ -209,6 +209,20 @@ class HigherEducationConditionsTest extends TestCase
         $this->confirmImport($import, $this->teacher, $this->organization);
     }
 
+    public function test_a_read_only_account_reads_the_conditions_without_a_box(): void
+    {
+        $this->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page->where('readOnly', false));
+
+        // Uma ativação autónoma terminada deixa a área só para consulta.
+        CapabilityGrant::query()->withoutGlobalScope('organization')->toBase()->where('organization_id', $this->organization->id)
+            ->update(['reason' => Activation::GRANT_REASON, 'starts_at' => now()->subDays(10), 'expires_at' => now()->subDay()]);
+        app(Entitlements::class)->flush();
+
+        $this->get('/superior/condicoes')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('readOnly', true));
+        $this->accept()->assertForbidden();
+        $this->assertSame(0, $this->acceptances());
+    }
+
     public function test_nobody_accepts_under_technical_access(): void
     {
         $this->withSession(['impersonator_id' => User::factory()->create()->id]);

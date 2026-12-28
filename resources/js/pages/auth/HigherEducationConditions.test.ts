@@ -47,9 +47,9 @@ describe('HigherEducationConditions', () => {
             },
         });
         expect(
-            wrapper.find('[data-test="accept-higher-conditions"]').attributes(
-                'disabled',
-            ),
+            wrapper
+                .find('[data-test="accept-higher-conditions"]')
+                .attributes('disabled'),
         ).toBeDefined();
 
         await wrapper.find('form').trigger('submit');
@@ -74,5 +74,24 @@ describe('HigherEducationConditions', () => {
             true,
         );
         expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
+    });
+
+    it('uma conta só de consulta lê, sem caixa', () => {
+        const wrapper = mount(HigherEducationConditions, {
+            props: {
+                conditions: {
+                    mode: 'synthetic',
+                    version: 'v',
+                    items: [],
+                    acceptance: 'Li e aceito.',
+                },
+                twoFactorRequired: false,
+                acceptedOn: null,
+                readOnly: true,
+            },
+        });
+
+        expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Voltar ao ensino superior');
     });
 });

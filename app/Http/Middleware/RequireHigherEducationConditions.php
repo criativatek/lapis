@@ -51,7 +51,7 @@ class RequireHigherEducationConditions
                 'type' => 'error',
                 'message' => $message,
                 'persistent' => true,
-                'action' => ['label' => __('Ver condições'), 'href' => route('higher-education.conditions')],
+                'action' => ['label' => __('Ver condições'), 'href' => route('higher-education.conditions'), 'newTab' => true],
             ]);
 
             return back()->withErrors(['conditions' => $message]);
