@@ -40,6 +40,8 @@ type Preview = {
 const props = defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
     toVersionUlid: string;
+    /** A versão de origem desta pré-visualização (nulo = turma sem perfil). */
+    fromVersionUlid?: string | null;
     preview: Preview;
 }>();
 
@@ -85,7 +87,11 @@ function savedLabel(count: number): string {
 }
 
 function submit(): void {
-    form.post(`/classes/${props.schoolClass.ulid}/profile-migration`);
+    // Lido no momento de enviar: depois de uma recusa, a página já mostra o impacto atual.
+    form.transform((data) => ({
+        ...data,
+        expected_from_version: props.fromVersionUlid ?? null,
+    })).post(`/classes/${props.schoolClass.ulid}/profile-migration`);
 }
 </script>
 

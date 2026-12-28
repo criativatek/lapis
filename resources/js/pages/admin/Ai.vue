@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import AiFeatureSwitches from '@/components/admin/ai/AiFeatureSwitches.vue';
+import type { AiFeature } from '@/components/admin/ai/AiFeatureSwitches.vue';
 import AiModelPicker from '@/components/admin/ai/AiModelPicker.vue';
+import AiBudgetPanel from '@/components/admin/AiBudgetPanel.vue';
+import type { AiBudget } from '@/components/admin/AiBudgetPanel.vue';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -112,9 +116,11 @@ type Status = {
 const props = defineProps<{
     settings: Settings;
     status: Status;
+    features?: AiFeature[];
     providers: { value: string; label: string }[];
     capabilities: Capability[];
     usage: Usage;
+    budget: AiBudget;
 }>();
 
 // The per-person reading needs its own authorization. Hiding the link is
@@ -243,6 +249,7 @@ const reasons: Record<string, string> = {
     endpoint_missing: 'Falta indicar o endpoint.',
     unknown_driver: 'O fornecedor configurado não existe nesta instalação.',
     fake_in_production: 'O fornecedor simulado não pode ser usado em produção.',
+    provider_not_approved: 'O fornecedor configurado não está aprovado: nenhum pedido é enviado.',
 };
 
 const stateMessage = computed(() =>
@@ -551,6 +558,12 @@ function probeCapability(): void {
             </div>
         </form>
 
+        <AiFeatureSwitches
+            :features="features ?? []"
+            :quotas="settings.ai_quotas"
+            :engine-off="!status.available"
+        />
+
         <div class="space-y-3 rounded-lg border border-border p-4">
             <div>
                 <h2 class="text-sm font-medium">Credencial do fornecedor</h2>
@@ -656,6 +669,8 @@ function probeCapability(): void {
                 </table>
             </div>
         </section>
+
+        <AiBudgetPanel :budget="budget" :capabilities="capabilities" />
 
         <!-- ------------------------------------------------------------ uso -->
         <section aria-labelledby="uso-ia" class="rounded-lg border border-border p-4">

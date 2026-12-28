@@ -47,6 +47,20 @@ describe('DemoTryChanges — «Experimente alterar»', () => {
         document.body.innerHTML = '';
     });
 
+    it('depois de recalcular mostra o atalho para a pauta, só onde há sheetHref', async () => {
+        const send = vi.fn<DemoSend>(async () => recalculated());
+        const wrapper = mountWith(send);
+        await wrapper.setProps({ sheetHref: '#demo-sheet-title' });
+        expect(wrapper.find('[data-testid="demo-jump-sheet"]').exists()).toBe(false);
+
+        await wrapper.find('[data-testid="demo-try-apply"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.get('[data-testid="demo-jump-sheet"]').attributes('href')).toBe('#demo-sheet-title');
+
+        await wrapper.setProps({ sheetHref: undefined });
+        expect(wrapper.find('[data-testid="demo-jump-sheet"]').exists()).toBe(false);
+    });
+
     it('escrever não recalcula; sair do campo (blur) recalcula depois da pausa', async () => {
         const send = vi.fn<DemoSend>(async () => recalculated());
         const wrapper = mountWith(send);

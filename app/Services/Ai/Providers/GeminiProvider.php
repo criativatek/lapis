@@ -6,6 +6,7 @@ use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiTextProvider;
 use App\Services\Ai\AiTextRequest;
 use App\Services\Ai\AiTextResponse;
+use App\Services\Ai\Budget\DeclaresBillableAttempts;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -56,7 +57,7 @@ use Illuminate\Support\Facades\Http;
  * either sends more than the sanitiser approved or lets the answer act on the
  * application, and both are out of scope by design (§13).
  */
-class GeminiProvider implements AiTextProvider
+class GeminiProvider implements AiTextProvider, DeclaresBillableAttempts
 {
     /**
      * The statuses that mean «this model cannot serve you», as opposed to
@@ -88,6 +89,12 @@ class GeminiProvider implements AiTextProvider
     public function model(): string
     {
         return $this->model;
+    }
+
+    /** One attempt is charged, and any of the fallback models may be the one. */
+    public function billableAttempts(): array
+    {
+        return [[$this->model, ...$this->fallbackModels]];
     }
 
     public function complete(AiTextRequest $request): AiTextResponse

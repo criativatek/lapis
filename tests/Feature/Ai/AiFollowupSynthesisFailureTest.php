@@ -6,6 +6,7 @@ use App\Models\AiUsageEvent;
 use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
+use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\Gateway\AiAsk;
@@ -21,6 +22,7 @@ use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
 
 /**
@@ -41,6 +43,14 @@ use Tests\TestCase;
  */
 class AiFollowupSynthesisFailureTest extends TestCase
 {
+    use LiftsAiUseCaseLock;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->liftAiUseCaseLock();
+    }
+
     use RefreshDatabase;
 
     /** A complete, well-formed answer in the shape the prompt asks for. */
@@ -101,6 +111,7 @@ class AiFollowupSynthesisFailureTest extends TestCase
             instruction: 'Escreve seis secções.',
             content: app(AiPayloadSanitizer::class)->sanitise(AiCapabilityProbe::content()),
             promptVersion: 'teste/1',
+            class: new SchoolClass,
         );
     }
 

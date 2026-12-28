@@ -247,6 +247,19 @@ class AiRequestFailed extends RuntimeException
         return $this->answeringModel;
     }
 
+    /**
+     * Whether the vendor certainly charged nothing: it rejected the request with
+     * a 4xx (bad request, credential, rate limit) and reported no usage. A
+     * timeout, a lost connection, a 5xx or an unusable answer may all have been
+     * charged and answer false.
+     */
+    public function wasNotBilled(): bool
+    {
+        return $this->inputTokens === null
+            && $this->outputTokens === null
+            && in_array($this->category, ['unauthorized', 'rate_limited', 'refused'], true);
+    }
+
     /** Safe to show a teacher. */
     public function publicMessage(): string
     {

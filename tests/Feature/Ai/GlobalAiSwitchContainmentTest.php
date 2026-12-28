@@ -43,6 +43,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
 use ReflectionMethod;
+use Tests\Support\ApprovesEveryAiVendor;
+use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
 
 /**
@@ -72,6 +74,8 @@ use Tests\TestCase;
  */
 class GlobalAiSwitchContainmentTest extends TestCase
 {
+    use ApprovesEveryAiVendor;
+    use LiftsAiUseCaseLock;
     use RefreshDatabase;
 
     private const KEY = 'CHAVE-FICTICIA-PARA-TESTES-0000';
@@ -90,6 +94,9 @@ class GlobalAiSwitchContainmentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->approveEveryAiVendor();
+        // As sete rotas continuam cobertas, incluindo a das ocorrências (fechada no código).
+        $this->liftAiUseCaseLock();
 
         $this->teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
@@ -588,6 +595,7 @@ class GlobalAiSwitchContainmentTest extends TestCase
             instruction: 'Responde exclusivamente com a palavra OK.',
             content: app(AiPayloadSanitizer::class)->sanitise('Teste de ligação.'),
             promptVersion: 'teste/1',
+            class: new SchoolClass,
         );
     }
 

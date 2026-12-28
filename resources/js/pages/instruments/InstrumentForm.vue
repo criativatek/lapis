@@ -1799,15 +1799,16 @@ let stopRouterListener: (() => void) | null = null;
 onMounted(() => {
     window.addEventListener('beforeunload', onBeforeUnload);
     stopRouterListener = router.on('before', (event) => {
-        const visit = event.detail.visit as { method?: string; prefetch?: boolean; only?: string[] };
+        const visit = event.detail.visit as { method?: string; prefetch?: boolean; only?: string[]; async?: boolean };
 
         // Only a real navigation away: the form's own visit, other actions on the
-        // page (a DELETE, say), prefetches and partial reloads all go through.
+        // page (a DELETE, say), prefetches, partial reloads and async visits
+        // (`router.reload()` after associating the profile) all go through.
         if (submitting || leavingForProfile || !hasUnsavedChanges.value) {
             return;
         }
 
-        if (visit.method !== 'get' || visit.prefetch || (visit.only?.length ?? 0) > 0) {
+        if (visit.async || visit.method !== 'get' || visit.prefetch || (visit.only?.length ?? 0) > 0) {
             return;
         }
 

@@ -28,6 +28,6 @@ return [
         'Não precisa de terminar todos os passos de uma só vez. O Painel mostra sempre qual é o próximo passo em falta, e o cartão «Primeiros passos» acompanha o mesmo progresso até o dispensar. Se trabalha em Educação Especial e Inclusão e ainda não tem turmas nem acompanhamentos, a frase do topo oferece também «Novo acompanhamento».',
     ],
     'keywords' => ['começar', 'primeiros passos', 'introdução', 'onboarding', 'ano letivo', 'configuração inicial'],
-    'related' => ['classes.create', 'assessment.profiles', 'instruments.create', 'results.record'],
+    'related' => ['demo.class', 'classes.create', 'assessment.profiles', 'instruments.create', 'results.record'],
     'contexts' => [],
 ];

@@ -26,6 +26,7 @@ import type {
 import PedagogicalProfileSummary from '@/components/accompaniment/PedagogicalProfileSummary.vue';
 import StudentNotebookSummary from '@/components/accompaniment/StudentNotebookSummary.vue';
 import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
+import AiNotice from '@/components/ai/AiNotice.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
@@ -1968,7 +1969,8 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                  «Factos a assinalar», «Pontos fortes», the domains, the
                  records and the interventions. An interpretation shown before
                  its own evidence is an interpretation nobody can check. -->
-            <div :class="CARD">
+            <!-- Fechada nesta fase (ou numa turma sem IA): não se anuncia o que não existe. -->
+            <div v-if="aiSynthesis.reason !== 'excluded'" :class="CARD">
                 <AiReadingPanel
                     heading-id="sintese-acompanhamento-ia"
                     title="Síntese de acompanhamento com IA"
@@ -2003,11 +2005,17 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                     </div>
                 </div>
 
+                <AiNotice v-if="ai.available" class="mt-2" />
+
                 <p v-if="!ai.available" class="mt-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
                     {{
                         ai.reason === 'plan'
                             ? 'O apoio de IA não está incluído no plano desta organização.'
-                            : 'O apoio de IA não está configurado nesta instalação.'
+                            : ai.reason === 'excluded'
+                              ? 'O apoio de IA não está disponível nesta turma.'
+                              : ai.reason === 'off'
+                                ? 'O apoio de IA não está ativado nesta instalação.'
+                                : 'O apoio de IA não está configurado nesta instalação.'
                     }}
                 </p>
 
@@ -2087,7 +2095,7 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                     {{ suggestionError.message }}
                 </p>
 
-                <div v-if="suggestion" class="mt-4 space-y-3 border-t border-border/60 pt-4">
+                <div v-if="suggestion" class="mt-4 space-y-3 border-t border-border/60 pt-4" data-ai-generated="true">
                     <p class="text-xs text-muted-foreground">
                         {{ suggestion.purpose_label }} · Domínio:
                         <span class="font-medium text-foreground">{{ suggestion.domain }}</span>

@@ -209,6 +209,10 @@ const aiUnavailableMessage = computed(() => {
         return 'A análise da avaliação com IA não está ativada nesta instalação.';
     }
 
+    if (props.ai.reason === 'excluded') {
+        return 'A análise da avaliação com IA não está disponível nesta turma.';
+    }
+
     return 'A análise da avaliação com IA não está configurada nesta instalação.';
 });
 

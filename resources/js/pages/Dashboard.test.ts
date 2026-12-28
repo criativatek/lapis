@@ -1085,3 +1085,66 @@ describe('Dashboard — percursos de entrada e turma de demonstração', () => {
         wrapper.unmount();
     });
 });
+
+describe('Dashboard — uma só chamada no primeiro contacto', () => {
+    const cta = { label: 'Criar ano letivo', href: '/academic-years/create' };
+    const items = [{ id: 'academic_year', tier: 'essential' as const, name: 'Ano letivo', description: 'd', completed: false, can_act: true, is_next: true, cta }];
+    const newAccount = () =>
+        mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: false, can_work: false, has_class: false, items },
+                firstSteps: { dismissed: false, all_done: false, items: [] },
+                dashboard: data({ classes: [] }),
+            },
+        });
+    const calls = (wrapper: ReturnType<typeof newAccount>) => wrapper.findAll(`a[href="${cta.href}"]`);
+
+    beforeEach(() => {
+        window.localStorage.clear();
+        resetDemoEntryForTests();
+        pageProps.modules = ['classes'];
+        pageProps.readOnlyModules = [];
+        Object.assign(pageProps, { demoClassEnabled: true });
+    });
+    afterEach(() => {
+        Object.assign(pageProps, { demoClassEnabled: undefined });
+    });
+
+    it('deixa só a do cartão «Como quer começar?», com os passos ainda listados', () => {
+        const wrapper = newAccount();
+
+        expect(calls(wrapper)).toHaveLength(1);
+        expect(wrapper.get('[data-testid="entry-path-start"]').attributes('href')).toBe(cta.href);
+        expect(wrapper.find('[data-testid="next-up"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="readiness-checklist"]').text()).toContain('Ano letivo');
+        expect(wrapper.get('[data-testid="readiness-checklist"]').text()).not.toContain('Próximo passo');
+    });
+
+    it('ano em rascunho: o cartão leva a outro passo, e «Ativar ano letivo» não desaparece', () => {
+        const activate = { label: 'Ativar ano letivo', href: '/academic-years/y1/edit' };
+        const wrapper = mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: false, can_work: false, has_class: false, items: [{ ...items[0], cta: activate }] },
+                firstSteps: { dismissed: false, all_done: false, items: [{ id: 'class', name: 'Turma', description: 'd', completed: false, cta: { label: 'Criar disciplina', href: '/subjects' } }] },
+                dashboard: data({ classes: [] }),
+            },
+        });
+
+        expect(wrapper.get('[data-testid="entry-path-start"]').attributes('href')).toBe('/subjects');
+        expect(wrapper.get('[data-testid="next-up-action"]').attributes('href')).toBe(activate.href);
+        const checklist = wrapper.get('[data-testid="readiness-checklist"]');
+        expect(checklist.findAll(`a[href="${activate.href}"]`)).toHaveLength(1);
+        expect(checklist.text()).toContain('Próximo passo');
+    });
+
+    it('«Explorar livremente» tira o cartão e devolve as ligações de sempre', async () => {
+        const wrapper = newAccount();
+        await wrapper.get('[data-testid="entry-path-explore"]').trigger('click');
+
+        expect(wrapper.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="next-up-action"]').attributes('href')).toBe(cta.href);
+        expect(wrapper.get('[data-testid="readiness-checklist"]').findAll(`a[href="${cta.href}"]`)).toHaveLength(1);
+    });
+});

@@ -20,6 +20,7 @@ import LapisMoment from '@/components/lapis/LapisMoment.vue';
 import HigherActivationCard from '@/components/teaching-levels/HigherActivationCard.vue';
 import { Button } from '@/components/ui/button';
 import { useDashboardLayout } from '@/composables/useDashboardLayout';
+import { useDemoEntry } from '@/composables/useDemoEntry';
 import { useFreshDashboard } from '@/composables/useFreshDashboard';
 import type { LapisProps } from '@/composables/useLapisHelp';
 import { useReadinessDismissal } from '@/composables/useReadinessDismissal';
@@ -27,6 +28,7 @@ import type { DashboardData } from '@/lib/dashboard';
 import { allDone, buildQueue } from '@/lib/dashboard';
 import type { BlockId, BlockWidth } from '@/lib/dashboardLayout';
 import { BLOCK_WIDTH, DEFAULT_ORDER, layoutStorageKey } from '@/lib/dashboardLayout';
+import { demoAvailable, demoEntryKey, isNewAccount, startCta } from '@/lib/demoEntry';
 import { buildNextUp } from '@/lib/nextUp';
 import type { NextUpStep } from '@/lib/nextUp';
 import { readinessDismissalKey } from '@/lib/readinessDismissal';
@@ -178,6 +180,24 @@ const heroNextStep = computed(() => props.readiness.items.find((item) => item.is
 const heroWaitingFor = computed(() => (heroNextStep.value ? null : (props.readiness.items.find((item) => !item.completed && !item.can_act)?.description ?? null)));
 const canRestoreReadiness = computed(() => props.readiness.can_work && !props.readiness.is_ready && readinessHidden.value);
 
+// UMA SÓ CHAMADA numa conta nova: quando o cartão «Como quer começar?» está à
+// vista E leva ao mesmo passo, este não se repete no «A seguir», na frase do topo
+// nem no botão da lista de preparação. Se o cartão leva a outro lado (ano em
+// rascunho: a lista pede «Ativar», o cartão segue para a turma), fica tudo.
+const demoPreference = useDemoEntry(computed(() => demoEntryKey(page.props.auth.user?.id, page.props.auth.organization?.ulid)));
+const entryPathsShown = computed(
+    () =>
+        demoAvailable(page.props.demoClassEnabled, page.props.modules, page.props.higherEducation) &&
+        isNewAccount(props.readiness) &&
+        !demoPreference.explored.value &&
+        !demoPreference.hidden.value,
+);
+const cardCoversStep = computed(() => {
+    const step = props.readiness.items.find((item) => item.is_next && item.cta)?.cta;
+
+    return entryPathsShown.value && step !== undefined && step !== null && startCta(props.readiness, props.firstSteps).cta?.href === step.href;
+});
+
 // «A SEGUIR» (bc-8): acrescenta-se ao Painel, sem substituir os três cartões.
 // Respeita o que o professor dispensou: um cartão fechado não volta por aqui.
 const stepBlocks = computed(() => !props.readiness.can_work || (noClass.value && props.readiness.accompaniment_only !== true));
@@ -187,6 +207,10 @@ const nextStepOfYear = computed<NextUpStep | null>(() => {
     return item?.cta ? { id: item.id, name: item.name, description: item.description, cta: item.cta } : null;
 });
 const pendingStep = computed<NextUpStep | null>(() => {
+    if (cardCoversStep.value) {
+        return null;
+    }
+
     if (!props.readiness.can_work) {
         return nextStepOfYear.value;
     }
@@ -240,7 +264,7 @@ function restoreReadiness(): void {
             :queue="queue"
             :can-open-assessments="canOpenAssessments"
             :can-open-records="canOpenRecords"
-            :next-step="stepInNextUp ? null : heroNextStep"
+            :next-step="stepInNextUp || cardCoversStep ? null : heroNextStep"
             :waiting-for="heroWaitingFor"
             :new-accompaniment="readiness.new_accompaniment ?? null"
         >
@@ -306,6 +330,7 @@ function restoreReadiness(): void {
             v-if="!readiness.is_ready && !readiness.can_work"
             :items="readiness.items"
             :quiet-next="stepInNextUp"
+            :hide-next-action="cardCoversStep"
             :can-work="false"
             :collapse-assess="noClass"
             :show-getting-started-link="!showFirstSteps"
@@ -318,6 +343,7 @@ function restoreReadiness(): void {
             v-if="readinessOnTop"
             :items="readiness.items"
             :quiet-next="stepInNextUp"
+            :hide-next-action="cardCoversStep"
             :can-work="true"
             dismissible
             collapse-assess

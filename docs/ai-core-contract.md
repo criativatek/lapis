@@ -696,6 +696,30 @@ serviços. `AiArchitectureTest::nothing_in_the_ai_surface_branches_on_a_plan_nam
 falha se alguma decisão de IA passar a comparar uma chave de plano a um literal,
 e `AiQuota` é o único sítio que lê um teto.
 
+## 5c. Ativação por funcionalidade e exclusões
+
+**Cada `AiUseCase` tem o seu interruptor** (`platform_settings.ai_enabled_features`, lido por
+`AiFeatureSwitches`), independente do interruptor global: um pedido precisa dos dois. **Predefinição: tudo
+desligado.** Grava-se em Admin → Inteligência Artificial (só `platform-admin`), com auditoria
+`ai.feature_enabled` / `ai.feature_disabled`; vale no pedido seguinte.
+
+**Exclusões no código** (`AiExclusions`), que nenhum ecrã, variável ou coluna levanta:
+
+- reescrita da descrição de ocorrências e síntese de acompanhamento (`AiUseCase::exclusion()`);
+- qualquer turma ou pedido do Ensino Superior;
+- turmas de apoio e acompanhamento especializado.
+
+**Quem acrescentar um serviço que lê uma turma passa `class:` no `AiAsk`** — é o que a exclusão lê.
+Um ecrã pergunta `isAvailableFor($useCase, $class)`, não `isAvailable($capability)`.
+
+**Fornecedores:** só os de `lapis.ai.approved_providers` (hoje, a Anthropic) recebem pedidos ou o catálogo;
+os outros dão `provider_not_approved` e não se podem escolher no backoffice. As exclusões acima não dependem
+do fornecedor, do modelo nem da configuração. O conteúdo clínico é recusado por `FreeTextGuard` e as medidas
+reservadas ficam fora dos contextos (`MeasureDisclosure`), antes de qualquer fornecedor.
+
+Recusas registadas como `blocked` com `excluded` ou `feature_off`. O modelo Anthropic escolhido no backoffice
+tem de ter preço em `lapis.ai.prices`; um nome sem preço não se grava.
+
 ## 6. Rate limiting — o que NÃO fazer
 
 O gateway aplica o rate limit ele próprio (`RateLimiter::tooManyAttempts`/`hit`,
@@ -838,3 +862,27 @@ Nenhuma deve ser tomada em código sem falar com o responsável do produto
 - Não aparece em nenhum payload Inertia, log, exceção ou linha de auditoria. A
   Administração mostra «configurada», a data, e os últimos 4 caracteres quando a
   chave tem 20 ou mais.
+
+## Orçamento global mensal (controlo financeiro obrigatório)
+
+Um só limite para toda a plataforma, por mês civil em `Europe/Lisbon`, somando todos os fornecedores pagos pela empresa. O valor é privado: existe apenas no ambiente do servidor (`LAPIS_AI_MONTHLY_BUDGET_CENTS`) e no ecrã do administrador da plataforma.
+
+**Falha fechada.** Sem orçamento configurado, com câmbio ou margem inválidos, ou com um modelo (incluindo qualquer modelo de reserva) sem preço em `lapis.ai.prices`, nenhum pedido faturável é enviado. Está sempre ativo, no `AiGateway::send()`, também para os testes do operador.
+
+**Reserva e liquidação.**
+
+1. Antes de enviar, reserva-se o custo máximo: entrada estimada a um token por byte mais uma folga, o limite de saída por inteiro, o raciocínio adicional e as operações auxiliares; no fornecedor com recuo do lado do servidor, soma-se cada modelo que pode ser cobrado. Converte-se para euros com a taxa configurada e soma-se a margem de encargos. A linha do mês é bloqueada (`SELECT … FOR UPDATE`), pelo que o último saldo vai só para um pedido.
+2. Com o consumo devolvido, liquida-se pelo mais caro entre o preço reservado e o preço em vigor. Sem contagens completas, ou em erro que possa ter sido cobrado (tempo esgotado, ligação perdida, 5xx, resposta inutilizável), liquida-se o máximo. Só um 4xx sem consumo liberta a reserva.
+3. Liquidar duas vezes a mesma operação conta uma. Cada tentativa tem a sua reserva.
+
+**Pendentes e mudança de mês.** Uma reserva nunca liquidada (processo interrompido) não expira: conta no mês em que foi feita e, enquanto não for reconciliada, pesa também nos meses seguintes. O saldo não gasto não transita. Reconcilia-se com `php artisan lapis:ai-budget-reconcile {operação} --charged|--not-charged`, depois de confirmar na consola do fornecedor. Só são aceites reservas mais antigas do que `LAPIS_AI_BUDGET_PENDING_MINUTES` (nunca menos do que o tempo máximo que um pedido pode estar no fornecedor), e o que o próprio pedido vier a reportar prevalece sobre a reconciliação manual. Uma operação liquidada pelo máximo por incerteza pode ser corrigida depois (`--not-charged`, ou `--input=` e `--output=`), nunca abaixo do consumo conhecido. Quando só pedidos em curso impedem uma reserva, a recusa é `budget_busy` («tente daqui a pouco») e o mês não é dado como esgotado.
+
+**Consumo por utilizador.** No painel, só para quem tem acesso às métricas de utilização (ADR-0019), com o registo `admin.ai_usage_viewed`.
+
+**Concentração.** O primeiro pedido do dia de um utilizador que caiba no saldo passa sempre; a partir daí, não compromete num dia mais do que `LAPIS_AI_BUDGET_USER_DAILY_SHARE_PERCENT` % do que o mês ainda tem para ele. As quotas existentes (`AiQuota`) continuam a aplicar-se antes.
+
+**Alertas.** Aos 50, 75, 90 e 100 % do consumido e reservado, um registo `ai.budget_alert` na auditoria da plataforma, uma vez por limiar e por mês, sem valores; `ai.budget_refusing` na primeira recusa por falta de saldo. Sem reforço automático, sem mudança para outro fornecedor, sem emails a professores.
+
+**Extensão.** `AiFundingSource` só tem `Platform`. Uma futura ligação pessoal, faturada diretamente ao professor, ficará fora do livro apenas quando marcada como tal.
+
+**Limites conhecidos.** Os preços são os de tabela do ficheiro de configuração e têm de ser mantidos; escalões por volume de contexto não são modelados. A fatura do fornecedor segue o relógio e o câmbio dele; um limite de gasto na consola do fornecedor é uma segunda barreira recomendável. `isAvailable()` não consulta o orçamento: o botão aparece e o pedido é recusado com a mensagem.

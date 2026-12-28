@@ -41,6 +41,7 @@ use Illuminate\Support\Facades\Crypt;
  *                                                   key into an int. Typed honestly so readers keep
  *                                                   having to check, rather than typed aspirationally
  *                                                   so the checks look redundant.
+ * @property list<string>|null $ai_enabled_features Valores de `AiUseCase` ligados; só `AiFeatureSwitches` escreve.
  * @property string|null $ai_api_key
  * @property Carbon|null $ai_credential_set_at
  */
@@ -83,6 +84,7 @@ class PlatformSetting extends Model
             'ai_api_key' => 'encrypted',
             'ai_enabled' => 'boolean',
             'ai_quotas' => 'array',
+            'ai_enabled_features' => 'array',
             'ai_timeout_seconds' => 'integer',
             'ai_max_output_tokens' => 'integer',
             'ai_per_minute' => 'integer',

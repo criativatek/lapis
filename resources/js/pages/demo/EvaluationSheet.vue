@@ -11,6 +11,7 @@ import DemoTryChanges from '@/components/demo/DemoTryChanges.vue';
 import DemoVariationLeft from '@/components/demo/DemoVariationLeft.vue';
 import EvaluationSheetTable from '@/components/evaluation-sheets/EvaluationSheetTable.vue';
 import EvaluationSheetViewControls from '@/components/evaluation-sheets/EvaluationSheetViewControls.vue';
+import { Button } from '@/components/ui/button';
 import type { DemoPageProps } from '@/lib/demo';
 import type { DemoRecalculationResult } from '@/lib/demoRecalculation';
 
@@ -58,22 +59,15 @@ const showSelfAssessment = ref(false);
                     {{ demoClass.subject }} · {{ demoClass.grade_level }} ano · {{ demoClass.period }} · {{ demoClass.academic_year }}
                 </p>
             </div>
-            <!-- D13: a única ponte para os dados reais; só a estrutura do perfil, com confirmação. -->
-            <DemoProfileStarter :starter="profileStarter" />
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- A pauta vem primeiro; a experiência de alterar fica logo abaixo, a um clique. -->
+                <Button as-child class="min-h-11">
+                    <a href="#demo-experience-title" data-testid="demo-jump-try">Experimentar alterações</a>
+                </Button>
+                <!-- D13: a única ponte para os dados reais; só a estrutura do perfil, com confirmação. -->
+                <DemoProfileStarter :starter="profileStarter" />
+            </div>
         </header>
-
-        <DemoExperience page="pauta" :variations="variations" :variation="variation" :canonical="sheet" />
-
-        <DemoTryChanges :editor="editor" :students="students" :domains="domains" :canonical="sheet" @result="recalculated = $event" />
-
-        <DemoVariationLeft v-if="recalculated && variation" :title="variation.title" />
-
-        <div class="grid gap-4 lg:grid-cols-2">
-            <DemoScaleLegend :scale="scale" :domains="shownDomains" :sheet="shown" />
-            <DemoTeacherDecision :example="teacherDecisionExample" :sheet="sheet" :student-keys="studentKeys" :scale="scale" />
-        </div>
-
-        <DemoInstruments :instruments="shownInstruments" />
 
         <section aria-labelledby="demo-sheet-title" class="space-y-3">
             <h2 id="demo-sheet-title" class="text-[17px] leading-6 font-semibold">
@@ -109,5 +103,19 @@ const showSelfAssessment = ref(false);
                 demonstração nenhuma decisão é gravada.
             </p>
         </section>
+
+        <DemoExperience page="pauta" :variations="variations" :variation="variation" :canonical="sheet" />
+
+        <DemoTryChanges :editor="editor" :students="students" :domains="domains" :canonical="sheet" sheet-href="#demo-sheet-title" @result="recalculated = $event" />
+
+        <DemoVariationLeft v-if="recalculated && variation" :title="variation.title" />
+
+        <div class="grid gap-4 lg:grid-cols-2">
+            <DemoScaleLegend :scale="scale" :domains="shownDomains" :sheet="shown" />
+            <DemoTeacherDecision :example="teacherDecisionExample" :sheet="sheet" :student-keys="studentKeys" :scale="scale" />
+        </div>
+
+        <DemoInstruments :instruments="shownInstruments" />
+
     </div>
 </template>

@@ -4,6 +4,7 @@ namespace App\Services\Ai\Gateway;
 
 use App\Models\AiUsageEvent;
 use App\Models\Organization;
+use App\Services\Ai\Budget\AiBudgetExceeded;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -220,12 +221,19 @@ class AiUsageSummary
             'provider_unavailable' => 'Motor de IA não configurado',
             'switched_off' => 'IA desativada nesta instalação',
             'no_engine' => 'Nenhum motor de IA em vigor',
+            'excluded' => 'Conteúdo excluído da IA',
+            'feature_off' => 'Funcionalidade desligada',
             'rate_limited' => 'Demasiados pedidos por minuto',
             'user_daily' => 'Limite diário do utilizador',
             'organization_monthly' => 'Limite mensal da organização',
             'organization_pool_monthly' => 'Plafond mensal da organização esgotado',
             'user_pool_monthly' => 'Teto individual dentro do plafond',
             'user_monthly_tokens' => 'Quota mensal de IA do utilizador esgotada',
+            AiBudgetExceeded::EXHAUSTED => 'Saldo global do mês insuficiente',
+            AiBudgetExceeded::BUSY => 'Saldo global reservado por pedidos em curso',
+            AiBudgetExceeded::UNCONFIGURED => 'Orçamento global não configurado',
+            AiBudgetExceeded::PRICE_UNKNOWN => 'Modelo sem preço conhecido',
+            AiBudgetExceeded::CONCENTRATION => 'Parte diária de um utilizador no orçamento global',
             default => $reason,
         };
     }

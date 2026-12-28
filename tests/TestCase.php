@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Services\Ai\Budget\AiBudgetPriceBook;
 use App\Support\Accompaniment\StartMoveGuard;
 use App\Support\Release\BuildsSsrBundle;
 use Database\Seeders\ReferenceDataSeeder;
@@ -9,9 +10,18 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Features;
 use Tests\Support\PassthroughSsrBundleBuilder;
+use Tests\Support\PermissiveAiBudgetPriceBook;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** A IA começa desligada funcionalidade a funcionalidade; ver `AllAiFeaturesOn`. */
+    protected function refreshApplication()
+    {
+        parent::refreshApplication();
+
+        Support\AllAiFeaturesOn::register($this->app);
+    }
+
     /**
      * Reference data the app cannot function without — plans/modules and the
      * system scales — seeded for every test that refreshes the database, the
@@ -30,6 +40,15 @@ abstract class TestCase extends BaseTestCase
         // shells out to npm — only SsrBundleFreshnessTest replaces this
         // per-test to exercise the rebuild-succeeds/fails/replaces-stale paths.
         $this->app->bind(BuildsSsrBundle::class, PassthroughSsrBundleBuilder::class);
+
+        // O orçamento global da IA falha fechado. Os testes das funcionalidades
+        // correm com um orçamento folgado e um preço fictício para qualquer
+        // modelo simulado; os testes do orçamento repõem o livro de preços real.
+        config([
+            'lapis.ai.budget.monthly_cents' => '100000000',
+            'lapis.ai.budget.user_daily_share_percent' => 100,
+        ]);
+        $this->app->bind(AiBudgetPriceBook::class, PermissiveAiBudgetPriceBook::class);
     }
 
     /**

@@ -424,8 +424,8 @@ class StudentProgressController extends Controller
                 ),
             ] : []),
             'ai' => [
-                'available' => $this->suggester->isAvailable(),
-                'reason' => $this->suggester->unavailableReason(),
+                'available' => $this->suggester->isAvailable($class),
+                'reason' => $this->suggester->unavailableReason($class),
             ],
             // THE SYNTHESIS IS A SEPARATE CAPABILITY FROM THE SUGGESTER, and
             // therefore a separate availability block. They sit on the same
@@ -434,8 +434,8 @@ class StudentProgressController extends Controller
             // proposes measures for it. One key for both would have made
             // «queremos a leitura mas não as propostas» impossible to express.
             'aiSynthesis' => [
-                'available' => $this->synthesist->isAvailable(),
-                'reason' => $this->synthesist->unavailableReason(),
+                'available' => $this->synthesist->isAvailable($class),
+                'reason' => $this->synthesist->unavailableReason($class),
                 'has_enough_evidence' => $this->synthesist->hasEnoughEvidence($progress),
                 'action' => route('student-progress.synthesise', [
                     'class' => $class->ulid,
@@ -799,10 +799,13 @@ class StudentProgressController extends Controller
 
         $this->guardAiContentHasNoDirectIdentifiers($teacherObjective, $enrollment);
 
-        if (! $this->suggester->isAvailable()) {
-            return $this->suggestionFailed($this->suggester->unavailableReason() === 'plan'
-                ? 'O apoio de IA não está incluído no plano desta organização.'
-                : 'O apoio de IA não está configurado nesta instalação.');
+        if (! $this->suggester->isAvailable($class)) {
+            return $this->suggestionFailed(match ($this->suggester->unavailableReason($class)) {
+                'plan' => 'O apoio de IA não está incluído no plano desta organização.',
+                'excluded' => 'O apoio de IA não está disponível nesta turma.',
+                'off' => 'O apoio de IA não está ativado nesta instalação.',
+                default => 'O apoio de IA não está configurado nesta instalação.',
+            });
         }
 
         // WHAT THE PRIOR STRATEGIES CONTRIBUTE IS A GENERIC FAMILY, OR NOTHING. A
@@ -830,6 +833,7 @@ class StudentProgressController extends Controller
                 teacherObjective: $teacherObjective,
                 classNames: $this->classNames($class),
                 author: $this->user(),
+                class: $class,
             );
         } catch (SensitiveFreeTextRefused $exception) {
             // Nothing was sent and nothing was metered. The refusal belongs to
@@ -859,6 +863,7 @@ class StudentProgressController extends Controller
         }
 
         return back()->with('aiSuggestion', [
+            'ai_generated' => true,
             'domain_id' => (int) $domain['domain_id'],
             'domain' => $domain['name'],
             'purpose' => $purpose->value,
@@ -976,8 +981,8 @@ class StudentProgressController extends Controller
         Gate::authorize('view', $class);
         abort_if((int) $enrollment->class_id !== (int) $class->getKey(), 404);
 
-        if (! $this->synthesist->isAvailable()) {
-            return $this->synthesisFailed(self::synthesisUnavailableMessage($this->synthesist->unavailableReason()));
+        if (! $this->synthesist->isAvailable($class)) {
+            return $this->synthesisFailed(self::synthesisUnavailableMessage($this->synthesist->unavailableReason($class)));
         }
 
         $progress = $this->progress->for($class, $enrollment);
@@ -1019,6 +1024,7 @@ class StudentProgressController extends Controller
         }
 
         return back()->with('aiSynthesis', [
+            'ai_generated' => true,
             'enrollment_ulid' => $enrollment->ulid,
             // Which period the panel was showing, so a synthesis left on screen
             // while the reading toggle moves cannot be read as the new one's.
@@ -1056,6 +1062,7 @@ class StudentProgressController extends Controller
         return match ($reason) {
             'plan' => 'A síntese de acompanhamento com IA não está incluída no plano desta organização.',
             'off' => 'A síntese de acompanhamento com IA não está ativada nesta instalação.',
+            'excluded' => 'A síntese de acompanhamento com IA não está disponível nesta fase.',
             default => 'A síntese de acompanhamento com IA não está configurada nesta instalação.',
         };
     }

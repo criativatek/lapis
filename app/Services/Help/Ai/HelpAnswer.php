@@ -49,7 +49,7 @@ readonly class HelpAnswer
     }
 
     /**
-     * @return array{text: string, references: list<array{id: string, title: string, url: string}>, sufficient: bool}
+     * @return array{text: string, references: list<array{id: string, title: string, url: string}>, sufficient: bool, ai_generated: bool}
      */
     public function toArray(): array
     {
@@ -60,6 +60,9 @@ readonly class HelpAnswer
                 $this->references,
             ),
             'sufficient' => $this->sufficient,
+            // Marca legível por máquina (Regulamento da IA, art. 50.º). A resposta
+            // insuficiente é uma frase da aplicação, não texto gerado.
+            'ai_generated' => $this->sufficient,
         ];
     }
 }

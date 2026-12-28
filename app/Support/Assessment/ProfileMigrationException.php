@@ -19,4 +19,14 @@ class ProfileMigrationException extends RuntimeException
     {
         return new self(__('A turma já usa esta versão de perfil.'));
     }
+
+    public static function classArchived(): self
+    {
+        return new self(__('Entretanto, esta turma foi arquivada. Nada foi alterado.'));
+    }
+
+    public static function staleOrigin(): self
+    {
+        return new self(__('Entretanto, o perfil desta turma mudou (noutro separador ou por outra pessoa). Nada foi alterado: reveja o impacto agora apresentado antes de confirmar.'));
+    }
 }

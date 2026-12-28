@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\RateLimiter;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
+use Tests\Support\ApprovesEveryAiVendor;
 use Tests\TestCase;
 
 /**
@@ -45,6 +46,7 @@ use Tests\TestCase;
 class HelpAssistantTest extends TestCase
 {
     use AcceptsHigherEducationConditions;
+    use ApprovesEveryAiVendor;
     use RefreshDatabase;
 
     protected User $teacher;
@@ -54,6 +56,7 @@ class HelpAssistantTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->approveEveryAiVendor();
 
         $this->teacher = User::factory()->create();
         $this->organization = $this->teacher->personalOrganization();
@@ -120,7 +123,7 @@ class HelpAssistantTest extends TestCase
             ->from('/help')
             ->post('/help/assistente', ['question' => 'Como crio uma turma?'])
             ->assertRedirect('/help')
-            ->assertSessionHas('helpAnswer', fn (array $answer): bool => $answer['sufficient'] === true
+            ->assertSessionHas('helpAnswer', fn (array $answer): bool => $answer['sufficient'] === true && $answer['ai_generated'] === true
                 && $answer['question'] === 'Como crio uma turma?'
                 && str_contains($answer['text'], 'Crie primeiro a disciplina')
                 && $answer['references'][0]['id'] === 'classes.create'
@@ -188,7 +191,7 @@ class HelpAssistantTest extends TestCase
         $this->actingAs($this->teacher)
             ->from('/help')
             ->post('/help/assistente', ['question' => 'Como crio uma turma?'])
-            ->assertSessionHas('helpAnswer', fn (array $answer): bool => $answer['sufficient'] === false)
+            ->assertSessionHas('helpAnswer', fn (array $answer): bool => $answer['sufficient'] === false && $answer['ai_generated'] === false)
             ->assertSessionMissing('helpAnswerError');
     }
 

@@ -303,6 +303,15 @@ return [
 
     'ai' => [
 
+        /*
+         | OS FORNECEDORES APROVADOS. Falha fechada: um fornecedor que não esteja nesta
+         | lista não recebe pedidos nem o catálogo de modelos, esteja o que estiver no
+         | .env, no backoffice ou numa ligação futura. Sem variável de ambiente, de
+         | propósito: acrescentar um é uma alteração revista (subcontratantes, textos
+         | legais, AIPD). O motor simulado só conta fora de produção.
+         */
+        'approved_providers' => ['anthropic'],
+
         // null | 'gemini' | 'anthropic' | 'chat-completions' | 'fake'. Null means the feature is off.
         // 'anthropic' needs a key and a model (e.g. claude-sonnet-5-5, no date suffix).
         'driver' => env('LAPIS_AI_DRIVER'),
@@ -314,9 +323,12 @@ return [
         'model' => env('LAPIS_AI_MODEL'),
 
         /*
-         | Preço de tabela por modelo, em USD por milhão de tokens. Serve só para
-         | ESTIMAR o custo no ecrã do operador; um modelo sem entrada aqui não
-         | tem custo estimado, e nunca conta como zero.
+         | Preço de tabela por modelo, em USD por milhão de tokens: `input` e
+         | `output`, e opcionalmente `thinking` (raciocínio, por omissão o preço
+         | de saída), `extra_thinking_tokens` (raciocínio cobrado para além do
+         | limite de saída) e `per_request` (operações auxiliares, em USD).
+         | Estima o custo no ecrã do operador e sustenta o orçamento global: um
+         | modelo sem entrada aqui NÃO PODE SER USADO, e nunca conta como zero.
          */
         'prices' => [
             'claude-sonnet-5-5' => ['input' => 2.0, 'output' => 10.0],
@@ -325,6 +337,26 @@ return [
             'claude-sonnet-5' => ['input' => 2.0, 'output' => 10.0],
             'claude-opus-5' => ['input' => 5.0, 'output' => 25.0],
             'claude-opus-4-8' => ['input' => 5.0, 'output' => 25.0],
+        ],
+
+        /*
+         | THE GLOBAL MONTHLY BUDGET, for the whole platform and every provider.
+         |
+         | The budget is private: it comes from the server environment only and
+         | has NO default. Without it no billable call is made. The other numbers
+         | are technical safety margins and carry no commercial meaning.
+         */
+        'budget' => [
+            // Euro cents per calendar month (Europe/Lisbon).
+            'monthly_cents' => env('LAPIS_AI_MONTHLY_BUDGET_CENTS'),
+            // Euros per US dollar. Keep it above the market rate.
+            'usd_to_eur' => env('LAPIS_AI_BUDGET_USD_TO_EUR', '1.0'),
+            // Taxes and other charges on top of the list price.
+            'surcharge_percent' => env('LAPIS_AI_BUDGET_SURCHARGE_PERCENT', '30'),
+            'input_overhead_tokens' => env('LAPIS_AI_BUDGET_INPUT_OVERHEAD_TOKENS', 1000),
+            // The most one user may commit in a day, as % of what the month has left.
+            'user_daily_share_percent' => env('LAPIS_AI_BUDGET_USER_DAILY_SHARE_PERCENT', 25),
+            'pending_after_minutes' => env('LAPIS_AI_BUDGET_PENDING_MINUTES', 30),
         ],
 
         // Seconds. Short on purpose: a teacher waiting on a rephrase would

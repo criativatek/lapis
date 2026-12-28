@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
+import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
+import { DEMO_ENTRY_HREF, demoAvailable } from '@/lib/demoEntry';
 import { index, show } from '@/routes/help';
 
 type Article = {
@@ -15,12 +18,19 @@ type Article = {
     contexts: string[];
     order: number;
     plan_note: string | null;
+    demo_entry?: boolean;
 };
 
-defineProps<{
+const props = defineProps<{
     article: Article;
     related: Article[];
 }>();
+
+// A mesma regra do Painel: só quem pode abrir a demonstração vê a ligação.
+const page = usePage();
+const offersDemo = computed(
+    () => props.article.demo_entry === true && demoAvailable(page.props.demoClassEnabled, page.props.modules, page.props.higherEducation),
+);
 </script>
 
 <template>
@@ -43,6 +53,10 @@ defineProps<{
         >
             {{ article.plan_note }}
         </p>
+
+        <Button v-if="offersDemo" as-child class="min-h-11">
+            <Link :href="DEMO_ENTRY_HREF" data-testid="help-open-demo">Abrir a turma de demonstração</Link>
+        </Button>
 
         <article class="space-y-4">
             <p v-for="(paragraph, paragraphIndex) in article.content" :key="paragraphIndex" class="leading-relaxed text-foreground">
