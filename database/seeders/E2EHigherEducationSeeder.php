@@ -17,6 +17,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Conditions;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -54,8 +55,12 @@ class E2EHigherEducationSeeder extends Seeder
         $lecturer->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
 
-        // Sem a aceitação das condições a área fica só para consulta.
+        // Sem a aceitação das condições a área fica só para consulta. A aceitação vale para os documentos
+        // em vigor nos pedidos, que o servidor dos testes atende à data real: não à data fixa do cenário.
+        $seedNow = Carbon::getTestNow();
+        Carbon::setTestNow();
         app(AcceptHigherEducationConditions::class)->handle($organization, $lecturer, Conditions::SYNTHETIC);
+        Carbon::setTestNow($seedNow);
 
         app(CurrentOrganization::class)->runFor($organization, function () use ($lecturer): void {
             Auth::setUser($lecturer);
