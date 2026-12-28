@@ -378,22 +378,29 @@ class CommercialOffer2027Test extends TestCase
     }
 
     #[Test]
-    public function a_refunded_first_year_frees_the_seat_and_ends_the_founder_condition(): void
+    public function a_refunded_first_year_ends_the_condition_and_a_later_subscription_follows_the_offer_in_force(): void
     {
-        [, $organization] = $this->founder();
+        config(['billing.founder.legacy_until' => '2027-02-15 00:00:00']);
+        [$user, $organization] = $this->founder();
+        $this->travelTo(Carbon::parse('2027-02-05 10:00', 'Europe/Lisbon'));
 
-        app(CorrectSubscriptionPayment::class)->refund($this->paymentOf($organization), $organization, $this->operator(), 'Devolvido ao cliente.');
+        app(CorrectSubscriptionPayment::class)->refund($this->paymentOf($organization), $organization, $this->operator(), 'Livre resolução.');
 
-        $standing = app(FounderStanding::class)->for($organization);
-        $this->assertFalse($standing->isMember);
-        $this->assertFalse($standing->hasRenewalDiscount);
+        $this->assertFalse(app(FounderStanding::class)->for($organization)->isMember);
         $this->assertSame(0, FounderSeat::query()->count());
         $this->assertSame(250, app(FounderAvailability::class)->remaining());
-        $this->assertSame(4990, app(CommercialOffer::class)->quoteFor($organization)->cents);
+
+        // Campanha aberta, já depois do instante de corte: adesão nova, sem o regime antigo.
+        $this->travelTo(Carbon::parse('2027-03-01 10:00', 'Europe/Lisbon'));
+        $this->subscribe($user, 2990)->assertSessionHasNoErrors();
+        $this->confirm($this->paymentOf($organization), $organization, Carbon::now());
+
+        $this->assertSame(1, FounderSeat::query()->count());
+        $this->assertSame(3992, app(CommercialOffer::class)->quoteFor($organization)->cents);
     }
 
     #[Test]
-    public function a_first_year_refunded_after_the_campaign_is_not_a_founder_either(): void
+    public function a_first_year_refunded_after_the_campaign_frees_the_seat_and_pays_the_regular_price(): void
     {
         [, $organization] = $this->founder();
         $this->travelTo(Carbon::parse('2027-04-10 10:00', 'Europe/Lisbon'));
@@ -401,7 +408,23 @@ class CommercialOffer2027Test extends TestCase
         app(CorrectSubscriptionPayment::class)->refund($this->paymentOf($organization), $organization, $this->operator(), 'Devolvido ao cliente.');
 
         $this->assertFalse(app(FounderStanding::class)->for($organization)->isMember);
+        $this->assertSame(0, FounderSeat::query()->count());
         $this->assertSame(4990, app(CommercialOffer::class)->quoteFor($organization)->cents);
+    }
+
+    #[Test]
+    public function a_manual_founder_payment_requires_its_period(): void
+    {
+        [, $organization] = $this->founder();
+        $data = ['amount' => '30,00', 'currency' => 'EUR', 'status' => 'paid', 'paid_at' => now()->toDateString(), 'commercial_condition' => 'founder'];
+
+        $this->actingAs($this->operator())->post("/admin/commercial/{$organization->ulid}/payments", $data)
+            ->assertSessionHasErrors(['period_starts_at', 'period_ends_at']);
+
+        // Sem escolher a condição, conta a da subscrição.
+        $this->provisionPro($organization);
+        $this->actingAs($this->operator())->post("/admin/commercial/{$organization->ulid}/payments", ['commercial_condition' => ''] + $data)
+            ->assertSessionHasErrors('period_ends_at');
     }
 
     #[Test]
@@ -706,6 +729,11 @@ class CommercialOffer2027Test extends TestCase
         $this->actingAs($this->operator())->post("/admin/commercial/{$organization->ulid}/payments", array_filter([
             'amount' => $amount, 'currency' => 'EUR', 'status' => 'paid', 'paid_at' => now()->toDateString(),
             'commercial_condition' => $condition?->value,
+            // Um duplicado regista o mesmo período que o original.
+            ...($condition === CommercialCondition::Founder ? [
+                'period_starts_at' => $this->paymentOf($organization)->period_starts_at?->toDateString(),
+                'period_ends_at' => $this->paymentOf($organization)->period_ends_at?->toDateString(),
+            ] : []),
         ]))->assertRedirect()->assertSessionHasNoErrors();
 
         return $this->paymentOf($organization);

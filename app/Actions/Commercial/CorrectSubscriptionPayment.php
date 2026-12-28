@@ -8,7 +8,6 @@ use App\Models\PaymentStatus;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
-use App\Support\Commercial\FounderAvailability;
 use App\Support\Commercial\FounderSeats;
 use App\Support\Commercial\PaymentCorrectionException;
 use App\Support\Tenancy\CurrentOrganization;
@@ -69,14 +68,13 @@ class CorrectSubscriptionPayment
     }
 
     /**
-     * Um primeiro ano devolvido não é uma adesão elegível: com a campanha
-     * aberta, o lugar volta aos 250 (ADR-0023). Só quando não sobra nenhum outro
+     * Um primeiro ano devolvido faz cessar a condição de Membro Fundador e
+     * liberta o lugar (ADR-0023 e Termos). Só quando não sobra nenhum outro
      * pagamento de Fundador recebido (um duplicado devolvido não mexe em nada).
      */
     protected function releaseSeatOfRefundedFirstYear(SubscriptionPayment $payment, Organization $organization, User $operator): void
     {
-        if ($payment->commercial_condition !== CommercialCondition::Founder
-            || ! app(FounderAvailability::class)->isWithinDeadline()) {
+        if ($payment->commercial_condition !== CommercialCondition::Founder) {
             return;
         }
 

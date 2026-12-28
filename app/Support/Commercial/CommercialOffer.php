@@ -114,10 +114,6 @@ class CommercialOffer
         $standing = $this->standing->for($organization);
         $keeps = $this->standing->keepsFounderPrice($organization);
 
-        if ($standing->forfeited) {
-            return new Quote($regular, Quote::STANDARD, $regular);
-        }
-
         if ($standing->hasPaidFirstPeriod) {
             return $standing->hasRenewalDiscount
                 ? new Quote($this->renewalCentsFor($organization), Quote::FOUNDER_RENEWAL, $regular, $keeps)

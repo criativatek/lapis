@@ -111,6 +111,7 @@ class LegalDocuments
             'Lugares adquiridos a partir desse momento: '.$firstPrice.' nos primeiros 12 meses; em cada renovação anual consecutiva, '.$discount.' % de desconto sobre o preço regular em vigor no momento do pedido de renovação.',
             'Em nenhum dos casos a renovação é automática: é pedida por si e paga como a subscrição. É consecutiva quando o pedido é feito até ao último dia do período já pago, inclusive, e o pagamento é feito dentro do prazo indicado no pedido.',
             'Se o período pago terminar sem uma renovação pedida e paga nesses prazos, ou se de outra forma houver uma interrupção, o benefício de renovação perde-se, e uma subscrição posterior é feita ao preço regular em vigor.',
+            'O reembolso do primeiro pagamento, incluindo o que resulte do exercício do direito de resolução, faz cessar a condição de Membro Fundador e liberta o lugar; uma subscrição posterior é feita às condições então em vigor.',
         ];
     }
 

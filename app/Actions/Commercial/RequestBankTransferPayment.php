@@ -92,6 +92,13 @@ class RequestBankTransferPayment
     public const PROVIDER = 'bank_transfer';
 
     /**
+     * Tentativas do pedido inteiro. Compradores em paralelo sobre os lugares
+     * (ex.: uma reserva vencida a regressar enquanto outro compra) podem ainda
+     * cruzar bloqueios; a base de dados escolhe um, que se repete de raiz.
+     */
+    protected const ATTEMPTS = 3;
+
+    /**
      * @param  array{name: string, tax_number: ?string, address_line1: string, address_line2: ?string, postal_code: string, city: string, country: string, email: string}  $billing
      * @param  Voucher|null  $voucher  um código com preço, já resolvido como válido pelo chamador — a decisão final é tomada aqui, sob a transação
      * @param  int|null  $quotedCents  o preço que o ecrã mostrou a quem compra: nunca se emite um pedido acima dele
@@ -287,7 +294,7 @@ class RequestBankTransferPayment
             ));
 
             return $payment;
-        });
+        }, self::ATTEMPTS);
     }
 
     /** O pedido por pagar que já exista para esta organização, se houver. */
@@ -595,15 +602,13 @@ class RequestBankTransferPayment
     /** @param array<string, mixed> $billing */
     protected function storeBillingProfile(Organization $organization, array $billing): BillingProfile
     {
-        return $this->currentOrganization->runFor($organization, function () use ($organization, $billing): BillingProfile {
-            // Leitura com bloqueio: vê o perfil que outra ligação acabou de
-            // gravar, que a leitura simples (REPEATABLE READ) não veria.
-            $profile = BillingProfile::query()->where('organization_id', $organization->getKey())->lockForUpdate()->first()
-                ?? new BillingProfile(['organization_id' => $organization->getKey()]);
-
-            $profile->fill($billing)->save();
-
-            return $profile;
-        });
+        // SEM `lockForUpdate()` sobre o perfil: num perfil que ainda não existe, o
+        // bloqueio é de intervalo e compradores de contas DIFERENTES entravam em
+        // deadlock. O duplo envio da mesma conta já fica em fila no bloqueio da
+        // organização, a primeira instrução da transação.
+        return $this->currentOrganization->runFor($organization, fn (): BillingProfile => BillingProfile::updateOrCreate(
+            ['organization_id' => $organization->getKey()],
+            $billing + ['organization_id' => $organization->getKey()],
+        ));
     }
 }

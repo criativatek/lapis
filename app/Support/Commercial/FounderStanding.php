@@ -25,8 +25,10 @@ use Illuminate\Support\Facades\Log;
  *  - **Validade** (`coveredUntil`): até quando vai o período já pago. A renovação
  *    é consecutiva se for pedida (ou paga) até esse dia, inclusive.
  *  - **Interrupção**: um período que começa depois de o anterior ter acabado, ou
- *    um período que acabou sem renovação. A reativação paga o preço regular. Um
- *    primeiro ano reembolsado não chegou a ser uma adesão.
+ *    um período que acabou sem renovação. A reativação paga o preço regular.
+ *  - **Primeiro ano reembolsado**: a condição cessa e o lugar é libertado. O que
+ *    existia até esse momento (pagamentos, marcas) deixa de contar; uma
+ *    subscrição posterior é uma subscrição nova, às condições em vigor.
  *
  * O PRIMEIRO PERÍODO PROVA-SE COM UM PAGAMENTO. Um lugar confirmado sem
  * dinheiro, ou reembolsado, não é um primeiro ano pago.
@@ -112,21 +114,15 @@ class FounderStanding
     {
         $at ??= Carbon::now();
         $payments = $this->payments($organization);
-        $paid = $this->periodPayments($payments);
-        $refunded = $payments->contains(
-            fn (SubscriptionPayment $payment): bool => $payment->status === PaymentStatus::Refunded
-                && $payment->commercial_condition === CommercialCondition::Founder,
-        );
+        $paid = $this->periodPayments($this->sinceFirstYearRefund($payments));
         $seat = $this->seats->seatOf($organization);
 
-        // Com o primeiro ano reembolsado, um lugar que tenha ficado não faz de
-        // um pagamento posterior um primeiro ano de Fundador.
         $first = $paid->first(
             fn (SubscriptionPayment $payment): bool => $payment->commercial_condition === CommercialCondition::Founder,
-        ) ?? (! $refunded && $seat?->isConfirmed() === true ? $paid->first() : null);
+        ) ?? ($seat?->isConfirmed() === true ? $paid->first() : null);
 
         if ($first === null) {
-            return $this->withoutPayment($organization, $seat?->isConfirmed() === true, $refunded, $at);
+            return $this->withoutPayment($organization, $seat?->isConfirmed() === true, $at);
         }
 
         $coveredUntil = $first->period_ends_at
@@ -227,18 +223,12 @@ class FounderStanding
     }
 
     /**
-     * Sem um período pago. Três casos: reembolsado (deixa de ser Fundador); marcado
-     * pelo operador antes do instante de corte (tem a condição anterior, sem
-     * gastar um lugar novo); ou só identificado.
+     * Sem um período pago. Dois casos: marcado pelo operador antes do instante de
+     * corte (tem a condição anterior, sem gastar um lugar novo); ou só
+     * identificado.
      */
-    protected function withoutPayment(Organization $organization, bool $seatConfirmed, bool $refunded, CarbonInterface $at): FounderStandingResult
+    protected function withoutPayment(Organization $organization, bool $seatConfirmed, CarbonInterface $at): FounderStandingResult
     {
-        // Primeiro ano reembolsado: não foi uma adesão, a conta não é Fundadora,
-        // e uma subscrição posterior é ao preço regular.
-        if ($refunded) {
-            return new FounderStandingResult(false, false, null, false, forfeited: true);
-        }
-
         $marked = $this->operatorMark($organization);
         $until = self::legacyUntil();
 
@@ -261,7 +251,7 @@ class FounderStanding
     {
         $dates = [$this->seats->seatOf($organization)?->claimed_at, $this->operatorMark($organization)['at'] ?? null];
 
-        foreach ($this->payments($organization) as $payment) {
+        foreach ($this->sinceFirstYearRefund($this->payments($organization)) as $payment) {
             if ($payment->status !== PaymentStatus::Paid || $payment->commercial_condition !== CommercialCondition::Founder) {
                 continue;
             }
@@ -311,9 +301,46 @@ class FounderStanding
             ->orderBy('id')
             ->first();
 
-        return [
-            'at' => $recorded->created_at ?? $subscription->created_at ?? $subscription->starts_at,
-            'termEndsAt' => $subscription->commercial_term_ends_at,
-        ];
+        $markedAt = $recorded->created_at ?? $subscription->created_at ?? $subscription->starts_at;
+        $refundedAt = $this->firstYearRefundedAt($this->payments($organization));
+
+        if ($refundedAt !== null && $markedAt->lessThanOrEqualTo($refundedAt)) {
+            return null;
+        }
+
+        return ['at' => $markedAt, 'termEndsAt' => $subscription->commercial_term_ends_at];
+    }
+
+    /**
+     * Quando foi devolvido um primeiro ano de Fundador: um reembolso num momento
+     * em que não havia outro pagamento de Fundador recebido (o de um duplicado
+     * ou de uma renovação não conta). Null se nunca aconteceu.
+     *
+     * @param  Collection<int, SubscriptionPayment>  $payments
+     */
+    protected function firstYearRefundedAt(Collection $payments): ?CarbonInterface
+    {
+        $founder = $payments->where('commercial_condition', CommercialCondition::Founder);
+
+        return $founder
+            ->filter(fn (SubscriptionPayment $refund): bool => $refund->status === PaymentStatus::Refunded
+                && $refund->status_changed_at !== null
+                && ! $founder->contains(fn (SubscriptionPayment $other): bool => $other->status === PaymentStatus::Paid
+                    && $other->created_at !== null
+                    && $other->created_at->lessThanOrEqualTo($refund->status_changed_at)))
+            ->max('status_changed_at');
+    }
+
+    /**
+     * @param  Collection<int, SubscriptionPayment>  $payments
+     * @return Collection<int, SubscriptionPayment>
+     */
+    protected function sinceFirstYearRefund(Collection $payments): Collection
+    {
+        $refundedAt = $this->firstYearRefundedAt($payments);
+
+        return $refundedAt === null
+            ? $payments
+            : $payments->filter(fn (SubscriptionPayment $payment): bool => $payment->created_at?->greaterThan($refundedAt) === true)->values();
     }
 }

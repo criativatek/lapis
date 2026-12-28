@@ -54,6 +54,7 @@ class FounderRenewalLegalVersionTest extends TestCase
             '20 % de desconto sobre o preço regular em vigor',
             'Em nenhum dos casos a renovação é automática',
             'o benefício de renovação perde-se',
+            'O reembolso do primeiro pagamento, incluindo o que resulte do exercício do direito de resolução, faz cessar a condição de Membro Fundador e liberta o lugar',
         ] as $expected) {
             $this->assertStringContainsString($expected, $terms);
         }

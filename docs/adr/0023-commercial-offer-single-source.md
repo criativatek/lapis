@@ -54,10 +54,11 @@ instante, mantêm a condição anterior sem gastar um lugar.
 - O primeiro ano prova-se com um pagamento: um lugar confirmado sem dinheiro não conta.
 - A interrupção decide-se pela cobertura dos pagamentos recebidos: devolver um duplicado ou uma
   renovação só retira o que esse pagamento cobria.
-- **Primeiro ano reembolsado:** não foi uma adesão elegível. A conta deixa de ser Fundadora, com a
-  campanha aberta o lugar volta aos 250, e uma subscrição posterior é ao preço regular. Os Termos
-  não prometem o contrário: descrevem benefícios de quem tem um período pago e dizem que uma
-  subscrição posterior a uma interrupção é ao preço regular.
+- **Primeiro ano reembolsado** (incluindo a livre resolução): a condição de Membro Fundador
+  cessa e o lugar é libertado, com a campanha aberta ou fechada. O que existia até então deixa de
+  contar; uma subscrição posterior é feita às condições então em vigor (com a campanha aberta,
+  pode voltar a aderir, com um lugar novo). Os Termos dizem-no.
+- No registo manual, um pagamento com condição Fundador exige as datas do período.
 - Um registo manual sem datas de período só conta se o valor for o de uma anuidade; é lido a partir
   da data do pagamento e, pago a tempo, continua o período anterior.
 - Com o período pago e antes da janela de renovação (30 dias antes do fim) não se emite outra

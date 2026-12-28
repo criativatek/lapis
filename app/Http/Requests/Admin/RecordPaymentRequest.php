@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\CommercialCondition;
+use App\Models\Organization;
 use App\Models\PaymentMethod;
 use App\Models\PaymentStatus;
+use App\Support\Commercial\EffectiveSubscriptions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -58,8 +60,10 @@ class RecordPaymentRequest extends FormRequest
             // redemption from it would fabricate a contract nobody made. Real
             // redemptions come through the checkout, where the engine decides.
             'voucher_code' => ['nullable', 'string', 'max:60'],
-            'period_starts_at' => ['nullable', 'date'],
-            'period_ends_at' => ['nullable', 'date', 'after_or_equal:period_starts_at'],
+            // Num pagamento de Membro Fundador o período é obrigatório: é dele que
+            // depende o benefício de renovação, e não se deixa adivinhar.
+            'period_starts_at' => ['nullable', Rule::requiredIf(fn (): bool => $this->isFounderPayment()), 'date'],
+            'period_ends_at' => ['nullable', Rule::requiredIf(fn (): bool => $this->isFounderPayment()), 'date', 'after_or_equal:period_starts_at'],
         ];
     }
 
@@ -70,9 +74,35 @@ class RecordPaymentRequest extends FormRequest
     {
         return [
             'paid_at.required_if' => __('Indique a data em que o pagamento foi recebido.'),
+            'period_starts_at.required' => __('Num pagamento de Membro Fundador indique o início do período pago.'),
+            'period_ends_at.required' => __('Num pagamento de Membro Fundador indique o fim do período pago.'),
             'period_ends_at.after_or_equal' => __('O fim do período não pode ser anterior ao início.'),
             'amount.max' => __('Valor demasiado elevado. Confirme o montante.'),
         ];
+    }
+
+    /** Um pagamento recebido cuja condição, escolhida ou herdada da subscrição, é Fundador. */
+    private function isFounderPayment(): bool
+    {
+        if ($this->input('status') !== PaymentStatus::Paid->value) {
+            return false;
+        }
+
+        $condition = $this->input('commercial_condition');
+
+        if (is_string($condition) && $condition !== '') {
+            return $condition === CommercialCondition::Founder->value;
+        }
+
+        $organization = $this->route('organization');
+
+        if (! $organization instanceof Organization) {
+            return false;
+        }
+
+        $current = app(EffectiveSubscriptions::class)->current([$organization->getKey()])->get($organization->getKey());
+
+        return $current?->commercial_condition === CommercialCondition::Founder;
     }
 
     protected function prepareForValidation(): void
