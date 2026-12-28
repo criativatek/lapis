@@ -14,6 +14,14 @@ use Tests\Support\PermissiveAiBudgetPriceBook;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** A IA começa desligada funcionalidade a funcionalidade; ver `AllAiFeaturesOn`. */
+    protected function refreshApplication()
+    {
+        parent::refreshApplication();
+
+        Support\AllAiFeaturesOn::register($this->app);
+    }
+
     /**
      * Reference data the app cannot function without — plans/modules and the
      * system scales — seeded for every test that refreshes the database, the

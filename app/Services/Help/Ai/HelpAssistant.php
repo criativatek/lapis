@@ -7,7 +7,6 @@ use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiAnswer;
 use App\Services\Ai\Gateway\AiAsk;
-use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Ai\Gateway\AiUseCase;
@@ -89,7 +88,7 @@ class HelpAssistant
 
     public function isAvailable(): bool
     {
-        return $this->gateway->isAvailable(AiCapability::HelpAssistant);
+        return $this->gateway->isAvailableFor(AiUseCase::HelpAnswer);
     }
 
     /**
@@ -100,7 +99,7 @@ class HelpAssistant
      */
     public function unavailableReason(): ?string
     {
-        return $this->gateway->unavailableReason(AiCapability::HelpAssistant);
+        return $this->gateway->unavailableReasonFor(AiUseCase::HelpAnswer);
     }
 
     /**

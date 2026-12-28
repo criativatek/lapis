@@ -21,6 +21,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
 
 /**
@@ -34,6 +35,7 @@ use Tests\TestCase;
  */
 class IncidentDescriptionRewriteTest extends TestCase
 {
+    use LiftsAiUseCaseLock;
     use RefreshDatabase;
 
     protected User $teacher;
@@ -45,6 +47,7 @@ class IncidentDescriptionRewriteTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->liftAiUseCaseLock();
 
         // Dados criados com o relógio fixo, antes do avanço mais abaixo: com o relógio
         // real, o created_at ficaria no futuro quando a data real passasse a do avanço.
@@ -147,8 +150,8 @@ class IncidentDescriptionRewriteTest extends TestCase
         $this->asTenant(function (): void {
             $assistant = app(IncidentDescriptionAssistant::class);
 
-            $this->assertFalse($assistant->isAvailable());
-            $this->assertSame('plan', $assistant->unavailableReason());
+            $this->assertFalse($assistant->isAvailable(new SchoolClass));
+            $this->assertSame('plan', $assistant->unavailableReason(new SchoolClass));
         });
     }
 
@@ -156,7 +159,7 @@ class IncidentDescriptionRewriteTest extends TestCase
     public function pro_has_the_writing_assistant(): void
     {
         $this->asTenant(function (): void {
-            $this->assertTrue(app(IncidentDescriptionAssistant::class)->isAvailable());
+            $this->assertTrue(app(IncidentDescriptionAssistant::class)->isAvailable(new SchoolClass));
         });
     }
 
@@ -168,8 +171,8 @@ class IncidentDescriptionRewriteTest extends TestCase
         $this->asTenant(function (): void {
             $assistant = app(IncidentDescriptionAssistant::class);
 
-            $this->assertFalse($assistant->isAvailable());
-            $this->assertSame('provider', $assistant->unavailableReason());
+            $this->assertFalse($assistant->isAvailable(new SchoolClass));
+            $this->assertSame('off', $assistant->unavailableReason(new SchoolClass));
         });
     }
 
@@ -208,7 +211,7 @@ class IncidentDescriptionRewriteTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('ai.available', false)
-                ->where('ai.reason', 'provider'));
+                ->where('ai.reason', 'off'));
     }
 
     // --------------------------------------------------------- happy path

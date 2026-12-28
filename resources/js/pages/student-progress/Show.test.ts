@@ -603,3 +603,14 @@ describe('student-progress/Show — cartão «Registos neste período»', () => 
         expect(wrapper.find('#registos').exists()).toBe(true);
     });
 });
+
+describe('student-progress/Show — síntese com IA fechada', () => {
+    it('shows no panel at all when the synthesis is excluded', () => {
+        const base = baseProps();
+        const wrapper = mount(Show, {
+            props: { ...base, aiSynthesis: { ...base.aiSynthesis, reason: 'excluded' } },
+        });
+
+        expect(wrapper.text()).not.toContain('Síntese de acompanhamento com IA');
+    });
+});

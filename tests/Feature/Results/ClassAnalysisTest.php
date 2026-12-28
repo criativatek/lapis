@@ -316,7 +316,7 @@ class ClassAnalysisTest extends TestCase
         // Four blocks of prose, plus which period they describe. Nothing here
         // is a key, and there is no endpoint that would accept one.
         $this->assertSame(
-            ['period_id', 'period_label', 'summary', 'patterns', 'cautions', 'suggestions'],
+            ['ai_generated', 'period_id', 'period_label', 'summary', 'patterns', 'cautions', 'suggestions'],
             array_keys($analysis),
         );
     }

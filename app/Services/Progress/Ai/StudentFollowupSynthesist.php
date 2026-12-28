@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiAsk;
-use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Ai\Gateway\AiUseCase;
@@ -62,9 +61,9 @@ class StudentFollowupSynthesist
         protected BuildStudentStrengths $strengths,
     ) {}
 
-    public function isAvailable(): bool
+    public function isAvailable(?SchoolClass $class): bool
     {
-        return $this->gateway->isAvailable(AiCapability::Followup);
+        return $this->gateway->isAvailableFor(AiUseCase::FollowupSynthesis, $class);
     }
 
     /**
@@ -72,9 +71,9 @@ class StudentFollowupSynthesist
      * `model_missing`, `endpoint_missing`, `unknown_driver`,
      * `fake_in_production`). Null when available.
      */
-    public function unavailableReason(): ?string
+    public function unavailableReason(?SchoolClass $class): ?string
     {
-        return $this->gateway->unavailableReason(AiCapability::Followup);
+        return $this->gateway->unavailableReasonFor(AiUseCase::FollowupSynthesis, $class);
     }
 
     /**
@@ -155,6 +154,7 @@ class StudentFollowupSynthesist
             instruction: FollowupSynthesisPrompt::text(),
             content: $payload,
             promptVersion: FollowupSynthesisPrompt::VERSION,
+            class: $class,
         ), $author);
 
         $synthesis = FollowupSynthesisParser::parse($answer->text);

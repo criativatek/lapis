@@ -6,6 +6,7 @@ use App\Models\AiUsageEvent;
 use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
+use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiTextRequest;
@@ -88,6 +89,7 @@ class AiGatewayTest extends TestCase
             instruction: 'Responde a partir dos artigos do Centro de Ajuda.',
             content: app(AiPayloadSanitizer::class)->sanitise($content),
             promptVersion: 'teste/1',
+            class: new SchoolClass,
         );
     }
 
@@ -337,6 +339,7 @@ class AiGatewayTest extends TestCase
                 ['Rita Nunes'],
             ),
             promptVersion: 'teste/1',
+            class: new SchoolClass,
         );
 
         $answer = $this->gateway()->ask($ask, $user);
@@ -361,6 +364,7 @@ class AiGatewayTest extends TestCase
             instruction: 'Responde a partir dos artigos.',
             content: app(AiPayloadSanitizer::class)->sanitise('Uma pergunta com a palavra CONFIDENCIAL.'),
             promptVersion: 'teste/1',
+            class: new SchoolClass,
         );
 
         $this->gateway()->ask($ask, $user);
@@ -593,11 +597,16 @@ class AiGatewayTest extends TestCase
                 continue; // operator traffic: covered by the static check below
             }
 
+            if ($useCase->exclusion() !== null) {
+                continue; // closed in code: nothing is ever sent
+            }
+
             $this->gateway()->ask(new AiAsk(
                 useCase: $useCase,
                 instruction: 'Instrução de teste.',
                 content: app(AiPayloadSanitizer::class)->sanitise('Conteúdo fictício.'),
                 promptVersion: 'teste/1',
+                class: new SchoolClass,
             ), $this->teacherWith($capability));
             $asked++;
         }

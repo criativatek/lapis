@@ -242,3 +242,12 @@ describe('ClassAnalysisPanel — accessibility', () => {
         );
     });
 });
+
+describe('ClassAnalysisPanel — transparência (Regulamento da IA, art. 50.º)', () => {
+    it('says it is AI before the action and marks the reading for machines', () => {
+        const wrapper = mountPanel({ analysis });
+
+        expect(wrapper.find('[data-ai-notice]').text()).toContain('podem conter erros');
+        expect(wrapper.find('[data-ai-generated="true"]').text()).toContain(analysis.summary);
+    });
+});
