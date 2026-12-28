@@ -164,4 +164,10 @@ export type SharedHigherExperiment = {
     endsOn: string | null;
     /** O período terminou: a área está só para consulta. */
     ended: boolean;
+    /** `dd/mm/aaaa`, só com dados reais e sem o fim próximo. */
+    experimentalUntil: string | null;
+    /** Falta aceitar a versão em vigor das condições: não se pode alterar. */
+    conditionsPending: boolean;
+    /** A conta está autorizada para dados reais, mas falta a autenticação em dois passos. */
+    twoFactorRequired: boolean;
 };

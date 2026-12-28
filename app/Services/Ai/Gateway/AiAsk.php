@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai\Gateway;
 
+use App\Models\SchoolClass;
 use App\Support\Privacy\SanitisedPayload;
 
 /**
@@ -43,6 +44,8 @@ readonly class AiAsk
         public string $promptVersion,
         /** Deterministic by preference: the same question should not get a different shape of answer each time. */
         public float $temperature = 0.2,
+        /** A turma a que o conteúdo respeita, quando há uma. `AiExclusions` lê-a. */
+        public ?SchoolClass $class = null,
     ) {}
 
     /** The entitlement this ask needs, or null for the operator's own traffic. */

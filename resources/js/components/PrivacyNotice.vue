@@ -27,6 +27,7 @@ type PrivacyNoticeAuth = {
         | 'general'
         | 'usage_metrics'
         | 'lesson_service'
+        | 'higher_education'
         | 'ai_provider'
         | 'ai_usage_records'
         | 'ai_second_provider'
@@ -41,6 +42,12 @@ type PrivacyNoticeAuth = {
         effective_from: string;
         in_force: boolean;
     } | null;
+    privacy_notice_higher_education?: {
+        effective_from: string;
+        in_force: boolean;
+        google_retired?: boolean;
+        adds_anthropic?: boolean;
+    } | null;
     /** O que sobre a IA ainda é novo para esta pessoa; as duas versões têm datas independentes. */
     privacy_notice_ai?: {
         usage_records: boolean;
@@ -52,6 +59,8 @@ type PrivacyNoticeAuth = {
     privacy_notice_colleague_search?: boolean;
     /** A versão que descreve o acesso do aluno à autoavaliação, ainda por ler (idem). */
     privacy_notice_self_assessment_access?: boolean;
+    /** O ensino superior ainda por ler: não se cala por haver uma alteração mais recente. */
+    privacy_notice_higher_education_pending?: boolean;
     /** A versão dos Termos sobre a renovação dos Membros Fundadores, ainda por ler (idem). */
     privacy_notice_founder_renewal?: boolean;
 };
@@ -135,6 +144,14 @@ const lessonServiceUpcoming = computed(() => {
         : null;
 });
 
+// A versão que descreve o ensino superior, também anunciada com antecedência.
+const higherEducation = computed(() =>
+    auth.value?.privacy_notice_topic === 'higher_education' ||
+    auth.value?.privacy_notice_higher_education_pending === true
+        ? (auth.value?.privacy_notice_higher_education ?? null)
+        : null,
+);
+
 function longDate(iso: string | undefined): string {
     if (!iso) {
         return '';
@@ -158,7 +175,8 @@ const onlyUpcoming = computed(
         !colleagueSearch.value &&
         !selfAssessmentAccess.value &&
         !founderRenewal.value &&
-        (lessonServiceUpcoming.value !== null ||
+        (higherEducation.value?.in_force === false ||
+            lessonServiceUpcoming.value !== null ||
             (aiSecondProviderUpcoming.value &&
                 !aiUsageRecords.value &&
                 aboutAiVersions.value)),
@@ -212,6 +230,51 @@ function dismiss(): void {
             <a href="/subcontratantes" class="font-medium underline"
                 >lista de subcontratantes</a
             >.
+        </span>
+        <span
+            v-else-if="higherEducation"
+            data-test="privacy-notice-higher-education"
+        >
+            <template v-if="!higherEducation.in_force">
+                A partir de {{ longDate(higherEducation.effective_from) }}, os
+                Termos, a Política de Privacidade e o Acordo de Tratamento de
+                Dados passam a descrever o ensino superior e os deveres de todos
+                os professores.
+                <template v-if="higherEducation.google_retired">
+                    Na
+                    <a
+                        href="/subcontratantes?versao=proxima"
+                        class="font-medium underline"
+                        >lista de subcontratantes</a
+                    >, a Google passa a prestadores anteriores<template
+                        v-if="higherEducation.adds_anthropic"
+                    >
+                        e a lista passa a indicar a Anthropic como prestador de
+                        IA</template
+                    >.
+                </template>
+                <a
+                    href="/privacidade?versao=proxima"
+                    class="font-medium underline"
+                    >Ler a nova versão</a
+                >
+            </template>
+            <template v-else>
+                Atualizámos os Termos, a Política de Privacidade e o Acordo de
+                Tratamento de Dados: descrevem agora o ensino superior e os
+                deveres de todos os professores.
+                <template v-if="higherEducation.google_retired">
+                    Na
+                    <a href="/subcontratantes" class="font-medium underline"
+                        >lista de subcontratantes</a
+                    >, a Google passou a prestadores anteriores<template
+                        v-if="higherEducation.adds_anthropic"
+                    >
+                        e a lista passa a indicar a Anthropic como prestador de
+                        IA</template
+                    >.
+                </template>
+            </template>
         </span>
         <span
             v-else-if="aboutCommercialTerms"
@@ -295,7 +358,8 @@ function dismiss(): void {
         <a
             v-if="
                 !onlyUpcoming &&
-                auth?.privacy_notice_topic !== 'founder_renewal'
+                (auth?.privacy_notice_topic !== 'founder_renewal' ||
+                    higherEducation !== null)
             "
             href="/privacidade"
             class="font-medium underline"

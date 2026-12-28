@@ -54,8 +54,8 @@ class ClassStatisticsAnalysisController extends Controller
             'ate' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
-        if (! $this->analyst->isAvailable()) {
-            return $this->failed(self::unavailableMessage($this->analyst->unavailableReason()));
+        if (! $this->analyst->isAvailable($class)) {
+            return $this->failed(self::unavailableMessage($this->analyst->unavailableReason($class)));
         }
 
         $statistics = $this->statistics->for($class, $period, AssessmentCutoff::on($validated['ate'] ?? null));
@@ -90,6 +90,7 @@ class ClassStatisticsAnalysisController extends Controller
         }
 
         return back()->with('aiAnalysis', [
+            'ai_generated' => true,
             // Which reading this is OF, so a panel left open while the period
             // selector moves cannot present an old analysis as the new
             // period's.
@@ -126,6 +127,7 @@ class ClassStatisticsAnalysisController extends Controller
         return match ($reason) {
             'plan' => 'A análise pedagógica com IA não está incluída no plano desta organização.',
             'off' => 'A análise pedagógica com IA não está ativada nesta instalação.',
+            'excluded' => 'A análise pedagógica com IA não está disponível nesta turma.',
             default => 'A análise pedagógica com IA não está configurada nesta instalação.',
         };
     }

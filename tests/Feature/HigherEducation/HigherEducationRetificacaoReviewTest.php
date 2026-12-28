@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\Feature\HigherEducation\Concerns\RestoresHigherEducationBackups;
 use Tests\TestCase;
@@ -24,6 +25,7 @@ use Tests\TestCase;
 /** Achados da revisão da retificação: segundo restauro, permissões, repetição de unidades e anuladas. */
 class HigherEducationRetificacaoReviewTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsHigherEducationUnits;
     use RefreshDatabase;
     use RestoresHigherEducationBackups;
@@ -163,6 +165,7 @@ class HigherEducationRetificacaoReviewTest extends TestCase
         $member = User::factory()->create(['name' => 'Membro Fictício']);
         $school = $this->institution($head, [$member]);
         $this->overrideModule($school, 'higher_education', true);
+        $this->acceptHigherEducationConditions($school);
         app(Entitlements::class)->flush();
         $this->actAs($head, $school)->post('/superior/anos', ['label' => '2026/2027', 'starts_on' => '2026-09-01', 'ends_on' => '2027-07-31', 'institution_name' => 'Instituição Fictícia'])->assertSessionHasNoErrors();
         $year = $this->inTenant($school, fn () => AcademicYear::query()->where('education_level', EducationLevel::Higher)->sole());

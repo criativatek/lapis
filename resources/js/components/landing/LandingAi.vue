@@ -16,9 +16,8 @@ import RevealOnScroll from './RevealOnScroll.vue';
  * deterministically and proposes wording and next steps a person accepts or
  * discards.
  *
- * EVERY CLAIM MAPS TO CODE. The follow-up synthesis of a student (what goes
- * well, what changed, what may deserve attention, a next step to consider) is
- * `StudentFollowupSynthesist` (ai_followup); strategy proposals are
+ * EVERY CLAIM MAPS TO CODE. The follow-up synthesis of a student is closed in
+ * this phase (`AiUseCase::exclusion()`) and is not advertised; strategy proposals are
  * `InterventionStrategySuggester` and report rewriting is
  * `ReportWritingAssistant` (both ai_assistance). Trends, regularity, strengths
  * and the progression margin are NOT the model's: they are
@@ -35,10 +34,6 @@ import RevealOnScroll from './RevealOnScroll.vue';
  */
 
 const uses = [
-    {
-        title: 'Escreve uma síntese do acompanhamento do aluno',
-        body: 'O que corre bem, o que mudou e o que pode merecer atenção, a partir dos números que o Lapispro já calculou — nunca em vez deles.',
-    },
     {
         title: 'Pontos fortes e margem de progressão: sem IA',
         body: 'São calculados a partir dos resultados, com a limitação assinalada quando os elementos não chegam para uma leitura. A IA não os decide.',

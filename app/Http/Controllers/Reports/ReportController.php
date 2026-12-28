@@ -682,8 +682,8 @@ class ReportController extends Controller
             'ai' => [
                 // Nunca numa passagem de testemunho (E15-6): nenhuma secção dela chega a
                 // um motor de IA, e o ecrã nem oferece o assistente.
-                'available' => ! $report->isClassHandover() && $this->assistant->isAvailable(),
-                'reason' => $this->assistant->unavailableReason(),
+                'available' => ! $report->isClassHandover() && $this->assistant->isAvailable($report->schoolClass),
+                'reason' => $this->assistant->unavailableReason($report->schoolClass),
                 'modes' => WritingMode::options(),
             ],
             // A suggestion is a transient answer to one click, so it travels in

@@ -10,6 +10,7 @@ use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\PlanVersion;
 use App\Models\PlatformSetting;
+use App\Models\SchoolClass;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
@@ -483,6 +484,7 @@ class AiPoolQuotaTest extends TestCase
             instruction: 'Responde a partir dos artigos do Centro de Ajuda.',
             content: app(AiPayloadSanitizer::class)->sanitise('Como crio uma turma?'),
             promptVersion: 'teste/1',
+            class: new SchoolClass,
         );
     }
 

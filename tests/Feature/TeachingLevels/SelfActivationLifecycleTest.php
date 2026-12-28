@@ -61,7 +61,7 @@ class SelfActivationLifecycleTest extends TestCase
 
     private function activate(): void
     {
-        $this->post('/ensino-superior/ativar', ['accept' => true])->assertSessionHasNoErrors();
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')])->assertSessionHasNoErrors();
         app(Entitlements::class)->flush();
     }
 
@@ -124,7 +124,7 @@ class SelfActivationLifecycleTest extends TestCase
     {
         $this->suspend();
         $this->assertNotSame(Activation::AVAILABLE, app(Activation::class)->status($this->organization, $this->teacher));
-        $this->post('/ensino-superior/ativar', ['accept' => true])->assertSessionHasErrors('accept');
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')])->assertSessionHasErrors('accept');
         $this->assertSame(0, $this->grants());
 
         OrganizationSubscription::query()->withoutGlobalScope('organization')->update(['status' => SubscriptionStatus::Active->value]);

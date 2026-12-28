@@ -9,6 +9,7 @@ use App\Services\Ai\Providers\ChatCompletionsProvider;
 use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Services\Ai\Providers\GeminiProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\ApprovesEveryAiVendor;
 use Tests\TestCase;
 
 /**
@@ -27,6 +28,14 @@ use Tests\TestCase;
  */
 class ProviderResolutionTest extends TestCase
 {
+    use ApprovesEveryAiVendor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->approveEveryAiVendor();
+    }
+
     private function providers(): AiTextProviders
     {
         return app(AiTextProviders::class);

@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\Feature\HigherEducation\Concerns\RestoresHigherEducationBackups;
 use Tests\TestCase;
@@ -26,6 +27,7 @@ use Tests\TestCase;
  */
 class HigherEducationBackupStudentNumberTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsHigherEducationUnits;
     use RefreshDatabase;
     use RestoresHigherEducationBackups;
@@ -97,6 +99,7 @@ class HigherEducationBackupStudentNumberTest extends TestCase
 
         $actor->forceFill(['is_platform_admin' => true])->save();
         app(GrantCapabilitiesDirectly::class)->handle($destination, $actor, ['higher_education'], 90, 'Piloto fictício');
+        $this->acceptHigherEducationConditions($destination);
         $actor->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
         $class = $this->inTenant($destination, fn (): SchoolClass => SchoolClass::query()->whereHas('academicYear', fn ($query) => $query->forHigherEducation())->sole());

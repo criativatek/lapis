@@ -15,10 +15,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\TestCase;
 
 class HigherEducationAccessTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsAccompanimentFixtures;
     use RefreshDatabase;
 
@@ -50,6 +52,7 @@ class HigherEducationAccessTest extends TestCase
         $admin = User::factory()->create();
         $admin->forceFill(['is_platform_admin' => true])->save();
         app(GrantCapabilitiesDirectly::class)->handle($organization, $admin, ['higher_education'], 90, 'Piloto fictício');
+        $this->acceptHigherEducationConditions($organization);
         app(Entitlements::class)->flush();
         $this->actAs($user, $organization)->get('/superior')->assertOk()->assertInertia(fn ($page) => $page->component('higher-education/Index')->has('years')->has('subjects')->where('canCreate', true));
         $this->actAs($user, $organization)->get('/dashboard')->assertInertia(fn ($page) => $page->where('nav.sections', fn ($sections) => collect($sections)->flatMap(fn ($section) => $section['items'])->contains(fn ($item) => $item['key'] === 'higher-education')));

@@ -25,6 +25,48 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.6] — 2026-12-28
+
+> **Condições do Ensino Superior com aceitação simples e documentos atualizados.** Uma migração que só acrescenta uma
+> tabela; nenhum dado existente é alterado.
+
+### Ensino Superior (experimental)
+- **Condições de utilização numa só página**, com uma única caixa de aceitação e ligação aos Termos, ao Acordo de
+  Tratamento de Dados, à Política de Privacidade e às Condições específicas do Ensino Superior, que pode ler antes de
+  aceitar. Até aceitar, pode consultar e exportar tudo; gravar fica para depois da aceitação, e o que escreveu não se
+  perde.
+- **Condições específicas do Ensino Superior** publicadas em página própria: o que é tratado, quem responde, como se
+  corrige e exporta, e que a inteligência artificial não é usada com dados do Ensino Superior.
+- Pode reler a qualquer momento as condições que aceitou.
+
+### Documentos
+- A Política de Privacidade, o Acordo de Tratamento de Dados, os Termos e a lista de subcontratantes passam a
+  descrever o Ensino Superior; a Google deixa de constar como prestador de inteligência artificial. Estas alterações
+  entram em vigor na data anunciada na aplicação.
+- Modelo facultativo de informação aos estudantes no Centro de Ajuda.
+
+### Interno
+- Aceitação versionada e auditada (versões das condições e dos documentos gerais); modalidade de dados reais só para
+  organizações autorizadas, com textos em vigor e autenticação em dois passos; escrita no Ensino Superior protegida por
+  essa aceitação.
+
+## [0.335.5] — 2026-12-28
+
+> **Preparação para o regresso faseado da inteligência artificial.** Uma migração que só acrescenta uma coluna; nenhum
+> dado existente é alterado. A inteligência artificial continua temporariamente indisponível.
+
+### Alterado
+- O «Aperfeiçoar redação» deixa de estar disponível nas ocorrências, e a síntese de acompanhamento com inteligência
+  artificial fica indisponível nesta fase. O resto da Evolução do aluno funciona como antes, sem IA.
+- Quando a inteligência artificial voltar, cada funcionalidade dirá antes de a usar que as respostas são geradas por
+  inteligência artificial e podem conter erros.
+
+### Interno
+- Interruptor próprio por funcionalidade de IA no Backoffice (desligado por omissão, auditado, com confirmação),
+  exclusões fixadas no código (Ensino Superior, turmas de apoio, acompanhamento especializado, ocorrências, síntese de
+  acompanhamento), só fornecedores aprovados (falha fechada), modelo com preço obrigatório, pedidos sem turma recusados
+  onde a exclusão depende dela, e marcação das respostas geradas por IA.
+
 ## [0.335.4] — 2026-12-28
 
 > **Uma barra lateral mais fácil de ler.** Sem migrações.

@@ -7,6 +7,7 @@ use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -77,5 +78,52 @@ class FounderRenewalLegalVersionTest extends TestCase
         $this->actingAs($user->fresh())->get('/dashboard')->assertInertia(fn ($page) => $page
             ->where('auth.should_see_privacy_notice', false)
             ->missing('auth.privacy_notice_founder_renewal'));
+    }
+
+    /** Os Termos dos Fundadores e a versão geral do Ensino Superior têm cada um a sua data, e convivem. */
+    #[Test]
+    public function the_founder_version_and_the_general_higher_education_version_coexist(): void
+    {
+        config(['lapis.legal.higher_education_effective_from' => '2027-01-10']);
+
+        $this->assertSame(self::DATE, LegalDocuments::termsVersion());
+
+        $this->travelTo(CarbonImmutable::parse('2027-01-10 10:00:00', (string) config('app.timezone')));
+        $terms = $this->terms();
+
+        $this->assertSame('2027-01-10', LegalDocuments::termsVersion());
+        $this->assertSame('2027-01-10', LegalDocuments::documentVersions()['processing_version']);
+        $this->assertStringContainsString('Lugares adquiridos antes das 07:00', $terms);
+        $this->assertStringContainsString('Ensino superior em fase experimental', $terms);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function higherEducationDates(): array
+    {
+        return [
+            'o superior é a alteração mais recente' => ['2027-01-10', 'higher_education'],
+            'os Fundadores são a alteração mais recente' => ['2027-01-02', 'founder_renewal'],
+        ];
+    }
+
+    /** Nenhum dos avisos cala o outro, seja qual for o mais recente. */
+    #[Test]
+    #[DataProvider('higherEducationDates')]
+    public function neither_notice_silences_the_other(string $higherEducationDate, string $topic): void
+    {
+        config(['lapis.legal.higher_education_effective_from' => $higherEducationDate]);
+        $this->travelTo(CarbonImmutable::parse('2027-01-05 10:00:00', (string) config('app.timezone')));
+        $user = User::factory()->create(['privacy_notice_dismissed_at' => '2026-12-20 10:00:00']);
+
+        $this->actingAs($user)->get('/dashboard')->assertInertia(fn ($page) => $page
+            ->where('auth.privacy_notice_topic', $topic)
+            ->where('auth.privacy_notice_founder_renewal', true)
+            ->where('auth.privacy_notice_higher_education_pending', true)
+            ->where('auth.privacy_notice_higher_education.effective_from', $higherEducationDate));
+
+        $this->actingAs($user)->post('/avisos/privacidade')->assertRedirect();
+        $this->actingAs($user->fresh())->get('/dashboard')->assertInertia(fn ($page) => $page
+            ->where('auth.should_see_privacy_notice', false)
+            ->missing('auth.privacy_notice_higher_education_pending'));
     }
 }

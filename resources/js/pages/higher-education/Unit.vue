@@ -906,8 +906,9 @@ const gradeErrorBag = computed(
 const errorCount = computed(
     () =>
         Object.keys(localErrors).length +
+        // `conditions` é o portão das condições, não um valor por corrigir.
         Object.keys(gradeErrorBag.value).filter(
-            (key) => !key.startsWith('conflicts.'),
+            (key) => !key.startsWith('conflicts.') && key !== 'conditions',
         ).length,
 );
 
@@ -1282,9 +1283,10 @@ function saveGrades(done?: (saved: boolean) => void): void {
                     }
 
                     gradesProblem.value =
-                        conflictCount.value > 0
+                        errors.conditions ??
+                        (conflictCount.value > 0
                             ? 'Nada foi gravado: há valores alterados noutra janela. Decida cada conflito assinalado; as suas outras alterações continuam na grelha.'
-                            : 'Nada foi gravado. Corrija os valores assinalados.';
+                            : 'Nada foi gravado. Corrija os valores assinalados.');
                     focusFirstProblem();
                 },
                 // Um conflito por decidir fica de fora do envio: ainda há trabalho por gravar.
@@ -3509,6 +3511,19 @@ function printPage(): void {
                                 data-test="grades-problem"
                             >
                                 {{ gradesProblem }}
+                                <!-- Noutro separador, para as notas por guardar ficarem onde estão. -->
+                                <a
+                                    v-if="
+                                        gradesProblem ===
+                                        gradeErrorBag.conditions
+                                    "
+                                    href="/superior/condicoes"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="font-medium underline"
+                                    data-test="grades-conditions-link"
+                                    >Ver condições</a
+                                >
                             </p>
                             <p
                                 v-if="errorCount + conflictCount > 0"

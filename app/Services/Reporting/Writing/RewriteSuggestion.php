@@ -61,6 +61,7 @@ readonly class RewriteSuggestion
             'text' => $this->isUsable() ? $this->text : null,
             // The engine that answered, shown beside the suggestion so nobody
             // has to wonder where a sentence came from.
+            'ai_generated' => true,
             'provider' => $this->provider,
             'model' => $this->model,
             'pseudonymised' => $this->pseudonymised,

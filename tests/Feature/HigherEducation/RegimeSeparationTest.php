@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Dashboard\Concerns\BuildsDashboardFixtures;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\TestCase;
 
 /**
@@ -25,6 +26,7 @@ use Tests\TestCase;
  */
 class RegimeSeparationTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsDashboardFixtures, RefreshDatabase;
 
     private AcademicYear $schoolYear;
@@ -297,6 +299,7 @@ class RegimeSeparationTest extends TestCase
     {
         $this->teacher->forceFill(['is_platform_admin' => true])->save();
         app(GrantCapabilitiesDirectly::class)->handle($this->organization, $this->teacher, ['higher_education'], 90, 'Piloto fictício');
+        $this->acceptHigherEducationConditions($this->organization);
         $this->teacher->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
     }

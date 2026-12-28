@@ -82,6 +82,7 @@ class LegalDocuments
             PrivacyVersion::colleagueSearchAt()?->toDateString() ?? '',
             PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
             PrivacyVersion::founderRenewalAt()?->toDateString() ?? '',
+            PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
         );
     }
 
@@ -110,6 +111,37 @@ class LegalDocuments
             'Lugares adquiridos a partir desse momento: '.$firstPrice.' nos primeiros 12 meses; em cada renovação anual consecutiva, '.$discount.' % de desconto sobre o preço regular em vigor no momento do pedido de renovação.',
             'Em nenhum dos casos a renovação é automática: é pedida por si e paga como a subscrição. É consecutiva quando o pedido é feito até ao último dia do período já pago, inclusive, e o pagamento é feito dentro do prazo indicado no pedido.',
             'Se o período pago terminar sem uma renovação pedida e paga nesses prazos, ou se de outra forma houver uma interrupção, o benefício de renovação perde-se, e uma subscrição posterior é feita ao preço regular em vigor.',
+        ];
+    }
+
+    /**
+     * A versão em vigor do Acordo: a data escrita à mão ou, se for posterior, a da versão mais recente que o
+     * altera (quando em vigor). O texto novo nunca aparece com a data antiga.
+     */
+    public static function processingEffectiveFrom(): string
+    {
+        return max(
+            (string) config('lapis.legal.processing_effective_from'),
+            PrivacyVersion::lessonServiceAt()?->toDateString() ?? '',
+            PrivacyVersion::aiProviderAt()?->toDateString() ?? '',
+            PrivacyVersion::aiSecondProviderAt()?->toDateString() ?? '',
+            PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
+            PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
+            PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
+        );
+    }
+
+    /**
+     * As versões dos três documentos em vigor agora — o que uma aceitação regista que se aceitou.
+     *
+     * @return array{terms_version: string, processing_version: string, privacy_version: string}
+     */
+    public static function documentVersions(): array
+    {
+        return [
+            'terms_version' => self::termsEffectiveFrom(),
+            'processing_version' => self::processingEffectiveFrom(),
+            'privacy_version' => PrivacyVersion::effectiveDate(),
         ];
     }
 
@@ -280,6 +312,150 @@ class LegalDocuments
         return PrivacyVersion::describesSelfAssessmentAccess();
     }
 
+    /** O texto do ensino superior: só em vigor, ou na pré-visualização anunciada (HigherEducationLegalTexts). */
+    private static function describesHigherEducation(): bool
+    {
+        return PrivacyVersion::describesHigherEducation() || self::previewReaches(PrivacyVersion::higherEducationDate());
+    }
+
+    /**
+     * Os parágrafos do ensino superior para um ponto de um documento, ou nenhum.
+     *
+     * @param  'privacySection'|'privacyRetention'|'processingCategories'|'processingSupport'|'termsSection'  $place
+     * @return list<string>
+     */
+    private static function higherEducationParagraphs(string $place): array
+    {
+        if (! self::describesHigherEducation()) {
+            return [];
+        }
+
+        $texts = app(HigherEducationLegalTexts::class);
+
+        return match ($place) {
+            'privacySection' => $texts->privacySection(),
+            'privacyRetention' => $texts->privacyRetention(),
+            'processingCategories' => $texts->processingCategories(),
+            'processingSupport' => $texts->processingSupport(),
+            'termsSection' => $texts->termsSection(),
+        };
+    }
+
+    /**
+     * As condições específicas do Ensino Superior: os mesmos textos, num documento próprio que qualquer pessoa
+     * pode ler e que só se aplica a quem o aceitar. Nulo enquanto não estiver publicado.
+     *
+     * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>, upcoming: null, preview: bool}|null
+     */
+    public static function higherEducationConditions(): ?array
+    {
+        $publishedOn = PrivacyVersion::higherEducationConditionsDate();
+
+        if ($publishedOn === null) {
+            return null;
+        }
+
+        $texts = app(HigherEducationLegalTexts::class);
+
+        return [
+            'title' => 'Condições específicas do Ensino Superior',
+            'effective_from' => $publishedOn->toDateString(),
+            'intro' => 'Estas condições são da '.self::entity().' e aplicam-se a quem adere, por aceitação expressa, à área do Ensino Superior do Lapispro. Complementam os Termos de Utilização, a Política de Privacidade e o Acordo de Tratamento de Dados, dos quais passam a fazer parte para quem as aceita: completam, para o ensino superior, o que neles se diz sobre escolas e alunos.',
+            'related' => [
+                ['label' => 'Termos de Utilização', 'href' => '/termos'],
+                ['label' => 'Política de Privacidade', 'href' => '/privacidade'],
+                ['label' => 'Acordo de Tratamento de Dados', 'href' => '/tratamento-de-dados'],
+                ['label' => 'Lista de subcontratantes', 'href' => '/subcontratantes'],
+            ],
+            'sections' => [
+                [
+                    'heading' => 'Como se aplicam',
+                    'body' => [
+                        'Aplicam-se a si a partir do momento em que as aceita, no ecrã de condições do ensino superior; ficam registadas a versão e a data. Não há aceitação automática, pré-selecionada nem retroativa, e pode lê-las, com os restantes documentos, antes de decidir.',
+                        'Quem não adere não é abrangido. Em tudo o que aqui não se diz, valem os Termos, a Política de Privacidade e o Acordo de Tratamento de Dados em vigor, incluindo a segurança, os subcontratantes, as violações de dados e os direitos dos titulares.',
+                    ],
+                ],
+                ['heading' => 'Ensino superior em fase experimental', 'body' => $texts->termsSection()],
+                ['heading' => 'O que lhe cabe a si e o que nos cabe a nós', 'body' => self::userDutiesParagraphs('estas Condições')],
+                ['heading' => 'Estudantes do ensino superior', 'body' => $texts->privacySection()],
+                ['heading' => 'Durante quanto tempo', 'body' => $texts->privacyRetention()],
+                ['heading' => 'Tratamento por conta do responsável: titulares e categorias', 'body' => $texts->processingCategories()],
+                ['heading' => 'Apoio ao responsável pelo tratamento, devolução e eliminação', 'body' => $texts->processingSupport()],
+            ],
+            'upcoming' => null,
+            'preview' => false,
+        ];
+    }
+
+    /**
+     * Os deveres de quem usa, em linguagem simples, sem repetir «A sua conta» nem «Utilização aceitável», e o que
+     * nos cabe a nós. Não é uma declaração nem uma segunda caixa.
+     *
+     * @return list<string>
+     */
+    private static function userDutiesParagraphs(string $accepted = 'estes Termos'): array
+    {
+        return [
+            'O que lhe cabe a si, em poucas palavras:',
+            '— usar o Lapispro no âmbito das suas funções e competências, e de acordo com as regras e orientações aplicáveis à sua atividade e, quando for o caso, as da sua escola ou instituição;',
+            '— introduzir apenas dados que possa legitimamente tratar, e só os necessários: evite informação desnecessária ou desadequada, como motivos de saúde ou situações familiares, em campos de texto;',
+            '— informar os alunos ou estudantes, ou quem os represente, quando essa informação lhe competir;',
+            '— proteger as suas credenciais e os ficheiros que exporta ou descarrega;',
+            '— confirmar os resultados antes de os usar oficialmente: as propostas e os cálculos do Lapispro não substituem a sua decisão nem os registos oficiais.',
+            'O que nos cabe a nós: a segurança e a confidencialidade dos dados, a transparência sobre o que fazemos com eles e com quem, a assistência ao responsável pelo tratamento no exercício dos direitos dos titulares e em caso de incidente, e o cumprimento do Acordo de Tratamento de Dados. Estas obrigações são nossas e não passam para si por aceitar '.$accepted.'.',
+            'Aceitar '.$accepted.' não equivale ao consentimento dos alunos ou estudantes, nem substitui o fundamento legal do tratamento, que é do responsável pelo tratamento.',
+        ];
+    }
+
+    /** Uma frase que só muda quando os documentos gerais passam a descrever o ensino superior. */
+    private static function withHigherEducation(string $school, string $both): string
+    {
+        return self::describesHigherEducation() ? $both : $school;
+    }
+
+    /** A Google sai da lista ativa na versão geral do ensino superior, com ou sem a data do segundo prestador. */
+    private static function retiresGoogle(): bool
+    {
+        return self::describesHigherEducation() && self::describesAiProvider();
+    }
+
+    /**
+     * O que a versão geral do ensino superior muda na lista de subcontratantes, para a faixa o dizer: a Google
+     * passa a prestadores anteriores e, se a Anthropic só passar a constar nessa versão, a lista passa a indicá-la.
+     *
+     * @return array{google_retired: bool, adds_anthropic: bool}
+     */
+    public static function higherEducationSubprocessorChange(): array
+    {
+        $retires = self::describesAiProvider();
+        $second = PrivacyVersion::aiSecondProviderDate();
+        $from = PrivacyVersion::higherEducationDate();
+
+        return [
+            'google_retired' => $retires,
+            'adds_anthropic' => $retires && ($second === null || ($from !== null && $second->greaterThanOrEqualTo($from))),
+        ];
+    }
+
+    /** Há, neste texto, dois prestadores de IA em simultâneo. */
+    private static function describesTwoAiProviders(): bool
+    {
+        return self::describesAiSecondProvider() && ! self::retiresGoogle();
+    }
+
+    /**
+     * Uma secção própria do ensino superior, só quando há texto para ela.
+     *
+     * @param  'privacySection'|'termsSection'  $place
+     * @return list<array{heading: string, body: list<string>}>
+     */
+    private static function higherEducationSections(string $place, string $heading): array
+    {
+        $body = self::higherEducationParagraphs($place);
+
+        return $body === [] ? [] : [['heading' => $heading, 'body' => $body]];
+    }
+
     /**
      * A secção «Colaboração entre contas» da Política (0.259.0). Os prazos dos convites leem-se de onde a rotina
      * os cumpre (`lapis.personal_collaboration`), como todos os outros prazos destes documentos.
@@ -335,12 +511,14 @@ class LegalDocuments
      * @param  \Closure(): array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>}  $build
      * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>, upcoming: array{effective_from: string, href: string}|null, preview: bool}
      */
-    private static function versioned(\Closure $build, bool $upcoming, string $path, bool $lessonService = true): array
+    private static function versioned(\Closure $build, bool $upcoming, string $path, bool $lessonService = true, bool $higherEducation = true): array
     {
         // Havendo dois anúncios em curso, o que se anuncia e se pré-visualiza é o que entra primeiro.
         $dates = array_filter([
             $lessonService && PrivacyVersion::announcesLessonService() ? PrivacyVersion::lessonServiceDate()?->toDateString() : null,
             PrivacyVersion::announcesAiSecondProvider() ? PrivacyVersion::aiSecondProviderDate()?->toDateString() : null,
+            // A lista de subcontratantes só muda com o ensino superior se a Google sair nessa versão.
+            $higherEducation && PrivacyVersion::announcesHigherEducation() ? PrivacyVersion::higherEducationDate()?->toDateString() : null,
         ]);
         $announced = $dates === [] ? null : min($dates);
         $preview = $upcoming && $announced !== null;
@@ -411,6 +589,7 @@ class LegalDocuments
                         self::describesSelfAssessmentAccess()
                             ? 'Destina-se a professores. Não é uma plataforma para alunos nem para encarregados de educação: não existe registo de conta nem acesso geral para estes. Quando o professor o decide, um aluno pode preencher a sua autoavaliação através de uma ligação ou de um código que o professor lhe entrega, numa sessão temporária limitada a essa autoavaliação.'
                             : 'Destina-se a professores. Não é uma plataforma para alunos nem para encarregados de educação: não existe registo, sessão ou acesso próprio para estes.',
+                        ...(self::describesHigherEducation() ? ['O Lapispro pode também ser usado por docentes do ensino superior, através de uma conta individual, para a avaliação das unidades curriculares que lecionam.'] : []),
                         'A utilização por escolas e agrupamentos, com vários professores sob uma administração comum, está prevista mas ainda não se encontra disponível para adesão. Enquanto não estiver, estes Termos regulam a utilização por professores a título individual.',
                     ],
                 ],
@@ -452,8 +631,9 @@ class LegalDocuments
                     'body' => [
                         'São duas relações diferentes, e vale a pena distingui-las porque as consequências são diferentes.',
                         'Quanto aos dados da sua conta — nome, email, autenticação, plano, segurança e suporte — a '.self::entity().' é a responsável pelo tratamento. Está descrito na Política de Privacidade.',
-                        'Quanto aos dados dos alunos, quem os introduz no Lapispro deve fazê-lo enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável pelo tratamento competente. Isso abrange tanto o professor que exerce a atividade a título próprio e determina ele mesmo as finalidades, como o professor que atua sob a autoridade de uma escola ou agrupamento — caso em que a responsável é a instituição.',
+                        self::withHigherEducation('Quanto aos dados dos alunos, quem os introduz no Lapispro deve fazê-lo enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável pelo tratamento competente. Isso abrange tanto o professor que exerce a atividade a título próprio e determina ele mesmo as finalidades, como o professor que atua sob a autoridade de uma escola ou agrupamento — caso em que a responsável é a instituição.', 'Quanto aos dados dos alunos, quem os introduz no Lapispro deve fazê-lo enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável pelo tratamento competente. Isso abrange tanto o professor que exerce a atividade a título próprio e determina ele mesmo as finalidades, como o professor que atua sob a autoridade de uma escola, agrupamento ou instituição de ensino superior — caso em que a responsável é a instituição.'),
                         'Quando a HORIZONLEVEL, LDA trata esses dados apenas para prestar o serviço, atua como subcontratante. As condições dessa relação estão no Acordo de Tratamento de Dados, que faz parte integrante destes Termos.',
+                        ...(self::describesHigherEducation() ? self::userDutiesParagraphs() : []),
                         'No âmbito da relação descrita no parágrafo anterior, a '.self::entity().' pode realizar acessos técnicos às contas quando necessário para prestar assistência, diagnosticar anomalias, fazer manutenção, proteger a segurança do serviço ou investigar incidentes — nos termos descritos na Política de Privacidade e no Acordo de Tratamento de Dados.',
                     ],
                 ],
@@ -501,6 +681,7 @@ class LegalDocuments
                         ] : []),
                     ],
                 ],
+                ...self::higherEducationSections('termsSection', 'Ensino superior em fase experimental'),
                 [
                     'heading' => 'Encerramento da conta',
                     'body' => [
@@ -569,7 +750,7 @@ class LegalDocuments
                     'body' => [
                         'O Lapispro é um serviço disponibilizado pela '.self::entity().'. Os elementos completos de identificação — NIF e morada — estão no fim desta página.',
                         'Sobre os dados da sua conta, essa entidade é a responsável pelo tratamento: é ela que decide para que servem e como são tratados. É deste conjunto que esta página trata.',
-                        'Sobre os dados dos alunos, não. Quem os introduz no Lapispro deve fazê-lo enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável pelo tratamento competente — o que abrange tanto o professor que exerce a atividade a título próprio como aquele que atua sob a autoridade de uma escola ou agrupamento.',
+                        self::withHigherEducation('Sobre os dados dos alunos, não. Quem os introduz no Lapispro deve fazê-lo enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável pelo tratamento competente — o que abrange tanto o professor que exerce a atividade a título próprio como aquele que atua sob a autoridade de uma escola ou agrupamento.', 'Sobre os dados dos alunos, não. Quem os introduz no Lapispro deve fazê-lo enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável pelo tratamento competente — o que abrange tanto o professor que exerce a atividade a título próprio como aquele que atua sob a autoridade de uma escola, agrupamento ou instituição de ensino superior.'),
                         'Quando a HORIZONLEVEL, LDA trata esses dados apenas para prestar o serviço, atua como subcontratante: guarda, calcula e devolve segundo as instruções recebidas, e não os usa para finalidades próprias. As condições dessa relação estão no Acordo de Tratamento de Dados.',
                         'Relativamente aos dados pedagógicos dos alunos tratados por conta do responsável pelo tratamento, a HORIZONLEVEL não determina as respetivas finalidades pedagógicas nem define a base jurídica aplicável.',
                         'Para exercer os seus direitos ou colocar qualquer questão sobre privacidade, escreva para '.self::contact('privacy_email').'.',
@@ -598,7 +779,7 @@ class LegalDocuments
                     'heading' => 'Dados dos alunos',
                     'body' => [
                         'Descrevem-se aqui por transparência — para que saiba o que a plataforma guarda —, mas o regime aplicável é o do Acordo de Tratamento de Dados, e as finalidades são determinadas pelo responsável pelo tratamento, não por nós.',
-                        'Os dados de identificação do aluno — nome e, quando indicado, número de processo — são guardados numa tabela separada e cifrados. O resto da aplicação trabalha com um pseudónimo, não com o nome.',
+                        self::withHigherEducation('Os dados de identificação do aluno — nome e, quando indicado, número de processo — são guardados numa tabela separada e cifrados. O resto da aplicação trabalha com um pseudónimo, não com o nome.', 'Os dados de identificação do aluno ou estudante — nome e, quando indicado, número de processo ou número de estudante — são guardados numa tabela separada e cifrados. O resto da aplicação trabalha com um pseudónimo, não com o nome.'),
                         'Isto é pseudonimização, não anonimização: o professor continua a poder ver quem é cada aluno, porque precisa disso para trabalhar. O que se reduz é a exposição da identidade em tudo o resto. A anonimização — a remoção efetiva da relação com a pessoa — acontece no encerramento da conta, descrito mais abaixo.',
                         'Não é necessário anonimizar os alunos antes de os introduzir: a proteção é aplicada pelo Lapispro.',
                         'Podem ainda existir data de nascimento e fotografia, quando são introduzidas.',
@@ -731,15 +912,16 @@ class LegalDocuments
                 [
                     'heading' => 'Dados de menores',
                     'body' => [
-                        'A maioria dos alunos cujos dados são tratados no Lapispro são menores de idade, e o tratamento é feito com esse pressuposto em todas as decisões técnicas do produto.',
+                        self::withHigherEducation('A maioria dos alunos cujos dados são tratados no Lapispro são menores de idade, e o tratamento é feito com esse pressuposto em todas as decisões técnicas do produto.', 'No ensino básico e secundário, a maioria dos alunos cujos dados são tratados no Lapispro são menores de idade, e o tratamento é feito com esse pressuposto em todas as decisões técnicas do produto.'),
                         self::describesSelfAssessmentAccess()
                             ? 'O Lapispro não é oferecido a menores nem a encarregados de educação. Os alunos não criam conta nem têm acesso geral à aplicação; os seus dados são introduzidos e geridos através da conta do professor. A exceção é a autoavaliação que o professor decida disponibilizar: o próprio aluno preenche-a, numa sessão temporária limitada a essa autoavaliação. Em qualquer caso, não recolhemos nem verificamos consentimento parental: não é sobre um consentimento dado ao Lapispro que este tratamento assenta.'
                             : 'O Lapispro não é oferecido a menores nem a encarregados de educação. Os alunos não criam conta, não iniciam sessão e não acedem à aplicação; os seus dados são introduzidos e geridos através da conta do professor. Por isso não recolhemos nem verificamos consentimento parental: não é sobre um consentimento dado ao Lapispro que este tratamento assenta.',
-                        'Cabe ao responsável pelo tratamento — o professor que exerça a atividade a título próprio, ou a escola ou agrupamento sob cuja autoridade ele atue — assegurar que existe fundamento legítimo para tratar os dados dos alunos no exercício da atividade educativa, e que apenas são introduzidos os dados necessários.',
+                        self::withHigherEducation('Cabe ao responsável pelo tratamento — o professor que exerça a atividade a título próprio, ou a escola ou agrupamento sob cuja autoridade ele atue — assegurar que existe fundamento legítimo para tratar os dados dos alunos no exercício da atividade educativa, e que apenas são introduzidos os dados necessários.', 'Cabe ao responsável pelo tratamento — o professor que exerça a atividade a título próprio, ou a escola, agrupamento ou instituição de ensino superior sob cuja autoridade ele atue — assegurar que existe fundamento legítimo para tratar os dados dos alunos no exercício da atividade educativa, e que apenas são introduzidos os dados necessários.'),
                         'Do lado do Lapispro, aplicamos minimização — a aplicação trabalha com um pseudónimo e não com o nome —, cifragem da identidade, isolamento entre organizações e controlo de acesso verificado no servidor.',
-                        'Pedidos relativos aos dados de um aluno devem ser dirigidos ao responsável pelo tratamento — o professor ou a escola, consoante o caso. Se nos chegar um pedido desses, encaminhamo-lo e prestamos a assistência que nos for pedida.',
+                        self::withHigherEducation('Pedidos relativos aos dados de um aluno devem ser dirigidos ao responsável pelo tratamento — o professor ou a escola, consoante o caso. Se nos chegar um pedido desses, encaminhamo-lo e prestamos a assistência que nos for pedida.', 'Pedidos relativos aos dados de um aluno devem ser dirigidos ao responsável pelo tratamento — o professor, a escola ou a instituição, consoante o caso. Se nos chegar um pedido desses, encaminhamo-lo e prestamos a assistência que nos for pedida.'),
                     ],
                 ],
+                ...self::higherEducationSections('privacySection', 'Estudantes do ensino superior'),
                 ...(self::describesPersonalCollaboration() ? [[
                     'heading' => 'Colaboração entre contas',
                     'body' => self::personalCollaborationParagraphs(),
@@ -754,6 +936,7 @@ class LegalDocuments
                         'Indicam-se abaixo os prazos que a aplicação cumpre efetivamente, de forma automática. Onde ainda não existe um prazo aplicado por uma rotina, esta página não afirma um.',
                         'Conta ativa: os dados da conta são conservados enquanto a conta existir.',
                         'Pedido de encerramento de conta: existe um período de recuperação de '.self::closureDays().' dias, durante o qual pode cancelar o pedido. Terminado esse período, uma rotina diária remove os dados que o identificam a si, e com eles os dados identificativos dos alunos da sua organização pessoal — é aqui, e só aqui, que há anonimização no sentido próprio: a relação com a pessoa deixa de existir e não pode ser reposta. Os dados de uma organização institucional de que seja apenas membro não são afetados: pertencem à instituição.',
+                        ...self::higherEducationParagraphs('privacyRetention'),
                         'Exportações dos seus dados: ficam disponíveis '.self::exportHours().' horas e são depois eliminadas automaticamente, por uma rotina que corre de hora a hora.',
                         'Ficheiros temporários de importações e exportações não confirmadas: eliminados automaticamente algumas horas depois do último toque, também de hora a hora.',
                         'Pedidos de suporte à espera de resposta sua: enviamos um lembrete ao fim de '.self::supportReminderDays().' dias e, se não houver resposta, o pedido é encerrado automaticamente ao fim de '.self::supportAutoResolveDays().' dias. Um pedido que esteja do nosso lado, à espera que lhe respondamos, não é encerrado por inatividade.',
@@ -847,7 +1030,7 @@ class LegalDocuments
                         'A aplicação, a base de dados, os ficheiros e as cópias de segurança residem num único servidor, alojado por uma sociedade constituída na Alemanha.',
                         'O tráfego passa pela rede da Cloudflare, uma sociedade constituída nos Estados Unidos da América, que opera pontos de presença em vários países. Não podemos, nesta data, afirmar que todo o tratamento por essa via ocorre exclusivamente no Espaço Económico Europeu.',
                         'A parte técnica de um reporte de problema exportado pela nossa equipa reside no GitHub, uma sociedade constituída nos Estados Unidos da América. Não podemos afirmar que esse tratamento ocorre exclusivamente no Espaço Económico Europeu.',
-                        ...(self::describesAiProvider() ? [self::describesAiSecondProvider()
+                        ...(self::describesAiProvider() ? [self::describesTwoAiProviders()
                             ? 'Os pedidos de inteligência artificial são tratados por prestadores externos, identificados na lista de subcontratantes, cujas condições permitem o tratamento fora do Espaço Económico Europeu. Um pedido pode ser processado em qualquer região onde o prestador que o trata opere e, conforme o prestador, os dados que este conserva podem ficar armazenados nos Estados Unidos da América, sem opção de tratamento exclusivamente na União Europeia. Não afirmamos, por isso, que esse tratamento ocorre exclusivamente no Espaço Económico Europeu. As transferências que daí resultem regem-se pelas disposições sobre transferências de dados do acordo de tratamento de dados celebrado com cada prestador.'
                             : 'Os pedidos de inteligência artificial são tratados por um prestador externo cujas condições lhe permitem tratar os dados em qualquer país onde mantenha instalações, pelo que não podemos afirmar que esse tratamento ocorre exclusivamente no Espaço Económico Europeu. As transferências que daí resultem regem-se pelas disposições sobre transferências de dados do acordo de tratamento de dados celebrado com esse prestador, que está identificado na lista de subcontratantes.'] : []),
                         'A avaliação formal destas transferências, e a identificação dos mecanismos jurídicos que as enquadram, está em curso e será refletida nesta página. Enquanto não estiver concluída, preferimos dizê-lo a afirmar uma localização que não podemos comprovar.',
@@ -880,16 +1063,7 @@ class LegalDocuments
     {
         return [
             'title' => 'Acordo de Tratamento de Dados',
-            // A versão em vigor do Acordo: a data escrita à mão ou, se for posterior, a da versão que descreve o
-            // serviço letivo (quando em vigor). O texto novo nunca aparece com a data antiga.
-            'effective_from' => max(
-                (string) config('lapis.legal.processing_effective_from'),
-                PrivacyVersion::lessonServiceAt()?->toDateString() ?? '',
-                PrivacyVersion::aiProviderAt()?->toDateString() ?? '',
-                PrivacyVersion::aiSecondProviderAt()?->toDateString() ?? '',
-                PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
-                PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
-            ),
+            'effective_from' => self::processingEffectiveFrom(),
             'intro' => 'Quando são registados alunos no Lapispro, as finalidades desses dados são determinadas pelo responsável pelo tratamento, e o Lapispro trata-os por conta dele. Este documento descreve as condições dessa relação. É deliberadamente curto, porque um acordo que ninguém lê não protege ninguém.',
             'related' => [
                 ['label' => 'Termos de Utilização', 'href' => '/termos'],
@@ -909,25 +1083,26 @@ class LegalDocuments
                     'heading' => 'Quem é quem',
                     'body' => [
                         'Quem introduz dados de alunos no Lapispro deve fazê-lo enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável pelo tratamento competente.',
-                        'Isto abrange duas situações, e este acordo aplica-se às duas. O professor que exerce a atividade a título próprio e determina ele mesmo as finalidades do tratamento é o responsável. O professor que atua sob a autoridade de uma escola ou agrupamento trata os dados no âmbito dessa autoridade, e o responsável é a instituição.',
+                        self::withHigherEducation('Isto abrange duas situações, e este acordo aplica-se às duas. O professor que exerce a atividade a título próprio e determina ele mesmo as finalidades do tratamento é o responsável. O professor que atua sob a autoridade de uma escola ou agrupamento trata os dados no âmbito dessa autoridade, e o responsável é a instituição.', 'Isto abrange duas situações, e este acordo aplica-se às duas. O professor que exerce a atividade a título próprio e determina ele mesmo as finalidades do tratamento é o responsável. O professor que atua sob a autoridade de uma escola, agrupamento ou instituição de ensino superior trata os dados no âmbito dessa autoridade, e o responsável é a instituição.'),
                         'A '.self::entity().' é a subcontratante em qualquer das situações: quando trata esses dados apenas para prestar o serviço, atua por conta do responsável pelo tratamento e não para finalidades próprias. Não determina as finalidades pedagógicas nem define a base jurídica aplicável.',
-                        'A utilização do Lapispro por escolas e agrupamentos, com vários professores sob uma administração comum, ainda não está disponível para adesão, e será enquadrada em documento próprio quando estiver. Até lá, este acordo é o enquadramento do acesso feito através de uma conta individual.',
+                        self::withHigherEducation('A utilização do Lapispro por escolas e agrupamentos, com vários professores sob uma administração comum, ainda não está disponível para adesão, e será enquadrada em documento próprio quando estiver. Até lá, este acordo é o enquadramento do acesso feito através de uma conta individual.', 'A utilização do Lapispro por escolas e agrupamentos, com vários professores sob uma administração comum, ainda não está disponível para adesão, e será enquadrada em documento próprio quando estiver. Até lá, este acordo é o enquadramento do acesso feito através de uma conta individual, incluindo a de um docente do ensino superior.'),
                     ],
                 ],
                 [
                     'heading' => 'Objeto, duração e natureza do tratamento',
                     'body' => [
-                        'Objeto: a prestação do Lapispro enquanto plataforma de gestão de turmas, avaliação e acompanhamento pedagógico.',
+                        self::withHigherEducation('Objeto: a prestação do Lapispro enquanto plataforma de gestão de turmas, avaliação e acompanhamento pedagógico.', 'Objeto: a prestação do Lapispro enquanto plataforma de gestão de turmas e de unidades curriculares, avaliação e acompanhamento pedagógico.'),
                         'Natureza e finalidade: recolher, guardar, organizar, calcular, consultar e devolver os dados registados através da conta, exclusivamente para prestar o serviço contratado.',
                         'Quando as funcionalidades assistidas por inteligência artificial estiverem ativas e forem utilizadas, isso inclui ainda transmitir a um subcontratante de IA um subconjunto pseudonimizado e minimizado desses dados, apenas o necessário ao pedido feito e apenas no momento em que o professor o faz. O que pode e não pode integrar esse subconjunto está descrito na secção «Inteligência artificial» da Política de Privacidade, que faz parte deste enquadramento. '.match (true) {
-                            self::describesAiSecondProvider() => 'Os subcontratantes de IA estão identificados na lista de subcontratantes, e cada pedido é enviado a um só deles.',
+                            self::describesTwoAiProviders() => 'Os subcontratantes de IA estão identificados na lista de subcontratantes, e cada pedido é enviado a um só deles.',
                             self::describesAiProvider() => 'O subcontratante de IA em utilização está identificado na lista de subcontratantes.',
                             default => 'Nesta data não está configurado qualquer fornecedor de IA e nenhum dado é transmitido por essa via.',
                         },
                         ...(self::describesPersonalCollaboration() ? ['Quando a colaboração entre contas é utilizada, isso inclui ainda guardar e transmitir à conta de outro utilizador, por instrução de quem envia, o texto de um pedido de colaboração ou de uma resposta e, se quem pede a escrever, uma identificação mínima do aluno. É transmitido apenas o que quem envia escreveu; nenhum outro dado da conta é transmitido, e só as duas partes o leem. Cada profissional responde pela legitimidade dessa comunicação, nos termos das regras e instruções do responsável pelo tratamento. A secção «Colaboração entre contas» da Política de Privacidade descreve este tratamento e faz parte deste enquadramento.'] : []),
                         'Duração: enquanto a conta existir, e depois durante o período de recuperação previsto nos Termos.',
-                        'Titulares dos dados: os alunos cujos dados sejam registados através da conta.',
-                        'Categorias de dados: identificação do aluno (nome e, quando indicado, número de processo), eventualmente data de nascimento e fotografia, e dados pedagógicos — turmas e inscrições, classificações e resultados, instrumentos de avaliação, registos de acompanhamento, autoavaliações, estratégias e medidas, aulas e sumários, o resultado da ocorrência de cada aula, a indicação e descrição curta opcional de atividade letiva da turma fora da aula, assiduidade por aula (presente/falta), e relatórios.',
+                        self::withHigherEducation('Titulares dos dados: os alunos cujos dados sejam registados através da conta.', 'Titulares dos dados: os alunos e os estudantes do ensino superior cujos dados sejam registados através da conta.'),
+                        self::withHigherEducation('Categorias de dados: identificação do aluno (nome e, quando indicado, número de processo)', 'Categorias de dados: identificação do aluno ou estudante (nome e, quando indicado, número de processo ou número de estudante)').', eventualmente data de nascimento e fotografia, e dados pedagógicos — turmas e inscrições, classificações e resultados, instrumentos de avaliação, registos de acompanhamento, autoavaliações, estratégias e medidas, aulas e sumários, o resultado da ocorrência de cada aula, a indicação e descrição curta opcional de atividade letiva da turma fora da aula, assiduidade por aula (presente/falta), e relatórios.',
+                        ...self::higherEducationParagraphs('processingCategories'),
                         ...(self::describesSelfAssessmentAccess() ? [
                             'Quando o professor disponibiliza a autoavaliação ao aluno: o código de acesso de cada aluno (guardado cifrado, com o período a que respeita e a sua validade) e os dados técnicos da sessão temporária do aluno — endereço IP, identificador do navegador e endereço da última página visitada. O código — o valor cifrado e a respetiva impressão digital — é apagado um dia depois de expirar; fica apenas o registo de que o cartão existiu, com a sua validade. Fora do controlo do Lapispro, o histórico global do navegador do aluno pode guardar o endereço da página de entrada tal como foi aberto, incluindo o código quando o aluno entra por QR ou por ligação pessoal.',
                         ] : []),
@@ -944,6 +1119,7 @@ class LegalDocuments
                         'Não usamos os dados dos alunos para finalidades próprias, não os cruzamos com dados de outra organização, não os usamos para publicidade nem para criar perfis comerciais, e não os usamos para desenvolver ou treinar modelos de inteligência artificial.',
                         ...(self::describesPersonalCollaboration() ? ['Enviar um pedido de colaboração ou uma resposta a outra conta é uma instrução para o transmitir a essa conta, e só a ela. Fora disso, não cruzamos os dados de uma conta com os de outra.'] : []),
                         'Se alguma vez formos obrigados por lei a tratar esses dados de outra forma, informamo-lo antes de o fazer, salvo se a própria lei o proibir.',
+                        ...(self::describesHigherEducation() ? ['Os deveres de quem utiliza o Lapispro estão resumidos nos Termos, em «Proteção de dados: quem responde pelo quê». As nossas obrigações como subcontratante são as deste acordo e não dependem de qualquer declaração sua.'] : []),
                     ],
                 ],
                 [
@@ -965,7 +1141,7 @@ class LegalDocuments
                     'heading' => 'Outros subcontratantes',
                     'body' => [
                         match (true) {
-                            self::describesAiSecondProvider() => 'Recorremos a outros prestadores para alojamento, entrega de rede, envio de email e funcionalidades de inteligência artificial. Estão identificados na lista de subcontratantes, publicada em página própria, que é a lista em vigor. Os prestadores das funcionalidades de inteligência artificial são subcontratantes da mesma natureza, sujeitos às mesmas regras, e só tratam dados quando uma dessas funcionalidades é pedida.',
+                            self::describesTwoAiProviders() => 'Recorremos a outros prestadores para alojamento, entrega de rede, envio de email e funcionalidades de inteligência artificial. Estão identificados na lista de subcontratantes, publicada em página própria, que é a lista em vigor. Os prestadores das funcionalidades de inteligência artificial são subcontratantes da mesma natureza, sujeitos às mesmas regras, e só tratam dados quando uma dessas funcionalidades é pedida.',
                             self::describesAiProvider() => 'Recorremos a outros prestadores para alojamento, entrega de rede, envio de email e funcionalidades de inteligência artificial. Estão identificados na lista de subcontratantes, publicada em página própria, que é a lista em vigor. O prestador das funcionalidades de inteligência artificial é um subcontratante da mesma natureza, sujeito às mesmas regras, e só trata dados quando uma dessas funcionalidades é pedida.',
                             default => 'Recorremos a outros prestadores para alojamento, entrega de rede e envio de email. Estão identificados na secção «Subcontratantes» da Política de Privacidade, que é a lista em vigor. Um fornecedor de inteligência artificial seria um subcontratante da mesma natureza, sujeito às mesmas regras; nesta data não existe nenhum configurado, e a sua identificação nessa lista precederá qualquer tratamento real por essa via.',
                         },
@@ -978,7 +1154,8 @@ class LegalDocuments
                 [
                     'heading' => 'Apoio ao responsável pelo tratamento',
                     'body' => [
-                        'Se um aluno, ou quem o representa, exercer um direito perante o responsável pelo tratamento — acesso, retificação, apagamento, limitação, oposição ou portabilidade — prestamos a assistência razoável para lhe dar resposta. Boa parte pode ser feita diretamente na aplicação: consultar, corrigir e exportar.',
+                        self::withHigherEducation('Se um aluno, ou quem o representa,', 'Se um aluno ou estudante, ou quem o represente,').' exercer um direito perante o responsável pelo tratamento — acesso, retificação, apagamento, limitação, oposição ou portabilidade — prestamos a assistência razoável para lhe dar resposta. Boa parte pode ser feita diretamente na aplicação: consultar, corrigir e exportar.',
+                        ...self::higherEducationParagraphs('processingSupport'),
                         'Se recebermos um pedido desses dirigido a nós, encaminhamo-lo para o titular da conta e não respondemos em lugar do responsável pelo tratamento.',
                         'Prestamos também a assistência razoável no que respeite à segurança do tratamento, à notificação de violações de dados e a eventuais avaliações de impacto, na medida da informação de que dispomos.',
                     ],
@@ -994,7 +1171,7 @@ class LegalDocuments
                     'heading' => 'Devolução e eliminação',
                     'body' => [
                         'Pode exportar os dados a partir da aplicação a qualquer momento, em qualquer plano.',
-                        'Quando encerra a conta, decorrido o período de recuperação de '.self::closureDays().' dias previsto nos Termos, os dados identificativos dos alunos da sua organização pessoal são eliminados por uma rotina automática.',
+                        'Quando encerra a conta, decorrido o período de recuperação de '.self::closureDays().' dias previsto nos Termos, '.self::withHigherEducation('os dados identificativos dos alunos da sua organização pessoal são eliminados', 'os dados identificativos dos alunos e estudantes da sua organização pessoal, bem como o texto das justificações e dos motivos e os valores anteriores das retificações registados no ensino superior, são eliminados').' por uma rotina automática.',
                         'Um dado eliminado da aplicação pode subsistir numa cópia de segurança até essa cópia ser substituída pela rotação descrita na Política de Privacidade. Durante esse intervalo continua sujeito às mesmas medidas de segurança.',
                     ],
                 ],
@@ -1042,7 +1219,7 @@ class LegalDocuments
      */
     public static function subprocessors(bool $upcoming = false): array
     {
-        return self::versioned(fn (): array => self::subprocessorsDocument(), $upcoming, '/subcontratantes', lessonService: false);
+        return self::versioned(fn (): array => self::subprocessorsDocument(), $upcoming, '/subcontratantes', lessonService: false, higherEducation: self::describesAiProvider());
     }
 
     /**
@@ -1081,12 +1258,14 @@ class LegalDocuments
                 [
                     'heading' => 'Inteligência artificial',
                     'body' => self::describesAiProvider() ? [
-                        ...(self::describesAiSecondProvider() ? ['Há dois prestadores de inteligência artificial disponíveis. Cada pedido é enviado a um só deles: o que estiver configurado na plataforma no momento do pedido.'] : []),
-                        'Google, através do serviço Gemini API — funcionalidades de inteligência artificial, utilizadas apenas quando um professor pede uma delas e apenas com a informação descrita na secção «Inteligência artificial» da Política de Privacidade.',
-                        'A entidade contratante é a que as condições do serviço determinam em função da modalidade do serviço e da morada de faturação da conta: na modalidade paga, com morada de faturação em Portugal, é a Google Cloud EMEA Limited, sociedade constituída na Irlanda.',
-                        'Segundo as condições do serviço aplicáveis a quem está estabelecido no Espaço Económico Europeu, na versão em vigor à data desta lista: os pedidos e as respostas não são utilizados para melhorar os produtos da Google; são conservados por um período limitado — cinquenta e cinco dias, segundo a política de utilização do serviço — apenas para detetar e prevenir utilizações abusivas; e são tratados nos termos do acordo de tratamento de dados da Google para os produtos em que atua como subcontratante.',
-                        'As mesmas condições permitem à Google tratar os dados em qualquer país onde ela ou os seus subcontratantes mantenham instalações.',
-                        ...(self::describesAiSecondProvider() ? self::secondAiProviderEntry() : []),
+                        ...(self::retiresGoogle() ? self::secondAiProviderEntry() : [
+                            ...(self::describesAiSecondProvider() ? ['Há dois prestadores de inteligência artificial disponíveis. Cada pedido é enviado a um só deles: o que estiver configurado na plataforma no momento do pedido.'] : []),
+                            'Google, através do serviço Gemini API — funcionalidades de inteligência artificial, utilizadas apenas quando um professor pede uma delas e apenas com a informação descrita na secção «Inteligência artificial» da Política de Privacidade.',
+                            'A entidade contratante é a que as condições do serviço determinam em função da modalidade do serviço e da morada de faturação da conta: na modalidade paga, com morada de faturação em Portugal, é a Google Cloud EMEA Limited, sociedade constituída na Irlanda.',
+                            'Segundo as condições do serviço aplicáveis a quem está estabelecido no Espaço Económico Europeu, na versão em vigor à data desta lista: os pedidos e as respostas não são utilizados para melhorar os produtos da Google; são conservados por um período limitado — cinquenta e cinco dias, segundo a política de utilização do serviço — apenas para detetar e prevenir utilizações abusivas; e são tratados nos termos do acordo de tratamento de dados da Google para os produtos em que atua como subcontratante.',
+                            'As mesmas condições permitem à Google tratar os dados em qualquer país onde ela ou os seus subcontratantes mantenham instalações.',
+                            ...(self::describesAiSecondProvider() ? self::secondAiProviderEntry() : []),
+                        ]),
                     ] : [
                         'Não está configurado qualquer fornecedor de inteligência artificial, pelo que nenhum dado é enviado para um.',
                     ],
@@ -1097,6 +1276,12 @@ class LegalDocuments
                         'GitHub, Inc. — alojamento do nosso sistema interno de acompanhamento de problemas, para onde a nossa equipa pode exportar, caso a caso, a parte técnica de um reporte, nos termos descritos em «Contactos e suporte». É uma sociedade constituída nos Estados Unidos da América, subsidiária da Microsoft Corporation.',
                     ],
                 ],
+                ...(self::retiresGoogle() ? [[
+                    'heading' => 'Prestadores anteriores',
+                    'body' => [
+                        'Google, através do serviço Gemini API (Google Cloud EMEA Limited, Irlanda): prestador de inteligência artificial até 7 de dezembro de 2026. Já não recebe pedidos. Segundo as condições do serviço então em vigor, os pedidos enviados até essa data podem ser conservados pela Google até 55 dias, apenas para detetar e prevenir utilizações abusivas, e não são usados para melhorar os produtos da Google.',
+                    ],
+                ]] : []),
                 [
                     'heading' => 'Alterações a esta lista',
                     'body' => self::describesAiProvider() ? [
@@ -1216,7 +1401,7 @@ class LegalDocuments
             'Não existem decisões automatizadas com efeitos jurídicos ou significativos sobre uma pessoa: nenhum resultado de um modelo produz por si só um efeito na avaliação de um aluno.',
             'O QUE O LAPISPRO GUARDA SOBRE UM PEDIDO DE IA: que houve um pedido, de que funcionalidade, que motor respondeu, quanto custou em tokens, quanto tempo demorou e como terminou. Não guarda o texto da pergunta nem o da resposta — não existe sequer coluna onde isso coubesse. Não há memória entre pedidos nem histórico de conversa, e nenhum resultado de IA é gravado automaticamente como decisão pedagógica.',
             ...(self::describesAiUsageRecords() ? self::aiUsageRecordsParagraphs() : []),
-            ...(self::describesAiSecondProvider() ? [
+            ...(self::describesTwoAiProviders() ? [
                 'OS PRESTADORES. Os pedidos de IA são tratados por prestadores externos, na qualidade de subcontratantes, e cada pedido é enviado a um só deles. A sua identificação, o país onde estão constituídos e as condições em que tratam os dados constam da lista de subcontratantes, publicada em página própria, que é a lista em vigor.',
                 'O que cada prestador faz com o conteúdo do seu lado é regulado pelas condições do respetivo serviço e pelo acordo de tratamento de dados que as integra. A lista de subcontratantes indica, para cada um, se o conteúdo é utilizado para outros fins e durante quanto tempo é conservado, incluindo os casos em que, por razões de segurança, pode ser conservado por mais tempo. Se um prestador ou essas condições mudarem de forma relevante, a lista é atualizada e a alteração é comunicada.',
             ] : [

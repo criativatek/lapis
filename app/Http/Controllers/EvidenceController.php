@@ -190,8 +190,8 @@ class EvidenceController extends Controller
             // is presentation, not the answer (CLAUDE.md §8.2); the endpoint
             // asks the same question again.
             'ai' => [
-                'available' => $assistant->isAvailable(),
-                'reason' => $assistant->unavailableReason(),
+                'available' => $assistant->isAvailable($class),
+                'reason' => $assistant->unavailableReason($class),
             ],
         ]);
     }

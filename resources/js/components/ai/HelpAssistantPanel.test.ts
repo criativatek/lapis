@@ -225,3 +225,20 @@ describe('HelpAssistantPanel — accessibility', () => {
         });
     });
 });
+
+describe('HelpAssistantPanel — transparência (Regulamento da IA, art. 50.º)', () => {
+    it('says it is AI before the question is asked', () => {
+        const wrapper = mountPanel();
+        const html = wrapper.html();
+
+        expect(wrapper.find('[data-ai-notice]').text()).toContain('geradas por inteligência artificial');
+        expect(html.indexOf('data-ai-notice')).toBeLessThan(html.indexOf('<textarea'));
+    });
+
+    it('marks a generated answer for machines, and only a generated one', () => {
+        const answer = { question: 'Como?', text: 'Vá a Turmas.', references: [], sufficient: true };
+
+        expect(mountPanel({ answer }).find('[data-ai-generated="true"]').text()).toContain('Vá a Turmas.');
+        expect(mountPanel({ answer: { ...answer, sufficient: false } }).find('[data-ai-generated]').exists()).toBe(false);
+    });
+});

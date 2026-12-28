@@ -250,4 +250,47 @@ describe('PrivacyNotice', () => {
         expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
         expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
     });
+
+    it.each([
+        [false, false, 'a Google passa a prestadores anteriores.', '/subcontratantes?versao=proxima'],
+        [false, true, 'a Google passa a prestadores anteriores e a lista passa a indicar a Anthropic como prestador de IA.', '/subcontratantes?versao=proxima'],
+        [true, false, 'a Google passou a prestadores anteriores.', '/subcontratantes'],
+    ])('says what the higher education version changes in the subprocessor list (in force %s, adds %s)', (inForce, adds, sentence, href) => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'higher_education',
+            privacy_notice_higher_education: { effective_from: '2027-01-04', in_force: inForce, google_retired: true, adds_anthropic: adds },
+        });
+
+        expect(wrapper.text().replace(/\s+/g, ' ').replace(/ \./g, '.')).toContain(sentence);
+        expect(wrapper.find(`a[href="${href}"]`).exists()).toBe(true);
+    });
+
+    it('keeps the higher education notice when the founder terms are the latest change', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'founder_renewal',
+            privacy_notice_founder_renewal: true,
+            privacy_notice_higher_education_pending: true,
+            privacy_notice_higher_education: { effective_from: '2027-01-04', in_force: false },
+        });
+
+        expect(wrapper.find('[data-test="privacy-notice-higher-education"]').text()).toContain('passam a descrever o ensino superior');
+        expect(wrapper.find('[data-test="privacy-notice-founder-renewal"]').text()).toContain('renovação dos Membros Fundadores');
+        expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
+    });
+
+    it('says only what changed for the founder terms, without the policy', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'founder_renewal',
+            privacy_notice_founder_renewal: true,
+            privacy_notice_higher_education: { effective_from: '2027-01-04', in_force: true },
+        });
+
+        expect(wrapper.find('[data-test="privacy-notice-higher-education"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('canais de contacto');
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(false);
+        expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
+    });
 });

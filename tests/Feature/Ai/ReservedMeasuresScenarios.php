@@ -22,6 +22,7 @@ use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
 
 /**
@@ -37,6 +38,7 @@ use Tests\TestCase;
  */
 abstract class ReservedMeasuresScenarios extends TestCase
 {
+    use LiftsAiUseCaseLock;
     use RefreshDatabase;
 
     /** Identificadores e nomes fictícios que nunca podem chegar ao fornecedor. */
@@ -49,6 +51,7 @@ abstract class ReservedMeasuresScenarios extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->liftAiUseCaseLock();
 
         $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
 

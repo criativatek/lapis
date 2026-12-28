@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiAsk;
-use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Ai\Gateway\AiUseCase;
@@ -46,9 +45,9 @@ class IncidentDescriptionAssistant
     ) {}
 
     /** Whether the button may be shown at all. */
-    public function isAvailable(): bool
+    public function isAvailable(?SchoolClass $class): bool
     {
-        return $this->gateway->isAvailable(AiCapability::Reports);
+        return $this->gateway->isAvailableFor(AiUseCase::EvidenceDescriptionRewrite, $class);
     }
 
     /**
@@ -59,13 +58,13 @@ class IncidentDescriptionAssistant
      * configured» and «no credential», only on whether it is a plan question or
      * an installation question (§41).
      */
-    public function unavailableReason(): ?string
+    public function unavailableReason(?SchoolClass $class): ?string
     {
-        $reason = $this->gateway->unavailableReason(AiCapability::Reports);
+        $reason = $this->gateway->unavailableReasonFor(AiUseCase::EvidenceDescriptionRewrite, $class);
 
         return match (true) {
             $reason === null => null,
-            $reason === 'plan' => 'plan',
+            in_array($reason, ['plan', 'off', 'excluded'], strict: true) => $reason,
             default => 'provider',
         };
     }
@@ -127,6 +126,7 @@ class IncidentDescriptionAssistant
             instruction: IncidentRewritePrompt::text(),
             content: $payload,
             promptVersion: IncidentRewritePrompt::VERSION,
+            class: $class,
         ), $author);
 
         $normalised = $this->guard->normalise($answer->text, $payload->text);

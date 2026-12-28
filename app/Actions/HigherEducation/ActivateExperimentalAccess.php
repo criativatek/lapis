@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Activation;
+use App\Support\HigherEducation\Conditions;
 use App\Support\HigherEducation\ExperimentalPeriod;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ class ActivateExperimentalAccess
         private AuditLog $audit,
         private CurrentOrganization $tenancy,
         private Entitlements $entitlements,
+        private AcceptHigherEducationConditions $accept,
     ) {}
 
     public function handle(Organization $organization, User $teacher): CapabilityGrant
@@ -41,7 +43,11 @@ class ActivateExperimentalAccess
                 throw ValidationException::withMessages(['accept' => __('A ativação não está disponível para esta conta.')]);
             }
 
-            return $this->grant($locked, $teacher, $endsAt, 'higher_education.self_activated', 'Ensino superior ativado pelo próprio, na fase experimental.');
+            $grant = $this->grant($locked, $teacher, $endsAt, 'higher_education.self_activated', 'Ensino superior ativado pelo próprio, na fase experimental.');
+            // A autoativação é sempre com dados fictícios, e a aceitação fica registada como as outras.
+            $this->accept->handle($locked, $teacher, Conditions::SYNTHETIC);
+
+            return $grant;
         });
 
         $this->entitlements->flush();
@@ -70,7 +76,7 @@ class ActivateExperimentalAccess
         $properties = [
             'capability_grant_id' => $grant->getKey(),
             // A versão das condições só se grava quando alguém as aceitou.
-            ...($teacher === null ? [] : ['conditions_version' => config('higher_education_conditions.version')]),
+            ...($teacher === null ? [] : ['conditions_version' => Conditions::version(Conditions::SYNTHETIC)]),
             'expires_at' => $grant->expires_at->toIso8601String(),
         ];
 

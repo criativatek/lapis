@@ -17,6 +17,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\TestCase;
 use ZipArchive;
@@ -29,6 +30,7 @@ use ZipArchive;
  */
 class HigherEducationPersonalExportSheetTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsHigherEducationUnits;
     use RefreshDatabase;
 
@@ -215,6 +217,7 @@ class HigherEducationPersonalExportSheetTest extends TestCase
         $head = User::factory()->create(['name' => 'Responsável Fictícia']);
         $school = $this->institution($head, [$member]);
         $this->overrideModule($school, 'higher_education', true);
+        $this->acceptHigherEducationConditions($school);
         app(Entitlements::class)->flush();
 
         $this->actAs($head, $school)->post('/superior/anos', ['label' => '2026/2027 Institucional', 'starts_on' => '2026-09-01', 'ends_on' => '2027-07-31', 'institution_name' => 'Instituição Fictícia'])->assertRedirect()->assertSessionHasNoErrors();
@@ -303,6 +306,7 @@ class HigherEducationPersonalExportSheetTest extends TestCase
         // Fim das PERMISSÕES institucionais (a pessoa deixa de lecionar a UC, mas continua membro):
         // a pauta deixa de sair, haja ou não o módulo.
         $this->overrideModule($school, 'higher_education', true);
+        $this->acceptHigherEducationConditions($school);
         app(Entitlements::class)->flush();
         $this->inTenant($school, fn () => DB::table('class_teachers')->where('user_id', $teacher->id)->delete());
         $this->assertSame([], $this->heSheetNames($this->personalWorkbook($teacher, $school)));
