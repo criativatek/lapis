@@ -113,7 +113,9 @@ class InterventionStrategySuggester
 
         return match (true) {
             $reason === null => null,
-            in_array($reason, ['plan', 'off', 'excluded'], strict: true) => $reason,
+            in_array($reason, ['plan', 'off', 'excluded'], strict: true),
+            // Os motivos da via pessoal passam: a pessoa pode resolvê-los.
+            AiUnavailable::personalSentence($reason) !== null => $reason,
             default => 'provider',
         };
     }

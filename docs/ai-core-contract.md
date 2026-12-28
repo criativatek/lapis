@@ -885,6 +885,21 @@ Um só limite para todos os utilizadores regulares (as contas excecionadas ficam
 
 **Origem do consumo.** `AiFundingSource`: `platform` (regular, conta para o orçamento) e `exempt` (contas excecionadas, total à parte). Uma futura ligação pessoal, faturada diretamente ao professor, ficará fora do livro apenas quando marcada como tal.
 
+## Ligações pessoais (quem paga) — ADR-0024
+
+O gateway pergunta a `AiFundingResolver` quem paga **antes** de escolher motor. Sem escolha da pessoa é a
+plataforma, como sempre. Com a via pessoal (`AiAsk::$funding` ou a predefinição guardada):
+
+- não há reserva no livro, quota da plataforma nem credencial da plataforma; mantêm-se o direito do plano,
+  as exclusões, os interruptores por funcionalidade, o ritmo por minuto, o sanitizador e o interruptor global;
+- uma recusa ou falha termina o pedido (`AiUnavailable` com o motivo, ou `AiRequestFailed`): **nunca** passa
+  para a plataforma, e a plataforma nunca cai na ligação pessoal;
+- o registo fica em `ai_usage_events.funding_source = personal`, com `reported_cost_micros` informativo;
+  `budget_exempt` continua a significar apenas «conta excecionada paga pela plataforma».
+
+Uma funcionalidade nova não faz nada de especial: continua a chamar `AiGateway::ask()`. Um trabalho em fila
+passa `funding` e `personalConnectionId` no `AiAsk`.
+
 ## Contas excecionadas
 
 Exceção exclusivamente comercial e financeira, configurada só no servidor por identificador interno (`LAPIS_AI_BUDGET_EXEMPT_USER_IDS`, `users.id` separados por vírgulas, vazio por omissão). Não segue o email, o nome nem o papel.

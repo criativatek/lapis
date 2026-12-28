@@ -55,6 +55,7 @@ import { formatLessonNumber } from '@/lib/lessons';
 import { notApplicableLabel } from '@/lib/notApplicable';
 import type { FullAbsenceState } from '@/lib/participation';
 import { withFullAbsence } from '@/lib/participation';
+import { personalAiSentence } from '@/lib/personalAi';
 import type { StudentRecordIndicators } from '@/lib/recordFollowup';
 import { isOtherCriteria } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
@@ -2015,7 +2016,7 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                               ? 'O apoio de IA não está disponível nesta turma.'
                               : ai.reason === 'off'
                                 ? 'O apoio de IA não está ativado nesta instalação.'
-                                : 'O apoio de IA não está configurado nesta instalação.'
+                                : (personalAiSentence(ai.reason) ?? 'O apoio de IA não está configurado nesta instalação.')
                     }}
                 </p>
 

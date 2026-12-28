@@ -127,7 +127,7 @@ class HelpAssistantController extends Controller
      */
     public static function unavailableMessage(?string $reason): string
     {
-        return match ($reason) {
+        return AiUnavailable::personalSentence($reason) ?? match ($reason) {
             self::HIGHER_EDUCATION_REASON => 'O Assistente Lapispro não está disponível na área do Ensino Superior. Os artigos do Centro de Ajuda continuam disponíveis.',
             'plan' => 'O Assistente Lapispro não está incluído no plano desta organização. Os artigos do Centro de Ajuda continuam disponíveis.',
             'off' => 'O Assistente Lapispro não está ativado nesta instalação. Os artigos do Centro de Ajuda continuam disponíveis.',

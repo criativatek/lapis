@@ -115,6 +115,7 @@ class AnonymiseClosedAccount
             'photos' => 0,
             'passkeys' => 0,
             'sessions' => 0,
+            'ai_personal_connections' => 0,
             'usage_events' => 0,
             'timetable_activity_sessions' => 0,
             'timetable_activities' => 0,
@@ -173,6 +174,9 @@ class AnonymiseClosedAccount
 
             $removed['passkeys'] = DB::table('passkeys')->where('user_id', $user->getKey())->delete();
             $removed['sessions'] = DB::table('sessions')->where('user_id', $user->getKey())->delete();
+
+            // As ligações pessoais de IA (ADR-0024): a chave e o rasto saem com a identidade.
+            $removed['ai_personal_connections'] = DB::table('ai_personal_connections')->where('user_id', $user->getKey())->delete();
 
             // Métricas de utilização (docs/usage-insights.md): eventos, agregados
             // e datas de primeira observação saem com a identidade.

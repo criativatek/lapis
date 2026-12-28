@@ -48,6 +48,7 @@ class AiUsagePerUser
         $from = $month->startOfMonth();
 
         $groups = AiUsageEvent::query()
+            ->platformFunded()
             ->toBase()
             ->where('created_at', '>=', $from)
             ->where('created_at', '<', $from->addMonth())

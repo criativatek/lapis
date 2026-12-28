@@ -614,3 +614,15 @@ describe('student-progress/Show — síntese com IA fechada', () => {
         expect(wrapper.text()).not.toContain('Síntese de acompanhamento com IA');
     });
 });
+
+describe('student-progress/Show — via pessoal de IA', () => {
+    it('diz o motivo pessoal nas sugestões', () => {
+        const wrapper = mount(Show, {
+            props: { ...baseProps(), ai: { available: false, reason: 'connection_invalid' } },
+        });
+
+        expect(wrapper.text()).toContain('A sua ligação pessoal de IA não pode ser usada');
+        expect(wrapper.text()).not.toContain('O apoio de IA não está configurado nesta instalação.');
+    });
+});
+
