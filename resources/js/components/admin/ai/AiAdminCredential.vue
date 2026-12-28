@@ -23,6 +23,7 @@ const reasons: Record<string, string> = {
         'Indisponível: falta uma chave própria para o fornecedor em vigor. Nada é enviado com a de produção.',
     model_missing: 'Falta indicar o modelo.',
     fake_in_production: 'O fornecedor simulado não pode ser usado em produção.',
+    provider_not_approved: 'O fornecedor em vigor não está aprovado.',
 };
 
 const state = computed(() =>

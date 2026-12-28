@@ -19,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\ApprovesEveryAiVendor;
 use Tests\TestCase;
 
 /**
@@ -31,6 +32,14 @@ use Tests\TestCase;
  */
 class AdminAiSettingsTest extends TestCase
 {
+    use ApprovesEveryAiVendor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->approveEveryAiVendor();
+    }
+
     use RefreshDatabase;
 
     private const FICTITIOUS_KEY = 'AIza-CHAVE-FICTICIA-DE-TESTE-1234ABCD';

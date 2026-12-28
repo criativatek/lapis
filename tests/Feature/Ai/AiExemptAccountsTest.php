@@ -17,6 +17,7 @@ use App\Services\Ai\Budget\AiExemptAccounts;
 use App\Services\Ai\Gateway\AiAnswer;
 use App\Services\Ai\Gateway\AiAsk;
 use App\Services\Ai\Gateway\AiCapability;
+use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiMonthlyAllowance;
 use App\Services\Ai\Gateway\AiQuota;
@@ -262,7 +263,7 @@ class AiExemptAccountsTest extends TestCase
         app(CurrentOrganization::class)->set($this->regular->personalOrganization());
 
         $this->refused($this->regular, AiUnavailable::class);
-        $this->ask($this->exempt, AiUseCase::AssessmentAnalysis);
+        $this->ask($this->exempt);
 
         $this->actingAs($this->exempt);
         app(CurrentOrganization::class)->set($this->exempt->personalOrganization());
@@ -281,6 +282,66 @@ class AiExemptAccountsTest extends TestCase
 
         $this->assertSame([], $this->engine->received);
         $this->assertSame(0, AiBudgetOperation::query()->count());
+    }
+
+    #[Test]
+    public function exclusions_and_feature_switches_stop_the_exempt_account_too(): void
+    {
+        $class = app(CurrentOrganization::class)->runFor(
+            $this->exempt->personalOrganization(),
+            fn (): SchoolClass => SchoolClass::factory()->create(['is_support_class' => true]),
+        );
+        app(CurrentOrganization::class)->set($this->exempt->personalOrganization());
+
+        foreach ([[AiUseCase::AssessmentAnalysis, $class], [AiUseCase::FollowupSynthesis, null]] as [$useCase, $subject]) {
+            try {
+                app(AiGateway::class)->ask(new AiAsk(
+                    useCase: $useCase,
+                    instruction: 'a',
+                    content: app(AiPayloadSanitizer::class)->sanitise('b'),
+                    promptVersion: 'teste/1',
+                    class: $subject,
+                ), $this->exempt);
+                $this->fail('An excluded content went through.');
+            } catch (AiUnavailable $exception) {
+                $this->assertSame('excluded', $exception->reason());
+            }
+        }
+
+        // The real switches: everything off until the operator turns it on.
+        $this->app->bind(AiFeatureSwitches::class, fn (): AiFeatureSwitches => new AiFeatureSwitches);
+        $refusal = $this->refused($this->exempt, AiUnavailable::class);
+
+        $this->assertInstanceOf(AiUnavailable::class, $refusal);
+        $this->assertSame('off', $refusal->reason());
+        $this->assertSame([], $this->engine->received);
+        $this->assertSame(0, AiBudgetOperation::query()->count());
+    }
+
+    #[Test]
+    public function an_unapproved_vendor_receives_nothing_from_the_exempt_account(): void
+    {
+        config(['lapis.ai.approved_providers' => [], 'lapis.ai.driver' => 'anthropic', 'lapis.ai.model' => 'claude-sonnet-5-5']);
+
+        $this->refused($this->exempt, AiUnavailable::class);
+        $this->actingAs($this->exempt);
+        app(CurrentOrganization::class)->set($this->exempt->personalOrganization());
+
+        $this->assertSame('provider_not_approved', app(AiGateway::class)->unavailableReason(AiCapability::HelpAssistant));
+        $this->assertSame(0, AiBudgetOperation::query()->count());
+    }
+
+    #[Test]
+    public function a_zero_limit_does_not_hide_the_feature_from_the_exempt_account(): void
+    {
+        config(['lapis.ai.quotas.help_assistant.user_daily' => 0]);
+
+        foreach ([[$this->regular, 'off'], [$this->exempt, null]] as [$user, $expected]) {
+            $this->actingAs($user);
+            app(CurrentOrganization::class)->set($user->personalOrganization());
+
+            $this->assertSame($expected, app(AiGateway::class)->unavailableReasonFor(AiUseCase::HelpAnswer));
+        }
     }
 
     #[Test]
@@ -439,7 +500,11 @@ class AiExemptAccountsTest extends TestCase
     #[Test]
     public function the_administration_credential_is_never_sent_to_another_vendor(): void
     {
-        config(['lapis.ai.driver' => 'gemini', 'lapis.ai.model' => 'engine-a']);
+        config([
+            'lapis.ai.approved_providers' => ['anthropic', 'gemini'],
+            'lapis.ai.driver' => 'gemini',
+            'lapis.ai.model' => 'engine-a',
+        ]);
 
         $this->refused($this->exempt, AiUnavailable::class);
         $this->assertSame(0, AiBudgetOperation::query()->count());

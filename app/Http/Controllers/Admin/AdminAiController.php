@@ -16,6 +16,7 @@ use App\Services\Ai\Budget\AiBudgetReport;
 use App\Services\Ai\Budget\AiExemptAccounts;
 use App\Services\Ai\Gateway\AiAsk;
 use App\Services\Ai\Gateway\AiCapability;
+use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiQuota;
 use App\Services\Ai\Gateway\AiUsageSummary;
@@ -92,6 +93,8 @@ class AdminAiController extends Controller
             'administration' => $this->administrationPayload(PlatformSetting::current(), $request),
             'providers' => $this->providerOptions(),
             'capabilities' => $this->capabilityOptions(),
+            // Um interruptor por funcionalidade (AdminAiFeatureController grava).
+            'features' => app(AiFeatureSwitches::class)->catalogue(),
             // The meter, for the whole installation, since the start of the
             // month — the same window the organization quotas are counted in,
             // so a figure here and a ceiling on the same screen are
@@ -808,6 +811,7 @@ class AdminAiController extends Controller
             $options[] = ['value' => 'fake', 'label' => 'Simulado (apenas desenvolvimento)'];
         }
 
-        return $options;
+        // Só os aprovados se podem escolher (`lapis.ai.approved_providers`).
+        return array_values(array_filter($options, fn (array $option): bool => $this->providers->isApproved($option['value'])));
     }
 }

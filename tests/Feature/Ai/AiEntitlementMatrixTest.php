@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
 
 /**
@@ -48,6 +49,7 @@ use Tests\TestCase;
  */
 class AiEntitlementMatrixTest extends TestCase
 {
+    use LiftsAiUseCaseLock;
     use RefreshDatabase;
 
     /**
@@ -94,6 +96,7 @@ class AiEntitlementMatrixTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->liftAiUseCaseLock();
 
         $this->seed(EntitlementsSeeder::class);
 

@@ -47,6 +47,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
 
 /**
@@ -62,6 +63,7 @@ use Tests\TestCase;
  */
 class AccompanimentAiExclusionTest extends TestCase
 {
+    use LiftsAiUseCaseLock;
     use RefreshDatabase;
 
     private const PURPOSE = 'FINALIDADE-NAO-PODE-SAIR-DO-EDIFICIO';
@@ -121,6 +123,7 @@ class AccompanimentAiExclusionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->liftAiUseCaseLock();
 
         // Dados criados com o relógio fixo, antes do avanço mais abaixo: com o relógio
         // real, o created_at ficaria no futuro quando a data real passasse a do avanço.

@@ -375,8 +375,8 @@ class InterventionAiSuggestionTest extends TestCase
         $this->asTenant(function (): void {
             $suggester = app(InterventionStrategySuggester::class);
 
-            $this->assertFalse($suggester->isAvailable());
-            $this->assertSame('provider', $suggester->unavailableReason());
+            $this->assertFalse($suggester->isAvailable(new SchoolClass));
+            $this->assertSame('off', $suggester->unavailableReason(new SchoolClass));
         });
     }
 

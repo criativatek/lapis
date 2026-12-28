@@ -57,6 +57,16 @@ class AiTextProviders
         return is_string($configured) && trim($configured) !== '' ? trim($configured) : null;
     }
 
+    /** Se o fornecedor está expressamente aprovado (`lapis.ai.approved_providers`). */
+    public function isApproved(?string $provider): bool
+    {
+        if ($provider === 'fake') {
+            return ! $this->app->isProduction();
+        }
+
+        return in_array($provider, (array) config('lapis.ai.approved_providers'), strict: true);
+    }
+
     /**
      * Why there is no engine, as a slug a screen turns into a sentence — or
      * null when there is one.
@@ -70,6 +80,11 @@ class AiTextProviders
 
         if ($configured === null) {
             return 'off';
+        }
+
+        // Conhecido mas não aprovado: nada é construído nem enviado.
+        if (in_array($configured, ['anthropic', 'gemini', 'chat-completions'], strict: true) && ! $this->isApproved($configured)) {
+            return 'provider_not_approved';
         }
 
         return match ($configured) {
@@ -120,6 +135,12 @@ class AiTextProviders
         }
 
         if ($configured !== 'fake') {
+            // A mesma lista fechada de fornecedores aprovados das contas regulares.
+            if (in_array($configured, ['gemini', 'chat-completions', 'anthropic'], strict: true) && ! $this->isApproved($configured)) {
+                return 'provider_not_approved';
+            }
+
+            // E a credencial é de um só fornecedor.
             if ($configured !== 'anthropic') {
                 return 'credential_missing';
             }

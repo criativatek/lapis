@@ -3,6 +3,8 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AiAdminCredential from '@/components/admin/ai/AiAdminCredential.vue';
 import type { AiAdministration } from '@/components/admin/ai/AiAdminCredential.vue';
+import AiFeatureSwitches from '@/components/admin/ai/AiFeatureSwitches.vue';
+import type { AiFeature } from '@/components/admin/ai/AiFeatureSwitches.vue';
 import AiModelPicker from '@/components/admin/ai/AiModelPicker.vue';
 import AiBudgetPanel from '@/components/admin/AiBudgetPanel.vue';
 import type { AiBudget } from '@/components/admin/AiBudgetPanel.vue';
@@ -116,6 +118,7 @@ type Status = {
 const props = defineProps<{
     settings: Settings;
     status: Status;
+    features?: AiFeature[];
     providers: { value: string; label: string }[];
     capabilities: Capability[];
     usage: Usage;
@@ -249,6 +252,7 @@ const reasons: Record<string, string> = {
     endpoint_missing: 'Falta indicar o endpoint.',
     unknown_driver: 'O fornecedor configurado não existe nesta instalação.',
     fake_in_production: 'O fornecedor simulado não pode ser usado em produção.',
+    provider_not_approved: 'O fornecedor configurado não está aprovado: nenhum pedido é enviado.',
 };
 
 const stateMessage = computed(() =>
@@ -556,6 +560,12 @@ function probeCapability(): void {
                 </Button>
             </div>
         </form>
+
+        <AiFeatureSwitches
+            :features="features ?? []"
+            :quotas="settings.ai_quotas"
+            :engine-off="!status.available"
+        />
 
         <div class="space-y-3 rounded-lg border border-border p-4">
             <div>

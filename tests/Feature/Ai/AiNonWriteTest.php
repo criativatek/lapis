@@ -24,6 +24,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
 
 /**
@@ -54,6 +55,7 @@ use Tests\TestCase;
  */
 class AiNonWriteTest extends TestCase
 {
+    use LiftsAiUseCaseLock;
     use RefreshDatabase;
 
     /**
@@ -83,6 +85,7 @@ class AiNonWriteTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->liftAiUseCaseLock();
 
         $this->teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
