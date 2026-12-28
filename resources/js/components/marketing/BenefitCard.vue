@@ -15,10 +15,12 @@ withDefaults(
         title: string;
         body: string;
         tone?: Tone;
+        /** Etiqueta curta ao lado do título (o plano de que a funcionalidade é). */
+        tag?: string;
         /** On a blue band the card is white on blue; elsewhere it sits on white. */
         onBlue?: boolean;
     }>(),
-    { tone: 'blue', onBlue: false },
+    { tone: 'blue', onBlue: false, tag: undefined },
 );
 
 const DISC: Record<Tone, string> = {
@@ -46,6 +48,16 @@ const DISC: Record<Tone, string> = {
         </span>
         <h3 class="mt-5 text-lg font-semibold tracking-tight text-balance">
             {{ title }}
+            <span
+                v-if="tag"
+                class="ml-1.5 inline-block rounded-full border px-2 py-0.5 align-middle text-[11px] font-semibold tracking-wide"
+                :class="
+                    onBlue
+                        ? 'border-white/40 text-white'
+                        : 'border-blue-200 bg-blue-50 text-blue-800'
+                "
+                >{{ tag }}</span
+            >
         </h3>
         <p
             class="mt-2 text-sm leading-relaxed text-pretty"

@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Entitlements\ExperimentalCapabilities;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,7 @@ class GrantCapabilitiesDirectly
         $startsAt ??= Carbon::now();
         $grant = DB::transaction(function () use ($organization, $operator, $durationDays, $reason, $startsAt, $modules): CapabilityGrant {
             $grant = new CapabilityGrant;
-            $grant->forceFill(['organization_id' => $organization->getKey(), 'source' => CapabilityGrantSource::Direct, 'capability_voucher_id' => null, 'granted_by' => $operator->getKey(), 'reason' => trim($reason), 'starts_at' => $startsAt, 'expires_at' => $startsAt->copy()->addDays($durationDays)]);
+            $grant->forceFill(['organization_id' => $organization->getKey(), 'source' => CapabilityGrantSource::Direct, 'capability_voucher_id' => null, 'granted_by' => $operator->getKey(), 'reason' => trim($reason), 'starts_at' => $startsAt, 'expires_at' => ExperimentalCapabilities::expiresAt($modules->pluck('key')->all(), $startsAt, $durationDays)]);
             $grant->save();
             $grant->modules()->attach($modules->modelKeys());
 

@@ -15,6 +15,8 @@ export function testOffer(open = true, aiAvailable = false): Offer {
             renewalPrice: '39,92 €',
         },
         aiAvailable,
+        aiStrategies: aiAvailable,
+        aiReports: aiAvailable,
         aiNotice: aiAvailable
             ? 'Fase experimental da IA.'
             : 'As funcionalidades de IA estão temporariamente indisponíveis.',

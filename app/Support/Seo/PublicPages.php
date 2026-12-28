@@ -2,7 +2,6 @@
 
 namespace App\Support\Seo;
 
-use App\Services\Ai\AiExternalCommunication;
 use App\Support\Commercial\CommercialOffer;
 use App\Support\Legal\LegalDocuments;
 
@@ -113,7 +112,7 @@ class PublicPages
             self::feature('educacao-especial-e-inclusao', 'Educação Especial e Inclusão para professores | Lapispro',
                 'Acompanhe alunos com ou sem turma: medidas, adaptações, objetivos, apoios no horário, diário de intervenção e colaboração entre profissionais.'),
             self::feature('colaboracao', 'Colaboração entre professores | Lapispro',
-                'Pedidos de colaboração entre colegas, com prazos e respostas registadas, partilha da configuração de avaliação e continuidade quando um professor é substituído.'),
+                'Pedidos de colaboração entre colegas, com prazos e respostas registadas, e partilha da configuração de avaliação com quem ensina a mesma disciplina.'),
             self::feature('importar-e-exportar', 'Importar do Intuitivo e preencher o INOVAR | Lapispro',
                 'Traga as correções de testes do Intuitivo, preencha a grelha de avaliação do INOVAR, importe listas de turma e exporte todos os seus dados.'),
 
@@ -194,7 +193,7 @@ class PublicPages
 
         // A IA só é nomeada como área enquanto o servidor a der como disponível.
         if (str_contains($page['description'], ':areas')) {
-            $areas = app(AiExternalCommunication::class)->allowed() ? ', colaboração e IA' : ' e colaboração';
+            $areas = app(CommercialOffer::class)->anyAdvertisedAi() ? ', colaboração e IA' : ' e colaboração';
             $page['description'] = str_replace(':areas', $areas, $page['description']);
         }
 

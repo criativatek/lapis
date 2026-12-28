@@ -65,7 +65,7 @@ class RenewCapabilityGrant
                 'granted_by' => $operator->getKey(),
                 'reason' => mb_substr('Renovação: '.($grant->reason ?? 'atribuição temporária'), 0, 500),
                 'starts_at' => $startsAt,
-                'expires_at' => $startsAt->copy()->addDays($durationDays),
+                'expires_at' => ExperimentalCapabilities::expiresAt($grant->modules->pluck('key')->all(), $startsAt, $durationDays),
             ]);
             $renewal->save();
             $renewal->modules()->attach($moduleIds);

@@ -299,9 +299,14 @@ class AdminCommercialController extends Controller
                     // Uma renovação agendada (começa no fim da atual): ainda não dá acesso, mas revoga-se.
                     'scheduled' => $grant->revoked_at === null && $grant->starts_at->gt(now()),
                     'modules' => $grant->modules->map(fn (Module $module): array => ['key' => $module->key, 'name' => $module->name]),
+                    // A renovação começa onde esta acaba: a sugestão conta a partir daí.
+                    'renewalDays' => ExperimentalCapabilities::suggestedDays(
+                        $grant->modules->pluck('key')->all(),
+                        $grant->expires_at->isFuture() ? $grant->expires_at : now(),
+                    ),
                 ])->values(),
             // As capacidades experimentais (o Acompanhamento) sugerem 90 dias, renováveis (decisão de 2026-12-09).
-            'capabilityDefaults' => ['experimentalKeys' => ExperimentalCapabilities::KEYS, 'experimentalDays' => ExperimentalCapabilities::DEFAULT_DAYS],
+            'capabilityDefaults' => ['experimentalKeys' => ExperimentalCapabilities::KEYS, 'experimentalDays' => ExperimentalCapabilities::DEFAULT_DAYS, 'higherEducationDays' => ExperimentalCapabilities::suggestedDays(['higher_education']), 'higherEducationEndsOn' => ExperimentalCapabilities::higherEducationEndsOn()?->format('d/m/Y')],
             'payments' => $payments->map(fn (SubscriptionPayment $payment): array => [
                 'ulid' => $payment->ulid,
                 'amount_cents' => $payment->amount_cents,

@@ -10,7 +10,11 @@ import { Button } from '@/components/ui/button';
  * de parecer uma avaria. «Ver planos» só para quem pode mudar o plano — um
  * membro de uma organização institucional não pode.
  */
-defineProps<{ canManagePlan: boolean }>();
+defineProps<{
+    canManagePlan: boolean;
+    /** Área que nenhum plano inclui: não se convida a mudar de plano. */
+    experimental?: boolean;
+}>();
 </script>
 
 <template>
@@ -19,11 +23,17 @@ defineProps<{ canManagePlan: boolean }>();
     <div class="mx-auto w-full max-w-2xl p-4">
         <EmptyState
             :icon="Lock"
-            title="Esta funcionalidade não está incluída no plano atual."
+            :title="
+                experimental
+                    ? 'Esta área está em fase experimental.'
+                    : 'Esta funcionalidade não está incluída no plano atual.'
+            "
             :description="
-                canManagePlan
-                    ? 'Pode ver o que cada plano inclui e mudar de plano quando quiser.'
-                    : 'Se precisar dela, fale com o responsável da sua organização.'
+                experimental
+                    ? 'Não vem incluída automaticamente em nenhum plano: o acesso é ativado caso a caso. Se precisar dela, fale connosco.'
+                    : canManagePlan
+                      ? 'Pode ver o que cada plano inclui e mudar de plano quando quiser.'
+                      : 'Se precisar dela, fale com o responsável da sua organização.'
             "
         >
             <template #action>
@@ -31,7 +41,10 @@ defineProps<{ canManagePlan: boolean }>();
                     <Button as-child variant="outline">
                         <Link href="/dashboard">Voltar ao painel</Link>
                     </Button>
-                    <Button v-if="canManagePlan" as-child>
+                    <Button v-if="experimental" as-child>
+                        <Link href="/support/novo">Falar connosco</Link>
+                    </Button>
+                    <Button v-else-if="canManagePlan" as-child>
                         <Link href="/settings/plan">Ver planos</Link>
                     </Button>
                 </div>

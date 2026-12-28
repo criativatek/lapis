@@ -930,3 +930,82 @@ describe('AI is not offered as available while it is suspended', () => {
         });
     });
 });
+
+describe('what the comparison and the questions say about access', () => {
+    const rowsFor = (label: string) => {
+        const [base, pro] = plans();
+        const row = COMPARE_ROWS.find((r) => r.label === label)!;
+
+        return [
+            availability(row, base.key, base.moduleKeys),
+            availability(row, pro.key, pro.moduleKeys),
+        ];
+    };
+
+    it('lists the Pro capabilities that used to be missing, from the seeder', () => {
+        for (const label of [
+            'Ligações para a autoavaliação dos alunos',
+            'Importação de grelhas de correção',
+            'Preenchimento da grelha do INOVAR',
+            'Convidar colegas e iniciar pedidos diretos',
+            'Partilha da configuração de avaliação',
+        ]) {
+            expect(rowsFor(label), label).toEqual(['absent', 'included']);
+        }
+
+        expect(
+            rowsFor(
+                'Receber e responder a pedidos de colaboração, ou prepará-los para enviar por fora',
+            ),
+        ).toEqual(['included', 'included']);
+    });
+
+    it('says the two experimental areas come with no plan', () => {
+        const text = squish(
+            mount(LandingCompare, {
+                props: { plans: plans(), offer: testOffer() },
+            }).text(),
+        );
+
+        expect(text).toContain(
+            'não vêm incluídos automaticamente em nenhum plano',
+        );
+    });
+
+    it('answers about Ensino Superior without promising an open door', () => {
+        const text = squish(
+            mount(LandingFaq, { props: { offer: testOffer() } }).text(),
+        );
+
+        expect(text).toContain('31 de agosto de 2027');
+        expect(text).toContain('Não está aberta à ativação direta');
+        expect(text).toContain('não há cobrança automática');
+    });
+
+    it('does not call the report rewriting unavailable when only it is on', () => {
+        const offer = {
+            ...testOffer(),
+            aiStrategies: false,
+            aiReports: true,
+        };
+        const text = squish(
+            mount(LandingCompare, {
+                props: { plans: plans(), offer },
+            }).text(),
+        );
+
+        expect(text).toContain('IA pedagógica (temporariamente indisponível)');
+        expect(text).not.toContain(
+            'IA aplicada a relatórios (temporariamente indisponível)',
+        );
+    });
+
+    it('keeps the experimental note outside the collapsed table', () => {
+        const wrapper = mount(LandingCompare, {
+            props: { plans: plans(), offer: testOffer() },
+        });
+        const note = wrapper.get('[data-test="experimental-areas"]').element;
+
+        expect(note.closest('details')).toBeNull();
+    });
+});

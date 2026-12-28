@@ -52,7 +52,7 @@ class AccompanimentModuleTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)->get('/acompanhamento')->assertForbidden()
-            ->assertInertia(fn ($page) => $page->component('ModuleUnavailable'));
+            ->assertInertia(fn ($page) => $page->component('ModuleUnavailable')->where('experimental', true));
 
         $this->actingAs($user)->post('/acompanhamento', ['mode' => 'new', 'identification_kind' => 'pseudonym', 'responsibility' => 'tutoring'])->assertForbidden();
         $this->actingAs($user)->get('/acompanhamento/medidas')->assertForbidden();

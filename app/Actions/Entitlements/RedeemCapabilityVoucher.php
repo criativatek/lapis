@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\CapabilityVoucherUnavailable;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Entitlements\ExperimentalCapabilities;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,7 @@ class RedeemCapabilityVoucher
                 throw new CapabilityVoucherUnavailable(__('Este código não contém capacidades.'));
             }
             $grant = new CapabilityGrant;
-            $grant->forceFill(['organization_id' => $organization->getKey(), 'source' => CapabilityGrantSource::Voucher, 'capability_voucher_id' => $voucher->getKey(), 'granted_by' => $redeemer->getKey(), 'reason' => null, 'starts_at' => $now, 'expires_at' => $now->copy()->addDays($voucher->duration_days)]);
+            $grant->forceFill(['organization_id' => $organization->getKey(), 'source' => CapabilityGrantSource::Voucher, 'capability_voucher_id' => $voucher->getKey(), 'granted_by' => $redeemer->getKey(), 'reason' => null, 'starts_at' => $now, 'expires_at' => ExperimentalCapabilities::expiresAt($voucher->modules->pluck('key')->all(), $now, $voucher->duration_days)]);
             $grant->save();
             $grant->modules()->attach($modules->modelKeys());
             $redemption = new CapabilityVoucherRedemption;
