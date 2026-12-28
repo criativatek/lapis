@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBenefitType;
 use App\Services\Ai\AiExternalCommunication;
+use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Support\Commercial\CheckoutUnavailable;
@@ -30,7 +31,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
-use Mockery\MockInterface;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use RecursiveDirectoryIterator;
@@ -624,7 +625,7 @@ class CommercialOffer2027Test extends TestCase
     public function the_ai_notice_follows_the_server_suspension(bool $allowed, array $on, bool $strategies, bool $reports, string $notice, string $suffix): void
     {
         config(['lapis.ai.driver' => 'fake']);
-        $this->mock(AiExternalCommunication::class, fn (MockInterface $mock) => $mock->shouldReceive('allowed')->andReturn($allowed));
+        $this->allowExternalAi($allowed);
         // Os testes ligam todas as funcionalidades (AllAiFeaturesOn); aqui valem os interruptores reais.
         $this->app->bind(AiFeatureSwitches::class, AiFeatureSwitches::class);
         foreach ($on as $useCase) {
@@ -661,11 +662,19 @@ class CommercialOffer2027Test extends TestCase
         ];
     }
 
+    /** Só o interruptor é simulado: `readyToServe()` corre de verdade e continua a perguntar pelo fornecedor. */
+    private function allowExternalAi(bool $allowed): void
+    {
+        $mock = Mockery::mock(AiExternalCommunication::class, [app(AiTextProviders::class)])->makePartial();
+        $mock->shouldReceive('allowed')->andReturn($allowed);
+        $this->app->instance(AiExternalCommunication::class, $mock);
+    }
+
     #[Test]
     public function the_ai_is_not_announced_without_a_configured_provider(): void
     {
         config(['lapis.ai.driver' => null]);
-        $this->mock(AiExternalCommunication::class, fn (MockInterface $mock) => $mock->shouldReceive('allowed')->andReturn(true));
+        $this->allowExternalAi(true);
 
         $this->assertSame(CommercialOffer::AI_SUSPENDED_NOTICE, app(CommercialOffer::class)->aiNotice());
     }

@@ -314,17 +314,26 @@ class AssistedErasureCommandsTest extends TestCase
         config(['lapis.higher_education.grid_comments' => true]);
         $grid = $this->grid(0, ['10']);
         $enrollment = $this->inTenant($this->heOrganization, fn () => $this->target()->enrollments()->firstOrFail());
-        $this->heAct()->put("/superior/grelhas/{$grid->ulid}/comentario", [
-            'enrollment' => $enrollment->ulid, 'comment' => 'Texto fictício sobre o estudante', 'version' => 0,
-        ])->assertOk();
+        $other = collect($this->heEnrollments)->first(fn ($candidate) => $candidate->id !== $enrollment->id);
+        foreach ([$enrollment, $other] as $commented) {
+            $this->heAct()->put("/superior/grelhas/{$grid->ulid}/comentario", [
+                'enrollment' => $commented->ulid, 'comment' => 'Texto fictício sobre o estudante', 'version' => 0,
+            ])->assertOk();
+        }
         $versionBefore = (int) DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment_version');
 
         $this->assertSame(1, $this->report()['details']['grid_comments']);
         $this->assertSame('applied', $this->report($this->applying())['status']);
 
-        $this->assertSame(0, DB::table('higher_education_grid_students')->whereNotNull('comment')->count());
+        // Só o comentário deste estudante sai; o do colega fica.
+        $this->assertSame([$other->id], DB::table('higher_education_grid_students')->whereNotNull('comment')->pluck('enrollment_id')->all());
         $this->assertSame($versionBefore + 1, (int) DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment_version'));
         $this->assertSame('nothing', $this->report($this->applying())['status']);
+        // Um separador aberto com a versão antiga não regrava o texto em silêncio.
+        $this->heAct()->put("/superior/grelhas/{$grid->ulid}/comentario", [
+            'enrollment' => $enrollment->ulid, 'comment' => 'Texto fictício sobre o estudante', 'version' => $versionBefore,
+        ])->assertStatus(409);
+        $this->assertNull(DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment'));
     }
 
     public function test_purging_exports_removes_the_files_and_is_audited(): void
