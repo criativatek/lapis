@@ -32,8 +32,10 @@ flutuante «Reportar problema» ficam como sempre. A única novidade é a escolh
 Aparência (e, nas contas novas, o cartão de acolhimento, que só oferece «Ligar o Lápis» a quem o
 desligou; a quem já o tem em «Discreta» ou «Completa» não há convite).
 
-Só com «Completa» ou «Discreta» há «Ajuda» em texto e o ícone «Reportar problema» na barra de
-topo, sem botão flutuante. O painel tem só ajuda local (artigos da página, pesquisa, Centro de
+Só com «Completa» ou «Discreta» há «Ajuda» e o ícone «Reportar problema» na barra de topo, sem
+botão flutuante. «Ajuda» tem texto a partir de `sm`; no telemóvel é só o ícone (nome acessível
+«Ajuda»), e os chips do ano e da turma encolhem com reticências, para a barra ficar numa linha
+de 56 px sem se sobrepor aos atalhos (0.335.10). O painel tem só ajuda local (artigos da página, pesquisa, Centro de
 Ajuda, reporte). Nada disto depende da IA. Sem os recursos gráficos, comporta-se como desligada.
 
 ## Onde há figura

@@ -4,7 +4,6 @@ import HeaderActions from '@/components/HeaderActions.vue';
 import LapisHeaderHelp from '@/components/lapis/LapisHeaderHelp.vue';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { useLapisHelp } from '@/composables/useLapisHelp';
 import type { BreadcrumbItem } from '@/types';
 
 // Declared so it is consumed rather than falling through onto <header>. The
@@ -19,9 +18,8 @@ withDefaults(
 
 // Com o «Lápis» ativo há «Ajuda» na barra. Desde a 0.335.10 («Discreta» por defeito) isso é
 // quase toda a gente: no telemóvel «Ajuda» é só o ícone e a barra fica numa linha, com a mesma
-// altura de sempre. Só se o ano e a turma não couberem (nomes longos) a barra cresce e os
-// botões passam para baixo, em vez de se sobreporem.
-const { active } = useLapisHelp();
+// altura de sempre. Quando falta espaço, os chips do ano e da turma encolhem com reticências
+// (ContextBar): a barra nunca quebra nem se sobrepõe aos atalhos.
 </script>
 
 <template>
@@ -30,10 +28,6 @@ const { active } = useLapisHelp();
          sidebar e os atalhos têm 44px; de `md` para cima encolhem. -->
     <header
         class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 transition-[width,height] ease-linear sm:px-4"
-        :class="{
-            'max-sm:h-auto max-sm:min-h-14 max-sm:flex-wrap max-sm:gap-x-0.5':
-                active,
-        }"
         data-app-header
     >
         <!-- No telemóvel o «Menu» da navegação inferior é o único acesso: um só. -->

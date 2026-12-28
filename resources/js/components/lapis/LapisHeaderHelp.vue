@@ -8,8 +8,8 @@ import { useLapisHelp } from '@/composables/useLapisHelp';
  *
  * Com «Discreta» por defeito (0.335.10) o botão passa a existir para quase todos: abaixo de `sm`
  * mostra só o ícone, para o cabeçalho do telemóvel continuar numa linha (com o texto passava a duas
- * e empurrava a grelha e a pauta 49 px para baixo). O texto fica para leitores de ecrã, e a área
- * de toque mantém 44×44 px.
+ * e empurrava a grelha e a pauta 49 px para baixo). O texto fica para leitores de ecrã; a área de
+ * toque é a dos outros atalhos (44×44, ou 40×44 abaixo de 480 px — identidade.css).
  */
 const { active, open, openPanel } = useLapisHelp();
 </script>

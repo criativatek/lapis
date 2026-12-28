@@ -100,7 +100,7 @@ function selectAcademicYear(ulid: string, isCurrent: boolean): void {
                     title="Ano letivo"
                     :class="[
                         chipSelected,
-                        'shrink-0 transition-colors hover:border-primary/40',
+                        'min-w-0 transition-colors hover:border-primary/40',
                     ]"
                     data-testid="academic-year-chip"
                 >
@@ -109,7 +109,7 @@ function selectAcademicYear(ulid: string, isCurrent: boolean): void {
                         aria-hidden="true"
                     />
                     <span class="sr-only">Ano letivo:</span>
-                    <span class="whitespace-nowrap">{{
+                    <span class="truncate whitespace-nowrap">{{
                         academicYearChipText
                     }}</span>
                     <span
@@ -174,7 +174,7 @@ function selectAcademicYear(ulid: string, isCurrent: boolean): void {
             title="Ano letivo"
             :class="[
                 chipNeutral,
-                'shrink-0 transition-colors hover:border-primary/40 hover:text-foreground',
+                'min-w-0 transition-colors hover:border-primary/40 hover:text-foreground',
             ]"
             data-testid="academic-year-chip"
         >
@@ -183,7 +183,9 @@ function selectAcademicYear(ulid: string, isCurrent: boolean): void {
                 aria-hidden="true"
             />
             <span class="sr-only">Ano letivo:</span>
-            <span class="whitespace-nowrap">{{ academicYearChipText }}</span>
+            <span class="truncate whitespace-nowrap">{{
+                academicYearChipText
+            }}</span>
         </Link>
 
         <!-- A turma em vista: só nas rotas que ligaram uma. Trocar leva à
