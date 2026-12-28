@@ -27,7 +27,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.335.11] — 2026-12-28
 
-> **O site e os planos dizem exatamente o que está disponível, e o trabalho do Ensino Superior nunca fica fechado.** Sem alterações aos seus dados.
+> **Grelhas de correção do Ensino Superior mais completas, site e planos rigorosos, e o trabalho do Ensino Superior nunca fica fechado.** Sem alterações aos seus dados.
+
+### Novo
+- Ensino Superior — grelhas de correção: pode reutilizar a estrutura de outra grelha sua (questões, cotações e critérios, sem pontuações), dividir uma questão em alíneas, ver subtotais por grupo e escrever o critério de correção de cada questão, visível durante a correção.
+- Ensino Superior — grelhas de correção: exportação em Excel e CSV e uma página para imprimir, com a classificação pela grelha e o estado na pauta lado a lado.
 
 ### Melhorado
 - As páginas públicas, a comparação de planos e o Plano passam a dizer com mais rigor o que está incluído em cada plano: o que é do plano Pro aparece assinalado, e as áreas em fase experimental (Educação Especial e Inclusão, Ensino Superior) aparecem como tal, com uma ligação para falar connosco.
