@@ -42,6 +42,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 ### Interno
 - Comandos de apoio a pedidos de apagamento, com simulação por omissão e registo na auditoria.
 - Revisão dos textos sobre a inteligência artificial nas páginas públicas: só anunciam o que estiver ligado.
+- Base técnica para ligar uma conta pessoal de um fornecedor de IA, faturada diretamente ao professor; publicada desligada.
 
 ## [0.335.10] — 2026-12-28
 
