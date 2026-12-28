@@ -5,6 +5,7 @@ namespace App\Services\Ai\Gateway;
 use App\Models\AiUsageEvent;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Ai\Budget\AiExemptAccounts;
 
 /**
  * Writes one row of `ai_usage_events` per call, whatever happened.
@@ -137,6 +138,7 @@ class AiUsageRecorder
             // column stays, nullable, only for the rows recorded before.
             'subject_hash' => null,
             'created_at' => now(),
+            'budget_exempt' => app(AiExemptAccounts::class)->includes($user),
         ]);
     }
 

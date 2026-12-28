@@ -89,7 +89,9 @@ class HelpAssistantController extends Controller
             // race no ordinary request hits. Worded here rather than through
             // `publicMessage()`, which names «o apoio à redação» — a different
             // feature, and a confusing thing to read in the Centro de Ajuda.
-            return $this->failed(self::unavailableMessage($exception->reason()));
+            return $this->failed($exception->reason() === AiUnavailable::SUPPORT_SESSION
+                ? $exception->publicMessage()
+                : self::unavailableMessage($exception->reason()));
         } catch (AiQuotaExceeded $exception) {
             // A ceiling, not a failure: trying again in a second will not help,
             // and the message says when it will. `publicMessage()` already

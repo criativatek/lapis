@@ -11,4 +11,7 @@ interface AiBudgetAlerts
     public function thresholdReached(string $month, int $threshold): void;
 
     public function refusing(string $month): void;
+
+    /** The exempt accounts crossed `$multiple` times their warning step. */
+    public function exemptThresholdReached(string $month, int $multiple): void;
 }

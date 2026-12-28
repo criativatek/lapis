@@ -15,12 +15,17 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * THE GLOBAL MONTHLY BUDGET: reserve the maximum, then settle what was charged.
+ * THE MONTHLY BUDGET OF THE REGULAR USERS: reserve the maximum, then settle what was charged.
  *
  * ONE CEILING FOR THE WHOLE PLATFORM, across every organization, user, provider
  * and model. There is no top-up and no switching to another provider: when the
  * balance cannot cover the dearest possible outcome of a request, the request is
  * not sent.
+ *
+ * THE EXEMPT ACCOUNTS ARE A SECOND SET OF TOTALS in the same month row
+ * (`AiFundingSource::Exempt`): same reservation, settlement and reconciliation,
+ * but no money limit of any kind here; they neither spend the budget nor count
+ * in anybody's daily share. Their warnings only inform.
  *
  * EVERY WRITE HAPPENS WHILE HOLDING THE MONTH'S ROW (`lockForUpdate`), so the
  * last of the balance goes to one request only.
@@ -65,7 +70,11 @@ class AiBudgetLedger
         $rate = $this->settings->usdToEur();
         $surcharge = $this->settings->surchargePercent();
 
-        if ($budget === null || $rate === null || $surcharge === null || $request->maxOutputTokens === null) {
+        // The budget is the regular users'; an exempt call does not depend on it.
+        // It does depend on a price, so that it can be accounted for.
+        $exempt = $funding === AiFundingSource::Exempt;
+
+        if ((! $exempt && $budget === null) || $rate === null || $surcharge === null || $request->maxOutputTokens === null) {
             throw AiBudgetExceeded::unconfigured();
         }
 
@@ -83,26 +92,12 @@ class AiBudgetLedger
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $outcome = DB::transaction(function () use ($provider, $ask, $organization, $user, $funding, $budget, $rate, $surcharge, $amount, $priceList, $inputTokens, $request, $month, $day): AiBudgetOperation|string {
+        $outcome = DB::transaction(function () use ($provider, $ask, $organization, $user, $funding, $exempt, $budget, $rate, $surcharge, $amount, $priceList, $inputTokens, $request, $month, $day): AiBudgetOperation|string {
             $ledger = $this->locked($month);
-            $committed = $ledger->reserved_micros + $ledger->settled_micros + $this->carriedOverMicros($month);
+            $refusal = $exempt ? null : $this->budgetRefusal($ledger, $user, $day, $amount, (int) $budget);
 
-            if ($committed + $amount > $budget) {
-                // Calls still in flight give balance back when they settle;
-                // stale reservations do not, so they count as spent here.
-                if ($ledger->settled_micros + $this->staleMicros($month) + $amount <= $budget) {
-                    return AiBudgetExceeded::BUSY;
-                }
-
-                $this->noteExhausted($ledger);
-
-                return AiBudgetExceeded::EXHAUSTED;
-            }
-
-            $concentration = $user === null ? null : $this->concentration($user, $day, $amount, $budget - $committed);
-
-            if ($concentration !== null) {
-                return $concentration;
+            if ($refusal !== null) {
+                return $refusal;
             }
 
             $operation = AiBudgetOperation::create([
@@ -128,8 +123,14 @@ class AiBudgetLedger
                 'created_at' => now(),
             ]);
 
-            $ledger->reserved_micros += $amount;
-            $this->raiseAlerts($ledger, $budget);
+            if ($exempt) {
+                $ledger->exempt_reserved_micros += $amount;
+                $this->raiseExemptAlerts($ledger);
+            } else {
+                $ledger->reserved_micros += $amount;
+                $this->raiseAlerts($ledger, (int) $budget);
+            }
+
             $ledger->save();
 
             return $operation;
@@ -144,6 +145,26 @@ class AiBudgetLedger
             AiBudgetExceeded::BUSY => AiBudgetExceeded::busy(),
             default => AiBudgetExceeded::exhausted(),
         };
+    }
+
+    /** Why the budget does not cover this regular request, or null when it does. */
+    protected function budgetRefusal(AiBudgetMonth $ledger, ?User $user, string $day, int $amount, int $budget): ?string
+    {
+        $committed = $ledger->reserved_micros + $ledger->settled_micros + $this->carriedOverMicros($ledger->month);
+
+        if ($committed + $amount > $budget) {
+            // Calls still in flight give balance back when they settle;
+            // stale reservations do not, so they count as spent here.
+            if ($ledger->settled_micros + $this->staleMicros($ledger->month) + $amount <= $budget) {
+                return AiBudgetExceeded::BUSY;
+            }
+
+            $this->noteExhausted($ledger);
+
+            return AiBudgetExceeded::EXHAUSTED;
+        }
+
+        return $user === null ? null : $this->concentration($user, $day, $amount, $budget - $committed);
     }
 
     /**
@@ -289,16 +310,18 @@ class AiBudgetLedger
     protected function staleMicros(string $month): int
     {
         return $this->carriedOverMicros($month) + (int) AiBudgetOperation::query()
+            ->where('funding_source', AiFundingSource::Platform->value)
             ->where('status', AiBudgetOperation::RESERVED)
             ->where('month', $month)
             ->where('created_at', '<=', now()->subMinutes($this->settings->pendingAfterMinutes()))
             ->sum('reserved_micros');
     }
 
-    /** Unsettled reservations of months before `$month`. */
-    public function carriedOverMicros(string $month): int
+    /** Unsettled reservations of months before `$month`, of one account of the ledger. */
+    public function carriedOverMicros(string $month, AiFundingSource $funding = AiFundingSource::Platform): int
     {
         return (int) AiBudgetOperation::query()
+            ->where('funding_source', $funding->value)
             ->where('status', AiBudgetOperation::RESERVED)
             ->where('month', '<', $month)
             ->sum('reserved_micros');
@@ -342,13 +365,24 @@ class AiBudgetLedger
                 'settled_at' => now(),
             ])->save();
 
-            $ledger->reserved_micros = max(0, $ledger->reserved_micros - $held);
-            $ledger->settled_micros = max(0, $ledger->settled_micros - $previous + $amount);
+            $current = $ledger->month === $this->currentMonth();
 
-            $budget = $this->settings->monthlyMicros();
+            if ($live->funding_source === AiFundingSource::Exempt->value) {
+                $ledger->exempt_reserved_micros = max(0, $ledger->exempt_reserved_micros - $held);
+                $ledger->exempt_settled_micros = max(0, $ledger->exempt_settled_micros - $previous + $amount);
 
-            if ($budget !== null && $ledger->month === $this->currentMonth()) {
-                $this->raiseAlerts($ledger, $budget);
+                if ($current) {
+                    $this->raiseExemptAlerts($ledger);
+                }
+            } else {
+                $ledger->reserved_micros = max(0, $ledger->reserved_micros - $held);
+                $ledger->settled_micros = max(0, $ledger->settled_micros - $previous + $amount);
+
+                $budget = $this->settings->monthlyMicros();
+
+                if ($budget !== null && $current) {
+                    $this->raiseAlerts($ledger, $budget);
+                }
             }
 
             $ledger->save();
@@ -473,6 +507,7 @@ class AiBudgetLedger
         }
 
         $mine = fn () => AiBudgetOperation::query()
+            ->where('funding_source', AiFundingSource::Platform->value)
             ->where('user_id', $user->getKey())
             ->where('day', $day);
 
@@ -510,6 +545,32 @@ class AiBudgetLedger
 
             $this->alerts->thresholdReached($ledger->month, $threshold);
         }
+    }
+
+    /**
+     * A warning at one, two, … times the configured step, once each per month;
+     * a single call that crosses several raises the highest. It informs and
+     * nothing else. Called with the month row locked.
+     */
+    protected function raiseExemptAlerts(AiBudgetMonth $ledger): void
+    {
+        $step = $this->settings->exemptAlertMicros();
+
+        if ($step === null) {
+            return;
+        }
+
+        $committed = $ledger->exempt_reserved_micros + $ledger->exempt_settled_micros
+            + $this->carriedOverMicros($ledger->month, AiFundingSource::Exempt);
+        $multiple = intdiv($committed, $step);
+
+        if ($multiple * $step <= $ledger->exempt_alerted_micros) {
+            return;
+        }
+
+        $ledger->exempt_alerted_micros = $multiple * $step;
+
+        $this->alerts->exemptThresholdReached($ledger->month, $multiple);
     }
 
     /** One record a month of the first request the balance could not cover. */

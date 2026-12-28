@@ -842,7 +842,11 @@ class StudentProgressController extends Controller
             throw ValidationException::withMessages([
                 'teacher_objective' => $exception->publicMessage(),
             ]);
-        } catch (AiUnavailable) {
+        } catch (AiUnavailable $exception) {
+            if ($exception->reason() === AiUnavailable::SUPPORT_SESSION) {
+                return $this->suggestionFailed($exception->publicMessage());
+            }
+
             // Not `$exception->publicMessage()`: that message is worded for
             // «Aperfeiçoar redação» specifically (AiUnavailable is shared
             // infrastructure, and this is the one message that names a
@@ -997,7 +1001,9 @@ class StudentProgressController extends Controller
         } catch (AiUnavailable $exception) {
             // `isAvailable()` was checked above; this only fires in a race no
             // ordinary request hits.
-            return $this->synthesisFailed(self::synthesisUnavailableMessage($exception->reason()));
+            return $this->synthesisFailed($exception->reason() === AiUnavailable::SUPPORT_SESSION
+                ? $exception->publicMessage()
+                : self::synthesisUnavailableMessage($exception->reason()));
         } catch (AiQuotaExceeded $exception) {
             // A ceiling, not a failure. `publicMessage()` already says whether
             // the exhausted window is the teacher's day, the school's month or

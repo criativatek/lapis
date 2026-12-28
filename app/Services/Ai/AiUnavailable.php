@@ -50,6 +50,31 @@ class AiUnavailable extends RuntimeException
         );
     }
 
+    /**
+     * The administration workspace cannot be used. Nothing else is used in its
+     * place: not the production credential, not the regular budget.
+     */
+    public static function administrationCredential(): self
+    {
+        return new self(
+            'The administration AI credential is unavailable or was rejected.',
+            'A credencial de administração da inteligência artificial não está disponível. Não foi usada a credencial de produção nem o orçamento dos restantes utilizadores.',
+            'provider',
+        );
+    }
+
+    public const SUPPORT_SESSION = 'support_session';
+
+    /** A technician inside an exempt account: see `AiExemptAccounts::isInSupportSession()`. */
+    public static function supportSession(): self
+    {
+        return new self(
+            'AI is not used in a support session on an exempt account.',
+            'Numa sessão de apoio técnico nesta conta, a inteligência artificial não pode ser usada: a conta tem um regime próprio, que só a própria pessoa utiliza. Nenhum pedido foi enviado.',
+            self::SUPPORT_SESSION,
+        );
+    }
+
     /** A funcionalidade está desligada no backoffice. */
     public static function featureOff(): self
     {
