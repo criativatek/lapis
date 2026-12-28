@@ -100,7 +100,10 @@ function selectAcademicYear(ulid: string, isCurrent: boolean): void {
                     title="Ano letivo"
                     :class="[
                         chipSelected,
-                        'min-w-0 transition-colors hover:border-primary/40',
+                        // Com instituição (superior) é ela que encolhe; sem ela o chip do ano
+                        // não encolhe a partir de `sm` e é a turma que leva reticências.
+                        currentInstitution ? 'min-w-0' : 'min-w-0 sm:shrink-0',
+                        'transition-colors hover:border-primary/40',
                     ]"
                     data-testid="academic-year-chip"
                 >
