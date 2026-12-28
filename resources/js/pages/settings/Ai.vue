@@ -23,7 +23,7 @@ const props = defineProps<{
         monthlyCapUsd: number | null;
         keyPageUrl: string | null;
     } | null;
-    previousKey: { hint: string | null; keyPageUrl: string } | null;
+    previousKeys: { hint: string | null; keyPageUrl: string }[];
     orphanKeyUrl: string | null;
     models: { id: string; label: string }[];
     verification: {
@@ -205,12 +205,12 @@ const when = (iso: string) => new Date(iso).toLocaleString('pt-PT');
             </p>
         </div>
 
-        <p v-if="previousKey" class="text-sm">
-            A chave anterior (…{{ previousKey.hint }}) já não está guardada no
-            Lapispro, mas pode continuar ativa.
+        <p v-for="old in previousKeys" :key="old.keyPageUrl" class="text-sm">
+            A chave anterior (…{{ old.hint }}) já não está guardada no Lapispro,
+            mas pode continuar ativa.
             <a
                 class="underline"
-                :href="previousKey.keyPageUrl"
+                :href="old.keyPageUrl"
                 target="_blank"
                 rel="noopener noreferrer"
             >

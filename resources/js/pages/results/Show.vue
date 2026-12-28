@@ -19,6 +19,7 @@ import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading, staleProposalReason } from '@/lib/finalClassification';
 import type { FullAbsenceState } from '@/lib/participation';
 import { withFullAbsence } from '@/lib/participation';
+import { personalAiSentence } from '@/lib/personalAi';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import type { RectificationReasonOption, RectificationState } from '@/lib/rectification';
 import { pct, TREND_SHAPE, trendArrow, trendClasses, trendTitle } from '@/lib/results';
@@ -213,7 +214,10 @@ const aiUnavailableMessage = computed(() => {
         return 'A análise da avaliação com IA não está disponível nesta turma.';
     }
 
-    return 'A análise da avaliação com IA não está configurada nesta instalação.';
+    return (
+        personalAiSentence(props.ai.reason) ??
+        'A análise da avaliação com IA não está configurada nesta instalação.'
+    );
 });
 
 const aiInsufficientEvidenceMessage = computed(
