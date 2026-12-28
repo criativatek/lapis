@@ -284,6 +284,7 @@ impacto. Antes dessa data a secção, a data e as versões aceites ficam como es
 **Verificações datadas:**
 
 - Reverificar a certificação DPF da Cloudflare e do GitHub antes de 03/08/2027.
+- Rever a avaliação do impacto da transferência para a Anthropic até 27/12/2027 (o texto da Política promete uma revisão anual), e sempre que mudem as regiões, a retenção, os subcontratantes ou o modelo usado. A avaliação está registada na documentação privada de conformidade.
 
 ## Nota interna — Regulamento da IA
 
