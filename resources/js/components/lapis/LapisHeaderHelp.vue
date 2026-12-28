@@ -6,8 +6,8 @@ import { useLapisHelp } from '@/composables/useLapisHelp';
  * «Ajuda» na barra de topo, para quem tem o Lápis ativo: em todas as páginas (incluindo pautas e
  * grelhas). Em fluxo, não tapa nada. Desligado, não existe.
  *
- * Com «Discreta» por defeito (0.335.10) o botão passa a existir para quase todos: abaixo de `sm`
- * mostra só o ícone, para o cabeçalho do telemóvel continuar numa linha (com o texto passava a duas
+ * Com «Discreta» por defeito (0.335.10) o botão passa a existir para quase todos: abaixo de `lg`
+ * (telemóvel e tablet) mostra só o ícone, para o cabeçalho do telemóvel continuar numa linha (com o texto passava a duas
  * e empurrava a grelha e a pauta 49 px para baixo). O texto fica para leitores de ecrã; a área de
  * toque é a dos outros atalhos (44×44, ou 40×44 abaixo de 480 px — identidade.css).
  */
@@ -25,6 +25,6 @@ const { active, open, openPanel } = useLapisHelp();
         @click="openPanel"
     >
         <CircleHelp aria-hidden="true" class="size-4" />
-        <span class="max-sm:sr-only">Ajuda</span>
+        <span class="max-lg:sr-only">Ajuda</span>
     </button>
 </template>

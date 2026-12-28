@@ -125,13 +125,13 @@ describe('presença desligada: a interface é a de sempre', () => {
 });
 
 describe('com o Lápis ligado, «Ajuda» está na barra de topo', () => {
-    it.each(['completo', 'discreto'])('na presença «%s», com o nome «Ajuda» e só o ícone no telemóvel', async (value) => {
+    it.each(['completo', 'discreto'])('na presença «%s», com o nome «Ajuda» e só o ícone abaixo de lg', async (value) => {
         await render(lapisProps({ presence: value }));
 
-        // O nome acessível é sempre «Ajuda»; o texto só se esconde visualmente abaixo de `sm`.
+        // O nome acessível é sempre «Ajuda»; o texto só se esconde visualmente abaixo de `lg`.
         expect(header()!.textContent?.trim()).toBe('Ajuda');
         expect(header()!.className).not.toMatch(/md:hidden|(^|\s)sr-only/);
-        expect(header()!.querySelector('span')!.className).toBe('max-sm:sr-only');
+        expect(header()!.querySelector('span')!.className).toBe('max-lg:sr-only');
         expect(header()!.className).toContain('min-h-11');
         expect(header()!.className).toContain('min-w-11');
     });
