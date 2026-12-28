@@ -14,6 +14,7 @@ use App\Services\EnrollmentHistory;
 use App\Services\HigherEducation\Grid\GridSheet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -225,6 +226,25 @@ class HigherEducationGridDelivery2Test extends TestCase
     }
 
     #[Test]
+    public function when_the_attempt_of_the_grid_was_annulled_the_sheet_shows_the_valid_one(): void
+    {
+        $this->higherUnit();
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/grelhas", ['season' => 'normal'])->assertSessionHasNoErrors();
+        $grid = $this->inTenant($this->heOrganization, fn () => HigherEducationGrid::query()->sole());
+        $this->structure($grid, ['20'])->assertSessionHasNoErrors();
+        $this->cells($grid, [0 => ['12']])->assertOk();
+        $this->confirm($grid)->assertSessionHasNoErrors();
+
+        $mine = DB::table('higher_education_exam_attempts')->sole();
+        $copy = [...(array) $mine, 'id' => null, 'ulid' => (string) Str::ulid(), 'score' => '15.00', 'raw_points' => null, 'raw_max' => null];
+        DB::table('higher_education_exam_attempts')->where('id', $mine->id)->update(['status' => 'annulled']);
+        DB::table('higher_education_exam_attempts')->insert($copy);
+
+        $student = $this->inTenant($this->heOrganization, fn () => app(GridSheet::class)->build($this->fresh($grid)))['students'][0];
+        $this->assertSame(['15.00', 'Registada'], [$student['record_value'], $student['record_status']]);
+    }
+
+    #[Test]
     public function a_student_name_that_looks_like_a_formula_stays_text(): void
     {
         $this->higherUnit();
@@ -246,6 +266,10 @@ class HigherEducationGridDelivery2Test extends TestCase
         }
         $this->assertNotNull($found);
         $this->assertSame('s', $found->getDataType());
+        $line = $found->getRow();
+        // O título e o aviso não quebram linha; a tabela, sim.
+        $this->assertFalse($sheet->getStyle('A8')->getAlignment()->getWrapText());
+        $this->assertTrue($sheet->getStyle('B'.$line)->getAlignment()->getWrapText());
     }
 
     #[Test]

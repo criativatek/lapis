@@ -141,7 +141,7 @@ class GridView
         return [
             ...$this->header($grid),
             'rows' => array_map(
-                fn (array $row): array => Arr::except($row, ['enrollment_id', 'attempt_id', 'portfolio_points', 'ambiguous']),
+                fn (array $row): array => Arr::except($row, ['enrollment_id', 'attempt_id', 'portfolio_points', 'ambiguous', 'on_sheet']),
                 $this->review->rows($grid),
             ),
             'closed' => $this->state->closedReason($grid->schoolClass),

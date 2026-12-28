@@ -27,8 +27,12 @@ class HigherEducationGridFileWriter
 
         $row = 0;
         $columns = 1;
+        $header = 1;
         foreach ($this->rows($sheet) as $line) {
             $row++;
+            if (($line[0] ?? null) === 'Número') {
+                $header = $row;
+            }
             foreach ($line as $column => $value) {
                 $cell = Coordinate::stringFromColumnIndex($column + 1).$row;
                 if ($value === null || $value === '') {
@@ -45,8 +49,8 @@ class HigherEducationGridFileWriter
             $columns = max($columns, count($line));
         }
 
-        // Um só intervalo, não célula a célula.
-        $page->getStyle('A1:'.Coordinate::stringFromColumnIndex($columns).max($row, 1))->getAlignment()->setVertical(Alignment::VERTICAL_TOP)->setWrapText(true);
+        // Um só intervalo, não célula a célula, e só da tabela para baixo: o título e o aviso não quebram.
+        $page->getStyle("A{$header}:".Coordinate::stringFromColumnIndex($columns).max($row, 1))->getAlignment()->setVertical(Alignment::VERTICAL_TOP)->setWrapText(true);
 
         $page->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $page->getColumnDimension('A')->setWidth(14);

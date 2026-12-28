@@ -71,7 +71,7 @@ class GridSheet
                 $subtotals[] = ! $out && $tally->isComplete() ? ['obtained' => $tally->obtained, 'applicable' => $tally->applicable] : null;
             }
 
-            $record = $row['ambiguous'] ? null : $row['current'];
+            $record = $row['on_sheet'];
 
             $students[] = [
                 'number' => $row['number'],
@@ -85,7 +85,7 @@ class GridSheet
                 'applicable' => $row['status'] === 'complete' ? $row['applicable'] : null,
                 'value' => $row['value'],
                 // O que está mesmo na pauta, que pode não ser o que a grelha dá.
-                'record_value' => $record['value'] ?? null,
+                'record_value' => $record['score'] ?? null,
                 'record_status' => match (true) {
                     $row['ambiguous'] => __('Várias tentativas'),
                     $record === null => __('Sem classificação'),

@@ -782,6 +782,14 @@ async function leaveTo(url: string, purpose: string): Promise<void> {
                 :url="`${base}/comentario`"
                 :enrollment="commenting"
                 :name="commentingName"
+                :names="
+                    Object.fromEntries(
+                        students.map((student) => [
+                            student.enrollment,
+                            student.name,
+                        ]),
+                    )
+                "
                 :comments="comments"
                 :can-edit="canEdit"
                 @close="commenting = null"

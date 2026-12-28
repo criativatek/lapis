@@ -196,6 +196,21 @@ test('grelha: copiar a estrutura, critério, exportar e imprimir', async ({
     await expect(page.getByTestId('items-total')).toHaveText(
         'Total: 20 pontos',
     );
+
+    // Em ecrã estreito o grupo passa para cima e a designação fica com largura para se ler.
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    const box = (await page.getByTestId('item-label-0').boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(150);
+    expect(
+        await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+    ).toBe(true);
+    await page.getByTestId('save-items').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: 'test-results/grelha-questoes-390.png' });
+    await page.setViewportSize(viewport);
+
     await page.getByTestId('save-items').click();
     await page.waitForURL(/\/superior\/grelhas\/[^/]+$/);
 

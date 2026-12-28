@@ -131,4 +131,25 @@ describe('GridCommentDialog', () => {
         await flushPromises();
         expect(fetch).toHaveBeenCalledTimes(2);
     });
+
+    it('uma resposta atrasada não fecha o diálogo de outro estudante', async () => {
+        let answer: (value: object) => void = () => undefined;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => new Promise<object>((resolve) => (answer = resolve))),
+        );
+        const wrapper = open();
+
+        await wrapper.get('textarea').setValue('Texto');
+        await wrapper.get('[data-test="comment-save"]').trigger('click');
+        await wrapper.setProps({ enrollment: 'e2' });
+        answer({
+            ok: true,
+            status: 200,
+            json: async () => ({ comment: 'Texto', version: 1 }),
+        });
+        await flushPromises();
+
+        expect(wrapper.emitted('close')).toBeUndefined();
+    });
 });

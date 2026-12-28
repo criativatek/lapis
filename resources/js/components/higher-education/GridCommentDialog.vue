@@ -9,6 +9,7 @@ export type GridComment = { comment: string | null; version: number };
  * o docente decidir.
  */
 import { computed, reactive, ref } from 'vue';
+import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -27,6 +28,8 @@ const props = defineProps<{
     name: string;
     comments: Record<string, GridComment>;
     canEdit: boolean;
+    /** O nome de cada estudante, para dizer de quem é o comentário que ficou por guardar. */
+    names?: Record<string, string>;
 }>();
 
 const emit = defineEmits<{
@@ -146,7 +149,14 @@ async function save(enrollment: string): Promise<boolean> {
 }
 
 async function saveAndClose(): Promise<void> {
-    if (props.enrollment !== null && (await save(props.enrollment))) {
+    const target = props.enrollment;
+
+    // Entretanto pode estar aberto o diálogo de outro estudante: esse não se fecha.
+    if (
+        target !== null &&
+        (await save(target)) &&
+        props.enrollment === target
+    ) {
         close();
     }
 }
@@ -175,6 +185,13 @@ useUnsavedSource({
     save: async () => {
         for (const enrollment of Object.keys(drafts)) {
             if (!(await save(enrollment))) {
+                const whose = props.names?.[enrollment] ?? 'um estudante';
+                toast.error(
+                    conflicts[enrollment]
+                        ? `O comentário de ${whose} foi alterado noutra janela. Abra-o e decida qual fica.`
+                        : `O comentário de ${whose} não foi guardado. O texto continua na página.`,
+                );
+
                 return false;
             }
         }

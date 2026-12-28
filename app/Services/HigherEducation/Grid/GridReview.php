@@ -98,8 +98,10 @@ class GridReview
                 'portfolio_points' => $record['portfolio_points'] ?? null,
                 'action' => $action,
                 'reason' => $reason,
-                // Várias tentativas na época e nenhuma desta grelha: nenhuma delas é «a» da pauta.
-                'ambiguous' => $grid->isExam() && $student?->transferred_attempt_id === null && $records->count() > 1,
+                // Várias tentativas válidas e nenhuma desta grelha: nenhuma delas é «a» da pauta.
+                'ambiguous' => $ambiguous = $grid->isExam() && $records->count() > 1 && ($record === null || $student?->transferred_attempt_id === null),
+                // O que se diz estar na pauta: se a tentativa desta grelha foi anulada e resta uma válida, é essa.
+                'on_sheet' => $ambiguous ? null : ($record ?? $records->first()),
             ];
         })->all());
     }

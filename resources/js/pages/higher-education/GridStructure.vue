@@ -173,7 +173,20 @@ function split(index: number): void {
 }
 
 const source = ref('');
-const notice = ref<string | null>(null);
+/** As linhas do docente que ficaram na cópia: o aviso conta as que ainda não têm cotação. */
+const keptRows = ref<number[]>([]);
+const notice = computed(() => {
+    const incomplete = form.items.filter(
+        (item) =>
+            keptRows.value.includes(item.key) && item.max_points.trim() === '',
+    ).length;
+
+    if (incomplete === 0) {
+        return null;
+    }
+
+    return `Mantivemos ${incomplete} ${incomplete === 1 ? 'linha sua sem cotação: preencha-a ou remova-a' : 'linhas suas sem cotação: preencha-as ou remova-as'} antes de guardar.`;
+});
 
 /** Entram depois do que já foi escrito; as linhas de exemplo ainda em branco saem. Nada se grava aqui. */
 function copyFrom(): void {
@@ -192,13 +205,7 @@ function copyFrom(): void {
             item.group.trim() !== '' ||
             !/^(Q\d+)?$/.test(item.label.trim()),
     );
-    const incomplete = kept.filter(
-        (item) => item.max_points.trim() === '',
-    ).length;
-    notice.value =
-        incomplete > 0
-            ? `Mantivemos ${incomplete} ${incomplete === 1 ? 'linha sua sem cotação: preencha-a ou remova-a' : 'linhas suas sem cotação: preencha-as ou remova-as'} antes de guardar.`
-            : null;
+    keptRows.value = kept.map((item) => item.key);
     form.items = [
         ...kept,
         ...chosen.items.map((item) =>
@@ -357,13 +364,14 @@ function destroy(): void {
                 <div
                     v-for="(item, index) in form.items"
                     :key="item.key"
-                    class="grid grid-cols-[1fr_1fr_4rem_2.75rem_2.75rem] items-start gap-2 sm:grid-cols-[1fr_1fr_7rem_2.75rem_2.75rem]"
+                    class="grid grid-cols-[1fr_4rem_2.75rem_2.75rem] items-start gap-2 border-b border-border pb-2 sm:grid-cols-[1fr_1fr_7rem_2.75rem_2.75rem] sm:border-b-0 sm:pb-0"
                 >
                     <Input
                         v-model="item.group"
                         maxlength="60"
                         :aria-label="`Grupo da questão ${index + 1}`"
                         placeholder="Grupo"
+                        class="col-span-full sm:col-span-1"
                         :disabled="!canEdit"
                     />
                     <div class="grid gap-1">
