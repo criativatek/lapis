@@ -19,6 +19,7 @@ const { active, open, openPanel } = useLapisHelp();
         v-if="active"
         type="button"
         data-lapis-header-help
+        title="Ajuda"
         aria-haspopup="dialog"
         :aria-expanded="open"
         class="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring md:min-h-9 print:hidden"
