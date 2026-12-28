@@ -199,12 +199,16 @@ function dismiss(): void {
             <template v-if="!higherEducation.in_force">
                 A partir de {{ longDate(higherEducation.effective_from) }}, os
                 Termos, a Política de Privacidade e o Acordo de Tratamento de
-                Dados passam a descrever o ensino superior.
+                Dados passam a descrever o ensino superior e os deveres de
+                todos os professores, e a Google deixa de constar da lista
+                de subcontratantes.
                 <a href="/privacidade?versao=proxima" class="font-medium underline">Ler a nova versão</a>
             </template>
             <template v-else>
                 Atualizámos os Termos, a Política de Privacidade e o Acordo de
-                Tratamento de Dados: descrevem agora o ensino superior.
+                Tratamento de Dados: descrevem agora o ensino superior e os
+                deveres de todos os professores, e a Google deixou de constar
+                da lista de subcontratantes.
             </template>
         </span>
         <span v-else-if="aboutCommercialTerms" data-test="privacy-notice-commercial-terms">

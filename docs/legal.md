@@ -791,10 +791,14 @@ respeita à alteração de subcontratantes (aqui não se acrescenta nenhum). Os 
 «procuraremos avisar (…) antes de a nova versão produzir efeitos»: para quem adere, a aceitação expressa de
 documentos que pode ler antes satisfaz essa cláusula; para os restantes mantém-se o anúncio normal.
 
+**Versão do anexo.** A aceitação regista a versão das condições; um teste prende o texto do anexo a essa versão
+(mudar o texto obriga a subi-la). Os textos dizem «prevista até 31 de agosto de 2027 e que pode ser prolongada»;
+uma nova data de termo escrita nos textos é um texto novo e obriga a nova versão.
+
 **Auditoria das afirmações.** Cifra do nome e do número: `StudentIdentity` (casts `encrypted`). Justificações,
 motivos e valores anteriores cifrados: `HigherEducationImprovement`, `HigherEducationScoreEvent`,
 `HigherEducationCorrection`. Anular e repor sem apagar: `AnnulHigherEducationEnrollment`,
-`SaveHigherEducationExamAttempt`. Corrigir: `CorrectHigherEducationStudent`, `UpdateHigherEducationUnit`.
+`SaveHigherEducationExamAttempt`. Acesso técnico da equipa: registado, previsto no Acordo e nos Termos. Corrigir: `CorrectHigherEducationStudent`, `UpdateHigherEducationUnit`.
 Exportação sem a capacidade, com folha por UC: `HigherEducationPersonalExportSheetTest`. Encerramento:
 `AnonymiseClosedAccount::eraseHigherEducationTexts`. IA excluída: grupo `school-class`,
 `HelpAssistantController`, `ReportWritingAssistant`, `ReportPolicy`. Pontuações por questão: só com o modelo

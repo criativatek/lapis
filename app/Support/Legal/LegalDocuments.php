@@ -346,7 +346,7 @@ class LegalDocuments
                     ],
                 ],
                 ['heading' => 'Ensino superior em fase experimental', 'body' => $texts->termsSection()],
-                ['heading' => 'O que lhe cabe a si e o que nos cabe a nós', 'body' => self::userDutiesParagraphs()],
+                ['heading' => 'O que lhe cabe a si e o que nos cabe a nós', 'body' => self::userDutiesParagraphs('estas Condições')],
                 ['heading' => 'Estudantes do ensino superior', 'body' => $texts->privacySection()],
                 ['heading' => 'Durante quanto tempo', 'body' => $texts->privacyRetention()],
                 ['heading' => 'Tratamento por conta do responsável: titulares e categorias', 'body' => $texts->processingCategories()],
@@ -363,7 +363,7 @@ class LegalDocuments
      *
      * @return list<string>
      */
-    private static function userDutiesParagraphs(): array
+    private static function userDutiesParagraphs(string $accepted = 'estes Termos'): array
     {
         return [
             'O que lhe cabe a si, em poucas palavras:',
@@ -372,8 +372,8 @@ class LegalDocuments
             '— informar os alunos ou estudantes, ou quem os represente, quando essa informação lhe competir;',
             '— proteger as suas credenciais e os ficheiros que exporta ou descarrega;',
             '— confirmar os resultados antes de os usar oficialmente: as propostas e os cálculos do Lapispro não substituem a sua decisão nem os registos oficiais.',
-            'O que nos cabe a nós: a segurança e a confidencialidade dos dados, a transparência sobre o que fazemos com eles e com quem, a assistência ao responsável pelo tratamento no exercício dos direitos dos titulares e em caso de incidente, e o cumprimento do Acordo de Tratamento de Dados. Estas obrigações são nossas e não passam para si por aceitar estes Termos.',
-            'Aceitar estes Termos não equivale ao consentimento dos alunos ou estudantes, nem substitui o fundamento legal do tratamento, que é do responsável pelo tratamento.',
+            'O que nos cabe a nós: a segurança e a confidencialidade dos dados, a transparência sobre o que fazemos com eles e com quem, a assistência ao responsável pelo tratamento no exercício dos direitos dos titulares e em caso de incidente, e o cumprimento do Acordo de Tratamento de Dados. Estas obrigações são nossas e não passam para si por aceitar '.$accepted.'.',
+            'Aceitar '.$accepted.' não equivale ao consentimento dos alunos ou estudantes, nem substitui o fundamento legal do tratamento, que é do responsável pelo tratamento.',
         ];
     }
 
@@ -383,10 +383,10 @@ class LegalDocuments
         return self::describesHigherEducation() ? $both : $school;
     }
 
-    /** A Google sai da lista na mesma versão geral do ensino superior, e só havendo o outro prestador. */
+    /** A Google sai da lista ativa na versão geral do ensino superior, com ou sem a data do segundo prestador. */
     private static function retiresGoogle(): bool
     {
-        return self::describesHigherEducation() && self::describesAiSecondProvider();
+        return self::describesHigherEducation() && self::describesAiProvider();
     }
 
     /** Há, neste texto, dois prestadores de IA em simultâneo. */
@@ -981,7 +981,7 @@ class LegalDocuments
                         'A aplicação, a base de dados, os ficheiros e as cópias de segurança residem num único servidor, alojado por uma sociedade constituída na Alemanha.',
                         'O tráfego passa pela rede da Cloudflare, uma sociedade constituída nos Estados Unidos da América, que opera pontos de presença em vários países. Não podemos, nesta data, afirmar que todo o tratamento por essa via ocorre exclusivamente no Espaço Económico Europeu.',
                         'A parte técnica de um reporte de problema exportado pela nossa equipa reside no GitHub, uma sociedade constituída nos Estados Unidos da América. Não podemos afirmar que esse tratamento ocorre exclusivamente no Espaço Económico Europeu.',
-                        ...(self::describesAiProvider() ? [self::describesAiSecondProvider()
+                        ...(self::describesAiProvider() ? [self::describesTwoAiProviders()
                             ? 'Os pedidos de inteligência artificial são tratados por prestadores externos, identificados na lista de subcontratantes, cujas condições permitem o tratamento fora do Espaço Económico Europeu. Um pedido pode ser processado em qualquer região onde o prestador que o trata opere e, conforme o prestador, os dados que este conserva podem ficar armazenados nos Estados Unidos da América, sem opção de tratamento exclusivamente na União Europeia. Não afirmamos, por isso, que esse tratamento ocorre exclusivamente no Espaço Económico Europeu. As transferências que daí resultem regem-se pelas disposições sobre transferências de dados do acordo de tratamento de dados celebrado com cada prestador.'
                             : 'Os pedidos de inteligência artificial são tratados por um prestador externo cujas condições lhe permitem tratar os dados em qualquer país onde mantenha instalações, pelo que não podemos afirmar que esse tratamento ocorre exclusivamente no Espaço Económico Europeu. As transferências que daí resultem regem-se pelas disposições sobre transferências de dados do acordo de tratamento de dados celebrado com esse prestador, que está identificado na lista de subcontratantes.'] : []),
                         'A avaliação formal destas transferências, e a identificação dos mecanismos jurídicos que as enquadram, está em curso e será refletida nesta página. Enquanto não estiver concluída, preferimos dizê-lo a afirmar uma localização que não podemos comprovar.',
@@ -1170,7 +1170,7 @@ class LegalDocuments
      */
     public static function subprocessors(bool $upcoming = false): array
     {
-        return self::versioned(fn (): array => self::subprocessorsDocument(), $upcoming, '/subcontratantes', lessonService: false, higherEducation: PrivacyVersion::aiSecondProviderDate() !== null);
+        return self::versioned(fn (): array => self::subprocessorsDocument(), $upcoming, '/subcontratantes', lessonService: false, higherEducation: self::describesAiProvider());
     }
 
     /**

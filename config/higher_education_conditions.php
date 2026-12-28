@@ -41,10 +41,10 @@ return [
             ['title' => 'É experimental.', 'body' => 'Pode mudar, ter falhas ou deixar de estar disponível. Confirme sempre os resultados; a pauta oficial é a da sua instituição.'],
             ['title' => 'É gratuito durante a experimentação', 'body' => '(prevista até :until). Pode ser prolongada. Não há cobrança automática; avisamos com pelo menos 30 dias de antecedência e nada passa a ser pago sem a sua aceitação.'],
             ['title' => 'Os dados dos seus estudantes.', 'body' => 'Use esta área no âmbito das suas funções e segundo as regras da sua instituição. Introduza só o necessário — nas justificações, sem motivos de saúde. Informar os estudantes cabe ao responsável pelo tratamento; há um texto-modelo no Centro de Ajuda.'],
-            ['title' => 'Como estão protegidos.', 'body' => 'O nome e o número são guardados cifrados, só a sua conta os vê, e os dados do ensino superior não são usados em inteligência artificial.'],
+            ['title' => 'Como estão protegidos.', 'body' => 'O nome e o número são guardados cifrados e cada conta só vê os seus dados (a nossa equipa apenas em acesso técnico, que fica registado, nos termos da Política de Privacidade). Os dados do ensino superior não são usados em inteligência artificial.'],
             ['title' => 'Autenticação em dois passos.', 'body' => 'É obrigatória para usar dados reais nesta fase.'],
-            ['title' => 'Corrigir, retirar e exportar.', 'body' => 'Pode corrigir nomes e números e anular inscrições e tentativas registadas por engano. Para retirar um estudante, peça-nos ajuda. Pode exportar tudo em Configurações › Perfil, «Exportar os meus dados».'],
-            ['title' => 'Condições específicas.', 'body' => 'As Condições específicas do Ensino Superior complementam os Termos, a Política de Privacidade e o Acordo de Tratamento de Dados, e aceita-as com eles.'],
+            ['title' => 'Corrigir, retirar e exportar.', 'body' => 'Pode corrigir nomes e números e anular tentativas registadas por engano. Pode anular uma inscrição; para retirar a identificação de um estudante, peça-nos ajuda. Pode exportar tudo em Configurações › Perfil, «Exportar os meus dados».'],
+            ['title' => 'Condições específicas.', 'body' => 'As Condições específicas do Ensino Superior complementam os Termos, a Política de Privacidade e o Acordo de Tratamento de Dados. Ao aceitar abaixo, aceita também estas Condições, que passam a fazer parte dos Termos e do Acordo para si.'],
         ],
 
         'acceptance' => 'Li e aceito os Termos e Condições e o Acordo de Tratamento de Dados e tomei conhecimento da Política de Privacidade.',

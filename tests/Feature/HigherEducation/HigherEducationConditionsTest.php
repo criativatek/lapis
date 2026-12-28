@@ -107,6 +107,15 @@ class HigherEducationConditionsTest extends TestCase
         $this->post('/superior/anos', self::YEAR)->assertSessionHasNoErrors();
     }
 
+    public function test_the_real_data_conditions_do_not_claim_that_only_the_account_sees_the_data(): void
+    {
+        $items = (string) json_encode(config('higher_education_conditions.real_data.items'), JSON_UNESCAPED_UNICODE);
+
+        $this->assertStringNotContainsString('só a sua conta os vê', $items);
+        $this->assertStringContainsString('em acesso técnico, que fica registado', $items);
+        $this->assertStringContainsString('aceita também estas Condições', $items);
+    }
+
     private function enableTwoFactor(User $user): void
     {
         $user->forceFill(['two_factor_secret' => encrypt('segredo-ficticio'), 'two_factor_confirmed_at' => now()])->save();

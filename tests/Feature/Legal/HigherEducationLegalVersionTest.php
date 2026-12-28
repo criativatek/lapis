@@ -93,10 +93,45 @@ class HigherEducationLegalVersionTest extends TestCase
         foreach (['15 dias', 'eliminamos também as classificações', 'Gemini', 'é a mesma nas duas áreas'] as $absent) {
             $this->assertStringNotContainsString($absent, $text, $absent);
         }
-        // As pontuações por questão só se declaram com as grelhas na aplicação.
-        $this->assertSame(class_exists('App\\Models\\HigherEducationGrid'), str_contains($text, 'pontuações de cada questão'));
+        foreach (['pontuações de cada questão', 'Objeto e finalidade do tratamento', 'reaplicamos, por procedimento nosso', 'por aceitar estas Condições'] as $expected) {
+            $this->assertStringContainsString($expected, $text, $expected);
+        }
+        $this->assertStringNotContainsString('estes Termos não equivale', $text);
 
         $this->get('/condicoes-ensino-superior')->assertOk();
+    }
+
+    /**
+     * A aceitação regista a versão das condições, não o texto do anexo: este teste prende um ao outro. Se
+     * falhar, o texto mudou — suba as versões em `config/higher_education_conditions.php` e junte o novo par.
+     */
+    public function test_the_annex_text_cannot_change_without_a_new_conditions_version(): void
+    {
+        config([
+            'lapis.legal.higher_education_conditions_published_on' => now()->toDateString(),
+            'lapis.legal.controller_name' => 'Entidade Fictícia',
+            'retention.personal_account_closure_days' => 30,
+        ]);
+        $sections = LegalDocuments::higherEducationConditions()['sections'];
+        $pinned = ['superior-experimental-dados-reais-2026-12-28' => 'edca7958b410d10167bb9652bee35dadb087ab6fb554aa00c680278e665cc7d9'];
+
+        $this->assertSame(
+            $pinned[config('higher_education_conditions.real_data.version')] ?? null,
+            hash('sha256', (string) json_encode($sections, JSON_UNESCAPED_UNICODE)),
+        );
+    }
+
+    public function test_google_leaves_the_list_even_without_a_second_provider_date(): void
+    {
+        config([
+            'lapis.legal.ai_provider_effective_from' => now()->subMonth()->toDateString(),
+            'lapis.legal.ai_second_provider_effective_from' => null,
+            'lapis.legal.higher_education_effective_from' => now()->toDateString(),
+        ]);
+        $active = collect(LegalDocuments::subprocessors()['sections'])->firstWhere('heading', 'Inteligência artificial');
+
+        $this->assertStringNotContainsString('Google', implode(' ', $active['body']));
+        $this->assertStringContainsString('Anthropic', implode(' ', $active['body']));
     }
 
     public function test_a_future_publication_date_publishes_nothing(): void
