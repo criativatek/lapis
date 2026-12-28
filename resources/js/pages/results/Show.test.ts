@@ -315,3 +315,44 @@ describe('results/Show — quem faltou a tudo (D-6)', () => {
         expect(wrapper.find('tbody').text()).toContain('Faltou');
     });
 });
+
+describe('results/Show — via pessoal de IA', () => {
+    it('diz o motivo pessoal em vez de «não está configurada»', () => {
+        const wrapper = mount(Show, {
+            props: {
+                schoolClass: { ulid: 'cls-1', label: '7.º A', subject: 'Português', has_profile: true, scale_name: 'Escala 1 a 5' },
+                periods: [{ ulid: 'per-1', label: '1.º Semestre', selected: true }],
+                domains: [],
+                weightedAverageLabel: 'Média Ponderada',
+                isFirstPeriod: true,
+                scaleBands: [],
+                decision: { label: 'Nível atribuído', classifies_by_level: true, levels: [], min_value: null, max_value: null },
+                ai: { available: false, reason: 'personal_preference_unavailable', has_enough_evidence: true, minimum_students: 3, action: '/x' },
+                aiAnalysis: null,
+                aiAnalysisError: null,
+                rows: [
+                    {
+                        enrollment_ulid: 'enr-1',
+                        name: 'Carolina Nunes',
+                        photo_url: null,
+                        class_number: 1,
+                        overall: '78.000000',
+                        proposal: { value: '4', state: 'resolved', is_percentage: false },
+                        has_value: true,
+                        coverage_warning: false,
+                        coverage: { absences: [], no_elements: false, excluded_domain_ids: [] },
+                        domains: [],
+                        evolution: null,
+                        accumulated: null,
+                        self_assessment: null,
+                        classification: null,
+                    },
+                ],
+            },
+        });
+
+        expect(wrapper.text()).toContain('A sua preferência é usar a sua conta OpenRouter');
+        expect(wrapper.text()).not.toContain('não está configurada nesta instalação');
+    });
+});
+

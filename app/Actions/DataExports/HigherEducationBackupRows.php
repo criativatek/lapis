@@ -212,6 +212,7 @@ class HigherEducationBackupRows
                     'group_label' => $item->group_label,
                     'label' => $item->label,
                     'max_points' => $item->max_points,
+                    'criterion_note' => $item->criterion_note,
                 ])->all()),
                 'cells' => array_values($grid->cells->filter(fn (HigherEducationGridCell $cell): bool => $enrollmentUlids->has($cell->enrollment_id))
                     ->map(fn (HigherEducationGridCell $cell): array => [
@@ -226,6 +227,8 @@ class HigherEducationBackupRows
                     ->map(fn (HigherEducationGridStudent $student): array => [
                         'enrollment_ulid' => $enrollmentUlids->get($student->enrollment_id),
                         'status' => $student->status,
+                        'comment' => $student->comment,
+                        'comment_version' => $student->comment_version,
                         'version' => $student->version,
                         'transferred_event_ulid' => $student->transferred_event_id === null ? null : $eventUlids->get($student->transferred_event_id),
                         'transferred_attempt_ulid' => $student->transferred_attempt_id === null ? null : $attemptUlids->get($student->transferred_attempt_id),

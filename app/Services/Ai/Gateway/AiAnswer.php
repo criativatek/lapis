@@ -31,6 +31,7 @@ readonly class AiAnswer
         public ?int $inputTokens = null,
         public ?int $outputTokens = null,
         public ?int $durationMilliseconds = null,
+        public ?int $reportedCostMicros = null,
     ) {}
 
     /**
@@ -49,6 +50,7 @@ readonly class AiAnswer
             inputTokens: $response->inputTokens,
             outputTokens: $response->outputTokens,
             durationMilliseconds: $durationMilliseconds ?? $response->latencyMilliseconds,
+            reportedCostMicros: $response->reportedCostMicros,
         );
     }
 

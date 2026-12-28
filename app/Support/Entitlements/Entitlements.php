@@ -10,6 +10,7 @@ use App\Models\OrganizationSubscription;
 use App\Models\PlanVersion;
 use App\Models\SubscriptionStatus;
 use App\Support\HigherEducation\Activation;
+use App\Support\HigherEducation\RestrictedConclusion;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -48,7 +49,7 @@ class Entitlements
 
     public function allowsFor(Organization $organization, string $moduleKey): bool
     {
-        return $this->accessStateFor($organization, $moduleKey) === AccessState::Allowed;
+        return $this->accessStateFor($organization, $moduleKey)->permitsWrite();
     }
 
     public function accessState(string $moduleKey): AccessState
@@ -148,7 +149,7 @@ class Entitlements
     {
         return array_keys(array_filter(
             $this->accessStatesFor($organization),
-            fn (AccessState $state): bool => $state === AccessState::Allowed,
+            fn (AccessState $state): bool => $state->permitsWrite(),
         ));
     }
 
@@ -404,6 +405,14 @@ class Entitlements
             && ! $overrides->contains(fn (OrganizationModuleOverride $override): bool => ! $override->enabled && $override->module->key === 'higher_education')
             && ($afterExpiry = Activation::accessAfterExpiry($organization)) !== null) {
             $states['higher_education'] = $afterExpiry;
+        }
+
+        // Fim de um acesso com data: conclusão restrita e, depois, consulta e exportação — nunca uma
+        // área fechada a quem lá tem trabalho. Um bloqueio explícito da administração continua a valer.
+        if (($states['higher_education'] ?? null) !== AccessState::Allowed
+            && ! $overrides->contains(fn (OrganizationModuleOverride $override): bool => ! $override->enabled && $override->module->key === 'higher_education')
+            && ($afterEnd = RestrictedConclusion::stateAfterEnd($organization)) !== null) {
+            $states['higher_education'] = $afterEnd;
         }
 
         return $states;

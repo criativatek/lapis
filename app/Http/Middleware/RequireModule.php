@@ -5,7 +5,9 @@ namespace App\Http\Middleware;
 use App\Http\Middleware\Concerns\ChecksSafeHttpMethod;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Entitlements\ExperimentalCapabilities;
 use App\Support\HigherEducation\Activation;
+use App\Support\HigherEducation\RestrictedConclusion;
 use App\Support\Tenancy\CurrentOrganization;
 use Closure;
 use Illuminate\Http\Request;
@@ -38,6 +40,9 @@ class RequireModule
         $state = $this->entitlements->accessState($module);
 
         if ($state === AccessState::Locked) {
+            // Nenhum plano dá uma capacidade experimental: convidar a mudar de plano seria falso.
+            $experimental = in_array($module, ExperimentalCapabilities::KEYS, true);
+
             // A page visit from the app gets a real page — still a 403. Inertia
             // renders an Inertia response whatever its status, but shows a plain
             // HTML error inside its technical modal, which is what a teacher
@@ -47,14 +52,18 @@ class RequireModule
             if ($this->requestIsSafe($request) && ! $request->expectsJson()) {
                 return Inertia::render('ModuleUnavailable', [
                     'canManagePlan' => $request->user()?->ownsCurrentOrganization() ?? false,
+                    'experimental' => $experimental,
                 ])->toResponse($request)->setStatusCode(Response::HTTP_FORBIDDEN);
             }
 
-            abort(403, __('O seu plano não inclui este módulo.'));
+            abort(403, $experimental
+                ? __('Esta área está em fase experimental e o acesso é ativado caso a caso. Fale connosco.')
+                : __('O seu plano não inclui este módulo.'));
         }
 
         if ($state === AccessState::ReadOnly && ! $this->requestIsSafe($request)) {
-            if ($module === 'higher_education' && Activation::selfActivated(app(CurrentOrganization::class)->get())) {
+            if ($module === 'higher_education' && (Activation::selfActivated(app(CurrentOrganization::class)->get())
+                || RestrictedConclusion::endedAt(app(CurrentOrganization::class)->get()) !== null)) {
                 abort(403, __('A experimentação do ensino superior terminou ou a conta está suspensa: pode consultar e exportar, mas não alterar.'));
             }
 

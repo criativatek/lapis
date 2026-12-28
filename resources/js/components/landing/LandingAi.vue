@@ -56,7 +56,7 @@ defineProps<{ offer: Offer }>();
         id="ia"
         eyebrow="Inteligência artificial"
         title="IA para professores. O professor mantém sempre a decisão final."
-        lead="Um apoio transversal ao trabalho do professor, no acompanhamento dos alunos, nas estratégias e na redação de relatórios. A IA pedagógica do Lapispro não escreve a avaliação por si: lê a informação que já registou e propõe um caminho, que o professor confirma, corrige ou descarta."
+        lead="Um apoio transversal ao trabalho do professor, nas estratégias e na redação de relatórios. A IA pedagógica do Lapispro não escreve a avaliação por si: lê a informação que já registou e propõe um caminho, que o professor confirma, corrige ou descarta."
     >
         <p
             class="mb-8 rounded-lg border border-border bg-muted px-4 py-3 text-sm font-medium"

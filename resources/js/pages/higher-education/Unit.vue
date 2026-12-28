@@ -202,6 +202,8 @@ export type Props = {
         improvements: Record<string, HistoryEntry[]>;
     };
     canEdit: boolean;
+    /** Na conclusão restrita: não se acrescentam estudantes nem grelhas. */
+    creationClosed?: boolean;
     corrections?: Record<string, StudentCorrection[]>;
     annulled?: {
         enrollment: string;
@@ -2081,7 +2083,7 @@ function printPage(): void {
             </TableShell>
 
             <section
-                v-if="canEdit"
+                v-if="canEdit && !creationClosed"
                 class="space-y-3 rounded-xl border border-border p-4"
                 aria-labelledby="import-heading"
                 data-test="student-import"
@@ -2120,7 +2122,7 @@ function printPage(): void {
             </section>
 
             <form
-                v-if="canEdit"
+                v-if="canEdit && !creationClosed"
                 class="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
                 @submit.prevent="addStudent"
             >
@@ -2683,6 +2685,7 @@ function printPage(): void {
                 :components="regime.components"
                 :grids="grids ?? []"
                 :can-edit="canEdit"
+                :creation-closed="creationClosed"
             />
             <EmptyState
                 v-if="regime === null"

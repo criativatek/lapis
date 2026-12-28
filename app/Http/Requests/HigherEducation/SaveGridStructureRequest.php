@@ -4,6 +4,7 @@ namespace App\Http\Requests\HigherEducation;
 
 use App\Domain\HigherEducation\DecimalString;
 use App\Http\Requests\HigherEducation\Concerns\ValidatesGradeDecimals;
+use App\Models\InstrumentItem;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -48,6 +49,7 @@ class SaveGridStructureRequest extends FormRequest
             'items.*.group' => ['nullable', 'string', 'max:60'],
             'items.*.label' => ['required', 'string', 'max:60'],
             'items.*.max_points' => $this->gradeDecimal('9999.99', required: true, min: '0.01'),
+            'items.*.criterion' => ['sometimes', 'nullable', 'string', 'max:'.InstrumentItem::NOTE_MAX_LENGTH],
         ];
     }
 
@@ -97,6 +99,7 @@ class SaveGridStructureRequest extends FormRequest
             'items.*.label.required' => __('Indique a designação da questão.'),
             'items.*.max_points.required' => __('Indique a cotação.'),
             'items.*.max_points.min' => __('A cotação tem de ser maior do que zero.'),
+            'items.*.criterion.max' => __('O critério é demasiado longo.'),
         ];
     }
 }

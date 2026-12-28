@@ -7,6 +7,7 @@ import AiNotice from '@/components/ai/AiNotice.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
 import { Button } from '@/components/ui/button';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
+import { personalAiSentence } from '@/lib/personalAi';
 import { assistant } from '@/routes/help';
 
 /**
@@ -59,12 +60,18 @@ const asking = ref(false);
 const answer = ref<Answer | null>(props.answer);
 const error = ref<{ message: string } | null>(props.error);
 
-watch(() => props.answer, (value) => {
-    answer.value = value ?? null;
-});
-watch(() => props.error, (value) => {
-    error.value = value ?? null;
-});
+watch(
+    () => props.answer,
+    (value) => {
+        answer.value = value ?? null;
+    },
+);
+watch(
+    () => props.error,
+    (value) => {
+        error.value = value ?? null;
+    },
+);
 
 /**
  * The gateway's reason slug, as a sentence.
@@ -91,14 +98,22 @@ const unavailableMessage = computed(() => {
         return 'O Assistente Lapispro não está ativado nesta instalação. Os artigos do Centro de Ajuda continuam disponíveis.';
     }
 
-    return 'O Assistente Lapispro não está configurado nesta instalação. Os artigos do Centro de Ajuda continuam disponíveis.';
+    return (
+        personalAiSentence(props.ai.reason) ??
+        'O Assistente Lapispro não está configurado nesta instalação. Os artigos do Centro de Ajuda continuam disponíveis.'
+    );
 });
 
-const canAsk = computed(() => props.ai.available && !asking.value && question.value.trim() !== '');
+const canAsk = computed(
+    () => props.ai.available && !asking.value && question.value.trim() !== '',
+);
 
 /** The answer as paragraphs. Plain text into plain elements — never `v-html`. */
 const paragraphs = computed(() =>
-    (answer.value?.text ?? '').split(/\n+/).map((line) => line.trim()).filter((line) => line !== ''),
+    (answer.value?.text ?? '')
+        .split(/\n+/)
+        .map((line) => line.trim())
+        .filter((line) => line !== ''),
 );
 
 /**
@@ -149,13 +164,16 @@ function send(): void {
         aria-labelledby="assistente-lapispro"
         class="rounded-lg border border-border p-4"
     >
-        <h2 id="assistente-lapispro" class="flex items-center gap-2 text-sm font-semibold">
+        <h2
+            id="assistente-lapispro"
+            class="flex items-center gap-2 text-sm font-semibold"
+        >
             <Sparkles aria-hidden="true" class="size-4" />
             Assistente Lapispro
         </h2>
         <p class="mt-0.5 text-xs text-muted-foreground">
-            Faça uma pergunta sobre como utilizar o Lapispro. As respostas são construídas a partir dos artigos deste
-            Centro de Ajuda — e só deles.
+            Faça uma pergunta sobre como utilizar o Lapispro. As respostas são
+            construídas a partir dos artigos deste Centro de Ajuda — e só deles.
         </p>
 
         <AiNotice v-if="ai.available" class="mt-1" />
@@ -169,7 +187,9 @@ function send(): void {
 
         <form v-else class="mt-3 space-y-2" @submit.prevent="ask">
             <label class="block text-xs" for="assistente-pergunta">
-                <span class="mb-1 block text-muted-foreground">A sua pergunta</span>
+                <span class="mb-1 block text-muted-foreground"
+                    >A sua pergunta</span
+                >
                 <textarea
                     id="assistente-pergunta"
                     v-model="question"
@@ -224,7 +244,10 @@ function send(): void {
 
             <div v-else-if="answer" class="mt-4 border-t border-border/60 pt-4">
                 <p class="text-xs text-muted-foreground">
-                    Pergunta: <span class="font-medium text-foreground">{{ answer.question }}</span>
+                    Pergunta:
+                    <span class="font-medium text-foreground">{{
+                        answer.question
+                    }}</span>
                 </p>
 
                 <!-- The documented-insufficiency case. Calm, not an error:
@@ -237,17 +260,28 @@ function send(): void {
                     {{ answer.text }}
                 </p>
 
-                <div v-else class="mt-2 space-y-2 text-sm" data-ai-generated="true">
-                    <p v-for="(paragraph, index) in paragraphs" :key="index">{{ paragraph }}</p>
+                <div
+                    v-else
+                    class="mt-2 space-y-2 text-sm"
+                    data-ai-generated="true"
+                >
+                    <p v-for="(paragraph, index) in paragraphs" :key="index">
+                        {{ paragraph }}
+                    </p>
                 </div>
 
                 <div v-if="answer.references.length > 0" class="mt-3">
-                    <h3 class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <h3
+                        class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                    >
                         <BookOpen aria-hidden="true" class="size-3.5" />
                         Artigos em que esta resposta se baseia
                     </h3>
                     <ul class="mt-1.5 space-y-1">
-                        <li v-for="reference in answer.references" :key="reference.id">
+                        <li
+                            v-for="reference in answer.references"
+                            :key="reference.id"
+                        >
                             <a
                                 :href="reference.url"
                                 class="text-sm text-primary underline-offset-2 hover:underline"

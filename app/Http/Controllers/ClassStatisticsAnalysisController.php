@@ -126,7 +126,7 @@ class ClassStatisticsAnalysisController extends Controller
      */
     public static function unavailableMessage(?string $reason): string
     {
-        return match ($reason) {
+        return AiUnavailable::personalSentence($reason) ?? match ($reason) {
             'plan' => 'A análise pedagógica com IA não está incluída no plano desta organização.',
             'off' => 'A análise pedagógica com IA não está ativada nesta instalação.',
             'excluded' => 'A análise pedagógica com IA não está disponível nesta turma.',

@@ -115,6 +115,7 @@ class AnonymiseClosedAccount
             'photos' => 0,
             'passkeys' => 0,
             'sessions' => 0,
+            'ai_personal_connections' => 0,
             'usage_events' => 0,
             'timetable_activity_sessions' => 0,
             'timetable_activities' => 0,
@@ -136,6 +137,7 @@ class AnonymiseClosedAccount
             'student_merge_identities' => 0,
             'higher_education_improvement_texts' => 0,
             'higher_education_score_event_texts' => 0,
+            'higher_education_grid_comments' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -172,6 +174,9 @@ class AnonymiseClosedAccount
 
             $removed['passkeys'] = DB::table('passkeys')->where('user_id', $user->getKey())->delete();
             $removed['sessions'] = DB::table('sessions')->where('user_id', $user->getKey())->delete();
+
+            // As ligações pessoais de IA (ADR-0024): a chave e o rasto saem com a identidade.
+            $removed['ai_personal_connections'] = DB::table('ai_personal_connections')->where('user_id', $user->getKey())->delete();
 
             // Métricas de utilização (docs/usage-insights.md): eventos, agregados
             // e datas de primeira observação saem com a identidade.
@@ -509,7 +514,7 @@ class AnonymiseClosedAccount
      * passa a um marcador fixo, também cifrado — nunca texto em claro numa coluna cifrada.
      * No histórico as duas colunas aceitam `null` e ficam vazias.
      *
-     * @return array{higher_education_correction_texts: int, higher_education_improvement_texts: int, higher_education_score_event_texts: int}
+     * @return array{higher_education_grid_comments: int, higher_education_correction_texts: int, higher_education_improvement_texts: int, higher_education_score_event_texts: int}
      */
     protected function eraseHigherEducationTexts(Organization $personal): array
     {
@@ -528,7 +533,13 @@ class AnonymiseClosedAccount
             ->where(fn ($query) => $query->whereNotNull('previous')->orWhereNotNull('new')->orWhereNotNull('reason'))
             ->update(['previous' => null, 'new' => null, 'reason' => null]);
 
+        $comments = DB::table('higher_education_grid_students')
+            ->where('organization_id', $personal->getKey())
+            ->whereNotNull('comment')
+            ->update(['comment' => null]);
+
         return [
+            'higher_education_grid_comments' => $comments,
             'higher_education_correction_texts' => $corrections,
             'higher_education_improvement_texts' => $improvements,
             'higher_education_score_event_texts' => $events,

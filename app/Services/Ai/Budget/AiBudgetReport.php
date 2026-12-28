@@ -89,6 +89,7 @@ class AiBudgetReport
             'exhausted_at' => $row?->exhausted_at?->toIso8601String(),
             'by_day' => collect($this->grouped($operations, 'day'))->sortBy('key')->values()->all(),
             'refusals' => AiUsageEvent::query()
+                ->platformFunded()
                 ->where('status', AiUsageEvent::BLOCKED)
                 ->whereIn('error_category', AiBudgetExceeded::SCOPES)
                 ->where('created_at', '>=', $this->ledger->now()->startOfMonth()->setTimezone((string) config('app.timezone')))

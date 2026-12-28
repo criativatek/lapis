@@ -312,6 +312,61 @@ return [
          */
         'approved_providers' => ['anthropic'],
 
+        /*
+         | LIGAÇÕES PESSOAIS (docs/adr/0024). O professor associa a SUA conta e
+         | paga diretamente ao fornecedor: não há custo de inferência para a
+         | plataforma, o orçamento global nunca é tocado e não há troca
+         | automática de quem paga. Tudo DESLIGADO por omissão: a funcionalidade
+         | e, à parte, cada fornecedor.
+         */
+        'personal' => [
+
+            'enabled' => (bool) env('LAPIS_AI_PERSONAL_CONNECTIONS_ENABLED', false),
+
+            // Lista positiva de fornecedores pessoais. Acrescentar um é uma
+            // alteração revista, tal como em `approved_providers`.
+            'providers' => [
+                'openrouter' => [
+                    'enabled' => (bool) env('LAPIS_AI_PERSONAL_OPENROUTER_ENABLED', false),
+                    // Sugestões pré-preenchidas na página de autorização do
+                    // fornecedor; o professor pode alterá-las lá.
+                    'suggested_key_limit_usd' => 5,
+                    'suggested_key_expiration' => '1-year',
+                ],
+            ],
+
+            /*
+             | CATÁLOGO APROVADO, curto e versionado. Só modelos com destino sem
+             | retenção (ZDR) e sem treino: cada pedido leva `provider.only` com
+             | a lista abaixo, `allow_fallbacks=false`, `data_collection=deny` e
+             | `zdr=true`, pelo que um destino que não cumpra é recusado pelo
+             | fornecedor e nada é reencaminhado. Os `max_price` são tetos
+             | técnicos (USD por milhão de tokens) acima do preço de tabela. Mudar
+             | destinos ou modelos obriga a mudar `version`.
+             */
+            'catalogue' => [
+                'version' => '2026-12-28',
+                'default' => 'anthropic/claude-haiku-5.5',
+                'models' => [
+                    'anthropic/claude-haiku-5.5' => [
+                        'label' => 'Económico',
+                        'providers' => ['anthropic'],
+                        'max_price' => ['prompt' => 2, 'completion' => 10],
+                    ],
+                    'anthropic/claude-sonnet-5.6' => [
+                        'label' => 'Avançado',
+                        'providers' => ['anthropic'],
+                        'max_price' => ['prompt' => 4, 'completion' => 20],
+                    ],
+                    'openai/gpt-5-mini' => [
+                        'label' => 'Equilibrado',
+                        'providers' => ['openai'],
+                        'max_price' => ['prompt' => 1, 'completion' => 5],
+                    ],
+                ],
+            ],
+        ],
+
         // null | 'gemini' | 'anthropic' | 'chat-completions' | 'fake'. Null means the feature is off.
         // 'anthropic' needs a key and a model (e.g. claude-sonnet-5-5, no date suffix).
         'driver' => env('LAPIS_AI_DRIVER'),
@@ -810,6 +865,11 @@ return [
         // ativações autónomas, revista aqui. Sem data, ninguém se ativa sozinho.
         'experimental_until' => env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_UNTIL'),
 
+        // PERÍODO DE CONCLUSÃO: dias, depois do fim do acesso (concessão ou exceção com data), em que se pode
+        // consultar, terminar o trabalho em curso e exportar, sem criar de novo. Depois, só consulta e
+        // exportação. 0 (omissão) = desligado.
+        'conclusion_days' => (int) env('LAPIS_HIGHER_EDUCATION_CONCLUSION_DAYS', 0),
+
         // Modalidade «dados reais» das condições (App\Support\HigherEducation\Conditions). DESLIGADA por omissão:
         // ligar é a autorização do responsável, para todas as contas (`real_data_enabled`) ou só para as
         // organizações listadas (ids separados por vírgulas — a Fase 1). Em ambos os casos só se aplica com os
@@ -820,6 +880,9 @@ return [
             'intval',
             explode(',', (string) env('LAPIS_HIGHER_EDUCATION_REAL_DATA_ORGANIZATIONS', '')),
         ))),
+
+        // Comentários do docente sobre um estudante numa grelha de correção.
+        'grid_comments' => (bool) env('LAPIS_HIGHER_EDUCATION_GRID_COMMENTS', false),
 
         // Limite experimental próprio de estudantes do superior (0 = sem limite). A exclusão dos
         // 300 do plano vale sempre; este limite só na ativação autónoma. Uma variável vazia ou

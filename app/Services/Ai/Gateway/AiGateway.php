@@ -14,11 +14,18 @@ use App\Services\Ai\Budget\AiBudgetExceeded;
 use App\Services\Ai\Budget\AiBudgetLedger;
 use App\Services\Ai\Budget\AiExemptAccounts;
 use App\Services\Ai\Budget\AiFundingSource;
+use App\Services\Ai\Personal\AiFundingDecision;
+use App\Services\Ai\Personal\AiFundingResolver;
+use App\Services\Ai\Personal\PersonalConnections;
+use App\Services\Ai\Personal\PersonalProviderFactory;
+use App\Services\Ai\Personal\UnapprovedDestination;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
 use Closure;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use LogicException;
 use Throwable;
@@ -127,10 +134,20 @@ class AiGateway
             return 'plan';
         }
 
-        // Cada conta é avaliada com a sua própria credencial.
-        $engine = $capability->isMetered() && $this->exemptAccounts()->includes($user)
-            ? $this->providers->administrationUnavailableReason()
-            : $this->providers->unavailableReason();
+        // Quem escolheu pagar com a sua conta é avaliado por ela, e só por ela.
+        if ($capability->isMetered() && $user !== null && $this->funding()->isPersonal(null, $user)) {
+            try {
+                $this->funding()->resolve($organization, $user);
+                $engine = $this->externalSwitch()->allowed() ? null : 'provider';
+            } catch (AiUnavailable $exception) {
+                $engine = $exception->reason();
+            }
+        } else {
+            // Cada conta é avaliada com a sua própria credencial.
+            $engine = $capability->isMetered() && $this->exemptAccounts()->includes($user)
+                ? $this->providers->administrationUnavailableReason()
+                : $this->providers->unavailableReason();
+        }
 
         // As capacidades que nunca chegam a um motor (governação, plafond) não têm interruptor.
         return $engine
@@ -176,6 +193,11 @@ class AiGateway
         $user = Auth::user();
 
         if ($this->exemptAccounts()->includes($user instanceof User ? $user : null)) {
+            return null;
+        }
+
+        // Os limites da plataforma não medem o dinheiro do professor.
+        if ($user instanceof User && $this->funding()->isPersonal(null, $user)) {
             return null;
         }
 
@@ -260,8 +282,19 @@ class AiGateway
             throw AiUnavailable::notEntitled($capability->value);
         }
 
-        $administration = $this->exemptAccounts()->includes($user);
-        $engine = $administration ? $this->providers->administrationUnavailableReason() : $this->providers->unavailableReason();
+        // QUEM PAGA, por escolha da pessoa (ADR-0024). Pela via pessoal o motor da
+        // plataforma não conta, nem a sua falta; e não há troca em caso de falha.
+        // Uma ligação fixada no pedido é, por si, a escolha de pagar com ela; um
+        // pedido que diz «plataforma» nunca vai pela via pessoal, traga o que trouxer.
+        $isPersonal = $ask->funding !== AiFundingSource::Platform
+            && ($ask->personalConnectionId !== null || $this->funding()->isPersonal($ask->funding, $user));
+
+        $administration = ! $isPersonal && $this->exemptAccounts()->includes($user);
+        $engine = match (true) {
+            $isPersonal => null,
+            $administration => $this->providers->administrationUnavailableReason(),
+            default => $this->providers->unavailableReason(),
+        };
 
         if ($engine !== null) {
             $this->usage->blocked($ask, $organization, $user, 'provider_unavailable');
@@ -273,18 +306,35 @@ class AiGateway
 
         // Excluído no código, nenhum interruptor o levanta.
         if (app(AiExclusions::class)->reasonFor($ask->useCase, $ask->class) !== null) {
-            $this->usage->blocked($ask, $organization, $user, 'excluded');
+            $this->usage->blocked($ask, $organization, $user, 'excluded', personalFunding: $isPersonal);
 
             throw AiUnavailable::excluded();
         }
 
         if (! app(AiFeatureSwitches::class)->isOn($ask->useCase)) {
-            $this->usage->blocked($ask, $organization, $user, 'feature_off');
+            $this->usage->blocked($ask, $organization, $user, 'feature_off', personalFunding: $isPersonal);
 
             throw AiUnavailable::featureOff();
         }
 
-        $this->assertWithinRateLimit($ask, $capability, $organization, $user);
+        $personal = null;
+
+        if ($isPersonal) {
+            try {
+                $personal = $this->funding()->resolve($organization, $user, $ask);
+            } catch (AiUnavailable $exception) {
+                $this->usage->blocked($ask, $organization, $user, $exception->reason(), 'openrouter', 'none', personalFunding: true);
+
+                throw $exception;
+            }
+        }
+
+        // O ritmo por minuto protege o servidor, seja quem for o pagador.
+        $this->assertWithinRateLimit($ask, $capability, $organization, $user, $isPersonal);
+
+        if ($personal !== null) {
+            return $this->sendPersonal($ask, $organization, $user, $personal);
+        }
 
         try {
             $this->quota->assertWithin($capability, $organization, $user);
@@ -336,6 +386,7 @@ class AiGateway
         AiCapability $capability,
         Organization $organization,
         User $user,
+        bool $personalFunding = false,
     ): void {
         $perMinute = max(1, (int) config('lapis.ai.per_minute'));
         $organizationPerMinute = max(1, (int) config('lapis.ai.organization_per_minute'));
@@ -345,7 +396,7 @@ class AiGateway
 
         foreach ([[$userKey, $perMinute, 'user_daily'], [$organizationKey, $organizationPerMinute, 'organization_monthly']] as [$key, $maximum, $scope]) {
             if (RateLimiter::tooManyAttempts($key, $maximum)) {
-                $this->usage->blocked($ask, $organization, $user, 'rate_limited');
+                $this->usage->blocked($ask, $organization, $user, 'rate_limited', personalFunding: $personalFunding);
 
                 // Reported as a quota because that is what it is to the person
                 // reading it — «demasiados pedidos, tente daqui a pouco». The
@@ -515,6 +566,109 @@ class AiGateway
         $this->usage->succeeded($ask, $answer, $organization, $user, $this->elapsed($startedAt));
 
         return $answer;
+    }
+
+    /**
+     * A via pessoal (ADR-0024): mesmas verificações de privacidade e o mesmo
+     * interruptor de emergência; NÃO toca no orçamento da plataforma, não usa
+     * nenhuma credencial dela e não tem caminho de recurso: uma falha termina o
+     * pedido.
+     *
+     * @throws AiUnavailable|AiRequestFailed
+     */
+    protected function sendPersonal(AiAsk $ask, Organization $organization, User $user, AiFundingDecision $decision): AiAnswer
+    {
+        if ($decision->connection->personal_monthly_cap_micros === null) {
+            return $this->callPersonal($ask, $organization, $user, $decision);
+        }
+
+        // COM TETO, um pedido de cada vez: o custo só se conhece depois da
+        // resposta, e dois em simultâneo passariam ambos pelo mesmo saldo.
+        $lock = Cache::lock('ai:personal:cap:'.$user->getKey(), (int) config('lapis.ai.timeout') + 30);
+        $refusal = ! $lock->get() ? 'personal_busy' : null;
+
+        try {
+            $refusal ??= $this->funding()->capReached($decision->connection, $user) ? 'personal_cap_reached' : null;
+
+            if ($refusal !== null) {
+                $this->usage->blocked($ask, $organization, $user, $refusal, 'openrouter', $decision->model['id'], personalFunding: true);
+
+                throw AiUnavailable::personal($refusal);
+            }
+
+            return $this->callPersonal($ask, $organization, $user, $decision);
+        } finally {
+            if ($refusal !== 'personal_busy') {
+                $lock->release();
+            }
+        }
+    }
+
+    protected function callPersonal(AiAsk $ask, Organization $organization, User $user, AiFundingDecision $decision): AiAnswer
+    {
+        $this->sanitizer->assertClean($ask->content);
+
+        $suspension = $this->externalSwitch()->suspension();
+
+        if ($suspension !== null) {
+            $this->usage->blocked($ask, $organization, $user, $suspension, 'openrouter', $decision->model['id'], personalFunding: true);
+
+            throw AiUnavailable::notConfigured();
+        }
+
+        $provider = app(PersonalProviderFactory::class)->make($decision);
+        $startedAt = hrtime(true);
+
+        try {
+            $response = $provider->complete(new AiTextRequest(
+                instruction: $ask->instruction,
+                content: $ask->content->text,
+                temperature: $ask->temperature,
+                maxOutputTokens: $this->outputBudgetFor($ask),
+            ));
+        } catch (AiRequestFailed $exception) {
+            if ($exception instanceof UnapprovedDestination) {
+                app(PersonalConnections::class)->suspend($decision->connection, $user);
+                Log::error('AI incident: personal connection answered by an unapproved destination.', [
+                    'connection_id' => $decision->connection->getKey(),
+                    'model' => $decision->model['id'],
+                ]);
+            } elseif ($exception->category() === 'unauthorized') {
+                app(PersonalConnections::class)->markInvalid($decision->connection, $user);
+            }
+
+            $this->usage->failed(
+                $ask,
+                $organization,
+                $user,
+                provider: $provider->name(),
+                model: $provider->model(),
+                errorCategory: $exception->category(),
+                durationMilliseconds: $this->elapsed($startedAt),
+                inputTokens: $exception->inputTokens(),
+                outputTokens: $exception->outputTokens(),
+                personal: $decision,
+                reportedCostMicros: $exception->reportedCostMicros(),
+            );
+
+            throw $exception;
+        }
+
+        $answer = AiAnswer::from($response, $ask->content, $this->elapsed($startedAt));
+
+        $this->usage->succeeded($ask, $answer, $organization, $user, $this->elapsed($startedAt), $decision);
+
+        return $answer;
+    }
+
+    protected function funding(): AiFundingResolver
+    {
+        return app(AiFundingResolver::class);
+    }
+
+    protected function externalSwitch(): AiExternalCommunication
+    {
+        return $this->external ??= app(AiExternalCommunication::class);
     }
 
     /** @throws AiUnavailable */

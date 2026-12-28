@@ -40,6 +40,8 @@ export type FeatureBenefit = {
     body: string;
     /** About AI: followed by the server's notice about its availability. */
     ai?: boolean;
+    /** Só no plano Pro: o cartão leva a etiqueta, o texto não a repete. */
+    pro?: boolean;
 };
 export type FeatureStep = { title: string; body: string };
 
@@ -59,6 +61,8 @@ export type Feature = {
     benefits: readonly FeatureBenefit[];
     steps: readonly FeatureStep[];
     framework?: { title: string; body: string };
+    /** O que o visitante tem de saber sobre o acesso, antes de ler o resto. */
+    access?: string;
     /** The pages a reader of this one is most likely to want next. */
     related: readonly { label: string; href: string }[];
 };
@@ -208,7 +212,8 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: Sparkles,
                 title: 'IA que lê, não que decide',
-                body: 'No plano Pro, a IA interpreta os resultados já calculados e sugere o próximo passo pedagógico. Com dados pseudonimizados, e sem tocar numa nota.',
+                body: 'A IA sugere estratégias e o próximo passo pedagógico, que o professor adapta ou ignora. Com dados pseudonimizados, e sem tocar numa nota.',
+                pro: true,
                 ai: true,
             },
         ],
@@ -255,16 +260,19 @@ export const FEATURES: readonly Feature[] = [
                 icon: Gauge,
                 title: 'Horário do professor',
                 body: 'A semana inteira num ecrã, montada à mão ou importada do horário que a escola já emitiu.',
+                pro: true,
             },
             {
                 icon: NotebookPen,
                 title: 'Aulas e sumários',
                 body: 'Cada aula com o seu sumário, lembretes pessoais, recursos e trabalho de casa. O que é para os alunos e o que é só seu ficam separados.',
+                pro: true,
             },
             {
                 icon: BookOpen,
                 title: 'Sequências de aulas',
                 body: 'Uma progressão escrita uma vez e aplicada a outra turma sem a escrever de novo.',
+                pro: true,
             },
             {
                 icon: CalendarDays,
@@ -319,7 +327,8 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: Sparkles,
                 title: 'Redação apoiada por IA',
-                body: 'No plano Pro, a IA aperfeiçoa a redação do que o Lapispro já compôs. Números e datas saem como marcadores e um guarda recusa o que voltar alterado.',
+                body: 'A IA aperfeiçoa a redação do que o Lapispro já compôs. Números e datas saem como marcadores e um guarda recusa o que voltar alterado.',
+                pro: true,
                 ai: true,
             },
         ],
@@ -357,6 +366,7 @@ export const FEATURES: readonly Feature[] = [
         figure: CAPTURES.objetivo,
         screenshot: CAPTURES.apoios,
         claim: 'O que cada profissional faz por um aluno, num único sítio — e só visível a quem o acompanha.',
+        access: 'Esta área está em fase experimental. Ainda não vem incluída automaticamente em nenhum plano: o acesso é ativado caso a caso.',
         benefits: [
             {
                 icon: Users,
@@ -429,7 +439,7 @@ export const FEATURES: readonly Feature[] = [
         slug: 'colaboracao',
         eyebrow: 'Colaboração',
         title: 'Trabalhar com colegas, sem perder o fio.',
-        lead: 'Peça uma observação, uma consulta ou um apoio a um colega, combine um prazo e fique com o registo do que foi pedido e respondido. Partilhe a configuração de avaliação com quem ensina a mesma disciplina, e mantenha a continuidade quando um professor é substituído.',
+        lead: 'Peça uma observação, uma consulta ou um apoio a um colega, combine um prazo e fique com o registo do que foi pedido e respondido. Partilhe a configuração de avaliação com quem ensina a mesma disciplina.',
         figure: CAPTURES.pedido,
         screenshot: CAPTURES.pedidos,
         claim: 'Cada pedido tem um prazo, uma resposta e um rasto — sem conversas perdidas no email.',
@@ -442,17 +452,19 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: Users,
                 title: 'Entre colegas, também em contas pessoais',
-                body: 'Convide um colega por email ou por código e colabore diretamente, sem depender de uma conta da escola.',
+                body: 'Convide um colega por email ou por código e inicie pedidos diretos, sem depender de uma conta da escola. Em todos os planos pode aceitar, responder e preparar um pedido para enviar por fora.',
+                pro: true,
             },
             {
                 icon: Scale,
                 title: 'Partilhar a configuração',
-                body: 'Exporte escalas, disciplinas e perfis de avaliação para um colega importar, com pré-visualização antes de confirmar.',
+                body: 'Exporte escalas, disciplinas e perfis de avaliação para um colega com o plano Pro importar, com pré-visualização antes de confirmar.',
+                pro: true,
             },
             {
                 icon: Route,
                 title: 'Continuidade na substituição',
-                body: 'Numa escola, uma substituição tem início e fim, e quem regressa vê o que foi registado na sua ausência.',
+                body: 'No plano Institucional, ainda não disponível para adesão, uma substituição tem início e fim, e quem regressa vê o que foi registado na sua ausência.',
             },
         ],
         steps: [
@@ -489,11 +501,13 @@ export const FEATURES: readonly Feature[] = [
                 icon: ClipboardCheck,
                 title: 'Correções do Intuitivo',
                 body: 'Importe a folha de notas exportada do Intuitivo, com os itens e as cotações, para um elemento de avaliação — como resultado global ou questão a questão.',
+                pro: true,
             },
             {
                 icon: ListChecks,
                 title: 'Grelha do INOVAR preenchida',
                 body: 'Carregue a grelha de avaliação qualitativa exportada do INOVAR e receba o mesmo ficheiro com as menções preenchidas, depois de confirmar cada uma.',
+                pro: true,
             },
             {
                 icon: Camera,
@@ -504,11 +518,12 @@ export const FEATURES: readonly Feature[] = [
                 icon: CalendarDays,
                 title: 'Horário e calendário',
                 body: 'O horário a partir do PDF da escola e o calendário do agrupamento a partir de Excel.',
+                pro: true,
             },
             {
                 icon: Lock,
                 title: 'Os seus dados, sempre seus',
-                body: 'Exporte tudo num ZIP com Excel, JSON e os relatórios em PDF, e restaure uma cópia de segurança com pré-visualização.',
+                body: 'Exporte tudo num ZIP com Excel, JSON e os relatórios em PDF, em qualquer plano. No plano Pro, restaure uma cópia de segurança com pré-visualização.',
             },
             {
                 icon: FileText,

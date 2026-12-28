@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
  * THE MONTHLY BUDGET OF THE REGULAR USERS: reserve the maximum, then settle what was charged.
@@ -66,6 +67,11 @@ class AiBudgetLedger
         ?User $user,
         AiFundingSource $funding = AiFundingSource::Platform,
     ): AiBudgetOperation {
+        if ($funding === AiFundingSource::Personal) {
+            // Defesa em profundidade: o dinheiro do professor nunca entra no livro da plataforma.
+            throw new LogicException('A personally funded request never touches the platform ledger.');
+        }
+
         $budget = $this->settings->monthlyMicros();
         $rate = $this->settings->usdToEur();
         $surcharge = $this->settings->surchargePercent();

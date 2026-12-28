@@ -50,6 +50,8 @@ class EnsureAccountIsOperational
         'data-exports.store',
         'user-password.update',
         'password.confirm.store',
+        // Apagar a própria chave de um fornecedor de IA é sempre permitido.
+        'settings.ai.openrouter.disconnect',
     ];
 
     /**

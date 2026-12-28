@@ -77,6 +77,7 @@ export const PLAN_COPY: Record<string, PlanCommercial> = {
             'Pautas e quadro síntese, para imprimir ou exportar',
             'Relatórios essenciais',
             'Calendário do ano letivo, com acontecimentos manuais',
+            'Aceitar convites, receber e responder a pedidos de colaboração, e preparar pedidos para enviar por fora',
             'Exportação dos próprios dados',
         ],
         boundary: 'Base regista e mostra.',
@@ -108,6 +109,9 @@ export const PLAN_COPY: Record<string, PlanCommercial> = {
             'Síntese de acompanhamento do aluno, para imprimir',
             'IA pedagógica: sugere estratégias e ajuda a aperfeiçoar relatórios',
             'Importações avançadas: o calendário publicado pela escola e as grelhas de correção',
+            'Ligações para os alunos fazerem a autoavaliação',
+            'Preenchimento da grelha do INOVAR',
+            'Convidar colegas, iniciar pedidos diretos e partilhar a configuração de avaliação',
             'Cópia de segurança completa, restauro e histórico de backups',
         ],
         aiFeatures: [
@@ -124,12 +128,13 @@ export const PLAN_COPY: Record<string, PlanCommercial> = {
             'Ainda não disponível para adesão. Fale connosco e avisamos quando abrir.',
         cta: 'Falar connosco',
         features: [
-            'Múltiplos professores, membros e licenças',
+            'Múltiplos professores e membros',
+            'Gestão de licenças (em preparação)',
             'Administradores e coordenadores',
-            'Configurações partilhadas',
+            'Configurações partilhadas (em preparação)',
             'Perfis de avaliação institucionais',
             'Escalas e modelos comuns',
-            'Calendário institucional',
+            'Calendário institucional (em preparação)',
             'Recursos partilhados e templates institucionais',
             'Visão agregada e analytics institucionais',
             'Governação da IA e políticas de retenção',
@@ -195,8 +200,8 @@ export type CompareRow = {
     modules: readonly string[];
     /** Plan keys where the offer places it but no capability exists yet. */
     planned?: readonly string[];
-    /** About AI: tagged when the server says it is suspended. */
-    ai?: boolean;
+    /** About AI: tagged when the server says that feature is off. */
+    ai?: 'strategies' | 'reports';
 };
 
 /**
@@ -245,6 +250,10 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
         modules: ['records', 'student_progress'],
     },
     { label: 'Autoavaliação manual', modules: ['self_assessments'] },
+    {
+        label: 'Ligações para a autoavaliação dos alunos',
+        modules: ['self_assessment_links'],
+    },
     { label: 'Estratégias e medidas manuais', modules: ['interventions'] },
     { label: 'Relatórios essenciais', modules: ['reports'] },
     // TWO ROWS, BECAUSE THE MATRIZ HAS TWO LINES AND THE SEEDER NOW HAS TWO
@@ -260,6 +269,26 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
     {
         label: 'Importação avançada de calendário',
         modules: ['calendar_import'],
+    },
+    {
+        label: 'Importação de grelhas de correção',
+        modules: ['correction_grid_import'],
+    },
+    {
+        label: 'Preenchimento da grelha do INOVAR',
+        modules: ['inovar_export'],
+    },
+    {
+        label: 'Receber e responder a pedidos de colaboração, ou prepará-los para enviar por fora',
+        modules: ['collaboration'],
+    },
+    {
+        label: 'Convidar colegas e iniciar pedidos diretos',
+        modules: ['collaboration_initiate'],
+    },
+    {
+        label: 'Partilha da configuração de avaliação',
+        modules: ['template_sharing'],
     },
     { label: 'Horário do professor', modules: ['lessons'] },
     { label: 'Aulas e sumários', modules: ['lessons'] },
@@ -294,11 +323,11 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
     // assessment» — nothing in the code lets a model touch a classification,
     // and naming a capability the product does not have would be inventing
     // one.
-    { label: 'IA pedagógica', modules: ['ai_assistance'], ai: true },
+    { label: 'IA pedagógica', modules: ['ai_assistance'], ai: 'strategies' },
     {
         label: 'IA aplicada a relatórios',
         modules: ['ai_assistance', 'report_pedagogical_analysis'],
-        ai: true,
+        ai: 'reports',
     },
     // The half of §7 that IS paid. Exporting your own data has no row at all
     // and no key behind it — §20 makes portability a property of the platform
@@ -324,6 +353,14 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
     { label: 'Analytics agregados', modules: ['institution_reports'] },
     { label: 'Governação institucional', modules: ['audit_log'] },
 ];
+
+/**
+ * As duas áreas que ainda não vêm com nenhum plano: o acesso é ativado à parte
+ * (concessão por organização, ADR-0015). Não têm linha na tabela porque o ✓ é
+ * derivado dos planos; ficam ditas por baixo dela e nas perguntas.
+ */
+export const EXPERIMENTAL_AREAS_NOTE =
+    'Educação Especial e Inclusão e Ensino Superior estão em fase experimental: não vêm incluídos automaticamente em nenhum plano e o acesso é ativado caso a caso.';
 
 export type RowAvailability = 'included' | 'planned' | 'absent';
 

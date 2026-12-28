@@ -52,4 +52,36 @@ describe('marketing features', () => {
         expect(text).toContain('regra definida no perfil de avaliação');
         expect(text).toContain('denominador');
     });
+
+    it('says that Educação Especial is not yet part of any plan', () => {
+        expect(featureFor('educacao-especial-e-inclusao').access).toContain(
+            'não vem incluída automaticamente em nenhum plano',
+        );
+    });
+
+    it('names the plan next to what the Base does not carry', () => {
+        const paid = [
+            ...featureFor('importar-e-exportar').benefits.slice(0, 2),
+            featureFor('colaboracao').benefits.find(
+                (b) => b.title === 'Partilhar a configuração',
+            )!,
+            featureFor('aulas-e-sumarios').benefits[0],
+            featureFor('colaboracao').benefits[1],
+        ];
+
+        for (const benefit of paid) {
+            expect(benefit.pro, benefit.title).toBe(true);
+            expect(benefit.body).not.toContain('No plano Pro');
+        }
+    });
+
+    it('does not promise an AI reading of the results', () => {
+        const ai = featureFor('acompanhamento').benefits.filter((b) => b.ai);
+
+        expect(ai.length).toBeGreaterThan(0);
+
+        for (const benefit of ai) {
+            expect(benefit.body).not.toMatch(/interpreta|analisa/i);
+        }
+    });
 });

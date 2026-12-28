@@ -225,6 +225,7 @@ const highlighted = computed(() => {
                         >Criar conta</Link
                     >
                 </p>
+                <slot name="note" />
                 <ul
                     v-if="chips.length"
                     class="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-slate-600"

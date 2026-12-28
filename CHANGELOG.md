@@ -25,6 +25,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.11] — 2026-12-28
+
+> **Grelhas de correção do Ensino Superior mais completas, site e planos rigorosos, e consulta e exportação do Ensino Superior mantidas quando um acesso chega ao fim do prazo.** Sem alterações aos seus dados.
+
+### Novo
+- Ensino Superior — grelhas de correção: pode reutilizar a estrutura de outra grelha sua (questões, cotações e critérios, sem pontuações), dividir uma questão em alíneas, ver subtotais por grupo e escrever o critério de correção de cada questão, visível durante a correção.
+- Ensino Superior — grelhas de correção: exportação em Excel e CSV e uma página para imprimir, com a classificação pela grelha e o estado na pauta lado a lado.
+
+### Melhorado
+- As páginas públicas, a comparação de planos e o Plano passam a dizer com mais rigor o que está incluído em cada plano: o que é do plano Pro aparece assinalado, e as áreas em fase experimental (Educação Especial e Inclusão, Ensino Superior) aparecem como tal, com uma ligação para falar connosco.
+- A colaboração entre colegas fica explicada: receber, aceitar e responder a pedidos está em todos os planos; convidar colegas e iniciar pedidos diretos é do plano Pro.
+- O Centro de Ajuda ganha um artigo sobre planos e renovação.
+- Ensino Superior: se um acesso chegar ao fim do prazo, a área continua disponível para consulta e exportação do que já fez.
+
+### Interno
+- Comandos de apoio a pedidos de apagamento, com simulação por omissão e registo na auditoria.
+- Revisão dos textos sobre a inteligência artificial nas páginas públicas: só anunciam o que estiver ligado.
+- Base técnica para ligar uma conta pessoal de um fornecedor de IA, faturada diretamente ao professor; publicada desligada.
+
 ## [0.335.10] — 2026-12-28
 
 > **O Lápis, discreto, e a turma de demonstração sempre à mão.** Sem migrações; a demonstração e os dados não mudam.

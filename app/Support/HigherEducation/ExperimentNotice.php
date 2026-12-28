@@ -18,7 +18,7 @@ final class ExperimentNotice
 {
     private const WARN_DAYS = 30;
 
-    /** @return array{syntheticDataOnly: bool, experimentalUntil: string|null, endsOn: string|null, ended: bool, conditionsPending: bool, twoFactorRequired: bool} */
+    /** @return array{syntheticDataOnly: bool, experimentalUntil: string|null, endsOn: string|null, ended: bool, concludingUntil: string|null, conclusionEndsOn: string|null, conditionsPending: bool, twoFactorRequired: bool} */
     public static function for(Organization $organization, ?User $user = null): array
     {
         $end = self::end($organization);
@@ -28,8 +28,9 @@ final class ExperimentNotice
         $ended = $past && ! $entitlements->allowsFor($organization, 'higher_education');
         $realData = Conditions::mode($organization) === Conditions::REAL_DATA;
         // Só se pede a quem pode mesmo escrever: uma conta só de consulta não tem o que aceitar.
-        $writer = ! $ended && $user !== null
-            && $entitlements->accessStateFor($organization, 'higher_education') === AccessState::Allowed;
+        $state = $entitlements->accessStateFor($organization, 'higher_education');
+        $writer = ! $ended && $user !== null && $state->permitsWrite();
+        $concludingUntil = $state === AccessState::Concluding ? RestrictedConclusion::until($organization) : null;
         $twoFactor = $writer && Conditions::needsTwoFactor($organization, $user);
         $unaccepted = $writer && ! Conditions::accepted($organization, $user);
         $format = fn (CarbonInterface $date): string => $date->copy()->setTimezone($organization->timezone)->format('d/m/Y');
@@ -42,6 +43,10 @@ final class ExperimentNotice
             'experimentalUntil' => $realData && ! $unaccepted && $end !== null && ! $past && $endsOn === null ? $format($end) : null,
             'endsOn' => $endsOn,
             'ended' => $ended,
+            'concludingUntil' => $concludingUntil === null ? null : $format($concludingUntil),
+            // Com o fim próximo, a data até à qual ainda se poderá concluir; `null` sem período configurado.
+            'conclusionEndsOn' => $endsOn === null || RestrictedConclusion::days() === 0 ? null
+                : $format($end->copy()->setTimezone($organization->timezone)->addDays(RestrictedConclusion::days())),
             // Sem a autenticação em dois passos pede-se primeiro essa, e não a aceitação.
             'conditionsPending' => $unaccepted && ! $twoFactor,
             'twoFactorRequired' => $twoFactor,

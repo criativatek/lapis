@@ -10,6 +10,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
+import { personalAiSentence } from '@/lib/personalAi';
 
 export type WritingModeOption = { value: string; label: string; description: string };
 
@@ -58,9 +59,9 @@ const unavailableText: Record<string, string> = {
     <span
         v-else-if="!available"
         class="text-xs text-muted-foreground"
-        :title="unavailableText[reason ?? ''] ?? undefined"
+        :title="unavailableText[reason ?? ''] ?? personalAiSentence(reason) ?? undefined"
     >
-        {{ unavailableText[reason ?? ''] ?? '' }}
+        {{ unavailableText[reason ?? ''] ?? personalAiSentence(reason) ?? '' }}
     </span>
 
     <DropdownMenu v-else>

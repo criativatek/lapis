@@ -24,6 +24,8 @@ readonly class AiTextResponse
         public ?int $inputTokens = null,
         public ?int $outputTokens = null,
         public ?int $latencyMilliseconds = null,
+        /** What the vendor says it charged, in millionths of a USD. Only a personal connection reports it. */
+        public ?int $reportedCostMicros = null,
     ) {}
 
     /**

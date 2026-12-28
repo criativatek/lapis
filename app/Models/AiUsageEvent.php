@@ -41,11 +41,15 @@ use Illuminate\Support\Carbon;
  * @property string|null $subject_hash
  * @property Carbon $created_at
  * @property bool $budget_exempt
+ * @property string $funding_source `platform` ou `personal` (ADR-0024); exceção ao orçamento: `budget_exempt`
+ * @property int|null $personal_connection_id
+ * @property int|null $reported_cost_micros o custo comunicado pelo fornecedor pessoal (USD/10^6), informativo
  */
 #[Fillable([
     'organization_id', 'user_id', 'capability', 'use_case', 'provider', 'model',
     'input_tokens', 'output_tokens', 'total_tokens', 'duration_ms',
     'status', 'error_category', 'subject_hash', 'created_at', 'budget_exempt',
+    'funding_source', 'personal_connection_id', 'reported_cost_micros',
 ])]
 class AiUsageEvent extends Model
 {
@@ -63,7 +67,14 @@ class AiUsageEvent extends Model
      */
     public const BLOCKED = 'blocked';
 
+    public const FUNDING_PLATFORM = 'platform';
+
+    public const FUNDING_PERSONAL = 'personal';
+
     public $timestamps = false;
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['funding_source' => self::FUNDING_PLATFORM];
 
     protected function casts(): array
     {
@@ -75,6 +86,8 @@ class AiUsageEvent extends Model
             'duration_ms' => 'integer',
             'created_at' => 'datetime',
             'budget_exempt' => 'boolean',
+            'personal_connection_id' => 'integer',
+            'reported_cost_micros' => 'integer',
         ];
     }
 
@@ -134,6 +147,18 @@ class AiUsageEvent extends Model
      */
     public function scopeCountsTowardsQuota(Builder $query): Builder
     {
-        return $this->scopeBillable($query)->where('budget_exempt', false);
+        return $this->scopePlatformFunded($this->scopeBillable($query))->where('budget_exempt', false);
+    }
+
+    /**
+     * Rows the platform paid for. A personally funded call is the teacher's own
+     * consumption: it counts against no platform quota and no platform report.
+     *
+     * @param  Builder<AiUsageEvent>  $query
+     * @return Builder<AiUsageEvent>
+     */
+    public function scopePlatformFunded(Builder $query): Builder
+    {
+        return $query->where('funding_source', self::FUNDING_PLATFORM);
     }
 }
