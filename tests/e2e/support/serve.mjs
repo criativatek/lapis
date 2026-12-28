@@ -179,6 +179,7 @@ const seed = (...args) =>
     );
 seed();
 seed('--class=E2ESeeder');
+seed('--class=E2EHigherEducationSeeder');
 run(php, ['tests/e2e/support/make-fixtures.php', work]);
 copyFileSync(database, pristine);
 

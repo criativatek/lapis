@@ -3399,6 +3399,23 @@ e só depois trocar o código. Sem a `APP_KEY` da instalação, o que está cifr
 
 ---
 
+### Grelha de correção por questões (Ensino Superior, entrega 1)
+
+Área própria, sem perfis, domínios nem períodos da escola. `higher_education_grids` pertence a **uma** prova do
+regime (`component_id`) ou a **uma** época de exame (`season`) de uma unidade; `…_grid_items` são as questões
+(rótulo de grupo e cotação `DECIMAL`), `…_grid_cells` as células e `…_grid_students` o estado do estudante.
+
+- **Estados.** Célula: `pending` (por corrigir — vazio não é zero), `scored` (pode ser 0), `blank` (em branco, vale
+  zero) e `not_applicable` (sai da cotação aplicável). Estudante: `pending`, `absent` (faltou), `excused`
+  (dispensado: o regime não define dispensa numa prova, por isso nada é transferido).
+- **Cálculo.** Só uma grelha completa classifica: obtido ÷ cotação aplicável, na escala da prova (ou do exame). A
+  pauta guarda o valor truncado a duas casas e a **fração exata** (`raw_points`/`raw_max`), que é a que o motor
+  usa; a ponderação é aplicada uma única vez, pelo regime.
+- **Pauta.** Gravar células nunca classifica. A confirmação escreve pelos caminhos do lançamento direto (revisões e
+  `higher_education_score_events`); substituir um valor lançado à mão exige marca expressa. Unidade arquivada ou
+  ano encerrado: nada se aplica, mostra-se o impacto.
+- **Concorrência.** Cada célula tem versão que só sobe; um envio sobre versão antiga é conflito.
+
 ## 11. Arquivo e eliminação
 
 | Comportamento | Onde |

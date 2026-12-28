@@ -323,14 +323,33 @@ class EnrollmentController extends Controller
 
         $discardedComments = 0;
 
-        DB::transaction(function () use ($onTheRoll, $history, $needsConfirmation, &$discardedComments): void {
+        $late = DB::transaction(function () use ($onTheRoll, $history, $needsConfirmation, &$discardedComments): array {
+            // A pergunta que decide é feita com a inscrição bloqueada: entre a primeira e aqui pode ter
+            // sido lançada uma avaliação noutra janela.
+            Enrollment::query()->whereKey($onTheRoll->getKey())->lockForUpdate()->first();
+            $late = $history->blocking($onTheRoll);
+            if ($late !== []) {
+                return $late;
+            }
+
             if ($needsConfirmation !== []) {
                 $discardedComments = $history->clearConfirmed($onTheRoll);
             }
 
             $history->clearAccompanying($onTheRoll);
             $onTheRoll->delete();
+
+            return [];
         });
+
+        if ($late !== []) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => $history->explain($onTheRoll->student->identity->display_name ?? 'este aluno', $late),
+            ]);
+
+            return back();
+        }
 
         $this->audit->record(
             'enrollment.removed',

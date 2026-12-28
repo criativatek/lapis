@@ -12,6 +12,8 @@ import {
 } from 'vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EmptyState from '@/components/EmptyState.vue';
+import GridLauncher from '@/components/higher-education/GridLauncher.vue';
+import type { GridSummary } from '@/components/higher-education/GridLauncher.vue';
 import StudentEditDialog from '@/components/higher-education/StudentEditDialog.vue';
 import type { StudentCorrection } from '@/components/higher-education/StudentEditDialog.vue';
 import StudentListImport from '@/components/higher-education/StudentListImport.vue';
@@ -155,6 +157,7 @@ export type HistoryEntry = {
     justification: string | null;
     by: string | null;
     at: string;
+    from_grid?: boolean;
 };
 
 export type Revisions = {
@@ -210,6 +213,7 @@ export type Props = {
     otherUnits?: { ulid: string; name: string }[];
     annulledExams?: Record<string, ExamAttempt[]>;
     unitHistory?: UnitCorrection[];
+    grids?: GridSummary[];
 };
 
 const props = defineProps<Props>();
@@ -1046,7 +1050,7 @@ function historyLine(entry: HistoryEntry): string {
         ? ` (em ${formatDecimal(entry.max_score)})`
         : '';
 
-    return `${formatWhen(entry.at)} · ${entry.by ?? '—'} · ${describeCellValue(entry.previous_status, entry.previous_value)} → ${describeCellValue(entry.new_status, entry.new_value)}${scale}`;
+    return `${formatWhen(entry.at)} · ${entry.by ?? '—'} · ${describeCellValue(entry.previous_status, entry.previous_value)} → ${describeCellValue(entry.new_status, entry.new_value)}${scale}${entry.from_grid ? ' · da grelha de correção' : ''}`;
 }
 
 /*
@@ -2673,6 +2677,13 @@ function printPage(): void {
             aria-labelledby="tab-classificacoes"
             class="space-y-6"
         >
+            <GridLauncher
+                v-if="regime !== null"
+                :unit="unit.ulid"
+                :components="regime.components"
+                :grids="grids ?? []"
+                :can-edit="canEdit"
+            />
             <EmptyState
                 v-if="regime === null"
                 title="Defina primeiro o regime de avaliação."
@@ -4166,6 +4177,14 @@ function printPage(): void {
                     abaixo de 9,5. Só o resultado final arredonda às unidades
                     (9,5 passa a 10). «Provisório»: ainda pode mudar por uma
                     decisão pendente do docente.
+                </p>
+                <p
+                    v-if="(grids ?? []).length > 0"
+                    class="text-xs text-muted-foreground"
+                >
+                    Uma nota vinda de uma grelha guarda a fração exata (pontos
+                    obtidos sobre a cotação aplicável): aparece a duas casas,
+                    sem arredondar para cima, e é a fração que entra na média.
                 </p>
             </template>
 

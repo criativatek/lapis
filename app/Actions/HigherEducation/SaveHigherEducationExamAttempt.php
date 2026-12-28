@@ -24,16 +24,19 @@ class SaveHigherEducationExamAttempt
 
     /**
      * @param  array<string, mixed>  $data  Os dados validados, sem a inscrição.
+     * @param  array{raw_points: numeric-string|null, raw_max: numeric-string|null}|null  $source  Só a confirmação de uma grelha: a fração exata.
      */
-    public function create(SchoolClass $class, Enrollment $enrollment, array $data, User $recorder): HigherEducationExamAttempt
+    public function create(SchoolClass $class, Enrollment $enrollment, array $data, User $recorder, ?array $source = null): HigherEducationExamAttempt
     {
-        return DB::transaction(function () use ($class, $enrollment, $data, $recorder): HigherEducationExamAttempt {
+        return DB::transaction(function () use ($class, $enrollment, $data, $recorder, $source): HigherEducationExamAttempt {
             $regime = $this->lockRegime($class);
             $this->refuseAnnulledEnrollment((int) $enrollment->getKey());
             $attributes = $this->attributes($regime, $data);
 
             $attempt = HigherEducationExamAttempt::create([
                 ...$attributes,
+                'raw_points' => $source['raw_points'] ?? null,
+                'raw_max' => $source['raw_max'] ?? null,
                 'enrollment_id' => $enrollment->id,
                 'class_id' => $class->id,
                 'recorded_by' => $recorder->id,
@@ -55,11 +58,131 @@ class SaveHigherEducationExamAttempt
     }
 
     /**
-     * @param  array<string, mixed>  $data  Os dados validados, sem a inscrição.
+     * As tentativas que uma grelha atualiza, de uma vez: as mesmas verificações e a mesma linha de
+     * histórico de `update()`, com um número fixo de consultas. Só recebe linhas que mudam.
+     *
+     * @param  list<array{attempt: HigherEducationExamAttempt, data: array<string, mixed>, source: array{raw_points: numeric-string|null, raw_max: numeric-string|null}, revision: int|null}>  $rows
      */
-    public function update(SchoolClass $class, HigherEducationExamAttempt $attempt, array $data, User $recorder): void
+    public function updateMany(SchoolClass $class, array $rows, User $recorder): void
     {
-        DB::transaction(function () use ($class, $attempt, $data, $recorder): void {
+        if ($rows === []) {
+            return;
+        }
+
+        DB::transaction(function () use ($class, $rows, $recorder): void {
+            $regime = $this->lockRegime($class);
+            $this->refuseAnnulledEnrollments(array_map(fn (array $row): int => $row['attempt']->enrollment_id, $rows));
+            $revisions = $this->history->examRevisions($class);
+            $now = now();
+            $writes = [];
+            $events = [];
+
+            foreach ($rows as $row) {
+                $attempt = $row['attempt'];
+                if ($attempt->status === HigherEducationExamAttempt::STATUS_ANNULLED || $row['revision'] !== ($revisions[$attempt->id] ?? null)) {
+                    throw ValidationException::withMessages([
+                        'conflicts.exam' => __('Esta tentativa de exame foi alterada noutra janela depois de abrir esta página. O seu valor não foi gravado.'),
+                    ]);
+                }
+
+                $previous = ['status' => $attempt->status, 'score' => $attempt->score];
+                $attempt->fill([...$this->attributes($regime, $row['data']), ...$row['source'], 'recorded_by' => $recorder->id]);
+                $attempt->forceFill(['updated_at' => $now]);
+                $writes[] = $attempt->getAttributes();
+                $events[] = [
+                    'subject' => HigherEducationScoreEvent::SUBJECT_EXAM,
+                    'enrollment_id' => $attempt->enrollment_id,
+                    'exam_attempt_id' => $attempt->id,
+                    'action' => 'exam_corrected',
+                    'previous_status' => $previous['status'],
+                    'previous_value' => $previous['score'],
+                    'new_status' => $attempt->status,
+                    'new_value' => $attempt->score,
+                    'max_score' => $regime->exam_max_score,
+                    'reason' => $attempt->season,
+                ];
+            }
+
+            foreach (array_chunk($writes, 200) as $chunk) {
+                HigherEducationExamAttempt::query()->upsert($chunk, ['id'], [
+                    'season', 'taken_on', 'score', 'status', 'recorded_by', 'raw_points', 'raw_max', 'updated_at',
+                ]);
+            }
+            $this->history->recordMany($class, $recorder, null, $events);
+        });
+    }
+
+    /**
+     * Já dentro do bloqueio, para um lote.
+     *
+     * @param  list<int>  $enrollmentIds
+     */
+    private function refuseAnnulledEnrollments(array $enrollmentIds): void
+    {
+        foreach (Enrollment::query()->whereKey($enrollmentIds)->lockForUpdate()->get() as $enrollment) {
+            if ($enrollment->isAnnulled()) {
+                throw ValidationException::withMessages(['enrollment' => __('Esta inscrição foi anulada. Reponha-a antes de mexer nos exames.')]);
+            }
+        }
+    }
+
+    /**
+     * As tentativas novas de uma grelha, de uma vez: as mesmas regras e a mesma linha de histórico
+     * de `create()`, com um número fixo de consultas.
+     *
+     * @param  list<array{enrollment: Enrollment, data: array<string, mixed>, source: array{raw_points: numeric-string|null, raw_max: numeric-string|null}}>  $rows
+     * @return array<int, int> Id da tentativa por enrollment_id.
+     */
+    public function createMany(SchoolClass $class, array $rows, User $recorder): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+
+        return DB::transaction(function () use ($class, $rows, $recorder): array {
+            $regime = $this->lockRegime($class);
+            $this->refuseAnnulledEnrollments(array_map(fn (array $row): int => $row['enrollment']->id, $rows));
+
+            $now = now();
+            $attempts = [];
+            foreach ($rows as $row) {
+                $attempt = new HigherEducationExamAttempt([
+                    ...$this->attributes($regime, $row['data']),
+                    ...$row['source'],
+                    'enrollment_id' => $row['enrollment']->id,
+                    'class_id' => $class->id,
+                    'recorded_by' => $recorder->id,
+                ]);
+                $attempt->forceFill(['ulid' => $attempt->newUniqueId(), 'organization_id' => $class->organization_id, 'created_at' => $now, 'updated_at' => $now]);
+                $attempts[] = $attempt;
+            }
+            foreach (array_chunk($attempts, 200) as $chunk) {
+                HigherEducationExamAttempt::query()->insert(array_map(fn (HigherEducationExamAttempt $attempt): array => $attempt->getAttributes(), $chunk));
+            }
+
+            $written = HigherEducationExamAttempt::query()->whereIn('ulid', array_map(fn (HigherEducationExamAttempt $attempt): string => $attempt->ulid, $attempts))->get();
+            $this->history->recordMany($class, $recorder, null, array_values($written->map(fn (HigherEducationExamAttempt $attempt): array => [
+                'subject' => HigherEducationScoreEvent::SUBJECT_EXAM,
+                'enrollment_id' => $attempt->enrollment_id,
+                'exam_attempt_id' => $attempt->id,
+                'action' => 'exam_recorded',
+                'new_status' => $attempt->status,
+                'new_value' => $attempt->score,
+                'max_score' => $regime->exam_max_score,
+                'reason' => $attempt->season,
+            ])->all()));
+
+            return $written->mapWithKeys(fn (HigherEducationExamAttempt $attempt): array => [$attempt->enrollment_id => $attempt->id])->all();
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data  Os dados validados, sem a inscrição.
+     * @param  array{raw_points: numeric-string|null, raw_max: numeric-string|null}|null  $source  Só a confirmação de uma grelha: a fração exata.
+     */
+    public function update(SchoolClass $class, HigherEducationExamAttempt $attempt, array $data, User $recorder, ?array $source = null): void
+    {
+        DB::transaction(function () use ($class, $attempt, $data, $recorder, $source): void {
             $regime = $this->lockRegime($class);
             $attempt->refresh();
             $this->refuseAnnulledEnrollment($attempt->enrollment_id);
@@ -72,7 +195,7 @@ class SaveHigherEducationExamAttempt
                 && $this->sameDecimal($attempt->score, array_key_exists('score', $attributes) ? $attributes['score'] : $attempt->score)
                 && ($attributes['season'] ?? $attempt->season) === $attempt->season
                 && (array_key_exists('taken_on', $attributes) ? $attributes['taken_on'] : $attempt->taken_on?->toDateString()) === $attempt->taken_on?->toDateString();
-            if ($unchanged) {
+            if ($unchanged && ($source === null || ($this->sameDecimal($attempt->raw_points, $source['raw_points']) && $this->sameDecimal($attempt->raw_max, $source['raw_max'])))) {
                 return;
             }
 
@@ -85,7 +208,14 @@ class SaveHigherEducationExamAttempt
             }
 
             $previous = ['status' => $attempt->status, 'score' => $attempt->score];
-            $attempt->update([...$attributes, 'recorded_by' => $recorder->id]);
+            $sameGrade = ($attributes['status'] ?? $previous['status']) === $previous['status']
+                && $this->sameDecimal($previous['score'], array_key_exists('score', $attributes) ? $attributes['score'] : $previous['score']);
+            $attempt->update([
+                ...$attributes,
+                'recorded_by' => $recorder->id,
+                'raw_points' => $source['raw_points'] ?? ($source === null && $sameGrade ? $attempt->raw_points : null),
+                'raw_max' => $source['raw_max'] ?? ($source === null && $sameGrade ? $attempt->raw_max : null),
+            ]);
 
             $this->history->record($class, $recorder, null, [
                 'subject' => HigherEducationScoreEvent::SUBJECT_EXAM,

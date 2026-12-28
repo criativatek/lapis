@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -76,6 +77,8 @@ class EnrollmentHistory
         // O histórico das classificações: a prova do que foi registado, mesmo depois de apagado.
         'higher_education_score_events' => 'histórico das classificações',
         'higher_education_corrections' => 'histórico das retificações',
+        'higher_education_grid_cells' => 'correção por questões',
+        'higher_education_grid_students' => 'estados nas grelhas de correção',
     ];
 
     /**
@@ -166,12 +169,26 @@ class EnrollmentHistory
                 continue;
             }
 
-            if (DB::table($table)->where('enrollment_id', $enrollment->getKey())->exists()) {
+            if ($this->rows($table)->where('enrollment_id', $enrollment->getKey())->exists()) {
                 $found[] = $label;
             }
         }
 
         return $found;
+    }
+
+    /**
+     * As linhas de uma tabela que contam como história. Na grelha do Ensino Superior uma célula
+     * limpa continua a existir (por causa da versão) e não é correção nenhuma.
+     */
+    private function rows(string $table): Builder
+    {
+        return match ($table) {
+            'higher_education_grid_cells' => DB::table($table)->where('state', '!=', 'pending'),
+            'higher_education_grid_students' => DB::table($table)->where(fn (Builder $query) => $query->where('status', '!=', 'pending')
+                ->orWhereNotNull('transferred_event_id')->orWhereNotNull('transferred_attempt_id')),
+            default => DB::table($table),
+        };
     }
 
     /**
@@ -190,6 +207,11 @@ class EnrollmentHistory
         foreach (array_keys(self::CLEARED_WITH_ENROLLMENT) as $table) {
             DB::table($table)->where('enrollment_id', $enrollment->getKey())->delete();
         }
+        // Linhas vazias da grelha do superior (células limpas): `blocking()` não as conta.
+        // Só as vazias: uma correção lançada entretanto fica, e a chave estrangeira trava a remoção.
+        DB::table('higher_education_grid_cells')->where('enrollment_id', $enrollment->getKey())->where('state', 'pending')->delete();
+        DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->getKey())->where('status', 'pending')
+            ->whereNull('transferred_event_id')->whereNull('transferred_attempt_id')->delete();
     }
 
     /**
@@ -312,7 +334,7 @@ class EnrollmentHistory
                 break;
             }
 
-            $withHistory = array_merge($withHistory, DB::table($table)
+            $withHistory = array_merge($withHistory, $this->rows($table)
                 ->whereIn('enrollment_id', $remaining)
                 ->distinct()
                 ->pluck('enrollment_id')
