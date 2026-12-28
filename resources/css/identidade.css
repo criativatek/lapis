@@ -421,6 +421,12 @@
     :root[data-app] [data-header-actions] > :is(a, button) {
         width: 2.5rem;
     }
+    /* «Ajuda» do Lápis (só o ícone abaixo de `sm`) fica fora do grupo, mas com a mesma medida. */
+    :root[data-app] [data-lapis-header-help] {
+        width: 2.5rem;
+        min-width: 2.5rem;
+        padding-inline: 0;
+    }
     :root[data-app] [data-header-actions] {
         gap: 0;
     }

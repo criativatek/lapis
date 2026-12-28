@@ -3,8 +3,13 @@ import { CircleHelp } from '@lucide/vue';
 import { useLapisHelp } from '@/composables/useLapisHelp';
 
 /**
- * «Ajuda», em TEXTO, na barra de topo, para quem ligou o Lápis: em todas as larguras e em todas
- * as páginas (incluindo pautas e grelhas). Em fluxo, não tapa nada. Desligado, não existe.
+ * «Ajuda» na barra de topo, para quem tem o Lápis ativo: em todas as páginas (incluindo pautas e
+ * grelhas). Em fluxo, não tapa nada. Desligado, não existe.
+ *
+ * Com «Discreta» por defeito (0.335.10) o botão passa a existir para quase todos: abaixo de `sm`
+ * mostra só o ícone, para o cabeçalho do telemóvel continuar numa linha (com o texto passava a duas
+ * e empurrava a grelha e a pauta 49 px para baixo). O texto fica para leitores de ecrã, e a área
+ * de toque mantém 44×44 px.
  */
 const { active, open, openPanel } = useLapisHelp();
 </script>
@@ -16,10 +21,10 @@ const { active, open, openPanel } = useLapisHelp();
         data-lapis-header-help
         aria-haspopup="dialog"
         :aria-expanded="open"
-        class="ml-auto inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring md:min-h-9 print:hidden"
+        class="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring md:min-h-9 print:hidden"
         @click="openPanel"
     >
         <CircleHelp aria-hidden="true" class="size-4" />
-        Ajuda
+        <span class="max-sm:sr-only">Ajuda</span>
     </button>
 </template>
