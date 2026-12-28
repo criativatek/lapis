@@ -193,7 +193,7 @@ class PublicPages
 
         // A IA só é nomeada como área enquanto o servidor a der como disponível.
         if (str_contains($page['description'], ':areas')) {
-            $areas = app(CommercialOffer::class)->anyPedagogicalAi() ? ', colaboração e IA' : ' e colaboração';
+            $areas = app(CommercialOffer::class)->anyAdvertisedAi() ? ', colaboração e IA' : ' e colaboração';
             $page['description'] = str_replace(':areas', $areas, $page['description']);
         }
 

@@ -656,7 +656,7 @@ class CommercialOffer2027Test extends TestCase
             'só o assistente de ajuda' => [true, [$help], false, false, CommercialOffer::AI_PEDAGOGICAL_SUSPENDED_NOTICE, $off],
             'só redação' => [true, [$rewrite], false, true, CommercialOffer::AI_PARTIAL_NOTICE, $part],
             'só estratégias' => [true, [$help, $strategies], true, false, CommercialOffer::AI_PARTIAL_NOTICE, $part],
-            'só análises' => [true, [AiUseCase::AssessmentAnalysis], false, false, CommercialOffer::AI_PARTIAL_NOTICE, $part],
+            'só análises' => [true, [AiUseCase::AssessmentAnalysis], false, false, CommercialOffer::AI_PARTIAL_NOTICE, $off],
             'estratégias e redação sem assistente' => [true, [$strategies, $rewrite], true, true, CommercialOffer::AI_EXPERIMENTAL_NOTICE, ''],
         ];
     }

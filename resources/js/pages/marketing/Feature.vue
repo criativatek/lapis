@@ -25,6 +25,12 @@ const props = defineProps<{
 }>();
 
 const feature = computed(() => featureFor(props.slug));
+
+// Numa área fora dos planos, «Plano Base gratuito» sugeria que vinha incluída.
+const ACCESS_CHIPS = [
+    'Privacidade desde a conceção',
+    'Autonomia pedagógica do professor',
+];
 </script>
 
 <template>
@@ -39,6 +45,7 @@ const feature = computed(() => featureFor(props.slug));
             :image="feature.figure"
             image-kind="screenshot"
             :authenticated="authenticated"
+            :chips="feature.access ? ACCESS_CHIPS : undefined"
         >
             <template v-if="feature.access" #note>
                 <p

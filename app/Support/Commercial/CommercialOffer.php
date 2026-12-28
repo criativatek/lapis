@@ -88,12 +88,12 @@ class CommercialOffer
         return $state['strategies'] && $state['reports'];
     }
 
-    /** Se alguma funcionalidade pedagógica de IA está ligada. */
-    public function anyPedagogicalAi(): bool
+    /** Se alguma das duas que o site e os cartões nomeiam (estratégias, redação) está ligada. */
+    public function anyAdvertisedAi(): bool
     {
         $state = $this->aiState();
 
-        return $state['strategies'] || $state['reports'] || $state['analyses'];
+        return $state['strategies'] || $state['reports'];
     }
 
     /** O texto que acompanha o que se anuncia sobre IA. */
@@ -101,7 +101,7 @@ class CommercialOffer
     {
         return match (true) {
             $this->aiAvailable() => self::AI_EXPERIMENTAL_NOTICE,
-            $this->anyPedagogicalAi() => self::AI_PARTIAL_NOTICE,
+            $this->anyAdvertisedAi(), $this->aiState()['analyses'] => self::AI_PARTIAL_NOTICE,
             $this->aiState()['help'] => self::AI_PEDAGOGICAL_SUSPENDED_NOTICE,
             default => self::AI_SUSPENDED_NOTICE,
         };

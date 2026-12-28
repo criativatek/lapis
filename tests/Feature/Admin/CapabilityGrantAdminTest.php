@@ -113,11 +113,14 @@ class CapabilityGrantAdminTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $grant = CapabilityGrant::withoutGlobalScope('organization')->sole();
-        $this->assertSame('2027-08-31', $grant->expires_at->timezone(config('app.timezone'))->toDateString());
+        $this->assertSame('2027-08-31 23:59:59', $grant->expires_at->timezone(config('app.timezone'))->format('Y-m-d H:i:s'));
 
         $this->actingAs($admin)->get("/admin/commercial/{$organization->ulid}")->assertInertia(fn (AssertableInertia $page) => $page
             ->where('capabilityDefaults.experimentalDays', 90)
-            ->where('capabilityDefaults.higherEducationDays', 246));
+            ->where('capabilityDefaults.higherEducationDays', 246)
+            ->where('capabilityDefaults.higherEducationEndsOn', '31/08/2027'));
+        $this->actingAs($admin)->get('/admin/capabilities')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('capabilityDefaults.higherEducationEndsOn', '31/08/2027'));
     }
 
     #[Test]
@@ -125,8 +128,18 @@ class CapabilityGrantAdminTest extends TestCase
     {
         config(['lapis.higher_education.experimental_until' => null]);
         $this->assertSame(90, ExperimentalCapabilities::suggestedDays(['higher_education']));
+        $this->assertNull(ExperimentalCapabilities::higherEducationEndsOn());
+        $admin = $this->admin();
+        foreach (['/admin/capabilities', '/admin/commercial/'.User::factory()->create()->personalOrganization()->ulid] as $url) {
+            $this->actingAs($admin)->get($url)->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('capabilityDefaults.higherEducationDays', 90)
+                ->where('capabilityDefaults.higherEducationEndsOn', null));
+        }
         config(['lapis.higher_education.experimental_until' => now()->addDays(10)->toDateString()]);
         $this->assertSame(90, ExperimentalCapabilities::suggestedDays(['accompaniment']));
         $this->assertSame(10, ExperimentalCapabilities::suggestedDays(['higher_education', 'accompaniment']));
+        config(['lapis.higher_education.experimental_until' => now()->addDays(300)->toDateString()]);
+        $this->assertSame(300, ExperimentalCapabilities::suggestedDays(['higher_education']));
+        $this->assertSame(90, ExperimentalCapabilities::suggestedDays(['higher_education', 'accompaniment']));
     }
 }

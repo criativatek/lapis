@@ -139,7 +139,7 @@ class LandingSeo
 
         return match (true) {
             $offer->aiAvailable() => '',
-            $offer->anyPedagogicalAi() => ' (disponível em parte)',
+            $offer->anyAdvertisedAi() => ' (disponível em parte)',
             default => ' (temporariamente indisponível)',
         };
     }

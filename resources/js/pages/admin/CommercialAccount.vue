@@ -104,8 +104,10 @@ type CapabilityGrant = {
 type CapabilityDefaults = {
     experimentalKeys: string[];
     experimentalDays: number;
-    /** Até ao fim da fase experimental do Ensino Superior. */
+    /** Dias sugeridos para o Ensino Superior. */
     higherEducationDays?: number;
+    /** Fim da fase experimental do Superior; null sem data configurada. */
+    higherEducationEndsOn?: string | null;
 };
 
 const props = defineProps<{
@@ -215,12 +217,27 @@ const grantsExperimental = computed(() =>
 const grantsHigherEducation = computed(() =>
     capabilityGrantForm.module_keys.includes('higher_education'),
 );
+// Junto com outra capacidade experimental, essa nunca recebe a duração do Superior.
+const higherEducationAlone = computed(
+    () =>
+        grantsHigherEducation.value &&
+        !capabilityGrantForm.module_keys.some(
+            (key) =>
+                key !== 'higher_education' &&
+                (props.capabilityDefaults?.experimentalKeys ?? []).includes(
+                    key,
+                ),
+        ),
+);
 const suggestedDays = computed(() => {
     if (grantsHigherEducation.value) {
-        return (
+        const days =
             props.capabilityDefaults?.higherEducationDays ??
-            experimentalDays.value
-        );
+            experimentalDays.value;
+
+        return higherEducationAlone.value
+            ? days
+            : Math.min(days, experimentalDays.value);
     }
 
     return grantsExperimental.value ? experimentalDays.value : null;
@@ -712,9 +729,15 @@ const hasUnknownCondition = computed(
                     data-testid="capability-experimental-hint"
                 >
                     Disponibilização experimental: {{ suggestedDays }} dias
-                    sugeridos<template v-if="grantsHigherEducation">
-                        (até ao fim da fase experimental do Ensino
-                        Superior)</template
+                    sugeridos<template
+                        v-if="
+                            higherEducationAlone &&
+                            capabilityDefaults?.higherEducationEndsOn
+                        "
+                    >
+                        (até
+                        {{ capabilityDefaults.higherEducationEndsOn }}, fim da
+                        fase experimental do Ensino Superior)</template
                     >, renovável e revogável. Quando termina, a área fecha e
                     nenhum dado se apaga.
                 </p>

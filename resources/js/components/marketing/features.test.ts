@@ -66,6 +66,7 @@ describe('marketing features', () => {
                 (b) => b.title === 'Partilhar a configuração',
             )!,
             featureFor('aulas-e-sumarios').benefits[0],
+            featureFor('colaboracao').benefits[1],
         ];
 
         for (const benefit of paid) {

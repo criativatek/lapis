@@ -452,7 +452,8 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: Users,
                 title: 'Entre colegas, também em contas pessoais',
-                body: 'Convide um colega por email ou por código e colabore diretamente, sem depender de uma conta da escola. Convidar colegas e iniciar pedidos diretos é do plano Pro; aceitar, receber e responder está em todos, tal como preparar um pedido para enviar por fora.',
+                body: 'Convide um colega por email ou por código e inicie pedidos diretos, sem depender de uma conta da escola. Em todos os planos pode aceitar, responder e preparar um pedido para enviar por fora.',
+                pro: true,
             },
             {
                 icon: Scale,
