@@ -73,6 +73,13 @@ export function useHigherEducationGridSync(options: {
 }) {
     const stored = reactive<Record<string, Stored>>({ ...options.initial });
     const local = reactive<Record<string, CellValue>>({});
+    /**
+     * O que estava gravado quando cada alteração local COMEÇOU. É o que o rascunho guarda como
+     * base: depois de um conflito o `stored` já é o valor do outro lado, e usá-lo como base fazia
+     * um recarregamento gravar o valor antigo por cima do mais recente. Só muda quando a gravação é
+     * aceite ou o docente escolhe «Usar o meu». Sem entrada: o rascunho não tem base.
+     */
+    const bases = new Map<string, CellValue>();
     const conflicts = reactive<Record<string, true>>({});
     const errors = reactive<Record<string, string>>({});
     const saving = ref(false);
@@ -144,9 +151,10 @@ export function useHigherEducationGridSync(options: {
         const cells: Record<string, DraftCell> = {};
 
         for (const key of keys) {
+            const base = bases.get(key);
             cells[key] = {
                 ...toDraft(local[key]),
-                base: toDraft(storedOf(key)),
+                ...(base ? { base: toDraft(base) } : {}),
             };
         }
 
@@ -159,15 +167,26 @@ export function useHigherEducationGridSync(options: {
         // Repor o valor de antes enquanto outro vai a caminho é uma alteração como as outras: segue
         // no lote seguinte. Só se esquece quando não há nada em voo para esta célula.
         if (sameValue(value, storedOf(key)) && !inFlight.has(key)) {
-            delete local[key];
-            delete conflicts[key];
+            forget(key);
         } else {
+            if (local[key] === undefined) {
+                const { state, points } = storedOf(key);
+                bases.set(key, { state, points });
+            }
+
             local[key] = { state: value.state, points: value.points };
         }
 
         draft.renewCell(key);
         keepDraft();
         schedule();
+    }
+
+    /** Deixa de haver alteração local nesta célula. */
+    function forget(key: string): void {
+        delete local[key];
+        delete conflicts[key];
+        bases.delete(key);
     }
 
     function schedule(delay: number = DEBOUNCE_MS): void {
@@ -333,9 +352,12 @@ export function useHigherEducationGridSync(options: {
         stored[key] = server;
 
         if (local[key] !== undefined && sameValue(local[key], server)) {
-            delete local[key];
+            forget(key);
         } else if (result.result === 'conflict') {
             conflicts[key] = true;
+        } else if (local[key] !== undefined) {
+            // Aceite, mas entretanto escreveu-se outro valor: parte agora deste.
+            bases.set(key, { state: server.state, points: server.points });
         }
     }
 
@@ -362,13 +384,14 @@ export function useHigherEducationGridSync(options: {
     }
 
     function keepStored(key: string): void {
-        delete local[key];
-        delete conflicts[key];
+        forget(key);
         delete errors[key];
         keepDraft();
     }
 
     function useMine(key: string): void {
+        const { state, points } = storedOf(key);
+        bases.set(key, { state, points });
         delete conflicts[key];
         keepDraft();
         schedule(0);
@@ -386,6 +409,7 @@ export function useHigherEducationGridSync(options: {
             }
         }
 
+        bases.clear();
         draft.clearDraft();
     }
 
@@ -406,8 +430,16 @@ export function useHigherEducationGridSync(options: {
 
             local[key] = value;
             restored.value++;
+            const base = cell.base ? fromDraft(cell.base) : null;
 
-            if (!cell.base || !sameValue(fromDraft(cell.base), storedOf(key))) {
+            // A base vem do rascunho tal como está: restaurar não a renova.
+            if (base) {
+                bases.set(key, base);
+            } else {
+                bases.delete(key);
+            }
+
+            if (!base || !sameValue(base, storedOf(key))) {
                 conflicts[key] = true;
             }
         }

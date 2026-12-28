@@ -419,8 +419,12 @@ async function openReview(): Promise<void> {
     }
 
     if (!(await sync.flush())) {
+        // O motivo certo: condições por aceitar, sessão, sem ligação ou conflito.
         blocked.value =
-            'Ainda há alterações por guardar (sem ligação ou em conflito). Resolva-as antes de conferir.';
+            sync.failure.value ??
+            (Object.keys(sync.conflicts).length > 0
+                ? 'Há valores em conflito. Decida quais ficam antes de conferir.'
+                : 'Ainda há alterações por guardar. Resolva-as antes de conferir.');
 
         return;
     }
@@ -544,10 +548,11 @@ async function openReview(): Promise<void> {
             </div>
 
             <p class="text-sm text-muted-foreground" data-test="grid-progress">
-                {{ progress.complete }} corrigidos · {{ progress.partial }} em
-                curso · {{ progress.untouched }} por corrigir<template
-                    v-if="progress.out > 0"
-                >
+                {{ progress.complete }} corrigidos ·
+                {{ progress.partial + progress.untouched }} por corrigir ({{
+                    progress.partial
+                }}
+                em curso)<template v-if="progress.out > 0">
                     · {{ progress.out }} faltaram ou dispensados</template
                 >
             </p>

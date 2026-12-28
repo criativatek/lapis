@@ -144,5 +144,20 @@ class HigherEducationGridBackupAndScaleTest extends TestCase
         $this->assertLessThan(60, $queries);
         $this->assertSame(['same'], array_values(array_unique(array_column($this->reviewRows($grid), 'action'))));
         $this->assertSame(40, DB::table('higher_education_score_events')->where('action', 'exam_recorded')->count());
+
+        // Atualizar as 40 também é em lote, com a mesma linha de histórico.
+        $this->cells($grid, array_fill(0, 40, ['15']));
+        $rows = array_map(fn (array $row): array => ['enrollment' => $row['enrollment'], 'key' => $row['key'], 'revision' => $row['revision']], $this->reviewRows($grid));
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->confirm($grid, $rows)->assertSessionHasNoErrors();
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertLessThan(60, $queries);
+        $this->assertSame(40, DB::table('higher_education_exam_attempts')->where('score', 15)->count());
+        $this->assertSame(40, DB::table('higher_education_exam_attempts')->count());
+        $this->assertSame(40, DB::table('higher_education_score_events')->where('action', 'exam_corrected')->where('previous_value', 12)->count());
+        $this->assertSame(['same'], array_values(array_unique(array_column($this->reviewRows($grid), 'action'))));
     }
 }

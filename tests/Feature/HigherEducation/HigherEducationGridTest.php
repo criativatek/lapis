@@ -529,6 +529,19 @@ class HigherEducationGridTest extends TestCase
         $this->assertSame(1, DB::table('higher_education_grid_cells')->count());
     }
 
+    #[Test]
+    public function clearing_an_enrollment_only_removes_empty_grid_rows(): void
+    {
+        $this->higherUnit();
+        $grid = $this->grid(0, ['10', '10']);
+        $this->cells($grid, [0 => ['8', '5']]);
+        $this->cells($grid, [0 => [1 => '']]);
+
+        $this->inTenant($this->heOrganization, fn () => app(EnrollmentHistory::class)->clearAccompanying($this->heEnrollments[0]));
+
+        $this->assertSame(['scored'], DB::table('higher_education_grid_cells')->pluck('state')->all());
+    }
+
     private function failedPeriodicExamGrid(): HigherEducationGrid
     {
         $this->grade('5', '5', ['value' => '0', 'justification' => 'Sem acréscimo']);

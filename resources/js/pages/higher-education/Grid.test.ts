@@ -416,4 +416,127 @@ describe('grelha de correção do Ensino Superior', () => {
             'Por guardar',
         );
     });
+
+    const conflict = (cell: Record<string, unknown>) => ({
+        ...cell,
+        result: 'conflict',
+        state: 'scored',
+        points: '9.00',
+        version: 1,
+    });
+    const other = {
+        cells: { 'e1:q1': { state: 'scored', points: '9.00', version: 1 } },
+    };
+
+    function reopen(overrides: Partial<ReturnType<typeof props>>) {
+        wrapper!.unmount();
+        resetUnsavedFormsForTests();
+        open(overrides);
+    }
+
+    it('um conflito continua em conflito depois de recarregar, uma e outra vez', async () => {
+        reply(conflict);
+        open();
+        await type('e1', 'q1', '4');
+        await settle();
+        sent = [];
+        reply(saved);
+
+        for (let round = 0; round < 2; round++) {
+            reopen(other);
+            await settle();
+
+            expect(wrapper!.get('[data-test="save-status"]').text()).toBe(
+                'Em conflito (1)',
+            );
+            expect(sent).toHaveLength(0);
+        }
+
+        await wrapper!.get('[data-test="use-mine"]').trigger('click');
+        await settle();
+
+        expect(sent[0].cells[0]).toMatchObject({ points: '4.00', version: 1 });
+    });
+
+    it('o mesmo para o estado do estudante', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (_: string, init: RequestInit) => {
+                const body = JSON.parse(String(init.body));
+                sent.push(body);
+
+                return {
+                    ok: true,
+                    json: async () => ({
+                        cells: [],
+                        students: body.students.map(
+                            (student: Record<string, unknown>) => ({
+                                ...student,
+                                result: 'conflict',
+                                status: 'excused',
+                                version: 1,
+                            }),
+                        ),
+                    }),
+                };
+            }),
+        );
+        open();
+        await wrapper!.get('[data-test="grid-status-e1"]').setValue('absent');
+        await settle();
+        sent = [];
+        reply(saved);
+        reopen({ statuses: { e1: { status: 'excused', version: 1 } } });
+        await settle();
+
+        expect(wrapper!.get('[data-test="save-status"]').text()).toBe(
+            'Em conflito (1)',
+        );
+        expect(sent).toHaveLength(0);
+    });
+
+    it('um rascunho sem base restaurado duas vezes nunca se aplica sozinho', async () => {
+        localStorage.setItem(
+            'lapis:grid-draft:o1:1:g1~antigo',
+            JSON.stringify({
+                savedAt: new Date().toISOString(),
+                structuralFingerprint: 'x',
+                cells: {
+                    'e1:q1': { state: 'scored', points: 4, reason: null },
+                },
+            }),
+        );
+        open();
+        await settle();
+        reopen({});
+        await settle();
+
+        expect(wrapper!.get('[data-test="save-status"]').text()).toBe(
+            'Em conflito (1)',
+        );
+        expect(sent).toHaveLength(0);
+    });
+
+    it('conferir com as condições pendentes diz o motivo certo', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 403,
+                json: async () => ({
+                    reason: 'higher_education_conditions',
+                    message: 'É preciso aceitar as condições.',
+                }),
+            })),
+        );
+        open();
+        await type('e1', 'q1', '8');
+        await wrapper!.get('[data-test="open-review"]').trigger('click');
+        await settle();
+
+        expect(wrapper!.get('[data-test="review-blocked"]').text()).toContain(
+            'aceitar as condições',
+        );
+        expect(router.visit).not.toHaveBeenCalled();
+    });
 });

@@ -134,6 +134,9 @@ class ConfirmGrid
         $new = [];
         $attemptIds = [];
         $enrollments = Enrollment::query()->whereKey(array_column($planned, 'enrollment_id'))->get()->keyBy('id');
+        $existing = HigherEducationExamAttempt::query()->where('class_id', $grid->class_id)
+            ->whereKey(array_values(array_filter(array_column($planned, 'attempt_id'))))->get()->keyBy('id');
+        $changed = [];
 
         foreach ($planned as $row) {
             $absent = $row['status'] === HigherEducationGridStudent::STATUS_ABSENT;
@@ -149,10 +152,12 @@ class ConfirmGrid
                 continue;
             }
 
-            $attempt = HigherEducationExamAttempt::query()->where('class_id', $grid->class_id)->whereKey($row['attempt_id'])->sole();
-            $this->saveExam->update($grid->schoolClass, $attempt, [...$data, 'revision' => $row['revision']], $actor, $source);
+            $attempt = $existing->get($row['attempt_id']) ?? throw new \LogicException('Tentativa em falta.');
+            $changed[] = ['attempt' => $attempt, 'data' => $data, 'source' => $source, 'revision' => $row['revision']];
             $attemptIds[$row['enrollment_id']] = $attempt->id;
         }
+
+        $this->saveExam->updateMany($grid->schoolClass, $changed, $actor);
 
         $attemptIds += $this->saveExam->createMany($grid->schoolClass, $new, $actor);
 

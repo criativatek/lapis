@@ -58,6 +58,75 @@ class SaveHigherEducationExamAttempt
     }
 
     /**
+     * As tentativas que uma grelha atualiza, de uma vez: as mesmas verificações e a mesma linha de
+     * histórico de `update()`, com um número fixo de consultas. Só recebe linhas que mudam.
+     *
+     * @param  list<array{attempt: HigherEducationExamAttempt, data: array<string, mixed>, source: array{raw_points: numeric-string|null, raw_max: numeric-string|null}, revision: int|null}>  $rows
+     */
+    public function updateMany(SchoolClass $class, array $rows, User $recorder): void
+    {
+        if ($rows === []) {
+            return;
+        }
+
+        DB::transaction(function () use ($class, $rows, $recorder): void {
+            $regime = $this->lockRegime($class);
+            $this->refuseAnnulledEnrollments(array_map(fn (array $row): int => $row['attempt']->enrollment_id, $rows));
+            $revisions = $this->history->examRevisions($class);
+            $now = now();
+            $writes = [];
+            $events = [];
+
+            foreach ($rows as $row) {
+                $attempt = $row['attempt'];
+                if ($attempt->status === HigherEducationExamAttempt::STATUS_ANNULLED || $row['revision'] !== ($revisions[$attempt->id] ?? null)) {
+                    throw ValidationException::withMessages([
+                        'conflicts.exam' => __('Esta tentativa de exame foi alterada noutra janela depois de abrir esta página. O seu valor não foi gravado.'),
+                    ]);
+                }
+
+                $previous = ['status' => $attempt->status, 'score' => $attempt->score];
+                $attempt->fill([...$this->attributes($regime, $row['data']), ...$row['source'], 'recorded_by' => $recorder->id]);
+                $attempt->forceFill(['updated_at' => $now]);
+                $writes[] = $attempt->getAttributes();
+                $events[] = [
+                    'subject' => HigherEducationScoreEvent::SUBJECT_EXAM,
+                    'enrollment_id' => $attempt->enrollment_id,
+                    'exam_attempt_id' => $attempt->id,
+                    'action' => 'exam_corrected',
+                    'previous_status' => $previous['status'],
+                    'previous_value' => $previous['score'],
+                    'new_status' => $attempt->status,
+                    'new_value' => $attempt->score,
+                    'max_score' => $regime->exam_max_score,
+                    'reason' => $attempt->season,
+                ];
+            }
+
+            foreach (array_chunk($writes, 200) as $chunk) {
+                HigherEducationExamAttempt::query()->upsert($chunk, ['id'], [
+                    'season', 'taken_on', 'score', 'status', 'recorded_by', 'raw_points', 'raw_max', 'updated_at',
+                ]);
+            }
+            $this->history->recordMany($class, $recorder, null, $events);
+        });
+    }
+
+    /**
+     * Já dentro do bloqueio, para um lote.
+     *
+     * @param  list<int>  $enrollmentIds
+     */
+    private function refuseAnnulledEnrollments(array $enrollmentIds): void
+    {
+        foreach (Enrollment::query()->whereKey($enrollmentIds)->lockForUpdate()->get() as $enrollment) {
+            if ($enrollment->isAnnulled()) {
+                throw ValidationException::withMessages(['enrollment' => __('Esta inscrição foi anulada. Reponha-a antes de mexer nos exames.')]);
+            }
+        }
+    }
+
+    /**
      * As tentativas novas de uma grelha, de uma vez: as mesmas regras e a mesma linha de histórico
      * de `create()`, com um número fixo de consultas.
      *
@@ -72,12 +141,7 @@ class SaveHigherEducationExamAttempt
 
         return DB::transaction(function () use ($class, $rows, $recorder): array {
             $regime = $this->lockRegime($class);
-            $ids = array_map(fn (array $row): int => $row['enrollment']->id, $rows);
-            foreach (Enrollment::query()->whereKey($ids)->lockForUpdate()->get() as $enrollment) {
-                if ($enrollment->isAnnulled()) {
-                    throw ValidationException::withMessages(['enrollment' => __('Esta inscrição foi anulada. Reponha-a antes de mexer nos exames.')]);
-                }
-            }
+            $this->refuseAnnulledEnrollments(array_map(fn (array $row): int => $row['enrollment']->id, $rows));
 
             $now = now();
             $attempts = [];

@@ -208,9 +208,10 @@ class EnrollmentHistory
             DB::table($table)->where('enrollment_id', $enrollment->getKey())->delete();
         }
         // Linhas vazias da grelha do superior (células limpas): `blocking()` não as conta.
-        foreach (['higher_education_grid_cells', 'higher_education_grid_students'] as $table) {
-            DB::table($table)->where('enrollment_id', $enrollment->getKey())->delete();
-        }
+        // Só as vazias: uma correção lançada entretanto fica, e a chave estrangeira trava a remoção.
+        DB::table('higher_education_grid_cells')->where('enrollment_id', $enrollment->getKey())->where('state', 'pending')->delete();
+        DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->getKey())->where('status', 'pending')
+            ->whereNull('transferred_event_id')->whereNull('transferred_attempt_id')->delete();
     }
 
     /**

@@ -42,7 +42,7 @@ const row = (
     ...extra,
 });
 
-const open = () =>
+const open = (rows?: ReturnType<typeof row>[]) =>
     mount(GridReview, {
         props: {
             unit: { ulid: 'u', name: 'U', label: 'A', year_label: '2026/2027' },
@@ -53,7 +53,7 @@ const open = () =>
                 total: '20.00',
                 confirmed_at: null,
             },
-            rows: [
+            rows: rows ?? [
                 row('Nova', 'create'),
                 row('Apagada', 'relaunch'),
                 row('Igual', 'same'),
@@ -74,8 +74,11 @@ describe('conferência da grelha', () => {
         expect(body).toContain('Carteira');
         expect(body).not.toContain('Igual');
         expect(body).not.toContain('Porcorrigir');
-        expect(wrapper.get('[data-test="review-hidden"]').text()).toBe(
-            '1 por corrigir · 1 já coincidem',
+        expect(wrapper.get('[data-test="review-summary"]').text()).toContain(
+            '1 por corrigir',
+        );
+        expect(wrapper.get('[data-test="review-summary"]').text()).toContain(
+            '1 já coincidem',
         );
     });
 
@@ -90,9 +93,7 @@ describe('conferência da grelha', () => {
             ],
         });
         await wrapper.get('[data-test="review-view"]').setValue('pending');
-        expect(
-            wrapper.get('[data-test="confirm-grid"]').attributes('disabled'),
-        ).toBeDefined();
+        expect(wrapper.find('[data-test="confirm-grid"]').exists()).toBe(false);
     });
 
     it('mostra todos os erros da gravação', async () => {
@@ -105,5 +106,33 @@ describe('conferência da grelha', () => {
             'carteira',
         );
         page.props.errors = {};
+    });
+
+    it('sem nada a transferir não há tabela vazia nem «Confirmar 0»', () => {
+        const wrapper = open([row('Igual', 'same')]);
+
+        expect(wrapper.find('table').exists()).toBe(false);
+        expect(wrapper.find('[data-test="confirm-grid"]').exists()).toBe(false);
+        expect(wrapper.get('[data-test="review-empty"]').text()).toContain(
+            'Não há nada por transferir',
+        );
+    });
+
+    it('um dispensado com nota na pauta vê-se logo', () => {
+        const wrapper = open([
+            row('Dispensada', 'none', 'excused', {
+                current: {
+                    status: 'recorded',
+                    value: '12.00',
+                    origin: 'grid',
+                    by: null,
+                    at: null,
+                },
+            }),
+            row('SemNota', 'none', 'excused'),
+        ]);
+
+        expect(wrapper.get('tbody').text()).toContain('Dispensada');
+        expect(wrapper.get('tbody').text()).not.toContain('SemNota');
     });
 });

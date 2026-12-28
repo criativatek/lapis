@@ -1085,6 +1085,8 @@ Enquanto durar a reversão, nas unidades que já têm grelha:
 - o código anterior não sabe das chaves estrangeiras das grelhas: remover do regime uma prova com grelha (ou
   aplicar um modelo por cima), ou apagar uma inscrição ou uma unidade com células, responde com erro 500 e nada se
   altera. Não fazer essas operações; voltar à versão com grelhas resolve.
+- o motor anterior não conhece a fração exata: calcula com o valor guardado, truncado a duas casas. Uma média
+  que dava 9,50 pode aparecer como 9,495 (abaixo do limiar) enquanto durar a reversão; republicar repõe.
 - uma nota alterada à mão pelo código anterior deixa a fração antiga na linha. O código atual só usa a fração
   quando ela coincide com a nota registada, por isso ao republicar vale a nota alterada.
 

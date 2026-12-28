@@ -79,32 +79,41 @@ const selected = computed(() =>
     shown.value.filter((row) => selectable(row) && chosen[row.enrollment]),
 );
 
+const count = (test: (row: ReviewRow) => boolean) =>
+    props.rows.filter(test).length;
+/** Um só «por corrigir»: tudo o que ainda não está completo, com ou sem pontuações. */
 const counts = computed(() => ({
-    complete: props.rows.filter((row) => row.status === 'complete').length,
-    incomplete: props.rows.filter((row) => row.status === 'incomplete').length,
-    notStarted: props.rows.filter((row) => row.status === 'not_started').length,
-    absent: props.rows.filter((row) => row.status === 'absent').length,
-    excused: props.rows.filter((row) => row.status === 'excused').length,
+    complete: count((row) => row.status === 'complete'),
+    pending: count(
+        (row) => row.status === 'incomplete' || row.status === 'not_started',
+    ),
+    started: count((row) => row.status === 'incomplete'),
+    absent: count((row) => row.status === 'absent'),
+    excused: count((row) => row.status === 'excused'),
+    same: count((row) => row.action === 'same'),
 }));
 
-/** Por omissão só o que muda (ou precisa de atenção para poder mudar). */
+/** Por omissão só o que muda (ou precisa de atenção). */
 const view = ref<'changes' | 'pending' | 'all'>('changes');
+const attention = (row: ReviewRow) =>
+    CHANGES.includes(row.action) ||
+    (row.action === 'none' &&
+        (row.status === 'complete' ||
+            row.status === 'absent' ||
+            // Dispensado com uma nota que fica na pauta: tem de se ver.
+            (row.status === 'excused' && row.current !== null)));
 const shown = computed(() =>
     props.rows.filter((row) => {
         if (view.value === 'all') {
             return true;
         }
 
-        const graded = row.status === 'complete' || row.status === 'absent';
-
         return view.value === 'pending'
             ? row.status !== 'complete'
-            : CHANGES.includes(row.action) || (row.action === 'none' && graded);
+            : attention(row);
     }),
 );
-const unchanged = computed(
-    () => props.rows.filter((row) => row.action === 'same').length,
-);
+const anySelectable = computed(() => shown.value.some(selectable));
 
 const page = usePage();
 /** Todos os erros da confirmação, também os que a gravação das classificações dá por célula. */
@@ -231,9 +240,9 @@ const ACTIONS: Record<string, string> = {
         />
 
         <p class="text-sm" data-test="review-summary">
-            {{ counts.complete }} corrigidos · {{ counts.incomplete }} em curso
-            · {{ counts.notStarted }} por corrigir · {{ counts.absent }} com
-            falta · {{ counts.excused }} com dispensa
+            {{ counts.complete }} corrigidos · {{ counts.pending }} por corrigir
+            ({{ counts.started }} em curso) · {{ counts.absent }} com falta ·
+            {{ counts.excused }} com dispensa · {{ counts.same }} já coincidem
         </p>
         <p
             v-if="closed"
@@ -251,34 +260,34 @@ const ACTIONS: Record<string, string> = {
         >
             <li v-for="message in errors" :key="message">{{ message }}</li>
         </ul>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <label class="flex min-h-11 items-center gap-2">
-                Mostrar
-                <select
-                    v-model="view"
-                    class="h-9 rounded-md border border-input bg-background px-2 pointer-coarse:h-11"
-                    data-test="review-view"
-                >
-                    <option value="changes">O que muda</option>
-                    <option value="pending">Incompletos e estados</option>
-                    <option value="all">Todos os estudantes</option>
-                </select>
-            </label>
-            <p class="text-muted-foreground" data-test="review-hidden">
-                {{ counts.incomplete + counts.notStarted }} por corrigir ·
-                {{ unchanged }} já coincidem
-            </p>
-        </div>
+        <label class="flex min-h-11 items-center gap-2 text-sm">
+            Mostrar
+            <select
+                v-model="view"
+                class="h-9 rounded-md border border-input bg-background px-2 pointer-coarse:h-11"
+                data-test="review-view"
+            >
+                <option value="changes">O que muda</option>
+                <option value="pending">Incompletos e estados</option>
+                <option value="all">Todos os estudantes</option>
+            </select>
+        </label>
 
         <p
             v-if="shown.length === 0"
             class="rounded-lg border border-border p-4 text-sm"
+            data-test="review-empty"
         >
-            Nada a mostrar nesta vista.
+            {{
+                view === 'changes'
+                    ? 'Não há nada por transferir: a pauta está de acordo com o que já foi corrigido.'
+                    : 'Nada a mostrar nesta vista.'
+            }}
         </p>
-        <div class="overflow-x-auto rounded-lg border border-border">
-            <table class="w-full min-w-[36rem] text-sm">
-                <thead class="bg-muted text-left">
+        <!-- No telemóvel cada linha é um cartão: o valor da grelha e o que acontece ficam à vista. -->
+        <div v-else class="overflow-x-auto rounded-lg border border-border">
+            <table class="w-full text-sm sm:min-w-[36rem]">
+                <thead class="bg-muted text-left max-sm:sr-only">
                     <tr>
                         <th class="px-3 py-2">Estudante</th>
                         <th class="px-3 py-2">Grelha</th>
@@ -287,21 +296,32 @@ const ACTIONS: Record<string, string> = {
                         <th class="px-3 py-2">O que acontece</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody class="max-sm:block">
                     <tr
                         v-for="row in shown"
                         :key="row.enrollment"
-                        class="border-t border-border align-top"
+                        class="border-t border-border align-top max-sm:grid max-sm:grid-cols-2 max-sm:py-2"
                         :data-test="`review-row-${row.enrollment}`"
                     >
-                        <td class="px-3 py-2">
+                        <td class="px-3 py-1 max-sm:col-span-2 sm:py-2">
                             <span class="font-medium">{{ row.name }}</span>
                             <span class="block text-xs text-muted-foreground">{{
                                 row.number ?? 'sem número'
                             }}</span>
                         </td>
-                        <td class="px-3 py-2">{{ gridText(row) }}</td>
-                        <td class="px-3 py-2 text-right tabular-nums">
+                        <td class="px-3 py-1 max-sm:col-span-2 sm:py-2">
+                            <span class="text-muted-foreground sm:hidden"
+                                >Grelha:
+                            </span>
+                            {{ gridText(row) }}
+                        </td>
+                        <td
+                            class="px-3 py-1 tabular-nums sm:py-2 sm:text-right"
+                        >
+                            <span
+                                class="block text-xs text-muted-foreground sm:hidden"
+                                >Na pauta</span
+                            >
                             {{ currentText(row) }}
                             <span
                                 v-if="row.current"
@@ -310,11 +330,15 @@ const ACTIONS: Record<string, string> = {
                             >
                         </td>
                         <td
-                            class="px-3 py-2 text-right font-semibold tabular-nums"
+                            class="px-3 py-1 font-semibold tabular-nums sm:py-2 sm:text-right"
                         >
+                            <span
+                                class="block text-xs font-normal text-muted-foreground sm:hidden"
+                                >Da grelha</span
+                            >
                             {{ proposed(row) }}
                         </td>
-                        <td class="px-3 py-2">
+                        <td class="px-3 py-1 max-sm:col-span-2 sm:py-2">
                             <label
                                 v-if="selectable(row)"
                                 class="flex min-h-11 items-start gap-2"
@@ -347,7 +371,7 @@ const ACTIONS: Record<string, string> = {
 
         <div class="flex flex-wrap items-center gap-2">
             <Button
-                v-if="canEdit"
+                v-if="canEdit && anySelectable"
                 type="button"
                 :disabled="
                     closed !== null || selected.length === 0 || confirming
