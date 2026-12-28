@@ -64,7 +64,7 @@ class AiFundingResolver
         if (! $this->entitlements->allowsFor($organization, PersonalAi::MODULE)) {
             throw AiUnavailable::personal(match (true) {
                 $byPreference => 'personal_preference_unavailable',
-                $this->entitlements->isSwitchedOffFor($organization, PersonalAi::MODULE) => 'personal_disallowed_by_organization',
+                $this->entitlements->isSwitchedOffFor($organization, PersonalAi::MODULE) => 'personal_off_by_organization',
                 default => 'personal_not_entitled',
             });
         }

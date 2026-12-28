@@ -95,7 +95,7 @@ class AiUnavailable extends RuntimeException
             'personal_preference_unavailable' => 'A sua preferência é usar a sua conta OpenRouter, que não está disponível aqui. Pode mudar a preferência em A minha conta › Inteligência Artificial.',
             'personal_disabled' => 'A ligação pessoal a um fornecedor de IA não está disponível neste momento. O pedido não foi enviado nem passou para a IA da plataforma.',
             'personal_not_entitled' => 'O plano atual não inclui a ligação pessoal a um fornecedor de IA.',
-            'personal_disallowed_by_organization' => 'A sua organização não permite ligações pessoais de IA.',
+            'personal_off_by_organization' => 'A sua organização não permite ligações pessoais de IA.',
             'data_policy' => 'A inteligência artificial não está disponível para este conteúdo.',
             'connection_invalid' => 'A sua ligação pessoal de IA não pode ser usada. Volte a ligá-la na sua conta. O pedido não passou para a IA da plataforma.',
             'personal_cap_reached' => 'Atingiu o limite mensal que definiu para a sua ligação pessoal de IA. Pode alterá-lo na sua conta.',

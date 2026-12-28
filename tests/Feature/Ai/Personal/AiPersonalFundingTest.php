@@ -246,7 +246,7 @@ class AiPersonalFundingTest extends TestCase
         $this->override($user->personalOrganization(), PersonalAi::MODULE, false);
         Http::fake();
 
-        $this->assertRefused('personal_disallowed_by_organization', $this->ask(funding: AiFundingSource::Personal), $user);
+        $this->assertRefused('personal_off_by_organization', $this->ask(funding: AiFundingSource::Personal), $user);
         Http::assertNothingSent();
 
         // A predefinição não permitida recusa: nunca passa para a plataforma.
@@ -552,7 +552,7 @@ class AiPersonalFundingTest extends TestCase
     #[Test]
     public function every_personal_refusal_has_its_own_sentence_on_the_screens(): void
     {
-        foreach (['connection_invalid', 'personal_cap_reached', 'personal_disallowed_by_organization'] as $reason) {
+        foreach (['connection_invalid', 'personal_cap_reached', 'personal_off_by_organization'] as $reason) {
             $sentence = AiUnavailable::personalSentence($reason);
             $this->assertNotNull($sentence);
             $this->assertSame($sentence, ClassStatisticsAnalysisController::unavailableMessage($reason));

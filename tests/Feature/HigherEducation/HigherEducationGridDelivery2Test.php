@@ -197,7 +197,7 @@ class HigherEducationGridDelivery2Test extends TestCase
         $sources()->assertInertia(fn (AssertableInertia $page) => $page->has('sources', 1)->where('sources.0.ulid', $source->ulid));
 
         // Coprofessor conta; observador não.
-        DB::table('class_teachers')->insert(['class_id' => $colleague->class_id, 'user_id' => $this->heTeacher->id, 'role' => 'co-teacher', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('class_teachers')->insert(['class_id' => $colleague->class_id, 'user_id' => $this->heTeacher->id, 'role' => 'co_teacher', 'created_at' => now(), 'updated_at' => now()]);
         $sources()->assertInertia(fn (AssertableInertia $page) => $page->has('sources', 2));
         DB::table('class_teachers')->where('class_id', $colleague->class_id)->where('user_id', $this->heTeacher->id)->update(['role' => 'observer']);
         $sources()->assertInertia(fn (AssertableInertia $page) => $page->has('sources', 1));

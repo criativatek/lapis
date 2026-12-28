@@ -12,7 +12,7 @@ const sentences: Record<string, string> = {
         'A sua ligação pessoal de IA não pode ser usada. Volte a ligá-la na sua conta.',
     personal_cap_reached:
         'Atingiu o limite mensal que definiu para a sua ligação pessoal de IA. Pode alterá-lo na sua conta.',
-    personal_disallowed_by_organization:
+    personal_off_by_organization:
         'A sua organização não permite ligações pessoais de IA.',
     personal_disabled:
         'A ligação pessoal a um fornecedor de IA não está disponível neste momento.',
