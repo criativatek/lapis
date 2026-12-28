@@ -2,22 +2,26 @@ import { router } from '@inertiajs/vue3';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
 import { resetUnsavedFormsForTests } from '@/composables/useUnsavedForms';
 import Grid from './Grid.vue';
 
 /** A correção por questões: teclado, assinalar o inválido, gravar sozinha, rascunho e conflito. */
-vi.mock('@inertiajs/vue3', () => ({
-    Head: defineComponent({ setup: () => () => null }),
-    Link: defineComponent({
-        setup:
-            (_, { slots }) =>
-            () =>
-                h('a', slots.default?.()),
-    }),
-    router: { visit: vi.fn(), on: vi.fn(() => () => undefined) },
-    usePage: () => ({ url: '/superior/grelhas/g1', props: {} }),
-}));
+vi.mock('@inertiajs/vue3', async () => {
+    // Dentro da fábrica: o `vi.mock` sobe acima das importações deste ficheiro.
+    const { defineComponent, h } = await import('vue');
+
+    return {
+        Head: defineComponent({ setup: () => () => null }),
+        Link: defineComponent({
+            setup:
+                (_, { slots }) =>
+                () =>
+                    h('a', slots.default?.()),
+        }),
+        router: { visit: vi.fn(), on: vi.fn(() => () => undefined) },
+        usePage: () => ({ url: '/superior/grelhas/g1', props: {} }),
+    };
+});
 
 const props = () => ({
     unit: {
