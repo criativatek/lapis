@@ -75,6 +75,35 @@ class AiUnavailable extends RuntimeException
         );
     }
 
+    /**
+     * A via PESSOAL não pode ser usada (ADR-0024). Nunca se passa para a
+     * plataforma: a pessoa é informada e decide.
+     */
+    public static function personal(string $reason): self
+    {
+        return new self(
+            "The personal AI connection cannot be used: {$reason}.",
+            self::personalSentence($reason) ?? 'A sua ligação pessoal de IA não pode ser usada neste momento.',
+            $reason,
+        );
+    }
+
+    /** A frase de um motivo da via pessoal, ou null quando o motivo não é dela. */
+    public static function personalSentence(?string $reason): ?string
+    {
+        return match ($reason) {
+            'personal_disabled' => 'A ligação pessoal a um fornecedor de IA não está disponível neste momento. O pedido não foi enviado nem passou para a IA da plataforma.',
+            'personal_not_entitled' => 'O plano atual não inclui a ligação pessoal a um fornecedor de IA.',
+            'personal_disallowed_by_organization' => 'A sua organização não permite ligações pessoais de IA.',
+            'data_policy' => 'A inteligência artificial não está disponível para este conteúdo.',
+            'connection_invalid' => 'A sua ligação pessoal de IA não pode ser usada. Volte a ligá-la na sua conta. O pedido não passou para a IA da plataforma.',
+            'personal_cap_reached' => 'Atingiu o limite mensal que definiu para a sua ligação pessoal de IA. Pode alterá-lo na sua conta.',
+            'personal_busy' => 'Há outro pedido em curso com a sua ligação pessoal. Aguarde que termine.',
+            'provider_not_approved' => 'O modelo ou fornecedor da sua ligação pessoal já não está aprovado. Escolha outro na sua conta.',
+            default => null,
+        };
+    }
+
     /** A funcionalidade está desligada no backoffice. */
     public static function featureOff(): self
     {
@@ -100,7 +129,7 @@ class AiUnavailable extends RuntimeException
         return $this->publicMessage;
     }
 
-    /** `plan`, `provider`, `off` or `excluded`. */
+    /** `plan`, `provider`, `off`, `excluded`, `support_session` ou um motivo da via pessoal. */
     public function reason(): string
     {
         return $this->reason;

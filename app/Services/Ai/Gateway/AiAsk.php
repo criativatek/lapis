@@ -3,6 +3,7 @@
 namespace App\Services\Ai\Gateway;
 
 use App\Models\SchoolClass;
+use App\Services\Ai\Budget\AiFundingSource;
 use App\Support\Privacy\SanitisedPayload;
 
 /**
@@ -46,6 +47,13 @@ readonly class AiAsk
         public float $temperature = 0.2,
         /** A turma a que o conteúdo respeita, quando há uma. `AiExclusions` lê-a. */
         public ?SchoolClass $class = null,
+        /**
+         * Quem paga, quando a pessoa o escolheu NESTE pedido; null segue a
+         * predefinição que ela guardou. Nunca muda por causa de uma falha.
+         */
+        public ?AiFundingSource $funding = null,
+        /** A ligação pessoal fixada quando o pedido foi criado (trabalhos em fila). */
+        public ?int $personalConnectionId = null,
     ) {}
 
     /** The entitlement this ask needs, or null for the operator's own traffic. */

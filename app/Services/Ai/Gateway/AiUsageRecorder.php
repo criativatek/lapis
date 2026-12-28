@@ -6,6 +6,7 @@ use App\Models\AiUsageEvent;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Ai\Budget\AiExemptAccounts;
+use App\Services\Ai\Personal\AiFundingDecision;
 
 /**
  * Writes one row of `ai_usage_events` per call, whatever happened.
@@ -36,6 +37,7 @@ class AiUsageRecorder
         ?Organization $organization,
         ?User $user,
         int $durationMilliseconds,
+        ?AiFundingDecision $personal = null,
     ): AiUsageEvent {
         return $this->record(
             $ask,
@@ -48,6 +50,8 @@ class AiUsageRecorder
             inputTokens: $answer->inputTokens,
             outputTokens: $answer->outputTokens,
             totalTokens: $answer->totalTokens(),
+            personal: $personal,
+            reportedCostMicros: $answer->reportedCostMicros,
         );
     }
 
@@ -65,6 +69,8 @@ class AiUsageRecorder
         int $durationMilliseconds,
         ?int $inputTokens = null,
         ?int $outputTokens = null,
+        ?AiFundingDecision $personal = null,
+        ?int $reportedCostMicros = null,
     ): AiUsageEvent {
         return $this->record(
             $ask,
@@ -78,6 +84,8 @@ class AiUsageRecorder
             outputTokens: $outputTokens,
             totalTokens: $inputTokens === null || $outputTokens === null ? null : $inputTokens + $outputTokens,
             errorCategory: $errorCategory,
+            personal: $personal,
+            reportedCostMicros: $reportedCostMicros,
         );
     }
 
@@ -94,6 +102,7 @@ class AiUsageRecorder
         string $reason,
         ?string $provider = null,
         ?string $model = null,
+        bool $personalFunding = false,
     ): AiUsageEvent {
         return $this->record(
             $ask,
@@ -105,6 +114,7 @@ class AiUsageRecorder
             model: $model ?? $this->configuredModel(),
             status: AiUsageEvent::BLOCKED,
             errorCategory: $reason,
+            personalFunding: $personalFunding,
         );
     }
 
@@ -120,7 +130,12 @@ class AiUsageRecorder
         ?int $outputTokens = null,
         ?int $totalTokens = null,
         ?string $errorCategory = null,
+        ?AiFundingDecision $personal = null,
+        ?int $reportedCostMicros = null,
+        bool $personalFunding = false,
     ): AiUsageEvent {
+        $personalFunding = $personalFunding || $personal !== null;
+
         return AiUsageEvent::create([
             'organization_id' => $organization?->getKey(),
             'user_id' => $user?->getKey(),
@@ -138,7 +153,11 @@ class AiUsageRecorder
             // column stays, nullable, only for the rows recorded before.
             'subject_hash' => null,
             'created_at' => now(),
-            'budget_exempt' => app(AiExemptAccounts::class)->includes($user),
+            // A exceção é sobre o dinheiro da plataforma; um pedido pessoal não o usa.
+            'budget_exempt' => ! $personalFunding && app(AiExemptAccounts::class)->includes($user),
+            'funding_source' => $personalFunding ? AiUsageEvent::FUNDING_PERSONAL : AiUsageEvent::FUNDING_PLATFORM,
+            'personal_connection_id' => $personal?->connection->getKey(),
+            'reported_cost_micros' => $reportedCostMicros,
         ]);
     }
 

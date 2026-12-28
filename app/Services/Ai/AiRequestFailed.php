@@ -50,6 +50,8 @@ class AiRequestFailed extends RuntimeException
 
     protected ?string $answeringModel = null;
 
+    protected ?int $reportedCostMicros = null;
+
     /** Every value `category()` can return. Closed — a new one is added here or not at all. */
     public const CATEGORIES = [
         'timeout',
@@ -90,7 +92,7 @@ class AiRequestFailed extends RuntimeException
         'misconfigured_budget',
     ];
 
-    protected function __construct(
+    final protected function __construct(
         string $message,
         protected string $publicMessage,
         protected string $category,
@@ -206,6 +208,23 @@ class AiRequestFailed extends RuntimeException
         );
     }
 
+    /**
+     * O fornecedor PESSOAL recusou. Mesmo vocabulário de categorias; a frase diz
+     * à pessoa o que ela própria pode resolver, na conta dela.
+     */
+    public static function personalRefused(int $status): self
+    {
+        [$category, $sentence] = match (true) {
+            $status === 401 => ['unauthorized', 'O fornecedor recusou a chave da sua ligação pessoal. Volte a ligar a sua conta.'],
+            $status === 402 => ['refused', 'A sua conta no fornecedor não tem créditos ou atingiu o limite da chave. Reveja-a no fornecedor.'],
+            $status === 429 => ['rate_limited', 'O fornecedor recebeu demasiados pedidos da sua conta. Tente novamente dentro de instantes.'],
+            $status >= 500 => ['provider_error', 'O fornecedor da sua ligação pessoal está indisponível. Tente novamente mais tarde.'],
+            default => ['refused', 'O fornecedor da sua ligação pessoal recusou o pedido.'],
+        };
+
+        return new self("The personal AI connection answered {$status}.", $sentence, $category);
+    }
+
     public static function unreachable(): self
     {
         return new self(
@@ -229,6 +248,19 @@ class AiRequestFailed extends RuntimeException
         $this->answeringModel = $model;
 
         return $this;
+    }
+
+    /** O custo que o fornecedor pessoal comunicou por uma resposta que não serviu. */
+    public function withReportedCost(?int $micros): self
+    {
+        $this->reportedCostMicros = $micros;
+
+        return $this;
+    }
+
+    public function reportedCostMicros(): ?int
+    {
+        return $this->reportedCostMicros;
     }
 
     public function inputTokens(): ?int
