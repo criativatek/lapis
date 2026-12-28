@@ -841,7 +841,7 @@ Nenhuma deve ser tomada em código sem falar com o responsável do produto
 
 ## Orçamento global mensal (controlo financeiro obrigatório)
 
-Um só limite para toda a plataforma, por mês civil em `Europe/Lisbon`, somando todos os fornecedores pagos pela empresa. O valor é privado: existe apenas no ambiente do servidor (`LAPIS_AI_MONTHLY_BUDGET_CENTS`) e no ecrã do administrador da plataforma.
+Um só limite para todos os utilizadores regulares (as contas excecionadas ficam de fora, ver abaixo), por mês civil em `Europe/Lisbon`, somando todos os fornecedores pagos pela empresa. O valor é privado: existe apenas no ambiente do servidor (`LAPIS_AI_MONTHLY_BUDGET_CENTS`) e no ecrã do administrador da plataforma.
 
 **Falha fechada.** Sem orçamento configurado, com câmbio ou margem inválidos, ou com um modelo (incluindo qualquer modelo de reserva) sem preço em `lapis.ai.prices`, nenhum pedido faturável é enviado. Está sempre ativo, no `AiGateway::send()`, também para os testes do operador.
 
@@ -859,6 +859,20 @@ Um só limite para toda a plataforma, por mês civil em `Europe/Lisbon`, somando
 
 **Alertas.** Aos 50, 75, 90 e 100 % do consumido e reservado, um registo `ai.budget_alert` na auditoria da plataforma, uma vez por limiar e por mês, sem valores; `ai.budget_refusing` na primeira recusa por falta de saldo. Sem reforço automático, sem mudança para outro fornecedor, sem emails a professores.
 
-**Extensão.** `AiFundingSource` só tem `Platform`. Uma futura ligação pessoal, faturada diretamente ao professor, ficará fora do livro apenas quando marcada como tal.
+**Origem do consumo.** `AiFundingSource`: `platform` (regular, conta para o orçamento) e `exempt` (contas excecionadas, total à parte). Uma futura ligação pessoal, faturada diretamente ao professor, ficará fora do livro apenas quando marcada como tal.
+
+## Contas excecionadas
+
+Exceção exclusivamente comercial e financeira, configurada só no servidor por identificador interno (`LAPIS_AI_BUDGET_EXEMPT_USER_IDS`, `users.id` separados por vírgulas, vazio por omissão). Não segue o email, o nome nem o papel.
+
+**O que deixa de se aplicar:** quotas individuais (diárias, mensais e de tokens), limites e plafonds da organização, direito de plano sobre as capacidades de motor, parte diária, orçamento mensal (esgotado ou não configurado). Não há teto financeiro na aplicação.
+
+**O que se mantém:** interruptor global e por funcionalidade, exclusões, privacidade e pseudonimização, isolamento entre organizações e Policies, limites de pedidos por minuto, reserva/liquidação/reconciliação (um modelo sem preço continua recusado) e o registo de cada pedido. Os módulos que não são de IA continuam a depender do plano.
+
+**Duas credenciais.** Os pedidos destas contas usam só a credencial do workspace de administração (guardada cifrada no backoffice, ou `LAPIS_AI_ADMIN_KEY`); todos os outros usam só a de produção. Não há recurso de uma para a outra: sem a de administração (ausente, rejeitada, igual à de produção, ou com um fornecedor que não a Anthropic) a conta excecionada recebe uma mensagem e nada é enviado. A escolha é feita no `AiGateway`, no servidor. Os testes «Testar ligação» e de capacidade usam sempre a de produção; o teste da credencial de administração só pode ser corrido por uma conta excecionada.
+
+**Contabilidade.** Mesmo livro, `funding_source = exempt` e totais próprios na linha do mês; nada disto reduz o saldo dos restantes. Os eventos de `ai_usage_events` ficam marcados (`budget_exempt`) e não contam para nenhuma quota. O painel mostra o orçamento regular, o consumo de administração e o total. São valores estimados pela aplicação: créditos promocionais e despesa faturada só existem na consola do fornecedor.
+
+**Aviso informativo.** Com `LAPIS_AI_BUDGET_EXEMPT_ALERT_CENTS`, um registo `ai.budget_exempt_alert` a 1×, 2×, … do valor, uma vez por múltiplo e por mês. Não bloqueia.
 
 **Limites conhecidos.** Os preços são os de tabela do ficheiro de configuração e têm de ser mantidos; escalões por volume de contexto não são modelados. A fatura do fornecedor segue o relógio e o câmbio dele; um limite de gasto na consola do fornecedor é uma segunda barreira recomendável. `isAvailable()` não consulta o orçamento: o botão aparece e o pedido é recusado com a mensagem.

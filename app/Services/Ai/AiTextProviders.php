@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai;
 
+use App\Models\PlatformSetting;
 use App\Services\Ai\Providers\AnthropicProvider;
 use App\Services\Ai\Providers\ChatCompletionsProvider;
 use App\Services\Ai\Providers\FakeAiTextProvider;
@@ -96,6 +97,68 @@ class AiTextProviders
         // two calls in one request see the same engine — which is what lets a
         // test script a sequence of answers and have them arrive in order.
         return $this->app->make($driver);
+    }
+
+    /**
+     * Why the administration workspace cannot be used, or null when it can.
+     *
+     * IT IS JUDGED WITH ITS OWN CREDENTIAL ONLY, and there is no fallback in
+     * either direction: without it the exempt accounts have no engine, and the
+     * production credential is never lent to them. The credential belongs to
+     * one vendor, so with any other vendor in force there is none to send.
+     */
+    public function administrationUnavailableReason(): ?string
+    {
+        $configured = $this->configuredDriver();
+
+        if ($configured === null) {
+            return 'off';
+        }
+
+        if ($configured === 'fake' && $this->app->isProduction()) {
+            return 'fake_in_production';
+        }
+
+        if ($configured !== 'fake') {
+            if ($configured !== 'anthropic') {
+                return 'credential_missing';
+            }
+
+            if (($reason = $this->missingSetting(['model'])) !== null) {
+                return $reason;
+            }
+        }
+
+        return $this->administrationKey() === null ? 'credential_missing' : null;
+    }
+
+    /**
+     * An engine holding the administration credential. Built for the one call
+     * and never shared: the engine regular users get cannot end up with it.
+     *
+     * @throws AiUnavailable when the administration workspace cannot be used
+     */
+    public function makeForAdministration(): AiTextProvider
+    {
+        if ($this->administrationUnavailableReason() !== null) {
+            throw AiUnavailable::administrationCredential();
+        }
+
+        return $this->configuredDriver() === 'fake'
+            ? $this->app->make(FakeAiTextProvider::class)
+            : $this->app->make(AnthropicProvider::class, ['key' => $this->administrationKey()]);
+    }
+
+    /**
+     * Stored in the backoffice, or from the private server setting. The same
+     * value as the production one counts as none: it would bill the production
+     * workspace.
+     */
+    protected function administrationKey(): ?string
+    {
+        $key = trim((string) (PlatformSetting::query()->first()?->aiAdminCredential() ?? config('lapis.ai.admin_key')));
+
+        return $key === '' || hash_equals(trim((string) config('lapis.ai.key')), $key) ? null : $key;
     }
 
     /**

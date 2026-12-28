@@ -299,6 +299,11 @@ return [
 
         'key' => env('LAPIS_AI_KEY'),
 
+        // The credential of the separate administration workspace, used by the
+        // exempt accounts and nobody else. One stored in the backoffice
+        // (encrypted) wins over this. There is no fallback between the two.
+        'admin_key' => env('LAPIS_AI_ADMIN_KEY'),
+
         'model' => env('LAPIS_AI_MODEL'),
 
         /*
@@ -336,6 +341,17 @@ return [
             // The most one user may commit in a day, as % of what the month has left.
             'user_daily_share_percent' => env('LAPIS_AI_BUDGET_USER_DAILY_SHARE_PERCENT', 25),
             'pending_after_minutes' => env('LAPIS_AI_BUDGET_PENDING_MINUTES', 30),
+
+            /*
+             | EXEMPT ACCOUNTS: `users.id` values, comma separated, from the
+             | server environment only. Empty (the default) exempts nobody. See
+             | `AiExemptAccounts` for what the exemption lifts and what it does
+             | not. The budget above is for everybody else.
+             */
+            'exempt_user_ids' => env('LAPIS_AI_BUDGET_EXEMPT_USER_IDS', ''),
+            // Euro cents. Step of the monthly INFORMATIVE warnings about their
+            // consumption; empty = none. It never refuses anything.
+            'exempt_alert_cents' => env('LAPIS_AI_BUDGET_EXEMPT_ALERT_CENTS'),
         ],
 
         // Seconds. Short on purpose: a teacher waiting on a rephrase would

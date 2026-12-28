@@ -13,6 +13,7 @@ use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Budget\AiBudgetExceeded;
 use App\Services\Ai\Budget\AiBudgetReport;
+use App\Services\Ai\Budget\AiExemptAccounts;
 use App\Services\Ai\Gateway\AiAsk;
 use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiGateway;
@@ -27,6 +28,7 @@ use App\Support\Privacy\AiPayloadSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -70,6 +72,7 @@ class AdminAiController extends Controller
         protected AiModelUpdater $updater,
         protected AiBudgetReport $budget,
         protected AiUsageViewAudit $usageViews,
+        protected AiExemptAccounts $exempt,
     ) {}
 
     public function edit(Request $request): Response
@@ -86,6 +89,7 @@ class AdminAiController extends Controller
         return Inertia::render('admin/Ai', [
             'settings' => $this->settingsPayload(PlatformSetting::current()),
             'status' => $this->statusPayload(),
+            'administration' => $this->administrationPayload(PlatformSetting::current(), $request),
             'providers' => $this->providerOptions(),
             'capabilities' => $this->capabilityOptions(),
             // The meter, for the whole installation, since the start of the
@@ -270,6 +274,106 @@ class AdminAiController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Credencial removida. A IA fica indisponível até configurar outra.')]);
 
         return back();
+    }
+
+    /**
+     * The credential of the administration workspace. Same rules as the other:
+     * encrypted, never returned, its own audit events.
+     */
+    public function storeAdminCredential(StoreAiCredentialRequest $request): RedirectResponse
+    {
+        $settings = PlatformSetting::current();
+
+        if (hash_equals(trim((string) config('lapis.ai.key')), $request->credential())) {
+            throw ValidationException::withMessages([
+                'ai_credential' => 'Esta é a credencial de produção. O workspace de administração precisa de uma chave própria.',
+            ]);
+        }
+
+        $replacing = $settings->aiAdminCredentialConfigured();
+
+        $settings->storeAiAdminCredential($request->credential());
+
+        $this->audit->recordPlatform(
+            $replacing ? 'ai.admin_credential_replaced' : 'ai.admin_credential_created',
+            $request->user(),
+            summary: $replacing ? 'Credencial de IA de administração substituída.' : 'Credencial de IA de administração configurada.',
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Credencial de administração guardada.')]);
+
+        return back();
+    }
+
+    public function destroyAdminCredential(Request $request): RedirectResponse
+    {
+        $settings = PlatformSetting::current();
+
+        if ($settings->aiAdminCredentialConfigured()) {
+            $settings->storeAiAdminCredential(null);
+
+            $this->audit->recordPlatform(
+                'ai.admin_credential_removed',
+                $request->user(),
+                summary: 'Credencial de IA de administração removida.',
+            );
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Credencial de administração removida.')]);
+        }
+
+        return back();
+    }
+
+    public function testAdminCredential(Request $request, AiGateway $gateway, AiPayloadSanitizer $sanitizer): RedirectResponse
+    {
+        $ask = new AiAsk(
+            useCase: AiUseCase::AdminConnectionTest,
+            instruction: 'Responde exclusivamente com a palavra OK, sem pontuação e sem qualquer outro texto.',
+            content: $sanitizer->sanitise('Teste de ligação.'),
+            promptVersion: 'lapis-connection-test/1',
+        );
+
+        try {
+            $gateway->testAdministrationCredential($ask, $request->user());
+            $outcome = ['outcome' => 'succeeded'];
+            $toast = ['type' => 'success', 'message' => __('Ligação estabelecida com a credencial de administração.')];
+        } catch (AiBudgetExceeded $exception) {
+            $outcome = ['outcome' => 'failed', 'error_category' => $exception->scope()];
+            $toast = ['type' => 'error', 'message' => $this->explain($exception->scope())];
+        } catch (AiUnavailable $exception) {
+            $outcome = ['outcome' => 'failed', 'error_category' => $exception->reason()];
+            $toast = ['type' => 'error', 'message' => $exception->publicMessage()];
+        } catch (AiRequestFailed $exception) {
+            report($exception);
+            $outcome = ['outcome' => 'failed', 'error_category' => $exception->category()];
+            $toast = ['type' => 'error', 'message' => $this->explain($exception->category())];
+        }
+
+        $this->audit->recordPlatform(
+            'ai.admin_connection_tested',
+            $request->user(),
+            summary: 'Teste de ligação com a credencial de administração.',
+            properties: $outcome,
+        );
+
+        Inertia::flash('toast', $toast);
+
+        return back();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function administrationPayload(PlatformSetting $settings, Request $request): array
+    {
+        return [
+            'credential_set' => $settings->aiAdminCredentialConfigured(),
+            'credential_hint' => $settings->aiAdminCredentialHint(),
+            'credential_set_at' => $settings->ai_admin_credential_set_at?->toIso8601String(),
+            'unavailable_reason' => $this->providers->administrationUnavailableReason(),
+            // The test spends on that workspace, so only an exempt account runs it.
+            'can_test' => $this->exempt->includes($request->user()),
+        ];
     }
 
     /**

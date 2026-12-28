@@ -50,6 +50,19 @@ class AiUnavailable extends RuntimeException
         );
     }
 
+    /**
+     * The administration workspace cannot be used. Nothing else is used in its
+     * place: not the production credential, not the regular budget.
+     */
+    public static function administrationCredential(): self
+    {
+        return new self(
+            'The administration AI credential is unavailable or was rejected.',
+            'A credencial de administração da inteligência artificial não está disponível. Não foi usada a credencial de produção nem o orçamento dos restantes utilizadores.',
+            'provider',
+        );
+    }
+
     public function publicMessage(): string
     {
         return $this->publicMessage;

@@ -1067,6 +1067,9 @@ Variáveis do `.env` do servidor (os valores não se versionam nem se escrevem e
 - `LAPIS_AI_BUDGET_INPUT_OVERHEAD_TOKENS`
 - `LAPIS_AI_BUDGET_USER_DAILY_SHARE_PERCENT`
 - `LAPIS_AI_BUDGET_PENDING_MINUTES`
+- `LAPIS_AI_BUDGET_EXEMPT_USER_IDS` — privada; `users.id` das contas excecionadas, separados por vírgulas. Vazia: ninguém. Confirmar cada id e o respetivo email verificado antes de o gravar.
+- `LAPIS_AI_BUDGET_EXEMPT_ALERT_CENTS` — privada, opcional; passo dos avisos informativos do consumo de administração.
+- `LAPIS_AI_ADMIN_KEY` — opcional; credencial do workspace de administração (em alternativa, guardada no backoffice). Sem ela as contas excecionadas não têm IA.
 
 Depois de as alterar, `php artisan config:cache`. A release traz duas tabelas novas (`ai_budget_months`, `ai_budget_operations`).
 

@@ -6,6 +6,7 @@ use App\Models\AiUsageEvent;
 use App\Models\Organization;
 use App\Models\PlanVersion;
 use App\Models\User;
+use App\Services\Ai\Budget\AiExemptAccounts;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Limits\Limits;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +59,10 @@ use Illuminate\Support\Facades\DB;
  * entry there that is about a plan: it reaches organizations already contracted
  * on any version of it, which a new plan version would not.
  *
+ * THE EXEMPT ACCOUNTS HAVE NO CEILING HERE, and what they spend is in nobody
+ * else's count (`AiUsageEvent::scopeCountsTowardsQuota()`). The per-minute rate
+ * limit is not a quota and still applies to them.
+ *
  * NULL MEANS NO CEILING, NOT ZERO. `Limits` uses the string `"unlimited"` for
  * the same idea and this deliberately does not reuse that vocabulary, because
  * these values also come from environment variables where an empty string is the
@@ -94,6 +99,7 @@ class AiQuota
     public function __construct(
         protected Limits $limits,
         protected Entitlements $entitlements,
+        protected AiExemptAccounts $exempt,
     ) {}
 
     /**
@@ -101,6 +107,10 @@ class AiQuota
      */
     public function assertWithin(AiCapability $capability, Organization $organization, User $user): void
     {
+        if ($this->exempt->includes($user)) {
+            return;
+        }
+
         // FIRST, because when it is spent no narrower ceiling matters: telling
         // the teacher to come back tomorrow would be false.
         $userTokens = $this->userMonthlyTokenLimit($organization);
@@ -248,7 +258,7 @@ class AiQuota
     {
         return (int) AiUsageEvent::query()
             ->where('user_id', $user->getKey())
-            ->billable()
+            ->countsTowardsQuota()
             ->where('created_at', '>=', now()->startOfMonth())
             ->sum(DB::raw('COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)'));
     }
@@ -259,7 +269,7 @@ class AiQuota
      */
     public function userMonthlyPercentageUsed(Organization $organization, User $user): ?int
     {
-        $limit = $this->userMonthlyTokenLimit($organization);
+        $limit = $this->exempt->includes($user) ? null : $this->userMonthlyTokenLimit($organization);
 
         if ($limit === null) {
             return null;
@@ -292,7 +302,7 @@ class AiQuota
         return AiUsageEvent::query()
             ->where('user_id', $user->getKey())
             ->where('capability', $capability->value)
-            ->billable()
+            ->countsTowardsQuota()
             ->where('created_at', '>=', now()->startOfDay())
             ->count();
     }
@@ -303,7 +313,7 @@ class AiQuota
         return AiUsageEvent::query()
             ->forOrganization($organization->getKey())
             ->where('capability', $capability->value)
-            ->billable()
+            ->countsTowardsQuota()
             ->where('created_at', '>=', now()->startOfMonth())
             ->count();
     }
@@ -320,7 +330,7 @@ class AiQuota
     {
         return AiUsageEvent::query()
             ->forOrganization($organization->getKey())
-            ->billable()
+            ->countsTowardsQuota()
             ->where('created_at', '>=', now()->startOfMonth())
             ->count();
     }
@@ -337,7 +347,7 @@ class AiQuota
         return AiUsageEvent::query()
             ->forOrganization($organization->getKey())
             ->where('user_id', $user->getKey())
-            ->billable()
+            ->countsTowardsQuota()
             ->where('created_at', '>=', now()->startOfMonth())
             ->count();
     }

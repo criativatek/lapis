@@ -43,6 +43,8 @@ use Illuminate\Support\Facades\Crypt;
  *                                                   so the checks look redundant.
  * @property string|null $ai_api_key
  * @property Carbon|null $ai_credential_set_at
+ * @property string|null $ai_admin_api_key The administration workspace's
+ * @property Carbon|null $ai_admin_credential_set_at
  */
 #[Fillable([
     'mail_mailer', 'mail_host', 'mail_port', 'mail_username', 'mail_password',
@@ -81,6 +83,8 @@ class PlatformSetting extends Model
             'mail_password' => 'encrypted',
             'mail_port' => 'integer',
             'ai_api_key' => 'encrypted',
+            'ai_admin_api_key' => 'encrypted',
+            'ai_admin_credential_set_at' => 'datetime',
             'ai_enabled' => 'boolean',
             'ai_quotas' => 'array',
             'ai_timeout_seconds' => 'integer',
@@ -145,7 +149,22 @@ class PlatformSetting extends Model
      */
     public function aiCredentialHint(): ?string
     {
-        $stored = $this->getRawOriginal('ai_api_key');
+        return $this->hintFor('ai_api_key');
+    }
+
+    public function aiAdminCredentialConfigured(): bool
+    {
+        return filled($this->getRawOriginal('ai_admin_api_key'));
+    }
+
+    public function aiAdminCredentialHint(): ?string
+    {
+        return $this->hintFor('ai_admin_api_key');
+    }
+
+    private function hintFor(string $column): ?string
+    {
+        $stored = $this->getRawOriginal($column);
 
         if (! filled($stored)) {
             return null;
@@ -176,7 +195,18 @@ class PlatformSetting extends Model
      */
     public function aiCredential(): ?string
     {
-        $stored = $this->getRawOriginal('ai_api_key');
+        return $this->decrypted('ai_api_key');
+    }
+
+    /** The administration workspace's, read by `AiTextProviders` only. */
+    public function aiAdminCredential(): ?string
+    {
+        return $this->decrypted('ai_admin_api_key');
+    }
+
+    private function decrypted(string $column): ?string
+    {
+        $stored = $this->getRawOriginal($column);
 
         if (! filled($stored)) {
             return null;
@@ -213,6 +243,21 @@ class PlatformSetting extends Model
         $this->forceFill([
             'ai_api_key' => $credential === '' || $credential === null ? null : $credential,
             'ai_credential_set_at' => $credential === '' || $credential === null ? null : now(),
+        ])->save();
+    }
+
+    /**
+     * The administration workspace's credential; empty removes it. Written here
+     * only, like the other one. It does not count as configuring the engine
+     * (`aiConfigured()`), so storing it never changes what is in force.
+     */
+    public function storeAiAdminCredential(?string $credential): void
+    {
+        $credential = trim((string) $credential);
+
+        $this->forceFill([
+            'ai_admin_api_key' => $credential === '' ? null : $credential,
+            'ai_admin_credential_set_at' => $credential === '' ? null : now(),
         ])->save();
     }
 

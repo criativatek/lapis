@@ -145,8 +145,10 @@ class AppServiceProvider extends ServiceProvider
             )),
         ));
 
-        $this->app->singleton(AnthropicProvider::class, fn (): AnthropicProvider => new AnthropicProvider(
-            key: (string) config('lapis.ai.key'),
+        // `key` is passed only for the administration workspace; a resolution
+        // with parameters is never the shared instance.
+        $this->app->singleton(AnthropicProvider::class, fn (Application $app, array $parameters = []): AnthropicProvider => new AnthropicProvider(
+            key: (string) ($parameters['key'] ?? config('lapis.ai.key')),
             model: (string) config('lapis.ai.model'),
             timeout: (int) config('lapis.ai.timeout'),
             maxOutputTokens: (int) config('lapis.ai.max_output_tokens'),

@@ -11,6 +11,17 @@ const empty: AiBudget = {
     reserved_cents: 0,
     carried_over_cents: 0,
     balance_cents: null,
+    exempt: {
+        accounts: 0,
+        consumed_cents: 0,
+        reserved_cents: 0,
+        carried_over_cents: 0,
+        alert_cents: null,
+        alerted_cents: null,
+        by_capability: [],
+        by_provider: [],
+    },
+    total: { consumed_cents: 0, reserved_cents: 0 },
     by_capability: [],
     by_provider: [],
     by_user: [],
@@ -148,5 +159,41 @@ describe('Orçamento global da IA', () => {
         expect(text).toContain('modelo');
         expect(text).toContain('2 de janeiro de 2027');
         expect(text).toContain('--input=N --output=N');
+    });
+
+    it('mostra o consumo regular, o de administração e o total, com aviso informativo', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: {
+                capabilities: [],
+                budget: {
+                    ...empty,
+                    configured: true,
+                    consumed_cents: 100,
+                    reserved_cents: 10,
+                    exempt: {
+                        ...empty.exempt,
+                        accounts: 2,
+                        consumed_cents: 250,
+                        reserved_cents: 20,
+                        alerted_cents: 200,
+                        by_provider: [
+                            { key: 'anthropic', calls: 1, cents: 250 },
+                        ],
+                    },
+                    total: { consumed_cents: 350, reserved_cents: 30 },
+                },
+            },
+        });
+
+        const split = wrapper.find('[data-test="budget-split"]').text();
+        expect(split).toContain('1,00');
+        expect(split).toContain('2,50');
+        expect(split).toContain('3,50');
+        expect(split).toContain('Contas de administração configuradas: 2.');
+        expect(split).toContain('despesa faturada');
+        expect(
+            wrapper.find('[data-test="budget-exempt-alert"]').text(),
+        ).toContain('Nada é');
+        expect(wrapper.text()).toContain('Administração, por fornecedor');
     });
 });
