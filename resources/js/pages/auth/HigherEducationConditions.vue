@@ -15,6 +15,7 @@ defineOptions({
 });
 
 const props = defineProps<{
+    readOnly?: boolean;
     conditions: {
         mode: 'synthetic' | 'real_data';
         version: string;
@@ -23,7 +24,6 @@ const props = defineProps<{
     };
     twoFactorRequired: boolean;
     acceptedOn: string | null;
-    readOnly?: boolean;
 }>();
 
 const form = useForm({
