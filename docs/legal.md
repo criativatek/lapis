@@ -274,6 +274,17 @@ página um nome plausível mas não verificado.
   transferência**, porque nenhum foi verificado. A avaliação está declarada como
   em curso.
 
+**Avaliação concluída (27/12/2026), publicada com a versão geral do ensino superior.** O texto aprovado
+(`TEXTOS-FINAIS-AJUSTADOS.md` §5) só aparece com `LAPIS_LEGAL_HIGHER_EDUCATION_DATE` (e na pré-visualização
+`?versao=proxima` durante o anúncio): Cloudflare e GitHub certificadas no Data Privacy Framework; para a IA, as
+cláusulas contratuais-tipo do DPA da Anthropic (módulos 2 e 3), que **não** está no DPF, com a avaliação do
+impacto. Antes dessa data a secção, a data e as versões aceites ficam como estavam
+(`InternationalTransfersLegalVersionTest`).
+
+**Verificações datadas:**
+
+- Reverificar a certificação DPF da Cloudflare e do GitHub antes de 03/08/2027.
+
 ## Nota interna — Regulamento da IA
 
 **Fica aqui e não na página.** A qualificação de um sistema ao abrigo do
