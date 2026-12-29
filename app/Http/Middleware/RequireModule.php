@@ -6,6 +6,7 @@ use App\Http\Middleware\Concerns\ChecksSafeHttpMethod;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\ExperimentalCapabilities;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\RestrictedConclusion;
 use App\Support\Tenancy\CurrentOrganization;
@@ -65,6 +66,10 @@ class RequireModule
             if ($module === 'higher_education' && (Activation::selfActivated(app(CurrentOrganization::class)->get())
                 || RestrictedConclusion::endedAt(app(CurrentOrganization::class)->get()) !== null)) {
                 abort(403, __('A experimentação do ensino superior terminou ou a conta está suspensa: pode consultar e exportar, mas não alterar.'));
+            }
+
+            if (($area = ExperimentalAreas::find($module)) !== null && $area->endedFor(app(CurrentOrganization::class)->get())) {
+                abort(403, __('A experimentação desta área terminou: pode consultar e exportar, mas não alterar.'));
             }
 
             abort(403, __('Este módulo está temporariamente só para consulta — a assinatura da organização está suspensa. Reative a assinatura para voltar a alterar dados.'));

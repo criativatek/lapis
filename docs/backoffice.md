@@ -452,3 +452,23 @@ nem versões de plano.
 6. O mecanismo alternativo é uma linha em `organization_module_overrides` (`enabled = true`,
    com datas opcionais); não tem ecrã nem duração por omissão. Um override `enabled = false`
    em vigor é um bloqueio que vence qualquer atribuição.
+7. **Área experimental** (`App\Support\ExperimentalAreas`, infraestrutura **desligada por
+   omissão**, ainda sem ecrã). Uma adesão é uma atribuição direta como as outras, com o motivo
+   fixo da área («Experimentação da área — Educação Especial e Inclusão») e a data comum de fim
+   como validade, seja qual for o dia da adesão. Não cria nem altera subscrições, por isso não
+   consome o período experimental do Pro nem mexe noutras atribuições. Configuração em
+   `lapis.experimental_areas.accompaniment`:
+   - `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION` = `off` (omissão) | `request` (só a
+     plataforma concede) | `self_service` (o dono da conta pessoal ativa);
+   - `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL` = último dia incluído (AAAA-MM-DD, fim do dia no
+     fuso da organização). Sem data, ou com uma data passada ou ilegível, a área está fechada.
+     Com data, a sugestão de duração do Backoffice para «Acompanhamento» passa a chegar a esse
+     dia (como a do Superior).
+
+   Regras: só contas pessoais vivas com um plano em vigor; numa instituição decide a
+   administração; um override `enabled = false` vence; uma atribuição do módulo revogada não se
+   repõe pela adesão. Revogar uma atribuição da área revoga as outras da mesma área na mesma
+   organização (as manuais não). **Fim pela data:** ao contrário do ponto 5, a área fica em
+   consulta e exportação (`ReadOnly`) para quem aderiu — nunca fecha a quem lá tem trabalho; uma
+   revogação fecha-a (`Locked`). Auditoria: `experimental_area.activated` (pelo próprio, na
+   organização) e `experimental_area.granted` (pela plataforma).

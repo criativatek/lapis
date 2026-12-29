@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\Activation;
 use Illuminate\Support\Facades\DB;
 
@@ -43,8 +44,8 @@ class RevokeCapabilityGrant
                 $this->revoke($renewal, $operator);
             }
 
-            // Os prolongamentos da ativação autónoma sobrepõem-se ao original: revogar uma
-            // termina-as todas, senão o acesso continuava pela outra.
+            // Os prolongamentos da ativação autónoma (e as concessões de uma área experimental)
+            // sobrepõem-se ao original: revogar uma termina-as todas, senão o acesso continuava pela outra.
             foreach ($this->otherSelfActivationsOf($grant) as $other) {
                 if ($other->newQueryWithoutScopes()->whereKey($other->getKey())->value('revoked_at') === null) {
                     $this->revoke($other, $operator);
@@ -68,14 +69,16 @@ class RevokeCapabilityGrant
      */
     private function otherSelfActivationsOf(CapabilityGrant $grant): array
     {
-        if ($grant->reason !== Activation::GRANT_REASON) {
+        // A ativação autónoma do Superior e as concessões de uma área experimental: as outras com o
+        // MESMO motivo terminam também. Uma concessão manual (outro motivo) nunca se toca.
+        if ($grant->reason !== Activation::GRANT_REASON && ExperimentalAreas::forGrantReason($grant->reason) === null) {
             return [];
         }
 
         return array_values(CapabilityGrant::query()
             ->withoutGlobalScope('organization')
             ->where('organization_id', $grant->organization_id)
-            ->where('reason', Activation::GRANT_REASON)
+            ->where('reason', $grant->reason)
             ->whereKeyNot($grant->getKey())
             ->whereNull('revoked_at')
             ->get()

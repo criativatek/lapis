@@ -9,6 +9,7 @@ use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationSubscription;
 use App\Models\PlanVersion;
 use App\Models\SubscriptionStatus;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\RestrictedConclusion;
 use App\Support\Tenancy\CurrentOrganization;
@@ -413,6 +414,17 @@ class Entitlements
             && ! $overrides->contains(fn (OrganizationModuleOverride $override): bool => ! $override->enabled && $override->module->key === 'higher_education')
             && ($afterEnd = RestrictedConclusion::stateAfterEnd($organization)) !== null) {
             $states['higher_education'] = $afterEnd;
+        }
+
+        // Áreas experimentais (App\Support\ExperimentalAreas; o Superior não está registado): uma
+        // experimentação terminada pela data não fecha a área a quem lá tem trabalho — fica em
+        // consulta e exportação. Só atua sem nenhum estado resolvido: uma concessão em vigor já deu
+        // `Allowed`, e um bloqueio explícito da administração já deu `Locked`. Uma revogação termina
+        // todas as concessões da área, e a área fecha.
+        foreach (ExperimentalAreas::all() as $area) {
+            if (! isset($states[$area->moduleKey()]) && $area->hasExpiredGrant($organization)) {
+                $states[$area->moduleKey()] = AccessState::ReadOnly;
+            }
         }
 
         return $states;

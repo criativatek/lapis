@@ -892,6 +892,30 @@ return [
             : 500,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Áreas experimentais (App\Support\ExperimentalAreas)
+    |--------------------------------------------------------------------------
+    |
+    | Uma área especializada que se experimenta por uma concessão temporária
+    | com data comum de fim, sem plano novo e sem tocar no período experimental
+    | do Pro. Tudo DESLIGADO por omissão: sem estas variáveis nada muda para
+    | ninguém. Ligar exige autorização de publicação e ativação.
+    |
+    | `activation`: off (omissão) | request (pedido, decide a plataforma) |
+    | self_service (o próprio professor ativa). Um valor desconhecido vale off.
+    | `until`: último dia incluído (AAAA-MM-DD), lido no fuso da organização.
+    | Sem data, ou com uma data passada ou ilegível, a área está fechada.
+    |
+    */
+
+    'experimental_areas' => [
+        'accompaniment' => [
+            'activation' => env('LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION', 'off'),
+            'until' => env('LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL'),
+        ],
+    ],
+
     'personal_collaboration' => [
         // Validade de um convite sem resposta.
         'invitation_days' => 14,
