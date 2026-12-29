@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\Schema;
 /**
  * A partilha NOMEADA de um material com um colega da MESMA organização (docs/domain-model.md,
  * «Partilha de materiais»). Nesta primeira versão o único material é o elemento de avaliação
- * (`instrument`): o colega vê-o na importação de elementos e faz uma CÓPIA da estrutura numa
- * turma sua. Não há acesso ao vivo ao original, e nada desta tabela aponta para alunos.
+ * (`instrument`): enquanto a partilha valer, o colega vê a estrutura ATUAL do elemento na
+ * importação de elementos e copia-a para uma turma sua quando quiser. Nada desta tabela aponta
+ * para alunos.
  *
  * Uma linha por material e destinatário: partilhar de novo depois de retirar reativa a mesma
  * linha (`revoked_at` volta a NULL), por isso a unicidade não precisa de índice parcial — o

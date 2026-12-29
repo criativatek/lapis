@@ -35,22 +35,16 @@ describe('InstrumentImportBox', () => {
         });
 
         expect(wrapper.findAll('optgroup')).toHaveLength(0);
-        expect(
-            wrapper.find('[data-testid="import-shared-hint"]').exists(),
-        ).toBe(false);
         expect(wrapper.get('[data-testid="import-apply"]').text()).toBe(
             'Importar questões',
         );
     });
 
-    it('com partilhas, diz que existem e mostra-as numa secção própria, sem a turma do colega', () => {
+    it('com partilhas, mostra-as numa secção própria, sem a turma do colega', () => {
         const wrapper = mount(InstrumentImportBox, {
             props: { instruments: [own], shared: [shared] },
         });
 
-        expect(
-            wrapper.get('[data-testid="import-shared-hint"]').text(),
-        ).toContain('Um colega partilhou 1 elemento');
         const group = wrapper.get('[data-testid="import-shared-group"]');
         expect(group.attributes('label')).toBe('Partilhados comigo');
         expect(group.get('option').attributes('value')).toBe(

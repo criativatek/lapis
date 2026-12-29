@@ -3419,8 +3419,10 @@ regime (`component_id`) ou a **uma** época de exame (`season`) de uma unidade; 
 ### 10.27 Partilha de elementos de avaliação entre colegas da escola (primeira versão)
 
 Um professor partilha com **colegas nomeados da mesma organização** a **estrutura** de um elemento de avaliação
-com grelha; o colega faz uma **cópia** numa turma sua. Não há acesso ao vivo ao original e não há partilha entre
-organizações nem entre contas pessoais (seria uma transmissão nova entre contas, fora desta versão).
+com grelha. Enquanto a partilha valer, o colega vê a **versão atual** dessa estrutura (uma alteração do autor
+aparece-lhe) e faz uma **cópia** numa turma sua quando quiser; a cópia é dele e já não muda com o original. Não há
+partilha entre organizações nem entre contas pessoais (seria uma transmissão nova entre contas, fora desta versão).
+O colega não recebe notificação: encontra o elemento na página de criar.
 
 **O que viaja é só a estrutura**, pelo caminho que «Importar de outro elemento» já usa
 (`InstrumentController::presentImportSource`): título, cotação total, bónus permitido, questões (código,
@@ -3435,20 +3437,31 @@ viajam, como na importação própria.
 
 **Quem faz o quê** — `SchoolClassPolicy::shareStructure`, `InstrumentSharing`, `InstrumentShareController`:
 
-- **Partilha e retira** quem leciona a turma do elemento sem ser observador (a regra das fontes de importação,
-  DR-4 opção C). Não escreve dados da turma, por isso vale numa turma **arquivada**. Uma sessão de suporte técnico
-  não partilha, não retira nem copia (403).
-- **Destinatários:** os outros membros da organização atual, resolvidos por `members()` — nunca `exists:`. Um id
-  de fora, de outra organização ou o próprio dão 422. Numa conta pessoal, ou numa escola sem outros membros, a
-  ação não aparece (e o pedido dá 404 numa conta pessoal).
+- **Partilha e retira** quem leciona a turma do elemento como **titular ou coprofessor**; nunca um substituto
+  (substituição temporária em vigor) nem um observador (`InstrumentSharing::holdsSharingAuthority`). Não escreve
+  dados da turma, por isso vale numa turma **arquivada**. Uma sessão de suporte técnico não partilha, não retira nem
+  copia (403).
+- **A partilha vale enquanto quem a fez tiver essa autoridade** (`InstrumentSharing::withLiveAuthority`, aplicado à
+  lista, às notas e ao diálogo): continuar membro e lecionar a turma do elemento como titular ou coprofessor, sem
+  ser substituto. Se deixar de lecionar, a partilha deixa de valer sem revogação manual. **Sair ou ser removido
+  da escola** (`LeaveOrganization`, `RemoveOrganizationMember`) retira de vez as partilhas **feitas e recebidas**
+  por esse membro (`revoked_at`, evento `material_share.revoked_on_departure`); voltar a entrar não as reativa.
+- **Destinatários:** os outros membros **ativos** da organização atual (sem contas desativadas, anonimizadas ou
+  com encerramento pedido), resolvidos por `members()` — nunca `exists:`. Um id de fora, de outra organização,
+  inativo ou o próprio dão 422. Numa conta pessoal, ou numa escola sem outros membros, a ação não aparece (e o
+  pedido dá 404 numa conta pessoal).
 - **O colega** vê o elemento em «Partilhados comigo», no seletor de «Importar de outro elemento» da página de criar
-  um elemento numa turma sua (`assess` na turma de destino), e «Copiar para esta turma» preenche o formulário. As
-  notas lêem-se em `classes/{class}/instruments/create/shared/{share}/notes`, só enquanto a partilha está ativa e
-  só para quem a recebeu (senão 404). O pedido de criar leva `shared_source` (a ulid da partilha).
+  um elemento numa turma sua (`assess` na turma de destino; no máximo as 100 partilhas mais recentes), e «Copiar
+  para esta turma» preenche o formulário. As notas lêem-se em
+  `classes/{class}/instruments/create/shared/{share}/notes`, só enquanto a partilha vale e só para quem a recebeu
+  (senão 404). O pedido de criar leva `shared_source` (a ulid da partilha).
+- **Na página do elemento** vai só a contagem (`sharingSummary`); os colegas e as partilhas (`sharing`, prop
+  opcional) lêem-se ao abrir o diálogo, pela mesma fila de gravações da grelha.
 - **Retirar** tira o elemento da lista do colega e fecha a leitura das notas. As cópias já feitas são de quem as fez
   e ficam. Uma cópia começada antes de a partilha ser retirada grava-se (o trabalho no ecrã não se perde) e fica
   registada com `share_active = false`.
-- **Auditoria, só ids e códigos:** `material_share.created`, `material_share.revoked` e `material_share.copied`
+- **Auditoria, só ids e códigos:** `material_share.created`, `material_share.revoked`,
+  `material_share.revoked_on_departure` e `material_share.copied`
   (com o elemento de origem e o novo), e `instrument.created` leva `source_share_id` quando a estrutura veio de uma
   partilha. Nem o título do elemento, nem nomes.
 - **Backup:** as partilhas não viajam (são relações entre membros de uma organização, como os convites); a cópia é

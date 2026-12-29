@@ -2,8 +2,12 @@
 
 namespace Tests\Feature\Sharing;
 
+use App\Actions\Organizations\LeaveOrganization;
+use App\Actions\Organizations\RemoveOrganizationMember;
 use App\Models\AcademicPeriod;
 use App\Models\AuditEvent;
+use App\Models\ClassSubstitution;
+use App\Models\ClassSubstitutionKind;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStudentComment;
@@ -371,6 +375,7 @@ class InstrumentShareTest extends TestCase
         // Na página do elemento, a ação não se oferece a quem não pode.
         $props = AssertableInertia::fromTestResponse($this->actAs($this->observer, $this->school)->get("/instruments/{$this->instrument->ulid}")->assertOk())->toArray()['props'];
         $this->assertArrayNotHasKey('sharing', $props);
+        $this->assertArrayNotHasKey('sharingSummary', $props);
     }
 
     #[Test]
@@ -383,17 +388,141 @@ class InstrumentShareTest extends TestCase
     }
 
     #[Test]
-    public function the_page_offers_the_colleagues_of_the_school_and_the_current_shares(): void
+    public function the_page_carries_only_the_count_and_the_dialog_reads_the_active_colleagues_and_the_shares(): void
+    {
+        $this->share($this->author, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();
+        // Uma conta desativada, uma anonimizada e uma com encerramento pedido não se oferecem.
+        $gone = [$this->plainUser('Desativada Fictícia'), $this->plainUser('Anonimizada Fictícia'), $this->plainUser('Encerramento Fictício')];
+        $this->school->members()->attach(collect($gone)->mapWithKeys(fn (User $user): array => [$user->id => ['joined_at' => now()]])->all());
+        $gone[0]->forceFill(['deactivated_at' => now()])->save();
+        $gone[1]->forceFill(['anonymized_at' => now()])->save();
+        $gone[2]->forceFill(['closure_requested_at' => now()])->save();
+
+        $panel = $this->sharingPanel($this->author, $this->instrument);
+        $this->assertSame(
+            ['Colega Fictícia', 'Observador Fictício', 'Responsável Fictício'],
+            array_column($panel['colleagues'], 'name'),
+        );
+        $this->assertSame(['Colega Fictícia'], array_column($panel['shares'], 'recipient_name'));
+
+        $this->share($this->author, $this->instrument, [$gone[0]->id])->assertSessionHasErrors('recipients');
+        $this->share($this->author, $this->instrument, [$gone[2]->id])->assertSessionHasErrors('recipients');
+    }
+
+    /**
+     * A página leva só `sharingSummary` (a contagem); a lista lê-se por um pedido parcial, como o
+     * diálogo faz (`only: ['sharing']`). Null quando a ação não se oferece.
+     *
+     * @return array{colleagues: list<array{id: int, name: string}>, shares: list<array<string, mixed>>}|null
+     */
+    private function sharingPanel(User $viewer, Instrument $instrument): ?array
+    {
+        $url = "/instruments/{$instrument->ulid}";
+        $page = AssertableInertia::fromTestResponse($this->actAs($viewer, $this->school)->get($url)->assertOk())->toArray();
+        $this->assertArrayNotHasKey('sharing', $page['props'], 'A lista de colegas só vem a pedido do diálogo.');
+
+        if (! array_key_exists('sharingSummary', $page['props'])) {
+            return null;
+        }
+
+        $panel = $this->actAs($viewer, $this->school)->get($url, [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => (string) $page['version'],
+            'X-Inertia-Partial-Component' => 'instruments/Grid',
+            'X-Inertia-Partial-Data' => 'sharing',
+        ])->assertOk()->json('props.sharing');
+        $this->assertSame(count($panel['shares']), $page['props']['sharingSummary']['count'], 'A contagem é a das partilhas que valem.');
+
+        return $panel;
+    }
+
+    // ------------------------------------------------------------------ autoridade de quem partilha
+
+    private function teacherRole(SchoolClass $class, User $user, ?string $role): void
+    {
+        $this->inTenant($this->school, function () use ($class, $user, $role): void {
+            $class->teachers()->detach($user);
+
+            if ($role !== null) {
+                $class->teachers()->attach($user, ['role' => $role]);
+            }
+        });
+    }
+
+    #[Test]
+    public function a_co_teacher_shares_but_a_substitute_does_not(): void
+    {
+        $this->teacherRole($this->authorClass, $this->head, 'co_teacher');
+        $this->share($this->head, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();
+        $this->assertCount(1, $this->shares());
+
+        // Com uma substituição temporária em vigor, a mesma ligação deixa de poder partilhar — e
+        // a partilha que fez deixa de valer.
+        $this->inTenant($this->school, fn () => ClassSubstitution::query()->create([
+            'class_id' => $this->authorClass->id,
+            'user_id' => $this->head->id,
+            'kind' => ClassSubstitutionKind::Temporary,
+            'starts_on' => '2026-10-01',
+            'created_by' => $this->head->id,
+        ]));
+        $this->share($this->head, $this->instrument, [$this->observer->id])->assertForbidden();
+        $this->assertSame([], $this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? []);
+    }
+
+    #[Test]
+    public function a_share_stops_counting_when_its_author_no_longer_teaches_the_class(): void
+    {
+        $this->share($this->author, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();
+        $share = $this->shares()->sole();
+        $this->assertCount(1, $this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? []);
+
+        // A turma passa para outra pessoa; a autora fica só a observar.
+        $this->teacherRole($this->authorClass, $this->author, 'observer');
+        $this->teacherRole($this->authorClass, $this->head, 'owner');
+
+        $this->assertSame([], $this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? []);
+        $this->actAs($this->colleague, $this->school)
+            ->getJson("/classes/{$this->colleagueClass->ulid}/instruments/create/shared/{$share->ulid}/notes")
+            ->assertNotFound();
+        $this->assertNull($this->shares()->sole()->revoked_at, 'Deixa de valer sem revogação manual.');
+
+        // O novo titular não a vê como sua e pode partilhar de novo, em seu nome.
+        $this->assertSame([], $this->sharingPanel($this->head, $this->instrument)['shares'] ?? null);
+        $this->share($this->head, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();
+        $this->assertSame((int) $this->head->id, $this->shares()->sole()->shared_by);
+        $this->assertCount(1, $this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? []);
+    }
+
+    #[Test]
+    public function removing_a_member_revokes_the_shares_they_made_and_received_and_coming_back_does_not_restore_them(): void
+    {
+        $headClass = $this->makeClass($this->school, '8.º D', [$this->head->id => 'owner']);
+        $headInstrument = $this->instrumentWithResults($headClass);
+        $this->share($this->author, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();
+        $this->share($this->head, $headInstrument, [$this->author->id])->assertSessionHasNoErrors();
+        $this->assertCount(2, $this->shares()->whereNull('revoked_at'));
+
+        app(RemoveOrganizationMember::class)->remove($this->school, $this->head, $this->author);
+
+        $this->assertCount(0, $this->shares()->whereNull('revoked_at'));
+        $event = $this->inTenant($this->school, fn () => AuditEvent::query()->where('event', 'material_share.revoked_on_departure')->sole());
+        $this->assertSame((int) $this->author->id, $event->properties['member_id']);
+
+        // Readmitida e de novo titular da turma: as partilhas antigas continuam retiradas.
+        $this->school->members()->attach($this->author->id, ['joined_at' => now()]);
+        $this->teacherRole($this->authorClass, $this->author, 'owner');
+        $this->assertSame([], $this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? []);
+        $this->assertCount(0, $this->shares()->whereNull('revoked_at'));
+    }
+
+    #[Test]
+    public function leaving_the_school_revokes_the_shares_received(): void
     {
         $this->share($this->author, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();
 
-        $props = AssertableInertia::fromTestResponse($this->actAs($this->author, $this->school)->get("/instruments/{$this->instrument->ulid}")->assertOk())->toArray()['props'];
-        $this->assertSame(
-            ['Colega Fictícia', 'Observador Fictício', 'Responsável Fictício'],
-            array_column($props['sharing']['colleagues'], 'name'),
-        );
-        $this->assertNotContains('Pessoa de Fora', array_column($props['sharing']['colleagues'], 'name'));
-        $this->assertSame(['Colega Fictícia'], array_column($props['sharing']['shares'], 'recipient_name'));
+        app(LeaveOrganization::class)->leave($this->school, $this->colleague);
+
+        $this->assertNotNull($this->shares()->sole()->revoked_at);
     }
 
     #[Test]
@@ -419,6 +548,7 @@ class InstrumentShareTest extends TestCase
 
         $props = AssertableInertia::fromTestResponse($this->actAs($teacher, $personal)->get("/instruments/{$instrument->ulid}")->assertOk())->toArray()['props'];
         $this->assertArrayNotHasKey('sharing', $props);
+        $this->assertArrayNotHasKey('sharingSummary', $props);
         $this->actAs($teacher, $personal)
             ->post("/instruments/{$instrument->ulid}/partilhas", ['recipients' => [$this->colleague->id]])
             ->assertNotFound();
@@ -448,6 +578,7 @@ class InstrumentShareTest extends TestCase
 
         $props = AssertableInertia::fromTestResponse($this->actAs($lonely, $school)->get("/instruments/{$instrument->ulid}")->assertOk())->toArray()['props'];
         $this->assertArrayNotHasKey('sharing', $props);
+        $this->assertArrayNotHasKey('sharingSummary', $props);
     }
 
     #[Test]
@@ -508,6 +639,7 @@ class InstrumentShareTest extends TestCase
             $this->actAs($this->author, $this->school)->withSession(['impersonator_id' => 999])->get("/instruments/{$this->instrument->ulid}")->assertOk(),
         )->toArray()['props'];
         $this->assertArrayNotHasKey('sharing', $props);
+        $this->assertArrayNotHasKey('sharingSummary', $props);
     }
 
     // ------------------------------------------------------------------ isolamento

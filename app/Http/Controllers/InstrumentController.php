@@ -199,7 +199,7 @@ class InstrumentController extends Controller
 
         if (is_string($sharedSource) && $sharedSource !== '') {
             $this->refuseDuringImpersonation($request);
-            $share = $this->sharing->receivedShare($this->user(), $sharedSource, includeRevoked: true);
+            $share = $this->sharing->receivedShare($this->user(), $sharedSource, includeInactive: true);
         }
 
         try {
@@ -781,9 +781,9 @@ class InstrumentController extends Controller
             'domainAssignment' => $domainAssignment->state($instrument),
             'can_edit' => Gate::allows('assess', $instrument->schoolClass),
             'can_delete' => Gate::allows('assess', $instrument->schoolClass) && ! $this->hasRecordedResults($instrument),
-            // «Partilhar com um colega»: a chave só existe quando a ação se oferece (nunca numa conta
-            // pessoal, sem colegas, sem competência ou numa sessão de suporte), para a página ficar
-            // exatamente como era nesses casos. Só apresentação; o servidor volta a perguntar.
+            // «Partilhar com um colega»: as chaves só existem quando a ação se oferece (nunca numa
+            // conta pessoal, sem colegas, sem competência ou numa sessão de suporte), para a página
+            // ficar exatamente como era nesses casos. Só apresentação; o servidor volta a perguntar.
             ...$this->sharingProp($instrument),
             // E09: who can lift the lock on a former student's row, and where.
             // Presentation only: the policy is asked again on every write.
@@ -1375,6 +1375,7 @@ class InstrumentController extends Controller
                 'instrument' => fn ($query) => $query->with(['schoolClass.subject', ...$this->importSourceRelations()]),
             ])
             ->orderByDesc('updated_at')
+            ->limit(InstrumentSharing::RECEIVED_LIMIT)
             ->get();
 
         $shared = [];
@@ -1398,18 +1399,26 @@ class InstrumentController extends Controller
     }
 
     /**
-     * @return array{sharing?: array<string, mixed>}
+     * Na renderização normal só vai a contagem (`sharingSummary`); a lista de colegas e de
+     * partilhas (`sharing`) só se lê quando o diálogo a pede (`only: ['sharing']`).
+     *
+     * @return array<string, mixed>
      */
     private function sharingProp(Instrument $instrument): array
     {
-        $panel = $this->sharing->panelFor(
-            $this->user(),
-            $instrument,
-            app(CurrentOrganization::class)->get(),
-            request()->session()->has('impersonator_id'),
-        );
+        $user = $this->user();
+        $organization = app(CurrentOrganization::class)->get();
+        $impersonating = request()->session()->has('impersonator_id');
+        $summary = $this->sharing->summaryFor($user, $instrument, $organization, $impersonating);
 
-        return $panel === null ? [] : ['sharing' => $panel];
+        if ($summary === null) {
+            return [];
+        }
+
+        return [
+            'sharingSummary' => $summary,
+            'sharing' => Inertia::optional(fn () => $this->sharing->panelFor($user, $instrument, $organization, $impersonating)),
+        ];
     }
 
     /**

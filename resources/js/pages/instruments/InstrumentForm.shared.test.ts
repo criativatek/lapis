@@ -200,4 +200,29 @@ describe('InstrumentForm — Partilhados comigo', () => {
         expect(inertia.payload).not.toBeNull();
         expect(inertia.payload).not.toHaveProperty('shared_source');
     });
+    it('na criação avançada também avisa quando há questões sem domínio nesta turma', async () => {
+        vi.stubGlobal('fetch', replyWith({}));
+        const withoutDomain = {
+            ...shared,
+            items: [
+                { ...item(3, false, 'Q1'), domains: [] },
+                item(4, false, 'Q2'),
+            ],
+        };
+        const wrapper = mountForm({
+            importableInstruments: [],
+            sharedInstruments: [withoutDomain],
+        });
+
+        await button(wrapper, 'Criação avançada').trigger('click');
+        await wrapper
+            .get('[data-testid="import-select"]')
+            .setValue('partilha:share-1');
+        await button(wrapper, 'Copiar para esta turma').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="import-note"]').text()).toContain(
+            'Algumas questões avaliavam domínios que esta turma não tem',
+        );
+    });
 });

@@ -46,17 +46,6 @@ const sharedSelected = computed(
         class="flex flex-wrap items-end gap-3 rounded-lg border border-border p-3"
         data-testid="import-box"
     >
-        <p
-            v-if="props.shared.length > 0"
-            class="w-full text-xs text-muted-foreground"
-            data-testid="import-shared-hint"
-        >
-            {{
-                props.shared.length === 1
-                    ? 'Um colega partilhou 1 elemento'
-                    : `Colegas partilharam ${props.shared.length} elementos`
-            }}: estão em «Partilhados comigo», na lista abaixo.
-        </p>
         <div class="grid w-full min-w-0 gap-1.5 sm:w-auto">
             <Label :for="selectId" class="text-xs"
                 >Importar de outro elemento de avaliação</Label

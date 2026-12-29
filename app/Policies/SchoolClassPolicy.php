@@ -6,6 +6,7 @@ use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Support\Sharing\InstrumentSharing;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\DB;
 
@@ -225,14 +226,14 @@ class SchoolClassPolicy
 
     /**
      * Partilhar com um colega da escola a ESTRUTURA de um elemento de avaliação desta turma, e
-     * retirar essa partilha (MaterialShare): quem leciona a turma sem ser observador — a mesma
-     * regra que faz do elemento uma fonte de importação (DR-4, opção C). Não escreve dados da
-     * turma, por isso vale também numa turma arquivada: a grelha do ano anterior é a que mais se
-     * partilha.
+     * retirar essa partilha (MaterialShare): quem leciona a turma como titular ou coprofessor —
+     * nunca um substituto em vigor nem um observador (InstrumentSharing::holdsSharingAuthority).
+     * Não escreve dados da turma, por isso vale também numa turma arquivada: a grelha do ano
+     * anterior é a que mais se partilha.
      */
     public function shareStructure(User $user, SchoolClass $class): bool
     {
-        return $this->teachesAndWrites($user, $class);
+        return InstrumentSharing::holdsSharingAuthority($user, $class);
     }
 
     /**

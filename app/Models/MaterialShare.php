@@ -13,10 +13,11 @@ use Illuminate\Support\Carbon;
  * A partilha NOMEADA de um material com um colega da mesma organização (docs/domain-model.md,
  * «Partilha de materiais»).
  *
- * NÃO DÁ ACESSO AO ORIGINAL. O destinatário vê o material na importação de elementos e faz uma
- * cópia da ESTRUTURA numa turma sua; nunca lê alunos, pontuações, comentários, observações nem
- * resultados. Retirar a partilha (`revoked_at`) tira-o da lista do destinatário; as cópias já
- * feitas são de quem as fez e ficam.
+ * SÓ A ESTRUTURA, NA VERSÃO ATUAL. Enquanto a partilha valer, o destinatário vê a estrutura atual
+ * do elemento na importação de elementos e copia-a para uma turma sua quando quiser; nunca lê
+ * alunos, pontuações, comentários, observações nem resultados. A partilha deixa de valer quando é
+ * retirada (`revoked_at`) ou quando quem a fez perde a autoridade sobre a turma
+ * (InstrumentSharing::withLiveAuthority); as cópias já feitas são de quem as fez e ficam.
  *
  * Nenhum campo é atribuível em massa: InstrumentSharing define tudo com `forceFill`.
  *

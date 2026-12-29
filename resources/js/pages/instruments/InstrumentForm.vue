@@ -720,12 +720,19 @@ function applyImportedTemplate(): void {
     selectedDomainIds.value = importedDomainIds;
 
     importNote.value = null;
+    const withoutDomain = form.items.some((item) => item.domains.length === 0);
 
     if (creationMode.value !== 'quick') {
+        // Na criação avançada o aviso também se dá: as questões ficam à vista, mas sem domínio.
+        if (withoutDomain) {
+            importNote.value =
+                'Algumas questões avaliavam domínios que esta turma não tem; reveja a distribuição abaixo.';
+        }
+
         return;
     }
 
-    if (form.items.some((item) => item.domains.length === 0)) {
+    if (withoutDomain) {
         creationMode.value = 'detailed';
         importNote.value =
             'Algumas questões avaliavam domínios que esta turma não tem; reveja a distribuição na criação avançada.';
