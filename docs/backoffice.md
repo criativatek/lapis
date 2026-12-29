@@ -498,6 +498,26 @@ nem versões de plano.
      de área indisponível. **Não se enviam emails.**
    - Numa sessão de suporte técnico ninguém pede nem decide (403). Numa instituição o estado é
      «decide a administração» e não há pedido.
+   - **Aprovar todos os pendentes** só aprova até ao último pedido pendente que estava à vista
+     quando se carregou no botão; um pedido que chegue depois fica para a próxima vez.
+   - **Configurações › Plano** mostra uma entrada fixa «Educação Especial e Inclusão — estado ·
+     Ver» com a área ligada ou quando o professor tem pedido, aceitação ou concessão; o ecrã do
+     pedido continua a abrir para esse professor mesmo com a área desligada (sem pedir).
+   - A exportação pessoal leva `configuracao/areas-experimentais.csv` (pedidos e aceitações da
+     pessoa, só metadados) quando existirem.
    - Auditoria só com ids: `experimental_area.requested` (na organização),
      `experimental_area.request_approved`, `…request_declined`, `…request_cancelled` e
      `…requests_approved_in_bulk` (plataforma).
+
+   **Procedimento — alterar a data de fim ou o texto das condições.**
+   1. `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL` e o texto de `config/experimental_area_conditions.php`
+      fazem parte do que cada professor aceitou (fica guardada a cópia do texto, o seu sha256 e a
+      data). **Depois da primeira aceitação em produção, nenhum dos dois se altera sem um aviso na
+      aplicação com pelo menos 30 dias de antecedência** — é o que as próprias condições prometem.
+   2. Mudar o texto obriga a mudar a `version`. Uma mudança (texto ou data) deixa os pedidos
+      pendentes à espera de nova confirmação do professor, no mesmo pedido; a aprovação recusa-os
+      até lá.
+   3. As condições prometem a inclusão em Pro e Institucional sem suplemento depois da
+      experimentação e o aviso prévio: **a publicação das versões de plano com `accompaniment`
+      (PR-8) e o aviso na aplicação (PR-7) têm de estar em produção antes do dia de
+      `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL`.**

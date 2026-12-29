@@ -79,6 +79,7 @@ use App\Services\Reporting\Export\PdfRenderer;
 use App\Services\Reporting\Export\ReportDocumentBuilder;
 use App\Services\Timetable\ActivitySessionsXlsxWriter;
 use App\Support\Assessment\DecisionScale;
+use App\Support\ExperimentalAreas\ExperimentalAreaRecords;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
 use App\Support\Lessons\LessonOutcomeDetails;
 use App\Support\Retention\RetentionPolicy;
@@ -666,6 +667,14 @@ class GenerateDataExport
         }
 
         $this->addReportPdfs($zip, $reports, $user);
+
+        // Os pedidos de acesso e as aceitações das condições das áreas experimentais desta pessoa (só
+        // metadados). Sem nenhum, o ficheiro não existe e a exportação fica a de antes.
+        $experimentalAreaRows = app(ExperimentalAreaRecords::class)->rowsFor($organization, $user);
+
+        if ($experimentalAreaRows !== []) {
+            $zip->addFromString('configuracao/areas-experimentais.csv', $this->csv(ExperimentalAreaRecords::HEADER, $experimentalAreaRows));
+        }
 
         // Schema v25 (E08) — the payloads of the saved Pautas travel in blocks of their own, in
         // compact JSON, and NEVER in a file the importer would refuse: if everything together would

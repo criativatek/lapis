@@ -33,6 +33,9 @@ use App\Support\Commercial\Quote;
 use App\Support\Commercial\Vouchers;
 use App\Support\Commercial\VoucherUnavailable;
 use App\Support\Entitlements\CapabilityVoucherUnavailable;
+use App\Support\ExperimentalAreas\ExperimentalArea;
+use App\Support\ExperimentalAreas\ExperimentalAreaRequestState;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\Activation;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Trial\TrialEligibility;
@@ -114,7 +117,28 @@ class PlanController extends Controller
             'activeCapabilityBenefits' => $this->activeCapabilityBenefits($organization),
             // Só esta página o calcula: a soma do mês não corre no resto da aplicação.
             'aiUsagePercent' => $this->aiAllowance->percentUsed($this->user($request)),
+            ...$this->experimentalAreas($organization, $this->user($request)),
         ]);
+    }
+
+    /**
+     * Uma entrada fixa por área experimental, para voltar ao pedido (estado, recusa, confirmação das
+     * condições). Só com a área ligada ou quando o professor já tem pedido, aceitação ou concessão;
+     * sem nenhuma, a prop nem existe e a página fica exatamente a de antes.
+     *
+     * @return array<string, mixed>
+     */
+    protected function experimentalAreas(Organization $organization, User $user): array
+    {
+        $entries = [];
+
+        foreach (ExperimentalAreas::all() as $area) {
+            if ($area->activation() !== ExperimentalArea::OFF || ExperimentalAreaRequestState::hasHistory($organization, $user, $area)) {
+                $entries[] = app(ExperimentalAreaRequestState::class)->for($organization, $user, $area);
+            }
+        }
+
+        return $entries === [] ? [] : ['experimentalAreas' => $entries];
     }
 
     /**

@@ -46,9 +46,9 @@ class RequestExperimentalAreaAccess
             $locked = Organization::query()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
             $this->entitlements->flush();
 
-            $pending = self::pendingFor($locked, $area);
+            $pending = self::pendingFor($locked, $area, lock: true);
 
-            if ($pending !== null && ExperimentalAreaConditions::isCurrent($pending->acceptance_id, $area, $locked->timezone)) {
+            if ($pending !== null && ExperimentalAreaConditions::isCurrent($locked, $pending->acceptance_id, $area)) {
                 throw ValidationException::withMessages(['area' => __('Já tem um pedido pendente para esta área. A resposta aparece aqui.')]);
             }
 
@@ -95,13 +95,14 @@ class RequestExperimentalAreaAccess
         }));
     }
 
-    /** O pedido pendente desta organização para esta área, se houver. */
-    public static function pendingFor(Organization $organization, ExperimentalArea $area): ?ExperimentalAccessRequest
+    /** O pedido pendente desta organização para esta área, se houver (com bloqueio, dentro de uma transação). */
+    public static function pendingFor(Organization $organization, ExperimentalArea $area, bool $lock = false): ?ExperimentalAccessRequest
     {
         return ExperimentalAccessRequest::query()
             ->withoutGlobalScope('organization')
             ->where('organization_id', $organization->getKey())
             ->where('pending_module_key', $area->key())
+            ->when($lock, fn ($query) => $query->lockForUpdate())
             ->first();
     }
 

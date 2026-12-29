@@ -20,7 +20,8 @@ use Inertia\Response;
  * O pedido de acesso a uma área experimental, do lado do professor: um ecrã com o resumo das
  * condições, a caixa de aceitação (nunca pré-selecionada) e o estado do pedido.
  *
- * Só existe com a área em `request`: com `off` (e, por agora, `self_service`) responde 404. Fora do
+ * O ecrã existe com a área ligada, ou para quem já tem história com ela (pedido, aceitação,
+ * concessão), mesmo desligada; pedir só com `request`. Para os outros responde 404. Fora do
  * portão `module:` — é por aqui que se chega à área. Numa sessão de suporte técnico ninguém pede nem
  * aceita condições em nome do professor.
  */
@@ -32,12 +33,17 @@ class ExperimentalAreaRequestController extends Controller
 
     public function show(Request $request, string $area, ExperimentalAreaRequestState $state): Response
     {
-        $experimentalArea = $this->area($area);
+        $experimentalArea = ExperimentalAreaPages::forSlug($area);
         $organization = $this->currentOrganization->get();
+
+        // Com a área ligada, para todos; desligada, só para quem tem história com ela (para ver em que
+        // ponto ficou). Pedir continua a exigir `request` (`canRequest` e o `store`).
+        abort_if($experimentalArea === null || ($experimentalArea->activation() === ExperimentalArea::OFF
+            && ! ExperimentalAreaRequestState::hasHistory($organization, $this->actor($request), $experimentalArea)), 404);
 
         return Inertia::render('experimental-areas/Request', [
             'area' => $state->for($organization, $this->actor($request), $experimentalArea),
-            'conditions' => ExperimentalAreaConditions::summary($experimentalArea, ExperimentalAreaConditions::until($experimentalArea, $organization->timezone)),
+            'conditions' => ExperimentalAreaConditions::summary($experimentalArea, $organization->timezone),
             'supportSession' => $request->session()->has('impersonator_id'),
         ]);
     }

@@ -69,6 +69,8 @@ class AdminExperimentalAccessController extends Controller
                 'endsOn' => $area->endsAt((string) config('app.timezone'))?->setTimezone((string) config('app.timezone'))->format('d/m/Y'),
                 'pending' => ExperimentalAccessRequest::query()->withoutGlobalScope('organization')
                     ->where('module_key', $area->key())->where('status', ExperimentalAccessRequestStatus::Pending->value)->count(),
+                'lastPendingUlid' => ExperimentalAccessRequest::query()->withoutGlobalScope('organization')
+                    ->where('module_key', $area->key())->where('status', ExperimentalAccessRequestStatus::Pending->value)->orderByDesc('id')->value('ulid'),
             ], ExperimentalAreas::all()),
         ]);
     }
@@ -104,9 +106,15 @@ class AdminExperimentalAccessController extends Controller
     public function approvePending(Request $request): RedirectResponse
     {
         $this->refuseDuringImpersonation($request);
-        $validated = $request->validate(['area' => ['required', 'string', Rule::in(array_map(fn (ExperimentalArea $area): string => $area->key(), ExperimentalAreas::all()))]]);
+        $validated = $request->validate([
+            'area' => ['required', 'string', Rule::in(array_map(fn (ExperimentalArea $area): string => $area->key(), ExperimentalAreas::all()))],
+            // O último pedido pendente que o operador tinha à vista: só se aprova até esse.
+            'up_to' => ['required', 'string', 'max:26'],
+        ]);
+        $upTo = ExperimentalAccessRequest::query()->withoutGlobalScope('organization')
+            ->where('ulid', (string) $validated['up_to'])->where('module_key', (string) $validated['area'])->firstOrFail();
 
-        $result = $this->decide->approveAllPending(ExperimentalAreas::for((string) $validated['area']), $this->user($request));
+        $result = $this->decide->approveAllPending(ExperimentalAreas::for((string) $validated['area']), $this->user($request), $upTo->id);
         Inertia::flash('toast', ['type' => $result['skipped'] === 0 ? 'success' : 'warning', 'message' => $result['skipped'] === 0
             ? trans_choice('{0} Não havia pedidos pendentes.|{1} 1 pedido aprovado.|[2,*] :count pedidos aprovados.', $result['approved'])
             : __('Aprovados: :approved. Ficaram pendentes: :skipped (a área não está aberta, a conta já não pode aderir, as condições mudaram desde o pedido ou o pedido é da sua própria conta).', $result)]);

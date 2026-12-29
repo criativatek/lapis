@@ -25,11 +25,30 @@ const props = defineProps<{
     experimentalArea?: ExperimentalAreaState;
 }>();
 
+const requestLabel = computed(() => {
+    const area = props.experimentalArea;
+
+    if (area?.needsNewAcceptance) {
+        return 'Confirmar as condições atuais';
+    }
+
+    return area?.request?.status === 'declined' ||
+        area?.request?.status === 'cancelled'
+        ? 'Pedir novamente'
+        : undefined;
+});
+
 const description = computed(() => {
     const area = props.experimentalArea;
 
     if (area) {
-        return area.canRequest && !area.needsNewAcceptance
+        const fresh =
+            area.canRequest &&
+            !area.needsNewAcceptance &&
+            area.request?.status !== 'declined' &&
+            area.request?.status !== 'cancelled';
+
+        return fresh
             ? `Pode pedir o acesso experimental gratuito${area.until ? ` até ${area.until}` : ''}. Leia as condições e envie o pedido num só passo.`
             : (experimentalAreaStatusMessage(area) ?? '');
     }
@@ -66,11 +85,7 @@ const description = computed(() => {
                         <RequestAccessButton
                             v-if="experimentalArea.canRequest"
                             :area="experimentalArea.key"
-                            :label="
-                                experimentalArea.needsNewAcceptance
-                                    ? 'Confirmar as condições atuais'
-                                    : undefined
-                            "
+                            :label="requestLabel"
                         />
                         <Button v-else-if="experimentalArea.request" as-child>
                             <Link
@@ -81,6 +96,21 @@ const description = computed(() => {
                         </Button>
                         <Button v-else as-child>
                             <Link href="/support/novo">Falar connosco</Link>
+                        </Button>
+                        <!-- Recusado: o passo seguinte também pode ser perguntar porquê. -->
+                        <Button
+                            v-if="
+                                experimentalArea.canRequest &&
+                                experimentalArea.request?.status === 'declined'
+                            "
+                            as-child
+                            variant="ghost"
+                        >
+                            <Link
+                                href="/support/novo"
+                                data-test="experimental-declined-contact"
+                                >Falar connosco</Link
+                            >
                         </Button>
                     </template>
                     <Button v-else-if="experimental" as-child>

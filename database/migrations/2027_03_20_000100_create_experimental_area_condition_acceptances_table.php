@@ -22,6 +22,10 @@ return new class extends Migration
             $table->string('version', 100);
             // O último dia da experimentação mostrado no texto aceite (AAAA-MM-DD; vem da configuração, não da versão).
             $table->string('conditions_until', 10)->nullable();
+            // O texto aceite, tal como foi mostrado (resumo e documento, com a data já escrita), e o seu
+            // sha256: prova do que se aceitou, mesmo depois de o texto ou a data mudarem.
+            $table->char('text_hash', 64);
+            $table->json('accepted_text');
             // A data de vigência dos documentos gerais no momento da aceitação (prova, não validade).
             $table->string('terms_version', 10);
             $table->string('processing_version', 10);

@@ -10,21 +10,21 @@ use Carbon\CarbonImmutable;
 
 /**
  * As condições específicas de uma área experimental (`config/experimental_area_conditions.php`):
- * o texto, a versão e se alguém já aceitou a versão em vigor.
+ * o texto, a versão e se alguém já aceitou o texto em vigor.
  *
- * Diferente do Ensino Superior, de propósito: a validade de uma aceitação depende SÓ da versão
- * destas condições. Uma mudança dos Termos, da Política ou do Acordo não volta a pedir a adesão — as
- * versões dos documentos gerais gravam-se como prova, não como condição.
+ * Diferente do Ensino Superior, de propósito: a validade de uma aceitação depende SÓ do texto destas
+ * condições (a versão e a data de fim que nele se escreve). Uma mudança dos Termos, da Política ou do
+ * Acordo não volta a pedir a adesão — as versões dos documentos gerais gravam-se como prova, não como
+ * condição.
  *
- * As condições só existem com a área ligada (`request` ou `self_service`): com `off` não há página
- * pública nem aceitação.
+ * A página pública só existe com a área aberta. Quem aceitou continua a poder ler o texto que aceitou
+ * depois do fim (ou com a área desligada): é a cópia guardada com a aceitação.
  */
 final class ExperimentalAreaConditions
 {
     /**
      * Se as condições desta área estão publicadas agora: só com a área aberta (modo ligado E uma data
-     * de fim no futuro) e com texto configurado. Sem data, ou depois do fim, não há página: não se
-     * convida a aderir a uma experimentação que não aceita adesões.
+     * de fim no futuro) e com texto configurado. Sem data, ou depois do fim, não se convida a aderir.
      */
     public static function published(ExperimentalArea $area): bool
     {
@@ -45,61 +45,114 @@ final class ExperimentalAreaConditions
     }
 
     /**
-     * O resumo para o ecrã do pedido, com o fim da experimentação no lugar de `:until` (sem data,
-     * sai o parêntese e o ponto passa para o título).
+     * O texto completo tal como se mostra agora, no fuso dado: o fim da experimentação no lugar de
+     * `:until` (sem data, sai o parêntese e o ponto passa para o título). É isto que se guarda com
+     * cada aceitação, e o seu sha256 é a prova do que se aceitou.
      *
-     * @return array{version: string, items: list<array{title: string, body: string}>, acceptance: string}
+     * @return array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>}
      */
-    public static function summary(ExperimentalArea $area, ?string $until): array
+    public static function text(ExperimentalArea $area, string $timezone): array
     {
-        /** @var list<array{title: string, body: string}> $items */
-        $items = (array) config("experimental_area_conditions.{$area->key()}.items");
-
-        return [
-            'version' => self::version($area),
-            'items' => array_map(function (array $item) use ($until): array {
-                $body = self::fill($item['body'], $until);
-
-                return ['title' => $body === $item['body'] || $until !== null ? $item['title'] : $item['title'].'.', 'body' => $body];
-            }, $items),
-            'acceptance' => (string) config("experimental_area_conditions.{$area->key()}.acceptance"),
-        ];
-    }
-
-    /**
-     * O documento público, no formato das páginas legais (`legal/Document`). Só com a área ligada.
-     *
-     * @return array{title: string, effective_from: string|null, intro: string, related: list<array{label: string, href: string}>, sections: list<array{heading: string, body: list<string>}>, upcoming: null, preview: false, version: string}|null
-     */
-    public static function document(ExperimentalArea $area): ?array
-    {
-        if (! self::published($area)) {
-            return null;
-        }
-
-        $timezone = (string) config('app.timezone');
-        $until = self::until($area, $timezone);
         $key = $area->key();
+        $until = self::until($area, $timezone);
+
+        /** @var list<array{title: string, body: string}> $items */
+        $items = (array) config("experimental_area_conditions.{$key}.items");
 
         /** @var list<array{heading: string, body: list<string>}> $sections */
         $sections = (array) config("experimental_area_conditions.{$key}.sections");
 
         return [
+            'version' => self::version($area),
             'title' => (string) config("experimental_area_conditions.{$key}.title"),
-            'effective_from' => self::conditionsFrom($area),
             'intro' => (string) config("experimental_area_conditions.{$key}.intro"),
+            'items' => array_map(function (array $item) use ($until): array {
+                $body = self::fill($item['body'], $until);
+
+                return ['title' => $body === $item['body'] || $until !== null ? $item['title'] : $item['title'].'.', 'body' => $body];
+            }, $items),
+            'acceptance' => (string) config("experimental_area_conditions.{$key}.acceptance"),
+            'sections' => array_map(fn (array $section): array => [
+                'heading' => $section['heading'],
+                'body' => array_map(fn (string $paragraph): string => self::fill($paragraph, $until), $section['body']),
+            ], $sections),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $text
+     */
+    public static function hash(array $text): string
+    {
+        return hash('sha256', (string) json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * O resumo para o ecrã do pedido.
+     *
+     * @return array{version: string, items: list<array{title: string, body: string}>, acceptance: string}
+     */
+    public static function summary(ExperimentalArea $area, string $timezone): array
+    {
+        $text = self::text($area, $timezone);
+
+        return ['version' => $text['version'], 'items' => $text['items'], 'acceptance' => $text['acceptance']];
+    }
+
+    /**
+     * O documento público, no formato das páginas legais (`legal/Document`).
+     *
+     * - Com a área aberta: o texto em vigor.
+     * - Fechada (desligada, sem data ou depois do fim): só para quem aceitou, o texto que aceitou (a
+     *   última aceitação), sem convite a pedir. Para os outros, nada.
+     *
+     * @return array{title: string, effective_from: string|null, intro: string, related: list<array{label: string, href: string}>, sections: list<array{heading: string, body: list<string>}>, upcoming: null, preview: false, version: string, accepted_copy: bool}|null
+     */
+    public static function document(ExperimentalArea $area, ?User $reader = null): ?array
+    {
+        if (self::published($area)) {
+            return self::asDocument(self::text($area, (string) config('app.timezone')), self::conditionsFrom($area), false);
+        }
+
+        $accepted = $reader === null ? null : ExperimentalAreaConditionAcceptance::query()
+            ->withoutGlobalScope('organization')
+            ->where('user_id', $reader->getKey())
+            ->where('module_key', $area->key())
+            ->latest('id')
+            ->first();
+
+        if ($accepted === null) {
+            return null;
+        }
+
+        /** @var array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>} $text */
+        $text = $accepted->accepted_text;
+
+        return self::asDocument($text, $accepted->accepted_at->setTimezone((string) config('app.timezone'))->toDateString(), true);
+    }
+
+    /**
+     * @param  array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>}  $text
+     * @return array{title: string, effective_from: string|null, intro: string, related: list<array{label: string, href: string}>, sections: list<array{heading: string, body: list<string>}>, upcoming: null, preview: false, version: string, accepted_copy: bool}
+     */
+    private static function asDocument(array $text, ?string $effectiveFrom, bool $acceptedCopy): array
+    {
+        return [
+            'title' => $text['title'],
+            'effective_from' => $effectiveFrom,
+            'intro' => $acceptedCopy
+                ? 'É o texto que aceitou. A experimentação já não aceita novas adesões; o que aqui se diz continua a aplicar-se a quem aderiu. '.$text['intro']
+                : $text['intro'],
             'related' => [
                 ['label' => 'Termos de Utilização', 'href' => '/termos'],
                 ['label' => 'Política de Privacidade', 'href' => '/privacidade'],
                 ['label' => 'Acordo de Tratamento de Dados', 'href' => '/tratamento-de-dados'],
             ],
-            'sections' => array_map(fn (array $section): array => [
-                'heading' => $section['heading'],
-                'body' => array_map(fn (string $paragraph): string => self::fill($paragraph, $until), $section['body']),
-            ], $sections),
+            'sections' => $text['sections'],
             'upcoming' => null,
             'preview' => false,
-            'version' => self::version($area),
+            'version' => $text['version'],
+            'accepted_copy' => $acceptedCopy,
         ];
     }
 
@@ -124,21 +177,36 @@ final class ExperimentalAreaConditions
     }
 
     /**
-     * Se uma aceitação (pelo id) é da versão em vigor E da data de fim em vigor: o que foi aceite é o
-     * que agora se aplicaria.
+     * Se uma aceitação (pelo id) é DESTA organização e do texto em vigor (versão, data de fim e o
+     * próprio texto): o que foi aceite é o que agora se aplicaria. É a porta que decide se um pedido
+     * pode ser aprovado.
      */
-    public static function isCurrent(?int $acceptanceId, ExperimentalArea $area, string $timezone): bool
+    public static function isCurrent(Organization $organization, ?int $acceptanceId, ExperimentalArea $area): bool
     {
         if ($acceptanceId === null) {
             return false;
         }
 
         $acceptance = ExperimentalAreaConditionAcceptance::query()->withoutGlobalScope('organization')->find($acceptanceId);
+        $timezone = $organization->timezone;
 
         return $acceptance !== null
+            && $acceptance->organization_id === $organization->getKey()
             && $acceptance->module_key === $area->key()
             && $acceptance->version === self::version($area)
-            && $acceptance->conditions_until === $area->endsAt($timezone)?->setTimezone($timezone)->toDateString();
+            && $acceptance->conditions_until === $area->endsAt($timezone)?->setTimezone($timezone)->toDateString()
+            && $acceptance->text_hash === self::hash(self::text($area, $timezone));
+    }
+
+    /** Se esta pessoa aceitou alguma vez as condições desta área (em qualquer versão), nesta organização. */
+    public static function everAccepted(Organization $organization, User $user, ExperimentalArea $area): bool
+    {
+        return ExperimentalAreaConditionAcceptance::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('user_id', $user->getKey())
+            ->where('module_key', $area->key())
+            ->exists();
     }
 
     /** A aceitação da versão em vigor, desta pessoa, nesta organização, para esta área. */

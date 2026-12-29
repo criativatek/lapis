@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
+import { experimentalAreaStatusLabel } from '@/components/experimental-areas/types';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import type { Offer } from '@/components/landing/offer';
@@ -74,6 +76,8 @@ defineProps<{
     offer: Offer;
     /** Null quando não há quota ou não há IA disponível. */
     aiUsagePercent?: number | null;
+    /** Só com uma área experimental ligada ou com história nela (pedido, aceitação, concessão). */
+    experimentalAreas?: ExperimentalAreaState[];
 }>();
 
 const form = useForm({});
@@ -451,6 +455,34 @@ function formatDate(iso: string): string {
                     até {{ formatDate(benefit.expiresAt) }}
                     <template v-if="benefit.origin">
                         — {{ benefit.origin }}</template
+                    >
+                </li>
+            </ul>
+        </div>
+
+        <!-- Áreas experimentais: uma entrada fixa por área, para voltar ao
+             pedido (estado, recusa, confirmação das condições). Só existe com
+             a área ligada ou com história nela. -->
+        <div
+            v-if="experimentalAreas?.length"
+            class="space-y-3 rounded-lg border border-border p-4"
+            data-test="experimental-areas-entry"
+        >
+            <h3 class="text-sm font-medium">Áreas experimentais</h3>
+            <ul class="space-y-2">
+                <li
+                    v-for="area in experimentalAreas"
+                    :key="area.key"
+                    class="text-sm text-muted-foreground"
+                >
+                    <span class="font-medium text-foreground">{{
+                        area.name
+                    }}</span>
+                    — {{ experimentalAreaStatusLabel(area) }} ·
+                    <Link
+                        :href="area.requestUrl"
+                        class="font-medium text-foreground underline underline-offset-4"
+                        >Ver</Link
                     >
                 </li>
             </ul>

@@ -49,6 +49,17 @@ watch(
 const message = computed(() => experimentalAreaStatusMessage(props.area));
 const showForm = computed(() => props.area.canRequest);
 
+const submitLabel = computed(() => {
+    if (props.area.needsNewAcceptance) {
+        return 'Confirmar as condições atuais';
+    }
+
+    return props.area.request?.status === 'declined' ||
+        props.area.request?.status === 'cancelled'
+        ? 'Pedir novamente'
+        : 'Pedir acesso experimental';
+});
+
 function submit(): void {
     form.post(`${props.area.requestUrl}/pedido`, { preserveScroll: true });
 }
@@ -86,6 +97,19 @@ function submit(): void {
             </Button>
         </div>
 
+        <!-- As condições ficam sempre à mão, mesmo sem formulário: quem aceitou
+             continua a poder lê-las depois do fim. -->
+        <p v-if="area.conditionsAvailable" class="text-sm">
+            <a
+                :href="area.conditionsUrl"
+                target="_blank"
+                rel="noopener"
+                class="underline underline-offset-4"
+                data-test="experimental-area-conditions-link"
+                >Ler as condições completas</a
+            >
+        </p>
+
         <form
             v-if="showForm"
             class="space-y-4"
@@ -102,14 +126,6 @@ function submit(): void {
             </ul>
 
             <p class="text-sm">
-                <a
-                    :href="area.conditionsUrl"
-                    target="_blank"
-                    rel="noopener"
-                    class="underline underline-offset-4"
-                    >Ler as condições completas</a
-                >
-                ·
                 <a
                     href="/privacidade"
                     target="_blank"
@@ -155,17 +171,16 @@ function submit(): void {
                 :disabled="!form.accept || form.processing || supportSession"
                 data-test="submit-experimental-request"
             >
-                {{
-                    area.needsNewAcceptance
-                        ? 'Confirmar as condições atuais'
-                        : 'Pedir acesso experimental'
-                }}
+                {{ submitLabel }}
             </Button>
         </form>
 
         <p
-            v-else-if="
-                area.status === 'unavailable' || area.status === 'institution'
+            v-if="
+                !area.canRequest &&
+                (area.status === 'unavailable' ||
+                    area.status === 'institution' ||
+                    area.request?.status === 'declined')
             "
             class="text-sm"
         >

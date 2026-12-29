@@ -32,6 +32,8 @@ type Area = {
     activation: 'off' | 'request' | 'self_service';
     endsOn: string | null;
     pending: number;
+    /** O último pedido pendente à vista: «Aprovar todos» só aprova até esse. */
+    lastPendingUlid: string | null;
 };
 
 const props = defineProps<{
@@ -108,7 +110,7 @@ function approvePending(area: Area): void {
 
     router.post(
         '/admin/experimental-access/approve-pending',
-        { area: area.key },
+        { area: area.key, up_to: area.lastPendingUlid },
         {
             preserveScroll: true,
             onStart: () => (busy.value = true),
@@ -200,7 +202,74 @@ function decodeLabel(label: string): string {
             Não há pedidos neste estado.
         </p>
 
-        <div v-else class="overflow-x-auto rounded-lg border border-border">
+        <!-- No telemóvel, um cartão por pedido: o estado e as ações sempre à vista. -->
+        <ul v-if="requests.data.length > 0" class="space-y-3 sm:hidden">
+            <li
+                v-for="row in requests.data"
+                :key="row.ulid"
+                class="space-y-2 rounded-lg border border-border p-3 text-sm"
+                data-test="experimental-access-card"
+            >
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <Link
+                            v-if="row.organizationUlid"
+                            :href="`/admin/commercial/${row.organizationUlid}`"
+                            class="font-medium break-words underline underline-offset-4"
+                            >{{ row.organizationName }}</Link
+                        >
+                        <p class="text-xs break-all text-muted-foreground">
+                            {{ row.ownerEmail }}
+                        </p>
+                    </div>
+                    <span
+                        class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
+                        :class="statusClasses[row.status]"
+                        >{{ row.statusLabel }}</span
+                    >
+                </div>
+                <p class="text-xs text-muted-foreground">
+                    {{ row.areaName }} · pedido em {{ row.createdAt }}
+                    <template v-if="row.decidedAt">
+                        <br />Decisão: {{ row.decidedAt }} ·
+                        {{ row.deciderName ?? '—' }}
+                    </template>
+                    <template v-if="row.grantExpiresAt">
+                        <br />Concessão até {{ row.grantExpiresAt }}
+                    </template>
+                </p>
+                <div
+                    v-if="row.status === 'pending'"
+                    class="grid grid-cols-3 gap-2"
+                >
+                    <Button
+                        class="min-h-11"
+                        :disabled="busy"
+                        @click="decide(row, 'approve')"
+                        >Aprovar</Button
+                    >
+                    <Button
+                        class="min-h-11"
+                        variant="outline"
+                        :disabled="busy"
+                        @click="decide(row, 'decline')"
+                        >Recusar</Button
+                    >
+                    <Button
+                        class="min-h-11"
+                        variant="ghost"
+                        :disabled="busy"
+                        @click="decide(row, 'cancel')"
+                        >Anular</Button
+                    >
+                </div>
+            </li>
+        </ul>
+
+        <div
+            v-if="requests.data.length > 0"
+            class="hidden overflow-x-auto rounded-lg border border-border sm:block"
+        >
             <table class="w-full text-sm">
                 <thead
                     class="bg-muted/40 text-left text-xs text-muted-foreground"

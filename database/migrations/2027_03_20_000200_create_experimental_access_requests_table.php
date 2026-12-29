@@ -34,6 +34,13 @@ return new class extends Migration
             $table->unique(['organization_id', 'pending_module_key'], 'ea_requests_one_pending');
             $table->index(['module_key', 'status', 'created_at'], 'ea_requests_queue');
         });
+
+        // Em MySQL, a base de dados também guarda as regras: só os quatro estados, e a chave de
+        // pendente preenchida se, e só se, o pedido está pendente (é ela que dá a unicidade).
+        if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            DB::statement("ALTER TABLE experimental_access_requests ADD CONSTRAINT ea_requests_status_check CHECK (status IN ('pending','approved','declined','cancelled'))");
+            DB::statement("ALTER TABLE experimental_access_requests ADD CONSTRAINT ea_requests_pending_check CHECK ((status = 'pending' AND pending_module_key IS NOT NULL) OR (status <> 'pending' AND pending_module_key IS NULL))");
+        }
     }
 
     public function down(): void

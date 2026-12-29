@@ -26,12 +26,16 @@ class AcceptExperimentalAreaConditions
             $version = ExperimentalAreaConditions::version($area);
             // A data faz parte do texto aceite mas vem da configuração: grava-se à parte da versão.
             $until = $area->endsAt($organization->timezone)?->setTimezone($organization->timezone)->toDateString();
+            // O texto, tal como se mostrou, fica guardado com a aceitação (e o seu sha256 como prova).
+            $text = ExperimentalAreaConditions::text($area, $organization->timezone);
             $documents = LegalDocuments::documentVersions();
             $acceptance = ExperimentalAreaConditionAcceptance::create([
                 'user_id' => $user->getKey(),
                 'module_key' => $area->key(),
                 'version' => $version,
                 'conditions_until' => $until,
+                'text_hash' => ExperimentalAreaConditions::hash($text),
+                'accepted_text' => $text,
                 ...$documents,
                 'accepted_at' => now(),
             ]);
@@ -41,6 +45,7 @@ class AcceptExperimentalAreaConditions
                 'module_key' => $area->key(),
                 'conditions_version' => $version,
                 'conditions_until' => $until,
+                'text_hash' => $acceptance->text_hash,
                 ...$documents,
             ]);
 

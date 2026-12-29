@@ -48,7 +48,7 @@ class DecideExperimentalAccessRequest
             }
 
             // Só se aprova o que foi aceite: a versão e a data de fim das condições em vigor.
-            if (! ExperimentalAreaConditions::isCurrent($locked->acceptance_id, $area, $organization->timezone)) {
+            if (! ExperimentalAreaConditions::isCurrent($organization, $locked->acceptance_id, $area)) {
                 throw ValidationException::withMessages(['request' => __('As condições mudaram desde o pedido: o professor tem de aceitar a versão atual antes da aprovação.')]);
             }
 
@@ -84,12 +84,14 @@ class DecideExperimentalAccessRequest
     }
 
     /**
-     * Aprovação em lote de todos os pedidos pendentes de uma área (passagem à ativação autónoma).
-     * Cada pedido decide-se na sua transação; um que não possa ser aprovado fica pendente e conta-se.
+     * Aprovação em lote dos pedidos pendentes de uma área (passagem à ativação autónoma), só até ao
+     * último que o operador viu (`$upToId`): um pedido que chegue depois do clique não entra sem ser
+     * visto. Cada pedido decide-se na sua transação; um que não possa ser aprovado fica pendente e
+     * conta-se.
      *
      * @return array{approved: int, skipped: int}
      */
-    public function approveAllPending(ExperimentalArea $area, User $admin): array
+    public function approveAllPending(ExperimentalArea $area, User $admin, int $upToId): array
     {
         $this->ensurePlatformAdmin($admin);
         $approved = 0;
@@ -102,6 +104,7 @@ class DecideExperimentalAccessRequest
                 ->withoutGlobalScope('organization')
                 ->where('module_key', $area->key())
                 ->where('status', ExperimentalAccessRequestStatus::Pending->value)
+                ->where('id', '<=', $upToId)
                 ->orderBy('id')
                 ->get()
                 ->each(function (ExperimentalAccessRequest $request) use ($admin, &$approved, &$skipped): void {
@@ -117,6 +120,7 @@ class DecideExperimentalAccessRequest
                 'module_key' => $area->key(),
                 'approved' => $approved,
                 'skipped' => $skipped,
+                'up_to_request_id' => $upToId,
             ]);
         }
 
@@ -128,6 +132,8 @@ class DecideExperimentalAccessRequest
         $this->ensurePlatformAdmin($admin);
 
         return DB::transaction(function () use ($request, $admin, $status, $event, $summary): ExperimentalAccessRequest {
+            // A mesma ordem de bloqueio da aprovação e do pedido: organização, depois o pedido.
+            Organization::query()->whereKey($request->organization_id)->lockForUpdate()->firstOrFail();
             $locked = $this->lockPending($request);
 
             $locked->forceFill([

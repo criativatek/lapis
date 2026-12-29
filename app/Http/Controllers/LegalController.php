@@ -77,16 +77,17 @@ class LegalController extends Controller
      * lerem antes de pedir o acesso. Só existem com a área ligada (`request` ou `self_service`); com
      * `off` respondem 404. O botão do pedido só aparece com a área em `request`.
      */
-    public function experimentalAccompaniment(): Response
+    public function experimentalAccompaniment(Request $request): Response
     {
         $area = ExperimentalAreas::for(ExperimentalAreas::ACCOMPANIMENT);
-        $document = ExperimentalAreaConditions::document($area);
+        // Fechada a área, quem aceitou continua a ler o texto que aceitou (sem convite a pedir).
+        $document = ExperimentalAreaConditions::document($area, $request->user());
         abort_if($document === null, 404);
 
         return Inertia::render('legal/Document', [
             'document' => $document,
             'controller' => LegalDocuments::controller(),
-            'requestAccess' => $area->activation() === ExperimentalArea::REQUEST
+            'requestAccess' => ! $document['accepted_copy'] && $area->activation() === ExperimentalArea::REQUEST
                 ? ['area' => $area->key(), 'label' => __('Pedir acesso experimental')]
                 : null,
         ]);
