@@ -19,12 +19,13 @@ use Tests\TestCase;
  * nem as props próprias do Centro de Ajuda e dos dois artigos que tocou.
  *
  * COMO SE LÊ. `tests/Fixtures/ExperimentalAreas/public-surfaces-main.json` guarda um sha256 por
- * superfície. Foi CAPTURADO com a árvore de código da `main` (9fdf754a0, 0.335.14), com este mesmo
+ * superfície. Foi CAPTURADO com a árvore de código da `main` (9fdf754a0, 0.335.14, e igual na 9134f6946, 0.335.15), com este mesmo
  * ficheiro de teste copiado para lá e `PUBLIC_SURFACES_CAPTURE=<ficheiro>`. Falhar aqui diz QUAL
  * superfície mudou.
  *
- * NORMALIZADO apenas o que muda sem o conteúdo mudar: o número de versão da aplicação, o token CSRF e as
- * etiquetas do Vite e as fontes de `@fonts` (dependem do ambiente, não do código).
+ * NORMALIZADO apenas o que muda sem o conteúdo mudar: o número de versão da aplicação, o token CSRF, as
+ * etiquetas do Vite e as fontes de `@fonts`, e a `version` de ativos do Inertia (o hash do
+ * `public/build/manifest.json`, que só existe depois de um build — na CI existe, localmente nem sempre).
  * Nas páginas da ajuda compara-se o componente e as props da PÁGINA (sem as partilhadas, que trazem a
  * conta de teste e mudam com outras frentes).
  */
@@ -78,10 +79,10 @@ class PublicSurfacesUnchangedWhileClosedTest extends TestCase
         /** @var array<string, string> $expected */
         $expected = json_decode((string) file_get_contents(self::FIXTURE), true, flags: JSON_THROW_ON_ERROR);
 
-        foreach ($expected as $surface => $hash) {
-            $this->assertSame($hash, $hashes[$surface] ?? null, "Mudou em relação à main: {$surface}");
-        }
+        // Todas as que mudaram de uma vez, não só a primeira.
+        $changed = array_keys(array_filter($expected, fn (string $hash, string $surface): bool => ($hashes[$surface] ?? null) !== $hash, ARRAY_FILTER_USE_BOTH));
 
+        $this->assertSame([], $changed, 'Mudou em relação à main: '.implode(', ', $changed));
         $this->assertSame(array_keys($expected), array_keys($hashes));
     }
 
@@ -92,6 +93,17 @@ class PublicSurfacesUnchangedWhileClosedTest extends TestCase
     {
         $content = (string) $response->getContent();
         $content = (string) preg_replace('/<meta name="csrf-token" content="[^"]*"/', '<meta name="csrf-token" content=":csrf"', $content);
+        // A `version` de ativos do Inertia é o hash do manifesto do build (nula sem build): só a de topo
+        // da página, nunca uma chave `version` dentro das props.
+        $content = (string) preg_replace_callback('/(<script data-page="[^"]*" type="application\/json">)(.*?)(<\/script>)/s', function (array $match): string {
+            // Como objetos, para `{}` e `[]` continuarem distintos; codificado como o Inertia o codifica.
+            $page = json_decode($match[2], flags: JSON_THROW_ON_ERROR);
+            assert($page instanceof \stdClass);
+            $page->version = ':asset-version';
+
+            return $match[1].json_encode($page, JSON_THROW_ON_ERROR).$match[3];
+        }, $content, -1, $pages);
+        $this->assertSame(1, $pages, 'A página Inertia não apareceu no HTML.');
         // `@fonts` escreve as fontes do servidor de desenvolvimento do Vite quando ele está a correr.
         $content = (string) preg_replace(['/<link rel="preload" as="font"[^>]*>\s*/', '/<style>\s*@font-face.*?<\/style>\s*/s'], '', $content);
         // O espaço que essas etiquetas deixam entre outras (só espaço em branco entre etiquetas).
