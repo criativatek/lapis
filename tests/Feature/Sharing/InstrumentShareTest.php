@@ -19,6 +19,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
 
@@ -129,7 +130,7 @@ class InstrumentShareTest extends TestCase
 
     /**
      * @param  list<int>  $recipients
-     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
+     * @return TestResponse<Response>
      */
     private function share(User $as, Instrument $instrument, array $recipients): TestResponse
     {
