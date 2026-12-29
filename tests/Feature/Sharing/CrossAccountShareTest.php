@@ -40,6 +40,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\PendingCommand;
 use Illuminate\Testing\TestResponse;
 use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia;
@@ -206,12 +207,21 @@ class CrossAccountShareTest extends TestCase
             ->post("/instruments/{$instrument->ulid}/partilhas-externas", ['email' => $email, 'message' => $message]);
     }
 
+    /** A rotina diária das partilhas (e dos convites), como corre em produção. */
+    private function sweep(): void
+    {
+        $command = $this->artisan('collaboration:sweep-invitations');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->assertSuccessful();
+    }
+
     private function lastShare(): CrossAccountShare
     {
         return CrossAccountShare::query()->orderByDesc('id')->firstOrFail();
     }
 
     /**
+     * @param  TestResponse<Response>  $response
      * @return array<string, mixed>
      */
     private function props(TestResponse $response): array
@@ -640,7 +650,7 @@ class CrossAccountShareTest extends TestCase
         $this->assertSame('2026-10-29', $share->expires_at->toDateString());
 
         $this->travel(15)->days();
-        $this->artisan('collaboration:sweep-invitations')->assertSuccessful();
+        $this->sweep();
 
         $share->refresh();
         $this->assertSame(CollaborationInvitationStatus::Expired, $share->status);
@@ -650,7 +660,7 @@ class CrossAccountShareTest extends TestCase
         $this->actAs($this->recipient, $this->recipientOrg)->post("/colaboracao/materiais/{$share->ulid}/resposta", ['decision' => 'accept'])->assertNotFound();
 
         $this->travel(31)->days();
-        $this->artisan('collaboration:sweep-invitations')->assertSuccessful();
+        $this->sweep();
         $this->assertNull(CrossAccountShare::query()->find($share->id));
     }
 
@@ -1010,7 +1020,7 @@ class CrossAccountShareTest extends TestCase
         $this->assertSame('2026-10-22', $share->expires_at->toDateString());
 
         $this->travel(8)->days();
-        $this->artisan('collaboration:sweep-invitations')->assertSuccessful();
+        $this->sweep();
         $this->assertSame(CollaborationInvitationStatus::Expired, $share->refresh()->status);
 
         // Repetir: só 3 dias depois do fim da validade.
@@ -1018,7 +1028,7 @@ class CrossAccountShareTest extends TestCase
             ->assertSessionHasErrors(['email' => 'Só pode voltar a partilhar este elemento com este endereço a partir de 25/10/2026.']);
 
         $this->travel(10)->days();
-        $this->artisan('collaboration:sweep-invitations')->assertSuccessful();
+        $this->sweep();
         $this->assertNull(CrossAccountShare::query()->find($share->id));
     }
 
@@ -1181,7 +1191,7 @@ class CrossAccountShareTest extends TestCase
         $this->assertNull($neverAccepted->refresh()->snapshot, 'Retirar apaga o conteúdo de imediato.');
 
         $this->travel(60)->days();
-        $this->artisan('collaboration:sweep-invitations')->assertSuccessful();
+        $this->sweep();
 
         $kept = CrossAccountShare::query()->find($accepted->id);
         $this->assertNotNull($kept, 'O registo de uma partilha aceite conserva-se.');
@@ -1204,14 +1214,14 @@ class CrossAccountShareTest extends TestCase
         $this->assertNotNull($share->snapshot, 'Até ao fim da validade, para não revelar a recusa.');
 
         $this->travel(15)->days();
-        $this->artisan('collaboration:sweep-invitations')->assertSuccessful();
+        $this->sweep();
         $share->refresh();
         $this->assertNull($share->snapshot);
         $this->assertNull($share->message);
         $this->assertNull($share->email);
 
         $this->travel(31)->days();
-        $this->artisan('collaboration:sweep-invitations')->assertSuccessful();
+        $this->sweep();
         $this->assertNull(CrossAccountShare::query()->find($share->id));
     }
 
