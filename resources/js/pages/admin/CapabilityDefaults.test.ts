@@ -47,9 +47,23 @@ const vouchers = (endsOn: string | null) =>
         },
     });
 
+type Grant = {
+    ulid: string;
+    source: 'voucher' | 'direct';
+    reason: string | null;
+    startsAt: string;
+    expiresAt: string;
+    revokedAt: string | null;
+    active: boolean;
+    scheduled?: boolean;
+    modules: { key: string; name: string }[];
+    renewalDays?: number;
+    areaGrant?: boolean;
+};
+
 const account = (
     endsOn: string | null,
-    capabilityGrants: unknown[] = [],
+    capabilityGrants: Grant[] = [],
     capabilityDefaults: ReturnType<typeof defaults> & {
         experimentalDaysByKey?: Record<string, number>;
     } = defaults(endsOn),
@@ -185,7 +199,7 @@ describe.each([
 });
 
 describe('revogar uma concessão de área terminada', () => {
-    const grant = (reason: string, areaGrant: boolean) => ({
+    const grant = (reason: string, areaGrant: boolean): Grant => ({
         ulid: reason,
         source: 'direct',
         reason,
