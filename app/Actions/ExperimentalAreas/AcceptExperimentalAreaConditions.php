@@ -24,11 +24,14 @@ class AcceptExperimentalAreaConditions
     {
         return $this->tenancy->runFor($organization, fn (): ExperimentalAreaConditionAcceptance => DB::transaction(function () use ($organization, $user, $area): ExperimentalAreaConditionAcceptance {
             $version = ExperimentalAreaConditions::version($area);
+            // A data faz parte do texto aceite mas vem da configuração: grava-se à parte da versão.
+            $until = $area->endsAt($organization->timezone)?->setTimezone($organization->timezone)->toDateString();
             $documents = LegalDocuments::documentVersions();
             $acceptance = ExperimentalAreaConditionAcceptance::create([
                 'user_id' => $user->getKey(),
                 'module_key' => $area->key(),
                 'version' => $version,
+                'conditions_until' => $until,
                 ...$documents,
                 'accepted_at' => now(),
             ]);
@@ -37,6 +40,7 @@ class AcceptExperimentalAreaConditions
                 'organization_id' => $organization->getKey(),
                 'module_key' => $area->key(),
                 'conditions_version' => $version,
+                'conditions_until' => $until,
                 ...$documents,
             ]);
 

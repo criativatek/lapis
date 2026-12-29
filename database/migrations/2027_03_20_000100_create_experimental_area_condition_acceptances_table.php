@@ -20,6 +20,8 @@ return new class extends Migration
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('module_key', 50);
             $table->string('version', 100);
+            // O último dia da experimentação mostrado no texto aceite (AAAA-MM-DD; vem da configuração, não da versão).
+            $table->string('conditions_until', 10)->nullable();
             // A data de vigência dos documentos gerais no momento da aceitação (prova, não validade).
             $table->string('terms_version', 10);
             $table->string('processing_version', 10);

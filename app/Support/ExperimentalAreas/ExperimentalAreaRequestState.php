@@ -17,14 +17,22 @@ final class ExperimentalAreaRequestState
     public function __construct(private ExperimentalAreaActivation $activation) {}
 
     /**
-     * @return array{key: string, name: string, requestUrl: string, conditionsUrl: string, areaUrl: string, status: string, canRequest: bool, until: string|null, request: array{status: string, statusLabel: string, createdAt: string, decidedAt: string|null}|null}
+     * @return array{key: string, name: string, requestUrl: string, conditionsUrl: string, areaUrl: string, status: string, canRequest: bool, needsNewAcceptance: bool, until: string|null, request: array{status: string, statusLabel: string, createdAt: string, decidedAt: string|null}|null}
      */
     public function for(Organization $organization, User $user, ExperimentalArea $area): array
     {
         $status = $this->activation->status($organization, $user, $area);
+
+        // Uma concessão em vigor não vence um bloqueio da administração: a área não abre.
+        if ($status === ExperimentalAreaActivation::ACTIVE && ExperimentalAreaActivation::disabledByAdministration($organization, $area)) {
+            $status = ExperimentalAreaActivation::UNAVAILABLE;
+        }
+
         $latest = RequestExperimentalAreaAccess::latestFor($organization, $area);
         $timezone = $organization->timezone;
         $pending = $latest?->status === ExperimentalAccessRequestStatus::Pending;
+        // As condições mudaram depois do pedido: pede-se nova aceitação no mesmo pedido.
+        $needsNewAcceptance = $pending && ! ExperimentalAreaConditions::isCurrent($latest->acceptance_id, $area, $timezone);
 
         return [
             'key' => $area->key(),
@@ -33,7 +41,8 @@ final class ExperimentalAreaRequestState
             'conditionsUrl' => ExperimentalAreaPages::conditionsUrl($area),
             'areaUrl' => ExperimentalAreaPages::areaUrl($area),
             'status' => $status,
-            'canRequest' => $status === ExperimentalAreaActivation::AVAILABLE && ! $pending && $area->activation() === ExperimentalArea::REQUEST,
+            'canRequest' => $status === ExperimentalAreaActivation::AVAILABLE && (! $pending || $needsNewAcceptance) && $area->activation() === ExperimentalArea::REQUEST,
+            'needsNewAcceptance' => $needsNewAcceptance,
             'until' => ExperimentalAreaConditions::until($area, $timezone),
             'request' => $latest === null ? null : [
                 'status' => $latest->status->value,

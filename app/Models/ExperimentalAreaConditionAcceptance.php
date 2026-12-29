@@ -16,12 +16,13 @@ use LogicException;
  * @property int|null $user_id
  * @property string $module_key
  * @property string $version
+ * @property string|null $conditions_until
  * @property string $terms_version
  * @property string $processing_version
  * @property string $privacy_version
  * @property Carbon $accepted_at
  */
-#[Fillable(['user_id', 'module_key', 'version', 'terms_version', 'processing_version', 'privacy_version', 'accepted_at'])]
+#[Fillable(['user_id', 'module_key', 'version', 'conditions_until', 'terms_version', 'processing_version', 'privacy_version', 'accepted_at'])]
 class ExperimentalAreaConditionAcceptance extends Model
 {
     use BelongsToOrganization;

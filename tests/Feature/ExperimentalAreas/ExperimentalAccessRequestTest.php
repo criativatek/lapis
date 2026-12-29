@@ -83,11 +83,13 @@ class ExperimentalAccessRequestTest extends TestCase
     }
 
     /** @return TestResponse<Response> */
-    private function requestAs(User $user, Organization $organization, bool $accept = true, ?string $version = null): TestResponse
+    private function requestAs(User $user, Organization $organization, bool $accept = true, ?string $version = null, string|false|null $until = false): TestResponse
     {
         return $this->actAs($user, $organization)->post(self::REQUEST_URL.'/pedido', [
             'accept' => $accept ? '1' : '0',
             'version' => $version ?? ExperimentalAreaConditions::version($this->area()),
+            // Por omissão, a data que o ecrã mostra agora.
+            'until' => $until === false ? ExperimentalAreaConditions::until($this->area(), $organization->timezone) : $until,
         ]);
     }
 
@@ -200,7 +202,8 @@ class ExperimentalAccessRequestTest extends TestCase
             'A inteligência artificial não é usada no acompanhamento especializado',
             'apenas a profissionais autorizados',
             'Registe só o necessário',
-            'sessões de suporte técnico são só de leitura',
+            'Nas sessões de suporte técnico, esta área não aceita alterações',
+            'sem diagnósticos, relatórios clínicos nem dados de saúde',
             'Política de Privacidade e o Acordo de Tratamento de Dados',
             'Não há aceitação automática, pré-selecionada nem retroativa',
         ] as $phrase) {
@@ -212,20 +215,27 @@ class ExperimentalAccessRequestTest extends TestCase
     }
 
     #[Test]
-    public function without_a_configured_date_the_conditions_write_no_date(): void
+    public function without_a_configured_date_or_after_the_end_there_is_no_invitation(): void
     {
+        // Sem data a área está fechada: não há página a convidar a aderir.
         $this->open(until: null);
+        $this->get('/condicoes-educacao-especial')->assertNotFound();
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.canRequest', false)->where('area.until', null));
 
-        $response = $this->get('/condicoes-educacao-especial')->assertOk()
+        // Depois do fim, também não.
+        $this->open();
+        $this->get('/condicoes-educacao-especial')->assertOk();
+        $this->travelTo(Carbon::parse('2027-07-01 00:00:00', 'Europe/Lisbon'));
+        $this->get('/condicoes-educacao-especial')->assertNotFound();
+
+        // Sem página de vigência configurada, a página aberta não mostra nenhuma data de vigência.
+        $this->travelBack();
+        $this->freezeToday();
+        $this->get('/condicoes-educacao-especial')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('document.effective_from', null));
 
-        $payload = json_encode($response->viewData('page')['props']['document'], JSON_UNESCAPED_UNICODE);
-        $this->assertIsString($payload);
-        $this->assertStringNotContainsString(':until', $payload);
-        $this->assertStringNotContainsString('(até', $payload);
-        $this->assertStringContainsString('A experimentação é gratuita. Não pede cartão', $payload);
-        $this->assertDoesNotMatchRegularExpression('/\d{2}\/\d{2}\/\d{4}/', $payload);
-
+        // O texto sem data não escreve nenhuma (o resumo é o mesmo mecanismo).
         $summary = ExperimentalAreaConditions::summary($this->area(), null);
         $this->assertSame('É gratuita durante a experimentação.', $summary['items'][0]['title']);
         $this->assertStringStartsWith('Não pede cartão', $summary['items'][0]['body']);
@@ -272,6 +282,7 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->assertSame($this->organization->id, $acceptance->organization_id);
         $this->assertSame($this->teacher->id, $acceptance->user_id);
         $this->assertSame(ExperimentalAreaConditions::version($this->area()), $acceptance->version);
+        $this->assertSame('2027-06-30', $acceptance->conditions_until);
         $this->assertSame(LegalDocuments::documentVersions(), [
             'terms_version' => $acceptance->terms_version,
             'processing_version' => $acceptance->processing_version,
@@ -304,6 +315,7 @@ class ExperimentalAccessRequestTest extends TestCase
 
         $this->requestAs($this->teacher, $this->organization, accept: false)->assertSessionHasErrors('accept');
         $this->requestAs($this->teacher, $this->organization, version: 'uma-versao-antiga')->assertSessionHasErrors('accept');
+        $this->requestAs($this->teacher, $this->organization, until: '31/12/2099')->assertSessionHasErrors('accept');
 
         $this->assertSame(0, $this->requests());
         $this->assertSame(0, $this->acceptances());
@@ -660,6 +672,101 @@ class ExperimentalAccessRequestTest extends TestCase
 
         $this->assertSame(1, $this->requests());
         $this->assertSame(1, $this->acceptances());
+    }
+
+    #[Test]
+    public function a_change_of_the_conditions_after_the_request_needs_a_new_acceptance_before_approval(): void
+    {
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $request = $this->pendingOf($this->organization);
+
+        // A data de fim mudou depois do pedido: o texto aceite já não é o que se aplicaria.
+        $this->open(until: '2027-07-31');
+        $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasErrors('request');
+        $this->actingAs($this->admin)->post('/admin/experimental-access/approve-pending', ['area' => 'accompaniment'])->assertSessionHasNoErrors();
+        $this->assertSame(ExperimentalAccessRequestStatus::Pending, $request->fresh()?->status);
+        $this->assertSame(0, $this->grants($this->organization));
+
+        // O professor vê o que falta e confirma no MESMO pedido.
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.needsNewAcceptance', true)->where('area.canRequest', true));
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->requests());
+        $this->assertSame(2, $this->acceptances());
+        $this->assertNotSame($request->acceptance_id, $request->refresh()->acceptance_id);
+
+        // Uma versão nova do texto tem o mesmo efeito.
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
+        $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasErrors('request');
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasNoErrors();
+        $this->assertSame(ExperimentalAccessRequestStatus::Approved, $request->refresh()->status);
+        $this->assertSame('2027-07-31 23:59:59', CapabilityGrant::query()->withoutGlobalScope('organization')->findOrFail($request->refresh()->capability_grant_id)
+            ->expires_at->setTimezone('Europe/Lisbon')->format('Y-m-d H:i:s'));
+    }
+
+    #[Test]
+    public function a_platform_admin_does_not_approve_the_request_of_their_own_account(): void
+    {
+        $this->open();
+        $adminOrganization = $this->admin->personalOrganization();
+        $this->requestAs($this->admin, $adminOrganization)->assertSessionHasNoErrors();
+        $request = $this->pendingOf($adminOrganization);
+
+        $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasErrors('request');
+        $this->assertSame(ExperimentalAccessRequestStatus::Pending, $request->fresh()?->status);
+        $this->assertSame(0, $this->grants($adminOrganization));
+
+        // Outra pessoa da plataforma aprova.
+        $colleague = User::factory()->create(['name' => 'Outra Operadora Fictícia']);
+        $colleague->forceFill(['is_platform_admin' => true])->save();
+        $this->actingAs($colleague)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasNoErrors();
+        $this->assertSame(ExperimentalAccessRequestStatus::Approved, $request->refresh()->status);
+    }
+
+    #[Test]
+    public function approving_after_a_revocation_or_a_closure_request_is_refused(): void
+    {
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $request = $this->pendingOf($this->organization);
+
+        $this->organization->forceFill(['closure_requested_at' => now()])->save();
+        $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasErrors('area');
+        $this->assertSame(0, $this->grants($this->organization));
+        $this->assertSame(ExperimentalAccessRequestStatus::Pending, $request->fresh()?->status);
+    }
+
+    #[Test]
+    public function an_administration_block_keeps_the_area_closed_even_with_a_grant(): void
+    {
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post('/admin/experimental-access/'.$this->pendingOf($this->organization)->ulid.'/approve')->assertSessionHasNoErrors();
+        $this->grantAccompaniment($this->organization, enabled: false);
+
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.status', ExperimentalAreaActivation::UNAVAILABLE));
+    }
+
+    #[Test]
+    public function the_migrations_refuse_to_drop_tables_with_records(): void
+    {
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+
+        foreach (['2027_03_20_000200_create_experimental_access_requests_table.php', '2027_03_20_000100_create_experimental_area_condition_acceptances_table.php'] as $file) {
+            $migration = require database_path('migrations/'.$file);
+
+            try {
+                $migration->down();
+                $this->fail("{$file} devia recusar.");
+            } catch (\RuntimeException $exception) {
+                $this->assertStringContainsString('contains records', $exception->getMessage());
+            }
+        }
     }
 
     private function latestOf(Organization $organization): ExperimentalAccessRequest

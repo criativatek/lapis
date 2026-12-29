@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\ExperimentalAreas\ExperimentalArea;
+use App\Support\ExperimentalAreas\ExperimentalAreaConditions;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,8 @@ use Illuminate\Validation\ValidationException;
  * Aprovar concede a área pelo caminho único (`GrantExperimentalAreaAccess`, por plataforma), até à
  * data comum de fim, sem tocar em subscrições nem no período experimental do Pro. Se a conta já não
  * puder aderir (suspensa, a encerrar, bloqueada, revogada) ou a área estiver desligada, a aprovação é
- * recusada e o pedido fica pendente.
+ * recusada e o pedido fica pendente. Também fica pendente se as condições mudaram desde o pedido
+ * (o professor volta a aceitar no mesmo pedido) ou se quem decide é o dono da conta.
  *
  * Auditoria de plataforma, só com ids.
  */
@@ -33,9 +35,22 @@ class DecideExperimentalAccessRequest
         $this->ensurePlatformAdmin($admin);
 
         return DB::transaction(function () use ($request, $admin): ExperimentalAccessRequest {
+            // A organização bloqueia-se ANTES de qualquer outra leitura: assim uma revogação, um fecho
+            // de conta ou uma suspensão que acabem de gravar já são vistos (em MySQL, a primeira
+            // leitura fixaria um retrato antigo da transação).
+            $organization = Organization::query()->whereKey($request->organization_id)->lockForUpdate()->firstOrFail();
             $locked = $this->lockPending($request);
             $area = ExperimentalAreas::for($locked->module_key);
-            $organization = Organization::query()->findOrFail($locked->organization_id);
+
+            // Quatro olhos: quem administra a plataforma não aprova o pedido da própria conta.
+            if ($admin->owns($organization)) {
+                throw ValidationException::withMessages(['request' => __('Não pode aprovar o pedido da sua própria conta: peça a outra pessoa da plataforma.')]);
+            }
+
+            // Só se aprova o que foi aceite: a versão e a data de fim das condições em vigor.
+            if (! ExperimentalAreaConditions::isCurrent($locked->acceptance_id, $area, $organization->timezone)) {
+                throw ValidationException::withMessages(['request' => __('As condições mudaram desde o pedido: o professor tem de aceitar a versão atual antes da aprovação.')]);
+            }
 
             $grant = $this->grant->handle($organization, $area, $admin);
 
@@ -80,26 +95,30 @@ class DecideExperimentalAccessRequest
         $approved = 0;
         $skipped = 0;
 
-        ExperimentalAccessRequest::query()
-            ->withoutGlobalScope('organization')
-            ->where('module_key', $area->key())
-            ->where('status', ExperimentalAccessRequestStatus::Pending->value)
-            ->orderBy('id')
-            ->get()
-            ->each(function (ExperimentalAccessRequest $request) use ($admin, &$approved, &$skipped): void {
-                try {
-                    $this->approve($request, $admin);
-                    $approved++;
-                } catch (ValidationException) {
-                    $skipped++;
-                }
-            });
-
-        $this->audit->recordPlatform('experimental_area.requests_approved_in_bulk', $admin, 'Pedidos de acesso experimental aprovados em lote.', [
-            'module_key' => $area->key(),
-            'approved' => $approved,
-            'skipped' => $skipped,
-        ]);
+        // A auditoria do lote grava-se mesmo que uma falha inesperada o interrompa a meio: as
+        // aprovações já feitas ficam registadas, uma a uma e no total.
+        try {
+            ExperimentalAccessRequest::query()
+                ->withoutGlobalScope('organization')
+                ->where('module_key', $area->key())
+                ->where('status', ExperimentalAccessRequestStatus::Pending->value)
+                ->orderBy('id')
+                ->get()
+                ->each(function (ExperimentalAccessRequest $request) use ($admin, &$approved, &$skipped): void {
+                    try {
+                        $this->approve($request, $admin);
+                        $approved++;
+                    } catch (ValidationException) {
+                        $skipped++;
+                    }
+                });
+        } finally {
+            $this->audit->recordPlatform('experimental_area.requests_approved_in_bulk', $admin, 'Pedidos de acesso experimental aprovados em lote.', [
+                'module_key' => $area->key(),
+                'approved' => $approved,
+                'skipped' => $skipped,
+            ]);
+        }
 
         return ['approved' => $approved, 'skipped' => $skipped];
     }

@@ -109,7 +109,7 @@ class AdminExperimentalAccessController extends Controller
         $result = $this->decide->approveAllPending(ExperimentalAreas::for((string) $validated['area']), $this->user($request));
         Inertia::flash('toast', ['type' => $result['skipped'] === 0 ? 'success' : 'warning', 'message' => $result['skipped'] === 0
             ? trans_choice('{0} Não havia pedidos pendentes.|{1} 1 pedido aprovado.|[2,*] :count pedidos aprovados.', $result['approved'])
-            : __(':approved aprovados; :skipped ficaram pendentes porque a conta já não pode aderir.', $result)]);
+            : __('Aprovados: :approved. Ficaram pendentes: :skipped (a área não está aberta, a conta já não pode aderir, as condições mudaram desde o pedido ou o pedido é da sua própria conta).', $result)]);
 
         return back();
     }

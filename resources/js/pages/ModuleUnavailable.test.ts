@@ -69,6 +69,7 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
         areaUrl: '/acompanhamento',
         status: 'available' as const,
         canRequest: true,
+        needsNewAcceptance: false,
         until: '30/06/2027',
         request: null,
     };

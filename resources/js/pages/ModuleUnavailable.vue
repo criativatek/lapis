@@ -29,7 +29,7 @@ const description = computed(() => {
     const area = props.experimentalArea;
 
     if (area) {
-        return area.canRequest
+        return area.canRequest && !area.needsNewAcceptance
             ? `Pode pedir o acesso experimental gratuito${area.until ? ` até ${area.until}` : ''}. Leia as condições e envie o pedido num só passo.`
             : (experimentalAreaStatusMessage(area) ?? '');
     }
@@ -66,6 +66,11 @@ const description = computed(() => {
                         <RequestAccessButton
                             v-if="experimentalArea.canRequest"
                             :area="experimentalArea.key"
+                            :label="
+                                experimentalArea.needsNewAcceptance
+                                    ? 'Confirmar as condições atuais'
+                                    : undefined
+                            "
                         />
                         <Button v-else-if="experimentalArea.request" as-child>
                             <Link

@@ -188,6 +188,7 @@ const labels: Record<string, string> = {
     'experimental_area.granted': 'Área experimental concedida pela plataforma',
     'experimental_area.conditions_accepted': 'Condições da área experimental aceites',
     'experimental_area.requested': 'Acesso experimental pedido',
+    'experimental_area.request_reaccepted': 'Condições atuais aceites para um pedido de acesso experimental',
     'experimental_area.request_approved': 'Pedido de acesso experimental aprovado',
     'experimental_area.request_declined': 'Pedido de acesso experimental recusado',
     'experimental_area.request_cancelled': 'Pedido de acesso experimental anulado',

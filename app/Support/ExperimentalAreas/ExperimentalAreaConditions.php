@@ -21,10 +21,14 @@ use Carbon\CarbonImmutable;
  */
 final class ExperimentalAreaConditions
 {
-    /** Se as condições desta área estão publicadas agora: só com a área ligada e com texto configurado. */
+    /**
+     * Se as condições desta área estão publicadas agora: só com a área aberta (modo ligado E uma data
+     * de fim no futuro) e com texto configurado. Sem data, ou depois do fim, não há página: não se
+     * convida a aderir a uma experimentação que não aceita adesões.
+     */
     public static function published(ExperimentalArea $area): bool
     {
-        return $area->activation() !== ExperimentalArea::OFF && self::version($area) !== '';
+        return $area->isOpen((string) config('app.timezone')) && self::version($area) !== '';
     }
 
     public static function version(ExperimentalArea $area): string
@@ -117,6 +121,24 @@ final class ExperimentalAreaConditions
         return $until === null
             ? str_replace([' (até :until)', '(até :until). '], ['', ''], $text)
             : str_replace(':until', $until, $text);
+    }
+
+    /**
+     * Se uma aceitação (pelo id) é da versão em vigor E da data de fim em vigor: o que foi aceite é o
+     * que agora se aplicaria.
+     */
+    public static function isCurrent(?int $acceptanceId, ExperimentalArea $area, string $timezone): bool
+    {
+        if ($acceptanceId === null) {
+            return false;
+        }
+
+        $acceptance = ExperimentalAreaConditionAcceptance::query()->withoutGlobalScope('organization')->find($acceptanceId);
+
+        return $acceptance !== null
+            && $acceptance->module_key === $area->key()
+            && $acceptance->version === self::version($area)
+            && $acceptance->conditions_until === $area->endsAt($timezone)?->setTimezone($timezone)->toDateString();
     }
 
     /** A aceitação da versão em vigor, desta pessoa, nesta organização, para esta área. */

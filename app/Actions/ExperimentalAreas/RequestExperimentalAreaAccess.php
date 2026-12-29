@@ -10,6 +10,7 @@ use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
 use App\Support\ExperimentalAreas\ExperimentalArea;
 use App\Support\ExperimentalAreas\ExperimentalAreaActivation;
+use App\Support\ExperimentalAreas\ExperimentalAreaConditions;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -45,7 +46,9 @@ class RequestExperimentalAreaAccess
             $locked = Organization::query()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
             $this->entitlements->flush();
 
-            if (self::pendingFor($locked, $area) !== null) {
+            $pending = self::pendingFor($locked, $area);
+
+            if ($pending !== null && ExperimentalAreaConditions::isCurrent($pending->acceptance_id, $area, $locked->timezone)) {
                 throw ValidationException::withMessages(['area' => __('Já tem um pedido pendente para esta área. A resposta aparece aqui.')]);
             }
 
@@ -54,6 +57,21 @@ class RequestExperimentalAreaAccess
             }
 
             $acceptance = $this->acceptConditions->handle($locked, $user, $area);
+
+            // As condições mudaram depois do pedido: o mesmo pedido pendente passa a ter a aceitação nova
+            // (continua a ser um só pendente, e a plataforma só aprova o que foi aceite na versão em vigor).
+            if ($pending !== null) {
+                $pending->forceFill(['acceptance_id' => $acceptance->getKey()])->save();
+
+                $this->audit->record('experimental_area.request_reaccepted', $pending, $user, 'Condições atuais aceites para um pedido pendente.', [
+                    'organization_id' => $locked->getKey(),
+                    'experimental_access_request_id' => $pending->getKey(),
+                    'acceptance_id' => $acceptance->getKey(),
+                    'module_key' => $area->key(),
+                ]);
+
+                return $pending;
+            }
 
             $request = new ExperimentalAccessRequest;
             $request->forceFill([

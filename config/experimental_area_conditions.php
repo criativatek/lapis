@@ -30,7 +30,7 @@ return [
             ['title' => 'Depois da experimentação.', 'body' => 'A área passa a estar incluída nos planos Pro e Institucional, sem suplemento. Avisamos na aplicação com pelo menos 30 dias de antecedência antes de qualquer mudança.'],
             ['title' => 'O seu trabalho fica preservado.', 'body' => 'Quando a experimentação termina, nada é apagado por esse motivo: pode consultar o que registou e exportá-lo em Configurações › Perfil, «Exportar os meus dados».'],
             ['title' => 'Sem inteligência artificial.', 'body' => 'A inteligência artificial não é usada no acompanhamento especializado.'],
-            ['title' => 'Os dados dos alunos são da sua responsabilidade.', 'body' => 'Registe só o necessário e dê acesso apenas a profissionais autorizados. Se pedir ajuda, a nossa equipa só consulta, em sessões de suporte só de leitura.'],
+            ['title' => 'Os dados dos alunos.', 'body' => 'Use-os no âmbito das suas funções e das regras da sua escola. Registe só o necessário, sem diagnósticos, relatórios clínicos nem dados de saúde, e dê acesso apenas a profissionais autorizados. Nas sessões de suporte técnico, esta área não aceita alterações.'],
             ['title' => 'Documentos que se aplicam.', 'body' => 'Estas condições complementam a Política de Privacidade e o Acordo de Tratamento de Dados em vigor.'],
         ],
 
@@ -70,10 +70,10 @@ return [
             [
                 'heading' => 'O que lhe cabe a si',
                 'body' => [
-                    'Os dados dos alunos que regista são da sua responsabilidade, no âmbito das suas funções e das regras da sua escola.',
+                    'Use os dados dos alunos no âmbito das suas funções e das regras da sua escola.',
                     'Dê acesso apenas a profissionais autorizados a conhecer o acompanhamento.',
-                    'Registe só o necessário para o acompanhamento pedagógico (minimização).',
-                    'Se pedir ajuda, a nossa equipa só consulta: as sessões de suporte técnico são só de leitura.',
+                    'Registe só o necessário para o acompanhamento pedagógico (minimização), sem diagnósticos, relatórios clínicos nem dados de saúde.',
+                    'Nas sessões de suporte técnico, esta área não aceita alterações. O acesso técnico segue o Acordo de Tratamento de Dados.',
                 ],
             ],
             [

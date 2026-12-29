@@ -26,15 +26,22 @@ const props = defineProps<{
 }>();
 
 // `area` só chega como erro do servidor (pedido duplicado ou conta que já não pode aderir).
-const form = useForm<{ version: string; accept: boolean; area?: string }>({
+const form = useForm<{
+    version: string;
+    until: string | null;
+    accept: boolean;
+    area?: string;
+}>({
     version: props.conditions.version,
+    until: props.area.until,
     accept: false,
 });
 
 watch(
-    () => props.conditions.version,
-    (version) => {
+    () => [props.conditions.version, props.area.until] as const,
+    ([version, until]) => {
         form.version = version;
+        form.until = until;
         form.accept = false;
     },
 );
@@ -148,7 +155,11 @@ function submit(): void {
                 :disabled="!form.accept || form.processing || supportSession"
                 data-test="submit-experimental-request"
             >
-                Pedir acesso experimental
+                {{
+                    area.needsNewAcceptance
+                        ? 'Confirmar as condições atuais'
+                        : 'Pedir acesso experimental'
+                }}
             </Button>
         </form>
 

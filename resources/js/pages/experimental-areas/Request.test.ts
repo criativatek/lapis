@@ -31,6 +31,7 @@ function area(
         areaUrl: '/acompanhamento',
         status: 'available',
         canRequest: true,
+        needsNewAcceptance: false,
         until: '30/06/2027',
         request: null,
         ...overrides,

@@ -487,6 +487,9 @@ nem versões de plano.
    - **Aprovar** concede a área pelo caminho do ponto 7 (atribuição da plataforma até à data
      comum). Se a conta já não puder aderir (suspensa, a encerrar, bloqueada, com o módulo
      revogado) ou a área estiver em `off`, a aprovação é recusada e o pedido fica pendente.
+   - **Quatro olhos:** quem administra a plataforma não aprova o pedido da própria conta.
+   - Se as condições (versão ou data de fim) mudaram desde o pedido, a aprovação é recusada até o
+     professor confirmar a versão atual, no mesmo pedido pendente.
    - **Recusar** e **Anular** só fecham o pedido; o professor pode voltar a pedir.
    - **Aprovar todos os pendentes** (passagem à ativação autónoma): aprova um a um, e os que não
      possam ser aprovados ficam pendentes e contam-se no aviso.

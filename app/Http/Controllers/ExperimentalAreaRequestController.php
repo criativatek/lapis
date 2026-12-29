@@ -47,12 +47,15 @@ class ExperimentalAreaRequestController extends Controller
         $experimentalArea = $this->area($area);
         $this->refuseDuringImpersonation($request);
 
-        $request->validate(['accept' => ['accepted'], 'version' => ['nullable', 'string', 'max:100']], [
+        $request->validate(['accept' => ['accepted'], 'version' => ['nullable', 'string', 'max:100'], 'until' => ['nullable', 'string', 'max:10']], [
             'accept.accepted' => __('Para pedir o acesso, é preciso aceitar as condições da experimentação.'),
         ]);
 
-        // Regista-se a versão que a pessoa teve à vista: se entretanto mudou, mostra-se a nova.
-        if ($request->string('version')->value() !== ExperimentalAreaConditions::version($experimentalArea)) {
+        // Regista-se a versão (e a data de fim) que a pessoa teve à vista: se entretanto mudou, mostra-se a nova.
+        $until = ExperimentalAreaConditions::until($experimentalArea, $this->currentOrganization->get()->timezone);
+
+        if ($request->string('version')->value() !== ExperimentalAreaConditions::version($experimentalArea)
+            || ($request->filled('until') ? $request->string('until')->value() : null) !== $until) {
             throw ValidationException::withMessages(['accept' => __('As condições mudaram entretanto. Leia a versão atual.')]);
         }
 

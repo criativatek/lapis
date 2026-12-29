@@ -849,7 +849,8 @@ mudar a `version`.
 
 - **Página pública** `/condicoes-educacao-especial` (`legal.experimental-accompaniment`, componente
   `legal/Document`): só existe com `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION` em `request` ou
-  `self_service`; com `off` dá 404. A data de vigência mostrada vem de
+  `self_service` E com a área aberta (data de fim configurada e futura); com `off`, sem data ou
+  depois do fim dá 404 — não se convida a aderir a uma experimentação fechada. A data de vigência mostrada vem de
   `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_CONDITIONS_FROM`; sem ela a página não mostra nenhuma. O fim da
   experimentação vem de `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL`; sem ele, o texto não escreve
   nenhuma data (sai o parêntese «(até …)»). Nenhum prazo é escrito como número se não estiver em
@@ -858,8 +859,11 @@ mudar a `version`.
 - **Aceitação** no mesmo passo do pedido de acesso, com UMA caixa nunca pré-selecionada e a versão
   que a pessoa teve à vista (versão desatualizada recusada). Cada aceitação fica em
   `experimental_area_condition_acceptances` (só acrescenta; organização, pessoa, área, versão,
-  versões dos três documentos gerais como prova e momento) e no registo de atividade
+  último dia da experimentação mostrado, versões dos três documentos gerais como prova e momento) e no registo de atividade
   (`experimental_area.conditions_accepted`).
+- A data de fim vem da configuração e não muda a `version`; por isso grava-se à parte, e o pedido
+  é recusado se a data que a pessoa viu já não for a atual. Uma aceitação só vale para aprovar um
+  pedido se a versão E a data forem as atuais; se mudaram, o professor confirma no mesmo pedido.
 - **Diferente do Superior, de propósito:** a validade da aceitação depende só da versão das
   condições da área. Uma mudança dos Termos, do Acordo ou da Política não volta a pedir a adesão.
 - O texto remete para a Política de Privacidade e o Acordo de Tratamento de Dados em vigor; não os
