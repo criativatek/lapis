@@ -224,6 +224,18 @@ class SchoolClassPolicy
     }
 
     /**
+     * Partilhar com um colega da escola a ESTRUTURA de um elemento de avaliação desta turma, e
+     * retirar essa partilha (MaterialShare): quem leciona a turma sem ser observador — a mesma
+     * regra que faz do elemento uma fonte de importação (DR-4, opção C). Não escreve dados da
+     * turma, por isso vale também numa turma arquivada: a grelha do ano anterior é a que mais se
+     * partilha.
+     */
+    public function shareStructure(User $user, SchoolClass $class): bool
+    {
+        return $this->teachesAndWrites($user, $class);
+    }
+
+    /**
      * Inscrever, remover ou reativar alunos, importar a lista, fotografias e
 
      * números de processo. Uma turma arquivada não aceita novas inscrições.

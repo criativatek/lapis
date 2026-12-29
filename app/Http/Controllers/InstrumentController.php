@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\AssessmentProfiles\DescribeProfileRequirement;
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Http\Requests\Assessment\UpdateInstrumentItemNotesRequest;
 use App\Http\Requests\InstrumentRequest;
 use App\Models\AcademicPeriod;
@@ -40,6 +41,7 @@ use App\Support\Assessment\InstrumentValidationException;
 use App\Support\Assessment\ScoreExceedsMaximumException;
 use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
+use App\Support\Sharing\InstrumentSharing;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
@@ -57,6 +59,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class InstrumentController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     public function __construct(
         protected InstrumentBuilder $builder,
         protected HelpCenter $helpCenter,
@@ -66,6 +70,7 @@ class InstrumentController extends Controller
         protected InstrumentEligibility $eligibility,
         protected RemovedDomainContext $removedDomains,
         protected ElementAdaptations $elementAdaptations,
+        protected InstrumentSharing $sharing,
     ) {}
 
     public function index(): Response
@@ -121,10 +126,17 @@ class InstrumentController extends Controller
                 ? $requestedPeriodId
                 : null;
 
+        $importable = $this->importableInstrumentsFor($class);
+        $shared = $this->sharedInstrumentsFor($request, $class, array_column($importable, 'ulid'));
+
         return Inertia::render('instruments/Create', [
             'schoolClass' => ['ulid' => $class->ulid, 'label' => $class->label],
             ...$this->formOptions($class),
-            'importableInstruments' => $this->importableInstrumentsFor($class),
+            'importableInstruments' => $importable,
+            // «Partilhados comigo»: elementos que colegas da escola partilharam, para copiar a
+            // estrutura para esta turma. Os que já estão na lista acima não se repetem. A chave só
+            // existe quando há algo a mostrar: sem partilhas, a página fica exatamente como era.
+            ...($shared === [] ? [] : ['sharedInstruments' => $shared]),
             'defaultAcademicPeriodId' => $defaultAcademicPeriodId,
             // bc-10: o período que contém hoje, enquanto o elemento não tem data.
             'today' => now()->toDateString(),
@@ -178,6 +190,18 @@ class InstrumentController extends Controller
     {
         Gate::authorize('assess', $class);
 
+        // A estrutura veio de um elemento partilhado por um colega: uma sessão de suporte não copia
+        // (ficaria em nome da pessoa). Uma partilha retirada depois de a página abrir não impede de
+        // guardar — o trabalho no ecrã nunca se perde — e a cópia fica registada com esse estado.
+        // Uma ulid que não é de uma partilha recebida pelo próprio é ignorada, sem dizer porquê.
+        $share = null;
+        $sharedSource = $request->validated('shared_source');
+
+        if (is_string($sharedSource) && $sharedSource !== '') {
+            $this->refuseDuringImpersonation($request);
+            $share = $this->sharing->receivedShare($this->user(), $sharedSource, includeRevoked: true);
+        }
+
         try {
             $instrument = $this->builder->create(
                 $class,
@@ -194,8 +218,13 @@ class InstrumentController extends Controller
             $instrument,
             $this->user(),
             "Elemento de avaliação «{$instrument->title}» criado — {$class->label}.",
-            ['class_id' => $class->id, 'instrument_id' => $instrument->id],
+            ['class_id' => $class->id, 'instrument_id' => $instrument->id]
+                + ($share === null ? [] : ['source_share_id' => $share->id]),
         );
+
+        if ($share !== null) {
+            $this->sharing->recordCopy($this->user(), $share, $instrument);
+        }
 
         $usage->action(UsageEventType::InstrumentCreated, $instrument);
 
@@ -752,6 +781,10 @@ class InstrumentController extends Controller
             'domainAssignment' => $domainAssignment->state($instrument),
             'can_edit' => Gate::allows('assess', $instrument->schoolClass),
             'can_delete' => Gate::allows('assess', $instrument->schoolClass) && ! $this->hasRecordedResults($instrument),
+            // «Partilhar com um colega»: a chave só existe quando a ação se oferece (nunca numa conta
+            // pessoal, sem colegas, sem competência ou numa sessão de suporte), para a página ficar
+            // exatamente como era nesses casos. Só apresentação; o servidor volta a perguntar.
+            ...$this->sharingProp($instrument),
             // E09: who can lift the lock on a former student's row, and where.
             // Presentation only: the policy is asked again on every write.
             'enrollmentExceptions' => $this->enrollmentExceptionsHint($instrument),
@@ -1224,7 +1257,7 @@ class InstrumentController extends Controller
     protected function attributesForSubmission(InstrumentRequest $request, ?Instrument $instrument = null): array
     {
         $intent = $request->validated('submission_intent');
-        $attributes = $request->safe()->except(['items', 'groups', 'quick', 'submission_intent', 'impact_fingerprint']);
+        $attributes = $request->safe()->except(['items', 'groups', 'quick', 'submission_intent', 'impact_fingerprint', 'shared_source']);
         $attributes['status'] = match (true) {
             $intent === 'prepare' && ($instrument === null || $instrument->status === InstrumentStatus::Draft) => InstrumentStatus::Prepared,
             $intent === 'save' && $instrument === null => InstrumentStatus::Draft,
@@ -1288,13 +1321,17 @@ class InstrumentController extends Controller
     }
 
     /**
-     * The teacher's own instruments from classes of the SAME subject as
-     * $class — never a colleague's, never a different subject. Same subject
-     * does NOT by itself guarantee domain compatibility: two classes can
-     * share a subject_id while assessing different domains (different grade
-     * levels or academic years under separate profile versions), so domain
-     * allocations are additionally filtered to $class's own valid domain set
-     * (InstrumentBuilder::domainsFor()) — an allocation for a domain the
+     * As fontes de «Importar de outro elemento»: os elementos das turmas da MESMA disciplina onde o
+     * professor leciona sem ser observador (importableSourcesQuery). São os elementos dessas turmas,
+     * não só os que o próprio criou: um coprofessor (substituto) vê também os do titular, como
+     * decidido na DR-4 (opção C). Quem só observa uma turma lê a grelha e os critérios, mas essa
+     * turma não é fonte. Os elementos que um colega partilhou de propósito chegam por outro lado
+     * (sharedInstrumentsFor, «Partilhados comigo»).
+     *
+     * Same subject does NOT by itself guarantee domain compatibility: two classes can share a
+     * subject_id while assessing different domains (different grade levels or academic years under
+     * separate profile versions), so domain allocations are additionally filtered to $class's own
+     * valid domain set (InstrumentBuilder::domainsFor()) — an allocation for a domain the
      * destination class doesn't track is dropped rather than copied.
      *
      * @return array<int, array<string, mixed>>
@@ -1304,23 +1341,106 @@ class InstrumentController extends Controller
         $validDomainIds = $this->builder->domainsFor($class)->pluck('id')->all();
 
         $sources = $this->importableSourcesQuery($class)
-            ->with([
-                'schoolClass',
-                // Só as colunas que esta lista usa: o texto das notas (até 10 000 caracteres por
-                // questão, em todas as fontes) nem sai da base de dados — basta saber se existe.
-                // Uma coluna nova que a lista precise de mostrar tem de entrar aqui.
-                'items' => fn ($query) => $query
-                    ->select(['id', 'instrument_id', 'ulid', 'code', 'label', 'points_possible', 'is_bonus', 'sequence'])
-                    ->selectRaw("CASE WHEN criterion_note IS NOT NULL AND criterion_note <> '' THEN 1 ELSE 0 END AS has_criterion_note"),
-                'items.domainAllocations',
-            ])
+            ->with(['schoolClass', ...$this->importSourceRelations()])
             ->orderByDesc('applied_on')
             ->get();
 
         return array_map(fn (Instrument $source) => [
+            ...$this->presentImportSource($source, $validDomainIds),
+            'class_label' => $source->schoolClass->label,
+        ], $sources->all());
+    }
+
+    /**
+     * «Partilhados comigo»: os elementos que colegas da escola partilharam com o professor
+     * (MaterialShare ativa, elemento ainda existente), na MESMA forma das fontes próprias — só a
+     * estrutura, com as alocações filtradas pelos domínios desta turma. Não leva a turma do
+     * colega: leva a disciplina e quem partilhou. Vazio numa conta pessoal e numa sessão de
+     * suporte, que não copia.
+     *
+     * @param  list<string>  $ownUlids  os elementos que já estão nas fontes próprias
+     * @return array<int, array<string, mixed>>
+     */
+    protected function sharedInstrumentsFor(Request $request, SchoolClass $class, array $ownUlids): array
+    {
+        if ($request->session()->has('impersonator_id') || app(CurrentOrganization::class)->get()->isPersonal()) {
+            return [];
+        }
+
+        $validDomainIds = $this->builder->domainsFor($class)->pluck('id')->all();
+
+        $shares = $this->sharing->receivedQuery($this->user())
+            ->with([
+                'sharedBy:id,name',
+                'instrument' => fn ($query) => $query->with(['schoolClass.subject', ...$this->importSourceRelations()]),
+            ])
+            ->orderByDesc('updated_at')
+            ->get();
+
+        $shared = [];
+
+        foreach ($shares as $share) {
+            $source = $share->instrument;
+
+            if ($source === null || in_array($source->ulid, $ownUlids, true)) {
+                continue;
+            }
+
+            $shared[] = [
+                ...$this->presentImportSource($source, $validDomainIds),
+                'share_ulid' => $share->ulid,
+                'shared_by_name' => (string) $share->sharedBy?->name,
+                'subject_label' => $source->schoolClass->subject?->name,
+            ];
+        }
+
+        return $shared;
+    }
+
+    /**
+     * @return array{sharing?: array<string, mixed>}
+     */
+    private function sharingProp(Instrument $instrument): array
+    {
+        $panel = $this->sharing->panelFor(
+            $this->user(),
+            $instrument,
+            app(CurrentOrganization::class)->get(),
+            request()->session()->has('impersonator_id'),
+        );
+
+        return $panel === null ? [] : ['sharing' => $panel];
+    }
+
+    /**
+     * As relações que uma fonte de importação carrega. Só as colunas que a lista usa: o texto das
+     * notas (até 10 000 caracteres por questão, em todas as fontes) nem sai da base de dados —
+     * basta saber se existe. Uma coluna nova que a lista precise de mostrar tem de entrar aqui.
+     *
+     * @return array<string, mixed>
+     */
+    private function importSourceRelations(): array
+    {
+        return [
+            'items' => fn ($query) => $query
+                ->select(['id', 'instrument_id', 'ulid', 'code', 'label', 'points_possible', 'is_bonus', 'sequence'])
+                ->selectRaw("CASE WHEN criterion_note IS NOT NULL AND criterion_note <> '' THEN 1 ELSE 0 END AS has_criterion_note"),
+            'items.domainAllocations' => fn ($query) => $query,
+        ];
+    }
+
+    /**
+     * A estrutura de uma fonte de importação, e nada mais: nunca alunos, pontuações, comentários
+     * nem resultados.
+     *
+     * @param  array<mixed>  $validDomainIds  os ids dos domínios da turma de destino (InstrumentBuilder::domainsFor)
+     * @return array<string, mixed>
+     */
+    private function presentImportSource(Instrument $source, array $validDomainIds): array
+    {
+        return [
             'ulid' => $source->ulid,
             'title' => $source->title,
-            'class_label' => $source->schoolClass->label,
             'applied_on' => $source->applied_on->toDateString(),
             'total_points' => $source->total_points === null ? null : (float) $source->total_points,
             'allow_bonus' => $source->allow_bonus,
@@ -1328,7 +1448,7 @@ class InstrumentController extends Controller
                 // A nota da questão não vai aqui: com até 10 000 caracteres por questão e todas as
                 // fontes da disciplina, de todos os anos, a página de criar chegava a vários
                 // megabytes. Vai só a indicação de que existe; o texto lê-se ao importar
-                // (importableSourceNotes), ligado à questão pela ulid — nunca pela posição.
+                // (importableSourceNotes / sharedSourceNotes), ligado à questão pela ulid — nunca pela posição.
                 'ulid' => $item->ulid,
                 'code' => $item->code,
                 'label' => $item->label,
@@ -1343,12 +1463,12 @@ class InstrumentController extends Controller
                     $item->domainAllocations->all(),
                 ))),
             ], $source->items->all()),
-        ], $sources->all());
+        ];
     }
 
     /**
-     * Os elementos que a página de criar oferece para importar: os do próprio professor, em turmas
-     * da MESMA disciplina. Uma só definição para a lista e para a leitura das notas, para que a
+     * Os elementos que a página de criar oferece para importar: os das turmas da MESMA disciplina
+     * onde o professor leciona sem ser observador. Uma só definição para a lista e para a leitura das notas, para que a
      * leitura nunca aceite uma fonte que a lista não ofereceria.
      *
      * @return Builder<Instrument>
@@ -1384,6 +1504,34 @@ class InstrumentController extends Controller
 
         abort_if($source === null, 404);
 
+        return $this->criterionNotesResponse($source);
+    }
+
+    /**
+     * As notas das questões de um elemento PARTILHADO por um colega, lidas ao copiar. Pela ulid da
+     * partilha: só quem a recebeu, só enquanto está ativa, e só com `assess` na turma de destino.
+     * Uma partilha retirada, de outra pessoa ou de outra organização dá 404, sem distinguir. Uma
+     * sessão de suporte não copia.
+     */
+    public function sharedSourceNotes(Request $request, SchoolClass $class, string $share): JsonResponse
+    {
+        Gate::authorize('assess', $class);
+        $this->refuseDuringImpersonation($request);
+
+        $record = $this->sharing->receivedShare($this->user(), $share);
+        $source = $record?->instrument()->with('items')->first();
+
+        abort_if($source === null, 404);
+
+        return $this->criterionNotesResponse($source);
+    }
+
+    /**
+     * Só as notas não vazias, por ulid da questão. É texto do professor que não deve ficar em
+     * cache, como o comentário lido a pedido (F1-B).
+     */
+    private function criterionNotesResponse(Instrument $source): JsonResponse
+    {
         $notes = [];
 
         foreach ($source->items as $item) {
