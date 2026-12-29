@@ -32,6 +32,7 @@ const selected = defineModel<string | null>({ default: null });
 defineEmits<{ import: [] }>();
 
 const selectId = useId();
+const sharedCountId = useId();
 
 /** O valor de uma opção partilhada no seletor: distingue-se das fontes próprias, que são a ulid do elemento. */
 const SHARED_PREFIX = 'partilha:';
@@ -53,6 +54,7 @@ const sharedSelected = computed(
                 >
                 <span
                     v-if="props.shared.length > 0"
+                    :id="sharedCountId"
                     class="text-xs font-medium text-blue-700 dark:text-blue-300"
                     data-testid="import-shared-count"
                     >{{
@@ -65,6 +67,9 @@ const sharedSelected = computed(
             <select
                 :id="selectId"
                 v-model="selected"
+                :aria-describedby="
+                    props.shared.length > 0 ? sharedCountId : undefined
+                "
                 class="h-11 w-full max-w-full rounded-md border border-input bg-transparent px-3 text-sm sm:h-9 dark:bg-input/30"
                 data-testid="import-select"
             >

@@ -81,6 +81,11 @@ describe('InstrumentImportBox', () => {
         expect(none.find('[data-testid="import-shared-count"]').exists()).toBe(
             false,
         );
+        expect(
+            none
+                .get('[data-testid="import-select"]')
+                .attributes('aria-describedby'),
+        ).toBeUndefined();
 
         const one = mount(InstrumentImportBox, {
             props: { instruments: [own], shared: [shared] },
@@ -91,6 +96,14 @@ describe('InstrumentImportBox', () => {
         expect(one.get('label').text()).toBe(
             'Importar de outro elemento de avaliação',
         );
+        // A indicação é a descrição acessível do seletor.
+        const count = one.get('[data-testid="import-shared-count"]');
+        expect(count.attributes('id')).toBeTruthy();
+        expect(
+            one
+                .get('[data-testid="import-select"]')
+                .attributes('aria-describedby'),
+        ).toBe(count.attributes('id'));
 
         const two = mount(InstrumentImportBox, {
             props: {
