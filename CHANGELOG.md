@@ -27,12 +27,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.335.14] — 2026-12-29
 
-> **O encerramento de uma conta pessoal passa a retirar também as observações internas e os outros textos livres sobre cada aluno.** Sem migrações; as classificações, as pontuações, os registos e os relatórios ficam, já sem texto que identifique alguém.
+> **O encerramento de uma conta pessoal passa a retirar também os textos livres escritos sobre cada aluno.** Sem migrações.
 
-### Corrigido
-- Quando o encerramento de uma conta pessoal é executado, no fim do prazo de recuperação, saem agora também os textos que escreveu sobre cada aluno e que ainda ficavam na conta: as observações internas dos elementos de avaliação, os motivos escritos dos estados de resultado e das exceções de aplicabilidade, as notas das classificações e das inscrições, as notas das disciplinas não frequentadas e dos resultados externos, as descrições dos registos, as reflexões e respostas abertas das autoavaliações, a caracterização de cada aluno (com o histórico das alterações) e os textos das medidas de turma dirigidas a alunos.
-- Os relatórios dessa conta ficam só com o esqueleto (tipo, período, datas e títulos das secções), como já acontecia com as sínteses de avaliação; o título passa à designação do tipo, porque o de um relatório de aluno incluía o nome.
-- As escolas não são afetadas: o que escreveu numa organização institucional fica como história dela.
+### Melhorado
+- Quando o encerramento de uma conta pessoal é executado, no fim do prazo de recuperação, além da identificação dos alunos saem também os textos livres escritos sobre cada um: observações internas dos elementos de avaliação, motivos e notas escritos na avaliação e nas inscrições, descrições dos registos, respostas abertas das autoavaliações, caracterização de cada aluno e textos das medidas dirigidas a alunos. Os relatórios dessa conta ficam só com a estrutura (tipo, período, datas e títulos das secções), como já acontecia com as sínteses de avaliação.
+- As organizações institucionais não são afetadas: o que escreveu numa escola fica como história dela.
+
+### Interno
+- Comando pontual para aplicar estes passos a contas encerradas antes desta versão, em simulação por omissão.
 
 ## [0.335.11] — 2026-12-28
 
