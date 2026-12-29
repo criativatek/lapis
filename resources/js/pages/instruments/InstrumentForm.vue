@@ -24,7 +24,7 @@ import {
 } from '@/lib/profileRequirement';
 import type { ProfileRequirement } from '@/lib/profileRequirement';
 import { useUnsavedCheck } from '@/lib/unsavedWork';
-import { sourceNotes } from '@/routes/instruments/create';
+import { sharedNotes, sourceNotes } from '@/routes/instruments/create';
 import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
 
@@ -128,6 +128,17 @@ type ImportableInstrument = {
     items: ImportableItemRow[];
 };
 
+// «Partilhados comigo»: a mesma estrutura, de um elemento que um colega da escola partilhou — sem a
+// turma dele; as notas lêem-se pela partilha (sharedNotes), e a cópia regista de onde veio.
+type SharedInstrument = Omit<ImportableInstrument, 'class_label'> & {
+    share_ulid: string;
+    shared_by_name: string;
+    subject_label: string | null;
+};
+
+// O valor de uma opção partilhada no seletor da importação (InstrumentImportBox).
+const SHARED_IMPORT_PREFIX = 'partilha:';
+
 const props = defineProps<{
     schoolClass: { ulid: string; label: string };
     periods: PeriodOption[];
@@ -139,6 +150,7 @@ const props = defineProps<{
     submitUrl: string;
     method: 'post' | 'put';
     importableInstruments?: ImportableInstrument[];
+    sharedInstruments?: SharedInstrument[];
     // Only consulted when creating (no `initial`) — a known-valid period id a
     // caller can pass so the teacher does not have to re-pick it. Ignored
     // once editing an existing instrument, whose own period always wins.
@@ -568,6 +580,9 @@ const canSubmit = computed(
 );
 
 const selectedImportUlid = ref<string | null>(null);
+// A partilha de onde veio a última importação (null para os elementos próprios): vai com o pedido de
+// criar, para a cópia ficar registada.
+const importedShareUlid = ref<string | null>(null);
 // Why the import left the short form (or null) — shown next to the import box.
 const importNote = ref<string | null>(null);
 // The questions' notes arrive after the rest of the import (importImportedNotes).
@@ -593,7 +608,7 @@ onBeforeUnmount(() => importNotesController?.abort());
  * written in and cleared again on purpose — or removed is left alone: the teacher's last word wins,
  * and an empty field is not proof that nobody touched it. A newer import abandons this one.
  */
-async function importImportedNotes(sourceUlid: string, targets: Array<[string, ItemRow]>): Promise<void> {
+async function importImportedNotes(notesUrl: string, targets: Array<[string, ItemRow]>): Promise<void> {
     importNotesController?.abort();
     const request = new AbortController();
     importNotesController = request;
@@ -616,7 +631,7 @@ async function importImportedNotes(sourceUlid: string, targets: Array<[string, I
     );
 
     try {
-        const reply = await fetch(sourceNotes.url({ class: props.schoolClass.ulid, instrument: sourceUlid }), {
+        const reply = await fetch(notesUrl, {
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             credentials: 'same-origin',
             signal: request.signal,
@@ -654,13 +669,22 @@ async function importImportedNotes(sourceUlid: string, targets: Array<[string, I
 }
 
 function applyImportedTemplate(): void {
-    const source = props.importableInstruments?.find(
-        (instrument) => instrument.ulid === selectedImportUlid.value,
-    );
+    const selection = selectedImportUlid.value ?? '';
+    const shareUlid = selection.startsWith(SHARED_IMPORT_PREFIX) ? selection.slice(SHARED_IMPORT_PREFIX.length) : null;
+    const source =
+        shareUlid !== null
+            ? props.sharedInstruments?.find((instrument) => instrument.share_ulid === shareUlid)
+            : props.importableInstruments?.find((instrument) => instrument.ulid === selection);
 
     if (!source) {
         return;
     }
+
+    importedShareUlid.value = shareUlid;
+    const notesUrl =
+        shareUlid !== null
+            ? sharedNotes.url({ class: props.schoolClass.ulid, share: shareUlid })
+            : sourceNotes.url({ class: props.schoolClass.ulid, instrument: source.ulid });
 
     form.title = source.title;
     form.total_points = source.total_points ?? 0;
@@ -682,7 +706,7 @@ function applyImportedTemplate(): void {
         .filter((target): target is [string, ItemRow] => target !== null);
 
     if (noteTargets.length > 0) {
-        void importImportedNotes(source.ulid, noteTargets);
+        void importImportedNotes(notesUrl, noteTargets);
     }
 
     // The domains ticked must be the domains the imported questions use (in
@@ -1975,6 +1999,8 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
         ...data,
         impact_fingerprint: impactFingerprint,
         quick: creationMode.value === 'quick',
+        // Só quando a estrutura veio de um elemento partilhado por um colega.
+        ...(importedShareUlid.value !== null && !props.initial ? { shared_source: importedShareUlid.value } : {}),
         // An empty label means the group was never named — it stays the
         // implicit group, which the server records as NULL.
         groups: data.groups.map((group) => ({
@@ -2144,9 +2170,10 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
             </div>
 
             <InstrumentImportBox
-                v-if="importableInstruments && importableInstruments.length"
+                v-if="(importableInstruments && importableInstruments.length) || (sharedInstruments && sharedInstruments.length)"
                 v-model="selectedImportUlid"
-                :instruments="importableInstruments"
+                :instruments="importableInstruments ?? []"
+                :shared="sharedInstruments ?? []"
                 :note="importBoxNote"
                 @import="applyImportedTemplate"
             />
@@ -2386,9 +2413,10 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
         </section>
 
         <InstrumentImportBox
-            v-if="creationMode === 'detailed' && importableInstruments && importableInstruments.length"
+            v-if="creationMode === 'detailed' && ((importableInstruments && importableInstruments.length) || (sharedInstruments && sharedInstruments.length))"
             v-model="selectedImportUlid"
-            :instruments="importableInstruments"
+            :instruments="importableInstruments ?? []"
+            :shared="sharedInstruments ?? []"
             :note="importBoxNote"
             @import="applyImportedTemplate"
         />
