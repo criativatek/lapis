@@ -2,7 +2,16 @@
 
 namespace Tests\Feature\Accompaniment;
 
+use App\Http\Controllers\AccompanimentController;
+use App\Models\AcademicYear;
+use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
+use App\Models\Enrollment;
+use App\Models\Intervention;
+use App\Models\InterventionDescriptionSource;
+use App\Models\InterventionDomainRelation;
+use App\Models\InterventionStatus;
+use App\Models\InterventionTargetType;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -109,8 +118,11 @@ class AccompanimentListFiltersTest extends TestCase
         $this->assertSame('7.º A · 2026/2027', $options['classes'][0]['label']);
         $this->assertSame(['7.º', '8.º'], array_column($options['grade_levels'], 'value'));
         $this->assertSame(array_column(AccompanimentResponsibility::cases(), 'value'), array_column($options['responsibilities'], 'value'));
-        $this->assertSame(array_column(SupportMeasureLevel::cases(), 'value'), array_column($options['levels'], 'value'));
-        $this->assertSame(array_column(SupportMeasureCode::cases(), 'value'), array_column($options['measures'], 'value'));
+        $this->assertSame(['universal', 'selective', 'additional'], array_slice(array_column($options['measure_groups'], 'level'), 0, 3));
+        $this->assertSame('Qualquer medida seletiva', $options['measure_groups'][1]['any_label']);
+        $this->assertContains('tutorial_support', array_column($options['measure_groups'][1]['options'], 'value'));
+        $everyCode = array_merge(...array_map(fn (array $group): array => array_column($group['options'], 'value'), $options['measure_groups']));
+        $this->assertEqualsCanonicalizing(array_column(SupportMeasureCode::cases(), 'value'), $everyCode);
         $this->assertSame(['individual_support', 'group_support', 'in_class_intervention', 'professional_collaboration', 'other'], array_column($options['modalities'], 'value'));
     }
 
@@ -327,5 +339,166 @@ class AccompanimentListFiltersTest extends TestCase
 
         $this->assertSame(['turma' => null, 'ano' => null, 'responsabilidade' => null, 'nivel' => null, 'medida' => null, 'modalidade' => null, 'revisao' => null], $props['filters']);
         $this->assertCount(2, $props['accompaniments']);
+    }
+
+    /**
+     * Uma turma noutro ano letivo (o anterior, por omissão).
+     */
+    private function classInYear(string $label, string $grade, string $yearLabel = '2025/2026', string $startsOn = '2025-09-12', string $endsOn = '2026-06-30'): SchoolClass
+    {
+        $class = $this->makeClass($this->school, $label, [$this->head->id => 'owner']);
+
+        return $this->inTenant($this->school, function () use ($class, $grade, $yearLabel, $startsOn, $endsOn): SchoolClass {
+            $year = AcademicYear::factory()->recycle($this->school)->create(['label' => $yearLabel, 'starts_on' => $startsOn, 'ends_on' => $endsOn]);
+            $class->forceFill(['academic_year_id' => $year->id, 'grade_level' => $grade])->save();
+
+            return $class->fresh() ?? $class;
+        });
+    }
+
+    private function alsoEnrol(Student $student, SchoolClass $class, string $status = 'active'): void
+    {
+        $this->inTenant($this->school, fn () => Enrollment::factory()->recycle($this->school)->create([
+            'class_id' => $class->id, 'student_id' => $student->id, 'status' => $status, 'class_number' => 9,
+        ]));
+    }
+
+    #[Test]
+    public function a_transferred_out_enrolment_no_longer_counts_for_class_or_grade_level(): void
+    {
+        $gamma = $this->enrolled($this->school, $this->classA, 'Aluno Gama Fictício', 'transferred_out', 2);
+        $this->alsoEnrol($gamma, $this->classB);
+        $this->accompany($this->school, $gamma, $this->professional, $this->head);
+
+        $this->assertSame(['Aluno Alfa Fictício'], $this->listed(['ano' => '7.º']));
+        $this->assertSame(['Aluno Alfa Fictício'], $this->listed(['turma' => $this->classA->ulid]));
+        $this->assertEqualsCanonicalizing(['Aluno Beta Fictício', 'Aluno Gama Fictício'], $this->listed(['ano' => '8.º']));
+    }
+
+    #[Test]
+    public function last_years_class_does_not_count_while_the_student_has_one_this_year(): void
+    {
+        $lastYear = $this->classInYear('6.º A', '6.º');
+        $this->alsoEnrol($this->alpha, $lastYear);
+
+        $props = $this->props(['ano' => '6.º']);
+
+        $this->assertNull($props['filters']['ano']);
+        $this->assertNotContains($lastYear->ulid, array_column($props['filterOptions']['classes'], 'value'));
+        $this->assertNotContains('6.º', array_column($props['filterOptions']['grade_levels'], 'value'));
+    }
+
+    #[Test]
+    public function without_a_class_this_year_the_most_recent_year_counts(): void
+    {
+        $older = $this->classInYear('4.º A', '4.º', '2024/2025', '2024-09-12', '2025-06-30');
+        $recent = $this->classInYear('5.º A', '5.º');
+        $gamma = $this->enrolled($this->school, $older, 'Aluno Gama Fictício', number: 1);
+        $this->alsoEnrol($gamma, $recent);
+        $this->accompany($this->school, $gamma, $this->professional, $this->head);
+
+        $this->assertSame(['Aluno Gama Fictício'], $this->listed(['ano' => '5.º']));
+        $this->assertSame(['Aluno Gama Fictício'], $this->listed(['turma' => $recent->ulid]));
+        $this->assertNull($this->props(['ano' => '4.º'])['filters']['ano']);
+    }
+
+    #[Test]
+    public function a_class_without_accompanied_students_is_not_an_option_and_is_ignored_if_forced(): void
+    {
+        $empty = $this->makeClass($this->school, '9.º Z', [$this->head->id => 'owner']);
+
+        $props = $this->props(['turma' => $empty->ulid]);
+
+        $this->assertNotContains($empty->ulid, array_column($props['filterOptions']['classes'], 'value'));
+        $this->assertNull($props['filters']['turma']);
+        $this->assertCount(2, $props['accompaniments']);
+    }
+
+    #[Test]
+    public function measures_anchored_on_the_student_count_too(): void
+    {
+        $accompaniment = $this->inTenant($this->school, fn () => $this->beta->accompaniments()->firstOrFail());
+        $this->inTenant($this->school, function () use ($accompaniment): void {
+            $intervention = new Intervention;
+            $intervention->forceFill([
+                'class_id' => null,
+                'student_id' => $accompaniment->student_id,
+                'accompaniment_id' => $accompaniment->id,
+                'target_type' => InterventionTargetType::Student,
+                'domain_relation' => InterventionDomainRelation::None,
+                'title' => 'Medida',
+                'description_source' => InterventionDescriptionSource::Manual,
+                'status' => InterventionStatus::InProgress,
+                'started_on' => '2026-09-20',
+                'review_on' => '2026-10-01',
+                'support_measure_level' => SupportMeasureLevel::Universal,
+                'support_measure_code' => SupportMeasureCode::PedagogicalDifferentiation,
+                'available_for_reports' => false,
+                'include_in_report' => false,
+                'created_by' => $this->professional->id,
+            ])->save();
+        });
+
+        $this->assertSame(['Aluno Beta Fictício'], $this->listed(['nivel' => 'universal']));
+        $this->assertSame(['Aluno Beta Fictício'], $this->listed(['medida' => 'pedagogical_differentiation']));
+        $this->assertSame(['Aluno Beta Fictício'], $this->listed(['revisao' => 'a-rever']));
+    }
+
+    #[Test]
+    public function every_measure_of_a_multi_measure_record_counts(): void
+    {
+        $measure = $this->measureFor($this->school, $this->classA, $this->alpha, $this->head);
+        $this->inTenant($this->school, fn () => $measure->supportMeasures()->create([
+            'support_measure_level' => 'additional',
+            'support_measure_code' => SupportMeasureCode::SignificantCurricularAdaptation,
+        ]));
+
+        $this->assertSame(['Aluno Alfa Fictício'], $this->listed(['nivel' => 'selective']));
+        $this->assertSame(['Aluno Alfa Fictício'], $this->listed(['nivel' => 'additional']));
+        $this->assertSame(['Aluno Alfa Fictício'], $this->listed(['medida' => 'significant_curricular_adaptation']));
+        // O nível e a medida têm de ser os da MESMA designação.
+        $this->assertSame([], $this->listed(['nivel' => 'selective', 'medida' => 'significant_curricular_adaptation']));
+    }
+
+    #[Test]
+    public function the_total_counts_beyond_the_rows_shown(): void
+    {
+        $this->inTenant($this->school, function (): void {
+            for ($index = 0; $index < AccompanimentController::MAX_ROWS; $index++) {
+                $student = Student::factory()->recycle($this->school)->create();
+                Accompaniment::factory()->recycle($this->school)->create([
+                    'student_id' => $student->id,
+                    'user_id' => $this->professional->id,
+                    'assigned_by' => $this->head->id,
+                    'responsibility' => AccompanimentResponsibility::Tutoring,
+                    'starts_on' => '2026-09-14',
+                    'ends_on' => null,
+                ]);
+            }
+        });
+
+        $props = $this->props();
+        $this->assertCount(AccompanimentController::MAX_ROWS, $props['accompaniments']);
+        $this->assertTrue($props['truncated']);
+        $this->assertSame(AccompanimentController::MAX_ROWS + 2, $props['total']);
+
+        $filtered = $this->props(['responsabilidade' => 'tutoring']);
+        $this->assertSame(AccompanimentController::MAX_ROWS + 1, $filtered['total']);
+        $this->assertCount(AccompanimentController::MAX_ROWS, $filtered['accompaniments']);
+    }
+
+    #[Test]
+    public function in_a_personal_account_the_filters_work_without_any_class(): void
+    {
+        [$teacher, $personal] = $this->personalAccount('Professora Pessoal Fictícia');
+        $student = $this->unenrolled($personal, 'Aluno Sem Turma Fictício');
+        $this->accompany($personal, $student, $teacher, $teacher, ['responsibility' => AccompanimentResponsibility::Consultation]);
+
+        $props = $this->props(['responsabilidade' => 'consultation', 'turma' => $this->classA->ulid], $teacher, $personal);
+
+        $this->assertSame([], $props['filterOptions']['classes']);
+        $this->assertNull($props['filters']['turma']);
+        $this->assertSame(['Aluno Sem Turma Fictício'], array_column($props['accompaniments'], 'identification'));
+        $this->assertSame([], $this->props(['responsabilidade' => 'tutoring'], $teacher, $personal)['accompaniments']);
     }
 }

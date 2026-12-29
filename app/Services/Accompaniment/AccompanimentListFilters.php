@@ -5,17 +5,19 @@ namespace App\Services\Accompaniment;
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
 use App\Models\Enrollment;
+use App\Models\EnrollmentStatus;
 use App\Models\Intervention;
 use App\Models\InterventionSupportMeasure;
+use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Models\SupportModality;
 use App\Models\User;
 use App\Rules\BelongsToCurrentOrganizationSchoolClass;
+use App\Support\Interventions\LegalFrameworkResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -29,17 +31,23 @@ use Illuminate\Validation\Rule;
  *  - turma, ano de escolaridade, medidas, modalidade de apoio e revisão leem o que a lista só mostra
  *    dos acompanhamentos EM CURSO (as turmas, o próximo apoio) e o que a ficha só mostra a quem
  *    acompanha HOJE (as medidas). Por isso só se aplicam à vista «Em curso», e com qualquer um deles
- *    ativo só ficam os acompanhamentos em vigor hoje — um agendado ou terminado nunca é «encontrado»
- *    por uma turma ou uma medida, para o filtro não revelar o que a linha esconde.
+ *    ativo só ficam os acompanhamentos em vigor hoje — um por começar ou terminado nunca é
+ *    «encontrado» por uma turma ou uma medida, para o filtro não revelar o que a linha esconde.
+ *
+ * TURMA E ANO SÃO OS DE AGORA: só as inscrições ATIVAS do aluno, e destas as do ano letivo em curso
+ * (ou, se o aluno não tiver nenhuma no ano em curso, as do ano letivo mais recente em que está
+ * inscrito). Um aluno transferido do 7.º A para o 8.º B é do 8.º B; o 7.º do ano passado não conta.
  *
  * NENHUMA REGRA NOVA. As medidas são as de AccompaniedMeasures (o leitor único da ficha, com a
  * mesma regra de alcance), «a rever» é `Intervention::scopeNeedingReview`, a modalidade é a do apoio
- * em vigor hoje (SupportStudentSlice), e os valores dos filtros são os dos enums que já existem.
+ * em vigor hoje (SupportStudentSlice), e os valores dos filtros são os dos enums que já existem. As
+ * medidas mostram-se agrupadas pelo nível e com a designação que o enquadramento legal em vigor
+ * hoje lhes dá (`levelFor`, `measureLabel`).
  *
- * PARÂMETROS NO URL, validados aqui: um valor inválido — de outra organização, fora do vocabulário,
- * um array — é IGNORADO (a lista abre sem esse filtro, e a página diz quais estão aplicados). A
- * turma valida-se pela organização corrente e só entre as da escola (BelongsToCurrentOrganizationSchoolClass),
- * nunca por `exists:`.
+ * PARÂMETROS NO URL, validados aqui: um valor inválido — de outra organização, fora das opções, fora
+ * do vocabulário, um array — é IGNORADO (a lista abre sem esse filtro, e a página diz quais estão
+ * aplicados). A turma valida-se na organização corrente e só entre as da escola
+ * (BelongsToCurrentOrganizationSchoolClass), nunca por `exists:`, e tem de estar entre as opções.
  */
 final class AccompanimentListFilters
 {
@@ -49,61 +57,131 @@ final class AccompanimentListFilters
     /** Os filtros que leem dados dos acompanhamentos em curso: só na vista «Em curso». */
     public const CURRENT_ONLY = ['turma', 'ano', 'nivel', 'medida', 'modalidade', 'revisao'];
 
+    /** @var list<string> */
+    private const KEYS = ['turma', 'ano', 'responsabilidade', 'nivel', 'medida', 'modalidade', 'revisao'];
+
     public function __construct(
         protected AccompaniedMeasures $measures,
         protected SupportStudentSlice $supports,
+        protected LegalFrameworkResolver $frameworks,
     ) {}
 
     /**
-     * As turmas (e os seus anos de escolaridade) dos alunos que o próprio acompanha HOJE — as
-     * mesmas que a lista já mostra nessas linhas. Nunca as de um acompanhamento agendado ou
-     * terminado.
-     *
-     * @return Collection<int, SchoolClass>
+     * O que os filtros precisam de saber, lido UMA vez por pedido: os alunos que o próprio
+     * acompanha hoje e as turmas de agora de cada um (ver a regra no cabeçalho).
      */
-    public function classesOfCurrent(User $user, CarbonImmutable $today): Collection
+    public function context(User $user, CarbonImmutable $today): AccompanimentListContext
     {
-        return SchoolClass::query()
+        $studentIds = array_values(Accompaniment::query()
+            ->current($today)
+            ->forProfessional($user)
+            ->pluck('student_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->all());
+
+        if ($studentIds === []) {
+            return new AccompanimentListContext([], [], collect());
+        }
+
+        $day = $today->toDateString();
+        $enrollments = Enrollment::query()
             ->inSchool()
-            ->whereIn('classes.id', Enrollment::query()
-                ->inSchool()
-                ->whereIn('student_id', $this->currentStudentIds($user, $today))
-                ->select('class_id'))
-            ->with('academicYear')
+            ->whereIn('student_id', $studentIds)
+            ->where('status', EnrollmentStatus::Active)
+            ->with('schoolClass.academicYear')
             ->get();
+
+        $classesByStudent = [];
+        $classes = [];
+
+        foreach ($enrollments->groupBy('student_id') as $studentId => $ownEnrollments) {
+            $inForce = $ownEnrollments->filter(fn (Enrollment $enrollment): bool => $enrollment->schoolClass->academicYear->starts_on->toDateString() <= $day
+                && $enrollment->schoolClass->academicYear->ends_on->toDateString() >= $day);
+
+            if ($inForce->isEmpty()) {
+                $latest = $ownEnrollments->max(fn (Enrollment $enrollment): string => $enrollment->schoolClass->academicYear->starts_on->toDateString());
+                $inForce = $ownEnrollments->filter(fn (Enrollment $enrollment): bool => $enrollment->schoolClass->academicYear->starts_on->toDateString() === $latest);
+            }
+
+            foreach ($inForce as $enrollment) {
+                $classesByStudent[(int) $studentId][] = (int) $enrollment->class_id;
+                $classes[(int) $enrollment->class_id] = $enrollment->schoolClass;
+            }
+        }
+
+        return new AccompanimentListContext($studentIds, $classesByStudent, collect(array_values($classes)));
     }
 
     /**
-     * @param  Collection<int, SchoolClass>  $classes
-     * @return array{classes: list<array{value: string, label: string}>, grade_levels: list<array{value: string, label: string}>, responsibilities: list<array{value: string, label: string}>, levels: list<array{value: string, label: string}>, measures: list<array{value: string, label: string}>, modalities: list<array{value: string, label: string}>}
+     * @return array{classes: list<array{value: string, label: string}>, grade_levels: list<array{value: string, label: string}>, responsibilities: list<array{value: string, label: string}>, measure_groups: list<array{level: string|null, label: string, any_label: string|null, options: list<array{value: string, label: string}>}>, modalities: list<array{value: string, label: string}>}
      */
-    public function options(Collection $classes): array
+    public function options(AccompanimentListContext $context, Organization $organization, CarbonImmutable $today): array
     {
-        $sorted = $classes
+        $sorted = $context->classes
             ->sortBy([
-                fn (SchoolClass $a, SchoolClass $b): int => strcmp((string) $b->academicYear->starts_on, (string) $a->academicYear->starts_on),
+                fn (SchoolClass $a, SchoolClass $b): int => strcmp($b->academicYear->starts_on->toDateString(), $a->academicYear->starts_on->toDateString()),
                 fn (SchoolClass $a, SchoolClass $b): int => strnatcasecmp($a->label, $b->label),
-            ])
-            ->values();
-
-        $gradeLevels = $classes
-            ->pluck('grade_level')
-            ->filter(fn ($value): bool => is_string($value) && trim($value) !== '')
-            ->unique()
-            ->sort(fn (string $a, string $b): int => strnatcasecmp($a, $b))
-            ->values();
+            ]);
 
         return [
             'classes' => array_values($sorted->map(fn (SchoolClass $class): array => [
                 'value' => $class->ulid,
                 'label' => $class->label.' · '.$class->academicYear->label,
             ])->all()),
-            'grade_levels' => array_values($gradeLevels->map(fn (string $level): array => ['value' => $level, 'label' => $level])->all()),
+            'grade_levels' => array_map(fn (string $level): array => ['value' => $level, 'label' => $level], $context->gradeLevels()),
             'responsibilities' => AccompanimentResponsibility::options(),
-            'levels' => array_map(fn (SupportMeasureLevel $level): array => ['value' => $level->value, 'label' => $level->label()], SupportMeasureLevel::cases()),
-            'measures' => array_map(fn (SupportMeasureCode $code): array => ['value' => $code->value, 'label' => $code->label()], SupportMeasureCode::cases()),
+            'measure_groups' => $this->measureGroups($organization, $today),
             'modalities' => SupportModality::options(),
         ];
+    }
+
+    /**
+     * As medidas do catálogo agrupadas pelo nível em que o enquadramento legal em vigor hoje as põe,
+     * com a designação que esse enquadramento lhes dá — a mesma leitura da ficha. Uma medida que a
+     * redação de hoje não nomeia (de uma redação anterior) fica num grupo à parte, com o nome do
+     * catálogo: continua a poder procurar-se nos registos antigos.
+     *
+     * @return list<array{level: string|null, label: string, any_label: string|null, options: list<array{value: string, label: string}>}>
+     */
+    private function measureGroups(Organization $organization, CarbonImmutable $today): array
+    {
+        $framework = $this->frameworks->for($organization, $today);
+        $byLevel = [];
+        $unnamed = [];
+
+        foreach (SupportMeasureCode::cases() as $code) {
+            $level = $framework->levelFor($code);
+
+            if ($level === null) {
+                $unnamed[] = ['value' => $code->value, 'label' => $code->label()];
+
+                continue;
+            }
+
+            $byLevel[$level->value][] = ['value' => $code->value, 'label' => $framework->measureLabel($code)];
+        }
+
+        $groups = [];
+
+        foreach (SupportMeasureLevel::cases() as $level) {
+            $groups[] = [
+                'level' => $level->value,
+                'label' => $level->label(),
+                'any_label' => match ($level) {
+                    SupportMeasureLevel::Universal => 'Qualquer medida universal',
+                    SupportMeasureLevel::Selective => 'Qualquer medida seletiva',
+                    SupportMeasureLevel::Additional => 'Qualquer medida adicional',
+                },
+                'options' => $byLevel[$level->value] ?? [],
+            ];
+        }
+
+        if ($unnamed !== []) {
+            $groups[] = ['level' => null, 'label' => 'Designações de redações anteriores', 'any_label' => null, 'options' => $unnamed];
+        }
+
+        return $groups;
     }
 
     /**
@@ -111,17 +189,13 @@ final class AccompanimentListFilters
      * a responsabilidade.
      *
      * @param  array<string, mixed>  $query  os parâmetros do URL
-     * @param  Collection<int, SchoolClass>  $classes  as turmas que o filtro «Ano» pode ler
      * @return array{turma: string|null, ano: string|null, responsabilidade: string|null, nivel: string|null, medida: string|null, modalidade: string|null, revisao: string|null}
      */
-    public function parse(array $query, string $state, Collection $classes): array
+    public function parse(array $query, string $state, AccompanimentListContext $context): array
     {
-        $gradeLevels = $classes->pluck('grade_level')->filter(fn ($value): bool => is_string($value) && $value !== '')->unique()->values()->all();
-
-        // A turma: só as da escola (como as linhas da lista), e sempre na organização corrente.
         $validator = Validator::make($query, [
-            'turma' => ['nullable', 'string', 'max:26', new BelongsToCurrentOrganizationSchoolClass('ulid')],
-            'ano' => ['nullable', 'string', 'max:40', Rule::in($gradeLevels)],
+            'turma' => ['nullable', 'string', 'max:26', new BelongsToCurrentOrganizationSchoolClass('ulid'), Rule::in($context->classes->pluck('ulid')->all())],
+            'ano' => ['nullable', 'string', 'max:40', Rule::in($context->gradeLevels())],
             'responsabilidade' => ['nullable', 'string', Rule::enum(AccompanimentResponsibility::class)],
             'nivel' => ['nullable', 'string', Rule::enum(SupportMeasureLevel::class)],
             'medida' => ['nullable', 'string', Rule::enum(SupportMeasureCode::class)],
@@ -132,7 +206,7 @@ final class AccompanimentListFilters
         $valid = $validator->valid();
         $filters = [];
 
-        foreach (['turma', 'ano', 'responsabilidade', 'nivel', 'medida', 'modalidade', 'revisao'] as $key) {
+        foreach (self::KEYS as $key) {
             $value = $valid[$key] ?? null;
             $filters[$key] = is_string($value) && $value !== '' ? $value : null;
         }
@@ -166,7 +240,7 @@ final class AccompanimentListFilters
      * @param  Builder<Accompaniment>  $query
      * @param  array<string, string|null>  $filters
      */
-    public function apply(Builder $query, array $filters, User $user, CarbonImmutable $today): void
+    public function apply(Builder $query, array $filters, AccompanimentListContext $context, User $user, CarbonImmutable $today): void
     {
         if ($filters['responsabilidade'] !== null) {
             $query->holdingResponsibility($filters['responsabilidade']);
@@ -176,7 +250,7 @@ final class AccompanimentListFilters
             return;
         }
 
-        $query->current($today)->whereIn('student_id', $this->matchingStudents($filters, $user, $today));
+        $query->current($today)->whereIn('student_id', $this->matchingStudents($filters, $context, $user, $today));
     }
 
     /**
@@ -185,23 +259,18 @@ final class AccompanimentListFilters
      * @param  array<string, string|null>  $filters
      * @return list<int>
      */
-    private function matchingStudents(array $filters, User $user, CarbonImmutable $today): array
+    private function matchingStudents(array $filters, AccompanimentListContext $context, User $user, CarbonImmutable $today): array
     {
-        $ids = $this->currentStudentIds($user, $today);
+        $ids = $context->studentIds;
 
         if ($ids !== [] && ($filters['turma'] !== null || $filters['ano'] !== null)) {
-            $ids = array_values(Enrollment::query()
-                ->inSchool()
-                ->whereIn('student_id', $ids)
-                ->whereIn('class_id', SchoolClass::query()
-                    ->inSchool()
-                    ->when($filters['turma'] !== null, fn (Builder $classes) => $classes->where('ulid', $filters['turma']))
-                    ->when($filters['ano'] !== null, fn (Builder $classes) => $classes->where('grade_level', $filters['ano']))
-                    ->select('classes.id'))
-                ->pluck('student_id')
-                ->map(fn ($id): int => (int) $id)
-                ->unique()
-                ->all());
+            $wanted = $context->classes
+                ->filter(fn (SchoolClass $class): bool => ($filters['turma'] === null || $class->ulid === $filters['turma'])
+                    && ($filters['ano'] === null || $class->grade_level === $filters['ano']))
+                ->map(fn (SchoolClass $class): int => (int) $class->getKey())
+                ->all();
+
+            $ids = array_values(array_filter($ids, fn (int $id): bool => array_intersect($context->classesByStudent[$id] ?? [], $wanted) !== []));
         }
 
         if ($ids !== [] && $filters['modalidade'] !== null) {
@@ -257,19 +326,5 @@ final class AccompanimentListFilters
         }
 
         return false;
-    }
-
-    /**
-     * @return list<int>
-     */
-    private function currentStudentIds(User $user, CarbonImmutable $today): array
-    {
-        return array_values(Accompaniment::query()
-            ->current($today)
-            ->forProfessional($user)
-            ->pluck('student_id')
-            ->map(fn ($id): int => (int) $id)
-            ->unique()
-            ->all());
     }
 }

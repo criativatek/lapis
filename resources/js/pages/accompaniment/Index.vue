@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { HandHeart, ListFilter, Plus, X } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import EndAccompanimentDialog from '@/components/accompaniment/EndAccompanimentDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
@@ -48,12 +48,14 @@ export type ListFilters = {
 
 type Option = { value: string; label: string };
 
+/** As medidas agrupadas pelo nível do enquadramento em vigor; `level` null = redações anteriores. */
+export type MeasureGroup = { level: string | null; label: string; any_label: string | null; options: Option[] };
+
 export type FilterOptions = {
     classes: Option[];
     grade_levels: Option[];
     responsibilities: Option[];
-    levels: Option[];
-    measures: Option[];
+    measure_groups: MeasureGroup[];
     modalities: Option[];
 };
 
@@ -91,11 +93,44 @@ const EMPTY_FILTERS: ListFilters = { turma: null, ano: null, responsabilidade: n
 /** Só na vista «Em curso»: leem as turmas, as medidas e os apoios de quem se acompanha hoje. */
 const CURRENT_ONLY: (keyof ListFilters)[] = ['turma', 'ano', 'nivel', 'medida', 'modalidade', 'revisao'];
 
+/** As props mudam a cada visita (e na mudança de página). */
+const RELOADED = ['accompaniments', 'filter', 'filters', 'total', 'truncated'];
+
+/** Espera antes de aplicar: as setas num select fechado mudam o valor a cada passo (WCAG 3.2.2). */
+const APPLY_DELAY_MS = 600;
+
 const appliedFilters = computed<ListFilters>(() => ({ ...EMPTY_FILTERS, ...(props.filters ?? {}) }));
 const options = computed<FilterOptions>(
-    () => props.filterOptions ?? { classes: [], grade_levels: [], responsibilities: [], levels: [], measures: [], modalities: [] },
+    () => props.filterOptions ?? { classes: [], grade_levels: [], responsibilities: [], measure_groups: [], modalities: [] },
 );
 const activeCount = computed(() => Object.values(appliedFilters.value).filter((value) => value !== null).length);
+
+/**
+ * O RASCUNHO dos filtros: parte do que o servidor aplicou e acumula as escolhas ainda por
+ * aplicar — duas escolhas rápidas seguidas nunca se perdem uma à outra. Volta a alinhar com
+ * o servidor a cada resposta (e no «Atrás»).
+ */
+const draft = reactive<ListFilters>({ ...appliedFilters.value });
+
+let pending: ReturnType<typeof setTimeout> | null = null;
+
+watch(appliedFilters, (applied) => {
+    if (pending === null) {
+        Object.assign(draft, applied);
+    }
+});
+
+function cancelPending(): void {
+    if (pending !== null) {
+        clearTimeout(pending);
+        pending = null;
+    }
+}
+
+onBeforeUnmount(cancelPending);
+
+/** «Medida»: um só campo, «Qualquer medida <nível>» (`nivel`) ou uma medida (`medida`). */
+const measureChoice = computed(() => (draft.medida ? `medida:${draft.medida}` : draft.nivel ? `nivel:${draft.nivel}` : ''));
 const filtering = computed(() => activeCount.value > 0);
 const total = computed(() => props.total ?? props.accompaniments.length);
 
@@ -116,20 +151,40 @@ function visit(estado: Props['filter'], filters: ListFilters): void {
         }
     }
 
-    router.get('/acompanhamento/alunos', query, { preserveState: true, preserveScroll: true });
+    router.get('/acompanhamento/alunos', query, { preserveState: true, preserveScroll: true, only: RELOADED });
+}
+
+/** Aplica já o que estiver no rascunho (ao sair do campo, ou passado o atraso). */
+function flush(): void {
+    if (pending === null) {
+        return;
+    }
+
+    cancelPending();
+    visit(props.filter, { ...draft });
 }
 
 function setFilter(filter: Props['filter']): void {
-    visit(filter, appliedFilters.value);
+    cancelPending();
+    visit(filter, { ...draft });
 }
 
 function change(key: keyof ListFilters, value: string | number | null): void {
-    const normalised = value === null || value === '' ? null : String(value);
+    draft[key] = value === null || value === '' ? null : String(value);
+    cancelPending();
+    pending = setTimeout(flush, APPLY_DELAY_MS);
+}
 
-    visit(props.filter, { ...appliedFilters.value, [key]: normalised });
+function changeMeasure(value: string | number | null): void {
+    const [kind, code] = String(value ?? '').split(':');
+
+    draft.nivel = kind === 'nivel' && code ? code : null;
+    change('medida', kind === 'medida' && code ? code : null);
 }
 
 function clearFilters(): void {
+    cancelPending();
+    Object.assign(draft, EMPTY_FILTERS);
     visit(props.filter, EMPTY_FILTERS);
 }
 
@@ -209,9 +264,9 @@ function end(row: AccompanimentRow): void {
                     <Label for="filter-responsibility">Responsabilidade</Label>
                     <NativeSelect
                         id="filter-responsibility"
-                        :model-value="appliedFilters.responsabilidade ?? ''"
+                        :model-value="draft.responsabilidade ?? ''"
                         class="min-h-11"
-                        @update:model-value="(value) => change('responsabilidade', value)"
+                        @update:model-value="(value) => change('responsabilidade', value)" @blur="flush"
                     >
                         <option value="">Todas</option>
                         <option v-for="option in options.responsibilities" :key="option.value" :value="option.value">{{ option.label }}</option>
@@ -221,14 +276,14 @@ function end(row: AccompanimentRow): void {
                 <template v-if="filter === 'vigentes'">
                     <div v-if="options.classes.length > 0" class="grid gap-1">
                         <Label for="filter-class">Turma</Label>
-                        <NativeSelect id="filter-class" :model-value="appliedFilters.turma ?? ''" class="min-h-11" @update:model-value="(value) => change('turma', value)">
+                        <NativeSelect id="filter-class" :model-value="draft.turma ?? ''" class="min-h-11" @update:model-value="(value) => change('turma', value)" @blur="flush">
                             <option value="">Todas</option>
                             <option v-for="option in options.classes" :key="option.value" :value="option.value">{{ option.label }}</option>
                         </NativeSelect>
                     </div>
                     <div v-if="options.grade_levels.length > 0" class="grid gap-1">
                         <Label for="filter-grade">Ano de escolaridade</Label>
-                        <NativeSelect id="filter-grade" :model-value="appliedFilters.ano ?? ''" class="min-h-11" @update:model-value="(value) => change('ano', value)">
+                        <NativeSelect id="filter-grade" :model-value="draft.ano ?? ''" class="min-h-11" @update:model-value="(value) => change('ano', value)" @blur="flush">
                             <option value="">Todos</option>
                             <option v-for="option in options.grade_levels" :key="option.value" :value="option.value">{{ option.label }}</option>
                         </NativeSelect>
@@ -237,37 +292,34 @@ function end(row: AccompanimentRow): void {
                         <Label for="filter-modality">Modalidade de apoio</Label>
                         <NativeSelect
                             id="filter-modality"
-                            :model-value="appliedFilters.modalidade ?? ''"
+                            :model-value="draft.modalidade ?? ''"
                             class="min-h-11"
-                            @update:model-value="(value) => change('modalidade', value)"
+                            @update:model-value="(value) => change('modalidade', value)" @blur="flush"
                         >
                             <option value="">Todas</option>
                             <option v-for="option in options.modalities" :key="option.value" :value="option.value">{{ option.label }}</option>
                         </NativeSelect>
                     </div>
                     <div class="grid gap-1">
-                        <Label for="filter-level">Nível da medida</Label>
-                        <NativeSelect id="filter-level" :model-value="appliedFilters.nivel ?? ''" class="min-h-11" @update:model-value="(value) => change('nivel', value)">
-                            <option value="">Todos</option>
-                            <option v-for="option in options.levels" :key="option.value" :value="option.value">{{ option.label }}</option>
-                        </NativeSelect>
-                    </div>
-                    <div class="grid gap-1">
                         <Label for="filter-measure">Medida</Label>
-                        <NativeSelect id="filter-measure" :model-value="appliedFilters.medida ?? ''" class="min-h-11" @update:model-value="(value) => change('medida', value)">
+                        <NativeSelect id="filter-measure" :model-value="measureChoice" class="min-h-11" @update:model-value="changeMeasure" @blur="flush">
                             <option value="">Todas</option>
-                            <option v-for="option in options.measures" :key="option.value" :value="option.value">{{ option.label }}</option>
+                            <optgroup v-for="group in options.measure_groups" :key="group.level ?? 'anteriores'" :label="group.label">
+                                <option v-if="group.level && group.any_label" :value="`nivel:${group.level}`">{{ group.any_label }}</option>
+                                <option v-for="option in group.options" :key="option.value" :value="`medida:${option.value}`">{{ option.label }}</option>
+                            </optgroup>
                         </NativeSelect>
                     </div>
                     <div class="grid gap-1">
                         <Label for="filter-review">Revisão</Label>
-                        <NativeSelect id="filter-review" :model-value="appliedFilters.revisao ?? ''" class="min-h-11" @update:model-value="(value) => change('revisao', value)">
+                        <NativeSelect id="filter-review" :model-value="draft.revisao ?? ''" class="min-h-11" @update:model-value="(value) => change('revisao', value)" @blur="flush">
                             <option value="">Indiferente</option>
                             <option value="a-rever">Com medidas a rever</option>
                         </NativeSelect>
                     </div>
                     <p class="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
-                        Turma, medidas, apoios e revisão referem-se aos acompanhamentos em curso hoje.
+                        Turma, ano de escolaridade, medida, modalidade e revisão referem-se aos acompanhamentos em curso hoje e às
+                        turmas atuais de cada aluno; os acompanhamentos por começar não entram com estes filtros.
                     </p>
                 </template>
             </div>

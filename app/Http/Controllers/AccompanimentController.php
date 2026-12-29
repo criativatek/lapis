@@ -81,9 +81,10 @@ class AccompanimentController extends Controller
         $today = $day->toDateString();
 
         // OS FILTROS (EE03) só estreitam a lista própria; os inválidos ignoram-se
-        // (AccompanimentListFilters). As opções são as turmas que a lista já mostra.
-        $filterClasses = $this->listFilters->classesOfCurrent($user, $day);
-        $filters = $this->listFilters->parse($request->query(), $filter, $filterClasses);
+        // (AccompanimentListFilters). O contexto (alunos de hoje e as suas turmas de
+        // agora) lê-se uma vez e serve a validação, o filtro e as opções.
+        $filterContext = $this->listFilters->context($user, $day);
+        $filters = $this->listFilters->parse($request->query(), $filter, $filterContext);
 
         $listQuery = Accompaniment::query()
             ->forProfessional($user)
@@ -92,7 +93,7 @@ class AccompanimentController extends Controller
                 ->where(fn (Builder $inner) => $inner->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today)))
             ->when($filter === 'terminados', fn (Builder $query) => $query
                 ->where(fn (Builder $inner) => $inner->whereNotNull('ended_at')->orWhereDate('ends_on', '<', $today)));
-        $this->listFilters->apply($listQuery, $filters, $user, $day);
+        $this->listFilters->apply($listQuery, $filters, $filterContext, $user, $day);
 
         $total = (clone $listQuery)->count();
 
@@ -189,7 +190,8 @@ class AccompanimentController extends Controller
             'total' => $total,
             'filter' => $filter,
             'filters' => $filters,
-            'filterOptions' => $this->listFilters->options($filterClasses),
+            // Uma função: uma visita parcial (`only`) que não as peça não as recalcula.
+            'filterOptions' => fn (): array => $this->listFilters->options($filterContext, $organization, $day),
             'canCreate' => $this->mayCreate($user, $organization),
             'area' => $this->areaFor($user, $organization),
             'canMergeStudents' => DuplicateStudentsHint::canMerge($user),

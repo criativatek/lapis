@@ -117,7 +117,8 @@ mantém-se como foi escrito.
   coluna `responsibility` ficou como legado (a principal).
 - **EE03 — filtros da lista (0.335.13).** A lista «Alunos acompanhados» (`AccompanimentController::index`)
   ganhou filtros no servidor, com o estado no URL: responsabilidade (nas vistas «Em curso» e
-  «Terminados»), turma, ano de escolaridade (`classes.grade_level`), nível da medida e medida
+  «Terminados»), turma e ano de escolaridade (`classes.grade_level`) das inscrições ativas do ano letivo
+  em curso (ou do mais recente do aluno), medida ou qualquer medida de um nível
   (`SupportMeasureLevel`, `SupportMeasureCode`, lidos como a ficha os lê — `AccompaniedMeasures`),
   modalidade de apoio (`SupportModality`, apoios em vigor hoje) e «com medidas a rever»
   (`Intervention::scopeNeedingReview`). Os filtros da vista «Em curso» só encontram acompanhamentos em

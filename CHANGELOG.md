@@ -30,8 +30,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **Educação Especial e Inclusão: filtros na lista dos alunos acompanhados.** Sem migrações; os seus dados não mudam.
 
 ### Novo
-- Educação Especial e Inclusão — Alunos acompanhados: botão **Filtros**, com responsabilidade, turma, ano de escolaridade, modalidade de apoio, nível da medida, medida e «Com medidas a rever». Os filtros ficam no endereço da página (pode guardá-lo ou partilhá-lo, e o «Atrás» do navegador volta ao filtro anterior), a página diz quantos resultados há e «Limpar filtros» repõe a lista completa.
-- Turma, medidas, apoios e revisão referem-se aos acompanhamentos em curso hoje; nos terminados, filtra-se pela responsabilidade. Os filtros só estreitam a sua lista: nunca mostram alunos que não acompanha.
+- Educação Especial e Inclusão — Alunos acompanhados: botão **Filtros**, com responsabilidade, turma, ano de escolaridade, modalidade de apoio, medida (uma medida ou qualquer medida de um nível) e «Com medidas a rever». Os filtros ficam no endereço da página (pode guardá-lo ou partilhá-lo, e o «Atrás» do navegador volta ao filtro anterior), a página diz quantos resultados há e «Limpar filtros» repõe a lista completa.
+- Turma, ano de escolaridade, medida, modalidade e revisão referem-se aos acompanhamentos em curso hoje e à turma atual de cada aluno (sem inscrições de que saiu nem de anos anteriores); os acompanhamentos por começar não entram com estes filtros. Nos terminados, filtra-se pela responsabilidade. Os filtros só estreitam a sua lista: nunca mostram alunos que não acompanha.
 
 ### Interno
 - As medidas que chegam a cada aluno passam a ler-se por um só caminho, partilhado pela ficha do aluno e pelos filtros, para os dois nunca discordarem.
