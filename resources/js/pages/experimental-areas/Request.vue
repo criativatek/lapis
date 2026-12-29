@@ -53,7 +53,11 @@ function submit(): void {
     <div class="mx-auto w-full max-w-2xl space-y-6 p-4">
         <Heading
             :title="`${area.name} — experimentação gratuita`"
-            description="Leia as condições e peça o acesso. A resposta aparece nesta página."
+            :description="
+                area.canRequest
+                    ? 'Leia as condições e peça o acesso. A resposta aparece nesta página.'
+                    : 'O estado do seu acesso a esta área.'
+            "
         />
 
         <p
