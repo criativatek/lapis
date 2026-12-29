@@ -184,6 +184,8 @@ const labels: Record<string, string> = {
     'commercial.voucher_redeemed': 'Código promocional usado',
     'commercial.payment_requested': 'Pagamento por transferência pedido',
     'capability.voucher_redeemed': 'Código de funcionalidade usado',
+    'experimental_area.activated': 'Área experimental ativada',
+    'experimental_area.granted': 'Área experimental concedida pela plataforma',
 };
 
 export function auditEventLabel(event: string): string {

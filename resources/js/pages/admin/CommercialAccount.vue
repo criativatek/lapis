@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
+import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/usageFormat';
 
@@ -100,6 +101,8 @@ type CapabilityGrant = {
     modules: CapabilityModule[];
     /** Dias sugeridos para a renovar, a contar do fim atual. */
     renewalDays?: number;
+    /** Concessão de uma área experimental: terminada, deixa a área em consulta. */
+    areaGrant?: boolean;
 };
 type CapabilityDefaults = {
     experimentalKeys: string[];
@@ -108,6 +111,8 @@ type CapabilityDefaults = {
     higherEducationDays?: number;
     /** Fim da fase experimental do Superior; null sem data configurada. */
     higherEducationEndsOn?: string | null;
+    /** Dias sugeridos pelo servidor para cada capacidade experimental sozinha. */
+    experimentalDaysByKey?: Record<string, number>;
 };
 
 const props = defineProps<{
@@ -229,18 +234,27 @@ const higherEducationAlone = computed(
                 ),
         ),
 );
+// A duração sugerida vem do servidor, capacidade a capacidade; com várias, vale a menor
+// (a mesma regra de ExperimentalCapabilities::suggestedDays).
 const suggestedDays = computed(() => {
-    if (grantsHigherEducation.value) {
-        const days =
-            props.capabilityDefaults?.higherEducationDays ??
-            experimentalDays.value;
+    const keys = capabilityGrantForm.module_keys.filter((key) =>
+        (props.capabilityDefaults?.experimentalKeys ?? []).includes(key),
+    );
 
-        return higherEducationAlone.value
-            ? days
-            : Math.min(days, experimentalDays.value);
+    if (keys.length === 0) {
+        return null;
     }
 
-    return grantsExperimental.value ? experimentalDays.value : null;
+    return Math.min(
+        ...keys.map(
+            (key) =>
+                props.capabilityDefaults?.experimentalDaysByKey?.[key] ??
+                (key === 'higher_education'
+                    ? props.capabilityDefaults?.higherEducationDays
+                    : undefined) ??
+                experimentalDays.value,
+        ),
+    );
 });
 // Uma capacidade experimental sugere a sua duração (o Ensino Superior, até ao fim da fase
 // experimental): só muda sozinha enquanto ninguém a tiver mexido (30 ou a sugestão anterior).
@@ -258,12 +272,21 @@ function grantCapabilities(): void {
         { preserveScroll: true, onSuccess: () => capabilityGrantForm.reset() },
     );
 }
+function revokeMessage(grant: CapabilityGrant): string {
+    return grant.areaGrant
+        ? 'Revogar esta concessão da área experimental? Termina já, e com ela as outras concessões não revogadas da mesma área nesta organização (em vigor ou terminadas): a área fecha e deixa de ficar em consulta. Nenhum dado se apaga.'
+        : 'Revogar esta atribuição temporária? Termina já, com as renovações agendadas das mesmas capacidades. Nenhum dado se apaga.';
+}
+// Uma concessão de área terminada (e não revogada) ainda deixa a área em consulta: revoga-se para a fechar.
+function canRevoke(grant: CapabilityGrant): boolean {
+    return (
+        grant.active ||
+        Boolean(grant.scheduled) ||
+        (Boolean(grant.areaGrant) && !grant.revokedAt)
+    );
+}
 function revokeCapabilityGrant(grant: CapabilityGrant): void {
-    if (
-        confirm(
-            'Revogar esta atribuição temporária? Termina já, com as renovações agendadas das mesmas capacidades. Nenhum dado se apaga.',
-        )
-    ) {
+    if (confirm(revokeMessage(grant))) {
         router.post(
             `/admin/accounts/${props.account.ulid}/capability-grants/${grant.ulid}/revoke`,
             {},
@@ -768,7 +791,10 @@ const hasUnknownCondition = computed(
                             v-model="capabilityGrantForm.reason"
                             required
                             maxlength="500"
-                            class="mt-1 w-full rounded-md border border-border px-3 py-2"
+                            class="mt-1 w-full rounded-md border border-border px-3 py-2" />
+                        <InputError
+                            :message="capabilityGrantForm.errors.reason"
+                            data-testid="capability-grant-reason-error"
                     /></label>
                 </div>
                 <Button :disabled="capabilityGrantForm.processing"
@@ -811,9 +837,10 @@ const hasUnknownCondition = computed(
                             @click="renewCapabilityGrant(grant)"
                             >Renovar</Button
                         ><Button
-                            v-if="grant.active || grant.scheduled"
+                            v-if="canRevoke(grant)"
                             variant="outline"
                             size="sm"
+                            data-testid="capability-grant-revoke"
                             @click="revokeCapabilityGrant(grant)"
                             >Revogar</Button
                         >

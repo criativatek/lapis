@@ -224,6 +224,26 @@ class HigherEducationConditionsTest extends TestCase
     }
 
     /**
+     * A partilha de materiais muda as versões dos três documentos: quem aderiu às condições do superior volta a ter
+     * de aceitar. É por isso que a data deve coincidir, sempre que possível, com outra mudança já anunciada.
+     */
+    public function test_the_material_sharing_version_asks_for_the_acceptance_again(): void
+    {
+        config(['lapis.legal.material_sharing_effective_from' => now()->addDay()->toDateString()]);
+        $this->accept()->assertSessionHasNoErrors();
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher));
+        $before = LegalDocuments::documentVersions();
+
+        $this->travel(2)->days();
+
+        $this->assertNotSame($before, LegalDocuments::documentVersions());
+        $this->assertFalse(Conditions::accepted($this->organization, $this->teacher));
+
+        $this->accept()->assertSessionHasNoErrors();
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher));
+    }
+
+    /**
      * A versão da Educação Especial e Inclusão muda a Política e o Acordo: quem aderiu às condições do superior volta
      * a ter de aceitar. É por isso que a data deve coincidir, sempre que possível, com outra mudança já anunciada.
      */

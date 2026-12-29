@@ -419,6 +419,10 @@ plataforma — esta fatia também nunca escreve:
   credenciais, não dados pedagógicos. Não são exportados nem importados, e não mudaram
   a versão do esquema; depois de um restauro geram-se cartões novos.
 - `ReportSection`, `ReportTemplate`, `ReportLibraryEntry`
+- As partilhas de elementos de avaliação entre colegas (`material_shares`,
+  [domain-model.md §10.27](domain-model.md)): são relações entre membros de uma
+  organização, como os convites. Não são exportadas nem importadas, e não mudaram a
+  versão do esquema; a cópia que um colega fez é um elemento como os outros.
 - O histórico da responsabilidade pelas turmas (`class_teaching_periods`,
   [domain-model.md §2.2](domain-model.md)) — é registo da organização, não dado
   pedagógico do professor: não é exportado nem importado, e não mudou a versão

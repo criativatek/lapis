@@ -12,6 +12,8 @@ import CriterionNote from '@/components/instruments/CriterionNote.vue';
 import DeleteInstrumentButton from '@/components/instruments/DeleteInstrumentButton.vue';
 import DomainAssignmentCallout from '@/components/instruments/DomainAssignmentCallout.vue';
 import type { DomainAssignment } from '@/components/instruments/DomainAssignmentCallout.vue';
+import ShareInstrumentDialog from '@/components/instruments/ShareInstrumentDialog.vue';
+import type { InstrumentSharing } from '@/components/instruments/ShareInstrumentDialog.vue';
 import StudentCommentButton from '@/components/instruments/StudentCommentButton.vue';
 import AssessmentAdaptationsNotice from '@/components/interventions/AssessmentAdaptationsNotice.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
@@ -178,6 +180,10 @@ const props = withDefaults(defineProps<{
     can_edit?: boolean;
     /** O elemento não tem resultados registados e o utilizador pode editar a turma: pode eliminar-se. */
     can_delete?: boolean;
+    // «Partilhar com um colega» (só a estrutura): ausentes quando a ação não se oferece. A lista
+    // (`sharing`) só chega quando o diálogo a pede.
+    sharingSummary?: { count: number } | null;
+    sharing?: InstrumentSharing | null;
     /** E09: quem levanta o bloqueio de um antigo aluno e em que página (só apresentação). */
     enrollmentExceptions?: { can_grant: boolean; granted_by_owner: boolean; url: string };
     /** Perguntas ainda sem domínio e o passo que o resolve (ver DomainAssignmentCallout). */
@@ -3619,6 +3625,13 @@ function revertCancellation(): void {
                     <Link v-if="canEditGrid" :href="`/instruments/${instrument.ulid}/edit`" class="text-sm text-muted-foreground hover:underline">
                         Editar elemento de avaliação
                     </Link>
+                    <ShareInstrumentDialog
+                        v-if="sharingSummary"
+                        :instrument-ulid="instrument.ulid"
+                        :summary="sharingSummary"
+                        :sharing="sharing"
+                        :schedule="queuePageWrite"
+                    />
                 </div>
                 <div v-if="canEditGrid" class="flex flex-wrap items-center justify-end gap-3 border-l border-border pl-3">
                     <DeleteInstrumentButton v-if="can_delete" :ulid="instrument.ulid" :title="instrument.title" />

@@ -39,6 +39,7 @@ use App\Support\Commercial\PaymentCorrectionException;
 use App\Support\Commercial\SubscriptionCondition;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\ExperimentalCapabilities;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -298,6 +299,10 @@ class AdminCommercialController extends Controller
                     'active' => $grant->revoked_at === null && $grant->starts_at->lte(now()) && $grant->expires_at->gt(now()),
                     // Uma renovação agendada (começa no fim da atual): ainda não dá acesso, mas revoga-se.
                     'scheduled' => $grant->revoked_at === null && $grant->starts_at->gt(now()),
+                    // Uma concessão de área experimental terminada deixa a área em consulta: o operador
+                    // pode revogá-la para a fechar.
+                    'areaGrant' => ($area = ExperimentalAreas::forGrantReason($grant->reason)) !== null
+                        && $grant->modules->contains('key', $area->moduleKey()),
                     'modules' => $grant->modules->map(fn (Module $module): array => ['key' => $module->key, 'name' => $module->name]),
                     // A renovação começa onde esta acaba: a sugestão conta a partir daí.
                     'renewalDays' => ExperimentalCapabilities::suggestedDays(
@@ -306,7 +311,7 @@ class AdminCommercialController extends Controller
                     ),
                 ])->values(),
             // As capacidades experimentais (o Acompanhamento) sugerem 90 dias, renováveis (decisão de 2026-12-09).
-            'capabilityDefaults' => ['experimentalKeys' => ExperimentalCapabilities::KEYS, 'experimentalDays' => ExperimentalCapabilities::DEFAULT_DAYS, 'higherEducationDays' => ExperimentalCapabilities::suggestedDays(['higher_education']), 'higherEducationEndsOn' => ExperimentalCapabilities::higherEducationEndsOn()?->format('d/m/Y')],
+            'capabilityDefaults' => ['experimentalKeys' => ExperimentalCapabilities::KEYS, 'experimentalDays' => ExperimentalCapabilities::DEFAULT_DAYS, 'higherEducationDays' => ExperimentalCapabilities::suggestedDays(['higher_education']), 'higherEducationEndsOn' => ExperimentalCapabilities::higherEducationEndsOn()?->format('d/m/Y'), 'experimentalDaysByKey' => ExperimentalCapabilities::suggestedDaysByKey()],
             'payments' => $payments->map(fn (SubscriptionPayment $payment): array => [
                 'ulid' => $payment->ulid,
                 'amount_cents' => $payment->amount_cents,
