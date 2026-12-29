@@ -170,6 +170,16 @@ return [
         // PESQUISA E A PREFERÊNCIA NÃO EXISTEM — não há outra chave. Vale no próprio dia, sem anúncio prévio.
         'colleague_search_effective_from' => env('LAPIS_LEGAL_COLLEAGUE_SEARCH_DATE'),
 
+        // A VERSÃO QUE DESCREVE A PARTILHA DE MATERIAIS PEDAGÓGICOS ENTRE UTILIZADORES: os Termos, a Política e o
+        // Acordo passam a descrever a partilha da estrutura de um material com outro professor, por email, com ou sem
+        // conta e de qualquer escola — o que é partilhado (nunca dados de alunos), o tratamento do endereço de quem
+        // recebe, os convites a quem não tem conta, a responsabilidade de quem partilha, a cópia independente e a
+        // revogação. Independente das outras datas. Vazia por defeito: sem data (ou com uma data futura ou inválida)
+        // os documentos ficam exatamente como estavam. Definir esta data (YYYY-MM-DD) é o ato deliberado de publicar
+        // a nova versão; vale no próprio dia, sem anúncio prévio (PrivacyVersion), e deve ser definida no mesmo
+        // momento em que se liga a partilha de materiais entre contas, nunca depois.
+        'material_sharing_effective_from' => env('LAPIS_LEGAL_MATERIAL_SHARING_DATE'),
+
         // A VERSÃO QUE DESCREVE O ACESSO DO ALUNO À AUTOAVALIAÇÃO (0.285.0): os Termos, a Política e o Acordo passam a
         // dizer que um aluno, sem conta, pode preencher a sua autoavaliação com um código ou uma ligação, numa sessão
         // temporária, e que dados isso trata. Escrita aqui, com a data de publicação, porque a funcionalidade entra
