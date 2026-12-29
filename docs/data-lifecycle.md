@@ -210,7 +210,7 @@ e nas ações correspondentes, em `main`.
 
 | O quê | Quando | Quem executa |
 |---|---|---|
-| Identidade de uma conta pessoal encerrada (professor, identidades e fotografias dos alunos, identidade da escola, texto dos acompanhamentos); as linhas pedagógicas ficam | Fim da janela de 60 dias | `retention:execute`, diariamente às 03:40 → `AnonymiseClosedAccount` |
+| Identidade de uma conta pessoal encerrada (professor, identidades e fotografias dos alunos, identidade da escola, texto dos acompanhamentos, texto livre sobre cada aluno e conteúdo dos relatórios — ver [account-closure.md](account-closure.md)); as linhas pedagógicas ficam | Fim da janela de 60 dias | `retention:execute`, diariamente às 03:40 → `AnonymiseClosedAccount` |
 | Pedidos de suporte: lembrete aos 23 dias, resolução automática aos 30, esvaziamento aos 24 meses | Ver a matriz da Central de Suporte | `support:retention`, diariamente |
 | Métricas de utilização: eventos (35 dias), agregados (180 dias) | Por antiguidade | `usage:prune`, de hora a hora |
 | Registos de consumo de IA (`ai_usage_events`): 13 meses de calendário, contando o corrente (`retention.ai_usage_months`) | Por antiguidade | `ai-usage:prune`, diariamente às 03:20 |

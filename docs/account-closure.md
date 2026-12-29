@@ -233,7 +233,11 @@ respeito a pessoa identificável.
 | `organization_identities` da organização pessoal | **Eliminados** |
 | Fotografias de aluno dessa organização | **Eliminadas** do disco |
 | `organizations.name` da organização pessoal | **Anonimizado** (a organização fica: 40 chaves RESTRICT apontam-lhe) |
-| Turmas, avaliações, registos, relatórios | **Preservados**, agora sem se referirem a pessoa identificável |
+| Texto livre sobre cada aluno, na organização pessoal: `instrument_student_comments.body`, `evidence_records.description` dos registos de um aluno (também nos eliminados; as notas da turma ficam) e `enrollment_instrument_applicability.reason` | **Substituídos** pelo marcador `[removido]` (colunas obrigatórias; cifrado onde a coluna se lê cifrada) |
+| …e ainda `student_item_scores.state_reason` (exceto os códigos `lapis:` da aplicação), `classifications.override_reason` e `.rectification_note`, `enrollments.late_entry_note`, `.import_note` e `.late_assessment_reason`, `subject_participations.note`, `external_subject_results.note`, `self_assessments.reflection`, `self_assessment_responses.text_value`, as seis secções de `enrollment_characterisations` e, nas revisões delas (`characterisation_revisions.previous_values`), os valores anteriores (ficam as secções, sem valor) | **Esvaziados** |
+| Medidas de turma dirigidas a um aluno ou a um grupo (`interventions` com `target_type` `student`/`group`) | **Esvaziadas** como as ancoradas no acompanhamento: textos e notas das revisões; o título passa à designação do tipo. As dirigidas à turma inteira ficam |
+| Relatórios da organização pessoal, de todos os tipos | **Reduzidos ao esqueleto** como as sínteses: secções sem texto, `teacher_input` vazio, título com a designação do tipo e, nos finalizados, documento com o tipo, o intervalo, as datas e os títulos das secções (hash recalculado) |
+| Turmas, avaliações, registos, relatórios | **Preservados** (as linhas), agora sem se referirem a pessoa identificável |
 | Organização institucional de que seja membro | **Intocada**, incluindo a membership |
 
 ### Organizações institucionais

@@ -7,6 +7,7 @@ use App\Actions\Collaboration\ErasePersonalCollaboration;
 use App\Actions\Timetable\CloseMemberSupports;
 use App\Actions\Usage\ForgetUsageData;
 use App\Models\Accompaniment;
+use App\Models\EnrollmentCharacterisation;
 use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\Report;
@@ -19,6 +20,7 @@ use App\Support\Reporting\SealedReportContent;
 use App\Support\Retention\ClosureRetention;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -70,6 +72,19 @@ class AnonymiseClosedAccount
 
     /** O que fica no lugar da justificação de um acréscimo de melhoria do Ensino Superior. */
     public const ERASED_HIGHER_EDUCATION_JUSTIFICATION = '[removido]';
+
+    /**
+     * O que fica no lugar de um texto livre sobre um aluno numa coluna obrigatória (`NOT NULL`):
+     * o comentário interno de um elemento de avaliação, a descrição de um registo e o motivo de
+     * uma exceção de aplicabilidade. Nas colunas cifradas escreve-se cifrado.
+     */
+    public const ERASED_TEXT = '[removido]';
+
+    /**
+     * Os motivos de um estado de resultado que são códigos da aplicação, e não texto do professor
+     * (p. ex. `InstrumentCompleteness::BONUS_NOT_AWARDED`): ficam, porque o motor lê-os.
+     */
+    protected const MACHINE_STATE_REASON_PREFIX = 'lapis:';
 
     public function __construct(
         protected ClosureRetention $retention,
@@ -138,6 +153,20 @@ class AnonymiseClosedAccount
             'higher_education_improvement_texts' => 0,
             'higher_education_score_event_texts' => 0,
             'higher_education_grid_comments' => 0,
+            'instrument_student_comments' => 0,
+            'item_score_reasons' => 0,
+            'applicability_reasons' => 0,
+            'classification_notes' => 0,
+            'enrollment_notes' => 0,
+            'subject_participation_notes' => 0,
+            'external_subject_result_notes' => 0,
+            'evidence_record_texts' => 0,
+            'self_assessment_reflections' => 0,
+            'self_assessment_text_answers' => 0,
+            'enrollment_characterisation_texts' => 0,
+            'characterisation_revision_texts' => 0,
+            'class_measure_texts' => 0,
+            'report_texts' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -336,6 +365,37 @@ class AnonymiseClosedAccount
                 $removed['accompaniment_synthesis_texts'] = $this->eraseSynthesisTexts($personal);
             }
 
+            // OS OUTROS RELATÓRIOS da conta pessoal (de aluno, de turma, de registos, de
+            // transição…) perdem o conteúdo pela mesma regra das sínteses: as secções, as
+            // respostas do professor e, nos finalizados, o documento congelado — que guarda o
+            // aluno e a lista da turma como estavam identificados. O título passa à designação
+            // do tipo: o de um relatório de aluno nasce com o nome dele. As de uma INSTITUIÇÃO
+            // ficam como história dela.
+            if ($personal !== null) {
+                $removed['report_texts'] = $this->eraseReportTexts($personal);
+            }
+
+            // O TEXTO LIVRE DA AVALIAÇÃO E DOS REGISTOS sobre cada aluno, na conta pessoal: as
+            // observações internas dos elementos de avaliação, os motivos escritos dos estados de
+            // resultado e das exceções de aplicabilidade, as notas das classificações e das
+            // inscrições, as notas das disciplinas não frequentadas e dos resultados externos, as
+            // descrições dos registos, as reflexões e respostas abertas das autoavaliações, a
+            // caracterização de cada aluno (com os valores anteriores das revisões) e os textos das
+            // medidas de turma dirigidas a alunos. Ficam as linhas — classificações, pontuações,
+            // registos, estados, datas e decisões —, já sem pessoa identificável. Numa INSTITUIÇÃO
+            // ficam como estão, com a autoria: são história do aluno na organização.
+            if ($personal !== null) {
+                foreach ($this->eraseAssessmentTexts($personal) as $key => $count) {
+                    $removed[$key] = $count;
+                }
+
+                foreach ($this->eraseStudentRecordTexts($personal) as $key => $count) {
+                    $removed[$key] = $count;
+                }
+
+                $removed['class_measure_texts'] = $this->eraseClassMeasureTexts($personal);
+            }
+
             // O PERFIL PEDAGÓGICO DOS ALUNOS (E13, decisão 5) da conta pessoal sai com a identidade:
             // é o estado atual do que se sabe do aluno (interesses, potencialidades, atividades
             // extraescolares), sem história a proteger, e numa conta anonimizada mais ninguém o lê.
@@ -417,11 +477,35 @@ class AnonymiseClosedAccount
      */
     protected function eraseSynthesisTexts(Organization $personal): int
     {
-        $reports = DB::table('reports')
+        return $this->eraseReportContent(DB::table('reports')
             ->where('organization_id', $personal->getKey())
             ->where('type', ReportType::AccompanimentSynthesis->value)
-            ->get(['id', 'status', 'document']);
+            ->get(['id', 'type', 'status', 'document']));
+    }
 
+    /**
+     * Elimina o conteúdo de todos os outros relatórios da conta pessoal, pela mesma regra
+     * (e pela tabela, pela mesma razão) das sínteses.
+     */
+    protected function eraseReportTexts(Organization $personal): int
+    {
+        return $this->eraseReportContent(DB::table('reports')
+            ->where('organization_id', $personal->getKey())
+            ->where('type', '!=', ReportType::AccompanimentSynthesis->value)
+            ->get(['id', 'type', 'status', 'document']));
+    }
+
+    /**
+     * Deixa cada relatório só com o esqueleto: as secções sem texto, sem dados e sem fontes;
+     * as respostas do professor vazias; o título com a designação do tipo; e, num finalizado,
+     * o documento congelado reduzido ao tipo, ao intervalo, às datas e aos títulos das secções
+     * — com o hash recalculado sobre ele, para o documento continuar íntegro. Devolve quantos
+     * relatórios ficaram sem conteúdo.
+     *
+     * @param  Collection<int, \stdClass>  $reports  linhas de `reports` com id, type, status e document
+     */
+    protected function eraseReportContent(Collection $reports): int
+    {
         if ($reports->isEmpty()) {
             return 0;
         }
@@ -431,28 +515,30 @@ class AnonymiseClosedAccount
             ->update(['body' => null, 'generated_body' => null, 'data' => null, 'sources' => null, 'edited' => false]);
 
         foreach ($reports as $report) {
-            if ($report->status !== ReportStatus::Finalized->value || $report->document === null) {
-                continue;
+            // O título de um relatório de aluno nasce com o nome dele (CreateReport::defaultTitle).
+            $title = ReportType::tryFrom((string) $report->type)?->label() ?? 'Relatório';
+            $changes = ['title' => $title, 'teacher_input' => null];
+
+            if ($report->status === ReportStatus::Finalized->value && $report->document !== null) {
+                // O documento guarda-se cifrado (SealedReportContent): lê-se em claro para
+                // tirar o esqueleto, e o esqueleto escreve-se cifrado também.
+                $document = SealedReportContent::openJson($report->document) ?? [];
+                $skeleton = [
+                    'version' => $document['version'] ?? Report::CURRENT_DOCUMENT_VERSION,
+                    'finalized_at' => $document['finalized_at'] ?? null,
+                    'erased' => true,
+                    'report' => ['title' => $title] + array_intersect_key((array) ($document['report'] ?? []), array_flip(['ulid', 'type', 'type_label', 'scope_kind', 'scope_label', 'starts_on', 'ends_on', 'created_at'])),
+                    'sections' => array_values(array_map(
+                        fn (mixed $section): array => array_intersect_key((array) $section, array_flip(['key', 'heading', 'position'])),
+                        (array) ($document['sections'] ?? []),
+                    )),
+                ];
+
+                $changes['document'] = SealedReportContent::sealJson($skeleton);
+                $changes['document_hash'] = Report::hashFor($skeleton);
             }
 
-            // O documento de uma síntese guarda-se cifrado (SealedReportContent): lê-se
-            // em claro para tirar o esqueleto, e o esqueleto escreve-se cifrado também.
-            $document = SealedReportContent::openJson($report->document) ?? [];
-            $skeleton = [
-                'version' => $document['version'] ?? Report::CURRENT_DOCUMENT_VERSION,
-                'finalized_at' => $document['finalized_at'] ?? null,
-                'erased' => true,
-                'report' => array_intersect_key((array) ($document['report'] ?? []), array_flip(['ulid', 'type', 'type_label', 'title', 'scope_kind', 'scope_label', 'starts_on', 'ends_on', 'created_at'])),
-                'sections' => array_values(array_map(
-                    fn (mixed $section): array => array_intersect_key((array) $section, array_flip(['key', 'heading', 'position'])),
-                    (array) ($document['sections'] ?? []),
-                )),
-            ];
-
-            DB::table('reports')->where('id', $report->id)->update([
-                'document' => SealedReportContent::sealJson($skeleton),
-                'document_hash' => Report::hashFor($skeleton),
-            ]);
+            DB::table('reports')->where('id', $report->id)->update($changes);
         }
 
         return $reports->count();
@@ -460,12 +546,35 @@ class AnonymiseClosedAccount
 
     protected function eraseAnchoredMeasureTexts(Organization $personal): int
     {
-        $ids = DB::table('interventions')
+        return $this->eraseInterventionTexts(DB::table('interventions')
             ->where('organization_id', $personal->getKey())
             ->whereNull('class_id')
             ->whereNotNull('accompaniment_id')
-            ->pluck('id');
+            ->pluck('id'));
+    }
 
+    /**
+     * As medidas de turma dirigidas a um aluno ou a um grupo de alunos da conta pessoal perdem o
+     * texto como as ancoradas. As dirigidas à turma inteira ficam, como os sumários e o caderno
+     * da turma: não são sobre um aluno.
+     */
+    protected function eraseClassMeasureTexts(Organization $personal): int
+    {
+        return $this->eraseInterventionTexts(DB::table('interventions')
+            ->where('organization_id', $personal->getKey())
+            ->whereNotNull('class_id')
+            ->whereIn('target_type', ['student', 'group'])
+            ->pluck('id'));
+    }
+
+    /**
+     * Os textos de cada medida e as notas das suas revisões. Ficam os códigos, as datas, o
+     * enquadramento legal e as decisões; o título passa à designação do tipo.
+     *
+     * @param  Collection<int, mixed>  $ids
+     */
+    protected function eraseInterventionTexts(Collection $ids): int
+    {
         if ($ids->isEmpty()) {
             return 0;
         }
@@ -503,6 +612,139 @@ class AnonymiseClosedAccount
         }
 
         return $count;
+    }
+
+    /**
+     * O texto livre da avaliação de cada aluno da conta pessoal. As colunas obrigatórias
+     * passam ao marcador (cifrado onde a coluna se lê cifrada); as facultativas ficam vazias.
+     * Pela tabela, sem os modelos: uma classificação confirmada recusa escritas pelo modelo,
+     * e o encerramento da conta é a única exceção, decidida pelo titular.
+     *
+     * @return array{instrument_student_comments: int, item_score_reasons: int, applicability_reasons: int, classification_notes: int, enrollment_notes: int, subject_participation_notes: int, external_subject_result_notes: int}
+     */
+    protected function eraseAssessmentTexts(Organization $personal): array
+    {
+        $organizationId = $personal->getKey();
+
+        // As observações internas do professor sobre um aluno num elemento de avaliação.
+        $comments = DB::table('instrument_student_comments')
+            ->where('organization_id', $organizationId)
+            ->update(['body' => Crypt::encryptString(self::ERASED_TEXT)]);
+
+        // «Faltou: estava doente» — o motivo escrito de um estado de resultado. Os códigos
+        // da aplicação ficam (o motor lê-os); o estado e a pontuação ficam sempre.
+        $reasons = DB::table('student_item_scores')
+            ->where('organization_id', $organizationId)
+            ->whereNotNull('state_reason')
+            ->where('state_reason', 'not like', self::MACHINE_STATE_REASON_PREFIX.'%')
+            ->update(['state_reason' => null]);
+
+        // A justificação de incluir ou excluir um aluno de um elemento (obrigatória): fica a decisão.
+        $applicability = DB::table('enrollment_instrument_applicability')
+            ->where('organization_id', $organizationId)
+            ->update(['reason' => self::ERASED_TEXT]);
+
+        // A fundamentação de uma decisão diferente da proposta e a nota de uma retificação.
+        // Ficam os valores, os estados, o código do motivo da retificação e as cadeias.
+        $classifications = DB::table('classifications')
+            ->where('organization_id', $organizationId)
+            ->where(fn ($query) => $query->whereNotNull('override_reason')->orWhereNotNull('rectification_note'))
+            ->update(['override_reason' => null, 'rectification_note' => null]);
+
+        // As notas de uma inscrição: entrada tardia, importação e autorização de avaliação tardia.
+        $enrollments = DB::table('enrollments')
+            ->where('organization_id', $organizationId)
+            ->where(fn ($query) => $query->whereNotNull('late_entry_note')->orWhereNotNull('import_note')->orWhereNotNull('late_assessment_reason'))
+            ->update(['late_entry_note' => null, 'import_note' => null, 'late_assessment_reason' => null]);
+
+        $participations = DB::table('subject_participations')
+            ->where('organization_id', $organizationId)
+            ->whereNotNull('note')
+            ->update(['note' => null]);
+
+        $externalResults = DB::table('external_subject_results')
+            ->where('organization_id', $organizationId)
+            ->whereNotNull('note')
+            ->update(['note' => null]);
+
+        return [
+            'instrument_student_comments' => $comments,
+            'item_score_reasons' => $reasons,
+            'applicability_reasons' => $applicability,
+            'classification_notes' => $classifications,
+            'enrollment_notes' => $enrollments,
+            'subject_participation_notes' => $participations,
+            'external_subject_result_notes' => $externalResults,
+        ];
+    }
+
+    /**
+     * Os registos, as autoavaliações e a caracterização de cada aluno da conta pessoal: sai o
+     * texto, ficam as linhas (os registos eliminados incluídos — também guardam texto).
+     *
+     * @return array{evidence_record_texts: int, self_assessment_reflections: int, self_assessment_text_answers: int, enrollment_characterisation_texts: int, characterisation_revision_texts: int}
+     */
+    protected function eraseStudentRecordTexts(Organization $personal): array
+    {
+        $organizationId = $personal->getKey();
+
+        // A descrição é obrigatória e lê-se cifrada: passa ao marcador, também cifrado. Só nos
+        // registos de um aluno: uma nota da turma (sem inscrição) fica, como os sumários.
+        $records = DB::table('evidence_records')
+            ->where('organization_id', $organizationId)
+            ->whereNotNull('enrollment_id')
+            ->update(['description' => Crypt::encryptString(self::ERASED_TEXT)]);
+
+        $selfAssessments = DB::table('self_assessments')->where('organization_id', $organizationId)->select('id');
+
+        $reflections = DB::table('self_assessments')
+            ->where('organization_id', $organizationId)
+            ->whereNotNull('reflection')
+            ->update(['reflection' => null]);
+
+        $answers = DB::table('self_assessment_responses')
+            ->whereIn('self_assessment_id', $selfAssessments)
+            ->whereNotNull('text_value')
+            ->update(['text_value' => null]);
+
+        $characterisations = DB::table('enrollment_characterisations')
+            ->where('organization_id', $organizationId)
+            ->update([
+                'summary' => null, 'strengths' => null, 'interests' => null,
+                'needs' => null, 'barriers' => null, 'participation' => null,
+            ]);
+
+        // Os valores anteriores de cada revisão são o mesmo texto, de antes: ficam as secções
+        // que mudaram, cada uma sem valor. Obrigatório e cifrado (`encrypted:array`), por isso
+        // escreve-se cifrado, linha a linha. As revisões da caracterização da TURMA ficam, como
+        // ela: não são sobre um aluno.
+        $revisions = 0;
+
+        DB::table('characterisation_revisions')
+            ->where('organization_id', $organizationId)
+            ->where('characterisable_type', EnrollmentCharacterisation::class)
+            ->select(['id', 'changed_sections'])
+            ->orderBy('id')
+            ->chunkById(200, function ($rows) use (&$revisions): void {
+                foreach ($rows as $row) {
+                    $sections = array_filter(
+                        (array) json_decode((string) $row->changed_sections, true),
+                        fn (mixed $section): bool => is_string($section) && $section !== '',
+                    );
+
+                    $revisions += DB::table('characterisation_revisions')->where('id', $row->id)->update([
+                        'previous_values' => Crypt::encryptString((string) json_encode(array_fill_keys(array_values($sections), null))),
+                    ]);
+                }
+            });
+
+        return [
+            'evidence_record_texts' => $records,
+            'self_assessment_reflections' => $reflections,
+            'self_assessment_text_answers' => $answers,
+            'enrollment_characterisation_texts' => $characterisations,
+            'characterisation_revision_texts' => $revisions,
+        ];
     }
 
     /**
