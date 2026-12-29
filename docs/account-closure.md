@@ -218,7 +218,7 @@ em sítios nomeados — `users` para o professor, `student_identities`
 guardar só um pseudónimo. O encerramento esvazia esses sítios e retira os
 textos livres individuais enumerados abaixo; uma classificação, um registo ou
 um relatório sobrevivem, sob o pseudónimo. Os documentos já gerados e
-congelados e o registo de auditoria seguem regras próprias, tratadas à parte.
+congelados e o registo de auditoria seguem regras próprias.
 
 ### O que faz, por categoria
 
@@ -290,7 +290,8 @@ ler os nomes de quem pediu para ser esquecido.
 
 `retention:execute` não volta a uma conta já anonimizada. Para aplicar a essas
 contas os passos de texto livre acrescentados na 0.335.14
-(`AnonymiseClosedAccount::eraseIndividualTexts`) existe um comando pontual:
+(`AnonymiseClosedAccount::eraseIndividualTexts`, que inclui o passo das sínteses)
+existe um comando pontual:
 
 ```bash
 php artisan lapis:closure-texts-backfill           # simula (por omissão): só contagens
@@ -302,7 +303,7 @@ organização pessoal. A simulação calcula as contagens com os mesmos métodos
 dentro de uma transação que é sempre desfeita. Cada conta é uma transação; o
 que já foi retirado não se reescreve nem se conta, e só uma passagem que mude
 alguma coisa fica na auditoria (`account.closure_texts_backfilled`, só
-contagens). A saída tem ids internos e contagens.
+contagens), registada na mesma transação da conta. A saída tem ids internos e contagens.
 
 ### Falhas
 

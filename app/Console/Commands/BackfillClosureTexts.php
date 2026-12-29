@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Pontual: aplica às contas pessoais encerradas ANTES da 0.335.14 os passos de texto livre que
- * o encerramento passou a ter nessa versão (`AnonymiseClosedAccount::eraseIndividualTexts`).
+ * o encerramento passou a ter nessa versão (`AnonymiseClosedAccount::eraseIndividualTexts`, que
+ * inclui o passo das sínteses, já idempotente).
  * `retention:execute` nunca volta a uma conta já anonimizada — é o que o torna idempotente —,
  * por isso uma conta encerrada antes desta versão só os recebe por aqui.
  *
@@ -26,7 +27,8 @@ use Illuminate\Support\Facades\Log;
  * nunca é tocada. Uma conta por transação; uma falha não trava as outras.
  *
  * IDEMPOTENTE: o que já foi retirado não se reescreve nem se conta, e só uma passagem que mude
- * alguma coisa fica na auditoria (`account.closure_texts_backfilled`, só contagens).
+ * alguma coisa fica na auditoria (`account.closure_texts_backfilled`, só contagens), na mesma
+ * transação da conta.
  *
  * A saída tem ids internos e contagens, nunca nomes, emails ou textos.
  */
@@ -65,7 +67,22 @@ class BackfillClosureTexts extends Command
 
             try {
                 if ($apply) {
-                    $counts = DB::transaction(fn (): array => $anonymise->eraseIndividualTexts($personal));
+                    // A auditoria entra na mesma transação da conta: ou ficam as duas, ou nenhuma.
+                    $counts = DB::transaction(function () use ($anonymise, $currentOrganization, $audit, $personal, $user): array {
+                        $counts = $anonymise->eraseIndividualTexts($personal);
+
+                        if (array_sum($counts) > 0) {
+                            $currentOrganization->runFor($personal, fn () => $audit->record(
+                                event: 'account.closure_texts_backfilled',
+                                subject: $user,
+                                causer: null,
+                                summary: __('Textos livres retirados de uma conta encerrada.'),
+                                properties: $counts,
+                            ));
+                        }
+
+                        return $counts;
+                    });
                 } else {
                     DB::beginTransaction();
 
@@ -90,16 +107,6 @@ class BackfillClosureTexts extends Command
 
             if ($total > 0) {
                 $changed++;
-            }
-
-            if ($apply && $total > 0) {
-                $currentOrganization->runFor($personal, fn () => $audit->record(
-                    event: 'account.closure_texts_backfilled',
-                    subject: $user,
-                    causer: null,
-                    summary: __('Textos livres retirados de uma conta encerrada.'),
-                    properties: $counts,
-                ));
             }
 
             $this->line("  utilizador #{$user->getKey()} (organização #{$personal->getKey()}) — ".($total === 0

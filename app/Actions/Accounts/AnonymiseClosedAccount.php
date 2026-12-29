@@ -369,13 +369,11 @@ class AnonymiseClosedAccount
             // resto do acompanhamento: as secções dos rascunhos e, nas finalizadas, o documento
             // congelado — fica o esqueleto (o tipo, o intervalo, as datas e os títulos das
             // secções), com o hash recalculado sobre ele para o documento continuar íntegro.
-            // As de uma INSTITUIÇÃO ficam como história dela.
-            if ($personal !== null) {
-                $removed['accompaniment_synthesis_texts'] = $this->eraseSynthesisTexts($personal);
-            }
-
-            // OS TEXTOS LIVRES INDIVIDUAIS da conta pessoal (eraseIndividualTexts): o conteúdo
-            // de todos os outros relatórios, como nas sínteses, e o texto livre da avaliação, dos
+            // As de uma INSTITUIÇÃO ficam como história dela. Corre dentro de eraseIndividualTexts,
+            // logo abaixo.
+            //
+            // OS TEXTOS LIVRES INDIVIDUAIS da conta pessoal (eraseIndividualTexts): as sínteses, o
+            // conteúdo de todos os outros relatórios, pela mesma regra, e o texto livre da avaliação, dos
             // registos, das autoavaliações, da caracterização e das medidas dirigidas a alunos.
             // Ficam as linhas — classificações, pontuações, registos, estados, datas e decisões.
             // Numa INSTITUIÇÃO ficam como estão, com a autoria: são história da organização.
@@ -460,8 +458,8 @@ class AnonymiseClosedAccount
     }
 
     /**
-     * Os textos livres individuais que o encerramento retira da conta pessoal desde a 0.335.14:
-     * o conteúdo dos relatórios (fora as sínteses, que têm o seu passo) e o texto livre da
+     * Os textos livres individuais que o encerramento retira da conta pessoal: as sínteses de
+     * avaliação, o conteúdo dos outros relatórios (desde a 0.335.14) e o texto livre da
      * avaliação, dos registos, das autoavaliações, da caracterização e das medidas dirigidas a
      * alunos.
      *
@@ -474,6 +472,7 @@ class AnonymiseClosedAccount
     public function eraseIndividualTexts(Organization $personal): array
     {
         return [
+            'accompaniment_synthesis_texts' => $this->eraseSynthesisTexts($personal),
             'report_texts' => $this->eraseReportTexts($personal),
             ...$this->eraseAssessmentTexts($personal),
             ...$this->eraseStudentRecordTexts($personal),
@@ -634,7 +633,19 @@ class AnonymiseClosedAccount
             return 0;
         }
 
-        DB::table('intervention_reviews')->whereIn('intervention_id', $ids)->whereNotNull('notes')->update(['notes' => null]);
+        // As medidas cujas revisões ainda têm notas contam como alteradas mesmo que o resto já
+        // estivesse vazio (a mesma regra das secções dos relatórios).
+        $withReviewNotes = DB::table('intervention_reviews')
+            ->whereIn('intervention_id', $ids)
+            ->whereNotNull('notes')
+            ->distinct()
+            ->pluck('intervention_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+
+        if ($withReviewNotes !== []) {
+            DB::table('intervention_reviews')->whereIn('intervention_id', $withReviewNotes)->whereNotNull('notes')->update(['notes' => null]);
+        }
 
         $erased = [
             'motive_label' => null,
@@ -666,12 +677,15 @@ class AnonymiseClosedAccount
                 $hasText = collect(array_keys($erased))->contains(fn (string $column): bool => $row->{$column} !== null);
 
                 if (! $hasText && $this->opensTo($row->title, $title)) {
+                    $count += in_array((int) $row->id, $withReviewNotes, true) ? 1 : 0;
+
                     continue;
                 }
 
-                $count += DB::table('interventions')->where('id', $row->id)->update($erased + [
+                DB::table('interventions')->where('id', $row->id)->update($erased + [
                     'title' => Crypt::encryptString($title),
                 ]);
+                $count++;
             }
         }
 

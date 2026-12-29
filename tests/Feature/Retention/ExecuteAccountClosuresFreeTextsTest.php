@@ -355,6 +355,45 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
     }
 
     #[Test]
+    public function a_measure_whose_only_text_is_a_review_note_is_counted_simulated_and_audited(): void
+    {
+        $user = User::factory()->create();
+        $personal = $user->personalOrganization();
+
+        app(CurrentOrganization::class)->runFor($personal, function () use ($personal, $user): void {
+            $class = SchoolClass::factory()->recycle($personal)->create();
+            $student = Student::factory()->recycle($personal)->create();
+            $enrollment = Enrollment::factory()->recycle($personal)->create(['class_id' => $class->id, 'student_id' => $student->id]);
+            // A medida já só tem o título do catálogo e nenhum outro texto: o único texto é a nota da revisão.
+            $measure = Intervention::create([
+                'class_id' => $class->id, 'enrollment_id' => $enrollment->id, 'target_type' => InterventionTargetType::Student,
+                'domain_relation' => InterventionDomainRelation::None,
+                'intervention_type' => InterventionType::LearningReinforcement, 'intervention_type_label' => InterventionType::LearningReinforcement->label(),
+                'title' => InterventionType::LearningReinforcement->label(),
+                'description_source' => InterventionDescriptionSource::Manual, 'status' => InterventionStatus::InProgress,
+                'started_on' => '2026-09-20', 'created_by' => $user->id,
+            ]);
+            InterventionReview::create(['intervention_id' => $measure->id, 'reviewed_on' => '2026-10-20', 'notes' => 'SO-A-NOTA-DA-REVISAO', 'reviewed_by' => $user->id]);
+        });
+        $this->closedBeforeThisVersion($user);
+
+        $this->artisan('lapis:closure-texts-backfill')
+            ->expectsOutputToContain('class_measure_texts=1')
+            ->assertSuccessful();
+        $this->assertSame(1, DB::table('intervention_reviews')->whereNotNull('notes')->count(), 'A simulação não escreve.');
+
+        $this->artisan('lapis:closure-texts-backfill', ['--apply' => true])
+            ->expectsOutputToContain('class_measure_texts=1')
+            ->assertSuccessful();
+
+        $this->assertSame(0, DB::table('intervention_reviews')->whereNotNull('notes')->count());
+        $this->assertSame(1, DB::table('intervention_reviews')->count(), 'A revisão fica; sai só a nota.');
+        $event = AuditEvent::query()->withoutGlobalScopes()->where('event', 'account.closure_texts_backfilled')->sole();
+        $this->assertSame(1, ((array) $event->properties)['class_measure_texts']);
+        $this->assertArrayHasKey('accompaniment_synthesis_texts', (array) $event->properties);
+    }
+
+    #[Test]
     public function the_backfill_refuses_apply_and_dry_run_together(): void
     {
         $this->artisan('lapis:closure-texts-backfill', ['--apply' => true, '--dry-run' => true])->assertFailed();

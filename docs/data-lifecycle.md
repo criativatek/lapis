@@ -453,8 +453,8 @@ eficácia, e é **imutável**: nunca se atualiza.
   sempre (`intervention_enrollment`, «estratégias e medidas»); numa medida da turma, a inscrição que pode sair
   (sem avaliações) nunca tem valor — só uma entrada «sem dados» —, que deixa de se ler.
 - **Encerramento de uma conta pessoal** (`AnonymiseClosedAccount`). **A âncora fica como está.** É a regra que
-  já existe para os resultados dos alunos: as classificações, as pautas e os momentos ficam (sem identidade, que
-  sai com a conta), e o que sai é o texto livre. Os valores da âncora são números e bandas desses mesmos resultados,
+  já existe para os resultados dos alunos: as classificações, as pautas e os momentos ficam, e o que sai é o texto
+  livre. Os valores da âncora são números e bandas desses mesmos resultados,
   cifrados e sem nome; não há texto a apagar. Em instituições fica como história delas.
 - **Exportação e restauro (schema v53).** Viaja com a medida; restauro só de inserção, sem reescrever uma âncora
   que a conta já tem. Detalhe em [backup-schema.md](backup-schema.md).
