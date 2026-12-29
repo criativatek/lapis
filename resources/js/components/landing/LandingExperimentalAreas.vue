@@ -38,9 +38,6 @@ const joint = computed(() =>
           }
         : null,
 );
-const cta = computed(
-    () => SPECIAL_EDUCATION.cta[accompaniment.value.activation],
-);
 const titleId = computed(() =>
     joint.value ? `${JOINT_AREAS.id}-title` : `${SPECIAL_EDUCATION.id}-title`,
 );
@@ -60,12 +57,16 @@ const titleId = computed(() =>
             <div v-if="joint" class="max-w-3xl">
                 <h2
                     :id="titleId"
-                    class="text-3xl font-semibold tracking-[-0.02em] text-balance sm:text-4xl"
+                    class="text-2xl leading-tight font-semibold tracking-[-0.02em] text-balance sm:text-4xl"
+                    data-test="experimental-areas-joint-title"
                 >
                     {{ JOINT_AREAS.title }}
-                    <span class="mt-2 block text-blue-700">{{
-                        JOINT_AREAS.subtitle
-                    }}</span>
+                    <!-- A 390 px o segundo verso é mais pequeno: quatro linhas
+                         de título empurravam os cartões para fora do ecrã. -->
+                    <span
+                        class="mt-1.5 block text-lg text-blue-700 sm:mt-2 sm:text-4xl"
+                        >{{ JOINT_AREAS.subtitle }}</span
+                    >
                 </h2>
                 <p
                     class="mt-4 text-lg leading-relaxed text-pretty text-slate-700"
@@ -158,7 +159,7 @@ const titleId = computed(() =>
                             :href="accompaniment.href"
                             data-test="special-education-cta"
                         >
-                            {{ cta }}
+                            {{ SPECIAL_EDUCATION.cta }}
                             <ArrowRight aria-hidden="true" class="size-4" />
                         </Link>
                     </Button>

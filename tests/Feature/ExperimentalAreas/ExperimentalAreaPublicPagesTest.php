@@ -7,6 +7,7 @@ use App\Support\ExperimentalAreas\PublicExperimentalAreas;
 use App\Support\Help\HelpCenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -55,6 +56,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
             'página inicial' => ['/', 'Welcome'],
             'funcionalidades' => ['/funcionalidades', 'marketing/Features'],
             'planos' => ['/planos', 'marketing/Plans'],
+            'página da área' => ['/funcionalidades/educacao-especial-e-inclusao', 'marketing/Feature'],
         ];
     }
 
@@ -97,15 +99,31 @@ class ExperimentalAreaPublicPagesTest extends TestCase
                 ->where('experimentalAreas.jointUntil', null));
     }
 
+    /**
+     * Enquanto a ativação autónoma não existir, `self_service` conta como fechada: nenhum bloco,
+     * nenhuma linha, botão 404, artigo fora da lista — o site não promete um botão sem destino.
+     */
     #[Test]
-    public function in_self_service_mode_the_page_says_so(): void
+    #[DataProvider('publicPages')]
+    public function self_service_behaves_as_closed_until_self_activation_exists(string $path, string $component): void
     {
         $this->configureArea('self_service', '2031-08-31');
 
-        $this->get('/')
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('experimentalAreas.accompaniment.activation', 'self_service')
-                ->where('experimentalAreas.accompaniment.until', '31 de agosto de 2031'));
+        $this->get($path)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component($component)->missing('experimentalAreas'));
+        $this->get('/experimentar/educacao-especial-e-inclusao')->assertNotFound();
+        $this->assertNull((new HelpCenter)->find(self::ARTICLE));
+    }
+
+    #[Test]
+    public function only_the_area_feature_page_carries_it(): void
+    {
+        $this->configureArea('request', '2031-03-07');
+
+        $this->get('/funcionalidades/avaliacao')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->missing('experimentalAreas'));
     }
 
     #[Test]
@@ -163,7 +181,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
     {
         $this->get('/experimentar/educacao-especial-e-inclusao')->assertNotFound();
 
-        $this->configureArea('self_service', null);
+        $this->configureArea('request', null);
         $this->get('/experimentar/educacao-especial-e-inclusao')->assertNotFound();
     }
 
@@ -178,17 +196,44 @@ class ExperimentalAreaPublicPagesTest extends TestCase
     }
 
     #[Test]
-    public function a_signed_in_teacher_goes_to_the_area(): void
+    public function without_the_request_screen_a_signed_in_teacher_goes_to_the_area(): void
     {
-        $this->configureArea('self_service', '2031-03-07');
+        $this->configureArea('request', '2031-03-07');
 
         $this->actingAs(User::factory()->create())
             ->get('/experimentar/educacao-especial-e-inclusao')
             ->assertRedirect(route('accompaniment.index'));
     }
 
+    /**
+     * O ecrã do pedido de acesso é de outra frente: quando a rota existir, o botão leva lá sem tocar
+     * no controlador. Simula-se registando só o nome da rota.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function requestScreens(): array
+    {
+        return [
+            'nome combinado' => ['experimental-areas.request.show', 'pedido-de-acesso/{area}'],
+            'nome do ramo do pedido' => ['experimental-areas.show', 'areas-experimentais/{area}'],
+        ];
+    }
+
     #[Test]
-    public function the_help_article_exists_only_while_the_area_is_not_off(): void
+    #[DataProvider('requestScreens')]
+    public function with_the_request_screen_a_signed_in_teacher_goes_to_the_request(string $name, string $uri): void
+    {
+        $this->configureArea('request', '2031-03-07');
+        Route::middleware('web')->get($uri, fn () => 'pedido')->name($name);
+        Route::getRoutes()->refreshNameLookups();
+
+        $this->actingAs(User::factory()->create())
+            ->get('/experimentar/educacao-especial-e-inclusao')
+            ->assertRedirect(str_replace('{area}', 'educacao-especial', '/'.$uri));
+    }
+
+    #[Test]
+    public function the_help_article_exists_only_while_the_area_is_open(): void
     {
         $user = User::factory()->create();
 
@@ -212,19 +257,49 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         $this->actingAs($user)->get('/help/'.self::ARTICLE)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('article.id', self::ARTICLE));
-
-        $this->configureArea('self_service', '2031-03-07');
-        $this->assertStringContainsString('«Experimentar Educação Especial»', implode("\n", (new HelpCenter)->find(self::ARTICLE)->content ?? []));
     }
 
     #[Test]
-    public function the_help_article_does_not_invent_a_date_when_none_is_configured(): void
+    public function the_help_article_follows_the_same_opening_rule_as_the_site(): void
     {
-        $this->configureArea('request', null);
+        foreach ([['request', null], ['request', '2030-11-19'], ['self_service', '2031-03-07'], ['off', '2031-03-07']] as [$activation, $until]) {
+            $this->configureArea($activation, $until);
 
-        $article = (new HelpCenter)->find(self::ARTICLE);
+            $this->assertNull((new HelpCenter)->find(self::ARTICLE), "{$activation} / ".($until ?? 'sem data'));
+        }
+    }
 
-        $this->assertNotNull($article);
-        $this->assertDoesNotMatchRegularExpression('/\d{4}/', implode("\n", $article->content));
+    #[Test]
+    public function the_plans_article_says_the_current_way_in_only_with_the_area_open(): void
+    {
+        $closed = 'Educação Especial e Inclusão e Ensino Superior estão em fase experimental: não vêm incluídos automaticamente em nenhum plano e o acesso é ativado caso a caso. Para saber como ter acesso, fale connosco através do Suporte.';
+
+        $this->assertContains($closed, (new HelpCenter)->find('account.plans')->content ?? []);
+
+        $this->configureArea('request', '2031-03-07');
+        $text = implode("\n", (new HelpCenter)->find('account.plans')->content ?? []);
+
+        $this->assertStringNotContainsString($closed, $text);
+        $this->assertStringContainsString('escolha «Pedir acesso experimental»', $text);
+        $this->assertStringContainsString('No Ensino Superior o acesso é ativado caso a caso', $text);
+        $this->assertDoesNotMatchRegularExpression('/\d{4}/', $text);
+
+        config(['lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_until' => '2031-03-07']);
+        $this->assertStringContainsString('Configurações › Níveis de ensino', implode("\n", (new HelpCenter)->find('account.plans')->content ?? []));
+    }
+
+    #[Test]
+    public function the_plans_page_carries_the_real_state_of_higher_education(): void
+    {
+        $this->get('/planos')->assertInertia(fn (Assert $page) => $page
+            ->where('higherEducation', ['open' => false, 'until' => null]));
+
+        config(['lapis.higher_education.experimental_until' => '2031-08-31']);
+        $this->get('/planos')->assertInertia(fn (Assert $page) => $page
+            ->where('higherEducation', ['open' => false, 'until' => '31 de agosto de 2031']));
+
+        config(['lapis.higher_education.self_service_enabled' => true]);
+        $this->get('/planos')->assertInertia(fn (Assert $page) => $page
+            ->where('higherEducation', ['open' => true, 'until' => '31 de agosto de 2031']));
     }
 }

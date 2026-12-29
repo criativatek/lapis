@@ -12,6 +12,7 @@ import {
 import type { CompareRow, RowAvailability } from './commercial';
 import {
     HIGHER_EDUCATION_ONLY_NOTE,
+    higherEducationCompareNote,
     specialEducationPlanLine,
 } from './experimentalAreas';
 import type { PublicExperimentalAreas } from './experimentalAreas';
@@ -52,6 +53,25 @@ const props = defineProps<{
      */
     experimentalAreas?: PublicExperimentalAreas;
 }>();
+
+/**
+ * A nota sobre o Ensino Superior, com a Educação Especial e Inclusão aberta.
+ * Só desaparece quando o Superior estiver de facto num plano; aberto em
+ * experimentação continua a não estar, e diz-se a data dele.
+ */
+const higherEducationNote = (): string | null => {
+    if (
+        props.plans.some((plan) => plan.moduleKeys.includes('higher_education'))
+    ) {
+        return null;
+    }
+
+    const open = props.experimentalAreas?.higherEducation;
+
+    return open
+        ? higherEducationCompareNote(open.until)
+        : HIGHER_EDUCATION_ONLY_NOTE;
+};
 
 const rowLabel = (row: CompareRow): string =>
     row.ai ? aiLabel(row.label, props.offer, row.ai) : row.label;
@@ -334,7 +354,7 @@ const hasPlanned = () =>
         <!-- Fora do <details>: quem não abre a tabela também tem de saber. -->
         <template v-if="experimentalAreas">
             <!-- A área aberta: a sua linha, sem preço. A nota fica só para o
-                 Superior quando ele continua a ser ativado caso a caso. -->
+                 Superior, enquanto ele não estiver num plano. -->
             <p
                 data-test="experimental-area-accompaniment-plan"
                 class="mt-6 max-w-3xl text-[15px] leading-relaxed font-medium text-pretty text-slate-800"
@@ -346,11 +366,11 @@ const hasPlanned = () =>
                 }}
             </p>
             <p
-                v-if="experimentalAreas.higherEducation === null"
+                v-if="higherEducationNote()"
                 data-test="experimental-areas"
                 class="mt-2 max-w-3xl text-sm leading-relaxed text-pretty text-muted-foreground"
             >
-                {{ HIGHER_EDUCATION_ONLY_NOTE }}
+                {{ higherEducationNote() }}
             </p>
         </template>
         <p

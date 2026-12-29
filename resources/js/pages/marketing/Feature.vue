@@ -2,6 +2,11 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowRight } from '@lucide/vue';
 import { computed } from 'vue';
+import {
+    SPECIAL_EDUCATION,
+    specialEducationFeatureAccess,
+} from '@/components/landing/experimentalAreas';
+import type { PublicExperimentalAreas } from '@/components/landing/experimentalAreas';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
 import type { Offer } from '@/components/landing/offer';
 import BenefitCard from '@/components/marketing/BenefitCard.vue';
@@ -22,9 +27,25 @@ const props = defineProps<{
     seoTitle: string;
     contactEmail: string | null;
     offer: Offer;
+    /**
+     * Só na página da Educação Especial e Inclusão e só com a área aberta: a
+     * nota de acesso diz a forma de acesso de hoje em vez de «fale connosco».
+     */
+    experimentalAreas?: PublicExperimentalAreas;
 }>();
 
 const feature = computed(() => featureFor(props.slug));
+
+const openAccess = computed(() =>
+    props.experimentalAreas && props.slug === SPECIAL_EDUCATION.id
+        ? {
+              text: specialEducationFeatureAccess(
+                  props.experimentalAreas.accompaniment.until,
+              ),
+              href: props.experimentalAreas.accompaniment.href,
+          }
+        : null,
+);
 
 // Numa área fora dos planos, «Plano Base gratuito» sugeria que vinha incluída.
 const ACCESS_CHIPS = [
@@ -52,12 +73,23 @@ const ACCESS_CHIPS = [
                     data-test="feature-access"
                     class="mt-4 max-w-xl text-sm leading-relaxed text-pretty text-slate-700"
                 >
-                    {{ feature.access }}
-                    <Link
-                        href="/contacto"
-                        class="font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >Falar connosco</Link
-                    >
+                    <template v-if="openAccess">
+                        {{ openAccess.text }}
+                        <Link
+                            :href="openAccess.href"
+                            class="font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            data-test="feature-access-request"
+                            >{{ SPECIAL_EDUCATION.cta }}</Link
+                        >
+                    </template>
+                    <template v-else>
+                        {{ feature.access }}
+                        <Link
+                            href="/contacto"
+                            class="font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >Falar connosco</Link
+                        >
+                    </template>
                 </p>
             </template>
         </PageHero>

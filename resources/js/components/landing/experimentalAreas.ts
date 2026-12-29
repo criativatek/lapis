@@ -18,8 +18,11 @@
 /** O que o servidor manda quando a Educação Especial e Inclusão está aberta. */
 export type PublicExperimentalAreas = {
     accompaniment: {
-        /** Como se adere: pede-se, ou ativa-se. */
-        activation: 'request' | 'self_service';
+        /**
+         * Como se adere. Só `request` chega aqui: enquanto a ativação autónoma
+         * não existir, `self_service` conta como fechada no servidor.
+         */
+        activation: 'request';
         /** O último dia, já escrito por extenso pelo servidor. */
         until: string;
         href: string;
@@ -47,10 +50,7 @@ export const SPECIAL_EDUCATION = {
         'Sem cartão de crédito. Sem compromisso de subscrição. Sem cobrança automática.',
     afterwards:
         'Após a fase experimental, as funcionalidades especializadas continuarão disponíveis nos planos Pro e Institucional, sem suplemento.',
-    cta: {
-        request: 'Pedir acesso experimental',
-        self_service: 'Experimentar Educação Especial',
-    },
+    cta: 'Pedir acesso experimental',
 } as const;
 
 export function specialEducationFreeUntil(until: string): string {
@@ -87,3 +87,56 @@ export function specialEducationPlanLine(until: string): string {
  */
 export const HIGHER_EDUCATION_ONLY_NOTE =
     'O Ensino Superior está em fase experimental: não vem incluído automaticamente em nenhum plano e o acesso é ativado caso a caso.';
+
+/**
+ * A nota da comparação sobre o Ensino Superior, com a Educação Especial e
+ * Inclusão aberta. Aberto à ativação autónoma, continua a não estar nos
+ * planos: diz-se a data dele em vez de «caso a caso».
+ */
+export function higherEducationCompareNote(until: string): string {
+    return `O Ensino Superior está em experimentação gratuita até ${until}: não vem incluído automaticamente em nenhum plano.`;
+}
+
+/**
+ * A pergunta frequente sobre a Educação Especial e Inclusão nos planos, com a
+ * área aberta: a forma de acesso de hoje em vez de «caso a caso… fale
+ * connosco». Fechada, fica a resposta de sempre (em LandingFaq).
+ */
+export function specialEducationFaqAnswer(until: string): string {
+    return `Ainda não vem incluída automaticamente em nenhum plano: está em experimentação gratuita até ${until}, sem cartão de crédito e sem cobrança automática. Para ter acesso, escolha «${SPECIAL_EDUCATION.cta}» na página inicial ou nas funcionalidades. ${SPECIAL_EDUCATION.afterwards} As medidas, estratégias e registos das suas turmas fazem parte dos planos.`;
+}
+
+/** A nota de acesso da página da área (/funcionalidades/…), com ela aberta. */
+export function specialEducationFeatureAccess(until: string): string {
+    return `Esta área está em experimentação gratuita até ${until}, sem cartão de crédito e sem cobrança automática. ${SPECIAL_EDUCATION.afterwards}`;
+}
+
+/** O estado do Ensino Superior que /planos recebe para a pergunta frequente. */
+export type HigherEducationState = {
+    /** Aberto à ativação autónoma, com o período em vigor. */
+    open: boolean;
+    /** A data de fim configurada, por extenso, se houver. */
+    until: string | null;
+};
+
+const HIGHER_EDUCATION_FAQ_TAIL =
+    'A inteligência artificial não faz parte desta área.';
+
+/**
+ * A pergunta «O Lapispro serve para o Ensino Superior?», pelo estado real do
+ * Superior. A data vem da configuração; sem data, não se escreve nenhuma.
+ */
+export function higherEducationFaqAnswer(state: HigherEducationState): string {
+    const continuity = (term: string) =>
+        `A continuidade depois ${term} depende de uma subscrição que a inclua, se estiver disponível, nas condições então em vigor, comunicadas com pelo menos 30 dias de antecedência e aplicáveis só a quem as aceitar expressamente.`;
+
+    if (state.open && state.until) {
+        return `Há uma área de Ensino Superior em fase experimental, gratuita até ${state.until}. Uma conta pessoal pode ativá-la na aplicação, em Configurações › Níveis de ensino, depois de ler e aceitar as condições; a ativação é para dados fictícios. Não há cobrança automática. ${continuity('desse termo')} ${HIGHER_EDUCATION_FAQ_TAIL}`;
+    }
+
+    const opening = state.until
+        ? `Há uma área de Ensino Superior em fase experimental, prevista até ${state.until} e que pode ser prolongada.`
+        : 'Há uma área de Ensino Superior em fase experimental.';
+
+    return `${opening} Não está aberta à ativação direta: o acesso é ativado caso a caso e, salvo autorização expressa, é para dados fictícios. Durante esta fase é gratuita e não há cobrança automática. ${continuity(state.until ? 'desse termo' : 'da fase experimental')} ${HIGHER_EDUCATION_FAQ_TAIL}`;
+}

@@ -33,6 +33,8 @@ class MarketingController extends Controller
             'seoTitle' => $this->seoTitle('marketing/Feature', '/funcionalidades/'.$slug),
             'offer' => fn (): array => $this->offer->publicPayload(),
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
+            // Só na página da área e só com ela aberta: a forma de acesso em vez de «fale connosco».
+            ...($slug === 'educacao-especial-e-inclusao' ? PublicExperimentalAreas::props() : []),
         ]);
     }
 
@@ -77,6 +79,8 @@ class MarketingController extends Controller
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
             // A linha da Educação Especial e Inclusão na comparação; desligada, nenhuma chave a mais.
             ...PublicExperimentalAreas::props(),
+            // A pergunta sobre o Ensino Superior segue o estado real dele e a data configurada.
+            ...PublicExperimentalAreas::higherEducationProps(),
         ]);
     }
 

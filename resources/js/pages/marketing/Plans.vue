@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import type { PublicExperimentalAreas } from '@/components/landing/experimentalAreas';
+import type {
+    HigherEducationState,
+    PublicExperimentalAreas,
+} from '@/components/landing/experimentalAreas';
 import LandingCompare from '@/components/landing/LandingCompare.vue';
 import LandingFaq from '@/components/landing/LandingFaq.vue';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
@@ -28,6 +31,8 @@ const props = defineProps<{
     contactEmail: string | null;
     /** Só com a Educação Especial e Inclusão aberta: a linha na comparação. */
     experimentalAreas?: PublicExperimentalAreas;
+    /** O estado real do Ensino Superior, para a pergunta frequente. */
+    higherEducation?: HigherEducationState;
 }>();
 
 /**
@@ -91,7 +96,11 @@ const chips = computed(() =>
             :experimental-areas="experimentalAreas"
         />
         <LandingVoucher />
-        <LandingFaq :offer="offer" />
+        <LandingFaq
+            :offer="offer"
+            :experimental-areas="experimentalAreas"
+            :higher-education="higherEducation"
+        />
         <LandingFinalCta :authenticated="authenticated" />
     </MarketingShell>
 </template>

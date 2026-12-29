@@ -9,10 +9,11 @@ use Carbon\CarbonImmutable;
 /**
  * O que o SITE PÚBLICO diz das áreas experimentais: a página inicial, /funcionalidades e /planos.
  *
- * NADA APARECE COM A ÁREA DESLIGADA. Enquanto a Educação Especial e Inclusão não estiver aberta
- * (`ExperimentalArea::isOpen`: um modo ligado E uma data de fim no futuro), `props()` devolve um
- * array vazio e as páginas recebem exatamente as props de antes — nem uma chave a mais. Sem data
- * não há bloco: o texto aprovado promete uma data, e não se inventa uma.
+ * NADA APARECE COM A ÁREA FECHADA. A Educação Especial e Inclusão só se anuncia no modo `request`
+ * com uma data de fim no futuro. Com `off`, sem data, com a data passada — e também com
+ * `self_service`, enquanto a ativação autónoma não existir — `props()` devolve um array vazio e as
+ * páginas recebem exatamente as props de antes, nem uma chave a mais. O texto aprovado promete uma
+ * data, e não se inventa uma.
  *
  * A DATA NUNCA SE ESCREVE NO CÓDIGO. Vem de `lapis.experimental_areas.accompaniment.until`, conta
  * até ao fim desse dia em Lisboa (um visitante não tem organização nem fuso próprio) e chega à
@@ -33,7 +34,7 @@ final class PublicExperimentalAreas
     /**
      * As props a juntar a uma página pública. Vazio com a área fechada.
      *
-     * @return array{}|array{experimentalAreas: array{accompaniment: array{activation: string, until: string, href: string}, higherEducation: array{until: string, href: string}|null, jointUntil: string|null}}
+     * @return array{}|array{experimentalAreas: array{accompaniment: array{activation: 'request', until: string, href: string}, higherEducation: array{until: string, href: string}|null, jointUntil: string|null}}
      */
     public static function props(): array
     {
@@ -43,12 +44,12 @@ final class PublicExperimentalAreas
     }
 
     /**
-     * @return array{accompaniment: array{activation: string, until: string, href: string}, higherEducation: array{until: string, href: string}|null, jointUntil: string|null}|null
+     * @return array{accompaniment: array{activation: 'request', until: string, href: string}, higherEducation: array{until: string, href: string}|null, jointUntil: string|null}|null
      */
     public static function payload(): ?array
     {
         $area = ExperimentalAreas::for(ExperimentalAreas::ACCOMPANIMENT);
-        $endsAt = $area->isOpen(self::TIMEZONE) ? $area->endsAt(self::TIMEZONE) : null;
+        $endsAt = self::accompanimentIsOpen() ? $area->endsAt(self::TIMEZONE) : null;
 
         if ($endsAt === null) {
             return null;
@@ -59,7 +60,7 @@ final class PublicExperimentalAreas
 
         return [
             'accompaniment' => [
-                'activation' => $area->activation(),
+                'activation' => ExperimentalArea::REQUEST,
                 'until' => $until,
                 'href' => route('experimental-areas.start', absolute: false),
             ],
@@ -72,10 +73,33 @@ final class PublicExperimentalAreas
         ];
     }
 
-    /** Se a área está aberta ao público agora. */
+    /**
+     * Se a área está aberta ao público agora: o modo `request` e uma data de fim no futuro. O modo
+     * `self_service` conta como fechado enquanto a ativação autónoma não existir: o site não promete
+     * um botão que não leva a lado nenhum.
+     */
     public static function accompanimentIsOpen(): bool
     {
-        return ExperimentalAreas::for(ExperimentalAreas::ACCOMPANIMENT)->isOpen(self::TIMEZONE);
+        $area = ExperimentalAreas::for(ExperimentalAreas::ACCOMPANIMENT);
+
+        return $area->activation() === ExperimentalArea::REQUEST && $area->isOpen(self::TIMEZONE);
+    }
+
+    /**
+     * O estado do Ensino Superior para as perguntas frequentes de /planos: se está aberto ao público
+     * (ativação autónoma e período em vigor) e a data de fim configurada, se houver — também quando
+     * o acesso é só caso a caso. Sem data configurada, não se escreve nenhuma.
+     *
+     * @return array{higherEducation: array{open: bool, until: string|null}}
+     */
+    public static function higherEducationProps(): array
+    {
+        $endsAt = ExperimentalPeriod::endsAt(self::TIMEZONE);
+
+        return ['higherEducation' => [
+            'open' => self::higherEducationEndsAt() !== null,
+            'until' => $endsAt === null ? null : self::longDate($endsAt),
+        ]];
     }
 
     /**

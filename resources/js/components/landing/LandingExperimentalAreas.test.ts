@@ -4,13 +4,17 @@ import welcomeSource from '../../pages/Welcome.vue?raw';
 import { EXPERIMENTAL_AREAS_NOTE } from './commercial';
 import {
     HIGHER_EDUCATION_ONLY_NOTE,
+    higherEducationCompareNote,
+    higherEducationFaqAnswer,
     SPECIAL_EDUCATION,
+    specialEducationFaqAnswer,
 } from './experimentalAreas';
 import type { PublicExperimentalAreas } from './experimentalAreas';
 import copySource from './experimentalAreas.ts?raw';
 import LandingCompare from './LandingCompare.vue';
 import LandingExperimentalAreas from './LandingExperimentalAreas.vue';
 import componentSource from './LandingExperimentalAreas.vue?raw';
+import LandingFaq from './LandingFaq.vue';
 import { testOffer } from './offer.test.fixture';
 
 /**
@@ -59,13 +63,11 @@ beforeAll(() => {
 const HREF = '/experimentar/educacao-especial-e-inclusao';
 
 function areas(
-    overrides: Partial<PublicExperimentalAreas> & {
-        activation?: 'request' | 'self_service';
-    } = {},
+    overrides: Partial<PublicExperimentalAreas> = {},
 ): PublicExperimentalAreas {
     return {
         accompaniment: {
-            activation: overrides.activation ?? 'request',
+            activation: 'request',
             until: '7 de março de 2031',
             href: HREF,
         },
@@ -125,19 +127,10 @@ describe('o bloco da Educação Especial e Inclusão', () => {
 
     it('por pedido, o botão pede o acesso', () => {
         const cta = mount(LandingExperimentalAreas, {
-            props: { areas: areas({ activation: 'request' }) },
+            props: { areas: areas() },
         }).get('[data-test="special-education-cta"]');
 
         expect(cta.text()).toBe('Pedir acesso experimental');
-        expect(cta.attributes('href')).toBe(HREF);
-    });
-
-    it('com ativação pelo próprio, o botão convida a experimentar', () => {
-        const cta = mount(LandingExperimentalAreas, {
-            props: { areas: areas({ activation: 'self_service' }) },
-        }).get('[data-test="special-education-cta"]');
-
-        expect(cta.text()).toBe('Experimentar Educação Especial');
         expect(cta.attributes('href')).toBe(HREF);
     });
 
@@ -252,14 +245,116 @@ describe('a linha na comparação de planos', () => {
         );
     });
 
-    it('com o Superior aberto ao público, não diz que é ativado caso a caso', () => {
+    it('com o Superior aberto em experimentação, continua a dizer que não está nos planos, com a data dele', () => {
         const wrapper = mount(LandingCompare, {
             props: { plans, offer: testOffer(), experimentalAreas: joint() },
+        });
+
+        expect(wrapper.get('[data-test="experimental-areas"]').text()).toBe(
+            higherEducationCompareNote('7 de março de 2031'),
+        );
+    });
+
+    it('com o Superior aberto até outra data, a nota diz a data do Superior', () => {
+        const wrapper = mount(LandingCompare, {
+            props: {
+                plans,
+                offer: testOffer(),
+                experimentalAreas: areas({
+                    higherEducation: {
+                        until: '31 de julho de 2031',
+                        href: '/ensino-superior/ativar',
+                    },
+                    jointUntil: null,
+                }),
+            },
+        });
+
+        expect(wrapper.get('[data-test="experimental-areas"]').text()).toBe(
+            'O Ensino Superior está em experimentação gratuita até 31 de julho de 2031: não vem incluído automaticamente em nenhum plano.',
+        );
+        expect(
+            wrapper
+                .get('[data-test="experimental-area-accompaniment-plan"]')
+                .text(),
+        ).toContain('7 de março de 2031');
+    });
+
+    it('a nota do Superior só desaparece quando ele estiver de facto num plano', () => {
+        const wrapper = mount(LandingCompare, {
+            props: {
+                plans: [
+                    ...plans.slice(0, 2),
+                    {
+                        key: 'institutional',
+                        name: 'Institucional',
+                        moduleKeys: ['higher_education'],
+                    },
+                ],
+                offer: testOffer(),
+                experimentalAreas: joint(),
+            },
         });
 
         expect(wrapper.find('[data-test="experimental-areas"]').exists()).toBe(
             false,
         );
+    });
+});
+
+describe('as respostas e notas de acesso', () => {
+    const closedSpecialEducation =
+        'Ainda não vem incluída automaticamente em nenhum plano: está em fase experimental e o acesso é ativado caso a caso. Para saber como ter acesso, fale connosco. As medidas, estratégias e registos das suas turmas fazem parte dos planos.';
+    const legacyHigherEducation =
+        'Há uma área de Ensino Superior em fase experimental, prevista até 31 de agosto de 2027 e que pode ser prolongada. Não está aberta à ativação direta: o acesso é ativado caso a caso e, salvo autorização expressa, é para dados fictícios. Durante esta fase é gratuita e não há cobrança automática. A continuidade depois desse termo depende de uma subscrição que a inclua, se estiver disponível, nas condições então em vigor, comunicadas com pelo menos 30 dias de antecedência e aplicáveis só a quem as aceitar expressamente. A inteligência artificial não faz parte desta área.';
+
+    it('fechada, a pergunta sobre a Educação Especial responde como sempre', () => {
+        const text = mount(LandingFaq, {
+            props: { offer: testOffer() },
+        }).text();
+
+        expect(text).toContain(closedSpecialEducation);
+    });
+
+    it('aberta, diz a forma de acesso de hoje em vez de «fale connosco»', () => {
+        const text = mount(LandingFaq, {
+            props: { offer: testOffer(), experimentalAreas: areas() },
+        }).text();
+
+        expect(text).not.toContain(closedSpecialEducation);
+        expect(text).toContain(specialEducationFaqAnswer('7 de março de 2031'));
+        expect(specialEducationFaqAnswer('7 de março de 2031')).toContain(
+            '«Pedir acesso experimental»',
+        );
+    });
+
+    it('o Superior fechado, com a data configurada, responde palavra por palavra como hoje', () => {
+        expect(
+            higherEducationFaqAnswer({
+                open: false,
+                until: '31 de agosto de 2027',
+            }),
+        ).toBe(legacyHigherEducation);
+    });
+
+    it('o Superior sem data configurada não escreve nenhuma', () => {
+        const answer = higherEducationFaqAnswer({ open: false, until: null });
+
+        expect(answer).not.toMatch(/\d{4}/);
+        expect(answer).toContain('Não está aberta à ativação direta');
+    });
+
+    it('o Superior aberto à ativação autónoma diz onde se ativa e a data dele', () => {
+        const text = mount(LandingFaq, {
+            props: {
+                offer: testOffer(),
+                higherEducation: { open: true, until: '7 de março de 2031' },
+            },
+        }).text();
+
+        expect(text).toContain('gratuita até 7 de março de 2031');
+        expect(text).toContain('Configurações › Níveis de ensino');
+        expect(text).not.toContain('Não está aberta à ativação direta');
     });
 });
 
@@ -300,5 +395,15 @@ describe('guardas estruturais', () => {
         }
 
         expect(SPECIAL_EDUCATION.items).toHaveLength(6);
+    });
+
+    it('a 390 px o título do bloco conjunto é mais curto', () => {
+        const title = mount(LandingExperimentalAreas, {
+            props: { areas: joint() },
+        }).get('[data-test="experimental-areas-joint-title"]');
+
+        expect(title.classes()).toContain('text-2xl');
+        expect(title.classes()).toContain('sm:text-4xl');
+        expect(title.get('span').classes()).toContain('text-lg');
     });
 });
