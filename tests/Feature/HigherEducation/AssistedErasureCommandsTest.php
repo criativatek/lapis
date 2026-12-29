@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\HigherEducation;
 
+use App\Actions\Privacy\EraseStudentIdentification;
 use App\Models\AuditEvent;
 use App\Models\DataExport;
 use App\Models\Enrollment;
+use App\Models\HigherEducationGridStudent;
 use App\Models\HigherEducationScoreEvent;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -332,8 +334,53 @@ class AssistedErasureCommandsTest extends TestCase
         // Um separador aberto com a versão antiga não regrava o texto em silêncio.
         $this->heAct()->put("/superior/grelhas/{$grid->ulid}/comentario", [
             'enrollment' => $enrollment->ulid, 'comment' => 'Texto fictício sobre o estudante', 'version' => $versionBefore,
-        ])->assertStatus(409);
+        ])->assertStatus(409)->assertJson(['result' => 'conflict', 'reason' => 'identification_removed', 'comment' => null]);
+        // Nem com a versão atual: depois da retirada, nenhum texto novo sobre o estudante é gravado.
+        $this->heAct()->put("/superior/grelhas/{$grid->ulid}/comentario", [
+            'enrollment' => $enrollment->ulid, 'comment' => 'Texto anterior', 'version' => $versionBefore + 1,
+        ])->assertStatus(409)->assertExactJson(['result' => 'conflict', 'reason' => 'identification_removed', 'comment' => null, 'version' => $versionBefore + 1]);
         $this->assertNull(DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment'));
+        $this->assertSame($versionBefore + 1, (int) DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment_version'));
+    }
+
+    public function test_with_the_identification_removed_a_comment_can_still_be_deleted_but_never_written(): void
+    {
+        config(['lapis.higher_education.grid_comments' => true]);
+        $grid = $this->grid(0, ['10']);
+        $enrollment = $this->inTenant($this->heOrganization, fn () => $this->target()->enrollments()->firstOrFail());
+        $url = "/superior/grelhas/{$grid->ulid}/comentario";
+        $this->heAct()->put($url, ['enrollment' => $enrollment->ulid, 'comment' => 'Texto fictício anterior', 'version' => 0])->assertOk();
+
+        // A identificação fica neutra sem o texto ter saído (p. ex. retirada só do nome).
+        $this->inTenant($this->heOrganization, fn () => $this->target()->identity->update(['display_name' => EraseStudentIdentification::neutralName($this->target())]));
+
+        $this->heAct()->put($url, ['enrollment' => $enrollment->ulid, 'comment' => 'Texto novo', 'version' => 1])
+            ->assertStatus(409)->assertJson(['reason' => 'identification_removed']);
+        $this->heAct()->put($url, ['enrollment' => $enrollment->ulid, 'comment' => '', 'version' => 1])
+            ->assertOk()->assertExactJson(['result' => 'saved', 'comment' => null, 'version' => 2]);
+        $this->assertNull(DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment'));
+    }
+
+    public function test_a_comment_cleared_in_another_tab_is_an_ordinary_conflict_and_can_be_replaced(): void
+    {
+        config(['lapis.higher_education.grid_comments' => true]);
+        $grid = $this->grid(0, ['10']);
+        $enrollment = $this->inTenant($this->heOrganization, fn () => $this->target()->enrollments()->firstOrFail());
+        $url = "/superior/grelhas/{$grid->ulid}/comentario";
+
+        $this->heAct()->put($url, ['enrollment' => $enrollment->ulid, 'comment' => 'Texto fictício', 'version' => 0])->assertOk();
+        // Outro separador limpa o comentário.
+        $this->heAct()->put($url, ['enrollment' => $enrollment->ulid, 'comment' => '', 'version' => 1])
+            ->assertOk()->assertJson(['comment' => null, 'version' => 2]);
+
+        // O separador antigo recebe um conflito sem motivo: o ecrã deixa substituir.
+        $conflict = $this->heAct()->put($url, ['enrollment' => $enrollment->ulid, 'comment' => 'O meu rascunho', 'version' => 1])
+            ->assertStatus(409)->assertExactJson(['result' => 'conflict', 'comment' => null, 'version' => 2]);
+        $this->assertArrayNotHasKey('reason', $conflict->json());
+
+        $this->heAct()->put($url, ['enrollment' => $enrollment->ulid, 'comment' => 'O meu rascunho', 'version' => 2])
+            ->assertOk()->assertJson(['result' => 'saved', 'comment' => 'O meu rascunho', 'version' => 3]);
+        $this->assertSame('O meu rascunho', $this->inTenant($this->heOrganization, fn () => HigherEducationGridStudent::query()->where('enrollment_id', $enrollment->id)->value('comment')));
     }
 
     public function test_purging_exports_removes_the_files_and_is_audited(): void

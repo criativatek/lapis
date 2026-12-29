@@ -2941,7 +2941,7 @@ a partir desse elemento (`ElementCollaboration`).
 - **O formulário** recebe `turma` e `elemento`, e valida que o elemento é dessa turma, não está anulado e que quem
   pede o pode ver (qualquer outro é ignorado na abertura e recusado na gravação). Pré-seleciona o tipo
   «articulação para aplicação de adaptações à avaliação», propõe o início da finalidade — texto determinístico,
-  sem IA, com o título e a data do elemento e as designações das adaptações do aluno, que quem pede edita — e o
+  sem IA, só com o título e a data do elemento (desde a 0.335.12, sem as designações das adaptações do aluno, que são informação reservada; quem pede vê a origem numa linha só sua e edita o texto) — e o
   prazo igual à data do elemento, quando ainda não passou.
 - **Depois de pedir**, o aviso mostra a quem pediu a fase e o estado de cada pedido seu ligado ao elemento, com a
   ligação para o abrir — nunca texto livre, nunca os pedidos de outro professor. Enquanto tiver um pedido aberto

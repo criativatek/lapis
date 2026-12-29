@@ -352,7 +352,7 @@ function dateLabel(value: string): string {
             aria-labelledby="supports-to-schedule"
             data-testid="supports-to-schedule"
         >
-            <h2 id="supports-to-schedule" class="text-sm font-semibold">Apoios por agendar</h2>
+            <h2 id="supports-to-schedule" class="text-sm font-semibold">Apoios por agendar ({{ toSchedule?.length }})</h2>
             <p class="text-xs text-muted-foreground">
                 Alunos que passaram a acompanhar numa reatribuição, com o apoio que tinham. Escolha o dia, a hora e o local no seu horário.
             </p>
@@ -362,7 +362,7 @@ function dateLabel(value: string): string {
                         <span class="font-medium">{{ row.student.identification }}</span>
                         <span class="text-muted-foreground"> · {{ row.modality_label ?? 'Apoio' }} · desde {{ dateLabel(row.since) }}</span>
                     </span>
-                    <Button type="button" variant="outline" class="min-h-11" data-testid="support-schedule" @click="schedule(row)">Agendar</Button>
+                    <Button type="button" variant="outline" class="min-h-11" data-testid="support-schedule" :aria-label="'Agendar apoio de ' + row.student.identification + ' · ' + (row.modality_label ?? 'Apoio')" @click="schedule(row)">Agendar</Button>
                 </li>
             </ul>
         </section>

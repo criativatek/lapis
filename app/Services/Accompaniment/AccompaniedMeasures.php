@@ -73,12 +73,7 @@ class AccompaniedMeasures
         // ESTADOS E VIGÊNCIA COMO AS ADAPTAÇÕES DA TURMA (AssessmentAdaptations): «Planeada» e
         // «Em curso», e a vigência (`expected_end_on`) ainda não terminada hoje. Assim a área
         // do acompanhamento e os avisos do lado da turma nunca discordam.
-        $interventions = Intervention::query()
-            ->whereIn('class_id', $enrollments->pluck('class_id')->unique()->all())
-            ->whereIn('status', [InterventionStatus::New->value, InterventionStatus::InProgress->value])
-            ->where(fn (Builder $query) => $query
-                ->whereNull('expected_end_on')
-                ->orWhereDate('expected_end_on', '>=', $today))
+        $interventions = $this->classMeasuresQuery($enrollments->pluck('class_id')->unique()->all(), $today, needingReview: false)
             ->with(['supportMeasures', 'participants', 'schoolClass.subject', 'schoolClass.academicYear'])
             ->orderBy('started_on')
             ->orderBy('id')
@@ -151,13 +146,7 @@ class AccompaniedMeasures
 
         $taught = SchoolClass::query()->inSchool()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
 
-        $interventions = Intervention::query()
-            ->whereIn('class_id', $enrollments->pluck('class_id')->unique()->all())
-            ->needingReview($on)
-            ->where(fn (Builder $query) => $query
-                ->whereNotNull('support_measure_code')
-                ->orWhereNotNull('evaluation_adaptation_code')
-                ->orWhereHas('supportMeasures'))
+        $interventions = $this->classMeasuresQuery($enrollments->pluck('class_id')->unique()->all(), $on, needingReview: true)
             ->with(['supportMeasures', 'participants', 'schoolClass.subject', 'schoolClass.academicYear'])
             ->orderBy('review_on')
             ->orderBy('id')
@@ -197,29 +186,14 @@ class AccompaniedMeasures
      */
     private function anchoredForStudents(array $studentIds, User $viewer, CarbonInterface $on, bool $needingReview = false, bool $withConcretisation = false): array
     {
-        $accompanied = Accompaniment::query()
-            ->current()
-            ->forProfessional($viewer)
-            ->whereIn('student_id', $studentIds)
-            ->pluck('student_id')
-            ->map(fn ($id): int => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
+        $accompanied = $this->accompaniedBy($viewer, $studentIds);
 
         if ($accompanied === []) {
             return [];
         }
 
-        $query = Intervention::query()->whereIn('student_id', $accompanied);
-        StudentAnchoredMeasures::constrainLive($query);
-
-        if ($needingReview) {
-            $query->needingReview($on)->orderBy('review_on');
-        } else {
-            StudentAnchoredMeasures::constrainActive($query, $on);
-            $query->orderBy('started_on');
-        }
+        $query = $this->anchoredMeasuresQuery($accompanied, $on, $needingReview)
+            ->orderBy($needingReview ? 'review_on' : 'started_on');
 
         $interventions = $query
             ->with(['supportMeasures', 'subjects:id,name', 'responsibles:id,name', 'student:id,ulid'])
@@ -252,6 +226,121 @@ class AccompaniedMeasures
         }
 
         return $result;
+    }
+
+    /**
+     * AS MEDIDAS, COMO MODELOS, QUE CHEGAM A CADA ALUNO — exatamente o âmbito de `forStudents`
+     * (as ativas) ou de `needingReviewForStudents` (as que pedem revisão), pelas mesmas consultas
+     * e pela mesma regra de alcance. Serve os filtros da lista «Alunos acompanhados»: o filtro
+     * nunca encontra uma medida que a ficha do aluno não mostre, nem o contrário. Não devolve
+     * texto nenhum; quem chama só olha para o nível e o código.
+     *
+     * @param  array<int, int>  $studentIds
+     * @return array<int, list<Intervention>> por id de aluno
+     */
+    public function interventionsReaching(array $studentIds, User $viewer, CarbonInterface $on, bool $needingReview = false): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $result = [];
+
+        $enrollments = Enrollment::query()
+            ->inSchool()
+            ->whereIn('student_id', $studentIds)
+            ->get(['id', 'student_id', 'class_id']);
+
+        if ($enrollments->isNotEmpty()) {
+            $interventions = $this->classMeasuresQuery($enrollments->pluck('class_id')->unique()->all(), $on, $needingReview)
+                ->with(['supportMeasures', 'participants'])
+                ->get();
+
+            foreach ($interventions as $intervention) {
+                foreach ($enrollments as $enrollment) {
+                    if ((int) $enrollment->class_id === (int) $intervention->class_id
+                        && MeasuresReachingEnrollment::reaches($intervention, (int) $enrollment->id)) {
+                        $result[(int) $enrollment->student_id][$intervention->ulid] = $intervention;
+                    }
+                }
+            }
+        }
+
+        $accompanied = $this->accompaniedBy($viewer, $studentIds);
+
+        if ($accompanied !== []) {
+            foreach ($this->anchoredMeasuresQuery($accompanied, $on, $needingReview)->with('supportMeasures')->get() as $intervention) {
+                $result[(int) $intervention->student_id][$intervention->ulid] = $intervention;
+            }
+        }
+
+        return array_map('array_values', $result);
+    }
+
+    /**
+     * As medidas registadas nas turmas dadas: as ATIVAS («Planeada» ou «Em curso», com a vigência
+     * por terminar no dia dado — como AssessmentAdaptations) ou, com `$needingReview`, as que pedem
+     * revisão (`Intervention::scopeNeedingReview`) entre as medidas de apoio e as adaptações.
+     *
+     * @param  array<int, mixed>  $classIds
+     * @return Builder<Intervention>
+     */
+    private function classMeasuresQuery(array $classIds, CarbonInterface $on, bool $needingReview): Builder
+    {
+        $query = Intervention::query()->whereIn('class_id', $classIds);
+
+        if ($needingReview) {
+            return $query
+                ->needingReview($on)
+                ->where(fn (Builder $inner) => $inner
+                    ->whereNotNull('support_measure_code')
+                    ->orWhereNotNull('evaluation_adaptation_code')
+                    ->orWhereHas('supportMeasures'));
+        }
+
+        return $query
+            ->whereIn('status', [InterventionStatus::New->value, InterventionStatus::InProgress->value])
+            ->where(fn (Builder $inner) => $inner
+                ->whereNull('expected_end_on')
+                ->orWhereDate('expected_end_on', '>=', $on));
+    }
+
+    /**
+     * As medidas ancoradas nos alunos dados, só as vivas, e as ativas ou as que pedem revisão.
+     *
+     * @param  list<int>  $accompanied
+     * @return Builder<Intervention>
+     */
+    private function anchoredMeasuresQuery(array $accompanied, CarbonInterface $on, bool $needingReview): Builder
+    {
+        $query = Intervention::query()->whereIn('student_id', $accompanied);
+        StudentAnchoredMeasures::constrainLive($query);
+
+        if ($needingReview) {
+            $query->needingReview($on);
+        } else {
+            StudentAnchoredMeasures::constrainActive($query, $on);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Dos alunos dados, os que o próprio acompanha HOJE.
+     *
+     * @param  array<int, int>  $studentIds
+     * @return list<int>
+     */
+    private function accompaniedBy(User $viewer, array $studentIds): array
+    {
+        return array_values(Accompaniment::query()
+            ->current()
+            ->forProfessional($viewer)
+            ->whereIn('student_id', $studentIds)
+            ->pluck('student_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->all());
     }
 
     /**

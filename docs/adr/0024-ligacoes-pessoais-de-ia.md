@@ -29,4 +29,8 @@ Cinco perguntas independentes, avaliadas em cada pedido:
 - Desligada a funcionalidade depois de usada, quem escolheu pagar com a sua conta é **recusado**, e não
   passado para a plataforma.
 - Interruptores, ambos desligados por omissão: `LAPIS_AI_PERSONAL_CONNECTIONS_ENABLED` e
-  `LAPIS_AI_PERSONAL_OPENROUTER_ENABLED`. Desligados, as rotas são 404.
+  `LAPIS_AI_PERSONAL_OPENROUTER_ENABLED`. Desligados, iniciar uma ligação devolve 404. A gestão de ligações existentes e de chaves
+  revogadas recentemente mantém-se disponível nas Configurações. O menu fica oculto em sessões
+  de apoio técnico. A presença do menu nunca substitui a autorização no servidor.
+- O direito `ai_personal_connection` é independente das quotas da plataforma. Os testes criam o
+  módulo e simulam o direito. Esta alteração não o atribui a nenhum plano.

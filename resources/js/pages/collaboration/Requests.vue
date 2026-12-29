@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { Send } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
 import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
@@ -44,6 +45,12 @@ export type Props = {
 };
 
 const props = defineProps<Props>();
+const pendingOnly = ref(false);
+const pending = computed(() => props.requests.filter((row) => row.awaiting_me));
+const canFilter = computed(() => pending.value.length > 0 && pending.value.length < props.requests.length);
+watch([() => props.tab, canFilter], () => {
+    pendingOnly.value = false;
+});
 
 const tabs = [
     { key: 'received', label: 'Recebidos', href: '/colaboracao/pedidos' },
@@ -105,10 +112,14 @@ function emptyDescription(): string {
             </Link>
         </nav>
 
+        <Button v-if="canFilter" type="button" :variant="pendingOnly ? 'default' : 'outline'" class="h-auto min-h-11 max-w-full whitespace-normal" :aria-pressed="pendingOnly" data-testid="pending-only" @click="pendingOnly = !pendingOnly">
+            Só os que esperam uma ação sua ({{ pending.length }})
+        </Button>
+
         <EmptyState v-if="requests.length === 0" :icon="Send" :title="tab === 'received' ? 'Sem pedidos recebidos' : 'Sem pedidos'" :description="emptyDescription()" />
 
         <ul v-else class="space-y-3 pt-2" data-testid="request-list">
-            <li v-for="row in requests" :key="row.ulid" class="rounded-lg border border-border" :class="row.awaiting_me ? 'border-amber-400 dark:border-amber-700' : ''">
+            <li v-for="row in pendingOnly && canFilter ? pending : requests" :key="row.ulid" class="rounded-lg border border-border" :class="row.awaiting_me ? 'border-amber-400 dark:border-amber-700' : ''">
                 <Link :href="row.href" class="block min-h-11 space-y-1 p-3 hover:bg-muted/40" data-testid="request-row">
                     <span class="flex flex-wrap items-center gap-2 text-xs">
                         <span class="rounded-full border px-2 py-0.5 font-medium" :class="PHASES[row.phase].tone" data-testid="request-phase">{{ PHASES[row.phase].label }}</span>
