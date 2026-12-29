@@ -488,9 +488,10 @@ nem versões de plano.
      comum). Se a conta já não puder aderir (suspensa, a encerrar, bloqueada, com o módulo
      revogado) ou a área estiver em `off`, a aprovação é recusada e o pedido fica pendente.
    - **Quatro olhos:** quem administra a plataforma não aprova o pedido da própria conta.
-   - Se as condições (versão ou data de fim) mudaram desde o pedido, a aprovação é recusada até o
-     professor confirmar a versão atual, no mesmo pedido pendente.
-   - **Recusar** e **Anular** só fecham o pedido; o professor pode voltar a pedir.
+   - Se as condições (versão, data de fim ou texto) mudaram desde o pedido, a aprovação é recusada
+     até o professor confirmar a versão atual, no mesmo pedido pendente.
+   - **Recusar** e **Anular** só fecham o pedido; o professor pode voltar a pedir (o ecrã diz que
+     não foi aprovado, oferece «Pedir novamente» e «Falar connosco»).
    - **Aprovar todos os pendentes** (passagem à ativação autónoma): aprova um a um, e os que não
      possam ser aprovados ficam pendentes e contam-se no aviso.
    - Um pedido decidido não volta a ser decidido; pedidos e aceitações nunca se apagam.
@@ -502,12 +503,27 @@ nem versões de plano.
      quando se carregou no botão; um pedido que chegue depois fica para a próxima vez.
    - **Configurações › Plano** mostra uma entrada fixa «Educação Especial e Inclusão — estado ·
      Ver» com a área ligada ou quando o professor tem pedido, aceitação ou concessão; o ecrã do
-     pedido continua a abrir para esse professor mesmo com a área desligada (sem pedir).
+     pedido continua a abrir para esse professor mesmo com a área desligada (sem pedir). Em
+     `self_service` (ainda sem pedido) a entrada e o ecrã só existem para quem tem história.
+     Com a área ativa mostra a data da concessão do professor; quem já tem o módulo por outra via
+     (atribuição manual, exceção, plano) vê «Já tem acesso».
    - A exportação pessoal leva `configuracao/areas-experimentais.csv` (pedidos e aceitações da
      pessoa, só metadados) quando existirem.
    - Auditoria só com ids: `experimental_area.requested` (na organização),
      `experimental_area.request_approved`, `…request_declined`, `…request_cancelled` e
      `…requests_approved_in_bulk` (plataforma).
+
+   **Ordem de ativação** (cada passo só depois de o anterior estar em produção e verificado):
+   1. Texto das condições revisto e `version` final; data de vigência em
+      `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_CONDITIONS_FROM` e último dia em
+      `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL`.
+   2. Inclusão em Pro/Institucional e aviso prévio preparados (ver o ponto 3 abaixo) com data
+      anterior a `UNTIL`.
+   3. `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION=request`, `php artisan config:cache`, e
+      verificação: `/condicoes-educacao-especial` abre, o ecrã do pedido abre, a fila do Backoffice
+      está vazia.
+   4. Só depois, se decidido, `self_service`. Para fechar: `off` (os pedidos e aceitações ficam; quem
+      tem história continua a ver o estado e o texto que aceitou).
 
    **Procedimento — alterar a data de fim ou o texto das condições.**
    1. `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL` e o texto de `config/experimental_area_conditions.php`
