@@ -544,7 +544,8 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->assertSame(0, $this->grants($third->personalOrganization()));
 
         $bulk = AuditEvent::query()->withoutGlobalScopes()->where('event', 'experimental_area.requests_approved_in_bulk')->sole();
-        $this->assertSame(['module_key' => 'accompaniment', 'approved' => 2, 'skipped' => 1], (array) $bulk->properties);
+        // O MySQL guarda as chaves de um JSON ordenadas: compara-se sem ordem.
+        $this->assertEquals(['module_key' => 'accompaniment', 'approved' => 2, 'skipped' => 1], (array) $bulk->properties);
     }
 
     #[Test]
