@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\Activation;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * capacidades (atribuições não revogadas, desta organização, com exatamente o
  * mesmo conjunto, que ainda não começaram) são revogadas com ela — cada uma com
  * o seu evento de auditoria. Atribuições já em vigor com outras capacidades não
- * se tocam.
+ * se tocam. Exceção: as que partilham o motivo fixo de uma ativação autónoma do
+ * Superior ou de uma área experimental terminam todas juntas, nessa organização.
  */
 class RevokeCapabilityGrant
 {
@@ -43,8 +45,8 @@ class RevokeCapabilityGrant
                 $this->revoke($renewal, $operator);
             }
 
-            // Os prolongamentos da ativação autónoma sobrepõem-se ao original: revogar uma
-            // termina-as todas, senão o acesso continuava pela outra.
+            // Os prolongamentos da ativação autónoma (e as concessões de uma área experimental)
+            // sobrepõem-se ao original: revogar uma termina-as todas, senão o acesso continuava pela outra.
             foreach ($this->otherSelfActivationsOf($grant) as $other) {
                 if ($other->newQueryWithoutScopes()->whereKey($other->getKey())->value('revoked_at') === null) {
                     $this->revoke($other, $operator);
@@ -68,14 +70,24 @@ class RevokeCapabilityGrant
      */
     private function otherSelfActivationsOf(CapabilityGrant $grant): array
     {
-        if ($grant->reason !== Activation::GRANT_REASON) {
+        // A ativação autónoma do Superior e as concessões de uma área experimental: as outras com o
+        // MESMO motivo terminam também. Uma concessão manual (outro motivo) nunca se toca.
+        // Numa área, só as concessões do módulo da área: um motivo igual noutro módulo não é dela.
+        $area = ExperimentalAreas::forGrantReason($grant->reason);
+
+        if ($grant->reason !== Activation::GRANT_REASON && $area === null) {
+            return [];
+        }
+
+        if ($area !== null && ! $grant->modules()->where('key', $area->moduleKey())->exists()) {
             return [];
         }
 
         return array_values(CapabilityGrant::query()
             ->withoutGlobalScope('organization')
             ->where('organization_id', $grant->organization_id)
-            ->where('reason', Activation::GRANT_REASON)
+            ->where('reason', $grant->reason)
+            ->when($area !== null, fn ($query) => $query->whereHas('modules', fn ($modules) => $modules->where('key', $area?->moduleKey())))
             ->whereKeyNot($grant->getKey())
             ->whereNull('revoked_at')
             ->get()

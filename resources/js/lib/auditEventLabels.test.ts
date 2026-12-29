@@ -11,6 +11,11 @@ describe('auditEventLabel', () => {
         expect(auditEventLabel('record.homework_batch_deleted')).toBe('Trabalho de casa eliminado');
     });
 
+    it('nomeia a adesão a uma área experimental', () => {
+        expect(auditEventLabel('experimental_area.activated')).toBe('Área experimental ativada');
+        expect(auditEventLabel('experimental_area.granted')).toBe('Área experimental concedida pela plataforma');
+    });
+
     it('mostra «Ação registada», nunca a chave técnica, para um evento por nomear', () => {
         expect(auditEventLabel('something.unknown')).toBe('Ação registada');
     });

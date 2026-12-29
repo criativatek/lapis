@@ -2,6 +2,7 @@
 
 namespace App\Support\Entitlements;
 
+use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\ExperimentalPeriod;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -32,27 +33,45 @@ final class ExperimentalCapabilities
 
     /**
      * A duração SUGERIDA no Backoffice, em dias a contar de $from. O Ensino Superior tem uma fase
-     * experimental com fim marcado (`ExperimentalPeriod`): sugere-se chegar a esse dia. Sem data
-     * configurada, ou já alcançada, e nas restantes capacidades, vale a indicativa. Numa atribuição
-     * que junta o Superior a outra capacidade experimental, a outra nunca recebe mais do que a sua.
+     * experimental com fim marcado (`ExperimentalPeriod`), e uma área experimental pode ter a sua
+     * (`ExperimentalArea::endsAt`): sugere-se chegar a esse dia. Sem data configurada, ou já
+     * alcançada, e nas restantes capacidades, vale a indicativa. Numa atribuição que junta várias
+     * capacidades experimentais, nenhuma recebe mais do que a sua: vale a menor.
+     *
+     * Sem nenhuma área experimental com data, o resultado é exatamente o de antes (o Superior com o
+     * seu fim, as outras com a indicativa).
      *
      * @param  array<int, mixed>  $moduleKeys
      */
     public static function suggestedDays(array $moduleKeys, ?CarbonInterface $from = null): int
     {
-        if (! in_array('higher_education', $moduleKeys, true)) {
+        $present = array_values(array_intersect(self::KEYS, array_filter($moduleKeys, 'is_string')));
+
+        if ($present === []) {
             return self::DEFAULT_DAYS;
         }
 
-        $days = self::daysToHigherEducationEnd($from);
+        return min(array_map(
+            fn (string $key): int => self::daysToEnd(self::experimentEndOf($key), $from) ?? self::DEFAULT_DAYS,
+            $present,
+        ));
+    }
 
-        if ($days === null) {
-            return self::DEFAULT_DAYS;
+    /**
+     * A duração sugerida de cada capacidade experimental sozinha, para os formulários do Backoffice
+     * combinarem como o servidor (a menor das escolhidas), sem repetir a regra no cliente.
+     *
+     * @return array<string, int>
+     */
+    public static function suggestedDaysByKey(?CarbonInterface $from = null): array
+    {
+        $days = [];
+
+        foreach (self::KEYS as $key) {
+            $days[$key] = self::suggestedDays([$key], $from);
         }
 
-        $others = array_diff(array_intersect(self::KEYS, array_filter($moduleKeys, 'is_string')), ['higher_education']);
-
-        return $others === [] ? $days : min($days, self::DEFAULT_DAYS);
+        return $days;
     }
 
     /**
@@ -65,9 +84,9 @@ final class ExperimentalCapabilities
     }
 
     /**
-     * O termo de uma atribuição de $days dias a contar de $startsAt. Uma atribuição do Superior que
-     * acabe no último dia da fase experimental vale até ao fim desse dia, e não até à hora em que foi
-     * feita.
+     * O termo de uma atribuição de $days dias a contar de $startsAt. Uma atribuição do Superior (ou de
+     * uma área experimental com data) que acabe no último dia da experimentação vale até ao fim desse
+     * dia, e não até à hora em que foi feita.
      *
      * @param  array<int, mixed>  $moduleKeys
      */
@@ -75,29 +94,50 @@ final class ExperimentalCapabilities
     {
         $expires = CarbonImmutable::instance($startsAt)->addDays($days);
         $timezone = (string) config('app.timezone');
-        $end = in_array('higher_education', $moduleKeys, true) ? ExperimentalPeriod::endsAt($timezone) : null;
 
-        if ($end === null || $expires->setTimezone($timezone)->toDateString() !== $end->toDateString()) {
-            return $expires;
+        foreach (array_intersect(self::KEYS, array_filter($moduleKeys, 'is_string')) as $key) {
+            $end = self::experimentEndOf($key);
+
+            if ($end !== null && $expires->setTimezone($timezone)->toDateString() === $end->toDateString()) {
+                // Sem microssegundos: o MySQL arredondá-los-ia para o dia seguinte.
+                return $end->startOfSecond();
+            }
         }
 
-        // Sem microssegundos: o MySQL arredondá-los-ia para o dia seguinte.
-        return $end->startOfSecond();
+        return $expires;
     }
 
-    private static function daysToHigherEducationEnd(?CarbonInterface $from): ?int
+    /**
+     * O fim marcado da experimentação de uma capacidade, no fuso da aplicação: o Superior pela sua
+     * fase experimental, uma área registada pela sua data. `null` = sem fim marcado.
+     */
+    private static function experimentEndOf(string $key): ?CarbonImmutable
     {
         $timezone = (string) config('app.timezone');
-        $end = ExperimentalPeriod::endsAt($timezone);
 
+        if ($key === 'higher_education') {
+            return ExperimentalPeriod::endsAt($timezone);
+        }
+
+        return ExperimentalAreas::find($key)?->endsAt($timezone);
+    }
+
+    private static function daysToEnd(?CarbonImmutable $end, ?CarbonInterface $from): ?int
+    {
         if ($end === null) {
             return null;
         }
 
+        $timezone = (string) config('app.timezone');
         $start = CarbonImmutable::instance($from ?? CarbonImmutable::now())->setTimezone($timezone)->startOfDay();
         $days = (int) round($start->diffInDays($end->startOfDay()));
 
         return $days >= 1 ? $days : null;
+    }
+
+    private static function daysToHigherEducationEnd(?CarbonInterface $from): ?int
+    {
+        return self::daysToEnd(ExperimentalPeriod::endsAt((string) config('app.timezone')), $from);
     }
 
     /**
