@@ -288,15 +288,18 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         $this->assertStringContainsString('Configurações › Níveis de ensino', implode("\n", (new HelpCenter)->find('account.plans')->content ?? []));
     }
 
+    /**
+     * Fechado, o Superior não acrescenta nenhuma chave a /planos — haja ou não data configurada — e a
+     * pergunta frequente fica palavra por palavra a de sempre. Só aberto à ativação autónoma se manda
+     * a data da configuração.
+     */
     #[Test]
-    public function the_plans_page_carries_the_real_state_of_higher_education(): void
+    public function the_plans_page_carries_higher_education_only_when_it_is_open(): void
     {
-        $this->get('/planos')->assertInertia(fn (Assert $page) => $page
-            ->where('higherEducation', ['open' => false, 'until' => null]));
+        $this->get('/planos')->assertInertia(fn (Assert $page) => $page->missing('higherEducation'));
 
         config(['lapis.higher_education.experimental_until' => '2031-08-31']);
-        $this->get('/planos')->assertInertia(fn (Assert $page) => $page
-            ->where('higherEducation', ['open' => false, 'until' => '31 de agosto de 2031']));
+        $this->get('/planos')->assertInertia(fn (Assert $page) => $page->missing('higherEducation'));
 
         config(['lapis.higher_education.self_service_enabled' => true]);
         $this->get('/planos')->assertInertia(fn (Assert $page) => $page

@@ -86,20 +86,17 @@ final class PublicExperimentalAreas
     }
 
     /**
-     * O estado do Ensino Superior para as perguntas frequentes de /planos: se está aberto ao público
-     * (ativação autónoma e período em vigor) e a data de fim configurada, se houver — também quando
-     * o acesso é só caso a caso. Sem data configurada, não se escreve nenhuma.
+     * O Ensino Superior para a pergunta frequente de /planos, SÓ quando está aberto ao público
+     * (ativação autónoma e período em vigor): a data de fim configurada, por extenso. Fechado, não
+     * acrescenta nenhuma chave e a resposta fica palavra por palavra a de sempre.
      *
-     * @return array{higherEducation: array{open: bool, until: string|null}}
+     * @return array{}|array{higherEducation: array{open: true, until: string}}
      */
     public static function higherEducationProps(): array
     {
-        $endsAt = ExperimentalPeriod::endsAt(self::TIMEZONE);
+        $endsAt = self::higherEducationEndsAt();
 
-        return ['higherEducation' => [
-            'open' => self::higherEducationEndsAt() !== null,
-            'until' => $endsAt === null ? null : self::longDate($endsAt),
-        ]];
+        return $endsAt === null ? [] : ['higherEducation' => ['open' => true, 'until' => self::longDate($endsAt)]];
     }
 
     /**

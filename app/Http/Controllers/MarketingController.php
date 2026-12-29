@@ -79,7 +79,7 @@ class MarketingController extends Controller
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
             // A linha da Educação Especial e Inclusão na comparação; desligada, nenhuma chave a mais.
             ...PublicExperimentalAreas::props(),
-            // A pergunta sobre o Ensino Superior segue o estado real dele e a data configurada.
+            // Só com o Ensino Superior aberto ao público: a pergunta diz onde se ativa e a data configurada.
             ...PublicExperimentalAreas::higherEducationProps(),
         ]);
     }

@@ -92,7 +92,7 @@ describe('/planos', () => {
     const page = (
         extra: {
             experimentalAreas?: PublicExperimentalAreas;
-            higherEducation?: { open: boolean; until: string | null };
+            higherEducation?: { open: true; until: string };
         } = {},
     ) =>
         mount(Plans, {
@@ -119,7 +119,10 @@ describe('/planos', () => {
     });
 
     it('passa a área e o estado do Superior à comparação e às perguntas', () => {
-        const higherEducation = { open: false, until: '31 de agosto de 2031' };
+        const higherEducation = {
+            open: true as const,
+            until: '31 de agosto de 2031',
+        };
         const wrapper = page({ experimentalAreas: areas, higherEducation });
 
         expect(

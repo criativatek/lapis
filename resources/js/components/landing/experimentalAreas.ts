@@ -111,32 +111,21 @@ export function specialEducationFeatureAccess(until: string): string {
     return `Esta área está em experimentação gratuita até ${until}, sem cartão de crédito e sem cobrança automática. ${SPECIAL_EDUCATION.afterwards}`;
 }
 
-/** O estado do Ensino Superior que /planos recebe para a pergunta frequente. */
+/**
+ * O Ensino Superior aberto à ativação autónoma, com o período em vigor. Só
+ * nesse estado /planos recebe a prop; fechado, a pergunta frequente fica
+ * palavra por palavra como sempre (em LandingFaq).
+ */
 export type HigherEducationState = {
-    /** Aberto à ativação autónoma, com o período em vigor. */
-    open: boolean;
-    /** A data de fim configurada, por extenso, se houver. */
-    until: string | null;
+    open: true;
+    /** A data de fim configurada, por extenso. */
+    until: string;
 };
 
-const HIGHER_EDUCATION_FAQ_TAIL =
-    'A inteligência artificial não faz parte desta área.';
-
 /**
- * A pergunta «O Lapispro serve para o Ensino Superior?», pelo estado real do
- * Superior. A data vem da configuração; sem data, não se escreve nenhuma.
+ * A pergunta «O Lapispro serve para o Ensino Superior?» com o Superior aberto
+ * à ativação autónoma: onde se ativa e a data da configuração.
  */
-export function higherEducationFaqAnswer(state: HigherEducationState): string {
-    const continuity = (term: string) =>
-        `A continuidade depois ${term} depende de uma subscrição que a inclua, se estiver disponível, nas condições então em vigor, comunicadas com pelo menos 30 dias de antecedência e aplicáveis só a quem as aceitar expressamente.`;
-
-    if (state.open && state.until) {
-        return `Há uma área de Ensino Superior em fase experimental, gratuita até ${state.until}. Uma conta pessoal pode ativá-la na aplicação, em Configurações › Níveis de ensino, depois de ler e aceitar as condições; a ativação é para dados fictícios. Não há cobrança automática. ${continuity('desse termo')} ${HIGHER_EDUCATION_FAQ_TAIL}`;
-    }
-
-    const opening = state.until
-        ? `Há uma área de Ensino Superior em fase experimental, prevista até ${state.until} e que pode ser prolongada.`
-        : 'Há uma área de Ensino Superior em fase experimental.';
-
-    return `${opening} Não está aberta à ativação direta: o acesso é ativado caso a caso e, salvo autorização expressa, é para dados fictícios. Durante esta fase é gratuita e não há cobrança automática. ${continuity(state.until ? 'desse termo' : 'da fase experimental')} ${HIGHER_EDUCATION_FAQ_TAIL}`;
+export function higherEducationOpenFaqAnswer(until: string): string {
+    return `Há uma área de Ensino Superior em fase experimental, gratuita até ${until}. Uma conta pessoal pode ativá-la na aplicação, em Configurações › Níveis de ensino, depois de ler e aceitar as condições; a ativação é para dados fictícios. Não há cobrança automática. A continuidade depois desse termo depende de uma subscrição que a inclua, se estiver disponível, nas condições então em vigor, comunicadas com pelo menos 30 dias de antecedência e aplicáveis só a quem as aceitar expressamente. A inteligência artificial não faz parte desta área.`;
 }

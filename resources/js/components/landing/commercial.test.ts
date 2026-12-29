@@ -974,16 +974,7 @@ describe('what the comparison and the questions say about access', () => {
 
     it('answers about Ensino Superior without promising an open door', () => {
         const text = squish(
-            mount(LandingFaq, {
-                props: {
-                    offer: testOffer(),
-                    // A data vem da configuração (PublicExperimentalAreas).
-                    higherEducation: {
-                        open: false,
-                        until: '31 de agosto de 2027',
-                    },
-                },
-            }).text(),
+            mount(LandingFaq, { props: { offer: testOffer() } }).text(),
         );
 
         expect(text).toContain('31 de agosto de 2027');

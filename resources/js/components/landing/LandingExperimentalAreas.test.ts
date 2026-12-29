@@ -5,7 +5,6 @@ import { EXPERIMENTAL_AREAS_NOTE } from './commercial';
 import {
     HIGHER_EDUCATION_ONLY_NOTE,
     higherEducationCompareNote,
-    higherEducationFaqAnswer,
     SPECIAL_EDUCATION,
     specialEducationFaqAnswer,
 } from './experimentalAreas';
@@ -328,20 +327,13 @@ describe('as respostas e notas de acesso', () => {
         );
     });
 
-    it('o Superior fechado, com a data configurada, responde palavra por palavra como hoje', () => {
-        expect(
-            higherEducationFaqAnswer({
-                open: false,
-                until: '31 de agosto de 2027',
-            }),
-        ).toBe(legacyHigherEducation);
-    });
+    it('o Superior fechado responde palavra por palavra como hoje, haja ou não data configurada', () => {
+        // Fechado, /planos nem recebe a prop: a resposta é a de sempre.
+        const text = mount(LandingFaq, {
+            props: { offer: testOffer() },
+        }).text();
 
-    it('o Superior sem data configurada não escreve nenhuma', () => {
-        const answer = higherEducationFaqAnswer({ open: false, until: null });
-
-        expect(answer).not.toMatch(/\d{4}/);
-        expect(answer).toContain('Não está aberta à ativação direta');
+        expect(text).toContain(legacyHigherEducation);
     });
 
     it('o Superior aberto à ativação autónoma diz onde se ativa e a data dele', () => {

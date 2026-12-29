@@ -7,7 +7,7 @@ import { register } from '@/routes';
 import { LANDING_PRIMARY } from './chrome';
 import { founderEligibility, founderRenewal } from './commercial';
 import {
-    higherEducationFaqAnswer,
+    higherEducationOpenFaqAnswer,
     specialEducationFaqAnswer,
 } from './experimentalAreas';
 import type {
@@ -48,8 +48,8 @@ const props = defineProps<{
      */
     experimentalAreas?: PublicExperimentalAreas;
     /**
-     * O estado real do Ensino Superior e a data configurada. Sem ele, a
-     * resposta não abre a porta nem escreve uma data.
+     * Só com o Ensino Superior aberto à ativação autónoma. Sem ele, a
+     * resposta de sempre.
      */
     higherEducation?: HigherEducationState;
 }>();
@@ -92,9 +92,11 @@ const questions = computed(() => [
     },
     {
         question: 'O Lapispro serve para o Ensino Superior?',
-        answer: higherEducationFaqAnswer(
-            props.higherEducation ?? { open: false, until: null },
-        ),
+        // Fechado, palavra por palavra como sempre; só aberto à ativação
+        // autónoma se diz onde se ativa e a data da configuração.
+        answer: props.higherEducation
+            ? higherEducationOpenFaqAnswer(props.higherEducation.until)
+            : 'Há uma área de Ensino Superior em fase experimental, prevista até 31 de agosto de 2027 e que pode ser prolongada. Não está aberta à ativação direta: o acesso é ativado caso a caso e, salvo autorização expressa, é para dados fictícios. Durante esta fase é gratuita e não há cobrança automática. A continuidade depois desse termo depende de uma subscrição que a inclua, se estiver disponível, nas condições então em vigor, comunicadas com pelo menos 30 dias de antecedência e aplicáveis só a quem as aceitar expressamente. A inteligência artificial não faz parte desta área.',
     },
     {
         question:
