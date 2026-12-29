@@ -842,10 +842,12 @@ class ExperimentalAccessRequestTest extends TestCase
         // A aceitação guarda o texto tal como se mostrou e o seu sha256.
         $acceptance = ExperimentalAreaConditionAcceptance::query()->withoutGlobalScope('organization')->sole();
         $text = ExperimentalAreaConditions::text($this->area(), 'Europe/Lisbon');
-        $this->assertSame($text, $acceptance->accepted_text);
+        $this->assertSame($text, $acceptance->acceptedText());
         $this->assertSame(ExperimentalAreaConditions::hash($text), $acceptance->text_hash);
+        // O hash é dos bytes guardados (também em MySQL, que reordenaria uma coluna JSON).
+        $this->assertSame(hash('sha256', $acceptance->accepted_text), $acceptance->text_hash);
         $this->assertSame(64, strlen($acceptance->text_hash));
-        $this->assertStringContainsString('30/06/2027', (string) json_encode($acceptance->accepted_text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $this->assertStringContainsString('30/06/2027', $acceptance->accepted_text);
 
         // A ligação para as condições está no ecrã do pedido, mesmo sem formulário.
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)

@@ -35,7 +35,7 @@ class AcceptExperimentalAreaConditions
                 'version' => $version,
                 'conditions_until' => $until,
                 'text_hash' => ExperimentalAreaConditions::hash($text),
-                'accepted_text' => $text,
+                'accepted_text' => ExperimentalAreaConditions::encode($text),
                 ...$documents,
                 'accepted_at' => now(),
             ]);

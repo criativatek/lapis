@@ -18,7 +18,7 @@ use LogicException;
  * @property string $version
  * @property string|null $conditions_until
  * @property string $text_hash
- * @property array<string, mixed> $accepted_text
+ * @property string $accepted_text a string JSON exata cujo sha256 é `text_hash`
  * @property string $terms_version
  * @property string $processing_version
  * @property string $privacy_version
@@ -40,6 +40,19 @@ class ExperimentalAreaConditionAcceptance extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['accepted_at' => 'datetime', 'accepted_text' => 'array'];
+        return ['accepted_at' => 'datetime'];
+    }
+
+    /**
+     * O texto aceite, já descodificado.
+     *
+     * @return array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>}
+     */
+    public function acceptedText(): array
+    {
+        /** @var array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>} $text */
+        $text = json_decode($this->accepted_text, true, flags: JSON_THROW_ON_ERROR);
+
+        return $text;
     }
 }

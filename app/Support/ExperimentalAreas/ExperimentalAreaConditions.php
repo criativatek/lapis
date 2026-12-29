@@ -84,7 +84,17 @@ final class ExperimentalAreaConditions
      */
     public static function hash(array $text): string
     {
-        return hash('sha256', (string) json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        return hash('sha256', self::encode($text));
+    }
+
+    /**
+     * A forma guardada do texto: o JSON exato cujo sha256 é o hash.
+     *
+     * @param  array<string, mixed>  $text
+     */
+    public static function encode(array $text): string
+    {
+        return json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -125,8 +135,7 @@ final class ExperimentalAreaConditions
             return null;
         }
 
-        /** @var array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>} $text */
-        $text = $accepted->accepted_text;
+        $text = $accepted->acceptedText();
 
         return self::asDocument($text, $accepted->accepted_at->setTimezone((string) config('app.timezone'))->toDateString(), true);
     }

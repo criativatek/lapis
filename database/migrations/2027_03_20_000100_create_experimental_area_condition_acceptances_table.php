@@ -23,9 +23,11 @@ return new class extends Migration
             // O último dia da experimentação mostrado no texto aceite (AAAA-MM-DD; vem da configuração, não da versão).
             $table->string('conditions_until', 10)->nullable();
             // O texto aceite, tal como foi mostrado (resumo e documento, com a data já escrita), e o seu
-            // sha256: prova do que se aceitou, mesmo depois de o texto ou a data mudarem.
+            // sha256: prova do que se aceitou, mesmo depois de o texto ou a data mudarem. O texto é a
+            // string JSON exata que foi resumida (texto, não `json`: o MySQL reordena as chaves de uma
+            // coluna JSON e o sha256 deixaria de bater com os bytes guardados).
             $table->char('text_hash', 64);
-            $table->json('accepted_text');
+            $table->longText('accepted_text');
             // A data de vigência dos documentos gerais no momento da aceitação (prova, não validade).
             $table->string('terms_version', 10);
             $table->string('processing_version', 10);
