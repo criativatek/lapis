@@ -18,6 +18,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentGoal;
 use App\Models\User;
+use App\Services\Accompaniment\AccompanimentListFilters;
 use App\Services\Accompaniment\AccompanimentSyntheses;
 use App\Services\Accompaniment\SupportStudentSlice;
 use App\Services\Students\PossibleStudents;
@@ -66,6 +67,7 @@ class AccompanimentController extends Controller
         protected SupportStudentSlice $supportSlice,
         protected StudentAccess $access,
         protected AccompanimentSyntheses $syntheses,
+        protected AccompanimentListFilters $listFilters,
     ) {}
 
     public function index(Request $request): Response
@@ -75,15 +77,26 @@ class AccompanimentController extends Controller
         $user = $this->user($request);
         $organization = $this->currentOrganization->get();
         $filter = $request->query('estado') === 'terminados' ? 'terminados' : 'vigentes';
-        $today = $organization->today()->toDateString();
+        $day = $organization->today();
+        $today = $day->toDateString();
 
-        $accompaniments = Accompaniment::query()
+        // OS FILTROS (EE03) só estreitam a lista própria; os inválidos ignoram-se
+        // (AccompanimentListFilters). As opções são as turmas que a lista já mostra.
+        $filterClasses = $this->listFilters->classesOfCurrent($user, $day);
+        $filters = $this->listFilters->parse($request->query(), $filter, $filterClasses);
+
+        $listQuery = Accompaniment::query()
             ->forProfessional($user)
             ->when($filter === 'vigentes', fn (Builder $query) => $query
                 ->whereNull('ended_at')
                 ->where(fn (Builder $inner) => $inner->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today)))
             ->when($filter === 'terminados', fn (Builder $query) => $query
-                ->where(fn (Builder $inner) => $inner->whereNotNull('ended_at')->orWhereDate('ends_on', '<', $today)))
+                ->where(fn (Builder $inner) => $inner->whereNotNull('ended_at')->orWhereDate('ends_on', '<', $today)));
+        $this->listFilters->apply($listQuery, $filters, $user, $day);
+
+        $total = (clone $listQuery)->count();
+
+        $accompaniments = $listQuery
             ->with('student.identity')
             ->orderByDesc('starts_on')
             ->orderByDesc('id')
@@ -173,7 +186,10 @@ class AccompanimentController extends Controller
         return Inertia::render('accompaniment/Index', [
             'accompaniments' => $rows,
             'truncated' => $truncated,
+            'total' => $total,
             'filter' => $filter,
+            'filters' => $filters,
+            'filterOptions' => $this->listFilters->options($filterClasses),
             'canCreate' => $this->mayCreate($user, $organization),
             'area' => $this->areaFor($user, $organization),
             'canMergeStudents' => DuplicateStudentsHint::canMerge($user),

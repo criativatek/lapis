@@ -6,6 +6,7 @@ use App\Models\Accompaniment;
 use App\Models\Intervention;
 use App\Models\Student;
 use App\Models\StudentGoal;
+use App\Models\SupportModality;
 use App\Models\TimetableActivityParticipant;
 use App\Models\TimetableActivitySession;
 use App\Models\TimetableActivitySessionParticipant;
@@ -115,6 +116,36 @@ final class SupportStudentSlice
         }
 
         return $result;
+    }
+
+    /**
+     * DOS ALUNOS DADOS, os que têm HOJE um apoio em vigor com esta modalidade — o mesmo
+     * âmbito de `plannedMany` (de qualquer profissional, como o «Próximo apoio» da lista).
+     * Serve o filtro «Modalidade de apoio» da lista «Alunos acompanhados»; não devolve
+     * nada além dos ids.
+     *
+     * @param  array<int, int>  $studentIds
+     * @return list<int>
+     */
+    public function studentsWithModality(array $studentIds, SupportModality $modality, ?CarbonImmutable $today = null): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $day = ($today ?? Accompaniment::tenantToday())->toDateString();
+
+        return array_values(TimetableActivityParticipant::query()
+            ->whereIn('student_id', $studentIds)
+            ->on($day)
+            ->with('activity')
+            ->get()
+            ->filter(fn (TimetableActivityParticipant $participant): bool => $participant->activity !== null
+                && $participant->activity->modality === $modality
+                && $participant->activity->isInForceOn($day))
+            ->map(fn (TimetableActivityParticipant $participant): int => (int) $participant->student_id)
+            ->unique()
+            ->all());
     }
 
     /**

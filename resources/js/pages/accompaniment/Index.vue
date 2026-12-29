@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { HandHeart, Plus } from '@lucide/vue';
-import { ref } from 'vue';
+import { HandHeart, ListFilter, Plus, X } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import EndAccompanimentDialog from '@/components/accompaniment/EndAccompanimentDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
@@ -9,6 +9,8 @@ import PageHeader from '@/components/PageHeader.vue';
 import DuplicateStudentsLink from '@/components/students/DuplicateStudentsLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import NativeSelect from '@/components/ui/NativeSelect.vue';
 
 export type AccompanimentRow = {
     ulid: string;
@@ -33,9 +35,35 @@ export type AccompanimentRow = {
     goals_in_progress?: number;
 };
 
+/** Os filtros da lista (EE03), como o servidor os aplicou: um valor inválido chega a null. */
+export type ListFilters = {
+    turma: string | null;
+    ano: string | null;
+    responsabilidade: string | null;
+    nivel: string | null;
+    medida: string | null;
+    modalidade: string | null;
+    revisao: string | null;
+};
+
+type Option = { value: string; label: string };
+
+export type FilterOptions = {
+    classes: Option[];
+    grade_levels: Option[];
+    responsibilities: Option[];
+    levels: Option[];
+    measures: Option[];
+    modalities: Option[];
+};
+
 export type Props = {
     accompaniments: AccompanimentRow[];
     filter: 'vigentes' | 'terminados';
+    filters?: ListFilters;
+    filterOptions?: FilterOptions;
+    /** Quantos acompanhamentos correspondem (antes do limite das linhas mostradas). */
+    total?: number;
     truncated?: boolean;
     canCreate: boolean;
     area: { organization: boolean };
@@ -58,8 +86,51 @@ function date(value: string): string {
     return `${day}/${month}/${year}`;
 }
 
+const EMPTY_FILTERS: ListFilters = { turma: null, ano: null, responsabilidade: null, nivel: null, medida: null, modalidade: null, revisao: null };
+
+/** Só na vista «Em curso»: leem as turmas, as medidas e os apoios de quem se acompanha hoje. */
+const CURRENT_ONLY: (keyof ListFilters)[] = ['turma', 'ano', 'nivel', 'medida', 'modalidade', 'revisao'];
+
+const appliedFilters = computed<ListFilters>(() => ({ ...EMPTY_FILTERS, ...(props.filters ?? {}) }));
+const options = computed<FilterOptions>(
+    () => props.filterOptions ?? { classes: [], grade_levels: [], responsibilities: [], levels: [], measures: [], modalities: [] },
+);
+const activeCount = computed(() => Object.values(appliedFilters.value).filter((value) => value !== null).length);
+const filtering = computed(() => activeCount.value > 0);
+const total = computed(() => props.total ?? props.accompaniments.length);
+
+/** O painel abre-se sozinho quando há filtros aplicados (um URL partilhado, ou «Atrás»). */
+const panelOpen = ref(filtering.value);
+
+/** Leva o estado ao URL: partilhável, e o «Atrás» do navegador volta ao filtro anterior. */
+function visit(estado: Props['filter'], filters: ListFilters): void {
+    const query: Record<string, string> = {};
+
+    if (estado !== 'vigentes') {
+        query.estado = estado;
+    }
+
+    for (const [key, value] of Object.entries(filters)) {
+        if (value !== null && value !== '' && (estado === 'vigentes' || !CURRENT_ONLY.includes(key as keyof ListFilters))) {
+            query[key] = value;
+        }
+    }
+
+    router.get('/acompanhamento/alunos', query, { preserveState: true, preserveScroll: true });
+}
+
 function setFilter(filter: Props['filter']): void {
-    router.get('/acompanhamento/alunos', { estado: filter === 'vigentes' ? undefined : filter }, { replace: true, preserveState: true });
+    visit(filter, appliedFilters.value);
+}
+
+function change(key: keyof ListFilters, value: string | number | null): void {
+    const normalised = value === null || value === '' ? null : String(value);
+
+    visit(props.filter, { ...appliedFilters.value, [key]: normalised });
+}
+
+function clearFilters(): void {
+    visit(props.filter, EMPTY_FILTERS);
 }
 
 /** O acompanhamento a terminar, à espera de confirmação (EndAccompanimentDialog). */
@@ -105,8 +176,116 @@ function end(row: AccompanimentRow): void {
             </Button>
         </div>
 
+        <section v-if="filtering || accompaniments.length > 0" class="space-y-3" aria-label="Filtros da lista" data-testid="accompaniment-filters">
+            <div class="flex flex-wrap items-center gap-2">
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="min-h-11"
+                    :aria-expanded="panelOpen"
+                    aria-controls="accompaniment-filters-panel"
+                    data-testid="toggle-filters"
+                    @click="panelOpen = !panelOpen"
+                >
+                    <ListFilter class="size-4" aria-hidden="true" />
+                    Filtros<template v-if="activeCount > 0"> ({{ activeCount }})</template>
+                </Button>
+                <Button v-if="filtering" type="button" variant="ghost" size="sm" class="min-h-11" data-testid="clear-filters" @click="clearFilters">
+                    <X class="size-4" aria-hidden="true" /> Limpar filtros
+                </Button>
+                <p class="ml-auto text-sm text-muted-foreground" role="status" aria-live="polite" data-testid="result-count">
+                    {{ total }} {{ total === 1 ? 'resultado' : 'resultados' }}
+                </p>
+            </div>
+
+            <div
+                v-show="panelOpen"
+                id="accompaniment-filters-panel"
+                class="grid grid-cols-1 gap-3 rounded-xl border border-border p-4 sm:grid-cols-2 lg:grid-cols-4"
+                data-testid="filters-panel"
+            >
+                <div class="grid gap-1">
+                    <Label for="filter-responsibility">Responsabilidade</Label>
+                    <NativeSelect
+                        id="filter-responsibility"
+                        :model-value="appliedFilters.responsabilidade ?? ''"
+                        class="min-h-11"
+                        @update:model-value="(value) => change('responsabilidade', value)"
+                    >
+                        <option value="">Todas</option>
+                        <option v-for="option in options.responsibilities" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </NativeSelect>
+                </div>
+
+                <template v-if="filter === 'vigentes'">
+                    <div v-if="options.classes.length > 0" class="grid gap-1">
+                        <Label for="filter-class">Turma</Label>
+                        <NativeSelect id="filter-class" :model-value="appliedFilters.turma ?? ''" class="min-h-11" @update:model-value="(value) => change('turma', value)">
+                            <option value="">Todas</option>
+                            <option v-for="option in options.classes" :key="option.value" :value="option.value">{{ option.label }}</option>
+                        </NativeSelect>
+                    </div>
+                    <div v-if="options.grade_levels.length > 0" class="grid gap-1">
+                        <Label for="filter-grade">Ano de escolaridade</Label>
+                        <NativeSelect id="filter-grade" :model-value="appliedFilters.ano ?? ''" class="min-h-11" @update:model-value="(value) => change('ano', value)">
+                            <option value="">Todos</option>
+                            <option v-for="option in options.grade_levels" :key="option.value" :value="option.value">{{ option.label }}</option>
+                        </NativeSelect>
+                    </div>
+                    <div class="grid gap-1">
+                        <Label for="filter-modality">Modalidade de apoio</Label>
+                        <NativeSelect
+                            id="filter-modality"
+                            :model-value="appliedFilters.modalidade ?? ''"
+                            class="min-h-11"
+                            @update:model-value="(value) => change('modalidade', value)"
+                        >
+                            <option value="">Todas</option>
+                            <option v-for="option in options.modalities" :key="option.value" :value="option.value">{{ option.label }}</option>
+                        </NativeSelect>
+                    </div>
+                    <div class="grid gap-1">
+                        <Label for="filter-level">Nível da medida</Label>
+                        <NativeSelect id="filter-level" :model-value="appliedFilters.nivel ?? ''" class="min-h-11" @update:model-value="(value) => change('nivel', value)">
+                            <option value="">Todos</option>
+                            <option v-for="option in options.levels" :key="option.value" :value="option.value">{{ option.label }}</option>
+                        </NativeSelect>
+                    </div>
+                    <div class="grid gap-1">
+                        <Label for="filter-measure">Medida</Label>
+                        <NativeSelect id="filter-measure" :model-value="appliedFilters.medida ?? ''" class="min-h-11" @update:model-value="(value) => change('medida', value)">
+                            <option value="">Todas</option>
+                            <option v-for="option in options.measures" :key="option.value" :value="option.value">{{ option.label }}</option>
+                        </NativeSelect>
+                    </div>
+                    <div class="grid gap-1">
+                        <Label for="filter-review">Revisão</Label>
+                        <NativeSelect id="filter-review" :model-value="appliedFilters.revisao ?? ''" class="min-h-11" @update:model-value="(value) => change('revisao', value)">
+                            <option value="">Indiferente</option>
+                            <option value="a-rever">Com medidas a rever</option>
+                        </NativeSelect>
+                    </div>
+                    <p class="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
+                        Turma, medidas, apoios e revisão referem-se aos acompanhamentos em curso hoje.
+                    </p>
+                </template>
+            </div>
+        </section>
+
         <EmptyState
-            v-if="accompaniments.length === 0"
+            v-if="accompaniments.length === 0 && filtering"
+            title="Nenhum aluno corresponde aos filtros."
+            description="Experimente outro filtro, ou limpe os filtros para voltar à lista completa."
+            :icon="ListFilter"
+        >
+            <template #action>
+                <Button type="button" variant="outline" class="min-h-11" data-testid="empty-clear-filters" @click="clearFilters">Limpar filtros</Button>
+            </template>
+        </EmptyState>
+
+        <EmptyState
+            v-else-if="accompaniments.length === 0"
             :title="filter === 'vigentes' ? 'Ainda não acompanha nenhum aluno.' : 'Não há acompanhamentos terminados.'"
             :description="
                 filter === 'vigentes'
