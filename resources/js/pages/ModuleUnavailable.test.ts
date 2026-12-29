@@ -58,3 +58,85 @@ describe('ModuleUnavailable', () => {
         expect(wrapper.find('a[href="/support/novo"]').exists()).toBe(true);
     });
 });
+
+describe('ModuleUnavailable — pedido de acesso experimental', () => {
+    // Dados fictícios.
+    const base = {
+        key: 'accompaniment',
+        name: 'Educação Especial e Inclusão',
+        requestUrl: '/areas-experimentais/educacao-especial',
+        conditionsUrl: '/condicoes-educacao-especial',
+        areaUrl: '/acompanhamento',
+        status: 'available' as const,
+        canRequest: true,
+        until: '30/06/2027',
+        request: null,
+    };
+
+    it('com os pedidos abertos convida a pedir, em vez de «Falar connosco»', () => {
+        const wrapper = mount(ModuleUnavailable, {
+            props: {
+                canManagePlan: true,
+                experimental: true,
+                experimentalArea: base,
+            },
+        });
+
+        expect(
+            wrapper
+                .find('a[href="/areas-experimentais/educacao-especial"]')
+                .text(),
+        ).toBe('Pedir acesso experimental');
+        expect(wrapper.find('a[href="/support/novo"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('até 30/06/2027');
+    });
+
+    it('com um pedido pendente mostra o estado e leva ao pedido', () => {
+        const wrapper = mount(ModuleUnavailable, {
+            props: {
+                canManagePlan: true,
+                experimental: true,
+                experimentalArea: {
+                    ...base,
+                    canRequest: false,
+                    request: {
+                        status: 'pending' as const,
+                        statusLabel: 'Pendente',
+                        createdAt: '15/10/2026',
+                        decidedAt: null,
+                    },
+                },
+            },
+        });
+
+        expect(wrapper.text()).toContain('Pedido enviado em 15/10/2026');
+        expect(
+            wrapper
+                .find('a[href="/areas-experimentais/educacao-especial"]')
+                .text(),
+        ).toBe('Ver o pedido');
+    });
+
+    it('numa instituição explica quem decide, sem botão de pedido', () => {
+        const wrapper = mount(ModuleUnavailable, {
+            props: {
+                canManagePlan: false,
+                experimental: true,
+                experimentalArea: {
+                    ...base,
+                    status: 'institution' as const,
+                    canRequest: false,
+                },
+            },
+        });
+
+        expect(wrapper.text()).toContain(
+            'decidido pela administração da instituição',
+        );
+        expect(
+            wrapper
+                .find('a[href="/areas-experimentais/educacao-especial"]')
+                .exists(),
+        ).toBe(false);
+    });
+});

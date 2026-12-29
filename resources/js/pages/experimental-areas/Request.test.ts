@@ -1,0 +1,143 @@
+// @vitest-environment jsdom
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, reactive } from 'vue';
+import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
+import Request from './Request.vue';
+
+const post = vi.hoisted(() => vi.fn());
+vi.mock('@inertiajs/vue3', () => ({
+    Head: defineComponent({ setup: () => () => null }),
+    Link: defineComponent({
+        props: { href: { type: String, default: '' } },
+        setup:
+            (props, { slots }) =>
+            () =>
+                h('a', { href: props.href }, slots.default?.()),
+    }),
+    useForm: (data: Record<string, unknown>) =>
+        reactive({ ...data, errors: {}, processing: false, post }),
+}));
+
+// Dados fictícios.
+function area(
+    overrides: Partial<ExperimentalAreaState> = {},
+): ExperimentalAreaState {
+    return {
+        key: 'accompaniment',
+        name: 'Educação Especial e Inclusão',
+        requestUrl: '/areas-experimentais/educacao-especial',
+        conditionsUrl: '/condicoes-educacao-especial',
+        areaUrl: '/acompanhamento',
+        status: 'available',
+        canRequest: true,
+        until: '30/06/2027',
+        request: null,
+        ...overrides,
+    };
+}
+
+const conditions = {
+    version: 'versao-ensaio',
+    items: [
+        {
+            title: 'É gratuita durante a experimentação',
+            body: '(até 30/06/2027).',
+        },
+    ],
+    acceptance: 'Li e aceito as condições.',
+};
+
+describe('experimental-areas/Request', () => {
+    it('uma só caixa, nunca pré-selecionada, e o pedido segue com a versão vista', async () => {
+        const wrapper = mount(Request, {
+            props: { area: area(), conditions, supportSession: false },
+        });
+        const button = wrapper.find(
+            '[data-test="submit-experimental-request"]',
+        );
+        const box = wrapper.find(
+            '[data-test="accept-experimental-conditions"]',
+        );
+
+        expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(1);
+        expect((box.element as HTMLInputElement).checked).toBe(false);
+        expect(button.attributes('disabled')).toBeDefined();
+        expect(
+            wrapper.find('a[href="/condicoes-educacao-especial"]').exists(),
+        ).toBe(true);
+
+        await box.setValue(true);
+        expect(button.attributes('disabled')).toBeUndefined();
+
+        await wrapper.find('form').trigger('submit');
+        expect(post).toHaveBeenCalledWith(
+            '/areas-experimentais/educacao-especial/pedido',
+            expect.anything(),
+        );
+    });
+
+    it('um pedido pendente mostra o estado, sem formulário', () => {
+        const wrapper = mount(Request, {
+            props: {
+                area: area({
+                    canRequest: false,
+                    request: {
+                        status: 'pending',
+                        statusLabel: 'Pendente',
+                        createdAt: '15/10/2026',
+                        decidedAt: null,
+                    },
+                }),
+                conditions,
+                supportSession: false,
+            },
+        });
+
+        expect(wrapper.find('form').exists()).toBe(false);
+        expect(
+            wrapper.find('[data-test="experimental-area-status"]').text(),
+        ).toContain('Pedido enviado em 15/10/2026');
+    });
+
+    it('aprovado: diz até quando e abre a área', () => {
+        const wrapper = mount(Request, {
+            props: {
+                area: area({
+                    status: 'active',
+                    canRequest: false,
+                    request: {
+                        status: 'approved',
+                        statusLabel: 'Aprovado',
+                        createdAt: '15/10/2026',
+                        decidedAt: '16/10/2026',
+                    },
+                }),
+                conditions,
+                supportSession: false,
+            },
+        });
+
+        expect(wrapper.text()).toContain(
+            'A área está disponível até 30/06/2027.',
+        );
+        expect(wrapper.find('a[href="/acompanhamento"]').exists()).toBe(true);
+    });
+
+    it('numa sessão de suporte não se pede em nome do professor', () => {
+        const wrapper = mount(Request, {
+            props: { area: area(), conditions, supportSession: true },
+        });
+
+        expect(
+            wrapper
+                .find('[data-test="accept-experimental-conditions"]')
+                .attributes('disabled'),
+        ).toBeDefined();
+        expect(
+            wrapper
+                .find('[data-test="submit-experimental-request"]')
+                .attributes('disabled'),
+        ).toBeDefined();
+    });
+});

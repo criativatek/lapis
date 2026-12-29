@@ -17,14 +17,12 @@ const labels: Record<string, string> = {
     'domain-appreciation.cleared':
         'Apreciação por domínio devolvida à proposta',
     'class.profile_migrated': 'Turma migrada de versão de perfil',
-    'class.domains_reassociated':
-        'Elementos da turma associados aos domínios do perfil',
+    'class.domains_reassociated': 'Elementos da turma associados aos domínios do perfil',
     'class.reassigned': 'Turma atribuída a outro professor',
     'class.substitution_started': 'Substituição iniciada numa turma',
     'class.substitution_changed': 'Datas de uma substituição alteradas',
     'class.substitution_ended': 'Substituição terminada numa turma',
-    'class.ownership_transferred':
-        'Titularidade de uma turma passada a outro professor',
+    'class.ownership_transferred': 'Titularidade de uma turma passada a outro professor',
     'class.created': 'Turma criada',
     'class.updated': 'Turma atualizada',
     'class.archived': 'Turma arquivada',
@@ -36,28 +34,23 @@ const labels: Record<string, string> = {
     'accompaniment.updated': 'Acompanhamento atualizado',
     'accompaniment.ended': 'Acompanhamento terminado',
     'accompaniment.terms_updated': 'Condições do acompanhamento alteradas',
-    'accompaniment.student_identification_updated':
-        'Identificação de aluno acompanhado alterada',
+    'accompaniment.student_identification_updated': 'Identificação de aluno acompanhado alterada',
     'accompaniment.student_opened': 'Ficha de aluno acompanhado aberta',
     'support_session.registered': 'Sessão de apoio registada',
     'support_session.changed': 'Sessão de apoio alterada',
     'support_session.cancelled': 'Sessão de apoio não realizada',
     'support_session.rescheduled': 'Sessão de apoio reagendada',
-    'support_session.sharing_changed':
-        'Partilha da sessão de apoio com a turma alterada',
+    'support_session.sharing_changed': 'Partilha da sessão de apoio com a turma alterada',
     'support.participant_added': 'Alunos acrescentados a um apoio',
     'support.participant_removed': 'Alunos retirados de um apoio',
     'enrollment.updated': 'Dados do aluno corrigidos',
     'enrollment.removed': 'Aluno removido da turma',
     'enrollment.process_numbers_updated': 'N.º de processo atualizado',
-    'enrollment.late_assessment_authorized':
-        'Avaliações após a saída autorizadas',
-    'enrollment.late_assessment_revoked':
-        'Autorização de avaliações após a saída retirada',
+    'enrollment.late_assessment_authorized': 'Avaliações após a saída autorizadas',
+    'enrollment.late_assessment_revoked': 'Autorização de avaliações após a saída retirada',
     'enrollment.reactivated': 'Inscrição reativada',
     'enrollment.exit_date_recorded': 'Data de saída registada',
-    'correction_import.students_left_out':
-        'Linhas deixadas de fora numa importação de correção',
+    'correction_import.students_left_out': 'Linhas deixadas de fora numa importação de correção',
     'enrollment.support_reused': 'Aluno existente adicionado a turma de apoio',
     'roster_import.confirmed': 'Lista de turma importada',
     'instrument.created': 'Elemento de avaliação criado',
@@ -74,8 +67,7 @@ const labels: Record<string, string> = {
     'assessment_moment.consolidated': 'Momento da avaliação consolidado',
     'assessment_moment.rectified': 'Momento da avaliação retificado',
     'assessment_moment.annulled': 'Momento da avaliação anulado',
-    'assessment_moments.legacy_converted':
-        'Registos anteriores integrados no histórico da avaliação',
+    'assessment_moments.legacy_converted': 'Registos anteriores integrados no histórico da avaliação',
     'record.created': 'Registo criado',
     'record.updated': 'Registo atualizado',
     'record.deleted': 'Registo eliminado',
@@ -93,10 +85,8 @@ const labels: Record<string, string> = {
     'student_photo.uploaded': 'Fotografia de aluno guardada',
     'student_photo.removed': 'Fotografia de aluno removida',
     'self_assessment.renewed': 'Nova autoavaliação iniciada',
-    'self_assessment.questions_reworded':
-        'Perguntas de reflexão personalizadas',
-    'self_assessment.template_retired':
-        'Perguntas da autoavaliação atualizadas',
+    'self_assessment.questions_reworded': 'Perguntas de reflexão personalizadas',
+    'self_assessment.template_retired': 'Perguntas da autoavaliação atualizadas',
     'class_group.created': 'Grupo de turma criado',
     'class_group.updated': 'Grupo de turma alterado',
     'class_group.deleted': 'Grupo de turma eliminado',
@@ -128,8 +118,7 @@ const labels: Record<string, string> = {
         'Análise de avaliação pedida à IA',
     'report.created': 'Relatório criado',
     'report.derived': 'Relatório criado a partir de outro',
-    'report.moment_updated':
-        'Relatório atualizado para a versão em vigor do momento',
+    'report.moment_updated': 'Relatório atualizado para a versão em vigor do momento',
     'report.finalized': 'Relatório finalizado',
     'report.exported': 'Documento exportado',
     'report.deleted': 'Relatório eliminado',
@@ -197,17 +186,12 @@ const labels: Record<string, string> = {
     'capability.voucher_redeemed': 'Código de funcionalidade usado',
     'experimental_area.activated': 'Área experimental ativada',
     'experimental_area.granted': 'Área experimental concedida pela plataforma',
-    'experimental_area.conditions_accepted':
-        'Condições da área experimental aceites',
+    'experimental_area.conditions_accepted': 'Condições da área experimental aceites',
     'experimental_area.requested': 'Acesso experimental pedido',
-    'experimental_area.request_approved':
-        'Pedido de acesso experimental aprovado',
-    'experimental_area.request_declined':
-        'Pedido de acesso experimental recusado',
-    'experimental_area.request_cancelled':
-        'Pedido de acesso experimental anulado',
-    'experimental_area.requests_approved_in_bulk':
-        'Pedidos de acesso experimental aprovados em lote',
+    'experimental_area.request_approved': 'Pedido de acesso experimental aprovado',
+    'experimental_area.request_declined': 'Pedido de acesso experimental recusado',
+    'experimental_area.request_cancelled': 'Pedido de acesso experimental anulado',
+    'experimental_area.requests_approved_in_bulk': 'Pedidos de acesso experimental aprovados em lote',
 };
 
 export function auditEventLabel(event: string): string {
