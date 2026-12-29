@@ -72,7 +72,14 @@ class RevokeCapabilityGrant
     {
         // A ativação autónoma do Superior e as concessões de uma área experimental: as outras com o
         // MESMO motivo terminam também. Uma concessão manual (outro motivo) nunca se toca.
-        if ($grant->reason !== Activation::GRANT_REASON && ExperimentalAreas::forGrantReason($grant->reason) === null) {
+        // Numa área, só as concessões do módulo da área: um motivo igual noutro módulo não é dela.
+        $area = ExperimentalAreas::forGrantReason($grant->reason);
+
+        if ($grant->reason !== Activation::GRANT_REASON && $area === null) {
+            return [];
+        }
+
+        if ($area !== null && ! $grant->modules()->where('key', $area->moduleKey())->exists()) {
             return [];
         }
 
@@ -80,6 +87,7 @@ class RevokeCapabilityGrant
             ->withoutGlobalScope('organization')
             ->where('organization_id', $grant->organization_id)
             ->where('reason', $grant->reason)
+            ->when($area !== null, fn ($query) => $query->whereHas('modules', fn ($modules) => $modules->where('key', $area?->moduleKey())))
             ->whereKeyNot($grant->getKey())
             ->whereNull('revoked_at')
             ->get()
