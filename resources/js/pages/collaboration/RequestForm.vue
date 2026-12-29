@@ -68,6 +68,11 @@ export type Props = {
     };
     /** O elemento de avaliação de onde o pedido parte (só o título e a data). */
     instrument?: { title: string; applied_on: string } | null;
+    /**
+     * A medida de onde o pedido parte, como quem pede a conhece. Só para este ecrã: não entra na
+     * finalidade enviada, que leva no máximo o rótulo generalizado.
+     */
+    measure?: { title: string } | null;
     kinds: KindOption[];
     responsibilities: Option[];
     holders: { name: string; responsibilities: string[]; responsibility_label: string }[];
@@ -174,10 +179,15 @@ useUnsavedForm(form, { label: 'Pedido de colaboração', submit });
             <CollaborationRequestNotice />
 
             <div v-if="instrument" class="space-y-1 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm" data-testid="request-instrument">
-                <p><span class="text-muted-foreground">Elemento de avaliação:</span> {{ instrument.title }} · {{ shortDate(instrument.applied_on) }}</p>
+                <p><span class="text-muted-foreground">A partir do elemento de avaliação:</span> {{ instrument.title }} · {{ shortDate(instrument.applied_on) }}</p>
                 <p class="text-xs text-muted-foreground">
                     As adaptações à avaliação aplicam-se independentemente da resposta a este pedido: o pedido serve só para articular a sua aplicação com outro profissional. Esta ligação ao elemento só fica visível para si; quem recebe lê apenas o que for escrito no pedido.
                 </p>
+            </div>
+
+            <div v-if="measure && !instrument" class="space-y-1 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm" data-testid="request-measure">
+                <p><span class="text-muted-foreground">A partir da medida:</span> {{ measure.title }}</p>
+                <p class="text-xs text-muted-foreground">Esta ligação à medida só fica visível para si; quem recebe lê apenas o que for escrito no pedido.</p>
             </div>
 
             <div v-if="contexts.length > 1" class="grid gap-2">

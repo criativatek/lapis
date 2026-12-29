@@ -251,10 +251,15 @@ class CollaborationRequestAssessmentTest extends TestCase
 
         $this->assertSame('class:'.$this->class->ulid, $page['defaults']['context']);
         $this->assertSame('assessment_adaptations', $page['defaults']['kind']);
+        // Só o título e a data: as adaptações do aluno não vão pré-escritas no texto que outros leem.
         $this->assertSame(
-            'Articulação para aplicar adaptações à avaliação no elemento «'.self::TITLE.'», previsto para 20/10/2026: '.'Tempo suplementar para realização da prova · art. 28.º, n.º 2, al. e)'.'. ',
+            'Articulação para aplicar adaptações à avaliação no elemento «'.self::TITLE.'», previsto para 20/10/2026. ',
             $page['defaults']['purpose'],
         );
+        $this->assertStringNotContainsString('Tempo suplementar', $page['defaults']['purpose']);
+        $this->assertStringNotContainsString('art. 28.º', json_encode($page['defaults'], JSON_UNESCAPED_UNICODE) ?: '');
+        // A origem continua à vista de quem pede, fora da finalidade; a medida não se repete.
+        $this->assertNull($page['measure']);
         $this->assertSame('2026-10-20', $page['defaults']['due_on']);
         $this->assertSame($this->instrument->ulid, $page['defaults']['instrument_ulid']);
         $this->assertSame(['title' => self::TITLE, 'applied_on' => '2026-10-20'], $page['instrument']);

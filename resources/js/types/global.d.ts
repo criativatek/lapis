@@ -61,6 +61,11 @@ declare module '@inertiajs/core' {
             teachingLevels?: SharedTeachingLevels;
             /** Só com uma ativação autónoma em curso. */
             higherExperiment?: SharedHigherExperiment;
+            /**
+             * Se as Configurações mostram «Ligação pessoal de IA». Só apresentação: o servidor
+             * autoriza cada pedido. Falso em sessões de suporte técnico e fora das Configurações.
+             */
+            personalAiSettings?: boolean;
             /** Pedidos de suporte do próprio utilizador com resposta por ler (contagem). */
             supportAwaitingReply: number;
             /**

@@ -7,11 +7,13 @@ use App\Models\AuditEvent;
 use App\Models\CollaborationRequest;
 use App\Models\CollaborationRequestEvent;
 use App\Models\CollaborationRequestStatus;
+use App\Models\InterventionType;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Accompaniment\StudentReadingTable;
+use App\Support\Privacy\MeasureDisclosure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -312,6 +314,8 @@ class CollaborationRequestLifecycleTest extends TestCase
         $form = $this->props($this->teacher, "/colaboracao/alunos/{$this->student->ulid}/pedidos/novo?turma={$this->class->ulid}&medida={$measure->ulid}");
         $this->assertSame('assessment_adaptations', $form['defaults']['kind']);
         $this->assertSame($measure->ulid, $form['defaults']['intervention_ulid']);
+        // Uma adaptação à avaliação é reservada: a finalidade não a nomeia.
+        $this->assertSame('A propósito de uma medida: ', $form['defaults']['purpose']);
 
         $request = $this->toSpecialist(['intervention_ulid' => $measure->ulid]);
         $this->assertSame($measure->id, $request->intervention_id);
@@ -325,6 +329,33 @@ class CollaborationRequestLifecycleTest extends TestCase
         $this->actAs($this->teacher, $this->school)
             ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id, 'intervention_ulid' => $foreign->ulid]))
             ->assertSessionHasErrors('intervention_ulid');
+    }
+
+    #[Test]
+    public function the_purpose_names_the_measure_only_when_it_is_not_reserved(): void
+    {
+        $url = fn ($measure): string => "/colaboracao/alunos/{$this->student->ulid}/pedidos/novo?turma={$this->class->ulid}&medida={$measure->ulid}";
+
+        // Uma medida seletiva (o enquadramento por omissão do fixture): reservada.
+        $selective = $this->measureFor($this->school, $this->class, $this->student, $this->teacher, ['intervention_type' => InterventionType::TutorialSupport]);
+        $form = $this->props($this->teacher, $url($selective));
+        $this->assertSame('A propósito de uma medida: ', $form['defaults']['purpose']);
+        $this->assertStringNotContainsString('TITULO-LIVRE-DA-MEDIDA', json_encode($form['defaults'], JSON_UNESCAPED_UNICODE) ?: '');
+        $this->assertSame($selective->ulid, $form['defaults']['intervention_ulid']);
+        // Quem pede continua a ver de que medida parte, fora da finalidade enviada.
+        $this->assertSame(['title' => 'TITULO-LIVRE-DA-MEDIDA'], $form['measure']);
+
+        // Só um título escrito pelo docente, sem nada estruturado: também não se nomeia.
+        $untyped = $this->measureFor($this->school, $this->class, $this->student, $this->teacher, ['support_measure_level' => null, 'support_measure_code' => null]);
+        $this->assertSame('A propósito de uma medida: ', $this->props($this->teacher, $url($untyped))['defaults']['purpose']);
+
+        // Uma medida universal, de um tipo que pode ser dito: vai o rótulo generalizado, nunca o título escrito.
+        $universal = $this->measureFor($this->school, $this->class, $this->student, $this->teacher, [
+            'intervention_type' => InterventionType::LearningReinforcement, 'support_measure_level' => null, 'support_measure_code' => null,
+        ]);
+        $form = $this->props($this->teacher, $url($universal));
+        $this->assertSame('A propósito da medida «'.MeasureDisclosure::SUPPORT.'»: ', $form['defaults']['purpose']);
+        $this->assertSame(['title' => 'TITULO-LIVRE-DA-MEDIDA'], $form['measure']);
     }
 
     // --------------------------------------- leitura (StudentReadingTable)

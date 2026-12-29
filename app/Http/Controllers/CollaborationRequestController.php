@@ -25,11 +25,10 @@ use App\Models\User;
 use App\Services\Accompaniment\CollaborationMomentSchedule;
 use App\Services\Accompaniment\CollaborationRequestReader;
 use App\Services\Collaboration\DirectCollaborationReader;
-use App\Services\Interventions\AssessmentAdaptations;
 use App\Support\Accompaniment\CollaborationMoment;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Collaboration\PersonalCollaboration;
-use App\Support\Entitlements\Entitlements;
+use App\Support\Privacy\MeasureDisclosure;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -249,9 +248,9 @@ class CollaborationRequestController extends Controller
                     default => $measure->evaluation_adaptation_code !== null ? CollaborationRequestKind::AssessmentAdaptations->value : null,
                 },
                 'purpose' => match (true) {
-                    $instrument !== null => $this->instrumentPurpose($instrument, $student),
+                    $instrument !== null => $this->instrumentPurpose($instrument),
                     $measure === null => '',
-                    default => (string) __('A propósito da medida «:measure»: ', ['measure' => $measure->displayTitle()]),
+                    default => $this->measurePurpose($measure),
                 },
                 'intervention_ulid' => $instrument === null ? $measure?->ulid : null,
                 'instrument_ulid' => $instrument?->ulid,
@@ -268,6 +267,9 @@ class CollaborationRequestController extends Controller
                 'title' => $instrument->title,
                 'applied_on' => $instrument->applied_on->toDateString(),
             ],
+            // A medida de onde o pedido parte, como quem pede a conhece: só para o seu ecrã, nunca
+            // na finalidade enviada (que leva, no máximo, o rótulo generalizado).
+            'measure' => $instrument !== null || $measure === null ? null : ['title' => $measure->displayTitle()],
             'kinds' => CollaborationRequestKind::options(),
             'responsibilities' => AccompanimentResponsibility::options(),
             // Quem acompanha hoje o aluno (o que quem pede já lê: OTHER_ASSIGNMENTS) — para
@@ -586,6 +588,34 @@ class CollaborationRequestController extends Controller
     }
 
     /**
+     * O INÍCIO DA FINALIDADE de um pedido que parte de uma medida. Quem recebe lê este texto:
+     * leva só o rótulo generalizado que `MeasureDisclosure::forIntervention` deixaria viajar (a
+     * mais restritiva das partes ganha), nunca a designação escrita pelo docente nem a medida
+     * legal. Sem rótulo, uma frase neutra. O docente pode sempre escrever o que entender; o
+     * sistema é que não o propõe.
+     */
+    private function measurePurpose(Intervention $measure): string
+    {
+        $measure->loadMissing('supportMeasures');
+
+        $label = MeasureDisclosure::forIntervention([
+            'type_code' => $measure->intervention_type?->value,
+            'support_measure_code' => $measure->support_measure_code?->value,
+            'support_measure_level' => $measure->support_measure_level?->value,
+            'evaluation_adaptation_code' => $measure->evaluation_adaptation_code?->value,
+            'support_measures' => $measure->supportMeasures
+                ->map(fn ($framed): array => ['code' => $framed->support_measure_code->value, 'level' => $framed->support_measure_level->value])
+                ->values()->all(),
+            'legal_framed' => $measure->legal_mapping_source !== null,
+            'belongs_to_support_record' => $measure->accompaniment_id !== null,
+        ]);
+
+        return $label === null
+            ? (string) __('A propósito de uma medida: ')
+            : (string) __('A propósito da medida «:measure»: ', ['measure' => $label]);
+    }
+
+    /**
      * A medida de onde o pedido parte (opcional): uma medida ancorada no aluno quando quem
      * pede o acompanha hoje, ou uma medida de uma turma que ele leciona (sem ser
      * observador) que chega ao aluno. Qualquer outra responde como inexistente.
@@ -642,30 +672,16 @@ class CollaborationRequestController extends Controller
 
     /**
      * O INÍCIO DA FINALIDADE de um pedido que parte de um elemento de avaliação:
-     * determinístico, sem IA — o título e a data do elemento e as DESIGNAÇÕES das adaptações
-     * individuais do aluno nessa data (a mesma leitura do aviso do elemento, e só para quem
-     * lê as Estratégias e Medidas). Quem pede edita-o à vontade antes de enviar.
+     * determinístico, sem IA — só o título e a data do elemento. As adaptações do aluno não se
+     * pré-escrevem: quem recebe lê este texto, e quem pede vê-as no aviso do elemento. Quem
+     * pede edita-o à vontade antes de enviar.
      */
-    private function instrumentPurpose(Instrument $instrument, Student $student): string
+    private function instrumentPurpose(Instrument $instrument): string
     {
-        $designations = [];
-
-        if (app(Entitlements::class)->canRead('interventions')) {
-            $rows = app(AssessmentAdaptations::class)->forClassWithEnrollments($instrument->schoolClass, $instrument->applied_on, elementDated: true)['students'];
-
-            foreach ($rows as $row) {
-                if ($row['student_id'] === (int) $student->getKey()) {
-                    $designations = $row['adaptations'];
-                }
-            }
-        }
-
-        $base = (string) __('Articulação para aplicar adaptações à avaliação no elemento «:title», previsto para :date', [
+        return (string) __('Articulação para aplicar adaptações à avaliação no elemento «:title», previsto para :date. ', [
             'title' => $instrument->title,
             'date' => $instrument->applied_on->format('d/m/Y'),
         ]);
-
-        return $designations === [] ? $base.'. ' : $base.': '.implode('; ', $designations).'. ';
     }
 
     private function text(mixed $value): ?string

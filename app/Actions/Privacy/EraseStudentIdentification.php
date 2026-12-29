@@ -67,6 +67,9 @@ class EraseStudentIdentification
     public function apply(Student $student, User $operator, int $instructedBy, string $reference): void
     {
         DB::transaction(function () use ($student, $operator, $instructedBy, $reference): void {
+            $student = Student::query()->whereKey($student->getKey())->lockForUpdate()->firstOrFail();
+            // A mesma ordem de bloqueio da gravação do comentário: estudante, depois identidade.
+            $student->setRelation('identity', $student->identity()->lockForUpdate()->first());
             $found = $this->inspect($student);
             $enrollmentIds = $student->enrollments()->pluck('id');
 

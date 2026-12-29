@@ -192,7 +192,8 @@ class DirectCollaborationContextTest extends TestCase
         $this->assertSame('assessment_adaptations', $props['defaults']['kind']);
         $this->assertSame('2026-10-20', $props['defaults']['moment_on']);
         $this->assertStringContainsString('TESTE-ESCRITO-FICTICIO', $props['defaults']['purpose']);
-        $this->assertStringContainsString('art. 28.º', $props['defaults']['purpose']);
+        // As designações das adaptações não se pré-escrevem no texto que o colega lê.
+        $this->assertStringNotContainsString('art. 28.º', $props['defaults']['purpose']);
     }
 
     #[Test]
