@@ -33,6 +33,12 @@ type ImportableInstrument = {
     items: (Omit<ItemRow, 'ulid'> & { ulid: string; has_criterion_note: boolean })[];
 };
 
+type SharedInstrument = Omit<ImportableInstrument, 'class_label'> & {
+    share_ulid: string;
+    shared_by_name: string;
+    subject_label: string | null;
+};
+
 type ClassOption = { ulid: string; label: string };
 
 type HelpArticle = { id: string; title: string; summary: string };
@@ -52,6 +58,8 @@ const props = defineProps<{
     types?: Option[];
     domains?: Option[];
     importableInstruments?: ImportableInstrument[];
+    // «Partilhados comigo»: elementos que colegas da escola partilharam (só a estrutura).
+    sharedInstruments?: SharedInstrument[];
     defaultAcademicPeriodId?: number | null;
     defaultCreationMode?: 'quick';
     helpArticles?: HelpArticle[];
@@ -85,6 +93,7 @@ function continueToClass(): void {
             :types="types ?? []"
             :domains="domains ?? []"
             :importable-instruments="importableInstruments"
+            :shared-instruments="sharedInstruments"
             :default-academic-period-id="defaultAcademicPeriodId"
             :default-creation-mode="defaultCreationMode"
             :school-class="schoolClass"

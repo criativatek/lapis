@@ -9,6 +9,7 @@ use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationSubscription;
 use App\Models\PlanVersion;
 use App\Models\SubscriptionStatus;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\RestrictedConclusion;
 use App\Support\Tenancy\CurrentOrganization;
@@ -35,6 +36,9 @@ class Entitlements
 {
     /** @var array<int, array<string, AccessState>> Resolved access state per module key, per organization, for this request. */
     protected array $resolved = [];
+
+    /** @var array<string, bool> Se cada área experimental tem alguma concessão (em qualquer organização), memorizado como `$resolved`. */
+    protected array $experimentalAreaHasGrants = [];
 
     public function __construct(protected CurrentOrganization $currentOrganization) {}
 
@@ -183,6 +187,7 @@ class Entitlements
     public function flush(): void
     {
         $this->resolved = [];
+        $this->experimentalAreaHasGrants = [];
     }
 
     /**
@@ -413,6 +418,20 @@ class Entitlements
             && ! $overrides->contains(fn (OrganizationModuleOverride $override): bool => ! $override->enabled && $override->module->key === 'higher_education')
             && ($afterEnd = RestrictedConclusion::stateAfterEnd($organization)) !== null) {
             $states['higher_education'] = $afterEnd;
+        }
+
+        // Áreas experimentais (App\Support\ExperimentalAreas; o Superior não está registado): uma
+        // experimentação terminada pela data não fecha a área a quem lá tem trabalho — fica em
+        // consulta e exportação. Só atua sem nenhum estado resolvido: uma concessão em vigor já deu
+        // `Allowed`, e um bloqueio explícito da administração já deu `Locked`. Uma revogação termina
+        // todas as concessões da área, e a área fecha. Enquanto nenhuma organização tiver concessões
+        // da área, não se consulta nada por organização (uma só consulta, memorizada).
+        foreach (ExperimentalAreas::all() as $area) {
+            if (! isset($states[$area->moduleKey()])
+                && ($this->experimentalAreaHasGrants[$area->key()] ??= $area->hasAnyGrant())
+                && $area->hasExpiredGrant($organization)) {
+                $states[$area->moduleKey()] = AccessState::ReadOnly;
+            }
         }
 
         return $states;

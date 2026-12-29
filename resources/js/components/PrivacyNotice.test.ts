@@ -194,6 +194,49 @@ describe('PrivacyNotice', () => {
         expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
     });
 
+    it('announces the material sharing version with its own message and both documents', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'material_sharing',
+            privacy_notice_material_sharing: true,
+        });
+        const text = wrapper.text().replace(/\s+/g, ' ');
+
+        expect(text).toContain('descrevem agora a partilha de materiais pedagógicos');
+        expect(text).toContain('sem os dados registados sobre os alunos');
+        expect(text).not.toContain('nunca dados de alunos');
+        expect(text).not.toContain('novos canais de contacto');
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
+    });
+
+    it('announces the material sharing invitations version beside the sharing one', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'material_sharing_invitations',
+            privacy_notice_material_sharing: true,
+            privacy_notice_material_sharing_invitations: true,
+        });
+        const text = wrapper.text().replace(/\s+/g, ' ');
+
+        expect(text).toContain('convites de partilha de materiais a quem ainda não tem conta');
+        expect(wrapper.find('[data-test="privacy-notice-material-sharing"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
+        expect(text).not.toContain('novos canais de contacto');
+    });
+
+    it('keeps the material sharing notice beside the personal collaboration one', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'material_sharing',
+            privacy_notice_material_sharing: true,
+            privacy_notice_personal_collaboration: true,
+        });
+
+        expect(wrapper.find('[data-test="privacy-notice-material-sharing"]').exists()).toBe(true);
+        expect(wrapper.find('[data-test="privacy-notice-personal-collaboration"]').exists()).toBe(true);
+    });
+
     it('announces the personal collaboration version with its own message and both documents', () => {
         const wrapper = mountWith({
             should_see_privacy_notice: true,

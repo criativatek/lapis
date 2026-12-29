@@ -91,6 +91,7 @@ use App\Http\Controllers\InstrumentCommentsController;
 use App\Http\Controllers\InstrumentController;
 use App\Http\Controllers\InstrumentGridDocumentController;
 use App\Http\Controllers\InstrumentResultsController;
+use App\Http\Controllers\InstrumentShareController;
 use App\Http\Controllers\InstrumentStudentCommentController;
 use App\Http\Controllers\InterimAssessmentController;
 use App\Http\Controllers\InterventionController;
@@ -1250,6 +1251,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // As notas das questões de uma fonte de importação, lidas só ao importar (a página de criar
         // leva apenas has_criterion_note; com 10 000 caracteres por questão pesava megabytes).
         Route::get('classes/{class}/instruments/create/sources/{instrument}/notes', [InstrumentController::class, 'importableSourceNotes'])->name('instruments.create.source-notes');
+        // As notas de um elemento PARTILHADO por um colega (MaterialShare), pela ulid da partilha: só
+        // enquanto a partilha estiver ativa e só para quem a recebeu.
+        Route::get('classes/{class}/instruments/create/shared/{share}/notes', [InstrumentController::class, 'sharedSourceNotes'])->name('instruments.create.shared-notes');
         Route::post('classes/{class}/instruments', [InstrumentController::class, 'store'])->name('instruments.store');
         // As adaptações à avaliação ao preparar (EE06/EE07): a leitura para a data escolhida no
         // formulário, antes de gravar (JSON), e a folha de preparação, pedida de propósito.
@@ -1295,6 +1299,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('instruments/{instrument}/complete', [InstrumentController::class, 'completeCorrection'])->name('instruments.complete');
         Route::post('instruments/{instrument}/reopen', [InstrumentController::class, 'reopenCorrection'])->name('instruments.reopen');
         Route::delete('instruments/{instrument}', [InstrumentController::class, 'destroy'])->name('instruments.destroy');
+        // «Partilhar com um colega»: só a estrutura, com membros nomeados da mesma escola; retirar
+        // tira-o da lista do colega, e as cópias já feitas ficam (InstrumentShareController).
+        Route::post('instruments/{instrument}/partilhas', [InstrumentShareController::class, 'store'])->name('instruments.shares.store');
+        Route::delete('instruments/{instrument}/partilhas/{share}', [InstrumentShareController::class, 'destroy'])->name('instruments.shares.destroy');
     });
 
     // Avaliações — a read-only view of instruments-as-applications. Creating

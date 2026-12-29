@@ -6,26 +6,25 @@ import { Button } from '@/components/ui/button';
 type ModuleOption={key:string;name:string};
 type Preset={id:number;key:string;name:string;notes:string|null;durationDays:number|null;active:boolean;moduleKeys:string[]};
 type Voucher={ulid:string;code:string;label:string;durationDays:number;validFrom:string|null;validUntil:string|null;maxRedemptions:number|null;redemptionsCount:number;disabledAt:string|null;modules:ModuleOption[]};
-const props=defineProps<{modules:ModuleOption[];presets:Preset[];organizations:{id:number;ulid:string;name:string}[];vouchers:Voucher[];capabilityDefaults?:{experimentalKeys:string[];experimentalDays:number;higherEducationDays?:number;higherEducationEndsOn?:string|null}}>();
+const props=defineProps<{modules:ModuleOption[];presets:Preset[];organizations:{id:number;ulid:string;name:string}[];vouchers:Voucher[];capabilityDefaults?:{experimentalKeys:string[];experimentalDays:number;higherEducationDays?:number;higherEducationEndsOn?:string|null;experimentalDaysByKey?:Record<string,number>}}>();
 const form=useForm({label:'',code:'',preset_id:null as number|null,duration_days:30,module_keys:[] as string[],valid_from:'',valid_until:'',max_redemptions:null as number|null,restricted_organization_id:null as number|null,notes:''});
 const presetForm=useForm({key:'',name:'',notes:'',default_duration_days:30 as number|null,module_keys:[] as string[]});
 const activePresets=computed(()=>props.presets.filter((preset)=>preset.active));
-// Uma capacidade experimental (o Acompanhamento) sugere 90 dias indicativos, renováveis.
-const grantsExperimental=computed(()=>form.module_keys.some((key)=>(props.capabilityDefaults?.experimentalKeys ?? []).includes(key)));
 // O Ensino Superior sugere os dias que faltam para o fim da fase experimental.
 const grantsHigherEducation=computed(()=>form.module_keys.includes('higher_education'));
 // Junto com outra capacidade experimental, essa nunca recebe a duração do Superior.
 const higherEducationAlone=computed(()=>grantsHigherEducation.value&&!form.module_keys.some((key)=>key!=='higher_education'&&(props.capabilityDefaults?.experimentalKeys ?? []).includes(key)));
+// A duração sugerida vem do servidor, capacidade a capacidade; com várias, vale a menor
+// (a mesma regra de ExperimentalCapabilities::suggestedDays).
 const suggestedDays=computed(()=>{
 const indicative=props.capabilityDefaults?.experimentalDays ?? 90;
+const keys=form.module_keys.filter((key)=>(props.capabilityDefaults?.experimentalKeys ?? []).includes(key));
 
-if(grantsHigherEducation.value){
-const days=props.capabilityDefaults?.higherEducationDays ?? indicative;
-
-return higherEducationAlone.value ? days : Math.min(days,indicative);
+if(keys.length===0){
+return null;
 }
 
-return grantsExperimental.value ? indicative : null;
+return Math.min(...keys.map((key)=>props.capabilityDefaults?.experimentalDaysByKey?.[key] ?? (key==='higher_education' ? props.capabilityDefaults?.higherEducationDays : undefined) ?? indicative));
 });
 watch(suggestedDays,(days,previous)=>{
 if(days!==null&&[30,previous].includes(form.duration_days)){

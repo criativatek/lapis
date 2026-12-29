@@ -70,7 +70,7 @@ class LegalDocuments
 
     /**
      * A data de entrada em vigor dos Termos: a escrita à mão (`terms_effective_from`) ou, se for posterior, a da
-     * versão das condições comerciais (0.216.0), a da colaboração entre contas (0.259.0), a da pesquisa de colegas pelo nome (0.271.0) ou a do acesso do aluno à autoavaliação (0.285.0), quando já estão em vigor. O texto novo nunca aparece com a data
+     * versão das condições comerciais (0.216.0), a da colaboração entre contas (0.259.0), a da pesquisa de colegas pelo nome (0.271.0) ou a do acesso do aluno à autoavaliação (0.285.0) ou as da partilha de materiais pedagógicos e dos seus convites, quando já estão em vigor. O texto novo nunca aparece com a data
      * antiga, e uma conta criada depois da data regista a versão nova (`CreateNewUser`, `IssueConsent`).
      */
     public static function termsEffectiveFrom(): string
@@ -83,6 +83,8 @@ class LegalDocuments
             PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
             PrivacyVersion::founderRenewalAt()?->toDateString() ?? '',
             PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
+            PrivacyVersion::materialSharingAt()?->toDateString() ?? '',
+            PrivacyVersion::materialSharingInvitationsAt()?->toDateString() ?? '',
         );
     }
 
@@ -129,6 +131,7 @@ class LegalDocuments
             PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
             PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
             PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
+            PrivacyVersion::materialSharingAt()?->toDateString() ?? '',
         );
     }
 
@@ -313,6 +316,26 @@ class LegalDocuments
         return PrivacyVersion::describesSelfAssessmentAccess();
     }
 
+    /**
+     * A VERSÃO QUE DESCREVE A PARTILHA DE MATERIAIS PEDAGÓGICOS ENTRE UTILIZADORES: os Termos, a Política e o Acordo
+     * descrevem a partilha da estrutura de um material com outro professor. Só com a sua data alcançada
+     * (`PrivacyVersion::materialSharingAt`); até lá os documentos ficam palavra por palavra como estavam.
+     */
+    private static function describesMaterialSharing(): bool
+    {
+        return PrivacyVersion::describesMaterialSharing();
+    }
+
+    /**
+     * A VERSÃO QUE ACRESCENTA OS CONVITES DE PARTILHA A QUEM NÃO TEM CONTA: só com a sua data e com a da partilha
+     * alcançadas (`PrivacyVersion::materialSharingInvitationsAt`). Até lá o texto descreve só a partilha entre contas
+     * existentes.
+     */
+    private static function describesMaterialSharingInvitations(): bool
+    {
+        return PrivacyVersion::describesMaterialSharingInvitations();
+    }
+
     /** O texto do ensino superior: só em vigor, ou na pré-visualização anunciada (HigherEducationLegalTexts). */
     private static function describesHigherEducation(): bool
     {
@@ -487,6 +510,76 @@ class LegalDocuments
     }
 
     /**
+     * A secção «Partilha de materiais pedagógicos» da Política. A validade e a eliminação das partilhas pendentes são
+     * as dos convites da colaboração entre contas (`lapis.personal_collaboration`, que
+     * `collaboration:sweep-invitations` cumpre): o texto lê-as de lá, como todos os outros prazos destes documentos, e
+     * a rotina da partilha tem de aplicar os mesmos. Onde não há prazo aplicado por uma rotina, o texto não afirma um.
+     *
+     * @return list<string>
+     */
+    private static function materialSharingParagraphs(): array
+    {
+        $limits = PersonalCollaboration::limits();
+        $invitations = self::describesMaterialSharingInvitations();
+
+        return [
+            'Um utilizador pode partilhar com outro professor, indicando o endereço de email dessa pessoa, um material pedagógico que preparou — um instrumento de avaliação ou uma grelha de correção —, para que o possa reutilizar. '.($invitations
+                ? 'Quem recebe pode trabalhar noutra escola e não precisa de ter conta no Lapispro: os convites a quem não tem conta estão descritos na secção «Convites de partilha a quem não tem conta».'
+                : 'Quem recebe pode trabalhar noutra escola, e tem de ter conta no Lapispro com o email confirmado.').' A partilha acontece só por iniciativa de quem partilha e só produz efeitos se quem a recebe a aceitar.',
+            'O que é partilhado: a estrutura do material, tal como estava no momento do envio — o título, a disciplina, as questões, as cotações, os domínios e as notas de correção — e, se quem partilha a escrever, uma mensagem curta. A aplicação não inclui na partilha os dados registados sobre os alunos (nomes, turmas, classificações, resultados, comentários, adaptações). O texto que escreve — título, questões, notas e mensagem — segue tal como está: confirme que não refere ninguém.',
+            'Quem recebe vê o nome da conta de quem partilha e o material; a aplicação não indica a escola de quem partilha, e a partilha não dá acesso à sua conta, às suas turmas, aos seus alunos ou a qualquer outro conteúdo. Quem partilha vê que a partilha foi aceite e por que conta.',
+            'Quem partilha responde pelo conteúdo que envia, nos termos descritos nos Termos de Utilização, na secção «Partilha de materiais pedagógicos».',
+            'O endereço de email de quem recebe: é indicado por quem partilha e tratado apenas para fazer chegar a partilha a essa pessoa. É guardado cifrado enquanto a partilha aguarda resposta e apagado quando deixa de ser necessário — quando a partilha é aceite ou revogada e, nos restantes casos, no fim da sua validade; para impedir que a mesma partilha se repita, fica apenas uma representação irreversível dele. A aplicação não diz a quem partilha se o endereço corresponde a uma conta, nem se a partilha foi recusada.',
+            'Quem recebe: se o endereço corresponder a uma conta do Lapispro com o email confirmado, a partilha aparece nessa conta, que pode receber um aviso por email. O aviso diz apenas que há um material partilhado à espera: não inclui o conteúdo do material nem a mensagem. Quem recebe pode pré-visualizar a partilha, aceitá-la ou recusá-la, e bloquear quem a enviou.'.($invitations ? '' : ' Se o endereço não corresponder a uma conta, nada é enviado para esse endereço. Se não for criada e confirmada uma conta com esse endereço dentro da validade, a partilha expira.'),
+            'Fundamento: o tratamento do endereço de quem recebe assenta no interesse legítimo de quem partilha em fazer chegar o material a um colega e no nosso interesse legítimo em entregá-lo (artigo 6.º, n.º 1, alínea f) do Regulamento). Ponderámos esses interesses contra os direitos de quem recebe e limitámos o tratamento ao necessário: o endereço é guardado cifrado e apagado quando deixa de ser preciso.',
+            'Revogação e cópias: quem partilha pode revogar a partilha a qualquer momento. Uma partilha pendente deixa de estar disponível e o seu conteúdo é apagado no momento da revogação; uma partilha aceite sai da lista de quem a recebeu e o conteúdo enviado é apagado. O conteúdo de uma partilha recusada é apagado no fim da sua validade, com o endereço. As cópias que quem recebeu já tiver feito pertencem a quem as fez (ou à organização em que as fez), são independentes do original e não são afetadas pela revogação.',
+            'Saída de uma instituição: quando quem partilhou deixa de ser membro de uma escola ou agrupamento, as partilhas ainda pendentes de materiais dessa instituição terminam. As cópias já feitas por quem as aceitou não são afetadas.',
+            'Encerramento de uma conta: as partilhas enviadas por essa conta são revogadas e o conteúdo, o endereço e a mensagem são apagados; nas partilhas que essa conta recebeu, o conteúdo é apagado. As cópias já feitas por quem recebeu continuam a pertencer a quem as fez (ou à organização em que as fez).',
+            'Exportação: as partilhas não fazem parte da exportação dos seus dados; as cópias que fez fazem, como os restantes materiais.',
+            'Conservação: uma partilha sem resposta expira ao fim de '.$limits['invitation_days'].' dias; ao expirar, o conteúdo e o endereço são apagados. As partilhas que terminaram sem aceitação — expiradas, recusadas ou revogadas antes de serem aceites — são eliminadas por uma rotina diária '.$limits['purge_after_days'].' dias depois do fim da sua validade. O conteúdo de uma partilha aceite conserva-se até ser revogada ou até ao encerramento da conta de quem a enviou ou de quem a recebeu. O registo de uma partilha aceite — quem partilhou, a conta que a aceitou, as datas e o estado —, incluindo o de uma partilha revogada depois de aceite, já sem o conteúdo, conserva-se enquanto existirem as contas envolvidas.',
+            'Os seus direitos sobre estes dados: quem partilha e quem recebe têm os direitos de acesso, retificação, apagamento, limitação do tratamento e oposição, que podem exercer escrevendo para '.self::contact('privacy_email').'. Têm também o direito de apresentar reclamação à Comissão Nacional de Proteção de Dados (CNPD).',
+            'Denúncia: se receber uma partilha que considere abusiva, pode denunciá-la a partir da sua conta. A denúncia chega ao nosso suporte com uma referência da partilha — nunca o seu conteúdo — e com o que decidir escrever.',
+        ];
+    }
+
+    /**
+     * O que a frase sobre os fundamentos ganha com a partilha de materiais: o endereço de quem recebe tem fundamento
+     * próprio, indicado na secção da partilha (e, sem conta, na dos convites). Vazio sem a data: a frase fica igual.
+     */
+    private static function materialSharingBasisSentence(): string
+    {
+        if (! self::describesMaterialSharing()) {
+            return '';
+        }
+
+        return self::describesMaterialSharingInvitations()
+            ? ' O endereço de email de quem recebe uma partilha de materiais pedagógicos tem fundamento próprio, indicado na secção «Partilha de materiais pedagógicos» e, quando não tem conta, na secção «Convites de partilha a quem não tem conta».'
+            : ' O endereço de email de quem recebe uma partilha de materiais pedagógicos tem fundamento próprio, indicado na secção «Partilha de materiais pedagógicos».';
+    }
+
+    /**
+     * A secção «Convites de partilha a quem não tem conta» da Política: só com a data dos convites
+     * (`PrivacyVersion::materialSharingInvitationsAt`). Os prazos leem-se como os da partilha.
+     *
+     * @return list<string>
+     */
+    private static function materialSharingInvitationParagraphs(): array
+    {
+        $limits = PersonalCollaboration::limits();
+        $privacyContact = self::contact('privacy_email');
+
+        return [
+            'Se o endereço indicado por quem partilha um material pedagógico não corresponder a uma conta do Lapispro, enviamos a essa pessoa um único email de convite por partilha, com a única finalidade de lhe entregar a partilha. O convite não inclui a mensagem de quem partilha, o título do material nem qualquer conteúdo comercial.',
+            'O que o convite diz: o nome da conta de quem partilha; que a '.self::entity().' é a responsável por este tratamento; por que razão a pessoa recebe a mensagem; que o seu endereço foi indicado por quem partilha; e como recusar o convite. Num parágrafo próprio, diz que a pessoa se pode opor a este tratamento e pedir para não voltar a receber convites de partilha de materiais, e indica o contacto '.$privacyContact.'. Tem uma ligação para esta Política.',
+            'Não criamos conta a ninguém: o convite só pode ser aceite depois de a pessoa criar conta, por iniciativa própria, e confirmar esse mesmo endereço.',
+            'Fundamento: o envio do convite assenta no interesse legítimo de quem partilha em fazer chegar o material a um colega e no nosso interesse legítimo em entregá-lo (artigo 6.º, n.º 1, alínea f) do Regulamento). Ponderámos esses interesses contra os direitos de quem recebe e limitámos o tratamento ao necessário: um único convite por partilha, sem conteúdo comercial, com o endereço guardado cifrado e apagado quando deixa de ser preciso.',
+            'Recusar e opor-se: quem recebe um convite pode recusá-lo a partir do próprio email, sem criar conta, e pedir para não voltar a receber convites de partilha de materiais. Nesse caso guardamos apenas uma representação irreversível do endereço, para não lhe voltarmos a enviar convites de partilha, enquanto não nos pedir que a retiremos; não está definido um prazo automático de eliminação, e por isso não indicamos um. Pode também opor-se a este tratamento a qualquer momento, escrevendo para '.$privacyContact.'.',
+            'Conservação: um convite sem resposta expira ao fim de '.$limits['invitation_days'].' dias. O endereço é apagado quando o convite é aceite ou revogado e, nos restantes casos, no fim da validade; os convites que terminaram sem aceitação são eliminados por uma rotina diária '.$limits['purge_after_days'].' dias depois do fim da sua validade.',
+            'Direitos de quem recebe um convite: tem os direitos de acesso, retificação, apagamento, limitação do tratamento e oposição, que exerce escrevendo para '.$privacyContact.', e o direito de apresentar reclamação à Comissão Nacional de Proteção de Dados (CNPD). Se considerar um convite abusivo, pode comunicá-lo pelo mesmo contacto.',
+        ];
+    }
+
+    /**
      * A Política de Privacidade em vigor — ou, com `$upcoming` e uma versão ANUNCIADA (serviço letivo ou segundo
      * prestador de IA), a versão que entra em vigor na data anunciada, marcada como pré-visualização. Fora do
      * anúncio, `$upcoming` é ignorado.
@@ -647,6 +740,24 @@ class LegalDocuments
                         ...(PrivacyVersion::describesColleagueSearch() ? ['Outros professores com conta só o podem encontrar pelo nome se o permitir, nas preferências da colaboração; pode deixar de o permitir quando quiser. A pesquisa serve apenas para convidar colegas com quem pretende colaborar: não deve ser usada para reunir, copiar ou divulgar nomes ou informação profissional de outras pessoas.'] : []),
                         'Pode terminar uma relação ou bloquear outra pessoa a qualquer momento, e denunciar uma utilização abusiva a partir da página do convite ou do pedido. Uma utilização contrária a estes Termos pode levar-nos a limitar o acesso da conta responsável a esta funcionalidade ou ao serviço.',
                         'O que é guardado, quem o lê, o que acontece no encerramento de uma conta e os prazos de conservação estão descritos na secção «Colaboração entre contas» da Política de Privacidade.',
+                    ],
+                ]] : []),
+                ...(self::describesMaterialSharing() ? [[
+                    'heading' => 'Partilha de materiais pedagógicos',
+                    'body' => [
+                        self::describesMaterialSharingInvitations()
+                            ? 'O Lapispro permite partilhar com outro professor, de qualquer escola e com ou sem conta no Lapispro, a estrutura de um material pedagógico que preparou — um instrumento de avaliação ou uma grelha de correção. Partilhar depende do plano da organização em que o material está; receber, aceitar e copiar uma partilha está disponível em todos os planos.'
+                            : 'O Lapispro permite partilhar com outro professor com conta no Lapispro, de qualquer escola, a estrutura de um material pedagógico que preparou — um instrumento de avaliação ou uma grelha de correção. Partilhar depende do plano da organização em que o material está; receber, aceitar e copiar uma partilha está disponível em todos os planos.',
+                        'Quem partilha responde pelo conteúdo que partilha. A aplicação não inclui na partilha os dados registados sobre os alunos, mas o texto que escreve — o título, as questões, os critérios, as notas de correção e a mensagem — segue tal como está: antes de partilhar, confirme que não contém dados pessoais de alunos nem de terceiros e que tem o direito de partilhar esse conteúdo, incluindo excertos de obras de outros autores.',
+                        'Quem aceita uma partilha pode copiar o material para as suas turmas. As cópias pertencem a quem as fez (ou à organização em que as fez) e são independentes do original: as alterações que quem partilhou fizer depois não as alteram automaticamente, e as de quem as fez não chegam ao original.',
+                        'Partilhar não dá a quem recebe acesso à conta, à organização, às turmas, aos alunos ou a qualquer outro conteúdo de quem partilha. Receber uma partilha não dá direitos do plano de quem a enviou.',
+                        'Quem partilha pode revogar a partilha a qualquer momento: deixa de estar disponível para quem a recebeu, mas as cópias já feitas não são apagadas. Quem recebe pode recusar uma partilha e bloquear quem a enviou.',
+                        self::describesMaterialSharingInvitations()
+                            ? 'Não deve usar esta funcionalidade para enviar partilhas ou convites não solicitados, repetidos ou alheios à atividade profissional. Uma utilização contrária a estes Termos pode levar-nos a limitar o acesso da conta responsável a esta funcionalidade ou ao serviço.'
+                            : 'Não deve usar esta funcionalidade para enviar partilhas não solicitadas, repetidas ou alheias à atividade profissional. Uma utilização contrária a estes Termos pode levar-nos a limitar o acesso da conta responsável a esta funcionalidade ou ao serviço.',
+                        self::describesMaterialSharingInvitations()
+                            ? 'O que é guardado, o tratamento do endereço de quem recebe e os prazos de conservação estão descritos na secção «Partilha de materiais pedagógicos» da Política de Privacidade e, para os convites a quem não tem conta, na secção «Convites de partilha a quem não tem conta».'
+                            : 'O que é guardado, o tratamento do endereço de quem recebe e os prazos de conservação estão descritos na secção «Partilha de materiais pedagógicos» da Política de Privacidade.',
                     ],
                 ]] : []),
                 [
@@ -822,6 +933,8 @@ class LegalDocuments
                         ...(self::describesUsageMetrics() ? ['Melhorar o serviço e oferecer apoio: perceber, através das métricas de utilização, que funcionalidades são usadas, onde a aplicação falha e quando pode ser útil oferecer ajuda. A secção «Métricas de utilização do serviço» descreve este tratamento em detalhe.'] : []),
                         ...(self::describesAiProvider() ? ['Apoio por inteligência artificial, quando o professor o pede: interpretar resultados já calculados, sugerir estratégias e aperfeiçoar a redação de textos. A secção «Inteligência artificial» descreve que informação é enviada, como é protegida e quem a trata.'] : []),
                         ...(self::describesPersonalCollaboration() ? ['Colaboração entre contas, quando a utiliza: guardar e transmitir convites e pedidos de colaboração entre as contas envolvidas. A secção «Colaboração entre contas» descreve este tratamento.'] : []),
+                        ...(self::describesMaterialSharing() ? ['Partilha de materiais pedagógicos entre utilizadores, por iniciativa de quem partilha e com aceitação de quem recebe: guardar e entregar à conta indicada a estrutura de um material, sem os dados registados sobre os alunos. A secção «Partilha de materiais pedagógicos» descreve este tratamento.'] : []),
+                        ...(self::describesMaterialSharingInvitations() ? ['Convites de partilha a quem não tem conta: enviar um único convite por partilha ao endereço indicado por quem partilha um material. A secção «Convites de partilha a quem não tem conta» descreve este tratamento.'] : []),
                         'Gestão do plano e da relação comercial, incluindo faturação quando aplicável.',
                         'Responder a pedidos de exportação ou de eliminação de dados, e a pedidos de autoridades quando a lei o imponha.',
                         'Não usamos os dados para publicidade, para criar perfis comerciais, nem para os vender ou ceder a terceiros. Não usamos dados de alunos para desenvolver ou treinar modelos.',
@@ -834,7 +947,7 @@ class LegalDocuments
                         'Cumprimento de obrigações legais: conservar o que a lei obrigue a conservar, dar resposta a pedidos legítimos de autoridades, e cumprir as obrigações fiscais e contabilísticas associadas a um plano pago.',
                         'Interesse legítimo: manter a segurança da plataforma e das contas, prevenir e detetar utilização abusiva, manter o registo de atividade e as cópias de segurança, '.(self::describesUsageMetrics() ? 'assegurar a integridade e a continuidade do serviço, e medir a utilização do serviço para o melhorar e para prestar apoio a quem o usa' : 'e assegurar a integridade e a continuidade do serviço').'. Ponderámos este interesse contra os seus direitos e restringimos os dados ao mínimo que estas finalidades exigem — o registo de atividade, por exemplo, não guarda endereço IP nem identificador de navegador.',
                         ...(self::describesAiUsageRecords() ? ['Interesse legítimo, também: o nosso interesse legítimo, enquanto operador da plataforma, em gerir o custo e a capacidade do serviço, consultando por pessoa os registos de utilização da inteligência artificial, que não incluem o conteúdo dos pedidos (artigo 6.º, n.º 1, alínea f) do Regulamento). Pode opor-se a este tratamento a qualquer momento, nos termos descritos em «Os seus direitos».'] : []),
-                        'Estes fundamentos aplicam-se aos dados da sua conta. Não são invocados para os dados pedagógicos dos alunos: esses são tratados por conta do responsável pelo tratamento, nos termos do Acordo de Tratamento de Dados. Os contactos de quem ainda não tem conta têm fundamento próprio, indicado na secção «Contactos e suporte».',
+                        'Estes fundamentos aplicam-se aos dados da sua conta. Não são invocados para os dados pedagógicos dos alunos: esses são tratados por conta do responsável pelo tratamento, nos termos do Acordo de Tratamento de Dados. Os contactos de quem ainda não tem conta têm fundamento próprio, indicado na secção «Contactos e suporte».'.self::materialSharingBasisSentence(),
                         'Quando um tratamento assentar no seu consentimento, será pedido de forma separada e pode ser retirado a qualquer momento, sem afetar o que foi feito antes.',
                     ],
                 ],
@@ -927,6 +1040,14 @@ class LegalDocuments
                     'heading' => 'Colaboração entre contas',
                     'body' => self::personalCollaborationParagraphs(),
                 ]] : []),
+                ...(self::describesMaterialSharing() ? [[
+                    'heading' => 'Partilha de materiais pedagógicos',
+                    'body' => self::materialSharingParagraphs(),
+                ]] : []),
+                ...(self::describesMaterialSharingInvitations() ? [[
+                    'heading' => 'Convites de partilha a quem não tem conta',
+                    'body' => self::materialSharingInvitationParagraphs(),
+                ]] : []),
                 [
                     'heading' => 'Inteligência artificial',
                     'body' => self::describesAiProvider() ? self::aiSectionWithProvider() : self::aiSectionBeforeProvider(),
@@ -945,6 +1066,8 @@ class LegalDocuments
                         ...(self::describesUsageMetrics() ? ['Métricas de utilização do serviço: os registos detalhados são eliminados por uma rotina que corre de hora a hora, ao fim de '.self::usageEventsDays().' dias, e as contagens diárias associadas a cada conta ao fim de '.self::usageRollupsDays().' dias. As de uma conta cujo encerramento é pedido são eliminadas no momento do pedido, e não voltam se o pedido for cancelado. A data em que a conta deu cada primeiro passo — primeira turma, primeiros alunos, primeiro registo — conserva-se durante '.self::usageRollupsDays().' dias; depois fica apenas a indicação de que o passo foi dado, sem data, enquanto a conta existir. Uma e outra são eliminadas com a oposição à recolha, com o pedido de encerramento ou com a conta.'] : []),
                         ...(self::describesAiUsageRecords() ? ['Registos de utilização da inteligência artificial (quem pediu, funcionalidade, modelo, tokens, momento e resultado, nunca o conteúdo): conservados durante '.self::aiUsageMonths().' meses de calendário, contando o mês em curso, e depois eliminados por uma rotina diária.'] : []),
                         ...(self::describesPersonalCollaboration() ? ['Convites e pedidos da colaboração entre contas: os prazos estão na secção «Colaboração entre contas».'] : []),
+                        ...(self::describesMaterialSharing() ? ['Partilhas de materiais pedagógicos: os prazos estão na secção «Partilha de materiais pedagógicos».'] : []),
+                        ...(self::describesMaterialSharingInvitations() ? ['Convites de partilha a quem não tem conta e pedidos para não voltar a receber esses convites: os prazos estão na secção «Convites de partilha a quem não tem conta».'] : []),
                         'Registos técnicos do servidor: rotação automática de 14 dias.',
                         'Cópias de segurança da base de dados: rotação de 30 cópias diárias e 12 mensais. Um dado eliminado da aplicação pode subsistir numa cópia de segurança até essa cópia ser substituída pela rotação.',
                         ...(self::describesLessonService() ? [
@@ -1126,7 +1249,10 @@ class LegalDocuments
                     'body' => [
                         'Os dados dos alunos são tratados apenas de acordo com as instruções recebidas através da conta, dadas em nome do responsável pelo tratamento. Essas instruções são, na prática, aquilo que é feito na aplicação e o que estes documentos preveem.',
                         'Não usamos os dados dos alunos para finalidades próprias, não os cruzamos com dados de outra organização, não os usamos para publicidade nem para criar perfis comerciais, e não os usamos para desenvolver ou treinar modelos de inteligência artificial.',
-                        ...(self::describesPersonalCollaboration() ? ['Enviar um pedido de colaboração ou uma resposta a outra conta é uma instrução para o transmitir a essa conta, e só a ela. Fora disso, não cruzamos os dados de uma conta com os de outra.'] : []),
+                        ...(self::describesPersonalCollaboration() ? [self::describesMaterialSharing()
+                            ? 'Enviar um pedido de colaboração ou uma resposta a outra conta é uma instrução para o transmitir a essa conta, e só a ela.'
+                            : 'Enviar um pedido de colaboração ou uma resposta a outra conta é uma instrução para o transmitir a essa conta, e só a ela. Fora disso, não cruzamos os dados de uma conta com os de outra.'] : []),
+                        ...(self::describesMaterialSharing() ? ['Partilhar com outro utilizador a estrutura de um material é uma instrução do professor para partilhar essa estrutura, sem dados pessoais; a aplicação não inclui os dados registados sobre os alunos.'.(self::describesPersonalCollaboration() ? ' Fora destes dois casos, não cruzamos os dados de uma conta com os de outra.' : '')] : []),
                         'Se alguma vez formos obrigados por lei a tratar esses dados de outra forma, informamo-lo antes de o fazer, salvo se a própria lei o proibir.',
                         ...(self::describesHigherEducation() ? ['Os deveres de quem utiliza o Lapispro estão resumidos nos Termos, em «Proteção de dados: quem responde pelo quê». As nossas obrigações como subcontratante são as deste acordo e não dependem de qualquer declaração sua.'] : []),
                     ],
