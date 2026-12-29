@@ -19,6 +19,7 @@ use App\Http\Middleware\RecordUsage;
 use App\Http\Middleware\RequireDemoClass;
 use App\Http\Middleware\RequireHigherEducationConditions;
 use App\Http\Middleware\RequireHigherEducationCreation;
+use App\Http\Middleware\RequireMaterialSharing;
 use App\Http\Middleware\RequireModule;
 use App\Http\Middleware\RequireOrganization;
 use App\Http\Middleware\RequirePersonalCollaboration;
@@ -77,6 +78,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'usage-collection-control' => EnsureUsageCollectionControl::class,
             'usage' => RecordUsage::class,
             'personal-collaboration' => RequirePersonalCollaboration::class,
+            'material-sharing' => RequireMaterialSharing::class,
             'classroom' => EnsureClassroomEnabled::class,
             'classroom-scope' => EnsureClassroomScope::class,
             'demo-class' => RequireDemoClass::class,

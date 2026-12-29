@@ -12,6 +12,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import ShareWithAccountForm from './ShareWithAccountForm.vue';
+import type { AccountSharing } from './ShareWithAccountForm.vue';
 
 export type InstrumentSharing = {
     colleagues: Array<{ id: number; name: string }>;
@@ -27,20 +29,31 @@ type PageWrite = (done: () => void) => void;
 
 const props = defineProps<{
     instrumentUlid: string;
-    // Sempre na página: com quantos colegas o elemento está partilhado.
-    summary: { count: number };
+    // Com colegas da escola: com quantos está partilhado (só quando o modo se oferece).
+    summary?: { count: number } | null;
     // A lista de colegas e de partilhas, lida ao abrir o diálogo (prop opcional do servidor).
     sharing?: InstrumentSharing | null;
+    // Com outros utilizadores do Lapispro: quantas partilhas contam (só quando o modo se oferece).
+    accountSummary?: { count: number } | null;
+    // A lista das partilhas com outras contas, lida ao abrir esse modo (prop opcional do servidor).
+    accountSharing?: AccountSharing | null;
     // A fila de gravações da grelha: partilhar, retirar e ler a lista esperam pela gravação em
     // curso, e a gravação seguinte espera por elas (nenhum pedido cancela outro).
     schedule?: (write: PageWrite) => void;
 }>();
 
 /**
- * «Partilhar com um colega»: escolher colegas da escola e ver/retirar as partilhas, num só diálogo.
+ * «Partilhar»: dois modos, cada um dizendo o que o outro vê.
+ *  - «Com colegas desta escola»: escolher colegas e ver/retirar as partilhas; o colega vê a VERSÃO
+ *    ATUAL enquanto a partilha valer. Só numa instituição.
+ *  - «Com outro utilizador do Lapispro» (ShareWithAccountForm): por email, a contas de qualquer
+ *    escola; a pessoa recebe uma FOTOGRAFIA do momento do envio. Só com a funcionalidade ligada.
  * Só a estrutura viaja (o servidor nunca envia alunos nem resultados). Retirar não pede confirmação:
  * volta-se a partilhar com um gesto.
  */
+const hasSchool = computed(() => !!props.summary);
+const hasAccount = computed(() => !!props.accountSummary);
+const mode = ref<'school' | 'account'>(props.summary ? 'school' : 'account');
 const open = ref(false);
 const selected = ref<number[]>([]);
 const filter = ref('');
@@ -105,7 +118,17 @@ const visible = computed(() => {
 });
 
 const triggerLabel = computed(() => {
-    const count = props.summary.count;
+    if (hasAccount.value) {
+        const total = (props.summary?.count ?? 0) + (props.accountSummary?.count ?? 0);
+
+        return total === 0
+            ? 'Partilhar'
+            : total === 1
+              ? 'Partilhado com 1 pessoa'
+              : `Partilhado com ${total} pessoas`;
+    }
+
+    const count = props.summary?.count ?? 0;
 
     return count === 0
         ? 'Partilhar com um colega'
@@ -115,6 +138,12 @@ const triggerLabel = computed(() => {
 });
 
 function load(): void {
+    if (mode.value === 'account') {
+        loadAccount();
+
+        return;
+    }
+
     loading.value = true;
     loadFailed.value = false;
     enqueue((done) => {
@@ -137,10 +166,38 @@ function load(): void {
     });
 }
 
+// O modo «Com outro utilizador do Lapispro» lê só a sua lista; a recarga da página não a traz.
+const accountLoaded = ref<AccountSharing | null>(null);
+watch(
+    () => props.accountSharing,
+    (value) => {
+        if (value) {
+            accountLoaded.value = value;
+        }
+    },
+    { immediate: true },
+);
+
+function loadAccount(): void {
+    enqueue((done) => {
+        router.reload({
+            only: ['accountSharing'],
+            onFinish: () => done(),
+        });
+    });
+}
+
 watch(open, (isOpen) => {
     if (isOpen) {
         selected.value = [];
         filter.value = '';
+        error.value = null;
+        load();
+    }
+});
+
+watch(mode, () => {
+    if (open.value) {
         error.value = null;
         load();
     }
@@ -246,9 +303,34 @@ function revoke(shareUlid: string): void {
                     class="outline-none"
                     data-testid="share-title"
                 >
-                    Partilhar com um colega
+                    {{ hasAccount ? 'Partilhar' : 'Partilhar com um colega' }}
                 </DialogTitle>
-                <DialogDescription>
+                <fieldset
+                    v-if="hasSchool && hasAccount"
+                    class="flex flex-wrap gap-2"
+                    data-testid="share-mode"
+                >
+                    <legend class="sr-only">Com quem partilhar</legend>
+                    <label
+                        class="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border px-3 text-sm"
+                        :class="mode === 'school' ? 'border-blue-600 bg-blue-50 dark:bg-blue-950' : ''"
+                    >
+                        <input v-model="mode" type="radio" value="school" class="accent-blue-600" data-testid="share-mode-school" />
+                        Com colegas desta escola
+                    </label>
+                    <label
+                        class="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border px-3 text-sm"
+                        :class="mode === 'account' ? 'border-blue-600 bg-blue-50 dark:bg-blue-950' : ''"
+                    >
+                        <input v-model="mode" type="radio" value="account" class="accent-blue-600" data-testid="share-mode-account" />
+                        Com outro utilizador do Lapispro
+                    </label>
+                </fieldset>
+                <DialogDescription v-if="mode === 'account'">
+                    <strong class="font-semibold text-foreground">Só a estrutura é partilhada; nenhum dado de alunos.</strong>
+                    Com qualquer professor com conta no Lapispro, de qualquer escola.
+                </DialogDescription>
+                <DialogDescription v-else>
                     <strong
                         class="font-semibold text-foreground"
                         data-testid="share-notice"
@@ -261,6 +343,16 @@ function revoke(shareUlid: string): void {
                 </DialogDescription>
             </DialogHeader>
 
+            <ShareWithAccountForm
+                v-if="mode === 'account'"
+                :instrument-ulid="instrumentUlid"
+                :account-sharing="accountSharing ?? accountLoaded"
+                :schedule="schedule"
+                @sent="open = false"
+                @revoked="load"
+            />
+
+            <template v-if="mode === 'school'">
             <p
                 v-if="loading && !panel"
                 class="text-sm text-muted-foreground"
@@ -402,6 +494,7 @@ function revoke(shareUlid: string): void {
                     </p>
                 </section>
             </template>
+            </template>
 
             <DialogFooter class="gap-2">
                 <Button
@@ -413,7 +506,7 @@ function revoke(shareUlid: string): void {
                     Fechar
                 </Button>
                 <Button
-                    v-if="panel && available.length > 0"
+                    v-if="mode === 'school' && panel && available.length > 0"
                     type="button"
                     class="min-h-11 sm:min-h-9"
                     :disabled="selected.length === 0 || sending"

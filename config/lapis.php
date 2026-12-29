@@ -831,6 +831,36 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Partilha de materiais pedagógicos entre contas
+    |--------------------------------------------------------------------------
+    |
+    | DESLIGADA POR DEFEITO (docs/partilha-de-materiais-entre-contas.md). Partilhar
+    | um elemento de avaliação com outro utilizador do Lapispro, de qualquer escola,
+    | por email: a pessoa recebe uma fotografia da estrutura tirada no envio. Exige
+    | também a colaboração entre contas pessoais ligada (reutiliza os bloqueios, as
+    | preferências e os avisos por email). Desligada, as rotas respondem 404, nada
+    | aparece na navegação, nas páginas nem nos dados partilhados e nenhum email
+    | sai; as tabelas existem e ficam vazias. Liga-se no ambiente, no mesmo dia em
+    | que vigoram os textos legais que a descrevem.
+    |
+    */
+
+    'material_sharing_enabled' => (bool) env('LAPIS_MATERIAL_SHARING_ENABLED', false),
+
+    // A validade (14 dias), o intervalo antes de repetir e a eliminação (30 dias) são os de
+    // `personal_collaboration` (invitation_days, repeat_after_days, purge_after_days): os textos legais
+    // citam-nos a partir daí. Enviar exige também `legal.material_sharing_effective_from` em vigor.
+    'material_sharing' => [
+        // Partilhas enviadas por conta, por dia (desde a meia-noite, hora de Lisboa).
+        'per_day' => 30,
+        // Partilhas à espera de resposta por conta, em simultâneo.
+        'pending' => 50,
+        // Mensagem facultativa de quem partilha.
+        'message_max' => 500,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Turma de demonstração (`/demonstracao`)
     |--------------------------------------------------------------------------
     |

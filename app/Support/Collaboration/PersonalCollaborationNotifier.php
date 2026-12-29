@@ -23,23 +23,46 @@ final class PersonalCollaborationNotifier
 {
     public function notify(?User $recipient, PersonalCollaborationNotice $notice): void
     {
-        if ($recipient === null
-            || ! PersonalCollaboration::enabled()
-            || $recipient->anonymized_at !== null
-            || ! $recipient->hasVerifiedEmail()
-            || ! PersonalCollaborationSetting::emailNoticesFor($recipient)
-        ) {
+        if (! $this->deliverable($recipient)) {
             return;
         }
 
         $address = (string) $recipient->email;
 
         defer(function () use ($address, $notice): void {
-            try {
-                Mail::to($address)->send(new PersonalCollaborationNoticeMail($notice));
-            } catch (Throwable $exception) {
-                report($exception);
-            }
+            $this->send($address, $notice);
         });
+    }
+
+    /**
+     * O mesmo aviso, JÁ — para quem já está a correr depois da resposta (dentro de um `defer`), onde
+     * um segundo `defer` não teria garantia de correr. As mesmas condições de `notify`.
+     */
+    public function notifyNow(?User $recipient, PersonalCollaborationNotice $notice): void
+    {
+        if ($this->deliverable($recipient)) {
+            $this->send((string) $recipient->email, $notice);
+        }
+    }
+
+    /**
+     * @phpstan-assert-if-true User $recipient
+     */
+    private function deliverable(?User $recipient): bool
+    {
+        return $recipient !== null
+            && PersonalCollaboration::enabled()
+            && $recipient->anonymized_at === null
+            && $recipient->hasVerifiedEmail()
+            && PersonalCollaborationSetting::emailNoticesFor($recipient);
+    }
+
+    private function send(string $address, PersonalCollaborationNotice $notice): void
+    {
+        try {
+            Mail::to($address)->send(new PersonalCollaborationNoticeMail($notice));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 }

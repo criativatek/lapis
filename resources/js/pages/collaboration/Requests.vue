@@ -42,6 +42,8 @@ export type Props = {
      * há «Recebidos» e «Enviados», e quem a pode iniciar (Pro) faz pedidos a um colega.
      */
     direct?: { canInitiate: boolean };
+    // A partilha de materiais entre contas está ligada: o separador «Materiais», com a contagem.
+    materialSharing?: { awaiting: number };
 };
 
 const props = defineProps<Props>();
@@ -89,7 +91,12 @@ function emptyDescription(): string {
             </template>
         </PageHeader>
 
-        <CollaborationSections v-if="direct" current="requests" />
+        <CollaborationSections
+            v-if="direct || materialSharing"
+            current="requests"
+            :colleagues="!!direct"
+            :materials="materialSharing?.awaiting ?? null"
+        />
 
         <AccompanimentTabs v-if="area.accompaniment" current="requests" :area="area" />
 

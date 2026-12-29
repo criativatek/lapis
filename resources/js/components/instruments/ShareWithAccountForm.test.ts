@@ -1,0 +1,274 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import ShareInstrumentDialog from './ShareInstrumentDialog.vue';
+import ShareWithAccountForm from './ShareWithAccountForm.vue';
+
+const inertia = vi.hoisted(() => ({
+    post: vi.fn(),
+    delete: vi.fn(),
+    reload: vi.fn(),
+}));
+
+vi.mock('@inertiajs/vue3', () => ({
+    router: {
+        post: inertia.post,
+        delete: inertia.delete,
+        reload: inertia.reload,
+    },
+}));
+
+type Options = {
+    onSuccess?: () => void;
+    onError?: (errors: Record<string, string>) => void;
+    onFinish?: () => void;
+};
+
+const preview = {
+    content: {
+        title: 'Ficha fictícia',
+        subject_label: 'Português',
+        total_points: 20,
+        allow_bonus: false,
+        items: [
+            {
+                code: 'Q1',
+                label: 'Leitura',
+                points_possible: 20,
+                is_bonus: false,
+                criterion_note: 'Critério fictício',
+                domains: ['Leitura'],
+            },
+        ],
+    },
+    warnings: [
+        'Reveja o critério de correção da questão Q1: parece referir um aluno desta turma.',
+    ],
+};
+
+function mockFetch(ok = true): void {
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({
+            ok,
+            status: ok ? 200 : 500,
+            json: async () => preview,
+        })),
+    );
+}
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    document.body.innerHTML = '';
+});
+
+describe('ShareWithAccountForm', () => {
+    it('says the person receives a snapshot of this moment', () => {
+        const wrapper = mount(ShareWithAccountForm, {
+            props: { instrumentUlid: 'INS' },
+        });
+
+        expect(
+            wrapper.get('[data-testid="account-share-what"]').text(),
+        ).toContain('fotografia deste elemento tal como está agora');
+        expect(wrapper.text()).toContain(
+            'Nunca vê a sua escola, as suas turmas nem os seus alunos.',
+        );
+    });
+
+    it('previews what the person will read, with the warnings and the confirmation notice, before sending', async () => {
+        mockFetch();
+        const wrapper = mount(ShareWithAccountForm, {
+            props: { instrumentUlid: 'INS' },
+        });
+
+        await wrapper
+            .get('[data-testid="account-share-email"]')
+            .setValue('colega@example.test');
+        await wrapper
+            .get('[data-testid="account-share-message"]')
+            .setValue('Olá');
+        await wrapper
+            .get('[data-testid="account-share-preview"]')
+            .trigger('click');
+        await flushPromises();
+
+        expect(fetch).toHaveBeenCalledWith(
+            '/instruments/INS/partilhas-externas/pre-visualizacao',
+            expect.anything(),
+        );
+        expect(
+            wrapper.get('[data-testid="account-share-preview-content"]').text(),
+        ).toContain('Ficha fictícia');
+        expect(
+            wrapper.get('[data-testid="account-share-preview-content"]').text(),
+        ).toContain('Critério fictício');
+        expect(
+            wrapper.get('[data-testid="account-share-warnings"]').text(),
+        ).toContain('parece referir um aluno');
+        expect(
+            wrapper.get('[data-testid="account-share-confirm-notice"]').text(),
+        ).toBe(
+            'Confirme que o título, os conteúdos e os critérios não referem alunos.',
+        );
+        expect(
+            wrapper.get('[data-testid="account-share-responsibility"]').text(),
+        ).toContain('é responsável pelo conteúdo');
+        expect(inertia.post).not.toHaveBeenCalled();
+
+        await wrapper
+            .get('[data-testid="account-share-send"]')
+            .trigger('click');
+
+        expect(inertia.post).toHaveBeenCalledWith(
+            '/instruments/INS/partilhas-externas',
+            { email: 'colega@example.test', message: 'Olá' },
+            expect.anything(),
+        );
+        (inertia.post.mock.calls[0][2] as Options).onSuccess?.();
+        expect(wrapper.emitted('sent')).toHaveLength(1);
+    });
+
+    it('does not preview an invalid address and shows the server error back in the form', async () => {
+        mockFetch();
+        const wrapper = mount(ShareWithAccountForm, {
+            props: { instrumentUlid: 'INS' },
+        });
+
+        await wrapper
+            .get('[data-testid="account-share-email"]')
+            .setValue('sem-arroba');
+        await wrapper
+            .get('[data-testid="account-share-preview"]')
+            .trigger('click');
+        await flushPromises();
+
+        expect(fetch).not.toHaveBeenCalled();
+        expect(
+            wrapper.get('[data-testid="account-share-email-error"]').text(),
+        ).toContain('válido');
+
+        await wrapper
+            .get('[data-testid="account-share-email"]')
+            .setValue('colega@example.test');
+        await wrapper
+            .get('[data-testid="account-share-preview"]')
+            .trigger('click');
+        await flushPromises();
+        await wrapper
+            .get('[data-testid="account-share-send"]')
+            .trigger('click');
+        (inertia.post.mock.calls[0][2] as Options).onError?.({
+            email: 'Tem de esperar.',
+        });
+        await flushPromises();
+
+        expect(
+            wrapper.get('[data-testid="account-share-email-error"]').text(),
+        ).toBe('Tem de esperar.');
+    });
+
+    it('lists the shares of this element and revokes one', async () => {
+        const wrapper = mount(ShareWithAccountForm, {
+            props: {
+                instrumentUlid: 'INS',
+                accountSharing: {
+                    message_max: 500,
+                    shares: [
+                        {
+                            ulid: 'S1',
+                            title: 'Ficha',
+                            status: 'pending',
+                            status_label: 'À espera de resposta',
+                            recipient: 'colega@example.test',
+                            sent_on: '2026-10-15',
+                            can_revoke: true,
+                        },
+                    ],
+                },
+            },
+        });
+
+        expect(
+            wrapper.get('[data-testid="account-share-list"]').text(),
+        ).toContain('À espera de resposta');
+        await wrapper
+            .get('[data-testid="account-share-revoke"]')
+            .trigger('click');
+
+        expect(inertia.post).toHaveBeenCalledWith(
+            '/colaboracao/materiais/S1/retirar',
+            {},
+            expect.anything(),
+        );
+    });
+});
+
+describe('ShareInstrumentDialog with both modes', () => {
+    it('offers the two modes and says what each one shows', async () => {
+        const wrapper = mount(ShareInstrumentDialog, {
+            props: {
+                instrumentUlid: 'INS',
+                summary: { count: 0 },
+                accountSummary: { count: 0 },
+                sharing: {
+                    colleagues: [{ id: 1, name: 'Colega' }],
+                    shares: [],
+                },
+            },
+            attachTo: document.body,
+        });
+
+        expect(wrapper.get('[data-testid="share-instrument"]').text()).toBe(
+            'Partilhar',
+        );
+        await wrapper.get('[data-testid="share-instrument"]').trigger('click');
+        await flushPromises();
+
+        const body = document.body;
+        expect(body.querySelector('[data-testid="share-mode"]')).not.toBeNull();
+        expect(body.textContent).toContain(
+            'O colega vê a versão atual deste elemento',
+        );
+
+        (
+            body.querySelector(
+                '[data-testid="share-mode-account"]',
+            ) as HTMLInputElement
+        ).click();
+        await flushPromises();
+
+        expect(
+            body.querySelector('[data-testid="account-share-form"]'),
+        ).not.toBeNull();
+        expect(body.textContent).toContain(
+            'fotografia deste elemento tal como está agora',
+        );
+        expect(inertia.reload).toHaveBeenLastCalledWith(
+            expect.objectContaining({ only: ['accountSharing'] }),
+        );
+    });
+
+    it('shows only the account mode in a personal account', async () => {
+        const wrapper = mount(ShareInstrumentDialog, {
+            props: { instrumentUlid: 'INS', accountSummary: { count: 2 } },
+            attachTo: document.body,
+        });
+
+        expect(wrapper.get('[data-testid="share-instrument"]').text()).toBe(
+            'Partilhado com 2 pessoas',
+        );
+        await wrapper.get('[data-testid="share-instrument"]').trigger('click');
+        await flushPromises();
+
+        expect(
+            document.body.querySelector('[data-testid="share-mode"]'),
+        ).toBeNull();
+        expect(
+            document.body.querySelector('[data-testid="account-share-form"]'),
+        ).not.toBeNull();
+        expect(
+            document.body.querySelector('[data-testid="share-submit"]'),
+        ).toBeNull();
+    });
+});

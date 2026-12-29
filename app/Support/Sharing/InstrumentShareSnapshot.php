@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Support\Sharing;
+
+use App\Models\Enrollment;
+use App\Models\Instrument;
+use App\Models\InstrumentItem;
+use App\Models\ItemDomainAllocation;
+use App\Models\StudentIdentity;
+use App\Support\Collaboration\ContactDetails;
+use App\Support\Privacy\BlindIndex;
+use App\Support\Privacy\FreeTextGuard;
+use Illuminate\Support\Str;
+
+/**
+ * A FOTOGRAFIA de um elemento de avaliação que viaja para outra conta
+ * (docs/partilha-de-materiais-entre-contas.md). Tira-se no envio, DENTRO DA ORGANIZAÇÃO DE QUEM
+ * ENVIA — uma leitura da própria organização, sem exceção ao isolamento — e é tudo o que o
+ * destinatário alguma vez lê.
+ *
+ * LISTA EXPLÍCITA DE CAMPOS AUTORIZADOS (KEYS / ITEM_KEYS / DOMAIN_KEYS): o título, a disciplina
+ * em texto, a cotação total, o bónus e, por questão, o código, o enunciado, a cotação, o bónus, o
+ * critério de correção e os domínios por CÓDIGO e NOME. Fica de fora, e há um teste que o prova:
+ * ids, ulids, a organização e o nome da escola, a turma, o período, a data, o estado, o peso, as
+ * notas internas e qualquer aluno, pontuação, comentário, observação, adaptação ou medida.
+ *
+ * `items[].key` é um índice cego da questão: identidade estável entre versões da fotografia, sem
+ * expor identificadores internos de outra organização.
+ */
+final class InstrumentShareSnapshot
+{
+    public const SCHEMA = 1;
+
+    /** @var list<string> */
+    public const KEYS = ['schema', 'material_type', 'title', 'subject_label', 'total_points', 'allow_bonus', 'items'];
+
+    /** @var list<string> */
+    public const ITEM_KEYS = ['key', 'code', 'label', 'points_possible', 'is_bonus', 'criterion_note', 'domains'];
+
+    /** @var list<string> */
+    public const DOMAIN_KEYS = ['code', 'name', 'allocation_percent'];
+
+    public function __construct(private readonly FreeTextGuard $guard) {}
+
+    /**
+     * @return array{schema: int, material_type: string, title: string, subject_label: string|null, total_points: float|null, allow_bonus: bool, items: list<array{key: string, code: string, label: string|null, points_possible: float|null, is_bonus: bool, criterion_note: string|null, domains: list<array{code: string, name: string, allocation_percent: float}>}>}
+     */
+    public function take(Instrument $instrument): array
+    {
+        $instrument->loadMissing(['schoolClass.subject', 'items.domainAllocations.domain']);
+
+        return [
+            'schema' => self::SCHEMA,
+            'material_type' => 'instrument',
+            'title' => (string) $instrument->title,
+            'subject_label' => $instrument->schoolClass?->subject?->name,
+            'total_points' => $instrument->total_points === null ? null : (float) $instrument->total_points,
+            'allow_bonus' => (bool) $instrument->allow_bonus,
+            'items' => array_values(array_map(fn (InstrumentItem $item): array => [
+                'key' => self::itemKey($item),
+                'code' => (string) $item->code,
+                'label' => $item->label,
+                'points_possible' => $item->points_possible === null ? null : (float) $item->points_possible,
+                'is_bonus' => (bool) $item->is_bonus,
+                'criterion_note' => $item->criterion_note === null || trim($item->criterion_note) === '' ? null : $item->criterion_note,
+                'domains' => array_values(array_filter(array_map(
+                    fn (ItemDomainAllocation $allocation): ?array => $allocation->domain === null ? null : [
+                        'code' => (string) $allocation->domain->code,
+                        'name' => (string) $allocation->domain->name,
+                        'allocation_percent' => (float) $allocation->allocation_percent,
+                    ],
+                    $item->domainAllocations->all(),
+                ))),
+            ], $instrument->items->all())),
+        ];
+    }
+
+    public static function itemKey(InstrumentItem $item): string
+    {
+        return substr(BlindIndex::of('share-item:'.$item->ulid), 0, 16);
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     */
+    public static function hash(array $snapshot): string
+    {
+        return hash('sha256', (string) json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
+    }
+
+    /**
+     * Avisos NÃO BLOQUEANTES para quem envia, antes de confirmar: o texto parece referir um aluno
+     * desta turma, ter um nome próprio, um contacto ou um termo de categoria especial. Lidos no
+     * tenant de quem envia, onde a turma e os alunos são dele. NUNCA repetem o nome nem o termo:
+     * dizem onde olhar. Não entram na auditoria nem na fotografia.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @return list<string>
+     */
+    public function warnings(Instrument $instrument, array $snapshot, ?string $message = null): array
+    {
+        $studentNames = $this->studentNamesOf($instrument);
+        $warnings = [];
+
+        $texts = [(string) __('o título') => (string) ($snapshot['title'] ?? '')];
+
+        foreach ((array) ($snapshot['items'] ?? []) as $item) {
+            $code = (string) ($item['code'] ?? '');
+            $texts[(string) __('o enunciado da questão :code', ['code' => $code])] = (string) ($item['label'] ?? '');
+            $texts[(string) __('o critério de correção da questão :code', ['code' => $code])] = (string) ($item['criterion_note'] ?? '');
+        }
+
+        if ($message !== null && trim($message) !== '') {
+            $texts[(string) __('a mensagem')] = $message;
+        }
+
+        foreach ($texts as $where => $text) {
+            if (trim($text) === '') {
+                continue;
+            }
+
+            if ($this->mentionsAny($text, $studentNames)) {
+                $warnings[] = (string) __('Reveja :where: parece referir um aluno desta turma.', ['where' => $where]);
+            } elseif ($this->guard->givenNamesIn($text) !== []) {
+                $warnings[] = (string) __('Reveja :where: parece ter o nome de uma pessoa.', ['where' => $where]);
+            }
+
+            if (ContactDetails::in($text)) {
+                $warnings[] = (string) __('Reveja :where: parece ter um contacto (email, telefone ou ligação).', ['where' => $where]);
+            }
+
+            if ($this->guard->firstSensitiveTerm($text) !== null) {
+                $warnings[] = (string) __('Reveja :where: parece referir dados de saúde ou outra informação sensível.', ['where' => $where]);
+            }
+        }
+
+        return array_values(array_unique($warnings));
+    }
+
+    /**
+     * Os nomes dos alunos inscritos na turma do elemento, normalizados. Lidos no tenant de quem
+     * envia (o âmbito vem dos modelos); nunca saem daqui.
+     *
+     * @return list<string>
+     */
+    private function studentNamesOf(Instrument $instrument): array
+    {
+        return array_values(StudentIdentity::query()
+            ->whereIn('student_id', Enrollment::query()->where('class_id', $instrument->class_id)->select('student_id'))
+            ->get(['id', 'display_name'])
+            ->map(fn (StudentIdentity $identity): string => self::fold((string) $identity->display_name))
+            ->filter(fn (string $name): bool => $name !== '')
+            ->all());
+    }
+
+    /**
+     * O texto tem o nome completo de um aluno, ou uma palavra do nome com quatro ou mais letras.
+     *
+     * @param  list<string>  $names
+     */
+    private function mentionsAny(string $text, array $names): bool
+    {
+        if ($names === []) {
+            return false;
+        }
+
+        $folded = ' '.self::fold($text).' ';
+
+        foreach ($names as $name) {
+            if (str_contains($folded, ' '.$name.' ')) {
+                return true;
+            }
+
+            foreach (explode(' ', $name) as $word) {
+                if (mb_strlen($word) >= 4 && str_contains($folded, ' '.$word.' ')) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static function fold(string $text): string
+    {
+        return trim((string) preg_replace('/[^a-z0-9]+/', ' ', Str::lower(Str::ascii($text))));
+    }
+}

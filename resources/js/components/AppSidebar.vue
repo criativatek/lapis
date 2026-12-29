@@ -98,7 +98,8 @@ const badges = computed<Record<string, number>>(() => ({
     // + a colaboração direta entre contas pessoais (só com a chave ligada; senão, a chave não vem).
     collaboration:
         Number(page.props.collaborationRequestsAwaiting ?? 0) +
-        Number(page.props.personalCollaborationAwaiting ?? 0),
+        Number(page.props.personalCollaborationAwaiting ?? 0) +
+        Number(page.props.materialSharesAwaiting ?? 0),
 }));
 </script>
 

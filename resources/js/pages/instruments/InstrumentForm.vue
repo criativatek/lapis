@@ -134,6 +134,10 @@ type SharedInstrument = Omit<ImportableInstrument, 'class_label'> & {
     share_ulid: string;
     shared_by_name: string;
     subject_label: string | null;
+    // De outro utilizador do Lapispro: a fotografia do envio; as notas lêem-se dela, e os domínios
+    // que não existem nesta turma vêm listados (ficam sem domínio, sem correspondências inventadas).
+    share_kind?: 'account';
+    unmatched_domains?: string[];
 };
 
 // O valor de uma opção partilhada no seletor da importação (InstrumentImportBox).
@@ -151,6 +155,8 @@ const props = defineProps<{
     method: 'post' | 'put';
     importableInstruments?: ImportableInstrument[];
     sharedInstruments?: SharedInstrument[];
+    // A partilha já escolhida na caixa de importação («Copiar para uma turma»).
+    preselectedShare?: string | null;
     // Only consulted when creating (no `initial`) — a known-valid period id a
     // caller can pass so the teacher does not have to re-pick it. Ignored
     // once editing an existing instrument, whose own period always wins.
@@ -579,7 +585,9 @@ const canSubmit = computed(
     () => duplicateCodeIndexes.value.size === 0 && unnamedVisibleGroups.value.size === 0,
 );
 
-const selectedImportUlid = ref<string | null>(null);
+const selectedImportUlid = ref<string | null>(
+    props.preselectedShare && !props.initial ? `${SHARED_IMPORT_PREFIX}${props.preselectedShare}` : null,
+);
 // A partilha de onde veio a última importação (null para os elementos próprios): vai com o pedido de
 // criar, para a cópia ficar registada.
 const importedShareUlid = ref<string | null>(null);
@@ -681,10 +689,13 @@ function applyImportedTemplate(): void {
     }
 
     importedShareUlid.value = shareUlid;
-    const notesUrl =
-        shareUlid !== null
-            ? sharedNotes.url({ class: props.schoolClass.ulid, share: shareUlid })
-            : sourceNotes.url({ class: props.schoolClass.ulid, instrument: source.ulid });
+    const accountShare = shareUlid !== null && 'share_kind' in source && source.share_kind === 'account';
+    const notesUrl = accountShare
+        ? `/classes/${props.schoolClass.ulid}/instruments/create/partilhas-externas/${shareUlid}/notes`
+        : shareUlid !== null
+          ? sharedNotes.url({ class: props.schoolClass.ulid, share: shareUlid })
+          : sourceNotes.url({ class: props.schoolClass.ulid, instrument: source.ulid });
+    const unmatchedDomains = accountShare && 'unmatched_domains' in source ? (source.unmatched_domains ?? []) : [];
 
     form.title = source.title;
     form.total_points = source.total_points ?? 0;
@@ -721,6 +732,15 @@ function applyImportedTemplate(): void {
 
     importNote.value = null;
     const withoutDomain = form.items.some((item) => item.domains.length === 0);
+
+    // Da fotografia de outra conta: os domínios que esta turma não tem dizem-se pelo nome, e as
+    // cotações dessas questões ficam sem domínio até o professor o escolher.
+    if (unmatchedDomains.length > 0) {
+        creationMode.value = 'detailed';
+        importNote.value = `Estes domínios não existem nesta turma: ${unmatchedDomains.join(', ')}. As cotações dessas questões ficam sem domínio; escolha-o antes de preparar.`;
+
+        return;
+    }
 
     if (creationMode.value !== 'quick') {
         // Na criação avançada o aviso também se dá: as questões ficam à vista, mas sem domínio.

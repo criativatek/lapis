@@ -7,6 +7,7 @@ use App\Actions\Collaboration\CollaborationRelationships;
 use App\Actions\Collaboration\DirectCollaborationRequests;
 use App\Actions\Collaboration\ReportCollaborationAbuse;
 use App\Actions\Collaboration\SetColleagueDiscovery;
+use App\Actions\Sharing\CrossAccountShares;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\CollaborationBlock;
 use App\Models\CollaborationInvitation;
@@ -27,6 +28,7 @@ use App\Support\Collaboration\ColleagueSearch;
 use App\Support\Collaboration\DirectCollaborationAccess;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Privacy\BlindIndex;
+use App\Support\Sharing\MaterialSharing;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -80,6 +82,8 @@ class PersonalCollaborationController extends Controller
         $blocks = CollaborationBlock::query()->where('blocker_id', $user->getKey())->with('blocked:id,name')->orderBy('created_at')->get();
 
         return Inertia::render('collaboration/Colleagues', [
+            // A partilha de materiais entre contas: o separador «Materiais». Só com a funcionalidade ligada.
+            ...(app(MaterialSharing::class)->participates($user) ? ['materialSharing' => ['awaiting' => app(CrossAccountShares::class)->awaitingCount($user)]] : []),
             'dataNotice' => PersonalCollaboration::DATA_NOTICE,
             'canInvite' => $this->collaboration->mayInitiate($user),
             'canAccept' => $this->collaboration->mayAccept($user),

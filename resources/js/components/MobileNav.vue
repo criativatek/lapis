@@ -119,7 +119,8 @@ const columns = computed(
 const awaiting = computed(
     () =>
         Number(page.props.collaborationRequestsAwaiting ?? 0) +
-        Number(page.props.personalCollaborationAwaiting ?? 0),
+        Number(page.props.personalCollaborationAwaiting ?? 0) +
+        Number(page.props.materialSharesAwaiting ?? 0),
 );
 </script>
 

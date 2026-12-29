@@ -37,6 +37,9 @@ type SharedInstrument = Omit<ImportableInstrument, 'class_label'> & {
     share_ulid: string;
     shared_by_name: string;
     subject_label: string | null;
+    // De outro utilizador do Lapispro (fotografia do envio), com os domínios sem correspondência.
+    share_kind?: 'account';
+    unmatched_domains?: string[];
 };
 
 type ClassOption = { ulid: string; label: string };
@@ -60,6 +63,8 @@ const props = defineProps<{
     importableInstruments?: ImportableInstrument[];
     // «Partilhados comigo»: elementos que colegas da escola partilharam (só a estrutura).
     sharedInstruments?: SharedInstrument[];
+    // «Copiar para uma turma» a partir de «Partilhados comigo»: a partilha já escolhida.
+    preselectedShare?: string | null;
     defaultAcademicPeriodId?: number | null;
     defaultCreationMode?: 'quick';
     helpArticles?: HelpArticle[];
@@ -94,6 +99,7 @@ function continueToClass(): void {
             :domains="domains ?? []"
             :importable-instruments="importableInstruments"
             :shared-instruments="sharedInstruments"
+            :preselected-share="preselectedShare"
             :default-academic-period-id="defaultAcademicPeriodId"
             :default-creation-mode="defaultCreationMode"
             :school-class="schoolClass"

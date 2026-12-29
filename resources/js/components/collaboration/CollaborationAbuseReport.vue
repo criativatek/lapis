@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
  */
 const props = defineProps<{
     endpoint: string;
-    subject: 'invitation' | 'request';
+    subject: 'invitation' | 'request' | 'material';
 }>();
 
 const open = ref(false);
@@ -51,7 +51,7 @@ function submit(): void {
                 A denúncia chega ao suporte do Lapispro como um pedido de
                 suporte, com uma referência
                 {{
-                    subject === 'invitation' ? 'deste convite' : 'deste pedido'
+                    subject === 'invitation' ? 'deste convite' : subject === 'material' ? 'deste material' : 'deste pedido'
                 }}
                 — nunca o seu conteúdo. Pode acompanhá-la em «Suporte».
             </p>
@@ -69,7 +69,7 @@ function submit(): void {
                 />
                 <p class="text-xs text-muted-foreground">
                     Não copie o conteúdo
-                    {{ subject === 'invitation' ? 'do convite' : 'do pedido' }}
+                    {{ subject === 'invitation' ? 'do convite' : subject === 'material' ? 'do material' : 'do pedido' }}
                     nem dados de alunos: o suporte não precisa deles para
                     analisar a denúncia.
                 </p>

@@ -1,0 +1,428 @@
+<script setup lang="ts">
+import { router } from '@inertiajs/vue3';
+import { computed, ref, useId } from 'vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+export type AccountShareRow = {
+    ulid: string;
+    title: string;
+    status: 'pending' | 'accepted' | 'ended';
+    status_label: string;
+    recipient: string | null;
+    sent_on: string;
+    can_revoke: boolean;
+};
+
+export type AccountSharing = {
+    shares: AccountShareRow[];
+    message_max: number;
+};
+
+type PreviewContent = {
+    title: string;
+    subject_label: string | null;
+    total_points: number | null;
+    allow_bonus: boolean;
+    items: Array<{
+        code: string;
+        label: string | null;
+        points_possible: number | null;
+        is_bonus: boolean;
+        criterion_note: string | null;
+        domains: string[];
+    }>;
+};
+
+type PageWrite = (done: () => void) => void;
+
+const props = defineProps<{
+    instrumentUlid: string;
+    // A lista das partilhas deste elemento com outras contas (prop opcional do servidor).
+    accountSharing?: AccountSharing | null;
+    schedule?: (write: PageWrite) => void;
+}>();
+
+const emit = defineEmits<{ sent: []; revoked: [] }>();
+
+/**
+ * «Com outro utilizador do Lapispro»: o endereço, uma mensagem facultativa, a PRÉ-VISUALIZAÇÃO do
+ * que a pessoa vai receber (com avisos que não bloqueiam) e a confirmação. A pessoa recebe uma
+ * FOTOGRAFIA do elemento tal como está agora. A resposta ao envio é sempre a mesma, exista ou não
+ * uma conta com o endereço — o servidor não diz, e este formulário também não.
+ */
+const email = ref('');
+const message = ref('');
+const step = ref<'compose' | 'preview'>('compose');
+const preview = ref<{ content: PreviewContent; warnings: string[] } | null>(
+    null,
+);
+const loadingPreview = ref(false);
+const previewFailed = ref(false);
+const sending = ref(false);
+const errors = ref<Record<string, string>>({});
+const revoking = ref<string | null>(null);
+const emailId = useId();
+const messageId = useId();
+const emailErrorId = useId();
+
+const messageMax = computed(() => props.accountSharing?.message_max ?? 500);
+const shares = computed(() => props.accountSharing?.shares ?? []);
+const emailLooksValid = computed(() =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()),
+);
+
+function enqueue(write: PageWrite): void {
+    if (props.schedule) {
+        props.schedule(write);
+
+        return;
+    }
+
+    write(() => {});
+}
+
+function formatDate(iso: string): string {
+    const [year, month, day] = iso.split('-');
+
+    return `${day}/${month}/${year}`;
+}
+
+function points(value: number | null): string {
+    return value === null ? '—' : String(value).replace('.', ',');
+}
+
+async function showPreview(): Promise<void> {
+    if (!emailLooksValid.value || loadingPreview.value) {
+        errors.value = emailLooksValid.value
+            ? {}
+            : { email: 'Indique um endereço de email válido.' };
+
+        return;
+    }
+
+    errors.value = {};
+    loadingPreview.value = true;
+    previewFailed.value = false;
+
+    try {
+        const reply = await fetch(
+            `/instruments/${props.instrumentUlid}/partilhas-externas/pre-visualizacao`,
+            {
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            },
+        );
+
+        if (!reply.ok) {
+            throw new Error(String(reply.status));
+        }
+
+        preview.value = (await reply.json()) as {
+            content: PreviewContent;
+            warnings: string[];
+        };
+        step.value = 'preview';
+    } catch {
+        previewFailed.value = true;
+    } finally {
+        loadingPreview.value = false;
+    }
+}
+
+function send(): void {
+    if (sending.value) {
+        return;
+    }
+
+    sending.value = true;
+    errors.value = {};
+    enqueue((done) =>
+        router.post(
+            `/instruments/${props.instrumentUlid}/partilhas-externas`,
+            {
+                email: email.value.trim(),
+                message: message.value.trim() === '' ? null : message.value,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    email.value = '';
+                    message.value = '';
+                    preview.value = null;
+                    step.value = 'compose';
+                    emit('sent');
+                },
+                onError: (received) => {
+                    errors.value = received as Record<string, string>;
+                    step.value = 'compose';
+                },
+                onFinish: () => {
+                    sending.value = false;
+                    done();
+                },
+            },
+        ),
+    );
+}
+
+function revoke(shareUlid: string): void {
+    if (revoking.value !== null) {
+        return;
+    }
+
+    revoking.value = shareUlid;
+    enqueue((done) =>
+        router.post(
+            `/colaboracao/materiais/${shareUlid}/retirar`,
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => emit('revoked'),
+                onFinish: () => {
+                    revoking.value = null;
+                    done();
+                },
+            },
+        ),
+    );
+}
+</script>
+
+<template>
+    <div class="space-y-4" data-testid="account-share-form">
+        <p
+            class="text-sm text-muted-foreground"
+            data-testid="account-share-what"
+        >
+            A pessoa recebe uma
+            <strong class="font-medium text-foreground"
+                >fotografia deste elemento tal como está agora</strong
+            >: título, cotação, questões, domínios e critérios de correção. As
+            alterações que fizer depois não lhe chegam. Nunca vê a sua escola,
+            as suas turmas nem os seus alunos.
+        </p>
+
+        <template v-if="step === 'compose'">
+            <div class="grid gap-1.5">
+                <Label :for="emailId"
+                    >Email da pessoa, com conta no Lapispro</Label
+                >
+                <Input
+                    :id="emailId"
+                    v-model="email"
+                    type="email"
+                    autocomplete="off"
+                    inputmode="email"
+                    :aria-invalid="errors.email ? true : undefined"
+                    :aria-describedby="errors.email ? emailErrorId : undefined"
+                    data-testid="account-share-email"
+                />
+                <p
+                    v-if="errors.email"
+                    :id="emailErrorId"
+                    class="text-sm text-destructive"
+                    role="alert"
+                    data-testid="account-share-email-error"
+                >
+                    {{ errors.email }}
+                </p>
+            </div>
+            <div class="grid gap-1.5">
+                <Label :for="messageId">Mensagem (facultativa)</Label>
+                <textarea
+                    :id="messageId"
+                    v-model="message"
+                    rows="3"
+                    :maxlength="messageMax"
+                    class="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm dark:bg-input/30"
+                    data-testid="account-share-message"
+                />
+                <p class="text-xs text-muted-foreground">
+                    Sem ligações. Até {{ messageMax }} carateres.
+                </p>
+                <p
+                    v-if="errors.message"
+                    class="text-sm text-destructive"
+                    role="alert"
+                >
+                    {{ errors.message }}
+                </p>
+            </div>
+            <p
+                v-if="previewFailed"
+                class="text-sm"
+                role="alert"
+                data-testid="account-share-preview-failed"
+            >
+                Não foi possível preparar a pré-visualização. Tente de novo.
+            </p>
+            <div class="flex justify-end">
+                <Button
+                    type="button"
+                    class="min-h-11 sm:min-h-9"
+                    :disabled="loadingPreview || email.trim() === ''"
+                    data-testid="account-share-preview"
+                    @click="showPreview"
+                >
+                    {{ loadingPreview ? 'A preparar…' : 'Pré-visualizar' }}
+                </Button>
+            </div>
+        </template>
+
+        <template v-else-if="preview">
+            <section
+                class="space-y-2 rounded-lg border border-dashed border-border p-3"
+                data-testid="account-share-preview-content"
+            >
+                <h3 class="text-sm font-medium">O que a pessoa vai receber</h3>
+                <p class="text-sm">
+                    <strong class="font-medium">{{
+                        preview.content.title
+                    }}</strong>
+                    <span
+                        v-if="preview.content.subject_label"
+                        class="text-muted-foreground"
+                    >
+                        · {{ preview.content.subject_label }}</span
+                    >
+                    <span class="text-muted-foreground">
+                        ·
+                        {{ points(preview.content.total_points) }} pontos</span
+                    >
+                </p>
+                <ol class="max-h-60 space-y-2 overflow-y-auto text-sm">
+                    <li
+                        v-for="item in preview.content.items"
+                        :key="item.code"
+                        class="rounded border border-border px-2 py-1.5"
+                    >
+                        <p>
+                            <span class="font-medium">{{ item.code }}</span>
+                            <span v-if="item.label"> — {{ item.label }}</span>
+                            <span class="text-muted-foreground">
+                                · {{ points(item.points_possible)
+                                }}{{ item.is_bonus ? ' (bónus)' : '' }}</span
+                            >
+                        </p>
+                        <p
+                            v-if="item.domains.length"
+                            class="text-xs text-muted-foreground"
+                        >
+                            {{ item.domains.join(', ') }}
+                        </p>
+                        <p
+                            v-if="item.criterion_note"
+                            class="text-xs whitespace-pre-line"
+                        >
+                            {{ item.criterion_note }}
+                        </p>
+                    </li>
+                </ol>
+                <p class="text-sm">Para: {{ email.trim() }}</p>
+                <p v-if="message.trim()" class="text-sm whitespace-pre-line">
+                    Mensagem: {{ message.trim() }}
+                </p>
+            </section>
+
+            <ul
+                v-if="preview.warnings.length"
+                class="space-y-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+                role="status"
+                data-testid="account-share-warnings"
+            >
+                <li v-for="warning in preview.warnings" :key="warning">
+                    {{ warning }}
+                </li>
+            </ul>
+
+            <p
+                class="text-sm font-medium"
+                data-testid="account-share-confirm-notice"
+            >
+                Confirme que o título, os conteúdos e os critérios não referem
+                alunos.
+            </p>
+            <p
+                class="text-xs text-muted-foreground"
+                data-testid="account-share-responsibility"
+            >
+                Ao enviar, é responsável pelo conteúdo: não contém dados
+                pessoais de alunos nem de outras pessoas, e pode partilhá-lo. A
+                pessoa fica com uma cópia que é dela; retirar a partilha não
+                apaga as cópias já feitas.
+            </p>
+
+            <div class="flex flex-wrap justify-end gap-2">
+                <Button
+                    type="button"
+                    variant="secondary"
+                    class="min-h-11 sm:min-h-9"
+                    :disabled="sending"
+                    data-testid="account-share-back"
+                    @click="step = 'compose'"
+                >
+                    Voltar
+                </Button>
+                <Button
+                    type="button"
+                    class="min-h-11 sm:min-h-9"
+                    :disabled="sending"
+                    data-testid="account-share-send"
+                    @click="send"
+                >
+                    {{ sending ? 'A enviar…' : 'Confirmar e enviar' }}
+                </Button>
+            </div>
+        </template>
+
+        <section
+            v-if="shares.length"
+            class="space-y-2"
+            aria-labelledby="account-share-list-heading"
+        >
+            <h3 id="account-share-list-heading" class="text-sm font-medium">
+                Partilhado com outras contas
+            </h3>
+            <ul
+                class="divide-y divide-border rounded-md border border-border"
+                data-testid="account-share-list"
+            >
+                <li
+                    v-for="item in shares"
+                    :key="item.ulid"
+                    class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5"
+                >
+                    <span class="text-sm">
+                        {{ item.recipient }}
+                        <span class="text-xs text-muted-foreground"
+                            >· {{ item.status_label }} ·
+                            {{ formatDate(item.sent_on) }}</span
+                        >
+                    </span>
+                    <Button
+                        v-if="item.can_revoke"
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="min-h-11 sm:min-h-8"
+                        :disabled="revoking !== null"
+                        :aria-label="`Retirar a partilha com ${item.recipient}`"
+                        data-testid="account-share-revoke"
+                        @click="revoke(item.ulid)"
+                    >
+                        Retirar
+                    </Button>
+                </li>
+            </ul>
+            <p class="text-xs text-muted-foreground">
+                Retirar tira o material da lista da pessoa. As cópias que já fez
+                continuam a ser dela.
+            </p>
+        </section>
+    </div>
+</template>

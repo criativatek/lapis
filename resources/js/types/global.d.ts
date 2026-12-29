@@ -79,6 +79,11 @@ declare module '@inertiajs/core' {
              */
             personalCollaborationAwaiting?: number;
             /**
+             * Partilha de materiais entre contas: partilhas recebidas à espera de resposta. Só existe
+             * com a funcionalidade ligada (é também o sinal, para os separadores, de que está ligada).
+             */
+            materialSharesAwaiting?: number;
+            /**
              * A turma de demonstração está ligada (`lapis.demo_class_enabled`). Desligada, a chave não existe.
              * Não confundir com a prop `demoClass` das páginas da demonstração (a turma fictícia).
              */
