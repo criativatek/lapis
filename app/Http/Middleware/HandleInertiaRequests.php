@@ -252,6 +252,10 @@ class HandleInertiaRequests extends Middleware
                 ...($user === null || ! PrivacyVersion::pendingMaterialSharingNotice($user->privacy_notice_dismissed_at)
                     ? []
                     : ['privacy_notice_material_sharing' => true]),
+                // A versão que acrescenta os convites de partilha a quem não tem conta, ainda por ler: o mesmo.
+                ...($user === null || ! PrivacyVersion::pendingMaterialSharingInvitationsNotice($user->privacy_notice_dismissed_at)
+                    ? []
+                    : ['privacy_notice_material_sharing_invitations' => true]),
                 // A versão dos Termos sobre a renovação dos Membros Fundadores, ainda por ler: o mesmo.
                 ...($user === null || ! PrivacyVersion::pendingFounderRenewalNotice($user->privacy_notice_dismissed_at)
                     ? []

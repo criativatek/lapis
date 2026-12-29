@@ -760,50 +760,86 @@ não há maneira de a ligar sem os textos. A partir da data:
 
 ## Partilha de materiais pedagógicos entre utilizadores
 
-**Mecanismo.** `lapis.legal.material_sharing_effective_from` (`LAPIS_LEGAL_MATERIAL_SHARING_DATE`), **vazia por
-defeito** e independente de todas as outras datas. Sem data (ou com uma data futura ou inválida) os Termos, a
-Política, o Acordo e a lista de subcontratantes são byte a byte os de antes (`MaterialSharingLegalVersionTest`). A
-partir dela:
+**Mecanismo: duas datas, vazias por defeito.**
 
-- os **Termos** ganham a secção «Partilha de materiais pedagógicos» (responsabilidade de quem partilha pelo conteúdo
-  e pela ausência de dados pessoais de alunos e de terceiros; cópia independente; sem acesso à conta, turmas ou
-  alunos de quem partilha; revogação; utilização abusiva) e passam a ter esta data;
-- a **Política** ganha a secção «Partilha de materiais pedagógicos», uma finalidade em «Para que usamos os dados»,
-  uma remissão em «Com que fundamento» e outra em «Durante quanto tempo», e passa a ter esta data se for a mais
-  recente;
-- o **Acordo** ganha uma frase em «As suas instruções»: partilhar a estrutura de um material é uma instrução do
-  professor, e nessas partilhas não se transferem dados pessoais de alunos. Passa a ter esta data se for a mais
-  recente;
-- a **faixa** volta a aparecer, com texto próprio e ligação aos Termos (`privacy_notice_topic = material_sharing`),
-  e um aviso próprio, `privacy_notice_material_sharing`, que se mostra ao lado dos outros enquanto estiver por ler;
-- a **lista de subcontratantes** não muda: o envio de email já lá está.
+| Data | O que publica | Depende de |
+|---|---|---|
+| `lapis.legal.material_sharing_effective_from` (`LAPIS_LEGAL_MATERIAL_SHARING_DATE`) | A partilha entre contas existentes: Termos, Política e Acordo | — (independente das outras datas) |
+| `lapis.legal.material_sharing_invitations_effective_from` (`LAPIS_LEGAL_MATERIAL_SHARING_INVITATIONS_DATE`) | Os convites a quem não tem conta: Termos e Política (o Acordo não muda) | Só vale com a primeira também em vigor |
+
+Sem a primeira (ou com uma data futura ou inválida), os Termos, a Política, o Acordo e a lista de subcontratantes são
+byte a byte os de antes, mesmo com a segunda definida (`MaterialSharingLegalVersionTest`, com os três estados:
+nenhuma, só a partilha, partilha e convites). A partir da primeira:
+
+- os **Termos** ganham a secção «Partilha de materiais pedagógicos» (responsabilidade de quem partilha pelo texto que
+  escreve e pela ausência de dados pessoais de alunos e de terceiros; cópias que pertencem a quem as fez; sem acesso à
+  conta, turmas ou alunos de quem partilha; revogação; utilização abusiva) e passam a ter esta data;
+- a **Política** ganha a secção «Partilha de materiais pedagógicos», uma finalidade em «Para que usamos os dados», uma
+  frase no fim do parágrafo dos fundamentos (o endereço de quem recebe tem fundamento próprio) e uma remissão em
+  «Durante quanto tempo», e passa a ter esta data se for a mais recente;
+- o **Acordo** ganha uma frase em «As suas instruções»: partilhar a estrutura é uma instrução do professor, sem dados
+  pessoais, e a aplicação não inclui os dados registados sobre os alunos. Com a colaboração entre contas também em
+  vigor, o «Fora disso, não cruzamos…» dessa frase passa para o fim, como «Fora destes dois casos», para não a
+  contradizer;
+- a **faixa** aparece uma vez, com texto próprio (`privacy_notice_topic = material_sharing`, aviso
+  `privacy_notice_material_sharing`);
+- a **lista de subcontratantes** não muda de conteúdo; a data acompanha a da Política, como sempre.
+
+A partir da segunda, a Política ganha a secção «Convites de partilha a quem não tem conta» (e uma finalidade e uma
+remissão nos prazos), os Termos passam a falar de convites, e a faixa tem um aviso próprio
+(`privacy_notice_material_sharing_invitations`).
 
 **Sem anúncio prévio**, pela razão da colaboração entre contas: descreve uma funcionalidade nova e facultativa, que
-só trata dados quando alguém a usa. A data define-se no mesmo momento em que se liga a funcionalidade, nunca depois.
-Os textos cobrem também os convites a quem não tem conta; se esses convites forem ligados mais tarde do que a
-partilha entre contas existentes, o parágrafo dos convites tem de passar para uma segunda data, dependente desta,
-antes de se definir a primeira.
+só trata dados quando alguém a usa. Cada data define-se no mesmo momento em que se liga a parte correspondente da
+funcionalidade, nunca depois.
+
+**Efeito nas aceitações do Ensino Superior — ponderar a data.** Cada uma destas datas muda as versões dos documentos
+(`LegalDocuments::documentVersions()`). As aceitações das condições do Ensino Superior são procuradas com essas
+versões (`Conditions::currentAcceptance`), por isso **quem usa o Ensino Superior tem de aceitar de novo as condições**
+no dia em que a data entra em vigor (`HigherEducationConditionsTest::test_the_material_sharing_version_asks_for_the_acceptance_again`).
+É o comportamento existente para qualquer versão nova. Sempre que possível, a data deve coincidir com outra mudança
+já anunciada dos documentos, para não pedir duas aceitações em pouco tempo.
 
 **Convites a quem não tem conta: o que fica escrito.** O endereço é indicado por quem partilha e tratado só para
 entregar um único convite transacional, sem a mensagem, sem o título do material e sem conteúdo comercial.
 Fundamento: interesse legítimo de quem partilha e da plataforma em entregar o convite (art. 6.º, n.º 1, al. f) do
-RGPD), o mesmo fundamento que a Política já usa, em «Contactos e suporte», para os contactos de outra natureza. O próprio convite presta a
-informação do art. 14.º: quem é o responsável, porque recebe a mensagem, de onde veio o endereço, como recusar e a
-ligação à Política. Recusa sem conta e pedido para não voltar a receber convites (fica só um índice cego).
+RGPD), o mesmo fundamento que a Política já usa, em «Contactos e suporte», para os contactos de outra natureza. O
+próprio convite presta a informação do art. 14.º: quem é o responsável, porque recebe a mensagem, de onde veio o
+endereço, como recusar e, num parágrafo próprio, o direito de oposição e o contacto de privacidade, com ligação à
+Política. A oposição é **só aos convites de partilha de materiais**.
 
-| Afirmação | Origem |
-|---|---|
-| Só a estrutura do material, fixada no envio; nunca dados de alunos | snapshot com lista explícita de campos (PR da partilha entre contas) |
-| O endereço é guardado cifrado e apagado ao aceitar, revogar ou no fim da validade; fica um índice cego | o padrão de `collaboration_invitations.email` / `email_hash`, a replicar na tabela da partilha |
-| Validade e eliminação dos pendentes e dos terminados sem aceitação | `lapis.personal_collaboration` (`invitation_days`, `purge_after_days`), lidos daí pelo texto; a rotina da partilha tem de aplicar os mesmos valores |
-| Aviso por email sem conteúdo | o padrão de `PersonalCollaborationNotifier` |
-| Revogação apaga o conteúdo enviado; as cópias ficam | revogação e cópia da PR da partilha entre contas |
-| Encerramento: as enviadas são revogadas e apagadas; nas recebidas sai o conteúdo | `AnonymiseClosedAccount` (a acrescentar) |
-| As partilhas não entram na exportação; as cópias entram | backup sem a tabela da partilha, como `material_shares` |
+**O que se afirma, e de onde tem de vir no código.** O texto descreve o comportamento previsto. Antes de definir cada
+data, cada linha da tabela correspondente tem de estar cumprida e testada na implementação.
 
-**Antes de definir a data**, confirmar na implementação cada linha da tabela: o texto descreve o comportamento
-previsto e só pode ser publicado quando o código o cumprir. **Requer a validação jurídica que os outros textos destes
-documentos pedem.**
+| Afirmação | Data | Origem / requisito |
+|---|---|---|
+| Só a estrutura do material, fixada no envio; a aplicação não inclui os dados registados sobre os alunos | partilha | snapshot com lista explícita de campos, com teste dos campos excluídos |
+| Quem recebe tem de ter conta com o email confirmado; sem conta, nada é enviado | partilha | procura da conta só entre contas verificadas; sem envio a endereços sem conta antes da segunda data |
+| A aplicação não indica a escola de quem partilha; mostra o nome da conta | partilha | apresentação da partilha sem nome da organização |
+| Quem partilha vê que a partilha foi aceite e por que conta | partilha | lista «partilhados por mim» com o estado e a conta que aceitou |
+| O endereço é guardado cifrado e apagado ao aceitar, revogar ou no fim da validade; fica um índice cego | partilha | o padrão de `collaboration_invitations.email` / `email_hash`, replicado |
+| A aplicação não revela se o endereço tem conta nem se a partilha foi recusada | partilha | resposta única no envio; a recusa não muda o estado visto por quem enviou até ao fim da validade |
+| Aviso por email sem conteúdo nem mensagem | partilha | o padrão de `PersonalCollaborationNotifier` |
+| Pré-visualizar, aceitar, recusar e bloquear quem enviou | partilha | ações do destinatário; o bloqueio reutiliza `CollaborationRelationships::block` |
+| Partilhar depende do plano da organização do material; receber, aceitar e copiar em todos os planos | partilha | `collaboration_initiate` na organização atual; `collaboration` para receber |
+| **Revogar, recusar e bloquear a qualquer momento** | partilha | **requisito:** estas ações não dependem do plano nem ficam bloqueadas pelo modo só de leitura |
+| O conteúdo de uma partilha pendente revogada é apagado na revogação; o de uma recusada, no fim da validade | partilha | `snapshot` anulado na revogação e na rotina de expiração |
+| Revogar uma partilha aceite apaga o conteúdo enviado; as cópias ficam | partilha | `snapshot` anulado; as cópias são elementos de quem copiou |
+| As cópias pertencem a quem as fez (ou à organização em que as fez) | partilha | a cópia é um elemento da organização de destino |
+| Na saída de quem partilhou de uma instituição, as partilhas pendentes dos materiais dessa instituição terminam | partilha | revogação das pendentes na remoção do membro |
+| Encerramento: as enviadas são revogadas e apagadas; nas recebidas sai o conteúdo | partilha | `AnonymiseClosedAccount` (a acrescentar) |
+| As partilhas não entram na exportação; as cópias entram | partilha | backup sem a tabela da partilha, como `material_shares` |
+| Validade e eliminação das partilhas que terminaram sem aceitação | partilha | `lapis.personal_collaboration` (`invitation_days`, `purge_after_days`), lidos daí pelo texto; a rotina da partilha tem de aplicar os mesmos valores ou o texto passa a ler a configuração própria |
+| O registo de uma partilha aceite (e de uma revogada depois de aceite) conserva-se sem prazo automático | partilha | nenhuma rotina o elimina; se vier a existir, o prazo passa a constar do texto |
+| Denúncia a partir da conta, com uma referência e nunca o conteúdo | partilha | `ReportCollaborationAbuse` com referência própria |
+| Um único convite, com a finalidade de entregar a partilha, sem mensagem, título nem conteúdo comercial | convites | texto fixo do email de convite |
+| O convite indica o nome da conta, o responsável, porque recebe, a origem do endereço, como recusar e, em parágrafo próprio, a oposição e o contacto de privacidade, com ligação à Política | convites | texto fixo do email de convite |
+| Não se cria conta; aceitar exige criar conta e confirmar o mesmo endereço | convites | visibilidade pelo índice cego do email verificado; sem verificação automática ao aceitar |
+| Recusa pelo próprio email, sem conta | convites | rota pública de recusa por token |
+| Pedido para não voltar a receber convites de partilha: fica só o índice cego, sem prazo automático | convites | tabela de opt-out com o índice cego; nenhuma rotina a elimina |
+| Convite abusivo sem conta: pelo contacto de privacidade | convites | sem formulário de denúncia sem conta |
+
+**Requer a validação jurídica que os outros textos destes documentos pedem.**
 
 ## Acesso do aluno à autoavaliação (0.285.0)
 

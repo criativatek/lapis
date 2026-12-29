@@ -37,6 +37,7 @@ type PrivacyNoticeAuth = {
         | 'self_assessment_access'
         | 'founder_renewal'
         | 'material_sharing'
+        | 'material_sharing_invitations'
         | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: {
@@ -66,6 +67,8 @@ type PrivacyNoticeAuth = {
     privacy_notice_founder_renewal?: boolean;
     /** A versão que descreve a partilha de materiais pedagógicos, ainda por ler (idem). */
     privacy_notice_material_sharing?: boolean;
+    /** A versão que acrescenta os convites de partilha a quem não tem conta, ainda por ler (idem). */
+    privacy_notice_material_sharing_invitations?: boolean;
 };
 
 const auth = computed(() => page.props.auth as PrivacyNoticeAuth | undefined);
@@ -127,6 +130,10 @@ const founderRenewal = computed(
 const materialSharing = computed(
     () => auth.value?.privacy_notice_material_sharing === true,
 );
+// E os convites de partilha a quem não tem conta.
+const materialSharingInvitations = computed(
+    () => auth.value?.privacy_notice_material_sharing_invitations === true,
+);
 const aboutIndependentVersions = computed(
     () =>
         aboutAiVersions.value ||
@@ -134,7 +141,8 @@ const aboutIndependentVersions = computed(
         auth.value?.privacy_notice_topic === 'colleague_search' ||
         auth.value?.privacy_notice_topic === 'self_assessment_access' ||
         auth.value?.privacy_notice_topic === 'founder_renewal' ||
-        auth.value?.privacy_notice_topic === 'material_sharing',
+        auth.value?.privacy_notice_topic === 'material_sharing' ||
+        auth.value?.privacy_notice_topic === 'material_sharing_invitations',
 );
 
 // A versão das condições comerciais (subscrição, pagamento, faturação) acrescenta os Termos de Utilização ao aviso.
@@ -184,6 +192,7 @@ const onlyUpcoming = computed(
         !selfAssessmentAccess.value &&
         !founderRenewal.value &&
         !materialSharing.value &&
+        !materialSharingInvitations.value &&
         (higherEducation.value?.in_force === false ||
             lessonServiceUpcoming.value !== null ||
             (aiSecondProviderUpcoming.value &&
@@ -361,7 +370,15 @@ function dismiss(): void {
             Atualizámos os Termos de Utilização, a Política de Privacidade e o
             Acordo de Tratamento de Dados: descrevem agora a partilha de
             materiais pedagógicos com outros professores — só a estrutura do
-            material, nunca dados de alunos.
+            material, sem os dados registados sobre os alunos.
+        </span>
+        <span
+            v-if="materialSharingInvitations"
+            data-test="privacy-notice-material-sharing-invitations"
+        >
+            Atualizámos os Termos de Utilização e a Política de Privacidade:
+            descrevem agora os convites de partilha de materiais a quem ainda
+            não tem conta no Lapispro.
         </span>
         <span v-if="founderRenewal" data-test="privacy-notice-founder-renewal">
             Atualizámos os Termos de Utilização: descrevem agora as condições de
@@ -390,7 +407,8 @@ function dismiss(): void {
                 colleagueSearch ||
                 selfAssessmentAccess ||
                 founderRenewal ||
-                materialSharing
+                materialSharing ||
+                materialSharingInvitations
             "
             href="/termos"
             class="font-medium underline"
