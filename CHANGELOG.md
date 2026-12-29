@@ -25,6 +25,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.14] — 2026-12-29
+
+> **O encerramento de uma conta pessoal passa a retirar também as observações internas e os outros textos livres sobre cada aluno.** Sem migrações; as classificações, as pontuações, os registos e os relatórios ficam, já sem texto que identifique alguém.
+
+### Corrigido
+- Quando o encerramento de uma conta pessoal é executado, no fim do prazo de recuperação, saem agora também os textos que escreveu sobre cada aluno e que ainda ficavam na conta: as observações internas dos elementos de avaliação, os motivos escritos dos estados de resultado e das exceções de aplicabilidade, as notas das classificações e das inscrições, as notas das disciplinas não frequentadas e dos resultados externos, as descrições dos registos, as reflexões e respostas abertas das autoavaliações, a caracterização de cada aluno (com o histórico das alterações) e os textos das medidas de turma dirigidas a alunos.
+- Os relatórios dessa conta ficam só com o esqueleto (tipo, período, datas e títulos das secções), como já acontecia com as sínteses de avaliação; o título passa à designação do tipo, porque o de um relatório de aluno incluía o nome.
+- As escolas não são afetadas: o que escreveu numa organização institucional fica como história dela.
+
 ## [0.335.11] — 2026-12-28
 
 > **Grelhas de correção do Ensino Superior mais completas, site e planos rigorosos, e consulta e exportação do Ensino Superior mantidas quando um acesso chega ao fim do prazo.** Sem alterações aos seus dados.
