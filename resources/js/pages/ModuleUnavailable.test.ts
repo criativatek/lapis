@@ -66,11 +66,14 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
         name: 'Educação Especial e Inclusão',
         requestUrl: '/areas-experimentais/educacao-especial',
         conditionsUrl: '/condicoes-educacao-especial',
+        conditionsAvailable: true,
         areaUrl: '/acompanhamento',
         status: 'available' as const,
         canRequest: true,
         needsNewAcceptance: false,
+        otherAccess: false,
         until: '30/06/2027',
+        accessUntil: null,
         request: null,
     };
 
@@ -139,5 +142,37 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
                 .find('a[href="/areas-experimentais/educacao-especial"]')
                 .exists(),
         ).toBe(false);
+    });
+
+    it('recusado: diz que não foi aprovado, deixa pedir novamente e falar connosco', () => {
+        const wrapper = mount(ModuleUnavailable, {
+            props: {
+                canManagePlan: true,
+                experimental: true,
+                experimentalArea: {
+                    ...base,
+                    request: {
+                        status: 'declined' as const,
+                        statusLabel: 'Recusado',
+                        createdAt: '15/10/2026',
+                        decidedAt: '16/10/2026',
+                    },
+                },
+            },
+        });
+
+        expect(wrapper.text()).toContain(
+            'O pedido de 15/10/2026 não foi aprovado.',
+        );
+        expect(
+            wrapper
+                .find('a[href="/areas-experimentais/educacao-especial"]')
+                .text(),
+        ).toBe('Pedir novamente');
+        expect(
+            wrapper
+                .find('[data-test="experimental-declined-contact"]')
+                .exists(),
+        ).toBe(true);
     });
 });

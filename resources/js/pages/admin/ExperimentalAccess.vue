@@ -165,11 +165,11 @@ function decodeLabel(label: string): string {
         </section>
 
         <p
-            v-if="errors?.area || errors?.request"
+            v-if="errors?.area || errors?.request || errors?.up_to"
             class="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
             role="alert"
         >
-            {{ errors?.area ?? errors?.request }}
+            {{ errors?.area ?? errors?.request ?? errors?.up_to }}
         </p>
 
         <section class="flex flex-wrap items-end gap-3">

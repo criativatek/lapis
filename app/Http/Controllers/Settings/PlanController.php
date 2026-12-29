@@ -133,7 +133,7 @@ class PlanController extends Controller
         $entries = [];
 
         foreach (ExperimentalAreas::all() as $area) {
-            if ($area->activation() !== ExperimentalArea::OFF || ExperimentalAreaRequestState::hasHistory($organization, $user, $area)) {
+            if ($area->activation() === ExperimentalArea::REQUEST || ExperimentalAreaRequestState::hasHistory($organization, $user, $area)) {
                 $entries[] = app(ExperimentalAreaRequestState::class)->for($organization, $user, $area);
             }
         }

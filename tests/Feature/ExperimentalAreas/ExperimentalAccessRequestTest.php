@@ -6,6 +6,7 @@ use App\Actions\ExperimentalAreas\DecideExperimentalAccessRequest;
 use App\Models\Accompaniment;
 use App\Models\AuditEvent;
 use App\Models\CapabilityGrant;
+use App\Models\DataExport;
 use App\Models\ExperimentalAccessRequest;
 use App\Models\ExperimentalAccessRequestStatus;
 use App\Models\ExperimentalAreaConditionAcceptance;
@@ -26,6 +27,8 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -33,6 +36,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
+use ZipArchive;
 
 /**
  * Condições específicas e pedido de acesso experimental da Educação Especial e Inclusão (módulo
@@ -236,7 +240,8 @@ class ExperimentalAccessRequestTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('document.effective_from', null));
 
         // O texto sem data não escreve nenhuma (o resumo é o mesmo mecanismo).
-        $summary = ExperimentalAreaConditions::summary($this->area(), null);
+        $this->open(until: null);
+        $summary = ExperimentalAreaConditions::summary($this->area(), 'Europe/Lisbon');
         $this->assertSame('É gratuita durante a experimentação.', $summary['items'][0]['title']);
         $this->assertStringStartsWith('Não pede cartão', $summary['items'][0]['body']);
     }
@@ -546,7 +551,8 @@ class ExperimentalAccessRequestTest extends TestCase
             ->where('organization_id', $third->personalOrganization()->getKey())
             ->update(['status' => SubscriptionStatus::Suspended->value]);
 
-        $this->actingAs($this->admin)->post('/admin/experimental-access/approve-pending', ['area' => 'accompaniment'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($this->admin)->post('/admin/experimental-access/approve-pending', ['area' => 'accompaniment', 'up_to' => $this->latestOf($third->personalOrganization())->ulid])
+            ->assertSessionHasNoErrors()->assertRedirect();
 
         $this->assertSame(ExperimentalAccessRequestStatus::Approved, $this->latestOf($this->organization)->status);
         $this->assertSame(ExperimentalAccessRequestStatus::Approved, $this->latestOf($second->personalOrganization())->status);
@@ -557,7 +563,7 @@ class ExperimentalAccessRequestTest extends TestCase
 
         $bulk = AuditEvent::query()->withoutGlobalScopes()->where('event', 'experimental_area.requests_approved_in_bulk')->sole();
         // O MySQL guarda as chaves de um JSON ordenadas: compara-se sem ordem.
-        $this->assertEquals(['module_key' => 'accompaniment', 'approved' => 2, 'skipped' => 1], (array) $bulk->properties);
+        $this->assertEquals(['module_key' => 'accompaniment', 'approved' => 2, 'skipped' => 1, 'up_to_request_id' => $this->latestOf($third->personalOrganization())->id], (array) $bulk->properties);
     }
 
     #[Test]
@@ -604,6 +610,11 @@ class ExperimentalAccessRequestTest extends TestCase
         $otherOrganization = $other->personalOrganization();
 
         $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $acceptanceId = $this->pendingOf($this->organization)->acceptance_id;
+
+        // A porta da aprovação só aceita a aceitação da PRÓPRIA organização.
+        $this->assertTrue(ExperimentalAreaConditions::isCurrent($this->organization, $acceptanceId, $this->area()));
+        $this->assertFalse(ExperimentalAreaConditions::isCurrent($otherOrganization, $acceptanceId, $this->area()));
 
         // A outra conta não vê o pedido desta e pode pedir por si.
         $this->actAs($other, $otherOrganization)->get(self::REQUEST_URL)
@@ -624,6 +635,11 @@ class ExperimentalAccessRequestTest extends TestCase
 
         // Dentro do tenant, os pedidos de uma organização não se veem a partir da outra.
         $this->assertSame(1, $this->inTenant($otherOrganization, fn () => ExperimentalAccessRequest::query()->count()));
+
+        // Um pedido de uma conta apontado à aceitação de outra não se aprova.
+        DB::table('experimental_access_requests')->where('id', $this->pendingOf($otherOrganization)->id)->update(['acceptance_id' => $acceptanceId]);
+        $this->actingAs($this->admin)->post('/admin/experimental-access/'.$this->pendingOf($otherOrganization)->ulid.'/approve')->assertSessionHasErrors('request');
+        $this->assertSame(0, $this->grants($otherOrganization));
     }
 
     #[Test]
@@ -637,10 +653,19 @@ class ExperimentalAccessRequestTest extends TestCase
             ->update(['terms_version' => '2020-01-01', 'processing_version' => '2020-01-01', 'privacy_version' => '2020-01-01']);
 
         $this->assertNotNull(ExperimentalAreaConditions::currentAcceptance($this->organization, $this->teacher, $this->area()));
+        // E pela porta que decide a aprovação.
+        $request = $this->pendingOf($this->organization);
+        $this->assertTrue(ExperimentalAreaConditions::isCurrent($this->organization, $request->acceptance_id, $this->area()));
 
         // Uma versão nova das condições da área já não é a aceite.
         config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
         $this->assertNull(ExperimentalAreaConditions::currentAcceptance($this->organization, $this->teacher, $this->area()));
+        $this->assertFalse(ExperimentalAreaConditions::isCurrent($this->organization, $request->acceptance_id, $this->area()));
+
+        // De volta à versão aceite, a aprovação passa, com os documentos gerais antigos na aceitação.
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-1']);
+        $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasNoErrors();
+        $this->assertSame(ExperimentalAccessRequestStatus::Approved, $request->refresh()->status);
     }
 
     #[Test]
@@ -684,7 +709,7 @@ class ExperimentalAccessRequestTest extends TestCase
         // A data de fim mudou depois do pedido: o texto aceite já não é o que se aplicaria.
         $this->open(until: '2027-07-31');
         $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasErrors('request');
-        $this->actingAs($this->admin)->post('/admin/experimental-access/approve-pending', ['area' => 'accompaniment'])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post('/admin/experimental-access/approve-pending', ['area' => 'accompaniment', 'up_to' => $request->ulid])->assertSessionHasNoErrors();
         $this->assertSame(ExperimentalAccessRequestStatus::Pending, $request->fresh()?->status);
         $this->assertSame(0, $this->grants($this->organization));
 
@@ -788,5 +813,266 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->assertSame(AccessState::ReadOnly, $this->state());
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('area.status', ExperimentalAreaActivation::ENDED)->where('area.canRequest', false));
+    }
+
+    // ================================================================= segunda revisão
+
+    #[Test]
+    public function with_the_area_active_the_screen_shows_the_grant_date_not_the_configured_one(): void
+    {
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post('/admin/experimental-access/'.$this->pendingOf($this->organization)->ulid.'/approve')->assertSessionHasNoErrors();
+
+        // A data da configuração muda depois da concessão: o professor vê até quando vai a SUA.
+        $this->open(until: '2027-07-31');
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.status', ExperimentalAreaActivation::ACTIVE)
+                ->where('area.accessUntil', '30/06/2027')
+                ->where('area.until', '31/07/2027'));
+    }
+
+    #[Test]
+    public function the_accepted_text_is_kept_and_who_accepted_keeps_reading_it_after_the_end_or_with_the_area_off(): void
+    {
+        $this->open();
+        $other = $this->newTeacher('Outra Professora Fictícia');
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+
+        // A aceitação guarda o texto tal como se mostrou e o seu sha256.
+        $acceptance = ExperimentalAreaConditionAcceptance::query()->withoutGlobalScope('organization')->sole();
+        $text = ExperimentalAreaConditions::text($this->area(), 'Europe/Lisbon');
+        $this->assertSame($text, $acceptance->accepted_text);
+        $this->assertSame(ExperimentalAreaConditions::hash($text), $acceptance->text_hash);
+        $this->assertSame(64, strlen($acceptance->text_hash));
+        $this->assertStringContainsString('30/06/2027', (string) json_encode($acceptance->accepted_text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+
+        // A ligação para as condições está no ecrã do pedido, mesmo sem formulário.
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.canRequest', false)->where('area.conditionsAvailable', true));
+
+        // Depois do fim: a página pública desaparece, mas quem aceitou lê o texto que aceitou.
+        $this->travelTo(Carbon::parse('2027-07-01 00:00:00', 'Europe/Lisbon'));
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
+        $this->app['auth']->guard('web')->logout();
+        $this->get('/condicoes-educacao-especial')->assertNotFound();
+        $this->actingAs($other)->get('/condicoes-educacao-especial')->assertNotFound();
+        $this->actingAs($this->teacher)->get('/condicoes-educacao-especial')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('legal/Document')
+                ->where('requestAccess', null)
+                ->where('document.accepted_copy', true)
+                ->where('document.version', 'educacao-especial-experimental-1')
+                ->where('document.sections', $text['sections']));
+
+        // Com a área desligada, o mesmo; o ecrã do pedido abre para quem tem história, sem pedir.
+        $this->travelBack();
+        $this->freezeToday();
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-1']);
+        $this->open(ExperimentalArea::OFF);
+        $this->actingAs($this->teacher)->get('/condicoes-educacao-especial')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('requestAccess', null)->where('document.accepted_copy', true));
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.canRequest', false)
+                ->where('area.request.status', 'pending')
+                ->where('area.conditionsAvailable', true));
+        $this->actAs($other, $other->personalOrganization())->get(self::REQUEST_URL)->assertNotFound();
+        $this->requestAs($this->teacher, $this->organization)->assertNotFound();
+    }
+
+    #[Test]
+    public function the_plan_settings_have_a_fixed_entry_only_with_the_area_open_or_with_history(): void
+    {
+        // Desligada e sem história: a página fica a de antes.
+        $this->actAs($this->teacher, $this->organization)->get('/settings/plan')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->missing('experimentalAreas'));
+
+        $this->open();
+        $this->actAs($this->teacher, $this->organization)->get('/settings/plan')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('experimentalAreas', 1)
+                ->where('experimentalAreas.0.key', 'accompaniment')
+                ->where('experimentalAreas.0.status', ExperimentalAreaActivation::AVAILABLE)
+                ->where('experimentalAreas.0.canRequest', true)
+                ->where('experimentalAreas.0.requestUrl', self::REQUEST_URL));
+
+        // Recusado: a entrada e o ecrã de área indisponível dizem-no e deixam voltar a pedir.
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post('/admin/experimental-access/'.$this->pendingOf($this->organization)->ulid.'/decline')->assertSessionHasNoErrors();
+        $this->actAs($this->teacher, $this->organization)->get('/acompanhamento')->assertForbidden()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('experimentalArea.request.status', 'declined')
+                ->where('experimentalArea.canRequest', true));
+
+        // Desligada depois: quem tem história continua a ver a entrada; quem não tem, não.
+        $this->open(ExperimentalArea::OFF);
+        $this->actAs($this->teacher, $this->organization)->get('/settings/plan')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('experimentalAreas.0.request.status', 'declined')
+                ->where('experimentalAreas.0.canRequest', false));
+        $other = $this->newTeacher('Outra Professora Fictícia');
+        $this->actAs($other, $other->personalOrganization())->get('/settings/plan')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->missing('experimentalAreas'));
+
+        // Em `self_service` (sem pedido), sem história não há entrada nem ecrã do pedido.
+        $this->open(ExperimentalArea::SELF_SERVICE);
+        $this->actAs($other, $other->personalOrganization())->get('/settings/plan')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->missing('experimentalAreas'));
+    }
+
+    #[Test]
+    public function who_already_has_the_area_by_another_way_is_told_so(): void
+    {
+        $this->open();
+        $this->grantAccompaniment($this->organization);
+
+        $this->actAs($this->teacher, $this->organization)->get('/acompanhamento')->assertOk();
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.status', ExperimentalAreaActivation::AVAILABLE)
+                ->where('area.otherAccess', true)
+                ->where('area.canRequest', true));
+        $this->actAs($this->teacher, $this->organization)->get('/settings/plan')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('experimentalAreas.0.otherAccess', true));
+
+        // Com a concessão da própria área, deixa de ser «outra via».
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post('/admin/experimental-access/'.$this->pendingOf($this->organization)->ulid.'/approve')->assertSessionHasNoErrors();
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.status', ExperimentalAreaActivation::ACTIVE)->where('area.otherAccess', false));
+    }
+
+    #[Test]
+    public function the_request_and_the_closing_lock_the_organization_and_the_pending_request(): void
+    {
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $request = $this->pendingOf($this->organization);
+
+        // Em MySQL os bloqueios aparecem como `for update`; em SQLite a gramática não os escreve, e o
+        // teste confirma só que as leituras existem (a CI corre-o em MySQL).
+        $lock = DB::connection()->getDriverName() === 'mysql' ? ' for update' : '';
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = (string) $query->sql;
+        });
+
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasErrors('area');
+        $this->assertTrue(collect($queries)->contains(fn (string $sql): bool => str_contains($sql, 'experimental_access_requests')
+            && str_contains($sql, 'pending_module_key') && str_ends_with($sql, $lock)), 'O pendente lê-se com bloqueio.');
+
+        $queries = [];
+        $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/decline")->assertSessionHasNoErrors();
+        $organizationLock = collect($queries)->search(fn (string $sql): bool => str_contains($sql, 'from `organizations`') || str_contains($sql, 'from "organizations"')
+            ? str_ends_with($sql, $lock) : false);
+        $requestLock = collect($queries)->search(fn (string $sql): bool => (str_contains($sql, 'from `experimental_access_requests`') || str_contains($sql, 'from "experimental_access_requests"'))
+            && str_ends_with($sql, $lock));
+        $this->assertNotFalse($organizationLock, 'Recusar bloqueia a organização.');
+        $this->assertNotFalse($requestLock, 'Recusar bloqueia o pedido.');
+        $this->assertLessThan($requestLock, $organizationLock, 'A organização bloqueia-se antes do pedido, como na aprovação.');
+        $this->assertSame(ExperimentalAccessRequestStatus::Declined, $request->fresh()?->status);
+    }
+
+    #[Test]
+    public function approving_all_stops_at_the_last_request_the_operator_saw(): void
+    {
+        $this->open();
+        $second = $this->newTeacher('Segunda Professora Fictícia', 'pro');
+        $third = $this->newTeacher('Terceira Professora Fictícia', 'base');
+
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->requestAs($second, $second->personalOrganization())->assertSessionHasNoErrors();
+        $seen = $this->latestOf($second->personalOrganization())->ulid;
+
+        $this->actingAs($this->admin)->get('/admin/experimental-access')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('areas.0.pending', 2)->where('areas.0.lastPendingUlid', $seen));
+
+        // Um pedido chega depois de a lista ser vista: não entra no lote.
+        $this->requestAs($third, $third->personalOrganization())->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post('/admin/experimental-access/approve-pending', ['area' => 'accompaniment', 'up_to' => $seen])->assertSessionHasNoErrors();
+
+        $this->assertSame(ExperimentalAccessRequestStatus::Approved, $this->latestOf($this->organization)->status);
+        $this->assertSame(ExperimentalAccessRequestStatus::Approved, $this->latestOf($second->personalOrganization())->status);
+        $this->assertSame(ExperimentalAccessRequestStatus::Pending, $this->latestOf($third->personalOrganization())->status);
+        $this->assertSame(0, $this->grants($third->personalOrganization()));
+
+        // Sem o último visto, ou com um que não existe, não se aprova nada.
+        $this->actingAs($this->admin)->post('/admin/experimental-access/approve-pending', ['area' => 'accompaniment'])->assertSessionHasErrors('up_to');
+        $this->actingAs($this->admin)->post('/admin/experimental-access/approve-pending', ['area' => 'accompaniment', 'up_to' => '01ARZ3NDEKTSV4RRFFQ69G5FAV'])->assertNotFound();
+        $this->assertSame(ExperimentalAccessRequestStatus::Pending, $this->latestOf($third->personalOrganization())->status);
+    }
+
+    #[Test]
+    public function the_conditions_text_is_tied_to_its_version(): void
+    {
+        /** @var array<string, mixed> $conditions */
+        $conditions = (array) config('experimental_area_conditions.accompaniment');
+        $version = $conditions['version'];
+        unset($conditions['version']);
+
+        $this->assertSame(
+            ['educacao-especial-experimental-1' => '6849966be981d18b30dfb5439f115f45c8d68b77b3412a91603e5305da8c4320'],
+            [$version => hash('sha256', (string) json_encode($conditions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))],
+            'O texto das condições mudou: muda a `version`, atualiza aqui o hash e, depois da primeira aceitação, avisa com pelo menos 30 dias (docs/backoffice.md).',
+        );
+    }
+
+    #[Test]
+    public function the_database_refuses_an_unknown_state_or_an_incoherent_pending_key(): void
+    {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            $this->markTestSkipped('As restrições CHECK só existem em MySQL.');
+        }
+
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $id = $this->pendingOf($this->organization)->id;
+
+        foreach ([
+            ['status' => 'outro', 'pending_module_key' => null],
+            ['pending_module_key' => null],
+            ['status' => ExperimentalAccessRequestStatus::Declined->value],
+        ] as $change) {
+            try {
+                DB::table('experimental_access_requests')->where('id', $id)->update($change);
+                $this->fail('A base de dados devia recusar '.json_encode($change));
+            } catch (QueryException $exception) {
+                $this->assertStringContainsString('ea_requests_', $exception->getMessage());
+            }
+        }
+
+        $this->assertSame(ExperimentalAccessRequestStatus::Pending, $this->pendingOf($this->organization)->status);
+    }
+
+    #[Test]
+    public function the_personal_export_carries_the_requests_and_the_acceptances_as_metadata_only(): void
+    {
+        Storage::fake('local');
+        $this->open();
+        $other = $this->newTeacher('Outra Professora Fictícia');
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post('/admin/experimental-access/'.$this->pendingOf($this->organization)->ulid.'/decline')->assertSessionHasNoErrors();
+        $this->requestAs($other, $other->personalOrganization())->assertSessionHasNoErrors();
+
+        $csv = $this->exportedFile($this->teacher, $this->organization, 'configuracao/areas-experimentais.csv');
+        $this->assertIsString($csv);
+        foreach (['Aceitação das condições', 'Pedido de acesso experimental', 'Recusado', 'educacao-especial-experimental-1', '2027-06-30'] as $expected) {
+            $this->assertStringContainsString($expected, $csv);
+        }
+        // Só metadados: nem o texto das condições, nem os pedidos de outra conta.
+        $this->assertStringNotContainsString('Não pede cartão', $csv);
+        $this->assertStringNotContainsString('Pendente', $csv);
+
+        // Sem pedidos nem aceitações, o ficheiro não existe.
+        $third = $this->newTeacher('Terceira Professora Fictícia');
+        $this->assertFalse($this->exportedFile($third, $third->personalOrganization(), 'configuracao/areas-experimentais.csv'));
+    }
+
+    private function exportedFile(User $user, Organization $organization, string $name): string|false
+    {
+        $this->actAs($user, $organization)->post('/data-exports')->assertRedirect();
+        $export = DataExport::withoutGlobalScope('organization')->where('requested_by', $user->id)->latest('id')->firstOrFail();
+
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open(Storage::disk('local')->path((string) $export->disk_path)));
+        $content = $zip->getFromName($name);
+        $zip->close();
+
+        return $content;
     }
 }

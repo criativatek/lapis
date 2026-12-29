@@ -28,11 +28,14 @@ function area(
         name: 'Educação Especial e Inclusão',
         requestUrl: '/areas-experimentais/educacao-especial',
         conditionsUrl: '/condicoes-educacao-especial',
+        conditionsAvailable: true,
         areaUrl: '/acompanhamento',
         status: 'available',
         canRequest: true,
         needsNewAcceptance: false,
+        otherAccess: false,
         until: '30/06/2027',
+        accessUntil: null,
         request: null,
         ...overrides,
     };
@@ -99,14 +102,76 @@ describe('experimental-areas/Request', () => {
         expect(
             wrapper.find('[data-test="experimental-area-status"]').text(),
         ).toContain('Pedido enviado em 15/10/2026');
+        // As condições continuam à mão, fora do formulário.
+        expect(
+            wrapper
+                .find('[data-test="experimental-area-conditions-link"]')
+                .attributes('href'),
+        ).toBe('/condicoes-educacao-especial');
     });
 
-    it('aprovado: diz até quando e abre a área', () => {
+    it('sem condições disponíveis para esta pessoa, não há ligação', () => {
+        const wrapper = mount(Request, {
+            props: {
+                area: area({ canRequest: false, conditionsAvailable: false }),
+                conditions,
+                supportSession: false,
+            },
+        });
+
+        expect(
+            wrapper
+                .find('[data-test="experimental-area-conditions-link"]')
+                .exists(),
+        ).toBe(false);
+    });
+
+    it('recusado: diz o passo seguinte e o botão é «Pedir novamente»', () => {
+        const wrapper = mount(Request, {
+            props: {
+                area: area({
+                    request: {
+                        status: 'declined',
+                        statusLabel: 'Recusado',
+                        createdAt: '15/10/2026',
+                        decidedAt: '16/10/2026',
+                    },
+                }),
+                conditions,
+                supportSession: false,
+            },
+        });
+
+        expect(
+            wrapper.find('[data-test="experimental-area-status"]').text(),
+        ).toContain('Pode voltar a pedir; se precisar de esclarecimentos');
+        expect(
+            wrapper.find('[data-test="submit-experimental-request"]').text(),
+        ).toBe('Pedir novamente');
+    });
+
+    it('quem já tem a área por outra via fica a sabê-lo', () => {
+        const wrapper = mount(Request, {
+            props: {
+                area: area({ otherAccess: true }),
+                conditions,
+                supportSession: false,
+            },
+        });
+
+        expect(
+            wrapper.find('[data-test="experimental-area-status"]').text(),
+        ).toContain('Já tem acesso a esta área.');
+    });
+
+    it('aprovado: diz até quando vai a concessão e abre a área', () => {
         const wrapper = mount(Request, {
             props: {
                 area: area({
                     status: 'active',
                     canRequest: false,
+                    // A data da concessão, não a da configuração.
+                    accessUntil: '15/06/2027',
                     request: {
                         status: 'approved',
                         statusLabel: 'Aprovado',
@@ -120,7 +185,7 @@ describe('experimental-areas/Request', () => {
         });
 
         expect(wrapper.text()).toContain(
-            'A área está disponível até 30/06/2027.',
+            'A área está disponível até 15/06/2027.',
         );
         expect(wrapper.find('a[href="/acompanhamento"]').exists()).toBe(true);
     });

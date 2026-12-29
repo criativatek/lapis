@@ -36,9 +36,10 @@ class ExperimentalAreaRequestController extends Controller
         $experimentalArea = ExperimentalAreaPages::forSlug($area);
         $organization = $this->currentOrganization->get();
 
-        // Com a área ligada, para todos; desligada, só para quem tem história com ela (para ver em que
-        // ponto ficou). Pedir continua a exigir `request` (`canRequest` e o `store`).
-        abort_if($experimentalArea === null || ($experimentalArea->activation() === ExperimentalArea::OFF
+        // Com a área em `request`, para todos; noutro modo (desligada ou, por agora, `self_service`), só
+        // para quem tem história com ela, para ver em que ponto ficou. Pedir continua a exigir `request`
+        // (`canRequest` e o `store`).
+        abort_if($experimentalArea === null || ($experimentalArea->activation() !== ExperimentalArea::REQUEST
             && ! ExperimentalAreaRequestState::hasHistory($organization, $this->actor($request), $experimentalArea)), 404);
 
         return Inertia::render('experimental-areas/Request', [

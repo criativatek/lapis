@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
+import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
 import { testOffer } from '@/components/landing/offer.test.fixture';
 import Plan from './Plan.vue';
 
@@ -20,6 +21,13 @@ vi.mock('@inertiajs/vue3', () => ({
             (_, { slots }) =>
             () =>
                 h('div', slots.default?.()),
+    }),
+    Link: defineComponent({
+        props: { href: { type: String, default: '' } },
+        setup:
+            (props, { slots }) =>
+            () =>
+                h('a', { href: props.href }, slots.default?.()),
     }),
     useForm: (data: Record<string, unknown>) => {
         const form = reactive({
@@ -81,6 +89,7 @@ type Props = {
         origin: string | null;
     }[];
     aiUsagePercent?: number | null;
+    experimentalAreas?: ExperimentalAreaState[];
 };
 
 function mountPage(props: Partial<Props> = {}) {
@@ -466,5 +475,61 @@ describe('settings/Plan — quota mensal de IA', () => {
                 .find('[data-test="ai-allowance"]')
                 .exists(),
         ).toBe(false);
+    });
+});
+
+describe('settings/Plan — áreas experimentais', () => {
+    // Dados fictícios.
+    const area: ExperimentalAreaState = {
+        key: 'accompaniment',
+        name: 'Educação Especial e Inclusão',
+        requestUrl: '/areas-experimentais/educacao-especial',
+        conditionsUrl: '/condicoes-educacao-especial',
+        conditionsAvailable: true,
+        areaUrl: '/acompanhamento',
+        status: 'available',
+        canRequest: false,
+        needsNewAcceptance: false,
+        otherAccess: false,
+        until: '30/06/2027',
+        accessUntil: null,
+        request: {
+            status: 'declined',
+            statusLabel: 'Recusado',
+            createdAt: '15/10/2026',
+            decidedAt: '16/10/2026',
+        },
+    };
+
+    it('sem a prop, a página fica a de antes', () => {
+        const wrapper = mountPage();
+
+        expect(
+            wrapper.find('[data-test="experimental-areas-entry"]').exists(),
+        ).toBe(false);
+    });
+
+    it('mostra uma entrada fixa com o estado e a ligação ao pedido', () => {
+        const wrapper = mountPage({ experimentalAreas: [area] });
+        const entry = wrapper.find('[data-test="experimental-areas-entry"]');
+
+        expect(entry.text()).toContain(
+            'Educação Especial e Inclusão — Pedido recusado · Ver',
+        );
+        expect(entry.find('a').attributes('href')).toBe(
+            '/areas-experimentais/educacao-especial',
+        );
+    });
+
+    it('com a área ativa mostra a data da concessão', () => {
+        const wrapper = mountPage({
+            experimentalAreas: [
+                { ...area, status: 'active', accessUntil: '15/06/2027' },
+            ],
+        });
+
+        expect(
+            wrapper.find('[data-test="experimental-areas-entry"]').text(),
+        ).toContain('Disponível até 15/06/2027');
     });
 });
