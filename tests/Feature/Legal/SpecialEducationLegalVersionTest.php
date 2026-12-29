@@ -182,6 +182,9 @@ class SpecialEducationLegalVersionTest extends TestCase
             'apenas os profissionais autorizados',
             'quem atribui os acompanhamentos vê a lista das atribuições que gere, e não o que nelas se escreve',
             'As anotações privadas nunca são partilhadas.',
+            'sabem que ele é acompanhado, por quem e com que responsabilidade, e veem os apoios planeados',
+            'O perfil pedagógico é um registo comum a quem trabalha hoje com o aluno',
+            'Os professores das turmas não veem o diário, as observações individuais nem o que não foi partilhado.',
             // Cifra, IA, acesso técnico.
             'são guardados cifrados na base de dados',
             'não é cifrada',
