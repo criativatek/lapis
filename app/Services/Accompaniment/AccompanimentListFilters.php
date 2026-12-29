@@ -12,7 +12,7 @@ use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Models\SupportModality;
 use App\Models\User;
-use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolClass;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -38,7 +38,8 @@ use Illuminate\Validation\Rule;
  *
  * PARÂMETROS NO URL, validados aqui: um valor inválido — de outra organização, fora do vocabulário,
  * um array — é IGNORADO (a lista abre sem esse filtro, e a página diz quais estão aplicados). A
- * turma valida-se pela organização corrente (BelongsToCurrentOrganization), nunca por `exists:`.
+ * turma valida-se pela organização corrente e só entre as da escola (BelongsToCurrentOrganizationSchoolClass),
+ * nunca por `exists:`.
  */
 final class AccompanimentListFilters
 {
@@ -119,7 +120,7 @@ final class AccompanimentListFilters
 
         // A turma: só as da escola (como as linhas da lista), e sempre na organização corrente.
         $validator = Validator::make($query, [
-            'turma' => ['nullable', 'string', 'max:26', new BelongsToCurrentOrganization(SchoolClass::class, 'ulid', fn ($classQuery) => $classQuery->inSchool())],
+            'turma' => ['nullable', 'string', 'max:26', new BelongsToCurrentOrganizationSchoolClass('ulid')],
             'ano' => ['nullable', 'string', 'max:40', Rule::in($gradeLevels)],
             'responsabilidade' => ['nullable', 'string', Rule::enum(AccompanimentResponsibility::class)],
             'nivel' => ['nullable', 'string', Rule::enum(SupportMeasureLevel::class)],
