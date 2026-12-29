@@ -16,7 +16,10 @@ use Illuminate\Validation\ValidationException;
 class SaveGridComment
 {
     /**
-     * @return array{result: 'saved'|'conflict', comment: string|null, version: int}
+     * Quando a identificação do estudante foi retirada, a recusa diz porquê (`reason`): o ecrã não
+     * propõe substituir, e o texto escrito fica no ecrã para ser copiado, sem nunca ser gravado.
+     *
+     * @return array{result: 'saved'|'conflict', comment: string|null, version: int, reason?: 'identification_removed'}
      */
     public function execute(HigherEducationGrid $grid, string $enrollmentUlid, ?string $comment, int $version, User $actor): array
     {
@@ -38,7 +41,7 @@ class SaveGridComment
             $stored = HigherEducationGridStudent::query()->where('grid_id', $locked->id)->where('enrollment_id', $enrollment->getKey())->lockForUpdate()->first();
             $current = $stored?->comment;
             if ($removed) {
-                return ['result' => 'conflict', 'comment' => null, 'version' => $stored->comment_version ?? 0];
+                return ['result' => 'conflict', 'reason' => 'identification_removed', 'comment' => null, 'version' => $stored->comment_version ?? 0];
             }
             if ($current === $comment) {
                 return ['result' => 'saved', 'comment' => $current, 'version' => $stored->comment_version ?? 0];
