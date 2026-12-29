@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PlatformSetting;
 use App\Support\Commercial\CommercialOffer;
+use App\Support\ExperimentalAreas\PublicExperimentalAreas;
 use App\Support\Landing\PlanCards;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Seo\PublicPages;
@@ -41,6 +42,8 @@ class MarketingController extends Controller
             'seoTitle' => $this->seoTitle('marketing/Features', '/funcionalidades'),
             'offer' => fn (): array => $this->offer->publicPayload(),
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
+            // Só com a Educação Especial e Inclusão aberta; desligada, nenhuma chave a mais.
+            ...PublicExperimentalAreas::props(),
         ]);
     }
 
@@ -72,6 +75,8 @@ class MarketingController extends Controller
             // nunca uma contagem de lugares.
             'offer' => fn (): array => $this->offer->publicPayload(),
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
+            // A linha da Educação Especial e Inclusão na comparação; desligada, nenhuma chave a mais.
+            ...PublicExperimentalAreas::props(),
         ]);
     }
 

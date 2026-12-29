@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PlatformSetting;
 use App\Support\Commercial\CommercialOffer;
+use App\Support\ExperimentalAreas\PublicExperimentalAreas;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -45,6 +46,9 @@ class HomeController extends Controller
         return Inertia::render('Welcome', [
             'offer' => fn (): array => $offer->publicPayload(),
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
+            // O bloco da Educação Especial e Inclusão (e o conjunto, com o Ensino Superior também
+            // aberto). Com a área desligada não acrescenta nenhuma chave: a página fica a de sempre.
+            ...PublicExperimentalAreas::props(),
         ]);
     }
 }

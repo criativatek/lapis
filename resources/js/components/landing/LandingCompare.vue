@@ -10,6 +10,11 @@ import {
     PRO_HIGHLIGHTS,
 } from './commercial';
 import type { CompareRow, RowAvailability } from './commercial';
+import {
+    HIGHER_EDUCATION_ONLY_NOTE,
+    specialEducationPlanLine,
+} from './experimentalAreas';
+import type { PublicExperimentalAreas } from './experimentalAreas';
 import LandingSection from './LandingSection.vue';
 import { aiLabel } from './offer';
 import type { Offer } from './offer';
@@ -38,7 +43,15 @@ import type { LandingPlan } from './types';
  * free, and the browser's own find-in-page can open a closed one.
  */
 
-const props = defineProps<{ plans: LandingPlan[]; offer: Offer }>();
+const props = defineProps<{
+    plans: LandingPlan[];
+    offer: Offer;
+    /**
+     * Só com a Educação Especial e Inclusão aberta. Desligada, por baixo da
+     * tabela fica a nota de sempre, palavra por palavra.
+     */
+    experimentalAreas?: PublicExperimentalAreas;
+}>();
 
 const rowLabel = (row: CompareRow): string =>
     row.ai ? aiLabel(row.label, props.offer, row.ai) : row.label;
@@ -319,7 +332,29 @@ const hasPlanned = () =>
         </details>
 
         <!-- Fora do <details>: quem não abre a tabela também tem de saber. -->
+        <template v-if="experimentalAreas">
+            <!-- A área aberta: a sua linha, sem preço. A nota fica só para o
+                 Superior quando ele continua a ser ativado caso a caso. -->
+            <p
+                data-test="experimental-area-accompaniment-plan"
+                class="mt-6 max-w-3xl text-[15px] leading-relaxed font-medium text-pretty text-slate-800"
+            >
+                {{
+                    specialEducationPlanLine(
+                        experimentalAreas.accompaniment.until,
+                    )
+                }}
+            </p>
+            <p
+                v-if="experimentalAreas.higherEducation === null"
+                data-test="experimental-areas"
+                class="mt-2 max-w-3xl text-sm leading-relaxed text-pretty text-muted-foreground"
+            >
+                {{ HIGHER_EDUCATION_ONLY_NOTE }}
+            </p>
+        </template>
         <p
+            v-else
             data-test="experimental-areas"
             class="mt-6 max-w-3xl text-sm leading-relaxed text-pretty text-muted-foreground"
         >
