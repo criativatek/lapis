@@ -25,6 +25,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.15] — 2026-12-30
+
+> **Partilhar um elemento de avaliação com um colega da escola.** Uma migração aditiva.
+
+### Novo
+- Partilhar um elemento de avaliação com um colega da escola: na grelha de um elemento, «Partilhar com um colega» partilha só a estrutura (questões, cotações, domínios e critérios de correção), nunca os dados registados sobre os alunos. O colega encontra-o em «Partilhados comigo», ao criar um elemento, e copia-o para a sua turma. A partilha pode ser retirada a qualquer momento e deixa de valer se o autor deixar a turma ou a escola; as cópias já feitas ficam com quem as fez.
+
+### Interno
+- Tabela `material_shares` (migração aditiva e reversível, com âmbito de organização); partilhas revogadas ao perder a turma e ao sair da escola; eventos de auditoria `material_share.*`, só com identificadores. Não entra nas cópias de segurança e não muda a versão do esquema.
+- Infraestrutura de áreas experimentais, desligada por omissão (Educação Especial e Inclusão): concessão de campanha, consulta depois do fim e revogação, sem efeito enquanto não for ativada.
+- Textos legais da partilha de materiais pedagógicos preparados atrás de datas próprias, ainda não definidas: os documentos em vigor não mudam.
+
 ## [0.335.14] — 2026-12-29
 
 > **O encerramento de uma conta pessoal passa a retirar também os textos livres individuais sobre os alunos.** Sem migrações.
