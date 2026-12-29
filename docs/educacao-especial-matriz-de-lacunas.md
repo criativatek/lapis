@@ -102,6 +102,38 @@ fase» segue as decisões de 2026-12-10 ([product-direction](product-direction.m
 | EE23 | parcial | Um só ponto de acesso ao aluno (`StudentAccess`), tabela de leitura com um teste por tipo, 404 a quem não tem relação, matrizes de rotas, textos e relatórios cifrados, auditoria sem texto, nada em IA, pesquisa, emails ou títulos (§10.11–§10.24, §12.4) | Auditoria de acessos (leituras), não só de escritas; proteção de anexos, quando os houver |
 | EE24 | por fazer | Exportação pessoal versionada (esquema v43) com restauro numa conta pessoal ([backup-schema.md](backup-schema.md)) | Formatos estruturados de EE; integração externa |
 
+## Estado em 0.335.13 (2026-12-29)
+
+Atualização factual sobre a tabela anterior, confrontada com o código em `main`; o resto do documento
+mantém-se como foi escrito.
+
+- **Publicação.** O módulo `accompaniment` («Educação Especial e Inclusão») faz parte das versões
+  publicadas e continua fora de todos os planos: abre-se só por concessão a uma organização
+  (`organization_module_overrides`, `database/seeders/EntitlementsSeeder.php`). Deixa de valer a frase
+  «nada disto está disponível a utilizadores reais» da secção anterior: está disponível às organizações
+  com a concessão.
+- **EE01 — várias responsabilidades.** Um acompanhamento tem uma ou mais responsabilidades, numa tabela
+  própria (`accompaniment_responsibilities`, migração `2027_01_02_000100`; `App\Models\Accompaniment`). A
+  coluna `responsibility` ficou como legado (a principal).
+- **EE03 — filtros da lista (0.335.13).** A lista «Alunos acompanhados» (`AccompanimentController::index`)
+  ganhou filtros no servidor, com o estado no URL: responsabilidade (nas vistas «Em curso» e
+  «Terminados»), turma, ano de escolaridade (`classes.grade_level`), nível da medida e medida
+  (`SupportMeasureLevel`, `SupportMeasureCode`, lidos como a ficha os lê — `AccompaniedMeasures`),
+  modalidade de apoio (`SupportModality`, apoios em vigor hoje) e «com medidas a rever»
+  (`Intervention::scopeNeedingReview`). Os filtros da vista «Em curso» só encontram acompanhamentos em
+  vigor hoje; nenhum alarga a lista própria (`AccompanimentListFilters`;
+  `tests/Feature/Accompaniment/AccompanimentListFiltersTest.php`). **Continuam por fazer:** escola (não há
+  entidade de escola dentro da organização), ciclo (não há regra que derive o ciclo do ano de
+  escolaridade, que é texto livre), filtro por outros profissionais (a lista é só a própria; a vista do
+  responsável da organização é outra) e grupos transversais de alunos.
+- **EE14 — colaboração entre contas pessoais.** Implementada (`App\Actions\Collaboration`), atrás da chave
+  `LAPIS_PERSONAL_COLLABORATION_ENABLED`, **desligada por omissão** (`config/lapis.php`,
+  `personal_collaboration_enabled`); desligada, as rotas respondem 404
+  ([colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md)).
+- **EE24 — cópia de segurança.** O esquema atual é o **v60**
+  (`App\Support\Import\Backup\BackupSchemaCompatibility::CURRENT`; mínimo lido: v2), não o v43 da tabela
+  anterior.
+
 ## Matriz completa
 
 ### EE01 — Perfil profissional
