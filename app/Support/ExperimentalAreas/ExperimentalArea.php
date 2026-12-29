@@ -88,7 +88,8 @@ final class ExperimentalArea
     }
 
     /**
-     * As concessões desta área numa organização (todas: em vigor, terminadas e revogadas).
+     * As concessões desta área numa organização (todas: em vigor, terminadas e revogadas): o motivo
+     * fixo da área E o módulo da área. Um motivo igual numa concessão de outro módulo não conta.
      *
      * @return Builder<CapabilityGrant>
      */
@@ -97,7 +98,17 @@ final class ExperimentalArea
         return CapabilityGrant::query()
             ->withoutGlobalScope('organization')
             ->where('organization_id', $organization instanceof Organization ? $organization->getKey() : $organization)
-            ->where('reason', $this->grantReason);
+            ->where('reason', $this->grantReason)
+            ->whereHas('modules', fn ($query) => $query->where('key', $this->moduleKey));
+    }
+
+    /** Se existe alguma concessão desta área, em qualquer organização e em qualquer estado. */
+    public function hasAnyGrant(): bool
+    {
+        return CapabilityGrant::query()
+            ->withoutGlobalScope('organization')
+            ->where('reason', $this->grantReason)
+            ->exists();
     }
 
     /** Se a organização tem agora uma concessão desta área em vigor. */

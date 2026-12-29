@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\ExperimentalAreas;
 
+use App\Actions\Entitlements\RenewCapabilityGrant;
 use App\Actions\Entitlements\RevokeCapabilityGrant;
 use App\Http\Middleware\RequireModule;
 use App\Models\CapabilityGrant;
@@ -14,9 +15,12 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\ExperimentalCapabilities;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\Activation;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -164,49 +168,141 @@ class ExperimentalAreaSharedCodeNonRegressionTest extends TestCase
         $this->assertSame(200, ExperimentalCapabilities::suggestedDays(['accompaniment']));
     }
 
-    #[Test]
-    public function entitlements_resolve_the_higher_education_exactly_as_before(): void
+    /**
+     * A matriz de estados: módulos principais × plano × exceção × concessão manual (e as concessões da
+     * área), com valores FIXOS — os que o código dava antes da área existir.
+     *
+     * A = Allowed, R = ReadOnly, L = Locked; por ordem: records, collaboration_initiate, audit_log,
+     * accompaniment, higher_education.
+     *
+     * @return array<string, array{0: string, 1: list<array<int, string>>, 2: string}>
+     */
+    public static function stateMatrix(): array
     {
-        $teacher = User::factory()->create();
-        $organization = $teacher->personalOrganization();
-        // Uma ativação autónoma do Superior já expirada: consulta (regra do Superior).
-        $this->grant($organization, Activation::GRANT_REASON, 'higher_education', '2026-09-01 10:00:00', '2026-10-01 10:00:00');
-        $before = $this->states($organization);
-        $this->assertSame(AccessState::ReadOnly, $before['higher_education']);
-        $this->assertSame(AccessState::Locked, $before['accompaniment']);
+        $expired = ['2026-09-01 10:00:00', '2026-10-01 10:00:00'];
+        $inForce = ['2026-10-01 10:00:00', '2026-12-30 10:00:00'];
 
-        // Área ligada, sem concessões: nada muda.
+        return [
+            'Base' => ['base', [], 'ALLLL'],
+            'Pro' => ['pro', [], 'AALLL'],
+            'Institucional' => ['institutional', [], 'AAALL'],
+            'Base + exceção accompaniment ligada' => ['base', [['override', 'accompaniment', 'on']], 'ALLAL'],
+            'Pro + exceção higher_education desligada' => ['pro', [['override', 'higher_education', 'off']], 'AALLL'],
+            'Institucional + exceção records desligada' => ['institutional', [['override', 'records', 'off']], 'LAALL'],
+            'Base + concessão manual accompaniment em vigor' => ['base', [['grant', 'accompaniment', 'Piloto fictício', ...$inForce]], 'ALLAL'],
+            'Base + concessão manual accompaniment terminada' => ['base', [['grant', 'accompaniment', 'Piloto fictício', ...$expired]], 'ALLLL'],
+            'Pro + concessão manual higher_education terminada' => ['pro', [['grant', 'higher_education', 'Piloto fictício', ...$expired]], 'AALLR'],
+            'Base + autoativação do Superior terminada' => ['base', [['grant', 'higher_education', 'self_activation', ...$expired]], 'ALLLR'],
+            'Institucional + exceção accompaniment desligada + concessão manual' => ['institutional', [['override', 'accompaniment', 'off'], ['grant', 'accompaniment', 'Piloto fictício', ...$inForce]], 'AAALL'],
+            // As concessões da área (só existem por GrantExperimentalAreaAccess).
+            'Base + concessão da área terminada' => ['base', [['grant', 'accompaniment', 'area', ...$expired]], 'ALLRL'],
+            'Base + concessão da área terminada e revogada' => ['base', [['grant', 'accompaniment', 'area', ...$expired, 'revoked']], 'ALLLL'],
+            'Base + motivo da área noutro módulo (não conta)' => ['base', [['grant', 'higher_education', 'area', ...$expired]], 'ALLLR'],
+            'Base + concessão da área terminada + exceção desligada' => ['base', [['grant', 'accompaniment', 'area', ...$expired], ['override', 'accompaniment', 'off']], 'ALLLL'],
+        ];
+    }
+
+    /**
+     * @param  list<array<int, string>>  $extras
+     */
+    #[Test]
+    #[DataProvider('stateMatrix')]
+    public function the_states_are_fixed_with_the_area_off_and_on(string $plan, array $extras, string $expected): void
+    {
+        $owner = User::factory()->create();
+        $organization = $plan === 'institutional'
+            ? Organization::factory()->institutional()->create(['owner_id' => $owner->id])
+            : $owner->personalOrganization();
+        $this->subscribeOrganizationTo($organization, $plan);
+
+        foreach ($extras as $extra) {
+            if ($extra[0] === 'override') {
+                $this->overrideModule($organization, $extra[1], $extra[2] === 'on');
+
+                continue;
+            }
+
+            $reason = match ($extra[2]) {
+                'area' => $this->campaignReason(),
+                'self_activation' => Activation::GRANT_REASON,
+                default => $extra[2],
+            };
+            $grant = $this->grant($organization, $reason, $extra[1], $extra[3], $extra[4]);
+
+            if (($extra[5] ?? null) === 'revoked') {
+                $grant->forceFill(['revoked_at' => now(), 'revoked_by' => $this->admin->id])->save();
+            }
+        }
+
+        $letters = ['A' => AccessState::Allowed, 'R' => AccessState::ReadOnly, 'L' => AccessState::Locked];
+        $keys = ['records', 'collaboration_initiate', 'audit_log', 'accompaniment', 'higher_education'];
+        $want = array_combine($keys, array_map(fn (string $letter): AccessState => $letters[$letter], str_split($expected)));
+        ksort($want);
+        $pick = function () use ($organization, $want): array {
+            $states = array_intersect_key($this->states($organization), $want);
+            ksort($states);
+
+            return $states;
+        };
+
+        // Área desligada (omissão).
+        $this->assertSame($want, $pick(), 'Área desligada');
+
+        // Área ligada, com data: os estados não dependem da configuração.
         $this->areaUntil('2027-06-30');
-        $this->assertSame($before, $this->states($organization));
-
-        // Uma experimentação da área terminada: só `accompaniment` muda (para consulta).
-        $this->grant($organization, $this->campaignReason(), 'accompaniment', '2026-09-01 10:00:00', '2026-10-01 10:00:00');
-        $after = $this->states($organization);
-        $this->assertSame(AccessState::ReadOnly, $after['accompaniment']);
-        unset($before['accompaniment'], $after['accompaniment']);
-        $this->assertSame($before, $after);
-
-        // E uma ativação do Superior que nunca existiu não nasce de uma concessão da área.
-        $other = User::factory()->create()->personalOrganization();
-        $this->grant($other, $this->campaignReason(), 'accompaniment', '2026-09-01 10:00:00', '2026-10-01 10:00:00');
-        $this->assertSame(AccessState::Locked, $this->states($other)['higher_education']);
+        $this->assertSame($want, $pick(), 'Área ligada');
     }
 
     #[Test]
-    public function the_area_step_never_reads_a_higher_education_grant_as_its_own(): void
+    public function an_ended_area_grant_changes_only_the_area_module(): void
     {
-        // Uma concessão manual do Superior que terminou segue a regra do Superior (conclusão e
-        // consulta), com a área desligada ou ligada, e não abre a área.
         $organization = User::factory()->create()->personalOrganization();
-        $this->grant($organization, 'Piloto fictício', 'higher_education', '2026-09-01 10:00:00', '2026-10-01 10:00:00');
+        $this->grant($organization, Activation::GRANT_REASON, 'higher_education', '2026-09-01 10:00:00', '2026-10-01 10:00:00');
         $before = $this->states($organization);
 
-        $this->areaUntil('2027-06-30');
+        $this->grant($organization, $this->campaignReason(), 'accompaniment', '2026-09-01 10:00:00', '2026-10-01 10:00:00');
         $after = $this->states($organization);
 
-        $this->assertSame($before, $after);
+        $this->assertSame(AccessState::Locked, $before['accompaniment']);
+        $this->assertSame(AccessState::ReadOnly, $after['accompaniment']);
         $this->assertSame(AccessState::ReadOnly, $after['higher_education']);
-        $this->assertSame(AccessState::Locked, $after['accompaniment']);
+        unset($before['accompaniment'], $after['accompaniment']);
+        $this->assertSame($before, $after);
+    }
+
+    #[Test]
+    public function without_any_area_grant_the_resolution_makes_no_query_per_organization(): void
+    {
+        $organizations = [User::factory()->create()->personalOrganization(), User::factory()->create()->personalOrganization(), User::factory()->create()->personalOrganization()];
+        app(Entitlements::class)->flush();
+        $reasonQueries = 0;
+        $reason = $this->campaignReason();
+        DB::listen(function (QueryExecuted $query) use (&$reasonQueries, $reason): void {
+            if (in_array($reason, $query->bindings, true)) {
+                $reasonQueries++;
+            }
+        });
+
+        foreach ($organizations as $organization) {
+            app(Entitlements::class)->accessStateFor($organization, 'accompaniment');
+        }
+
+        // Uma só consulta (memorizada) para saber que não há concessões da área em lado nenhum.
+        $this->assertSame(1, $reasonQueries);
+    }
+
+    #[Test]
+    public function renewing_a_higher_education_self_activation_keeps_the_renewal_prefix(): void
+    {
+        $organization = User::factory()->create()->personalOrganization();
+        $grant = $this->grant($organization, Activation::GRANT_REASON, 'higher_education', '2026-10-01 10:00:00', '2027-01-01 10:00:00');
+        $manual = $this->grant($organization, 'Piloto fictício', 'accompaniment', '2026-10-01 10:00:00', '2026-12-30 10:00:00');
+
+        $renewal = app(RenewCapabilityGrant::class)->handle($grant, $this->admin, 30);
+        $manualRenewal = app(RenewCapabilityGrant::class)->handle($manual, $this->admin, 30);
+
+        $this->assertSame('Renovação: '.Activation::GRANT_REASON, $renewal->reason);
+        $this->assertSame('Renovação: Piloto fictício', $manualRenewal->reason);
     }
 
     private function middlewareMessage(Organization $organization, string $module): ?string

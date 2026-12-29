@@ -44,7 +44,8 @@ class GrantExperimentalAreaAccess
             ? [ExperimentalArea::REQUEST, ExperimentalArea::SELF_SERVICE]
             : [ExperimentalArea::SELF_SERVICE];
 
-        if (! in_array($area->activation(), $allowedModes, true)) {
+        // Só a plataforma ou o dono da conta: nem a resposta idempotente se dá a outra pessoa.
+        if ((! $byPlatform && ! $grantedBy->owns($organization)) || ! in_array($area->activation(), $allowedModes, true)) {
             throw ValidationException::withMessages(['area' => __('A experimentação desta área não está disponível para esta conta.')]);
         }
 

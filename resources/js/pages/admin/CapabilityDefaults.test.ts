@@ -47,7 +47,13 @@ const vouchers = (endsOn: string | null) =>
         },
     });
 
-const account = (endsOn: string | null) =>
+const account = (
+    endsOn: string | null,
+    capabilityGrants: unknown[] = [],
+    capabilityDefaults: ReturnType<typeof defaults> & {
+        experimentalDaysByKey?: Record<string, number>;
+    } = defaults(endsOn),
+) =>
     mount(CommercialAccount, {
         props: {
             account: {
@@ -67,8 +73,8 @@ const account = (endsOn: string | null) =>
             condition_locked: false,
             founderSeat: null,
             capabilityModules: modules,
-            capabilityGrants: [],
-            capabilityDefaults: defaults(endsOn),
+            capabilityGrants,
+            capabilityDefaults,
         },
     });
 
@@ -120,5 +126,98 @@ describe.each([
         expect(duration(wrapper)).toContain('90');
         expect(duration(wrapper)).not.toContain('246');
         expect(wrapper.text()).not.toContain('31/08/2027');
+    });
+});
+
+describe.each([
+    [
+        'códigos',
+        (byKey: Record<string, number>) =>
+            mount(CapabilityVouchers, {
+                props: {
+                    modules,
+                    presets: [],
+                    organizations: [],
+                    vouchers: [],
+                    capabilityDefaults: {
+                        ...defaults('31/08/2027'),
+                        experimentalDaysByKey: byKey,
+                    },
+                },
+            }),
+    ],
+    [
+        'conta',
+        (byKey: Record<string, number>) =>
+            account('31/08/2027', [], {
+                ...defaults('31/08/2027'),
+                experimentalDaysByKey: byKey,
+            }),
+    ],
+])('duração sugerida pelo servidor (%s)', (_, page) => {
+    async function suggested(keys: string[]): Promise<string[]> {
+        const wrapper = page({ accompaniment: 200, higher_education: 246 });
+
+        for (const key of keys) {
+            await wrapper
+                .get(`input[type="checkbox"][value="${key}"]`)
+                .setValue(true);
+        }
+
+        await nextTick();
+
+        return wrapper
+            .findAll('input[type="number"]')
+            .map((input) => (input.element as HTMLInputElement).value);
+    }
+
+    it('usa os dias que o servidor calcula para cada capacidade', async () => {
+        expect(await suggested(['accompaniment'])).toContain('200');
+        expect(await suggested(['higher_education'])).toContain('246');
+    });
+
+    it('com várias capacidades, vale a menor', async () => {
+        const values = await suggested(['higher_education', 'accompaniment']);
+
+        expect(values).toContain('200');
+        expect(values).not.toContain('246');
+    });
+});
+
+describe('revogar uma concessão de área terminada', () => {
+    const grant = (reason: string, areaGrant: boolean) => ({
+        ulid: reason,
+        source: 'direct',
+        reason,
+        startsAt: '2026-10-15T10:00:00+01:00',
+        expiresAt: '2026-11-15T10:00:00+00:00',
+        revokedAt: null,
+        active: false,
+        scheduled: false,
+        modules: [modules[0]],
+        renewalDays: 90,
+        areaGrant,
+    });
+
+    it('oferece «Revogar» só à da área e avisa que revoga as outras da mesma área', async () => {
+        const confirm = vi.fn(() => false);
+        vi.stubGlobal('confirm', confirm);
+        const wrapper = account(null, [
+            grant('Concessão da área', true),
+            grant('Piloto', false),
+        ]);
+
+        const buttons = wrapper.findAll(
+            '[data-testid="capability-grant-revoke"]',
+        );
+
+        expect(buttons).toHaveLength(1);
+        await buttons[0].trigger('click');
+        expect(confirm).toHaveBeenCalledWith(
+            expect.stringContaining(
+                'outras concessões não revogadas da mesma área',
+            ),
+        );
+        vi.unstubAllGlobals();
     });
 });

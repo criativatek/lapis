@@ -2,6 +2,7 @@
 
 namespace App\Support\ExperimentalAreas;
 
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -37,12 +38,37 @@ final class ExperimentalAreas
         return $reason === null ? null : new ExperimentalArea($key, $reason);
     }
 
-    /** A área a que pertence uma concessão com este motivo, se pertencer a alguma. */
+    /**
+     * A área a que pertence uma concessão com este motivo, se pertencer a alguma. A comparação segue
+     * a colação da base de dados (`utf8mb4_unicode_ci`): sem distinguir maiúsculas, acentos nem
+     * espaços nas pontas — o que o MySQL dá como igual, aqui também é.
+     */
     public static function forGrantReason(?string $reason): ?ExperimentalArea
     {
-        $key = $reason === null ? false : array_search($reason, self::GRANT_REASONS, true);
+        if ($reason === null) {
+            return null;
+        }
 
-        return $key === false ? null : new ExperimentalArea($key, self::GRANT_REASONS[$key]);
+        $normalized = self::normalize($reason);
+
+        foreach (self::GRANT_REASONS as $key => $grantReason) {
+            if (self::normalize($grantReason) === $normalized) {
+                return new ExperimentalArea($key, $grantReason);
+            }
+        }
+
+        return null;
+    }
+
+    /** Se este motivo está reservado às concessões de uma área (não se usa numa atribuição manual). */
+    public static function isReservedReason(?string $reason): bool
+    {
+        return self::forGrantReason($reason) !== null;
+    }
+
+    private static function normalize(string $value): string
+    {
+        return mb_strtolower(Str::ascii(trim($value)));
     }
 
     /**

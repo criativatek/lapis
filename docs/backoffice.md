@@ -463,12 +463,18 @@ nem versões de plano.
    - `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL` = último dia incluído (AAAA-MM-DD, fim do dia no
      fuso da organização). Sem data, ou com uma data passada ou ilegível, a área está fechada.
      Com data, a sugestão de duração do Backoffice para «Acompanhamento» passa a chegar a esse
-     dia (como a do Superior).
+     dia (como a do Superior). Os formulários (ficha comercial e códigos) usam os dias que o
+     servidor calcula para cada capacidade (`capabilityDefaults.experimentalDaysByKey`); com
+     várias capacidades experimentais vale a menor.
 
    Regras: só contas pessoais vivas com um plano em vigor; numa instituição decide a
    administração; um override `enabled = false` vence; uma atribuição do módulo revogada não se
    repõe pela adesão. Revogar uma atribuição da área revoga as outras da mesma área na mesma
-   organização (as manuais não). **Fim pela data:** ao contrário do ponto 5, a área fica em
+   organização (as manuais não). Renovar uma atribuição da área mantém o motivo fixo (as outras
+   renovações continuam a gravar «Renovação: …»). O motivo fixo está reservado: uma atribuição
+   manual com o mesmo texto (mesmo com outras maiúsculas ou acentos) é recusada. Na ficha
+   comercial, uma atribuição da área terminada e não revogada continua a mostrar «Revogar»:
+   revogá-la fecha a consulta. **Fim pela data:** ao contrário do ponto 5, a área fica em
    consulta e exportação (`ReadOnly`) para quem aderiu — nunca fecha a quem lá tem trabalho; uma
    revogação fecha-a (`Locked`). Auditoria: `experimental_area.activated` (pelo próprio, na
    organização) e `experimental_area.granted` (pela plataforma).

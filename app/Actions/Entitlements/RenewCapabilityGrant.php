@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\ExperimentalCapabilities;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -63,7 +64,11 @@ class RenewCapabilityGrant
                 'source' => CapabilityGrantSource::Direct,
                 'capability_voucher_id' => null,
                 'granted_by' => $operator->getKey(),
-                'reason' => mb_substr('Renovação: '.($grant->reason ?? 'atribuição temporária'), 0, 500),
+                // Uma concessão de área experimental mantém o motivo fixo da área: é ele que a
+                // reconhece (revogação conjunta, consulta depois do fim, estado da adesão).
+                'reason' => ExperimentalAreas::forGrantReason($grant->reason) !== null
+                    ? $grant->reason
+                    : mb_substr('Renovação: '.($grant->reason ?? 'atribuição temporária'), 0, 500),
                 'starts_at' => $startsAt,
                 'expires_at' => ExperimentalCapabilities::expiresAt($grant->modules->pluck('key')->all(), $startsAt, $durationDays),
             ]);

@@ -3,12 +3,14 @@
 namespace Tests\Feature\ExperimentalAreas;
 
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
+use App\Actions\Entitlements\RenewCapabilityGrant;
 use App\Actions\Entitlements\RevokeCapabilityGrant;
 use App\Actions\ExperimentalAreas\GrantExperimentalAreaAccess;
 use App\Models\Accompaniment;
 use App\Models\AuditEvent;
 use App\Models\CapabilityGrant;
 use App\Models\CapabilityGrantSource;
+use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationSubscription;
 use App\Models\SchoolClass;
@@ -22,6 +24,7 @@ use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\Trial\TrialEligibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -404,6 +407,145 @@ class ExperimentalAreaCoreTest extends TestCase
 
         $this->travel(31)->days();
 
+        $this->assertSame(AccessState::Locked, $this->state());
+    }
+
+    #[Test]
+    public function a_renewal_keeps_the_area_and_revoking_the_renewal_ends_both(): void
+    {
+        $this->open();
+        $original = $this->grantFor();
+
+        $renewal = app(RenewCapabilityGrant::class)->handle($original, $this->admin, 30);
+
+        $this->assertSame($this->area()->grantReason(), $renewal->reason);
+        $this->assertTrue($renewal->starts_at->equalTo($original->fresh()?->expires_at));
+
+        app(RevokeCapabilityGrant::class)->handle($renewal, $this->admin);
+
+        $this->assertNotNull($original->fresh()?->revoked_at);
+        $this->assertSame(AccessState::Locked, $this->state());
+        $this->assertSame(ExperimentalAreaActivation::UNAVAILABLE, $this->activationStatus());
+
+        // Nem depois do fim de ambas fica em consulta.
+        $this->travelTo(Carbon::parse('2027-08-15 10:00:00', 'Europe/Lisbon'));
+        $this->assertSame(AccessState::Locked, $this->state());
+    }
+
+    #[Test]
+    public function during_a_renewal_the_status_is_active_and_revoking_the_original_ends_both(): void
+    {
+        $this->open();
+        $original = $this->grantFor();
+        $renewal = app(RenewCapabilityGrant::class)->handle($original, $this->admin, 30);
+
+        // Já na renovação: o acesso e o estado da adesão dizem o mesmo.
+        $this->travelTo(Carbon::parse('2027-07-05 10:00:00', 'Europe/Lisbon'));
+        $this->assertSame(AccessState::Allowed, $this->state());
+        $this->assertSame(ExperimentalAreaActivation::ACTIVE, $this->activationStatus());
+
+        // Terminada também a renovação: consulta, e a adesão diz «terminada».
+        $this->travelTo(Carbon::parse('2027-08-01 10:00:00', 'Europe/Lisbon'));
+        $this->assertSame(AccessState::ReadOnly, $this->state());
+        $this->assertSame(ExperimentalAreaActivation::ENDED, $this->activationStatus());
+
+        // Revogar a original (já terminada) fecha tudo.
+        app(RevokeCapabilityGrant::class)->handle($original, $this->admin);
+        $this->assertNotNull($renewal->fresh()?->revoked_at);
+        $this->assertSame(AccessState::Locked, $this->state());
+        $this->assertSame(ExperimentalAreaActivation::UNAVAILABLE, $this->activationStatus());
+    }
+
+    #[Test]
+    public function revoking_the_original_while_the_renewal_is_in_force_closes_the_area(): void
+    {
+        $this->open();
+        $original = $this->grantFor();
+        $renewal = app(RenewCapabilityGrant::class)->handle($original, $this->admin, 30);
+        $this->travelTo(Carbon::parse('2027-07-05 10:00:00', 'Europe/Lisbon'));
+
+        app(RevokeCapabilityGrant::class)->handle($original, $this->admin);
+
+        $this->assertNotNull($renewal->fresh()?->revoked_at);
+        $this->assertSame(AccessState::Locked, $this->state());
+    }
+
+    #[Test]
+    public function nobody_but_the_owner_or_the_platform_gets_even_the_existing_grant(): void
+    {
+        $this->open();
+        $this->grantFor();
+        $stranger = User::factory()->create();
+
+        $this->assertRefused(fn () => $this->grantFor(by: $stranger));
+        $this->assertSame(1, $this->grantsOf($this->organization));
+    }
+
+    #[Test]
+    public function the_area_reason_is_recognised_as_the_database_compares_it(): void
+    {
+        $reason = $this->area()->grantReason();
+
+        $this->assertSame('accompaniment', ExperimentalAreas::forGrantReason($reason)?->key());
+        $this->assertSame('accompaniment', ExperimentalAreas::forGrantReason(' EXPERIMENTACAO DA AREA — educacao especial e inclusao ')?->key());
+        $this->assertNull(ExperimentalAreas::forGrantReason('Piloto fictício'));
+        $this->assertNull(ExperimentalAreas::forGrantReason(null));
+    }
+
+    #[Test]
+    public function a_manual_grant_cannot_use_the_reserved_reason(): void
+    {
+        $url = "/admin/accounts/{$this->organization->ulid}/capability-grants";
+
+        foreach ([$this->area()->grantReason(), 'experimentação DA ÁREA — Educação Especial e Inclusão', 'Experimentacao da area — educacao especial e inclusao'] as $reason) {
+            $this->actingAs($this->admin)->post($url, ['module_keys' => ['accompaniment'], 'duration_days' => 30, 'reason' => $reason])
+                ->assertSessionHasErrors('reason');
+        }
+        $this->actingAs($this->admin)->postJson($url, ['module_keys' => ['accompaniment'], 'duration_days' => 30, 'reason' => $this->area()->grantReason()])
+            ->assertUnprocessable();
+        $this->assertSame(0, $this->grantsOf($this->organization));
+
+        $this->actingAs($this->admin)->post($url, ['module_keys' => ['accompaniment'], 'duration_days' => 30, 'reason' => 'Piloto fictício'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->grantsOf($this->organization));
+    }
+
+    #[Test]
+    public function the_area_reason_on_another_module_is_not_an_area_grant(): void
+    {
+        $this->open();
+        $grant = new CapabilityGrant;
+        $grant->forceFill([
+            'organization_id' => $this->organization->id, 'source' => CapabilityGrantSource::Direct, 'capability_voucher_id' => null,
+            'granted_by' => null, 'reason' => $this->area()->grantReason(),
+            'starts_at' => now()->subMonth(), 'expires_at' => now()->subDay(),
+        ])->save();
+        $grant->modules()->attach(Module::query()->where('key', 'calendar_import')->firstOrFail()->getKey());
+
+        $this->assertFalse($this->area()->hasExpiredGrant($this->organization));
+        $this->assertSame(AccessState::Locked, $this->state());
+        $this->assertSame(ExperimentalAreaActivation::AVAILABLE, $this->activationStatus());
+    }
+
+    #[Test]
+    public function the_backoffice_offers_to_revoke_an_ended_area_grant(): void
+    {
+        $this->open();
+        $this->grantFor();
+        app(GrantCapabilitiesDirectly::class)->handle($this->organization, $this->admin, ['accompaniment'], 30, 'Piloto fictício');
+        $this->travelTo(Carbon::parse('2027-07-02 10:00:00', 'Europe/Lisbon'));
+
+        $this->actingAs($this->admin)->get("/admin/commercial/{$this->organization->ulid}")->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('capabilityGrants', fn (Collection $grants) => $grants->pluck('areaGrant', 'reason')->all() == [
+                    $this->area()->grantReason() => true,
+                    'Piloto fictício' => false,
+                ])
+                ->where('capabilityDefaults.experimentalDaysByKey.accompaniment', 90));
+
+        // E revogá-la depois do fim fecha a consulta.
+        $this->actingAs($this->admin)->post("/admin/accounts/{$this->organization->ulid}/capability-grants/".CapabilityGrant::query()->withoutGlobalScope('organization')
+            ->where('reason', $this->area()->grantReason())->sole()->ulid.'/revoke')->assertRedirect();
         $this->assertSame(AccessState::Locked, $this->state());
     }
 }

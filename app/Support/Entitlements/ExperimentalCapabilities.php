@@ -58,6 +58,23 @@ final class ExperimentalCapabilities
     }
 
     /**
+     * A duração sugerida de cada capacidade experimental sozinha, para os formulários do Backoffice
+     * combinarem como o servidor (a menor das escolhidas), sem repetir a regra no cliente.
+     *
+     * @return array<string, int>
+     */
+    public static function suggestedDaysByKey(?CarbonInterface $from = null): array
+    {
+        $days = [];
+
+        foreach (self::KEYS as $key) {
+            $days[$key] = self::suggestedDays([$key], $from);
+        }
+
+        return $days;
+    }
+
+    /**
      * O dia em que termina a fase experimental do Ensino Superior, só enquanto a sugestão pode lá
      * chegar (configurado e depois do dia de $from).
      */
