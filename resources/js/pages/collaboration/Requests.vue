@@ -112,8 +112,8 @@ function emptyDescription(): string {
             </Link>
         </nav>
 
-        <Button v-if="canFilter" type="button" variant="outline" class="h-auto min-h-11 max-w-full whitespace-normal" :aria-pressed="pendingOnly" data-testid="pending-only" @click="pendingOnly = !pendingOnly">
-            Só os que aguardam a minha ação ({{ pending.length }})
+        <Button v-if="canFilter" type="button" :variant="pendingOnly ? 'default' : 'outline'" class="h-auto min-h-11 max-w-full whitespace-normal" :aria-pressed="pendingOnly" data-testid="pending-only" @click="pendingOnly = !pendingOnly">
+            Só os que esperam uma ação sua ({{ pending.length }})
         </Button>
 
         <EmptyState v-if="requests.length === 0" :icon="Send" :title="tab === 'received' ? 'Sem pedidos recebidos' : 'Sem pedidos'" :description="emptyDescription()" />

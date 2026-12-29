@@ -13,6 +13,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Accompaniment\StudentReadingTable;
+use App\Support\Privacy\MeasureDisclosure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -341,16 +342,20 @@ class CollaborationRequestLifecycleTest extends TestCase
         $this->assertSame('A propósito de uma medida: ', $form['defaults']['purpose']);
         $this->assertStringNotContainsString('TITULO-LIVRE-DA-MEDIDA', json_encode($form['defaults'], JSON_UNESCAPED_UNICODE) ?: '');
         $this->assertSame($selective->ulid, $form['defaults']['intervention_ulid']);
+        // Quem pede continua a ver de que medida parte, fora da finalidade enviada.
+        $this->assertSame(['title' => 'TITULO-LIVRE-DA-MEDIDA'], $form['measure']);
 
         // Só um título escrito pelo docente, sem nada estruturado: também não se nomeia.
         $untyped = $this->measureFor($this->school, $this->class, $this->student, $this->teacher, ['support_measure_level' => null, 'support_measure_code' => null]);
         $this->assertSame('A propósito de uma medida: ', $this->props($this->teacher, $url($untyped))['defaults']['purpose']);
 
-        // Uma medida universal, de um tipo que pode ser dito: a designação fica pré-escrita.
+        // Uma medida universal, de um tipo que pode ser dito: vai o rótulo generalizado, nunca o título escrito.
         $universal = $this->measureFor($this->school, $this->class, $this->student, $this->teacher, [
             'intervention_type' => InterventionType::LearningReinforcement, 'support_measure_level' => null, 'support_measure_code' => null,
         ]);
-        $this->assertSame('A propósito da medida «TITULO-LIVRE-DA-MEDIDA»: ', $this->props($this->teacher, $url($universal))['defaults']['purpose']);
+        $form = $this->props($this->teacher, $url($universal));
+        $this->assertSame('A propósito da medida «'.MeasureDisclosure::SUPPORT.'»: ', $form['defaults']['purpose']);
+        $this->assertSame(['title' => 'TITULO-LIVRE-DA-MEDIDA'], $form['measure']);
     }
 
     // --------------------------------------- leitura (StudentReadingTable)
