@@ -387,4 +387,23 @@ class ExperimentalAreaSharedCodeNonRegressionTest extends TestCase
         app(RevokeCapabilityGrant::class)->handle($manual, $this->admin);
         $this->assertNull($campaignAgain->fresh()?->revoked_at);
     }
+
+    #[Test]
+    public function revoking_an_area_grant_spares_another_module_with_the_same_reason(): void
+    {
+        $organization = User::factory()->create()->personalOrganization();
+        $campaign = $this->grant($organization, $this->campaignReason(), 'accompaniment', '2026-10-01 10:00:00', '2027-06-30 23:59:59');
+        $otherModule = $this->grant($organization, $this->campaignReason(), 'calendar_import', '2026-10-01 10:00:00', '2026-12-30 10:00:00');
+        $otherCampaign = $this->grant($organization, $this->campaignReason(), 'accompaniment', '2026-09-01 10:00:00', '2026-10-01 10:00:00');
+
+        app(RevokeCapabilityGrant::class)->handle($campaign, $this->admin);
+
+        $this->assertNotNull($otherCampaign->fresh()?->revoked_at);
+        $this->assertNull($otherModule->fresh()?->revoked_at);
+
+        // E revogar a do outro módulo (que não é da área) não toca em concessões da área.
+        $campaignAgain = $this->grant($organization, $this->campaignReason(), 'accompaniment', '2026-10-15 10:00:00', '2027-06-30 23:59:59');
+        app(RevokeCapabilityGrant::class)->handle($otherModule, $this->admin);
+        $this->assertNull($campaignAgain->fresh()?->revoked_at);
+    }
 }

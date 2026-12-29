@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
+import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/usageFormat';
 
@@ -790,7 +791,10 @@ const hasUnknownCondition = computed(
                             v-model="capabilityGrantForm.reason"
                             required
                             maxlength="500"
-                            class="mt-1 w-full rounded-md border border-border px-3 py-2"
+                            class="mt-1 w-full rounded-md border border-border px-3 py-2" />
+                        <InputError
+                            :message="capabilityGrantForm.errors.reason"
+                            data-testid="capability-grant-reason-error"
                     /></label>
                 </div>
                 <Button :disabled="capabilityGrantForm.processing"
