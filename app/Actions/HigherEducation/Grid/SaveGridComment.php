@@ -18,6 +18,7 @@ class SaveGridComment
     /**
      * Quando a identificação do estudante foi retirada, a recusa diz porquê (`reason`): o ecrã não
      * propõe substituir, e o texto escrito fica no ecrã para ser copiado, sem nunca ser gravado.
+     * Apagar o comentário (texto vazio) continua permitido: retira informação, não a acrescenta.
      *
      * @return array{result: 'saved'|'conflict', comment: string|null, version: int, reason?: 'identification_removed'}
      */
@@ -40,7 +41,7 @@ class SaveGridComment
 
             $stored = HigherEducationGridStudent::query()->where('grid_id', $locked->id)->where('enrollment_id', $enrollment->getKey())->lockForUpdate()->first();
             $current = $stored?->comment;
-            if ($removed) {
+            if ($removed && $comment !== null) {
                 return ['result' => 'conflict', 'reason' => 'identification_removed', 'comment' => null, 'version' => $stored->comment_version ?? 0];
             }
             if ($current === $comment) {
@@ -55,6 +56,6 @@ class SaveGridComment
             $stored->fill(['comment' => $comment, 'comment_version' => $stored->comment_version + 1, 'updated_by' => $actor->getKey()])->save();
 
             return ['result' => 'saved', 'comment' => $comment, 'version' => $stored->comment_version];
-        });
+        }, 3); // Os bloqueios por intervalo podem dar deadlock com uma gravação concorrente: tenta de novo.
     }
 }

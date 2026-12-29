@@ -183,6 +183,23 @@ function close(): void {
     emit('close');
 }
 
+/** Leva o texto que não pode ser gravado para a área de transferência, para o guardar noutro sítio. */
+const textArea = ref<InstanceType<typeof Textarea> | null>(null);
+
+async function copyText(): Promise<void> {
+    try {
+        await navigator.clipboard.writeText(text.value);
+        toast.success('Texto copiado.');
+    } catch {
+        const element = textArea.value?.$el as HTMLTextAreaElement | undefined;
+        element?.focus();
+        element?.select();
+        toast.error(
+            'Não foi possível copiar automaticamente. O texto está selecionado: copie-o com Ctrl+C.',
+        );
+    }
+}
+
 function takeStored(): void {
     if (props.enrollment !== null) {
         delete drafts[props.enrollment];
@@ -207,7 +224,7 @@ useUnsavedSource({
                 const refused = conflicts[enrollment];
                 toast.error(
                     refused?.reason === 'identification_removed'
-                        ? 'A identificação de um estudante foi retirada. O seu texto não foi guardado e continua na página para o poder copiar.'
+                        ? `O comentário sobre ${whose} não pode ser guardado: a identificação foi retirada. O texto continua na página para o poder copiar.`
                         : refused
                           ? `O comentário de ${whose} foi alterado noutra janela. Abra-o e decida qual fica.`
                           : `O comentário de ${whose} não foi guardado. O texto continua na página.`,
@@ -244,12 +261,13 @@ useUnsavedSource({
                 </DialogDescription>
             </DialogHeader>
             <Textarea
+                ref="textArea"
                 v-model="text"
                 rows="5"
                 maxlength="10000"
                 aria-label="Comentário sobre o estudante"
                 data-test="comment-text"
-                :readonly="!canEdit"
+                :readonly="!canEdit || identificationRemoved"
             />
             <div
                 v-if="conflict"
@@ -272,6 +290,14 @@ useUnsavedSource({
                     </p>
                 </template>
                 <div class="flex flex-wrap gap-2">
+                    <Button
+                        v-if="identificationRemoved"
+                        type="button"
+                        size="sm"
+                        data-test="comment-copy"
+                        @click="copyText"
+                        >Copiar texto</Button
+                    >
                     <Button
                         type="button"
                         size="sm"

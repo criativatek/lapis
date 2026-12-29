@@ -122,6 +122,37 @@ describe('GridCommentDialog', () => {
         expect(fetch).toHaveBeenCalledTimes(1);
     });
 
+    it('com a identificação retirada o texto fica só de leitura e copia-se com um botão', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 409,
+                json: async () => ({
+                    result: 'conflict',
+                    reason: 'identification_removed',
+                    comment: null,
+                    version: 2,
+                }),
+            })),
+        );
+        const writeText = vi.fn(async () => undefined);
+        vi.stubGlobal('navigator', { clipboard: { writeText } });
+        const wrapper = open();
+
+        await wrapper.get('textarea').setValue('Para guardar noutro sítio');
+        await wrapper.get('[data-test="comment-save"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.get('textarea').attributes('readonly')).toBeDefined();
+        await wrapper.get('[data-test="comment-copy"]').trigger('click');
+        await flushPromises();
+        expect(writeText).toHaveBeenCalledWith('Para guardar noutro sítio');
+        expect(wrapper.get('textarea').element.value).toBe(
+            'Para guardar noutro sítio',
+        );
+    });
+
     it('um comentário limpo noutra janela é um conflito normal e pode ser substituído', async () => {
         const fetch = vi.fn<
             (url: string, init: RequestInit) => Promise<object>
@@ -144,6 +175,8 @@ describe('GridCommentDialog', () => {
         expect(wrapper.get('[data-test="comment-keep"]').text()).toBe(
             'Manter o guardado',
         );
+        expect(wrapper.find('[data-test="comment-copy"]').exists()).toBe(false);
+        expect(wrapper.get('textarea').attributes('readonly')).toBeUndefined();
         expect(wrapper.get('textarea').element.value).toBe('O meu');
 
         fetch.mockImplementationOnce(async () => ({

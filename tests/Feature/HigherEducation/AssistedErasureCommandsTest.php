@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\HigherEducation;
 
+use App\Actions\Privacy\EraseStudentIdentification;
 use App\Models\AuditEvent;
 use App\Models\DataExport;
 use App\Models\Enrollment;
@@ -340,6 +341,24 @@ class AssistedErasureCommandsTest extends TestCase
         ])->assertStatus(409)->assertExactJson(['result' => 'conflict', 'reason' => 'identification_removed', 'comment' => null, 'version' => $versionBefore + 1]);
         $this->assertNull(DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment'));
         $this->assertSame($versionBefore + 1, (int) DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment_version'));
+    }
+
+    public function test_with_the_identification_removed_a_comment_can_still_be_deleted_but_never_written(): void
+    {
+        config(['lapis.higher_education.grid_comments' => true]);
+        $grid = $this->grid(0, ['10']);
+        $enrollment = $this->inTenant($this->heOrganization, fn () => $this->target()->enrollments()->firstOrFail());
+        $url = "/superior/grelhas/{$grid->ulid}/comentario";
+        $this->heAct()->put($url, ['enrollment' => $enrollment->ulid, 'comment' => 'Texto fictício anterior', 'version' => 0])->assertOk();
+
+        // A identificação fica neutra sem o texto ter saído (p. ex. retirada só do nome).
+        $this->inTenant($this->heOrganization, fn () => $this->target()->identity->update(['display_name' => EraseStudentIdentification::neutralName($this->target())]));
+
+        $this->heAct()->put($url, ['enrollment' => $enrollment->ulid, 'comment' => 'Texto novo', 'version' => 1])
+            ->assertStatus(409)->assertJson(['reason' => 'identification_removed']);
+        $this->heAct()->put($url, ['enrollment' => $enrollment->ulid, 'comment' => '', 'version' => 1])
+            ->assertOk()->assertExactJson(['result' => 'saved', 'comment' => null, 'version' => 2]);
+        $this->assertNull(DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment'));
     }
 
     public function test_a_comment_cleared_in_another_tab_is_an_ordinary_conflict_and_can_be_replaced(): void
