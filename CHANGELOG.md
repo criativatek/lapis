@@ -34,7 +34,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Interno
 - Tabela `material_shares` (migração aditiva e reversível, com âmbito de organização); partilhas revogadas ao perder a turma e ao sair da escola; eventos de auditoria `material_share.*`, só com identificadores. Não entra nas cópias de segurança e não muda a versão do esquema.
-- Infraestrutura de áreas experimentais, desligada por omissão (Educação Especial e Inclusão): concessão de campanha, consulta depois do fim e revogação, sem efeito enquanto não for ativada.
+- Infraestrutura de áreas experimentais, desligada por omissão (Educação Especial e Inclusão): concessão temporária, consulta depois do fim e revogação, sem efeito enquanto não for ativada.
 - Textos legais da partilha de materiais pedagógicos preparados atrás de datas próprias, ainda não definidas: os documentos em vigor não mudam.
 
 ## [0.335.14] — 2026-12-29
