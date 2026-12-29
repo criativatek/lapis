@@ -413,4 +413,39 @@ describe('ShareInstrumentDialog', () => {
         ).toHaveLength(1);
         wrapper.unmount();
     });
+    it('uma leitura da lista que não termina em sucesso diz porquê e deixa tentar de novo', async () => {
+        // Erro do servidor, rede ou pedido cancelado: o Inertia termina sem onSuccess.
+        inertia.reload.mockImplementation((options: Options) =>
+            options.onFinish?.(),
+        );
+        const wrapper = await openDialog({ instrumentUlid: 'ins-1' });
+
+        const failed = body().querySelector(
+            '[data-testid="share-load-failed"]',
+        );
+        expect(failed?.getAttribute('role')).toBe('alert');
+        expect(failed?.textContent).toContain(
+            'Não foi possível ler os colegas da escola.',
+        );
+        expect(
+            body().querySelector('[data-testid="share-loading"]'),
+        ).toBeNull();
+
+        inertia.reload.mockImplementation((options: Options) => {
+            options.onSuccess?.();
+            options.onFinish?.();
+        });
+        (
+            Array.from(failed!.querySelectorAll('button')).find((button) =>
+                button.textContent?.includes('Tentar de novo'),
+            ) as HTMLButtonElement
+        ).click();
+        await nextTick();
+
+        expect(inertia.reload).toHaveBeenCalledTimes(2);
+        expect(
+            body().querySelector('[data-testid="share-load-failed"]'),
+        ).toBeNull();
+        wrapper.unmount();
+    });
 });

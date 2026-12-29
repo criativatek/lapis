@@ -117,21 +117,24 @@ const triggerLabel = computed(() => {
 function load(): void {
     loading.value = true;
     loadFailed.value = false;
-    enqueue((done) =>
+    enqueue((done) => {
+        // Só um sucesso conta: um erro do servidor, a rede ou um pedido cancelado dão a mensagem
+        // com «Tentar de novo».
+        let succeeded = false;
+
         router.reload({
             only: ['sharing'],
             onSuccess: () => {
+                succeeded = true;
                 removed.value = new Set();
-            },
-            onError: () => {
-                loadFailed.value = true;
             },
             onFinish: () => {
                 loading.value = false;
+                loadFailed.value = !succeeded;
                 done();
             },
-        }),
-    );
+        });
+    });
 }
 
 watch(open, (isOpen) => {
@@ -267,7 +270,7 @@ function revoke(shareUlid: string): void {
                 A carregar os colegas da escola…
             </p>
             <p
-                v-else-if="loadFailed && !panel"
+                v-if="loadFailed"
                 class="text-sm"
                 role="alert"
                 data-testid="share-load-failed"

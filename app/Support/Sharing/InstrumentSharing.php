@@ -11,6 +11,7 @@ use App\Models\SchoolClass;
 use App\Models\SharedMaterialType;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -30,9 +31,12 @@ use Illuminate\Support\Facades\Gate;
  * QUEM PARTILHA: quem leciona a turma do elemento como titular ou coprofessor — nunca um
  * substituto (substituição temporária em vigor) nem um observador. É também a AUTORIDADE que
  * mantém a partilha viva: se quem partilhou deixar de lecionar a turma com esse papel, sair da
- * escola ou for removido, a partilha deixa de valer sem revogação manual (withLiveAuthority).
- * Sair ou ser removido da escola revoga ainda, de vez, as partilhas feitas e recebidas por esse
- * membro (revokeForDepartingMember): voltar a entrar não as reativa.
+ * escola ou for removido, a partilha deixa de valer sem revogação manual. Perder a turma (a
+ * ligação sai ou passa a observador) ou passar a substituto retira de vez as partilhas desse
+ * autor para os elementos dessa turma (revokeForLostClass, chamado pelos eventos de
+ * ClassTeacher e ClassSubstitution); sair ou ser removido da escola retira as partilhas feitas e
+ * recebidas por esse membro (revokeForDepartingMember). Recuperar a turma ou voltar a entrar não
+ * as reativa; withLiveAuthority é a rede de segurança na leitura.
  *
  * COM QUEM: membros ativos e nomeados da organização atual, nunca o próprio. Numa conta pessoal
  * não há colegas, e a ação não aparece.
@@ -74,8 +78,10 @@ class InstrumentSharing
 
     /**
      * Restringe uma consulta de partilhas às que ainda VALEM: quem partilhou continua membro da
-     * organização e leciona a turma do elemento como titular ou coprofessor, sem ser substituto
-     * em vigor, e o elemento existe.
+     * organização, com a conta ativa, e leciona a turma do elemento como titular ou coprofessor,
+     * sem ser substituto em vigor, e o elemento existe. Uma partilha que deixou de valer porque
+     * quem a fez perdeu a turma já foi RETIRADA nesse momento (revokeForLostClass): não volta a
+     * valer sozinha se a pessoa recuperar a turma.
      *
      * @param  Builder<MaterialShare>  $query
      * @return Builder<MaterialShare>
@@ -86,8 +92,14 @@ class InstrumentSharing
             ->whereExists(fn (QueryBuilder $members) => $members
                 ->selectRaw('1')
                 ->from('organization_memberships')
+                ->join('users', 'users.id', '=', 'organization_memberships.user_id')
                 ->whereColumn('organization_memberships.organization_id', 'material_shares.organization_id')
-                ->whereColumn('organization_memberships.user_id', 'material_shares.shared_by'))
+                ->whereColumn('organization_memberships.user_id', 'material_shares.shared_by')
+                // A conta de quem partilhou continua ativa: nem desativada, nem anonimizada, nem
+                // com encerramento pedido.
+                ->whereNull('users.deactivated_at')
+                ->whereNull('users.anonymized_at')
+                ->whereNull('users.closure_requested_at'))
             ->whereExists(fn (QueryBuilder $teaching) => $teaching
                 ->selectRaw('1')
                 ->from('instruments')
@@ -195,8 +207,8 @@ class InstrumentSharing
 
     /**
      * Partilha o elemento com cada colega indicado. Quem já o tem partilhado (e a partilha vale)
-     * fica como está; uma partilha retirada, ou que deixou de valer porque quem a fez perdeu a
-     * turma, volta a valer em nome de quem partilha agora (a mesma linha).
+     * fica como está. Partilhar de novo — um gesto explícito — reativa a mesma linha em nome de quem
+     * partilha agora, seja ela retirada ou sem validade.
      *
      * @param  Collection<int, User>  $recipients  já resolvidos entre os membros ativos da organização
      * @return int quantos colegas passaram a tê-lo
@@ -311,6 +323,52 @@ class InstrumentSharing
         );
 
         return $ids->count();
+    }
+
+    /**
+     * Quem perdeu a autoridade sobre uma turma — a ligação saiu, passou a observador, ou passou a
+     * ser substituto em vigor: as partilhas que FEZ de elementos dessa turma ficam retiradas de
+     * vez (recuperar a turma não as reativa). Chamado pelos eventos dos modelos, por isso entra no
+     * tenant da própria turma e funciona fora de um pedido (comandos, restauros).
+     */
+    public function revokeForLostClass(int $userId, int $classId, string $reason): int
+    {
+        $organizationId = DB::table('classes')->where('id', $classId)->value('organization_id');
+        $organization = $organizationId === null ? null : Organization::query()->whereKey($organizationId)->first();
+
+        if ($organization === null) {
+            return 0;
+        }
+
+        return app(CurrentOrganization::class)->runFor($organization, function () use ($userId, $classId, $reason): int {
+            $ids = MaterialShare::query()
+                ->ofInstruments()
+                ->active()
+                ->where('shared_by', $userId)
+                ->whereIn('material_id', Instrument::withTrashed()->where('class_id', $classId)->select('id'))
+                ->pluck('id');
+
+            if ($ids->isEmpty()) {
+                return 0;
+            }
+
+            MaterialShare::query()->whereKey($ids->all())->update(['revoked_at' => now()]);
+
+            $this->audit->record(
+                'material_share.revoked_on_class_change',
+                null,
+                null,
+                'Partilhas de elementos de avaliação retiradas porque quem as fez deixou de ter a turma.',
+                [
+                    'member_id' => $userId,
+                    'class_id' => $classId,
+                    'reason' => $reason,
+                    'share_ids' => $ids->map(fn ($id): int => (int) $id)->values()->all(),
+                ],
+            );
+
+            return $ids->count();
+        });
     }
 
     /**

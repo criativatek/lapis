@@ -467,6 +467,7 @@ class InstrumentShareTest extends TestCase
         ]));
         $this->share($this->head, $this->instrument, [$this->observer->id])->assertForbidden();
         $this->assertSame([], $this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? []);
+        $this->assertNotNull($this->shares()->sole()->revoked_at, 'Passar a substituto retira a partilha de vez.');
     }
 
     #[Test]
@@ -484,12 +485,45 @@ class InstrumentShareTest extends TestCase
         $this->actAs($this->colleague, $this->school)
             ->getJson("/classes/{$this->colleagueClass->ulid}/instruments/create/shared/{$share->ulid}/notes")
             ->assertNotFound();
-        $this->assertNull($this->shares()->sole()->revoked_at, 'Deixa de valer sem revogação manual.');
+        $this->assertNotNull($this->shares()->sole()->revoked_at, 'Retirada no momento em que perdeu a turma, sem gesto de ninguém.');
+        $event = $this->inTenant($this->school, fn () => AuditEvent::query()->where('event', 'material_share.revoked_on_class_change')->sole());
+        $this->assertSame([$share->id], $event->properties['share_ids']);
+        $this->assertSame($this->authorClass->id, $event->properties['class_id']);
 
-        // O novo titular não a vê como sua e pode partilhar de novo, em seu nome.
-        $this->assertSame([], $this->sharingPanel($this->head, $this->instrument)['shares'] ?? null);
-        $this->share($this->head, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();
-        $this->assertSame((int) $this->head->id, $this->shares()->sole()->shared_by);
+        // Recuperar a turma não faz reaparecer a partilha antiga.
+        $this->teacherRole($this->authorClass, $this->head, null);
+        $this->teacherRole($this->authorClass, $this->author, 'owner');
+        $this->assertSame([], $this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? []);
+
+        // Quem tem a turma pode partilhar de novo, em seu nome.
+        $this->share($this->author, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();
+        $this->assertNull($this->shares()->sole()->revoked_at);
+        $this->assertCount(1, $this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? []);
+    }
+
+    #[Test]
+    public function losing_the_class_and_getting_it_back_does_not_revive_the_old_share(): void
+    {
+        $this->share($this->author, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();
+
+        $this->teacherRole($this->authorClass, $this->author, null);
+        $this->teacherRole($this->authorClass, $this->author, 'owner');
+
+        $this->assertSame([], $this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? []);
+        $this->assertNotNull($this->shares()->sole()->revoked_at);
+    }
+
+    #[Test]
+    public function a_share_stops_counting_when_the_author_account_is_no_longer_active(): void
+    {
+        $this->share($this->author, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();
+
+        foreach (['deactivated_at', 'anonymized_at', 'closure_requested_at'] as $column) {
+            $this->author->forceFill([$column => now()])->save();
+            $this->assertSame([], $this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? [], $column);
+            $this->author->forceFill([$column => null])->save();
+        }
+
         $this->assertCount(1, $this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? []);
     }
 

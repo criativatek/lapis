@@ -3442,10 +3442,14 @@ viajam, como na importação própria.
   dados da turma, por isso vale numa turma **arquivada**. Uma sessão de suporte técnico não partilha, não retira nem
   copia (403).
 - **A partilha vale enquanto quem a fez tiver essa autoridade** (`InstrumentSharing::withLiveAuthority`, aplicado à
-  lista, às notas e ao diálogo): continuar membro e lecionar a turma do elemento como titular ou coprofessor, sem
-  ser substituto. Se deixar de lecionar, a partilha deixa de valer sem revogação manual. **Sair ou ser removido
-  da escola** (`LeaveOrganization`, `RemoveOrganizationMember`) retira de vez as partilhas **feitas e recebidas**
-  por esse membro (`revoked_at`, evento `material_share.revoked_on_departure`); voltar a entrar não as reativa.
+  lista, às notas e ao diálogo): continuar membro, com a conta ativa (não desativada, anonimizada nem com
+  encerramento pedido), e lecionar a turma do elemento como titular ou coprofessor, sem ser substituto.
+- **Perder a turma retira a partilha de vez, sem gesto de ninguém:** quando a ligação de quem partilhou à turma sai,
+  passa a observador, ou quando passa a substituto em vigor (eventos de `ClassTeacher` e `ClassSubstitution`), as
+  partilhas desse autor para os elementos dessa turma ficam com `revoked_at` (evento
+  `material_share.revoked_on_class_change`, só com ids). Recuperar a turma não as reativa. **Sair ou ser removido
+  da escola** (`LeaveOrganization`, `RemoveOrganizationMember`) retira também as partilhas **recebidas** por esse
+  membro (`material_share.revoked_on_departure`); voltar a entrar não as reativa.
 - **Destinatários:** os outros membros **ativos** da organização atual (sem contas desativadas, anonimizadas ou
   com encerramento pedido), resolvidos por `members()` — nunca `exists:`. Um id de fora, de outra organização,
   inativo ou o próprio dão 422. Numa conta pessoal, ou numa escola sem outros membros, a ação não aparece (e o
@@ -3461,7 +3465,7 @@ viajam, como na importação própria.
   e ficam. Uma cópia começada antes de a partilha ser retirada grava-se (o trabalho no ecrã não se perde) e fica
   registada com `share_active = false`.
 - **Auditoria, só ids e códigos:** `material_share.created`, `material_share.revoked`,
-  `material_share.revoked_on_departure` e `material_share.copied`
+  `material_share.revoked_on_class_change`, `material_share.revoked_on_departure` e `material_share.copied`
   (com o elemento de origem e o novo), e `instrument.created` leva `source_share_id` quando a estrutura veio de uma
   partilha. Nem o título do elemento, nem nomes.
 - **Backup:** as partilhas não viajam (são relações entre membros de uma organização, como os convites); a cópia é

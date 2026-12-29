@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Sharing\InstrumentSharing;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,6 +55,17 @@ class ClassSubstitution extends Model
     public function getRouteKeyName(): string
     {
         return 'ulid';
+    }
+
+    protected static function booted(): void
+    {
+        // Quem passa a substituto em vigor numa turma deixa de sustentar as partilhas que tinha
+        // feito dos elementos dela, de vez (InstrumentSharing).
+        static::created(function (self $substitution): void {
+            if ($substitution->kind === ClassSubstitutionKind::Temporary && $substitution->ended_at === null) {
+                app(InstrumentSharing::class)->revokeForLostClass((int) $substitution->user_id, (int) $substitution->class_id, 'substitution_started');
+            }
+        });
     }
 
     protected function casts(): array

@@ -47,9 +47,21 @@ const sharedSelected = computed(
         data-testid="import-box"
     >
         <div class="grid w-full min-w-0 gap-1.5 sm:w-auto">
-            <Label :for="selectId" class="text-xs"
-                >Importar de outro elemento de avaliação</Label
-            >
+            <div class="flex flex-wrap items-baseline gap-x-2">
+                <Label :for="selectId" class="text-xs"
+                    >Importar de outro elemento de avaliação</Label
+                >
+                <span
+                    v-if="props.shared.length > 0"
+                    class="text-xs font-medium text-blue-700 dark:text-blue-300"
+                    data-testid="import-shared-count"
+                    >{{
+                        props.shared.length === 1
+                            ? '1 elemento partilhado consigo'
+                            : `${props.shared.length} elementos partilhados consigo`
+                    }}</span
+                >
+            </div>
             <select
                 :id="selectId"
                 v-model="selected"

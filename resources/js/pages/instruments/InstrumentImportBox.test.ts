@@ -74,4 +74,32 @@ describe('InstrumentImportBox', () => {
         await wrapper.get('[data-testid="import-apply"]').trigger('click');
         expect(wrapper.emitted('import')).toHaveLength(1);
     });
+    it('junto ao rótulo diz quantos elementos foram partilhados, sem repetir a lista', async () => {
+        const none = mount(InstrumentImportBox, {
+            props: { instruments: [own] },
+        });
+        expect(none.find('[data-testid="import-shared-count"]').exists()).toBe(
+            false,
+        );
+
+        const one = mount(InstrumentImportBox, {
+            props: { instruments: [own], shared: [shared] },
+        });
+        expect(one.get('[data-testid="import-shared-count"]').text()).toBe(
+            '1 elemento partilhado consigo',
+        );
+        expect(one.get('label').text()).toBe(
+            'Importar de outro elemento de avaliação',
+        );
+
+        const two = mount(InstrumentImportBox, {
+            props: {
+                instruments: [],
+                shared: [shared, { ...shared, share_ulid: 'share-2' }],
+            },
+        });
+        expect(two.get('[data-testid="import-shared-count"]').text()).toBe(
+            '2 elementos partilhados consigo',
+        );
+    });
 });

@@ -16,8 +16,9 @@ use Illuminate\Support\Carbon;
  * SÓ A ESTRUTURA, NA VERSÃO ATUAL. Enquanto a partilha valer, o destinatário vê a estrutura atual
  * do elemento na importação de elementos e copia-a para uma turma sua quando quiser; nunca lê
  * alunos, pontuações, comentários, observações nem resultados. A partilha deixa de valer quando é
- * retirada (`revoked_at`) ou quando quem a fez perde a autoridade sobre a turma
- * (InstrumentSharing::withLiveAuthority); as cópias já feitas são de quem as fez e ficam.
+ * retirada (`revoked_at`) ou quando quem a fez perde a autoridade sobre a turma — e então fica
+ * retirada de vez (InstrumentSharing::revokeForLostClass, withLiveAuthority); as cópias já feitas
+ * são de quem as fez e ficam.
  *
  * Nenhum campo é atribuível em massa: InstrumentSharing define tudo com `forceFill`.
  *
