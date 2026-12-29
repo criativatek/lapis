@@ -177,7 +177,7 @@ class MaterialSharingLegalVersionTest extends TestCase
 
     /**
      * Nada do que já existia muda: com a data, cada documento é o de antes com parágrafos e secções acrescentados,
-     * e cada acrescento é sobre a partilha. A lista de subcontratantes não muda de todo.
+     * e cada acrescento é sobre a partilha. A lista de subcontratantes só muda na data, que é sempre a da Política.
      */
     #[Test]
     public function on_its_date_nothing_that_existed_changes(): void
@@ -189,7 +189,8 @@ class MaterialSharingLegalVersionTest extends TestCase
         $this->date('2026-12-29');
         $after = ['terms' => LegalDocuments::terms(), 'privacy' => LegalDocuments::privacy(), 'processing' => LegalDocuments::processing()];
 
-        $this->assertSame($subprocessors, LegalDocuments::subprocessors());
+        $this->assertSame(array_replace($subprocessors, ['effective_from' => '2026-12-29']), LegalDocuments::subprocessors());
+        $this->assertSame(LegalDocuments::privacy()['effective_from'], LegalDocuments::subprocessors()['effective_from']);
 
         foreach ($before as $name => $document) {
             foreach (['title', 'intro', 'related'] as $key) {
@@ -286,8 +287,9 @@ class MaterialSharingLegalVersionTest extends TestCase
         $this->date(null);
         $user = User::factory()->create(['privacy_notice_dismissed_at' => null]);
 
+        $this->assertNotSame('material_sharing', PrivacyVersion::latestChange());
         $this->actingAs($user)->get('/dashboard')->assertInertia(fn ($page) => $page
             ->missing('auth.privacy_notice_material_sharing')
-            ->where('auth.privacy_notice_topic', 'ai_usage_records'));
+            ->where('auth.privacy_notice_topic', PrivacyVersion::latestChange()));
     }
 }
