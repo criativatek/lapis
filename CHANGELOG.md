@@ -27,21 +27,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.335.12] — 2026-12-29
 
-> **Comentários da grelha protegidos depois de retirada a identificação de um estudante, sessões de suporte só de leitura no acompanhamento, e pequenas melhorias de acessibilidade.** Sem migrações; os seus dados não mudam.
+> **Sessões de suporte só de leitura no acompanhamento, pedidos de colaboração que não expõem medidas reservadas, e pequenas melhorias de acessibilidade.** Sem migrações; os seus dados não mudam.
 
 ### Melhorado
-- Ensino Superior — comentários da grelha: se a identificação de um estudante tiver sido retirada a pedido, o comentário deixa de poder ser gravado. O diálogo explica porquê e o texto que estava a escrever continua no ecrã para o poder copiar. Quando o comentário foi apenas alterado ou limpo noutra janela, continua a poder escolher entre manter o guardado e substituir pelo seu texto.
-- Pedidos de colaboração: ao iniciar um pedido a partir de uma medida reservada, a finalidade já não vem pré-escrita com o nome da medida (passa a «A propósito de uma medida»). Pode sempre escrever o que entender.
+- Pedidos de colaboração: ao iniciar um pedido a partir de uma medida, a finalidade pré-escrita deixa de levar a designação que escreveu (passa a um nome geral, como «Apoio pedagógico», ou «A propósito de uma medida» quando a medida é reservada). Ao partir de um elemento de avaliação, leva só o título e a data do elemento, sem as adaptações do aluno. Continua a ver no formulário de que medida ou elemento parte, e pode sempre escrever o que entender.
 - Apoios: a secção «Apoios por agendar» mostra quantos são, e cada botão «Agendar» diz, para leitores de ecrã, a que aluno e apoio se refere.
-- Pedidos de colaboração: quando há pedidos que aguardam a sua ação entre outros, pode mostrar só esses.
-- Configurações: quem tiver acesso à ligação pessoal de IA encontra-a no menu das Configurações (oculta em sessões de suporte técnico). A funcionalidade continua desligada por omissão.
+- Pedidos de colaboração: quando há pedidos que esperam uma ação sua entre outros, pode mostrar só esses; o botão mostra quando o filtro está ligado.
 
 ### Segurança
 - Sínteses de avaliação e medidas do acompanhamento: numa sessão de suporte técnico, preparar, editar, regenerar, finalizar, derivar ou eliminar uma síntese, e registar, alterar, rever, continuar ou remover uma medida, passam a ser recusados (403), como nas restantes áreas do acompanhamento.
 
 ### Interno
-- A gravação do comentário da grelha e a retirada assistida da identificação bloqueiam o mesmo estudante na mesma transação; a recusa por identificação retirada devolve `409` com `reason: identification_removed`.
-- O teste estático que garante que nenhum código de IA lê os pedidos de colaboração passa a varrer todo o código de IA (`Services/**/Ai/`, contextos de IA e barreira de privacidade) e mais identificadores da colaboração.
+- Ensino Superior — comentários da grelha (funcionalidade desligada): depois de retirada a identificação de um estudante, o comentário deixa de poder ser escrito (apagar continua possível). A gravação e a retirada assistida bloqueiam o mesmo estudante e a identidade na mesma ordem e na mesma transação, com novas tentativas em caso de deadlock; a recusa devolve `409` com `reason: identification_removed`. O diálogo explica porquê, mostra o texto só para leitura com «Copiar texto» e não o apaga; um comentário apenas alterado ou limpo noutra janela continua a ser um conflito normal, com «Substituir».
+- Ligação pessoal de IA (funcionalidade desligada): entrada no menu das Configurações para quem a pode usar ou tem uma ligação a gerir, oculta em sessões de suporte.
+- O teste estático que garante que nenhum código de IA lê os pedidos de colaboração passa a varrer todo o código de IA (cada `Services/…/Ai/`, contextos de IA e barreira de privacidade) e mais identificadores da colaboração.
 
 ## [0.335.11] — 2026-12-28
 
