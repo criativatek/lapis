@@ -758,6 +758,53 @@ não há maneira de a ligar sem os textos. A partir da data:
 | Não se guardam os nomes procurados nem quem foi encontrado | `ColleagueNameSearchTest` |
 | Guarda-se a preferência até a alterar ou encerrar a conta | `SetColleagueDiscovery`, `ErasePersonalCollaboration` |
 
+## Partilha de materiais pedagógicos entre utilizadores
+
+**Mecanismo.** `lapis.legal.material_sharing_effective_from` (`LAPIS_LEGAL_MATERIAL_SHARING_DATE`), **vazia por
+defeito** e independente de todas as outras datas. Sem data (ou com uma data futura ou inválida) os Termos, a
+Política, o Acordo e a lista de subcontratantes são byte a byte os de antes (`MaterialSharingLegalVersionTest`). A
+partir dela:
+
+- os **Termos** ganham a secção «Partilha de materiais pedagógicos» (responsabilidade de quem partilha pelo conteúdo
+  e pela ausência de dados pessoais de alunos e de terceiros; cópia independente; sem acesso à conta, turmas ou
+  alunos de quem partilha; revogação; utilização abusiva) e passam a ter esta data;
+- a **Política** ganha a secção «Partilha de materiais pedagógicos», uma finalidade em «Para que usamos os dados»,
+  uma remissão em «Com que fundamento» e outra em «Durante quanto tempo», e passa a ter esta data se for a mais
+  recente;
+- o **Acordo** ganha uma frase em «As suas instruções»: partilhar a estrutura de um material é uma instrução do
+  professor, e nessas partilhas não se transferem dados pessoais de alunos. Passa a ter esta data se for a mais
+  recente;
+- a **faixa** volta a aparecer, com texto próprio e ligação aos Termos (`privacy_notice_topic = material_sharing`),
+  e um aviso próprio, `privacy_notice_material_sharing`, que se mostra ao lado dos outros enquanto estiver por ler;
+- a **lista de subcontratantes** não muda: o envio de email já lá está.
+
+**Sem anúncio prévio**, pela razão da colaboração entre contas: descreve uma funcionalidade nova e facultativa, que
+só trata dados quando alguém a usa. A data define-se no mesmo momento em que se liga a funcionalidade, nunca depois.
+Os textos cobrem também os convites a quem não tem conta; se esses convites forem ligados mais tarde do que a
+partilha entre contas existentes, o parágrafo dos convites tem de passar para uma segunda data, dependente desta,
+antes de se definir a primeira.
+
+**Convites a quem não tem conta: o que fica escrito.** O endereço é indicado por quem partilha e tratado só para
+entregar um único convite transacional, sem a mensagem, sem o título do material e sem conteúdo comercial.
+Fundamento: interesse legítimo de quem partilha e da plataforma em entregar o convite (art. 6.º, n.º 1, al. f) do
+RGPD), o mesmo fundamento que a Política já usa, em «Contactos e suporte», para os contactos de outra natureza. O próprio convite presta a
+informação do art. 14.º: quem é o responsável, porque recebe a mensagem, de onde veio o endereço, como recusar e a
+ligação à Política. Recusa sem conta e pedido para não voltar a receber convites (fica só um índice cego).
+
+| Afirmação | Origem |
+|---|---|
+| Só a estrutura do material, fixada no envio; nunca dados de alunos | snapshot com lista explícita de campos (PR da partilha entre contas) |
+| O endereço é guardado cifrado e apagado ao aceitar, revogar ou no fim da validade; fica um índice cego | o padrão de `collaboration_invitations.email` / `email_hash`, a replicar na tabela da partilha |
+| Validade e eliminação dos pendentes e dos terminados sem aceitação | `lapis.personal_collaboration` (`invitation_days`, `purge_after_days`), lidos daí pelo texto; a rotina da partilha tem de aplicar os mesmos valores |
+| Aviso por email sem conteúdo | o padrão de `PersonalCollaborationNotifier` |
+| Revogação apaga o conteúdo enviado; as cópias ficam | revogação e cópia da PR da partilha entre contas |
+| Encerramento: as enviadas são revogadas e apagadas; nas recebidas sai o conteúdo | `AnonymiseClosedAccount` (a acrescentar) |
+| As partilhas não entram na exportação; as cópias entram | backup sem a tabela da partilha, como `material_shares` |
+
+**Antes de definir a data**, confirmar na implementação cada linha da tabela: o texto descreve o comportamento
+previsto e só pode ser publicado quando o código o cumprir. **Requer a validação jurídica que os outros textos destes
+documentos pedem.**
+
 ## Acesso do aluno à autoavaliação (0.285.0)
 
 **Mecanismo.** `lapis.legal.self_assessment_access_effective_from`, com a data de publicação (`2026-12-17`) escrita na
