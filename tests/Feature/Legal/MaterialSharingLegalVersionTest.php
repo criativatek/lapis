@@ -159,7 +159,7 @@ class MaterialSharingLegalVersionTest extends TestCase
             'A aplicação não diz a quem partilha se o endereço corresponde a uma conta, nem se a partilha foi recusada',
             'não inclui o conteúdo do material nem a mensagem',
             'Quem recebe pode pré-visualizar a partilha, aceitá-la ou recusá-la, e bloquear quem a enviou',
-            'Se o endereço não corresponder a uma conta, nada é enviado para esse endereço',
+            'Se o endereço não corresponder a uma conta, nada é enviado para esse endereço. Se não for criada e confirmada uma conta com esse endereço dentro da validade, a partilha expira.',
             'artigo 6.º, n.º 1, alínea f) do Regulamento',
             'o seu conteúdo é apagado no momento da revogação',
             'O conteúdo de uma partilha recusada é apagado no fim da sua validade, com o endereço',
@@ -167,8 +167,7 @@ class MaterialSharingLegalVersionTest extends TestCase
             'as partilhas ainda pendentes de materiais dessa instituição terminam',
             'expira ao fim de 14 dias',
             '30 dias depois do fim da sua validade',
-            'revogada depois de aceite, já sem o conteúdo',
-            'não está definido um prazo automático de eliminação, e por isso não indicamos um',
+            'revogada depois de aceite, já sem o conteúdo, conserva-se enquanto existirem as contas envolvidas.',
             'acesso, retificação, apagamento, limitação do tratamento e oposição',
             'Comissão Nacional de Proteção de Dados (CNPD)',
             'pode denunciá-la a partir da sua conta',
@@ -225,7 +224,9 @@ class MaterialSharingLegalVersionTest extends TestCase
 
         $invitations = $this->section('privacy', self::INVITATIONS);
         foreach ([
-            'um único email de convite, com a única finalidade de lhe entregar a partilha',
+            'um único email de convite por partilha, com a única finalidade de lhe entregar a partilha',
+            'um único convite por partilha, sem conteúdo comercial',
+            'O endereço é apagado quando o convite é aceite ou revogado e, nos restantes casos, no fim da validade',
             'O convite não inclui a mensagem de quem partilha, o título do material nem qualquer conteúdo comercial',
             'é a responsável por este tratamento',
             'que o seu endereço foi indicado por quem partilha; e como recusar o convite',
@@ -251,7 +252,7 @@ class MaterialSharingLegalVersionTest extends TestCase
 
         $headings = $this->headings('privacy');
         $this->assertSame(array_search(self::HEADING, $headings, true) + 1, array_search(self::INVITATIONS, $headings, true));
-        $this->assertStringContainsString('Convites de partilha a quem não tem conta: enviar um único convite', $this->section('privacy', 'Para que usamos os dados'));
+        $this->assertStringContainsString('Convites de partilha a quem não tem conta: enviar um único convite por partilha', $this->section('privacy', 'Para que usamos os dados'));
         $this->assertStringContainsString('e, quando não tem conta, na secção «Convites de partilha a quem não tem conta».', $this->section('privacy', 'Com que fundamento tratamos os dados da sua conta'));
         $this->assertStringContainsString('pedidos para não voltar a receber esses convites', $this->section('privacy', 'Durante quanto tempo'));
 
@@ -265,6 +266,28 @@ class MaterialSharingLegalVersionTest extends TestCase
         $this->assertSame('2026-12-20', LegalDocuments::processing()['effective_from']);
         $this->assertSame('material_sharing_invitations', PrivacyVersion::latestChange());
         $this->assertTrue(PrivacyVersion::pendingMaterialSharingInvitationsNotice(null));
+    }
+
+    /** Uma data dos convites anterior à da partilha não antecipa nada: vale a mais tardia das duas. */
+    #[Test]
+    public function an_invitations_date_before_the_sharing_date_takes_effect_with_the_sharing(): void
+    {
+        $this->dates('2026-12-29', '2026-12-20');
+
+        $this->assertTrue(PrivacyVersion::describesMaterialSharingInvitations());
+        $this->assertSame('2026-12-29', PrivacyVersion::materialSharingInvitationsAt()?->toDateString());
+        $this->assertSame('2026-12-29', LegalDocuments::terms()['effective_from']);
+        $this->assertSame('2026-12-29', LegalDocuments::privacy()['effective_from']);
+        $this->assertContains(self::INVITATIONS, $this->headings('privacy'));
+
+        // Quem fechou a faixa entre as duas datas tem os convites por ler; quem a fechou já no dia da partilha, não.
+        $timezone = (string) config('app.timezone');
+        $this->assertTrue(PrivacyVersion::pendingMaterialSharingInvitationsNotice(CarbonImmutable::parse('2026-12-22 12:00:00', $timezone)));
+        $this->assertFalse(PrivacyVersion::pendingMaterialSharingInvitationsNotice(CarbonImmutable::parse('2026-12-29 09:00:00', $timezone)));
+
+        // Com a partilha ainda por vir, nada: nem a partilha, nem os convites.
+        $this->dates('2026-12-30', '2026-12-20');
+        $this->assertNull(PrivacyVersion::materialSharingInvitationsAt());
     }
 
     /**

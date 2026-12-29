@@ -422,7 +422,8 @@ final class PrivacyVersion
     /**
      * A VERSÃO QUE ACRESCENTA OS CONVITES DE PARTILHA A QUEM NÃO TEM CONTA JÁ ESTÁ EM VIGOR: há uma data
      * (`lapis.legal.material_sharing_invitations_effective_from`), já chegou, e a versão da partilha de materiais
-     * também está em vigor — esta acrescenta-lhe texto e não faz sentido sem ela. Antes disso os Termos e a Política
+     * também está em vigor — esta acrescenta-lhe texto e não faz sentido sem ela. Vale a mais tardia das duas datas:
+     * uma data dos convites anterior à da partilha não faz a versão dos convites começar antes. Antes disso os Termos e a Política
      * descrevem só a partilha entre contas existentes. Sem anúncio prévio, pela mesma razão.
      */
     public static function describesMaterialSharingInvitations(): bool
@@ -439,7 +440,14 @@ final class PrivacyVersion
 
         $at = self::configuredDate('lapis.legal.material_sharing_invitations_effective_from');
 
-        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+        if ($at === null || $at->greaterThan(self::now())) {
+            return null;
+        }
+
+        // Uma data dos convites anterior à da partilha não antecipa nada: os convites valem com a partilha.
+        $sharing = self::materialSharingAt();
+
+        return $sharing !== null && $sharing->greaterThan($at) ? $sharing : $at;
     }
 
     /** Como pendingPersonalCollaborationNotice(): aviso próprio, para que nenhum cale o outro. */

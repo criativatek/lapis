@@ -814,7 +814,8 @@ data, cada linha da tabela correspondente tem de estar cumprida e testada na imp
 | Afirmação | Data | Origem / requisito |
 |---|---|---|
 | Só a estrutura do material, fixada no envio; a aplicação não inclui os dados registados sobre os alunos | partilha | snapshot com lista explícita de campos, com teste dos campos excluídos |
-| Quem recebe tem de ter conta com o email confirmado; sem conta, nada é enviado | partilha | procura da conta só entre contas verificadas; sem envio a endereços sem conta antes da segunda data |
+| Quem recebe tem de ter conta com o email confirmado; sem conta, nada é enviado e, se não for criada e confirmada uma conta com esse endereço dentro da validade, a partilha expira | partilha | procura da conta só entre contas verificadas; sem envio a endereços sem conta antes da segunda data |
+| **Envio recusado sem a data em vigor** | partilha | **requisito:** sem `material_sharing_effective_from` em vigor, o envio é recusado no servidor, seja qual for a chave da funcionalidade |
 | A aplicação não indica a escola de quem partilha; mostra o nome da conta | partilha | apresentação da partilha sem nome da organização |
 | Quem partilha vê que a partilha foi aceite e por que conta | partilha | lista «partilhados por mim» com o estado e a conta que aceitou |
 | O endereço é guardado cifrado e apagado ao aceitar, revogar ou no fim da validade; fica um índice cego | partilha | o padrão de `collaboration_invitations.email` / `email_hash`, replicado |
@@ -830,9 +831,12 @@ data, cada linha da tabela correspondente tem de estar cumprida e testada na imp
 | Encerramento: as enviadas são revogadas e apagadas; nas recebidas sai o conteúdo | partilha | `AnonymiseClosedAccount` (a acrescentar) |
 | As partilhas não entram na exportação; as cópias entram | partilha | backup sem a tabela da partilha, como `material_shares` |
 | Validade e eliminação das partilhas que terminaram sem aceitação | partilha | `lapis.personal_collaboration` (`invitation_days`, `purge_after_days`), lidos daí pelo texto; a rotina da partilha tem de aplicar os mesmos valores ou o texto passa a ler a configuração própria |
-| O registo de uma partilha aceite (e de uma revogada depois de aceite) conserva-se sem prazo automático | partilha | nenhuma rotina o elimina; se vier a existir, o prazo passa a constar do texto |
+| O registo de uma partilha aceite (e de uma revogada depois de aceite, já sem o conteúdo) conserva-se enquanto existirem as contas envolvidas | partilha | **requisito:** o registo é eliminado ou anonimizado quando deixa de existir uma das contas envolvidas |
 | Denúncia a partir da conta, com uma referência e nunca o conteúdo | partilha | `ReportCollaborationAbuse` com referência própria |
-| Um único convite, com a finalidade de entregar a partilha, sem mensagem, título nem conteúdo comercial | convites | texto fixo do email de convite |
+| Um único convite por partilha, com a finalidade de entregar a partilha, sem mensagem, título nem conteúdo comercial | convites | texto fixo do email de convite; nenhum reenvio para a mesma partilha |
+| O endereço do convite é apagado quando o convite é aceite ou revogado e, nos restantes casos, no fim da validade | convites | o mesmo padrão do endereço da partilha |
+| **Quem bloqueou o remetente não recebe convite** | convites | **requisito:** se o endereço pertencer a quem bloqueou o remetente, não segue aviso nem convite, e a resposta a quem envia é a mesma |
+| **Limites e suspensão sem efeito visível** | convites | **requisito:** os limites de convites e a suspensão por recusas repetidas não mudam a resposta mostrada a quem envia |
 | O convite indica o nome da conta, o responsável, porque recebe, a origem do endereço, como recusar e, em parágrafo próprio, a oposição e o contacto de privacidade, com ligação à Política | convites | texto fixo do email de convite |
 | Não se cria conta; aceitar exige criar conta e confirmar o mesmo endereço | convites | visibilidade pelo índice cego do email verificado; sem verificação automática ao aceitar |
 | Recusa pelo próprio email, sem conta | convites | rota pública de recusa por token |
