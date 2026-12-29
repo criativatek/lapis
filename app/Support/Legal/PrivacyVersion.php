@@ -40,7 +40,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationAt(), self::specialEducationAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -58,7 +58,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationNoticeAt(), self::founderRenewalAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationNoticeAt(), self::founderRenewalAt(), self::specialEducationAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -74,12 +74,12 @@ final class PrivacyVersion
      * `ai_second_provider` (a versão que acrescenta o segundo prestador de IA, anunciada ou já em vigor),
      * `commercial_terms` (a versão das condições comerciais), `personal_collaboration` (a versão que descreve a
      * colaboração entre contas), `colleague_search` (a versão que descreve a pesquisa de colegas pelo nome), `self_assessment_access` (a versão que descreve o
-     * acesso do aluno à autoavaliação), `higher_education` (a versão que descreve o ensino superior, anunciada ou já em vigor) ou `general` (a data escrita à mão). Ganha a mais recente.
+     * acesso do aluno à autoavaliação), `higher_education` (a versão que descreve o ensino superior, anunciada ou já em vigor), `special_education` (a versão que descreve a área «Educação Especial e Inclusão») ou `general` (a data escrita à mão). Ganha a mais recente.
      *
      * `founder_renewal` (a versão dos Termos sobre a renovação dos Membros Fundadores) só muda os Termos: conta
      * para o aviso, não para a data da Política.
      *
-     * @return 'founder_renewal'|'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'|'higher_education'
+     * @return 'founder_renewal'|'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'|'higher_education'|'special_education'
      */
     public static function latestChange(): string
     {
@@ -96,6 +96,7 @@ final class PrivacyVersion
             'self_assessment_access' => self::selfAssessmentAccessAt(),
             'higher_education' => self::higherEducationNoticeAt(),
             'founder_renewal' => self::founderRenewalAt(),
+            'special_education' => self::specialEducationAt(),
         ];
         $winner = 'general';
         $latest = null;
@@ -382,6 +383,37 @@ final class PrivacyVersion
     public static function pendingSelfAssessmentAccessNotice(?CarbonInterface $dismissedAt): bool
     {
         $since = self::selfAssessmentAccessAt();
+
+        return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
+    }
+
+    /**
+     * A VERSÃO QUE DESCREVE A ÁREA «EDUCAÇÃO ESPECIAL E INCLUSÃO» JÁ ESTÁ EM VIGOR: há uma data
+     * (`lapis.legal.special_education_effective_from`) e já chegou. Antes disso — ou sem data — a Política e o Acordo
+     * ficam exatamente como estavam. Independente de todas as outras datas. Os Termos não mudam.
+     *
+     * SEM ANÚNCIO COM ANTECEDÊNCIA, pela razão da versão que identifica o fornecedor de IA: não introduz um tratamento
+     * novo, corrige a descrição de um que já existe (a área está disponível por concessão). Adiar sete dias um texto
+     * que diz a verdade, para mostrar entretanto um que não a diz, seria o contrário do que o aviso serve. A faixa
+     * aparece no dia em que a versão vale.
+     */
+    public static function describesSpecialEducation(): bool
+    {
+        return self::specialEducationAt() !== null;
+    }
+
+    /** O instante em que a versão da área «Educação Especial e Inclusão» entra em vigor, ou nulo enquanto não vale. */
+    public static function specialEducationAt(): ?CarbonImmutable
+    {
+        $at = self::configuredDate('lapis.legal.special_education_effective_from');
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** Como pendingPersonalCollaborationNotice(): aviso próprio, para que nenhum cale o outro. */
+    public static function pendingSpecialEducationNotice(?CarbonInterface $dismissedAt): bool
+    {
+        $since = self::specialEducationAt();
 
         return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
     }

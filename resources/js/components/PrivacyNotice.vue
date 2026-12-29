@@ -36,6 +36,7 @@ type PrivacyNoticeAuth = {
         | 'colleague_search'
         | 'self_assessment_access'
         | 'founder_renewal'
+        | 'special_education'
         | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: {
@@ -63,6 +64,8 @@ type PrivacyNoticeAuth = {
     privacy_notice_higher_education_pending?: boolean;
     /** A versão dos Termos sobre a renovação dos Membros Fundadores, ainda por ler (idem). */
     privacy_notice_founder_renewal?: boolean;
+    /** A versão que descreve a área «Educação Especial e Inclusão», ainda por ler (idem). */
+    privacy_notice_special_education?: boolean;
 };
 
 const auth = computed(() => page.props.auth as PrivacyNoticeAuth | undefined);
@@ -120,13 +123,18 @@ const selfAssessmentAccess = computed(
 const founderRenewal = computed(
     () => auth.value?.privacy_notice_founder_renewal === true,
 );
+// E a área «Educação Especial e Inclusão», que muda a Política e o Acordo.
+const specialEducation = computed(
+    () => auth.value?.privacy_notice_special_education === true,
+);
 const aboutIndependentVersions = computed(
     () =>
         aboutAiVersions.value ||
         auth.value?.privacy_notice_topic === 'personal_collaboration' ||
         auth.value?.privacy_notice_topic === 'colleague_search' ||
         auth.value?.privacy_notice_topic === 'self_assessment_access' ||
-        auth.value?.privacy_notice_topic === 'founder_renewal',
+        auth.value?.privacy_notice_topic === 'founder_renewal' ||
+        auth.value?.privacy_notice_topic === 'special_education',
 );
 
 // A versão das condições comerciais (subscrição, pagamento, faturação) acrescenta os Termos de Utilização ao aviso.
@@ -175,6 +183,7 @@ const onlyUpcoming = computed(
         !colleagueSearch.value &&
         !selfAssessmentAccess.value &&
         !founderRenewal.value &&
+        !specialEducation.value &&
         (higherEducation.value?.in_force === false ||
             lessonServiceUpcoming.value !== null ||
             (aiSecondProviderUpcoming.value &&
@@ -345,6 +354,14 @@ function dismiss(): void {
             do aluno à sua autoavaliação, com um código ou uma ligação que o
             professor lhe entrega.
         </span>
+        <span
+            v-if="specialEducation"
+            data-test="privacy-notice-special-education"
+        >
+            Atualizámos a Política de Privacidade e o Acordo de Tratamento de
+            Dados: descrevem agora a área Educação Especial e Inclusão — o que
+            regista, quem lhe acede e como é protegida.
+        </span>
         <span v-if="founderRenewal" data-test="privacy-notice-founder-renewal">
             Atualizámos os Termos de Utilização: descrevem agora as condições de
             renovação dos Membros Fundadores.
@@ -359,7 +376,8 @@ function dismiss(): void {
             v-if="
                 !onlyUpcoming &&
                 (auth?.privacy_notice_topic !== 'founder_renewal' ||
-                    higherEducation !== null)
+                    higherEducation !== null ||
+                    specialEducation)
             "
             href="/privacidade"
             class="font-medium underline"

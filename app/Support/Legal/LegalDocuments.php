@@ -129,6 +129,7 @@ class LegalDocuments
             PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
             PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
             PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
+            PrivacyVersion::specialEducationAt()?->toDateString() ?? '',
         );
     }
 
@@ -311,6 +312,76 @@ class LegalDocuments
     private static function describesSelfAssessmentAccess(): bool
     {
         return PrivacyVersion::describesSelfAssessmentAccess();
+    }
+
+    /**
+     * A VERSÃO QUE DESCREVE A ÁREA «EDUCAÇÃO ESPECIAL E INCLUSÃO» (módulo `accompaniment`): a Política ganha a secção
+     * própria e corrige «Categorias especiais de dados» e «Dados dos alunos»; o Acordo nomeia as categorias e os
+     * titulares. Só com a sua data alcançada (`PrivacyVersion::specialEducationAt`); até lá os documentos ficam palavra
+     * por palavra como estavam. Cada afirmação tem a sua origem no código em docs/legal.md, «Educação Especial e
+     * Inclusão».
+     */
+    private static function describesSpecialEducation(): bool
+    {
+        return PrivacyVersion::describesSpecialEducation();
+    }
+
+    /**
+     * A secção «Educação Especial e Inclusão» da Política. O que se diz guardar é o que os modelos da área guardam; o
+     * que se diz cifrado são os casts `encrypted` desses modelos; quem lê é `StudentAccess` com `StudentReadingTable`;
+     * a exclusão da IA é `AccompanimentAiExclusionTest` e `AiSensitiveInformationArchitectureTest`; a sessão de suporte
+     * sem alterações é `RefusesDuringImpersonation` nos controladores da área. Os papéis são os que os documentos já
+     * dizem: o fundamento para categorias especiais é do responsável pelo tratamento, e o texto não o inventa.
+     *
+     * @return list<string>
+     */
+    private static function specialEducationParagraphs(): array
+    {
+        return [
+            'A área «Educação Especial e Inclusão» só está disponível nas organizações em que foi ativada. Permite a um profissional acompanhar individualmente um aluno — mesmo que não seja aluno de uma turma sua — e registar o trabalho desse acompanhamento. Os dados desta área são dados dos alunos: as finalidades são determinadas pelo responsável pelo tratamento, e o regime aplicável é o do Acordo de Tratamento de Dados.',
+            'O que a área regista: o acompanhamento (quem acompanha, o aluno, o tipo de responsabilidade, as datas, a finalidade e a informação partilhada); os objetivos individuais, organizados por áreas — por exemplo, comunicação, leitura, escrita, autonomia ou competências sociais —, com a situação inicial, o resultado esperado, as estratégias, os critérios de monitorização, as observações e as revisões; os apoios do horário e o diário de intervenção, com as sessões, a presença de cada aluno, o sumário, os próximos passos, as observações individuais e a apreciação de cada sessão; o perfil pedagógico (interesses, potencialidades e atividades fora da escola); a caderneta pedagógica; as sínteses de avaliação; e as medidas de suporte ancoradas no aluno — incluindo as seletivas e adicionais —, com as suas revisões e, quando existe, o conteúdo da adaptação curricular. Na turma, os professores que a lecionam podem ainda registar a caracterização pedagógica de cada aluno, que inclui potencialidades, interesses, necessidades, barreiras à aprendizagem e participação.',
+            'Os campos estruturados desta área não pedem diagnósticos, relatórios clínicos nem dados de saúde, e a área não tem campos para anexar documentos sobre o aluno. Mas a natureza do acompanhamento — o facto de um aluno ter um acompanhamento individual, objetivos individuais, apoios ou medidas seletivas ou adicionais — pode permitir inferir que tem necessidades educativas específicas, ou revelar informação relacionada com deficiência ou saúde. É por isso que estes dados têm as proteções descritas a seguir.',
+            'Minimização: registe apenas o que é necessário à finalidade pedagógica — o funcionamento do aluno, as suas necessidades de aprendizagem e as estratégias —, e não diagnósticos nem informação clínica. Um aluno acompanhado que não está numa turma de quem o acompanha pode ser identificado por um pseudónimo, pelas iniciais ou pelo nome, à escolha de quem o regista: o nome nunca é obrigatório.',
+            'Quem acede: na aplicação, apenas os profissionais autorizados. Lê e regista o acompanhamento quem o tem em vigor; quando o acompanhamento termina, ou chega o seu fim, o acesso cessa no pedido seguinte. Pertencer à mesma organização, ou administrá-la, não dá acesso ao conteúdo: quem atribui os acompanhamentos vê a lista das atribuições que gere, e não o que nelas se escreve. Quem acompanha um aluno lê a identificação necessária, as turmas, as medidas ativas e as adaptações à avaliação, mas não o que os professores das turmas escreveram sobre ele, como as classificações, os registos ou a caracterização.',
+            'Os professores das turmas do aluno veem as medidas que se aplicam à turma, as adaptações que lhes compete aplicar e o que quem acompanha marcar, item a item, para partilhar com eles. Não veem o diário, as observações individuais nem o que não foi partilhado. As anotações privadas nunca são partilhadas. Numa escola ou agrupamento, a história do acompanhamento pertence à instituição: mantém a autoria original depois da saída do profissional, e quem passar a acompanhar o aluno lê dela o que lhe for permitido, nunca as anotações privadas.',
+            'Cifra: os textos que os profissionais escrevem sobre o aluno nesta área e na caracterização pedagógica são guardados cifrados na base de dados, tal como a identificação do aluno. A informação estruturada — por exemplo, a designação e o nível de uma medida, a área de um objetivo, as datas ou a presença numa sessão — não é cifrada: está protegida pelas autorizações verificadas no servidor e pelo isolamento entre organizações descritos em «Segurança».',
+            'Inteligência artificial: nenhuma funcionalidade de inteligência artificial recebe os dados desta área — nem os acompanhamentos, os objetivos, os apoios e o diário, o perfil pedagógico, a caderneta, as sínteses ou a caracterização pedagógica, nem as medidas seletivas e adicionais, das quais não é comunicada sequer a existência. A exclusão está na própria arquitetura da aplicação e é verificada por testes automáticos: não depende de quem faz o pedido se lembrar de a aplicar. O texto que o professor decida escrever num pedido a uma funcionalidade de inteligência artificial, noutra parte da aplicação, segue o descrito na secção «Inteligência artificial».',
+            'Acesso técnico: quando a nossa equipa acede a uma conta, nos termos da secção «Acesso técnico da nossa equipa», pode ver nesta área o que o profissional vê, mas não pode alterar nada. Durante uma sessão de suporte técnico, a aplicação recusa criar, alterar ou eliminar acompanhamentos, objetivos, apoios, sessões do diário, medidas, perfis pedagógicos, registos da caderneta e sínteses.',
+            'Conservação, exportação e apagamento: aplicam-se as regras descritas em «Durante quanto tempo» e em «Os seus direitos», com estas particularidades. Um acompanhamento não se apaga: termina e fica na história, com a autoria. A exportação dos seus dados inclui apenas o que o próprio profissional registou nesta área. No encerramento de uma conta pessoal, decorrido o período de recuperação, os textos desta área e a identificação dos alunos acompanhados sem turma são eliminados com os restantes dados identificativos. Numa escola ou agrupamento, a saída do profissional termina os seus acompanhamentos, e a história fica na instituição.',
+            'Quem responde pelo quê: nesta área, como no resto da aplicação, o responsável pelo tratamento dos dados dos alunos é o professor que exerça a atividade a título próprio, ou a escola ou agrupamento sob cuja autoridade atue, e a '.self::entity().' trata-os como subcontratante, por conta dele. Cabe ao responsável pelo tratamento assegurar que existe fundamento para tratar dados que possam revelar necessidades educativas específicas ou informação relacionada com deficiência ou saúde — incluindo, quando se trate de categorias especiais de dados, uma das condições do artigo 9.º, n.º 2, do Regulamento, no quadro do enquadramento legal da educação inclusiva aplicável à escola — e informar os titulares e quem os representa. O Lapispro não define esse fundamento nem o presume.',
+            'Os direitos dos titulares sobre estes dados exercem-se perante o responsável pelo tratamento. O Lapispro presta a assistência necessária para lhes dar resposta, nos termos do Acordo de Tratamento de Dados.',
+        ];
+    }
+
+    /**
+     * A secção «Categorias especiais de dados» da Política. Sem a data da Educação Especial, exatamente a de sempre;
+     * com ela, as frases que deixariam de ser verdadeiras com a área ativa são corrigidas: a aplicação não PEDE estas
+     * categorias, mas o que regista pode revelá-las.
+     *
+     * @return list<string>
+     */
+    private static function specialCategoriesParagraphs(): array
+    {
+        $aiCheck = self::describesAiProvider() ? ['Quando pede a uma funcionalidade de inteligência artificial que trabalhe um texto escrito por si, a aplicação procura primeiro termos que indiquem este tipo de informação e, se os encontrar, não envia o pedido. A secção «Inteligência artificial» descreve esta verificação e os seus limites.'] : [];
+        $freeText = 'Os campos de texto livre — registos de acompanhamento, observações, secções de relatório — aceitam o que o professor lá escrever. Pedimos que não escreva neles informação de saúde ou de outra categoria especial sem ter fundamento para a tratar, e que registe apenas o que é necessário à finalidade pedagógica.';
+
+        if (! self::describesSpecialEducation()) {
+            return [
+                'O Lapispro não foi concebido para tratar categorias especiais de dados — saúde, origem racial ou étnica, convicções, e as restantes categorias que o Regulamento protege de forma reforçada.',
+                'Não existe na aplicação qualquer campo que peça esse tipo de informação. O modelo de dados do aluno não tem campos de saúde nem de necessidades educativas especiais, e isso é uma decisão deliberada, não uma omissão.',
+                $freeText,
+                ...$aiCheck,
+                'As medidas de suporte à aprendizagem que o Lapispro permite registar descrevem a ação do professor e o seu enquadramento pedagógico. Não afirmam nem inferem o estatuto formal do aluno: essa é uma determinação que compete à escola, e a aplicação não a faz por si.',
+            ];
+        }
+
+        return [
+            'O Lapispro não pede categorias especiais de dados — saúde, origem racial ou étnica, convicções, e as restantes categorias que o Regulamento protege de forma reforçada. Nenhum campo da aplicação pede um diagnóstico, um relatório clínico ou outra informação de saúde, e isso é uma decisão deliberada, não uma omissão.',
+            'Isso não quer dizer que nada do que se regista possa revelar essa informação. A área «Educação Especial e Inclusão», quando está disponível na organização, e as medidas seletivas e adicionais de suporte à aprendizagem e à inclusão registam o acompanhamento individual de alunos e as medidas de que beneficiam. A natureza desse registo pode permitir inferir que um aluno tem necessidades educativas específicas, ou revelar informação relacionada com deficiência ou saúde. Estes dados podem, por isso, constituir categorias especiais de dados, e são tratados com as proteções descritas na secção «Educação Especial e Inclusão».',
+            $freeText,
+            ...$aiCheck,
+            'As medidas de suporte à aprendizagem que o Lapispro permite registar descrevem a ação do professor e o seu enquadramento pedagógico. A aplicação não determina o estatuto formal do aluno nem o deduz por si: essa é uma determinação que compete à escola. Ainda assim, o registo de uma medida seletiva ou adicional pode, por si só, revelar que o aluno dela beneficia.',
+        ];
     }
 
     /** O texto do ensino superior: só em vigor, ou na pré-visualização anunciada (HigherEducationLegalTexts). */
@@ -791,6 +862,7 @@ class LegalDocuments
                         ] : [
                             'O aluno não tem conta, sessão nem acesso próprio ao Lapispro. Os seus dados são introduzidos e geridos através da conta do professor.',
                         ]),
+                        ...(self::describesSpecialEducation() ? ['Quando a área «Educação Especial e Inclusão» está disponível na organização, são ainda tratados os dados do acompanhamento individual dos alunos, descritos na secção com esse nome.'] : []),
                     ],
                 ],
                 [
@@ -902,13 +974,7 @@ class LegalDocuments
                 ]] : []),
                 [
                     'heading' => 'Categorias especiais de dados',
-                    'body' => [
-                        'O Lapispro não foi concebido para tratar categorias especiais de dados — saúde, origem racial ou étnica, convicções, e as restantes categorias que o Regulamento protege de forma reforçada.',
-                        'Não existe na aplicação qualquer campo que peça esse tipo de informação. O modelo de dados do aluno não tem campos de saúde nem de necessidades educativas especiais, e isso é uma decisão deliberada, não uma omissão.',
-                        'Os campos de texto livre — registos de acompanhamento, observações, secções de relatório — aceitam o que o professor lá escrever. Pedimos que não escreva neles informação de saúde ou de outra categoria especial sem ter fundamento para a tratar, e que registe apenas o que é necessário à finalidade pedagógica.',
-                        ...(self::describesAiProvider() ? ['Quando pede a uma funcionalidade de inteligência artificial que trabalhe um texto escrito por si, a aplicação procura primeiro termos que indiquem este tipo de informação e, se os encontrar, não envia o pedido. A secção «Inteligência artificial» descreve esta verificação e os seus limites.'] : []),
-                        'As medidas de suporte à aprendizagem que o Lapispro permite registar descrevem a ação do professor e o seu enquadramento pedagógico. Não afirmam nem inferem o estatuto formal do aluno: essa é uma determinação que compete à escola, e a aplicação não a faz por si.',
-                    ],
+                    'body' => self::specialCategoriesParagraphs(),
                 ],
                 [
                     'heading' => 'Dados de menores',
@@ -922,6 +988,10 @@ class LegalDocuments
                         self::withHigherEducation('Pedidos relativos aos dados de um aluno devem ser dirigidos ao responsável pelo tratamento — o professor ou a escola, consoante o caso. Se nos chegar um pedido desses, encaminhamo-lo e prestamos a assistência que nos for pedida.', 'Pedidos relativos aos dados de um aluno devem ser dirigidos ao responsável pelo tratamento — o professor, a escola ou a instituição, consoante o caso. Se nos chegar um pedido desses, encaminhamo-lo e prestamos a assistência que nos for pedida.'),
                     ],
                 ],
+                ...(self::describesSpecialEducation() ? [[
+                    'heading' => 'Educação Especial e Inclusão',
+                    'body' => self::specialEducationParagraphs(),
+                ]] : []),
                 ...self::higherEducationSections('privacySection', 'Estudantes do ensino superior'),
                 ...(self::describesPersonalCollaboration() ? [[
                     'heading' => 'Colaboração entre contas',
@@ -945,6 +1015,7 @@ class LegalDocuments
                         ...(self::describesUsageMetrics() ? ['Métricas de utilização do serviço: os registos detalhados são eliminados por uma rotina que corre de hora a hora, ao fim de '.self::usageEventsDays().' dias, e as contagens diárias associadas a cada conta ao fim de '.self::usageRollupsDays().' dias. As de uma conta cujo encerramento é pedido são eliminadas no momento do pedido, e não voltam se o pedido for cancelado. A data em que a conta deu cada primeiro passo — primeira turma, primeiros alunos, primeiro registo — conserva-se durante '.self::usageRollupsDays().' dias; depois fica apenas a indicação de que o passo foi dado, sem data, enquanto a conta existir. Uma e outra são eliminadas com a oposição à recolha, com o pedido de encerramento ou com a conta.'] : []),
                         ...(self::describesAiUsageRecords() ? ['Registos de utilização da inteligência artificial (quem pediu, funcionalidade, modelo, tokens, momento e resultado, nunca o conteúdo): conservados durante '.self::aiUsageMonths().' meses de calendário, contando o mês em curso, e depois eliminados por uma rotina diária.'] : []),
                         ...(self::describesPersonalCollaboration() ? ['Convites e pedidos da colaboração entre contas: os prazos estão na secção «Colaboração entre contas».'] : []),
+                        ...(self::describesSpecialEducation() ? ['Educação Especial e Inclusão: os acompanhamentos não são eliminados pela aplicação — terminam e ficam na história —, e os restantes dados da área seguem as regras dos dados pedagógicos indicadas nesta secção, com as particularidades descritas na secção «Educação Especial e Inclusão».'] : []),
                         'Registos técnicos do servidor: rotação automática de 14 dias.',
                         'Cópias de segurança da base de dados: rotação de 30 cópias diárias e 12 mensais. Um dado eliminado da aplicação pode subsistir numa cópia de segurança até essa cópia ser substituída pela rotação.',
                         ...(self::describesLessonService() ? [
@@ -1108,10 +1179,15 @@ class LegalDocuments
                             default => 'Nesta data não está configurado qualquer fornecedor de IA e nenhum dado é transmitido por essa via.',
                         },
                         ...(self::describesPersonalCollaboration() ? ['Quando a colaboração entre contas é utilizada, isso inclui ainda guardar e transmitir à conta de outro utilizador, por instrução de quem envia, o texto de um pedido de colaboração ou de uma resposta e, se quem pede a escrever, uma identificação mínima do aluno. É transmitido apenas o que quem envia escreveu; nenhum outro dado da conta é transmitido, e só as duas partes o leem. Cada profissional responde pela legitimidade dessa comunicação, nos termos das regras e instruções do responsável pelo tratamento. A secção «Colaboração entre contas» da Política de Privacidade descreve este tratamento e faz parte deste enquadramento.'] : []),
+                        ...(self::describesSpecialEducation() ? ['Quando a área «Educação Especial e Inclusão» está disponível na organização, isso inclui ainda guardar e organizar os dados do acompanhamento individual dos alunos e mostrá-los apenas aos profissionais que a eles têm acesso, nos termos descritos na secção «Educação Especial e Inclusão» da Política de Privacidade, que faz parte deste enquadramento. Nenhum desses dados é transmitido a um subcontratante de inteligência artificial.'] : []),
                         'Duração: enquanto a conta existir, e depois durante o período de recuperação previsto nos Termos.',
                         self::withHigherEducation('Titulares dos dados: os alunos cujos dados sejam registados através da conta.', 'Titulares dos dados: os alunos e os estudantes do ensino superior cujos dados sejam registados através da conta.'),
                         self::withHigherEducation('Categorias de dados: identificação do aluno (nome e, quando indicado, número de processo)', 'Categorias de dados: identificação do aluno ou estudante (nome e, quando indicado, número de processo ou número de estudante)').', eventualmente data de nascimento e fotografia, e dados pedagógicos — turmas e inscrições, classificações e resultados, instrumentos de avaliação, registos de acompanhamento, autoavaliações, estratégias e medidas, aulas e sumários, o resultado da ocorrência de cada aula, a indicação e descrição curta opcional de atividade letiva da turma fora da aula, assiduidade por aula (presente/falta), e relatórios.',
                         ...self::higherEducationParagraphs('processingCategories'),
+                        ...(self::describesSpecialEducation() ? [
+                            'Na área «Educação Especial e Inclusão», quando disponível — titulares dos dados: os alunos acompanhados, na sua maioria menores, incluindo os que não estão inscritos numa turma de quem os acompanha. Categorias de dados: a identificação do aluno acompanhado (pseudónimo, iniciais ou nome); os acompanhamentos (tipo de responsabilidade, datas, finalidade e informação partilhada); os objetivos individuais, com as suas áreas, observações e revisões; os apoios e o diário de intervenção (sessões, presença, sumário, próximos passos, observações individuais e apreciação); o perfil pedagógico; a caderneta pedagógica; as sínteses de avaliação; e as medidas de suporte ancoradas no aluno, incluindo as seletivas e adicionais, com as suas revisões e o conteúdo das adaptações curriculares. A estes acresce, na turma, a caracterização pedagógica do aluno (potencialidades, interesses, necessidades, barreiras e participação).',
+                            'Estes dados não incluem diagnósticos nem relatórios clínicos, mas podem revelar necessidades educativas específicas ou informação relacionada com deficiência ou saúde, e constituir por isso categorias especiais de dados (artigo 9.º do Regulamento). O fundamento para os tratar é assegurado pelo responsável pelo tratamento.',
+                        ] : []),
                         ...(self::describesSelfAssessmentAccess() ? [
                             'Quando o professor disponibiliza a autoavaliação ao aluno: o código de acesso de cada aluno (guardado cifrado, com o período a que respeita e a sua validade) e os dados técnicos da sessão temporária do aluno — endereço IP, identificador do navegador e endereço da última página visitada. O código — o valor cifrado e a respetiva impressão digital — é apagado um dia depois de expirar; fica apenas o registo de que o cartão existiu, com a sua validade. Fora do controlo do Lapispro, o histórico global do navegador do aluno pode guardar o endereço da página de entrada tal como foi aberto, incluindo o código quando o aluno entra por QR ou por ligação pessoal.',
                         ] : []),
@@ -1127,6 +1203,7 @@ class LegalDocuments
                         'Os dados dos alunos são tratados apenas de acordo com as instruções recebidas através da conta, dadas em nome do responsável pelo tratamento. Essas instruções são, na prática, aquilo que é feito na aplicação e o que estes documentos preveem.',
                         'Não usamos os dados dos alunos para finalidades próprias, não os cruzamos com dados de outra organização, não os usamos para publicidade nem para criar perfis comerciais, e não os usamos para desenvolver ou treinar modelos de inteligência artificial.',
                         ...(self::describesPersonalCollaboration() ? ['Enviar um pedido de colaboração ou uma resposta a outra conta é uma instrução para o transmitir a essa conta, e só a ela. Fora disso, não cruzamos os dados de uma conta com os de outra.'] : []),
+                        ...(self::describesSpecialEducation() ? ['Os dados da área «Educação Especial e Inclusão» nunca são transmitidos a um subcontratante de inteligência artificial.'] : []),
                         'Se alguma vez formos obrigados por lei a tratar esses dados de outra forma, informamo-lo antes de o fazer, salvo se a própria lei o proibir.',
                         ...(self::describesHigherEducation() ? ['Os deveres de quem utiliza o Lapispro estão resumidos nos Termos, em «Proteção de dados: quem responde pelo quê». As nossas obrigações como subcontratante são as deste acordo e não dependem de qualquer declaração sua.'] : []),
                     ],
@@ -1137,6 +1214,7 @@ class LegalDocuments
                         'O acesso aos dados está limitado a quem precisa dele para operar e manter o serviço, e essas pessoas estão vinculadas a um dever de confidencialidade.',
                         'A aplicação permite que pessoal técnico especificamente autorizado aceda a uma conta para prestar assistência, diagnosticar uma anomalia, fazer manutenção, proteger a segurança do serviço, investigar um incidente ou verificar o correto funcionamento. Esse acesso não depende de ter existido um pedido seu: pode ser iniciado pela nossa própria verificação técnica quando isso se justifique. Fica limitado ao necessário para essas finalidades e é feito apenas por quem foi especificamente autorizado para o efeito.',
                         'Esse acesso fica sempre registado no registo de atividade, identificado como acesso técnico e não como uma ação sua — e não altera a repartição de responsabilidades descrita neste acordo: continuamos subcontratantes quanto aos dados dos alunos, mesmo quando o acesso técnico implica vê-los para reproduzir ou verificar um problema.',
+                        ...(self::describesSpecialEducation() ? ['Na área «Educação Especial e Inclusão», o acesso técnico é só de leitura: durante uma sessão de suporte técnico, a aplicação recusa qualquer alteração aos dados dessa área.'] : []),
                     ],
                 ],
                 [
@@ -1167,6 +1245,7 @@ class LegalDocuments
                         ...self::higherEducationParagraphs('processingSupport'),
                         'Se recebermos um pedido desses dirigido a nós, encaminhamo-lo para o titular da conta e não respondemos em lugar do responsável pelo tratamento.',
                         'Prestamos também a assistência razoável no que respeite à segurança do tratamento, à notificação de violações de dados e a eventuais avaliações de impacto, na medida da informação de que dispomos.',
+                        ...(self::describesSpecialEducation() ? ['Para a área «Educação Especial e Inclusão», disponibilizamos ao responsável pelo tratamento, mediante pedido, a informação de que dispomos sobre o tratamento e as medidas de proteção aplicadas, para a avaliação de impacto que lhe caiba fazer.'] : []),
                     ],
                 ],
                 [

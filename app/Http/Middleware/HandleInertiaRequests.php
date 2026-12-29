@@ -248,6 +248,10 @@ class HandleInertiaRequests extends Middleware
                 ...($user === null || ! PrivacyVersion::pendingSelfAssessmentAccessNotice($user->privacy_notice_dismissed_at)
                     ? []
                     : ['privacy_notice_self_assessment_access' => true]),
+                // A versão que descreve a área «Educação Especial e Inclusão», ainda por ler: o mesmo.
+                ...($user === null || ! PrivacyVersion::pendingSpecialEducationNotice($user->privacy_notice_dismissed_at)
+                    ? []
+                    : ['privacy_notice_special_education' => true]),
                 // A versão dos Termos sobre a renovação dos Membros Fundadores, ainda por ler: o mesmo.
                 ...($user === null || ! PrivacyVersion::pendingFounderRenewalNotice($user->privacy_notice_dismissed_at)
                     ? []

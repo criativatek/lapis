@@ -293,4 +293,35 @@ describe('PrivacyNotice', () => {
         expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(false);
         expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
     });
+
+    it('says the special education version changed the policy and the agreement, without the terms', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'special_education',
+            privacy_notice_special_education: true,
+        });
+
+        const notice = wrapper.find('[data-test="privacy-notice-special-education"]');
+
+        expect(notice.exists()).toBe(true);
+        expect(notice.text()).toContain('Educação Especial e Inclusão');
+        expect(notice.text()).toContain('Acordo de Tratamento de Dados');
+        expect(wrapper.text()).not.toContain('canais de contacto');
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/termos"]').exists()).toBe(false);
+    });
+
+    it('keeps the special education notice when a later version is the latest change', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'founder_renewal',
+            privacy_notice_founder_renewal: true,
+            privacy_notice_special_education: true,
+        });
+
+        expect(wrapper.find('[data-test="privacy-notice-special-education"]').exists()).toBe(true);
+        expect(wrapper.find('[data-test="privacy-notice-founder-renewal"]').exists()).toBe(true);
+        // A Política mudou com a Educação Especial: a ligação fica, mesmo sendo os Termos a alteração mais recente.
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+    });
 });

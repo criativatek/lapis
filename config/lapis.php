@@ -189,6 +189,15 @@ return [
         // permite a modalidade «dados reais», além da organização autorizada, da aceitação e da 2FA.
         'higher_education_conditions_published_on' => env('LAPIS_LEGAL_HIGHER_EDUCATION_CONDITIONS_DATE'),
 
+        // A VERSÃO QUE DESCREVE A ÁREA «EDUCAÇÃO ESPECIAL E INCLUSÃO» (módulo `accompaniment`): a Política ganha a
+        // secção própria e corrige «Categorias especiais de dados» e «Dados dos alunos»; o Acordo nomeia as categorias
+        // de dados e os titulares da área, a exclusão da IA e o acesso técnico só de leitura. Os Termos não mudam.
+        // Independente das outras datas. Vazia por defeito: sem data (ou com uma data futura ou inválida) os documentos
+        // ficam byte a byte como estavam. Definir esta data (YYYY-MM-DD) é o ato deliberado de publicar a nova versão;
+        // vale no próprio dia, sem anúncio prévio (PrivacyVersion), com a faixa uma vez. Muda as versões da Política e
+        // do Acordo: quem usa o Ensino Superior volta a aceitar as condições (docs/legal.md).
+        'special_education_effective_from' => env('LAPIS_LEGAL_SPECIAL_EDUCATION_DATE'),
+
     ],
 
     /*

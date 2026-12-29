@@ -223,6 +223,30 @@ class HigherEducationConditionsTest extends TestCase
         $this->assertSame(2, $this->acceptances());
     }
 
+    /**
+     * A versão da Educação Especial e Inclusão muda a Política e o Acordo: quem aderiu às condições do superior volta
+     * a ter de aceitar. É por isso que a data deve coincidir, sempre que possível, com outra mudança já anunciada.
+     */
+    public function test_the_special_education_version_asks_for_the_acceptance_again(): void
+    {
+        config(['lapis.legal.special_education_effective_from' => now()->addDay()->toDateString()]);
+        $this->accept()->assertSessionHasNoErrors();
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher));
+        $before = LegalDocuments::documentVersions();
+
+        $this->travel(2)->days();
+
+        $after = LegalDocuments::documentVersions();
+        $this->assertNotSame($before['privacy_version'], $after['privacy_version']);
+        $this->assertNotSame($before['processing_version'], $after['processing_version']);
+        $this->assertSame($before['terms_version'], $after['terms_version']);
+        $this->assertFalse(Conditions::accepted($this->organization, $this->teacher));
+
+        $this->accept()->assertSessionHasNoErrors();
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher));
+        $this->assertSame(2, $this->acceptances());
+    }
+
     public function test_merging_student_records_passes_the_gate_only_when_higher_education_is_involved(): void
     {
         $this->accept();
