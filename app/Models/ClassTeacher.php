@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\Classes\ClassIdentityTones;
 use App\Services\Classes\ClassSubstitutions;
 use App\Services\Classes\ClassTeachingHistory;
+use App\Support\Sharing\InstrumentSharing;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
@@ -71,11 +72,17 @@ class ClassTeacher extends Pivot
             app(ClassTeachingHistory::class)->closed($pivot);
             // Uma substituição não fica em vigor sem a ligação que explicava.
             app(ClassSubstitutions::class)->linkRemoved($pivot);
+            // Quem perde a turma deixa de sustentar as partilhas dos elementos dela, de vez.
+            app(InstrumentSharing::class)->revokeForLostClass((int) $pivot->user_id, (int) $pivot->class_id, 'link_removed');
         });
 
         static::updated(function (self $pivot): void {
             if ($pivot->wasChanged('role')) {
                 app(ClassTeachingHistory::class)->roleChanged($pivot);
+
+                if (! in_array($pivot->role, InstrumentSharing::SHARING_ROLES, true)) {
+                    app(InstrumentSharing::class)->revokeForLostClass((int) $pivot->user_id, (int) $pivot->class_id, 'role_changed');
+                }
             }
         });
     }

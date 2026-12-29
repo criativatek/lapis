@@ -65,6 +65,10 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         'self-assessments.public.submit' => 'entrega do aluno com o código — SelfAssessmentAccessTest',
         'self-assessments.public.leave' => 'só fecha a sessão do aluno — SelfAssessmentAccessTest',
         'classes.reassignment.assign' => 'responsável da organização (assignTeacher)',
+        // Partilhar a estrutura de um elemento com um colega da escola: não escreve dados da turma
+        // (shareStructure: leciona sem ser observador; vale numa turma arquivada) — InstrumentShareTest.
+        'instruments.shares.store' => 'partilha da estrutura com um colega (shareStructure) — InstrumentShareTest',
+        'instruments.shares.destroy' => 'retirar a partilha (shareStructure) — InstrumentShareTest',
         // «Já existe um aluno parecido?»: POST só para o nome não ir no URL; não escreve nada — StudentIdentityUniquenessTest.
         'classes.possible-students' => 'só leitura, por POST (manageRoster)',
         // Substituições: gerem quem leciona, não escrevem dados da turma — ClassSubstitutionTest.

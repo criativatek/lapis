@@ -1,0 +1,432 @@
+<script setup lang="ts">
+import { router } from '@inertiajs/vue3';
+import { Share2 } from '@lucide/vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+
+export type InstrumentSharing = {
+    colleagues: Array<{ id: number; name: string }>;
+    shares: Array<{
+        ulid: string;
+        recipient_id: number;
+        recipient_name: string;
+        shared_on: string;
+    }>;
+};
+
+type PageWrite = (done: () => void) => void;
+
+const props = defineProps<{
+    instrumentUlid: string;
+    // Sempre na página: com quantos colegas o elemento está partilhado.
+    summary: { count: number };
+    // A lista de colegas e de partilhas, lida ao abrir o diálogo (prop opcional do servidor).
+    sharing?: InstrumentSharing | null;
+    // A fila de gravações da grelha: partilhar, retirar e ler a lista esperam pela gravação em
+    // curso, e a gravação seguinte espera por elas (nenhum pedido cancela outro).
+    schedule?: (write: PageWrite) => void;
+}>();
+
+/**
+ * «Partilhar com um colega»: escolher colegas da escola e ver/retirar as partilhas, num só diálogo.
+ * Só a estrutura viaja (o servidor nunca envia alunos nem resultados). Retirar não pede confirmação:
+ * volta-se a partilhar com um gesto.
+ */
+const open = ref(false);
+const selected = ref<number[]>([]);
+const filter = ref('');
+const error = ref<string | null>(null);
+const sending = ref(false);
+const loading = ref(false);
+const loadFailed = ref(false);
+const revoking = ref<string | null>(null);
+const removed = ref<Set<string>>(new Set());
+const filterId = useId();
+const errorId = useId();
+const titleId = useId();
+
+const FILTER_FROM = 8;
+
+function enqueue(write: PageWrite): void {
+    if (props.schedule) {
+        props.schedule(write);
+
+        return;
+    }
+
+    write(() => {});
+}
+
+// A última lista lida: a página recarregada depois de partilhar ou retirar não a traz, e o diálogo
+// não deve piscar enquanto a volta a ler.
+const cached = ref<InstrumentSharing | null>(null);
+watch(
+    () => props.sharing,
+    (value) => {
+        if (value) {
+            cached.value = value;
+        }
+    },
+    { immediate: true },
+);
+const panel = computed<InstrumentSharing | null>(
+    () => props.sharing ?? cached.value,
+);
+const shares = computed(() =>
+    (panel.value?.shares ?? []).filter(
+        (share) => !removed.value.has(share.ulid),
+    ),
+);
+const sharedIds = computed(
+    () => new Set(shares.value.map((share) => share.recipient_id)),
+);
+const available = computed(() =>
+    (panel.value?.colleagues ?? []).filter(
+        (colleague) => !sharedIds.value.has(colleague.id),
+    ),
+);
+const visible = computed(() => {
+    const needle = filter.value.trim().toLocaleLowerCase('pt-PT');
+
+    return needle === ''
+        ? available.value
+        : available.value.filter((colleague) =>
+              colleague.name.toLocaleLowerCase('pt-PT').includes(needle),
+          );
+});
+
+const triggerLabel = computed(() => {
+    const count = props.summary.count;
+
+    return count === 0
+        ? 'Partilhar com um colega'
+        : count === 1
+          ? 'Partilhado com 1 colega'
+          : `Partilhado com ${count} colegas`;
+});
+
+function load(): void {
+    loading.value = true;
+    loadFailed.value = false;
+    enqueue((done) => {
+        // Só um sucesso conta: um erro do servidor, a rede ou um pedido cancelado dão a mensagem
+        // com «Tentar de novo».
+        let succeeded = false;
+
+        router.reload({
+            only: ['sharing'],
+            onSuccess: () => {
+                succeeded = true;
+                removed.value = new Set();
+            },
+            onFinish: () => {
+                loading.value = false;
+                loadFailed.value = !succeeded;
+                done();
+            },
+        });
+    });
+}
+
+watch(open, (isOpen) => {
+    if (isOpen) {
+        selected.value = [];
+        filter.value = '';
+        error.value = null;
+        load();
+    }
+});
+
+function formatDate(iso: string): string {
+    const [year, month, day] = iso.split('-');
+
+    return `${day}/${month}/${year}`;
+}
+
+function firstError(errors: Record<string, string>): string {
+    return (
+        errors.recipients ??
+        Object.values(errors)[0] ??
+        'Não foi possível partilhar. Tente novamente.'
+    );
+}
+
+function share(): void {
+    if (selected.value.length === 0 || sending.value) {
+        return;
+    }
+
+    const recipients = [...selected.value];
+    sending.value = true;
+    error.value = null;
+    enqueue((done) =>
+        router.post(
+            `/instruments/${props.instrumentUlid}/partilhas`,
+            { recipients },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    open.value = false;
+                },
+                onError: (errors) => {
+                    error.value = firstError(errors as Record<string, string>);
+                },
+                onFinish: () => {
+                    sending.value = false;
+                    done();
+                },
+            },
+        ),
+    );
+}
+
+function focusTitle(): void {
+    void nextTick(() => document.getElementById(titleId)?.focus());
+}
+
+function revoke(shareUlid: string): void {
+    if (revoking.value !== null) {
+        return;
+    }
+
+    revoking.value = shareUlid;
+    enqueue((done) =>
+        router.delete(
+            `/instruments/${props.instrumentUlid}/partilhas/${shareUlid}`,
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    // A linha sai já, e o foco vai para o título do diálogo, que fica.
+                    removed.value = new Set([...removed.value, shareUlid]);
+                    focusTitle();
+                },
+                onFinish: () => {
+                    revoking.value = null;
+                    done();
+
+                    // A lista volta a ler-se do servidor (a página recarregada não a traz).
+                    if (open.value) {
+                        load();
+                    }
+                },
+            },
+        ),
+    );
+}
+</script>
+
+<template>
+    <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="min-h-11 px-2 text-sm font-normal text-muted-foreground sm:min-h-8"
+        data-testid="share-instrument"
+        @click="open = true"
+    >
+        <Share2 class="size-4" aria-hidden="true" />
+        {{ triggerLabel }}
+    </Button>
+
+    <Dialog v-model:open="open">
+        <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+            <DialogHeader class="space-y-2">
+                <DialogTitle
+                    :id="titleId"
+                    tabindex="-1"
+                    class="outline-none"
+                    data-testid="share-title"
+                >
+                    Partilhar com um colega
+                </DialogTitle>
+                <DialogDescription>
+                    <strong
+                        class="font-semibold text-foreground"
+                        data-testid="share-notice"
+                        >Só a estrutura é partilhada; nenhum dado de
+                        alunos.</strong
+                    >
+                    Confirme que o título, os conteúdos e os critérios não
+                    referem alunos. O colega vê a versão atual deste elemento ao
+                    criar um elemento numa turma sua, e copia-a quando quiser.
+                </DialogDescription>
+            </DialogHeader>
+
+            <p
+                v-if="loading && !panel"
+                class="text-sm text-muted-foreground"
+                role="status"
+                data-testid="share-loading"
+            >
+                A carregar os colegas da escola…
+            </p>
+            <p
+                v-if="loadFailed"
+                class="text-sm"
+                role="alert"
+                data-testid="share-load-failed"
+            >
+                Não foi possível ler os colegas da escola.
+                <Button
+                    type="button"
+                    variant="link"
+                    class="h-auto p-0"
+                    @click="load"
+                    >Tentar de novo</Button
+                >
+            </p>
+
+            <template v-if="panel">
+                <fieldset
+                    v-if="available.length > 0"
+                    class="space-y-3"
+                    data-testid="share-colleagues-group"
+                >
+                    <legend class="mb-3 text-sm font-medium">
+                        Colegas da escola
+                    </legend>
+                    <div
+                        v-if="available.length > FILTER_FROM"
+                        class="grid gap-1.5"
+                    >
+                        <label
+                            :for="filterId"
+                            class="text-xs text-muted-foreground"
+                            >Procurar colega</label
+                        >
+                        <Input
+                            :id="filterId"
+                            v-model="filter"
+                            type="search"
+                            autocomplete="off"
+                            data-testid="share-filter"
+                        />
+                    </div>
+                    <ul
+                        class="max-h-64 space-y-1 overflow-y-auto rounded-md border border-border p-1"
+                        data-testid="share-colleagues"
+                    >
+                        <li v-for="colleague in visible" :key="colleague.id">
+                            <label
+                                class="flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 text-sm hover:bg-muted/60"
+                            >
+                                <input
+                                    v-model="selected"
+                                    type="checkbox"
+                                    class="size-4 accent-blue-600"
+                                    :value="colleague.id"
+                                    :aria-describedby="
+                                        error ? errorId : undefined
+                                    "
+                                    data-testid="share-colleague"
+                                />
+                                <span>{{ colleague.name }}</span>
+                            </label>
+                        </li>
+                        <li
+                            v-if="visible.length === 0"
+                            class="px-2 py-3 text-sm text-muted-foreground"
+                        >
+                            Nenhum colega com esse nome.
+                        </li>
+                    </ul>
+                </fieldset>
+                <p
+                    v-else
+                    class="text-sm text-muted-foreground"
+                    data-testid="share-all-done"
+                >
+                    Já está partilhado com todos os colegas da escola.
+                </p>
+
+                <p
+                    v-if="error"
+                    :id="errorId"
+                    class="text-sm text-destructive"
+                    role="alert"
+                    data-testid="share-error"
+                >
+                    {{ error }}
+                </p>
+
+                <section
+                    v-if="shares.length > 0"
+                    class="space-y-2"
+                    aria-labelledby="share-current-heading"
+                >
+                    <h3 id="share-current-heading" class="text-sm font-medium">
+                        Partilhas
+                    </h3>
+                    <ul
+                        class="divide-y divide-border rounded-md border border-border"
+                        data-testid="share-list"
+                    >
+                        <li
+                            v-for="item in shares"
+                            :key="item.ulid"
+                            class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5"
+                        >
+                            <span class="text-sm">
+                                {{ item.recipient_name }}
+                                <span class="text-xs text-muted-foreground"
+                                    >· desde
+                                    {{ formatDate(item.shared_on) }}</span
+                                >
+                            </span>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="min-h-11 sm:min-h-8"
+                                :disabled="revoking !== null"
+                                :aria-label="`Retirar a partilha com ${item.recipient_name}`"
+                                data-testid="share-revoke"
+                                @click="revoke(item.ulid)"
+                            >
+                                Retirar
+                            </Button>
+                        </li>
+                    </ul>
+                    <p class="text-xs text-muted-foreground">
+                        Retirar tira o elemento da lista do colega. As cópias
+                        que já fez continuam a ser dele.
+                    </p>
+                </section>
+            </template>
+
+            <DialogFooter class="gap-2">
+                <Button
+                    type="button"
+                    variant="secondary"
+                    class="min-h-11 sm:min-h-9"
+                    @click="open = false"
+                >
+                    Fechar
+                </Button>
+                <Button
+                    v-if="panel && available.length > 0"
+                    type="button"
+                    class="min-h-11 sm:min-h-9"
+                    :disabled="selected.length === 0 || sending"
+                    data-testid="share-submit"
+                    @click="share"
+                >
+                    {{
+                        selected.length > 1
+                            ? `Partilhar com ${selected.length} colegas`
+                            : 'Partilhar'
+                    }}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+</template>
