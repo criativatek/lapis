@@ -276,6 +276,12 @@ class HandleInertiaRequests extends Middleware
             'nav' => fn () => $hasOrganization
                 ? app(NavigationBuilder::class)->forCurrentOrganization($context()['inHigher'])
                 : ['sections' => [], 'footer' => []],
+            // «Ligação pessoal de IA» no menu das Configurações: só nas páginas das Configurações,
+            // nunca numa sessão de suporte, e só para quem a pode iniciar ou tem uma ligação a gerir.
+            // Apresentação: as rotas continuam a autorizar cada pedido (EnsurePersonalAiEnabled).
+            'personalAiSettings' => fn (): bool => $user !== null && $hasOrganization && $request->is('settings/*') && ! $request->session()->has('impersonator_id')
+                && ((app(PersonalAi::class)->providerEnabled('openrouter') && app(Entitlements::class)->allows(PersonalAi::MODULE))
+                    || app(EnsurePersonalAiEnabled::class)->hasSomethingToManage($user)),
             // The two lists say different things and must stay apart: `modules`
             // is ALLOWED — full use, writes included — and every component
             // already written against it keeps that exact meaning.
@@ -283,9 +289,6 @@ class HandleInertiaRequests extends Middleware
             // still consult but not change. A key in neither is locked. This
             // lets a screen tell "you cannot do this" from "you cannot do this
             // right now" without ever asking about plans or subscriptions.
-            'personalAiSettings' => fn (): bool => $user !== null && $hasOrganization && $request->is('settings/*') && ! $request->session()->has('impersonator_id')
-                && ((app(PersonalAi::class)->providerEnabled('openrouter') && app(Entitlements::class)->allows(PersonalAi::MODULE))
-                    || app(EnsurePersonalAiEnabled::class)->hasSomethingToManage($user)),
             'modules' => fn () => app(Entitlements::class)->modules(),
             'readOnlyModules' => fn () => app(Entitlements::class)->readOnlyModules(),
             // The header context. Academic year reads the same heuristic

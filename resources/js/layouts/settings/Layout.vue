@@ -47,7 +47,10 @@ const educationLevelsItem: NavItem = {
 // seguir ao Perfil. Sem ela, só existe para quem tem a capacidade do Ensino Superior.
 const sidebarNavItems = computed<NavItem[]>(() => {
     const baseNavItems = page.props.personalAiSettings
-        ? [...standardNavItems, { title: 'Ligação pessoal de IA', href: '/settings/ai' }]
+        ? [
+              ...standardNavItems,
+              { title: 'Ligação pessoal de IA', href: '/settings/ai' },
+          ]
         : standardNavItems;
 
     if (page.props.teachingLevels) {
