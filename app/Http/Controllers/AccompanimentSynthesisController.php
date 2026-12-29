@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\Accompaniment;
 use App\Models\Report;
 use App\Models\ReportSection;
@@ -49,9 +50,15 @@ use Inertia\Response;
  *
  * As rotas `reports/{report}` nunca resolvem uma síntese (Report::resolveRouteBindingQuery):
  * a lista, os modelos e «Aperfeiçoar redação» (IA) de Relatórios não lhe chegam.
+ *
+ * Numa sessão de suporte técnico nada se escreve: preparar, editar, regenerar, repor,
+ * finalizar, derivar e eliminar recusam com 403 (RefusesDuringImpersonation). Ler e exportar
+ * seguem as regras de sempre.
  */
 class AccompanimentSynthesisController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     public function __construct(
         protected StudentAccess $access,
         protected AuditLog $audit,
@@ -61,6 +68,7 @@ class AccompanimentSynthesisController extends Controller
     /** «Preparar síntese»: gera o rascunho a partir dos registos que o autor pode ler. */
     public function store(Request $request, Student $student, SynthesisIntervals $intervals, CreateReport $creator, AccompanimentSynthesisSource $source): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         $user = $this->user($request);
         $accompaniment = $this->access->currentAccompaniment($user, $student);
 
@@ -246,6 +254,7 @@ class AccompanimentSynthesisController extends Controller
     /** O texto do profissional. A partir daqui a secção é dele (`edited`). */
     public function updateSection(Request $request, string $synthesis, string $section): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         [$report, $row] = $this->writableSection($request, $synthesis, $section);
 
         $data = $request->validate([
@@ -275,6 +284,7 @@ class AccompanimentSynthesisController extends Controller
     /** Volta a ler os registos: as secções não editadas mudam; as editadas ficam. */
     public function regenerate(Request $request, string $synthesis, ComposeReport $composer): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         $report = $this->writable($request, $synthesis);
         $composer->generate($report);
 
@@ -286,6 +296,7 @@ class AccompanimentSynthesisController extends Controller
     /** Repõe o último texto composto de uma secção, sem voltar a ler nada. */
     public function restoreSection(Request $request, string $synthesis, string $section, ComposeReport $composer): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         [, $row] = $this->writableSection($request, $synthesis, $section);
         $composer->restore($row);
 
@@ -294,6 +305,7 @@ class AccompanimentSynthesisController extends Controller
 
     public function finalize(Request $request, string $synthesis, FinalizeReport $finalizer): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         $user = $this->user($request);
         $report = $this->resolve($synthesis, $user);
 
@@ -309,6 +321,7 @@ class AccompanimentSynthesisController extends Controller
     /** Uma nova versão: um rascunho novo, do mesmo intervalo, com o texto editado. */
     public function derive(Request $request, string $synthesis, DeriveReport $deriver): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         $user = $this->user($request);
         $report = $this->resolve($synthesis, $user);
 
@@ -321,6 +334,7 @@ class AccompanimentSynthesisController extends Controller
 
     public function destroy(Request $request, string $synthesis): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         $user = $this->user($request);
         $report = $this->resolve($synthesis, $user);
 
