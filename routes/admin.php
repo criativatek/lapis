@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AdminCapabilityGrantController;
 use App\Http\Controllers\Admin\AdminCapabilityPresetController;
 use App\Http\Controllers\Admin\AdminCapabilityVoucherController;
 use App\Http\Controllers\Admin\AdminCommercialController;
+use App\Http\Controllers\Admin\AdminExperimentalAccessController;
 use App\Http\Controllers\Admin\AdminImpersonateController;
 use App\Http\Controllers\Admin\AdminSettingsController;
 use App\Http\Controllers\Admin\AdminSupportController;
@@ -93,6 +94,12 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         Route::post('accounts/{organization}/capability-grants', [AdminCapabilityGrantController::class, 'store'])->name('accounts.capability-grants.store');
         Route::post('accounts/{organization}/capability-grants/{grant}/revoke', [AdminCapabilityGrantController::class, 'revoke'])->name('accounts.capability-grants.revoke');
         Route::post('accounts/{organization}/capability-grants/{grant}/renew', [AdminCapabilityGrantController::class, 'renew'])->name('accounts.capability-grants.renew');
+        // Pedidos de acesso às áreas experimentais. `approve-pending` ANTES de `{accessRequest}`.
+        Route::get('experimental-access', [AdminExperimentalAccessController::class, 'index'])->name('experimental-access.index');
+        Route::post('experimental-access/approve-pending', [AdminExperimentalAccessController::class, 'approvePending'])->name('experimental-access.approve-pending');
+        Route::post('experimental-access/{accessRequest}/approve', [AdminExperimentalAccessController::class, 'approve'])->name('experimental-access.approve');
+        Route::post('experimental-access/{accessRequest}/decline', [AdminExperimentalAccessController::class, 'decline'])->name('experimental-access.decline');
+        Route::post('experimental-access/{accessRequest}/cancel', [AdminExperimentalAccessController::class, 'cancel'])->name('experimental-access.cancel');
         Route::post('commercial/payments/{payment}/confirm', [AdminCommercialController::class, 'confirmTransfer'])->name('commercial.payments.confirm');
         Route::post('commercial/payments/{payment}/refund', [AdminCommercialController::class, 'refundPayment'])->name('commercial.payments.refund');
         Route::post('commercial/payments/{payment}/void', [AdminCommercialController::class, 'voidPayment'])->name('commercial.payments.void');

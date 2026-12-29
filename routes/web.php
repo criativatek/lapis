@@ -71,6 +71,7 @@ use App\Http\Controllers\EvaluationSheetInovarExportController;
 use App\Http\Controllers\EvaluationSheetMeetingPackageController;
 use App\Http\Controllers\EvaluationSheetSnapshotExportController;
 use App\Http\Controllers\EvidenceController;
+use App\Http\Controllers\ExperimentalAreaRequestController;
 use App\Http\Controllers\FinalDomainDecisionController;
 use App\Http\Controllers\FirstAccessController;
 use App\Http\Controllers\HelpAssistantController;
@@ -206,6 +207,7 @@ Route::get('privacidade', [LegalController::class, 'privacy'])->name('legal.priv
 Route::get('tratamento-de-dados', [LegalController::class, 'processing'])->name('legal.processing');
 Route::get('subcontratantes', [LegalController::class, 'subprocessors'])->name('legal.subprocessors');
 Route::get('condicoes-ensino-superior', [LegalController::class, 'higherEducation'])->name('legal.higher-education');
+Route::get('condicoes-educacao-especial', [LegalController::class, 'experimentalAccompaniment'])->name('legal.experimental-accompaniment');
 
 // Not tenant data — the changelog is the same for everyone, so it stays
 // outside the 'organization' group (no tenant resolution needed).
@@ -325,6 +327,12 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::get('ensino-superior/ativar', [HigherEducationActivationController::class, 'show'])->name('higher-education.activation');
     Route::post('ensino-superior/ativar', [HigherEducationActivationController::class, 'store'])
         ->middleware('throttle:10,1,he-activate')->name('higher-education.activation.store');
+
+    // Pedido de acesso a uma área experimental (só com a área em `request`; com `off` dá 404).
+    // Fora do portão `module:`: é por aqui que se chega à área.
+    Route::get('areas-experimentais/{area}', [ExperimentalAreaRequestController::class, 'show'])->name('experimental-areas.show');
+    Route::post('areas-experimentais/{area}/pedido', [ExperimentalAreaRequestController::class, 'store'])
+        ->middleware('throttle:10,1,experimental-area-request')->name('experimental-areas.request');
 
     // Sala de Aula (Fase 1, experimental): o ecrã projetado da aula. Com a flag
     // `lapis.classroom.enabled` desligada todas respondem 404 (middleware `classroom`,

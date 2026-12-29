@@ -1,0 +1,308 @@
+<script setup lang="ts">
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Button } from '@/components/ui/button';
+
+/**
+ * Admin > Áreas experimentais — os pedidos de acesso.
+ *
+ * Por omissão mostra os PENDENTES: é o que falta fazer. Aprovar concede a área até ao fim comum
+ * da experimentação (pelo caminho único das concessões, sem tocar no plano nem no período
+ * experimental do Pro); recusar e anular só fecham o pedido. «Aprovar todos os pendentes» é a
+ * passagem à ativação autónoma. Os pedidos não têm texto livre.
+ */
+
+type Row = {
+    ulid: string;
+    organizationUlid: string | null;
+    organizationName: string | null;
+    ownerEmail: string | null;
+    areaName: string;
+    status: 'pending' | 'approved' | 'declined' | 'cancelled';
+    statusLabel: string;
+    createdAt: string;
+    decidedAt: string | null;
+    deciderName: string | null;
+    grantExpiresAt: string | null;
+};
+
+type Area = {
+    key: string;
+    name: string;
+    activation: 'off' | 'request' | 'self_service';
+    endsOn: string | null;
+    pending: number;
+};
+
+const props = defineProps<{
+    requests: {
+        data: Row[];
+        links: { url: string | null; label: string; active: boolean }[];
+        total: number;
+    };
+    filters: { status: string };
+    statuses: { value: string; label: string }[];
+    areas: Area[];
+}>();
+
+const page = usePage();
+const errors = computed(
+    () => page.props.errors as Record<string, string> | undefined,
+);
+const status = ref(props.filters.status);
+const busy = ref(false);
+
+const activationLabels: Record<Area['activation'], string> = {
+    off: 'Desligada',
+    request: 'Pedidos abertos',
+    self_service: 'Ativação pelo próprio',
+};
+
+const statusClasses: Record<Row['status'], string> = {
+    pending:
+        'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+    approved:
+        'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
+    declined: 'bg-muted text-muted-foreground',
+    cancelled: 'bg-muted text-muted-foreground',
+};
+
+function filter(): void {
+    router.get(
+        '/admin/experimental-access',
+        { status: status.value },
+        { preserveState: true, replace: true },
+    );
+}
+
+function decide(row: Row, action: 'approve' | 'decline' | 'cancel'): void {
+    const questions = {
+        approve: `Aprovar o pedido de ${row.organizationName ?? 'esta conta'}? A área fica disponível até ao fim da experimentação.`,
+        decline: `Recusar o pedido de ${row.organizationName ?? 'esta conta'}?`,
+        cancel: `Anular o pedido de ${row.organizationName ?? 'esta conta'}? O professor poderá voltar a pedir.`,
+    };
+
+    if (!confirm(questions[action])) {
+        return;
+    }
+
+    router.post(
+        `/admin/experimental-access/${row.ulid}/${action}`,
+        {},
+        {
+            preserveScroll: true,
+            onStart: () => (busy.value = true),
+            onFinish: () => (busy.value = false),
+        },
+    );
+}
+
+function approvePending(area: Area): void {
+    if (
+        !confirm(
+            `Aprovar os ${area.pending} pedidos pendentes de ${area.name}? Cada conta que ainda possa aderir recebe a área até ao fim da experimentação.`,
+        )
+    ) {
+        return;
+    }
+
+    router.post(
+        '/admin/experimental-access/approve-pending',
+        { area: area.key },
+        {
+            preserveScroll: true,
+            onStart: () => (busy.value = true),
+            onFinish: () => (busy.value = false),
+        },
+    );
+}
+
+function decodeLabel(label: string): string {
+    return label.replace(/&laquo;/g, '«').replace(/&raquo;/g, '»');
+}
+</script>
+
+<template>
+    <Head title="Áreas experimentais — Backoffice" />
+
+    <div class="space-y-6 p-6">
+        <div>
+            <h1 class="text-xl font-semibold tracking-tight">
+                Áreas experimentais
+            </h1>
+            <p class="text-sm text-muted-foreground">
+                Pedidos de acesso. Aprovar concede a área até ao fim da
+                experimentação, sem mexer no plano.
+            </p>
+        </div>
+
+        <section
+            v-for="area in areas"
+            :key="area.key"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"
+            data-test="experimental-area-summary"
+        >
+            <div class="text-sm">
+                <p class="font-medium">{{ area.name }}</p>
+                <p class="text-muted-foreground">
+                    {{ activationLabels[area.activation] }}
+                    <template v-if="area.endsOn">
+                        · até {{ area.endsOn }}</template
+                    >
+                    · {{ area.pending }} pendente(s)
+                </p>
+            </div>
+            <Button
+                v-if="area.pending > 0"
+                :disabled="busy"
+                data-test="approve-all-pending"
+                @click="approvePending(area)"
+            >
+                Aprovar todos os pendentes
+            </Button>
+        </section>
+
+        <p
+            v-if="errors?.area || errors?.request"
+            class="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+            role="alert"
+        >
+            {{ errors?.area ?? errors?.request }}
+        </p>
+
+        <section class="flex flex-wrap items-end gap-3">
+            <label class="space-y-1 text-sm">
+                <span class="text-xs text-muted-foreground">Estado</span>
+                <select
+                    v-model="status"
+                    class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    @change="filter"
+                >
+                    <option
+                        v-for="option in statuses"
+                        :key="option.value"
+                        :value="option.value"
+                    >
+                        {{ option.label }}
+                    </option>
+                    <option value="all">Todos</option>
+                </select>
+            </label>
+            <span class="pb-2 text-sm text-muted-foreground"
+                >{{ requests.total }} pedido(s)</span
+            >
+        </section>
+
+        <p
+            v-if="requests.data.length === 0"
+            class="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground"
+        >
+            Não há pedidos neste estado.
+        </p>
+
+        <div v-else class="overflow-x-auto rounded-lg border border-border">
+            <table class="w-full text-sm">
+                <thead
+                    class="bg-muted/40 text-left text-xs text-muted-foreground"
+                >
+                    <tr>
+                        <th class="px-3 py-2 font-medium">Conta</th>
+                        <th class="px-3 py-2 font-medium">Área</th>
+                        <th class="px-3 py-2 font-medium">Pedido em</th>
+                        <th class="px-3 py-2 font-medium">Estado</th>
+                        <th class="px-3 py-2 font-medium">Decisão</th>
+                        <th class="px-3 py-2 font-medium">
+                            <span class="sr-only">Ações</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="row in requests.data"
+                        :key="row.ulid"
+                        class="border-t border-border"
+                        data-test="experimental-access-row"
+                    >
+                        <td class="px-3 py-2">
+                            <Link
+                                v-if="row.organizationUlid"
+                                :href="`/admin/commercial/${row.organizationUlid}`"
+                                class="underline underline-offset-4"
+                                >{{ row.organizationName }}</Link
+                            >
+                            <p class="text-xs text-muted-foreground">
+                                {{ row.ownerEmail }}
+                            </p>
+                        </td>
+                        <td class="px-3 py-2">{{ row.areaName }}</td>
+                        <td class="px-3 py-2">{{ row.createdAt }}</td>
+                        <td class="px-3 py-2">
+                            <span
+                                class="rounded-full px-2 py-0.5 text-xs font-medium"
+                                :class="statusClasses[row.status]"
+                                >{{ row.statusLabel }}</span
+                            >
+                        </td>
+                        <td class="px-3 py-2 text-xs text-muted-foreground">
+                            <template v-if="row.decidedAt">
+                                {{ row.decidedAt }} ·
+                                {{ row.deciderName ?? '—' }}
+                                <template v-if="row.grantExpiresAt">
+                                    <br />Concessão até {{ row.grantExpiresAt }}
+                                </template>
+                            </template>
+                            <template v-else>—</template>
+                        </td>
+                        <td class="px-3 py-2">
+                            <div
+                                v-if="row.status === 'pending'"
+                                class="flex flex-wrap justify-end gap-2"
+                            >
+                                <Button
+                                    size="sm"
+                                    :disabled="busy"
+                                    data-test="approve-request"
+                                    @click="decide(row, 'approve')"
+                                    >Aprovar</Button
+                                >
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    :disabled="busy"
+                                    data-test="decline-request"
+                                    @click="decide(row, 'decline')"
+                                    >Recusar</Button
+                                >
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    :disabled="busy"
+                                    data-test="cancel-request"
+                                    @click="decide(row, 'cancel')"
+                                    >Anular</Button
+                                >
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <nav
+            v-if="requests.links.length > 3"
+            class="flex flex-wrap gap-1"
+            aria-label="Páginas"
+        >
+            <template v-for="link in requests.links" :key="link.label">
+                <Link
+                    v-if="link.url"
+                    :href="link.url"
+                    class="rounded-md border border-border px-3 py-1 text-sm"
+                    :class="link.active ? 'bg-muted font-medium' : ''"
+                    preserve-scroll
+                    >{{ decodeLabel(link.label) }}</Link
+                >
+            </template>
+        </nav>
+    </div>
+</template>

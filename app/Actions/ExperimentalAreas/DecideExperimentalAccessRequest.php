@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Actions\ExperimentalAreas;
+
+use App\Models\ExperimentalAccessRequest;
+use App\Models\ExperimentalAccessRequestStatus;
+use App\Models\Organization;
+use App\Models\User;
+use App\Services\Audit\AuditLog;
+use App\Support\ExperimentalAreas\ExperimentalArea;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * A decisão da plataforma sobre um pedido de acesso experimental: aprovar, recusar ou anular. Só um
+ * pedido PENDENTE se decide, uma vez.
+ *
+ * Aprovar concede a área pelo caminho único (`GrantExperimentalAreaAccess`, por plataforma), até à
+ * data comum de fim, sem tocar em subscrições nem no período experimental do Pro. Se a conta já não
+ * puder aderir (suspensa, a encerrar, bloqueada, revogada) ou a área estiver desligada, a aprovação é
+ * recusada e o pedido fica pendente.
+ *
+ * Auditoria de plataforma, só com ids.
+ */
+class DecideExperimentalAccessRequest
+{
+    public function __construct(private GrantExperimentalAreaAccess $grant, private AuditLog $audit) {}
+
+    public function approve(ExperimentalAccessRequest $request, User $admin): ExperimentalAccessRequest
+    {
+        $this->ensurePlatformAdmin($admin);
+
+        return DB::transaction(function () use ($request, $admin): ExperimentalAccessRequest {
+            $locked = $this->lockPending($request);
+            $area = ExperimentalAreas::for($locked->module_key);
+            $organization = Organization::query()->findOrFail($locked->organization_id);
+
+            $grant = $this->grant->handle($organization, $area, $admin);
+
+            $locked->forceFill([
+                'status' => ExperimentalAccessRequestStatus::Approved,
+                'pending_module_key' => null,
+                'capability_grant_id' => $grant->getKey(),
+                'decided_by' => $admin->getKey(),
+                'decided_at' => now(),
+            ])->save();
+
+            $this->audit->recordPlatform('experimental_area.request_approved', $admin, 'Pedido de acesso experimental aprovado.', [
+                'organization_id' => $locked->organization_id,
+                'experimental_access_request_id' => $locked->getKey(),
+                'capability_grant_id' => $grant->getKey(),
+                'module_key' => $locked->module_key,
+            ]);
+
+            return $locked;
+        });
+    }
+
+    public function decline(ExperimentalAccessRequest $request, User $admin): ExperimentalAccessRequest
+    {
+        return $this->close($request, $admin, ExperimentalAccessRequestStatus::Declined, 'experimental_area.request_declined', 'Pedido de acesso experimental recusado.');
+    }
+
+    public function cancel(ExperimentalAccessRequest $request, User $admin): ExperimentalAccessRequest
+    {
+        return $this->close($request, $admin, ExperimentalAccessRequestStatus::Cancelled, 'experimental_area.request_cancelled', 'Pedido de acesso experimental anulado.');
+    }
+
+    /**
+     * Aprovação em lote de todos os pedidos pendentes de uma área (passagem à ativação autónoma).
+     * Cada pedido decide-se na sua transação; um que não possa ser aprovado fica pendente e conta-se.
+     *
+     * @return array{approved: int, skipped: int}
+     */
+    public function approveAllPending(ExperimentalArea $area, User $admin): array
+    {
+        $this->ensurePlatformAdmin($admin);
+        $approved = 0;
+        $skipped = 0;
+
+        ExperimentalAccessRequest::query()
+            ->withoutGlobalScope('organization')
+            ->where('module_key', $area->key())
+            ->where('status', ExperimentalAccessRequestStatus::Pending->value)
+            ->orderBy('id')
+            ->get()
+            ->each(function (ExperimentalAccessRequest $request) use ($admin, &$approved, &$skipped): void {
+                try {
+                    $this->approve($request, $admin);
+                    $approved++;
+                } catch (ValidationException) {
+                    $skipped++;
+                }
+            });
+
+        $this->audit->recordPlatform('experimental_area.requests_approved_in_bulk', $admin, 'Pedidos de acesso experimental aprovados em lote.', [
+            'module_key' => $area->key(),
+            'approved' => $approved,
+            'skipped' => $skipped,
+        ]);
+
+        return ['approved' => $approved, 'skipped' => $skipped];
+    }
+
+    private function close(ExperimentalAccessRequest $request, User $admin, ExperimentalAccessRequestStatus $status, string $event, string $summary): ExperimentalAccessRequest
+    {
+        $this->ensurePlatformAdmin($admin);
+
+        return DB::transaction(function () use ($request, $admin, $status, $event, $summary): ExperimentalAccessRequest {
+            $locked = $this->lockPending($request);
+
+            $locked->forceFill([
+                'status' => $status,
+                'pending_module_key' => null,
+                'decided_by' => $admin->getKey(),
+                'decided_at' => now(),
+            ])->save();
+
+            $this->audit->recordPlatform($event, $admin, $summary, [
+                'organization_id' => $locked->organization_id,
+                'experimental_access_request_id' => $locked->getKey(),
+                'module_key' => $locked->module_key,
+            ]);
+
+            return $locked;
+        });
+    }
+
+    /** Relê o pedido com bloqueio: dois operadores ao mesmo tempo não o decidem duas vezes. */
+    private function lockPending(ExperimentalAccessRequest $request): ExperimentalAccessRequest
+    {
+        $locked = ExperimentalAccessRequest::query()
+            ->withoutGlobalScope('organization')
+            ->whereKey($request->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if ($locked->status !== ExperimentalAccessRequestStatus::Pending) {
+            throw ValidationException::withMessages(['request' => __('Este pedido já foi decidido.')]);
+        }
+
+        return $locked;
+    }
+
+    private function ensurePlatformAdmin(User $admin): void
+    {
+        if (! $admin->is_platform_admin) {
+            throw new AuthorizationException;
+        }
+    }
+}

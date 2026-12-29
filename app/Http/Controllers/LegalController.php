@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ExperimentalAreas\ExperimentalArea;
+use App\Support\ExperimentalAreas\ExperimentalAreaConditions;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\Legal\LegalDocuments;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -66,6 +69,26 @@ class LegalController extends Controller
         return Inertia::render('legal/Document', [
             'document' => $document,
             'controller' => LegalDocuments::controller(),
+        ]);
+    }
+
+    /**
+     * As condições específicas da experimentação da Educação Especial e Inclusão: públicas, para se
+     * lerem antes de pedir o acesso. Só existem com a área ligada (`request` ou `self_service`); com
+     * `off` respondem 404. O botão do pedido só aparece com a área em `request`.
+     */
+    public function experimentalAccompaniment(): Response
+    {
+        $area = ExperimentalAreas::for(ExperimentalAreas::ACCOMPANIMENT);
+        $document = ExperimentalAreaConditions::document($area);
+        abort_if($document === null, 404);
+
+        return Inertia::render('legal/Document', [
+            'document' => $document,
+            'controller' => LegalDocuments::controller(),
+            'requestAccess' => $area->activation() === ExperimentalArea::REQUEST
+                ? ['area' => $area->key(), 'label' => __('Pedir acesso experimental')]
+                : null,
         ]);
     }
 

@@ -1,0 +1,41 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/*
+ * Quem aceitou que versão das condições específicas de uma área experimental, com que versões dos
+ * documentos gerais e quando. Só se acrescenta. Migração aditiva: não altera nenhuma tabela existente.
+ * Decalcada de `higher_education_condition_acceptances`, por área (`module_key`) e sem modalidades.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('experimental_area_condition_acceptances', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('organization_id')->constrained()->restrictOnDelete();
+            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('module_key', 50);
+            $table->string('version', 100);
+            // A data de vigência dos documentos gerais no momento da aceitação (prova, não validade).
+            $table->string('terms_version', 10);
+            $table->string('processing_version', 10);
+            $table->string('privacy_version', 10);
+            $table->timestamp('accepted_at')->useCurrent();
+
+            $table->index(['organization_id', 'user_id', 'module_key', 'version'], 'ea_condition_acceptances_lookup');
+        });
+    }
+
+    public function down(): void
+    {
+        if (Schema::hasTable('experimental_area_condition_acceptances') && DB::table('experimental_area_condition_acceptances')->exists()) {
+            throw new RuntimeException('Cannot drop experimental_area_condition_acceptances: it contains records.');
+        }
+
+        Schema::dropIfExists('experimental_area_condition_acceptances');
+    }
+};

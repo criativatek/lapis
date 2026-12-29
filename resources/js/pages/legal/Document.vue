@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import RequestAccessButton from '@/components/experimental-areas/RequestAccessButton.vue';
 import LandingFooter from '@/components/landing/LandingFooter.vue';
 import LandingHeader from '@/components/landing/LandingHeader.vue';
 import { useLightThemeLock } from '@/composables/useLightThemeLock';
@@ -27,7 +28,8 @@ type Related = { label: string; href: string };
 
 type LegalDocument = {
     title: string;
-    effective_from: string;
+    /** `null` só nas condições de uma área experimental sem data de vigência configurada. */
+    effective_from: string | null;
     intro: string;
     sections: Section[];
     related: Related[];
@@ -48,6 +50,8 @@ type Controller = {
 const props = defineProps<{
     document: LegalDocument;
     controller: Controller;
+    /** Só nas condições de uma área experimental com os pedidos abertos: o botão do pedido. */
+    requestAccess?: { area: string; label: string } | null;
 }>();
 
 const page = usePage();
@@ -61,14 +65,24 @@ function longDate(iso: string): string {
 
     return Number.isNaN(parsed.getTime())
         ? iso
-        : new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }).format(parsed);
+        : new Intl.DateTimeFormat('pt-PT', {
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+          }).format(parsed);
 }
 
 const upcomingFrom = computed(() =>
-    props.document.upcoming ? longDate(props.document.upcoming.effective_from) : null,
+    props.document.upcoming
+        ? longDate(props.document.upcoming.effective_from)
+        : null,
 );
 
 const effectiveFrom = computed(() => {
+    if (props.document.effective_from === null) {
+        return null;
+    }
+
     const parsed = new Date(`${props.document.effective_from}T00:00:00`);
 
     return Number.isNaN(parsed.getTime())
@@ -124,17 +138,22 @@ const identity = computed(() =>
                     {{ document.title }}
                 </h1>
 
-                <p class="mt-3 text-sm text-muted-foreground">
+                <p
+                    v-if="effectiveFrom"
+                    class="mt-3 text-sm text-muted-foreground"
+                >
                     <template v-if="document.preview">
-                        Versão que entra em vigor em {{ effectiveFrom }}. Até lá,
-                        vale a
+                        Versão que entra em vigor em {{ effectiveFrom }}. Até
+                        lá, vale a
                         <a
                             :href="$page.url.split('?')[0]"
                             class="underline underline-offset-4"
                             >versão atual</a
                         >.
                     </template>
-                    <template v-else>Em vigor desde {{ effectiveFrom }}</template>
+                    <template v-else
+                        >Em vigor desde {{ effectiveFrom }}</template
+                    >
                 </p>
 
                 <!-- A versão nova anunciada com antecedência: diz-se aqui, na página em vigor, e dá-se a ler. -->
@@ -145,7 +164,8 @@ const identity = computed(() =>
                     data-test="legal-upcoming"
                 >
                     Uma nova versão entra em vigor em
-                    <strong>{{ upcomingFrom }}</strong>:
+                    <strong>{{ upcomingFrom }}</strong
+                    >:
                     <a
                         :href="document.upcoming.href"
                         class="font-medium underline underline-offset-4"
@@ -195,6 +215,23 @@ const identity = computed(() =>
                     >
                         {{ paragraph }}
                     </p>
+                </section>
+
+                <!-- Condições de uma área experimental com os pedidos abertos: o pedido logo a seguir. -->
+                <section
+                    v-if="requestAccess"
+                    class="mt-12 border-t border-border/70 pt-8"
+                    data-test="legal-request-access"
+                >
+                    <p class="mb-4 text-sm text-muted-foreground">
+                        Para aderir, peça o acesso: no passo seguinte aceita
+                        estas condições e envia o pedido. A resposta aparece na
+                        aplicação.
+                    </p>
+                    <RequestAccessButton
+                        :area="requestAccess.area"
+                        :label="requestAccess.label"
+                    />
                 </section>
 
                 <!-- A identidade fecha o documento, com o que falta dito por

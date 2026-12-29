@@ -906,6 +906,9 @@ return [
     | self_service (o próprio professor ativa). Um valor desconhecido vale off.
     | `until`: último dia incluído (AAAA-MM-DD), lido no fuso da organização.
     | Sem data, ou com uma data passada ou ilegível, a área está fechada.
+    | As condições específicas (`config/experimental_area_conditions.php`) e a
+    | sua página pública só existem com a área em request ou self_service; os
+    | pedidos de acesso só com request.
     |
     */
 
@@ -913,6 +916,9 @@ return [
         'accompaniment' => [
             'activation' => env('LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION', 'off'),
             'until' => env('LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL'),
+            // Data (AAAA-MM-DD) desde a qual vigoram as condições específicas da área, mostrada na
+            // página pública. Sem data, a página não mostra nenhuma (não se inventa uma vigência).
+            'conditions_from' => env('LAPIS_EXPERIMENTAL_ACCOMPANIMENT_CONDITIONS_FROM'),
         ],
     ],
 

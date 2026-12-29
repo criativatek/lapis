@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { Lock } from '@lucide/vue';
+import { computed } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
+import RequestAccessButton from '@/components/experimental-areas/RequestAccessButton.vue';
+import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
+import { experimentalAreaStatusMessage } from '@/components/experimental-areas/types';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -9,12 +13,35 @@ import { Button } from '@/components/ui/button';
  * não inclui. Continua a ser um 403 no servidor (RequireModule); aqui só deixa
  * de parecer uma avaria. «Ver planos» só para quem pode mudar o plano — um
  * membro de uma organização institucional não pode.
+ *
+ * Numa área experimental com os pedidos abertos, o servidor manda também
+ * `experimentalArea`: o botão «Pedir acesso experimental» (quando se pode
+ * pedir) e o estado do pedido. Sem essa prop o ecrã é exatamente o de antes.
  */
-defineProps<{
+const props = defineProps<{
     canManagePlan: boolean;
     /** Área que nenhum plano inclui: não se convida a mudar de plano. */
     experimental?: boolean;
+    experimentalArea?: ExperimentalAreaState;
 }>();
+
+const description = computed(() => {
+    const area = props.experimentalArea;
+
+    if (area) {
+        return area.canRequest
+            ? `Pode pedir o acesso experimental gratuito${area.until ? ` até ${area.until}` : ''}. Leia as condições e envie o pedido num só passo.`
+            : (experimentalAreaStatusMessage(area) ?? '');
+    }
+
+    if (props.experimental) {
+        return 'Não vem incluída automaticamente em nenhum plano: o acesso é ativado caso a caso. Se precisar dela, fale connosco.';
+    }
+
+    return props.canManagePlan
+        ? 'Pode ver o que cada plano inclui e mudar de plano quando quiser.'
+        : 'Se precisar dela, fale com o responsável da sua organização.';
+});
 </script>
 
 <template>
@@ -28,20 +55,30 @@ defineProps<{
                     ? 'Esta área está em fase experimental.'
                     : 'Esta funcionalidade não está incluída no plano atual.'
             "
-            :description="
-                experimental
-                    ? 'Não vem incluída automaticamente em nenhum plano: o acesso é ativado caso a caso. Se precisar dela, fale connosco.'
-                    : canManagePlan
-                      ? 'Pode ver o que cada plano inclui e mudar de plano quando quiser.'
-                      : 'Se precisar dela, fale com o responsável da sua organização.'
-            "
+            :description="description"
         >
             <template #action>
                 <div class="flex flex-wrap justify-center gap-2">
                     <Button as-child variant="outline">
                         <Link href="/dashboard">Voltar ao painel</Link>
                     </Button>
-                    <Button v-if="experimental" as-child>
+                    <template v-if="experimentalArea">
+                        <RequestAccessButton
+                            v-if="experimentalArea.canRequest"
+                            :area="experimentalArea.key"
+                        />
+                        <Button v-else-if="experimentalArea.request" as-child>
+                            <Link
+                                :href="experimentalArea.requestUrl"
+                                data-test="experimental-request-status"
+                                >Ver o pedido</Link
+                            >
+                        </Button>
+                        <Button v-else as-child>
+                            <Link href="/support/novo">Falar connosco</Link>
+                        </Button>
+                    </template>
+                    <Button v-else-if="experimental" as-child>
                         <Link href="/support/novo">Falar connosco</Link>
                     </Button>
                     <Button v-else-if="canManagePlan" as-child>
