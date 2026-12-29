@@ -8,7 +8,7 @@ import { experimentalAreaRequestUrl } from './areas';
  * «Pedir acesso experimental» — o botão comum a todos os sítios que convidam a pedir o acesso a
  * uma área experimental (página pública das condições, ecrã de área indisponível, página comercial).
  *
- * Leva ao ecrã do pedido (`experimental-areas.show`), onde o professor lê o resumo das condições,
+ * Leva ao ecrã do pedido (`experimental-areas.request.show`), onde o professor lê o resumo das condições,
  * marca a aceitação (nunca pré-selecionada) e envia o pedido (`POST experimental-areas.request`):
  * a aceitação versionada exige que o texto aceite esteja à vista, por isso não se envia daqui às
  * cegas. Sem sessão, o mesmo endereço passa primeiro pela entrada na conta.

@@ -330,7 +330,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
     // Pedido de acesso a uma área experimental (só com a área em `request`; com `off` dá 404).
     // Fora do portão `module:`: é por aqui que se chega à área.
-    Route::get('areas-experimentais/{area}', [ExperimentalAreaRequestController::class, 'show'])->name('experimental-areas.show');
+    Route::get('areas-experimentais/{area}', [ExperimentalAreaRequestController::class, 'show'])->name('experimental-areas.request.show');
     Route::post('areas-experimentais/{area}/pedido', [ExperimentalAreaRequestController::class, 'store'])
         ->middleware('throttle:10,1,experimental-area-request')->name('experimental-areas.request');
 

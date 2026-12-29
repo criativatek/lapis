@@ -54,7 +54,7 @@ final class ExperimentalAreaPages
     /** O endereço (relativo) do ecrã do pedido de acesso. */
     public static function requestUrl(ExperimentalArea $area): string
     {
-        return route('experimental-areas.show', self::slug($area), false);
+        return route('experimental-areas.request.show', self::slug($area), false);
     }
 
     /** O endereço (relativo) da porta da área. */

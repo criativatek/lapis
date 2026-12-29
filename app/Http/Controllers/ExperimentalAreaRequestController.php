@@ -62,7 +62,7 @@ class ExperimentalAreaRequestController extends Controller
         $requestAccess->handle($this->currentOrganization->get(), $this->actor($request), $experimentalArea);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Pedido enviado. A resposta aparece nesta página.')]);
 
-        return redirect()->route('experimental-areas.show', $area);
+        return redirect()->route('experimental-areas.request.show', $area);
     }
 
     private function area(string $slug): ExperimentalArea
