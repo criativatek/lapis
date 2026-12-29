@@ -48,6 +48,21 @@ describe('collaboration/Requests', () => {
         expect(wrapper.get('[data-testid="collaboration-request-notice"]').text()).toContain('Não é o procedimento de identificação');
     });
 
+    it('filters only the current list and restores its order', async () => {
+        const wrapper = mount(Requests, { props: props({ requests: [row({ awaiting_me: true }), row({ ulid: 'req-2', awaiting_me: false })] }) });
+        const toggle = wrapper.get('[data-testid="pending-only"]');
+        expect(toggle.text()).toBe('Só os que esperam uma ação sua (1)');
+        expect(toggle.attributes('aria-pressed')).toBe('false');
+        await toggle.trigger('click');
+        expect(wrapper.findAll('[data-testid="request-phase"]')).toHaveLength(1);
+        // Ligado, o botão mostra-o: aria-pressed e a variante cheia.
+        expect(wrapper.get('[data-testid="pending-only"]').attributes('aria-pressed')).toBe('true');
+        expect(wrapper.get('[data-testid="pending-only"]').attributes('data-variant')).toBe('default');
+        await toggle.trigger('click');
+        expect(wrapper.findAll('[data-testid="request-phase"]')).toHaveLength(2);
+        expect(wrapper.get('[data-testid="pending-only"]').attributes('data-variant')).toBe('outline');
+    });
+
     it('shows the phase of each request so a request, a commitment and a completed intervention never look alike', () => {
         const wrapper = mount(Requests, {
             props: props({

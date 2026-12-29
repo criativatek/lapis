@@ -25,6 +25,46 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.14] — 2026-12-29
+
+> **O encerramento de uma conta pessoal passa a retirar também os textos livres individuais sobre os alunos.** Sem migrações.
+
+### Melhorado
+- Quando o encerramento de uma conta pessoal é executado, no fim do prazo de recuperação, além da identificação dos alunos saem também os textos livres individuais seguintes: observações internas dos elementos de avaliação, motivos e notas escritos na avaliação e nas inscrições, descrições dos registos, respostas abertas das autoavaliações, caracterização de cada aluno e textos das medidas dirigidas a alunos. Os relatórios dessa conta ficam só com a estrutura (tipo, período, datas e títulos das secções), como já acontecia com as sínteses de avaliação.
+- As organizações institucionais não são afetadas: o que escreveu numa escola fica como história dela.
+
+### Interno
+- Comando pontual para aplicar estes passos a contas encerradas antes desta versão, em simulação por omissão.
+
+## [0.335.13] — 2026-12-29
+
+> **Educação Especial e Inclusão: filtros na lista dos alunos acompanhados.** Sem migrações; os seus dados não mudam.
+
+### Novo
+- Educação Especial e Inclusão — Alunos acompanhados: botão **Filtros**, com responsabilidade, turma, ano de escolaridade, modalidade de apoio, medida (uma medida ou qualquer medida de um nível) e «Com medidas a rever». Os filtros ficam no endereço da página (pode guardá-lo ou partilhá-lo, e o «Atrás» do navegador volta ao filtro anterior), a página diz quantos resultados há e «Limpar filtros» repõe a lista completa.
+- Turma, ano de escolaridade, medida, modalidade e revisão referem-se aos acompanhamentos em curso hoje e à turma atual de cada aluno (sem inscrições de que saiu; anos anteriores só contam para quem não tem turma no ano em curso); os acompanhamentos por começar não entram com estes filtros. Nos terminados, filtra-se pela responsabilidade. Os filtros só estreitam a sua lista: nunca mostram alunos que não acompanha.
+
+### Interno
+- As medidas que chegam a cada aluno passam a ler-se por um só caminho, partilhado pela ficha do aluno e pelos filtros, para os dois nunca discordarem.
+- Documentação da Educação Especial e Inclusão atualizada com o estado atual: várias responsabilidades por acompanhamento, área disponível por concessão, colaboração entre contas pessoais desligada por omissão e esquema v60 da cópia de segurança.
+
+## [0.335.12] — 2026-12-29
+
+> **Sessões de suporte só de leitura no acompanhamento, pedidos de colaboração que não expõem medidas reservadas, e pequenas melhorias de acessibilidade.** Sem migrações; os seus dados não mudam.
+
+### Melhorado
+- Pedidos de colaboração: ao iniciar um pedido a partir de uma medida, a finalidade pré-escrita deixa de levar a designação que escreveu (passa a um nome geral, como «Apoio pedagógico», ou «A propósito de uma medida» quando a medida é reservada). Ao partir de um elemento de avaliação, leva só o título e a data do elemento, sem as adaptações do aluno. Continua a ver no formulário de que medida ou elemento parte, e pode sempre escrever o que entender.
+- Apoios: a secção «Apoios por agendar» mostra quantos são, e cada botão «Agendar» diz, para leitores de ecrã, a que aluno e apoio se refere.
+- Pedidos de colaboração: quando há pedidos que esperam uma ação sua entre outros, pode mostrar só esses; o botão mostra quando o filtro está ligado.
+
+### Segurança
+- Sínteses de avaliação e medidas do acompanhamento: numa sessão de suporte técnico, preparar, editar, regenerar, finalizar, derivar ou eliminar uma síntese, e registar, alterar, rever, continuar ou remover uma medida, passam a ser recusados (403), como nas restantes áreas do acompanhamento.
+
+### Interno
+- Ensino Superior — comentários da grelha (funcionalidade desligada): depois de retirada a identificação de um estudante, o comentário deixa de poder ser escrito (apagar continua possível). A gravação e a retirada assistida bloqueiam o mesmo estudante e a identidade na mesma ordem e na mesma transação, com novas tentativas em caso de deadlock; a recusa devolve `409` com `reason: identification_removed`. O diálogo explica porquê, mostra o texto só para leitura com «Copiar texto» e não o apaga; um comentário apenas alterado ou limpo noutra janela continua a ser um conflito normal, com «Substituir».
+- Ligação pessoal de IA (funcionalidade desligada): entrada no menu das Configurações para quem a pode usar ou tem uma ligação a gerir, oculta em sessões de suporte.
+- O teste estático que garante que nenhum código de IA lê os pedidos de colaboração passa a varrer todo o código de IA (cada `Services/…/Ai/`, contextos de IA e barreira de privacidade) e mais identificadores da colaboração.
+
 ## [0.335.11] — 2026-12-28
 
 > **Grelhas de correção do Ensino Superior mais completas, site e planos rigorosos, e consulta e exportação do Ensino Superior mantidas quando um acesso chega ao fim do prazo.** Sem alterações aos seus dados.

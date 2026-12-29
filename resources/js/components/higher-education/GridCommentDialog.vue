@@ -1,5 +1,13 @@
 <script lang="ts">
 export type GridComment = { comment: string | null; version: number };
+/**
+ * Uma recusa do servidor. `identification_removed`: a identificação do estudante foi retirada e
+ * nenhum comentário sobre ele pode ser gravado. Sem `reason`, é outra janela que mudou o texto
+ * (também quando o limpou) e o docente decide qual fica.
+ */
+export type GridCommentConflict = GridComment & {
+    reason?: 'identification_removed';
+};
 </script>
 
 <script setup lang="ts">
@@ -42,12 +50,15 @@ const drafts = reactive<Record<string, string>>({});
 const saving = ref(false);
 /** Por estudante: o erro de um não aparece no diálogo de outro. */
 const failures = reactive<Record<string, string>>({});
-const conflicts = reactive<Record<string, GridComment>>({});
+const conflicts = reactive<Record<string, GridCommentConflict>>({});
 const failure = computed(() =>
     props.enrollment === null ? null : (failures[props.enrollment] ?? null),
 );
 const conflict = computed(() =>
     props.enrollment === null ? null : (conflicts[props.enrollment] ?? null),
+);
+const identificationRemoved = computed(
+    () => conflict.value?.reason === 'identification_removed',
 );
 
 const stored = (enrollment: string) =>
@@ -106,14 +117,21 @@ async function save(enrollment: string): Promise<boolean> {
             }),
         });
         const reply = (await response.json().catch(() => null)) as
-            (GridComment & { message?: string }) | null;
+            (GridCommentConflict & { message?: string }) | null;
 
         if (response.status === 409 && reply) {
             conflicts[enrollment] = {
                 comment: reply.comment,
                 version: reply.version,
+                ...(reply.reason === 'identification_removed'
+                    ? { reason: reply.reason }
+                    : {}),
             };
-            emit('saved', enrollment, conflicts[enrollment]);
+            // O rascunho fica: com a identificação retirada, é a única cópia do que se escreveu.
+            emit('saved', enrollment, {
+                comment: reply.comment,
+                version: reply.version,
+            });
 
             return false;
         }
@@ -165,6 +183,23 @@ function close(): void {
     emit('close');
 }
 
+/** Leva o texto que não pode ser gravado para a área de transferência, para o guardar noutro sítio. */
+const textArea = ref<InstanceType<typeof Textarea> | null>(null);
+
+async function copyText(): Promise<void> {
+    try {
+        await navigator.clipboard.writeText(text.value);
+        toast.success('Texto copiado.');
+    } catch {
+        const element = textArea.value?.$el as HTMLTextAreaElement | undefined;
+        element?.focus();
+        element?.select();
+        toast.error(
+            'Não foi possível copiar automaticamente. O texto está selecionado: copie-o com Ctrl+C.',
+        );
+    }
+}
+
 function takeStored(): void {
     if (props.enrollment !== null) {
         delete drafts[props.enrollment];
@@ -186,10 +221,13 @@ useUnsavedSource({
         for (const enrollment of Object.keys(drafts)) {
             if (!(await save(enrollment))) {
                 const whose = props.names?.[enrollment] ?? 'um estudante';
+                const refused = conflicts[enrollment];
                 toast.error(
-                    conflicts[enrollment]
-                        ? `O comentário de ${whose} foi alterado noutra janela. Abra-o e decida qual fica.`
-                        : `O comentário de ${whose} não foi guardado. O texto continua na página.`,
+                    refused?.reason === 'identification_removed'
+                        ? `O comentário sobre ${whose} não pode ser guardado: a identificação foi retirada. O texto continua na página para o poder copiar.`
+                        : refused
+                          ? `O comentário de ${whose} foi alterado noutra janela. Abra-o e decida qual fica.`
+                          : `O comentário de ${whose} não foi guardado. O texto continua na página.`,
                 );
 
                 return false;
@@ -223,12 +261,13 @@ useUnsavedSource({
                 </DialogDescription>
             </DialogHeader>
             <Textarea
+                ref="textArea"
                 v-model="text"
                 rows="5"
                 maxlength="10000"
                 aria-label="Comentário sobre o estudante"
                 data-test="comment-text"
-                :readonly="!canEdit"
+                :readonly="!canEdit || identificationRemoved"
             />
             <div
                 v-if="conflict"
@@ -236,24 +275,43 @@ useUnsavedSource({
                 role="alert"
                 data-test="comment-conflict"
             >
-                <p>
-                    O comentário foi alterado noutra janela. O que está
-                    guardado:
+                <p v-if="identificationRemoved">
+                    A identificação deste estudante foi retirada. Não é possível
+                    guardar comentários sobre ele. O seu texto continua aqui
+                    para o poder copiar.
                 </p>
-                <p class="max-h-32 overflow-auto whitespace-pre-wrap">
-                    {{ conflict.comment ?? '(sem comentário)' }}
-                </p>
+                <template v-else>
+                    <p>
+                        O comentário foi alterado noutra janela. O que está
+                        guardado:
+                    </p>
+                    <p class="max-h-32 overflow-auto whitespace-pre-wrap">
+                        {{ conflict.comment ?? '(sem comentário)' }}
+                    </p>
+                </template>
                 <div class="flex flex-wrap gap-2">
+                    <Button
+                        v-if="identificationRemoved"
+                        type="button"
+                        size="sm"
+                        data-test="comment-copy"
+                        @click="copyText"
+                        >Copiar texto</Button
+                    >
                     <Button
                         type="button"
                         size="sm"
                         variant="outline"
                         data-test="comment-keep"
                         @click="takeStored"
-                        >Manter o guardado</Button
+                        >{{
+                            identificationRemoved
+                                ? 'Descartar o meu texto'
+                                : 'Manter o guardado'
+                        }}</Button
                     >
                     <Button
-                        v-if="canEdit"
+                        v-if="canEdit && !identificationRemoved"
                         type="button"
                         size="sm"
                         variant="outline"
