@@ -25,6 +25,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.14] — 2026-12-29
+
+> **O encerramento de uma conta pessoal passa a retirar também os textos livres individuais sobre os alunos.** Sem migrações.
+
+### Melhorado
+- Quando o encerramento de uma conta pessoal é executado, no fim do prazo de recuperação, além da identificação dos alunos saem também os textos livres individuais seguintes: observações internas dos elementos de avaliação, motivos e notas escritos na avaliação e nas inscrições, descrições dos registos, respostas abertas das autoavaliações, caracterização de cada aluno e textos das medidas dirigidas a alunos. Os relatórios dessa conta ficam só com a estrutura (tipo, período, datas e títulos das secções), como já acontecia com as sínteses de avaliação.
+- As organizações institucionais não são afetadas: o que escreveu numa escola fica como história dela.
+
+### Interno
+- Comando pontual para aplicar estes passos a contas encerradas antes desta versão, em simulação por omissão.
+
 ## [0.335.13] — 2026-12-29
 
 > **Educação Especial e Inclusão: filtros na lista dos alunos acompanhados.** Sem migrações; os seus dados não mudam.
