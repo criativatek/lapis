@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * capacidades (atribuições não revogadas, desta organização, com exatamente o
  * mesmo conjunto, que ainda não começaram) são revogadas com ela — cada uma com
  * o seu evento de auditoria. Atribuições já em vigor com outras capacidades não
- * se tocam.
+ * se tocam. Exceção: as que partilham o motivo fixo de uma ativação autónoma do
+ * Superior ou de uma área experimental terminam todas juntas, nessa organização.
  */
 class RevokeCapabilityGrant
 {
