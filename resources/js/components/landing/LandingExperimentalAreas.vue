@@ -184,7 +184,7 @@ const titleId = computed(() =>
                         as-child
                         size="lg"
                         variant="outline"
-                        class="mt-6 min-h-11 w-full rounded-full border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800 sm:w-auto"
+                        class="mt-6 min-h-11 w-full rounded-full border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800 sm:w-auto sm:self-start"
                     >
                         <Link
                             :href="joint.higherEducation.href"
