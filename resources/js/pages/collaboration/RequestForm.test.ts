@@ -144,11 +144,19 @@ describe('collaboration/RequestForm', () => {
 
     it('carries the measure it started from and warns against diagnoses', () => {
         const wrapper = mount(RequestForm, {
-            props: props({ defaults: { context: 'accompaniment:acc-1', kind: 'reflection_advice', purpose: 'A propósito da medida «Tempo suplementar»: ', intervention_ulid: 'int-1' } }),
+            props: props({
+                defaults: { context: 'accompaniment:acc-1', kind: 'reflection_advice', purpose: 'A propósito de uma medida: ', intervention_ulid: 'int-1' },
+                measure: { title: 'Tempo suplementar' },
+            }),
         });
 
-        expect((wrapper.get('#request-purpose').element as HTMLTextAreaElement).value).toBe('A propósito da medida «Tempo suplementar»: ');
+        expect((wrapper.get('#request-purpose').element as HTMLTextAreaElement).value).toBe('A propósito de uma medida: ');
+        // A designação vê-a só quem pede, fora da finalidade enviada.
+        const origin = wrapper.get('[data-testid="request-measure"]');
+        expect(origin.text()).toContain('A partir da medida: Tempo suplementar');
+        expect(origin.text()).toContain('só fica visível para si');
         expect(mocks.forms[0].intervention_ulid).toBe('int-1');
+        expect(mocks.forms[0].purpose).not.toContain('Tempo suplementar');
         expect(wrapper.find('[data-testid="sensitive-text-hint"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="collaboration-request-notice"]').exists()).toBe(true);
     });
@@ -171,7 +179,7 @@ describe('collaboration/RequestForm', () => {
                 defaults: {
                     context: 'class:cls-1',
                     kind: 'observation_monitoring',
-                    purpose: 'Articulação para aplicar adaptações à avaliação no elemento «Teste de leitura», previsto para 20/10/2026: Tempo suplementar. ',
+                    purpose: 'Articulação para aplicar adaptações à avaliação no elemento «Teste de leitura», previsto para 20/10/2026. ',
                     intervention_ulid: null,
                     instrument_ulid: 'el-1',
                     due_on: '2026-10-20',
@@ -182,9 +190,10 @@ describe('collaboration/RequestForm', () => {
         const form = mocks.forms[0];
 
         const block = wrapper.get('[data-testid="request-instrument"]');
-        expect(block.text()).toContain('Teste de leitura · 20/10/2026');
+        expect(block.text()).toContain('A partir do elemento de avaliação: Teste de leitura · 20/10/2026');
+        expect(wrapper.find('[data-testid="request-measure"]').exists()).toBe(false);
         expect(block.text()).toContain('aplicam-se independentemente da resposta');
-        expect((wrapper.get('#request-purpose').element as HTMLTextAreaElement).value).toContain('Tempo suplementar');
+        expect((wrapper.get('#request-purpose').element as HTMLTextAreaElement).value).toBe('Articulação para aplicar adaptações à avaliação no elemento «Teste de leitura», previsto para 20/10/2026. ');
         expect((wrapper.get('#request-due').element as HTMLInputElement).value).toBe('2026-10-20');
         // O prazo proposto vê-se: a secção «Mais» abre.
         expect(wrapper.get('details').attributes('open')).toBeDefined();

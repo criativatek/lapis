@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Interventions\ChangeInterventionStatus;
 use App\Http\Controllers\Concerns\HandlesInterventionPayload;
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\Accompaniment;
 use App\Models\CatalogueFamily;
 use App\Models\Enrollment;
@@ -71,10 +72,14 @@ use Inertia\Response;
  * descrição, o contexto, as notas, nem o nome do aluno; nada vai para emails,
  * notificações, pesquisa, títulos de página nem IA. Nunca disponível para
  * relatórios (`available_for_reports` sempre falso).
+ *
+ * SESSÃO DE SUPORTE: numa sessão de suporte técnico as escritas (registar, alterar, mudar o
+ * estado, rever, continuar, remover) recusam com 403 (RefusesDuringImpersonation).
  */
 class AccompanimentStudentMeasureController extends Controller
 {
     use HandlesInterventionPayload;
+    use RefusesDuringImpersonation;
 
     /** Quantas medidas a página lista no máximo, como «Estratégias e Medidas». */
     private const MAX_ROWS = 200;
@@ -199,6 +204,7 @@ class AccompanimentStudentMeasureController extends Controller
 
     public function store(Request $request, Student $student): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('manageMeasures', $student);
 
         $user = $this->user();
@@ -263,6 +269,7 @@ class AccompanimentStudentMeasureController extends Controller
 
     public function update(Request $request, Intervention $intervention): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         $user = $this->user();
         $this->authorizeWrite($user, $intervention);
 
@@ -307,6 +314,7 @@ class AccompanimentStudentMeasureController extends Controller
 
     public function updateStatus(Request $request, Intervention $intervention, ChangeInterventionStatus $changer): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         $user = $this->user();
         $this->authorizeWrite($user, $intervention);
 
@@ -334,6 +342,7 @@ class AccompanimentStudentMeasureController extends Controller
      */
     public function addReview(Request $request, Intervention $intervention): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         $user = $this->user();
         $this->authorizeWrite($user, $intervention);
 
@@ -391,8 +400,9 @@ class AccompanimentStudentMeasureController extends Controller
         return back();
     }
 
-    public function destroy(Intervention $intervention): RedirectResponse
+    public function destroy(Request $request, Intervention $intervention): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         $user = $this->user();
         $this->authorizeWrite($user, $intervention);
 
@@ -415,8 +425,9 @@ class AccompanimentStudentMeasureController extends Controller
      * início, que não muda) e revisões ficam como estavam; o acompanhamento anterior
      * fica na auditoria (`from_accompaniment_id`).
      */
-    public function continue(Intervention $intervention): RedirectResponse
+    public function continue(Request $request, Intervention $intervention): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         $user = $this->user();
         abort_unless($intervention->isStudentAnchored() && $this->measureAccess->mayContinue($user, $intervention), 404);
 

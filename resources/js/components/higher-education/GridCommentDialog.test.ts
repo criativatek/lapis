@@ -82,6 +82,123 @@ describe('GridCommentDialog', () => {
         expect(wrapper.get('textarea').element.value).toBe('Por guardar');
     });
 
+    it('com a identificação retirada não propõe substituir e o texto fica para copiar', async () => {
+        const fetch = vi.fn(async () => ({
+            ok: false,
+            status: 409,
+            json: async () => ({
+                result: 'conflict',
+                reason: 'identification_removed',
+                comment: null,
+                version: 5,
+            }),
+        }));
+        vi.stubGlobal('fetch', fetch);
+        const wrapper = open();
+
+        await wrapper.get('textarea').setValue('O meu texto');
+        await wrapper.get('[data-test="comment-save"]').trigger('click');
+        await flushPromises();
+
+        const conflict = wrapper.get('[data-test="comment-conflict"]');
+        expect(conflict.text()).toContain(
+            'A identificação deste estudante foi retirada. Não é possível guardar comentários sobre ele. O seu texto continua aqui para o poder copiar.',
+        );
+        expect(conflict.text()).not.toContain('(sem comentário)');
+        expect(wrapper.find('[data-test="comment-replace"]').exists()).toBe(
+            false,
+        );
+        expect(
+            wrapper.get('[data-test="comment-save"]').attributes('disabled'),
+        ).toBeDefined();
+        // O rascunho não se apaga: nem pela recusa, nem ao fechar e reabrir.
+        expect(wrapper.get('textarea').element.value).toBe('O meu texto');
+        expect(wrapper.emitted('saved')).toEqual([
+            ['e1', { comment: null, version: 5 }],
+        ]);
+        await wrapper.setProps({ enrollment: null });
+        await wrapper.setProps({ enrollment: 'e1' });
+        expect(wrapper.get('textarea').element.value).toBe('O meu texto');
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('com a identificação retirada o texto fica só de leitura e copia-se com um botão', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 409,
+                json: async () => ({
+                    result: 'conflict',
+                    reason: 'identification_removed',
+                    comment: null,
+                    version: 2,
+                }),
+            })),
+        );
+        const writeText = vi.fn(async () => undefined);
+        vi.stubGlobal('navigator', { clipboard: { writeText } });
+        const wrapper = open();
+
+        await wrapper.get('textarea').setValue('Para guardar noutro sítio');
+        await wrapper.get('[data-test="comment-save"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.get('textarea').attributes('readonly')).toBeDefined();
+        await wrapper.get('[data-test="comment-copy"]').trigger('click');
+        await flushPromises();
+        expect(writeText).toHaveBeenCalledWith('Para guardar noutro sítio');
+        expect(wrapper.get('textarea').element.value).toBe(
+            'Para guardar noutro sítio',
+        );
+    });
+
+    it('um comentário limpo noutra janela é um conflito normal e pode ser substituído', async () => {
+        const fetch = vi.fn<
+            (url: string, init: RequestInit) => Promise<object>
+        >(async () => ({
+            ok: false,
+            status: 409,
+            json: async () => ({ comment: null, version: 3 }),
+        }));
+        vi.stubGlobal('fetch', fetch);
+        const wrapper = open();
+
+        await wrapper.get('textarea').setValue('O meu');
+        await wrapper.get('[data-test="comment-save"]').trigger('click');
+        await flushPromises();
+
+        const conflict = wrapper.get('[data-test="comment-conflict"]');
+        expect(conflict.text()).toContain('alterado noutra janela');
+        expect(conflict.text()).toContain('(sem comentário)');
+        expect(conflict.text()).not.toContain('identificação');
+        expect(wrapper.get('[data-test="comment-keep"]').text()).toBe(
+            'Manter o guardado',
+        );
+        expect(wrapper.find('[data-test="comment-copy"]').exists()).toBe(false);
+        expect(wrapper.get('textarea').attributes('readonly')).toBeUndefined();
+        expect(wrapper.get('textarea').element.value).toBe('O meu');
+
+        fetch.mockImplementationOnce(async () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({ comment: 'O meu', version: 4 }),
+        }));
+        await wrapper.setProps({
+            comments: { e1: { comment: null, version: 3 } },
+        });
+        await wrapper.get('[data-test="comment-replace"]').trigger('click');
+        await flushPromises();
+
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(JSON.parse(String(fetch.mock.calls[1][1].body))).toEqual({
+            enrollment: 'e1',
+            comment: 'O meu',
+            version: 3,
+        });
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
     it('num conflito mostra o guardado e não apaga o que se escreveu', async () => {
         vi.stubGlobal(
             'fetch',

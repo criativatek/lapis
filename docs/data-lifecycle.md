@@ -210,7 +210,7 @@ e nas ações correspondentes, em `main`.
 
 | O quê | Quando | Quem executa |
 |---|---|---|
-| Identidade de uma conta pessoal encerrada (professor, identidades e fotografias dos alunos, identidade da escola, texto dos acompanhamentos); as linhas pedagógicas ficam | Fim da janela de 60 dias | `retention:execute`, diariamente às 03:40 → `AnonymiseClosedAccount` |
+| Identidade de uma conta pessoal encerrada (professor, identidades e fotografias dos alunos, identidade da escola, texto dos acompanhamentos, textos livres individuais enumerados em [account-closure.md](account-closure.md)); as linhas pedagógicas ficam | Fim da janela de 60 dias | `retention:execute`, diariamente às 03:40 → `AnonymiseClosedAccount` |
 | Pedidos de suporte: lembrete aos 23 dias, resolução automática aos 30, esvaziamento aos 24 meses | Ver a matriz da Central de Suporte | `support:retention`, diariamente |
 | Métricas de utilização: eventos (35 dias), agregados (180 dias) | Por antiguidade | `usage:prune`, de hora a hora |
 | Registos de consumo de IA (`ai_usage_events`): 13 meses de calendário, contando o corrente (`retention.ai_usage_months`) | Por antiguidade | `ai-usage:prune`, diariamente às 03:20 |
@@ -453,8 +453,8 @@ eficácia, e é **imutável**: nunca se atualiza.
   sempre (`intervention_enrollment`, «estratégias e medidas»); numa medida da turma, a inscrição que pode sair
   (sem avaliações) nunca tem valor — só uma entrada «sem dados» —, que deixa de se ler.
 - **Encerramento de uma conta pessoal** (`AnonymiseClosedAccount`). **A âncora fica como está.** É a regra que
-  já existe para os resultados dos alunos: as classificações, as pautas e os momentos ficam (sem identidade, que
-  sai com a conta), e o que sai é o texto livre. Os valores da âncora são números e bandas desses mesmos resultados,
+  já existe para os resultados dos alunos: as classificações, as pautas e os momentos ficam, e o que sai é o texto
+  livre. Os valores da âncora são números e bandas desses mesmos resultados,
   cifrados e sem nome; não há texto a apagar. Em instituições fica como história delas.
 - **Exportação e restauro (schema v53).** Viaja com a medida; restauro só de inserção, sem reescrever uma âncora
   que a conta já tem. Detalhe em [backup-schema.md](backup-schema.md).

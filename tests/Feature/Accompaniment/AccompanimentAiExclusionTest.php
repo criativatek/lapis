@@ -315,8 +315,13 @@ class AccompanimentAiExclusionTest extends TestCase
         $this->assertStringNotContainsString(AccompanimentResponsibility::PlanCoordination->label(), $sent);
     }
 
-    #[Test]
-    public function no_ai_code_or_privacy_barrier_reads_the_accompaniment(): void
+    /**
+     * Todo o código de IA e da barreira de privacidade: `Services/Ai`, `Support/Privacy`, cada
+     * `Services/<qualquer>/Ai/` e cada `*AiContext.php`. A mesma recolha para todos os testes estáticos.
+     *
+     * @return list<\SplFileInfo>
+     */
+    private function aiCodeFiles(): array
     {
         $roots = [app_path('Services/Ai'), app_path('Support/Privacy')];
 
@@ -326,24 +331,34 @@ class AccompanimentAiExclusionTest extends TestCase
             }
         }
 
-        $offenders = [];
+        $files = [];
 
         foreach ($roots as $root) {
-            $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
+            foreach (is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)] as $file) {
+                $files[$file->getPathname()] = $file;
+            }
+        }
 
-            foreach ($files as $file) {
-                // The classification of the measure catalogues (`MeasureDisclosure`) names
-                // every catalogue item once, among them an adaptation of the assessment
-                // process whose designation contains the word. It reads no record and
-                // nothing of this module; `AiSensitiveInformationArchitectureTest`
-                // guards what the contexts may take from it.
-                if ($file->getFilename() === 'MeasureDisclosure.php') {
-                    continue;
-                }
+        return array_values($files);
+    }
 
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile|StudentNotebook|student_notebook|SupportHandover|support_handover|PedagogicalResource|pedagogical_resource|curricular_(changes|expectations|assessment|adaptation\b)|CurricularAdaptationContent|MeasureGoalLinks|intervention_student_goals|measureConcretisation/', (string) file_get_contents($file->getPathname())) === 1) {
-                    $offenders[] = $file->getPathname();
-                }
+    #[Test]
+    public function no_ai_code_or_privacy_barrier_reads_the_accompaniment(): void
+    {
+        $offenders = [];
+
+        foreach ($this->aiCodeFiles() as $file) {
+            // The classification of the measure catalogues (`MeasureDisclosure`) names
+            // every catalogue item once, among them an adaptation of the assessment
+            // process whose designation contains the word. It reads no record and
+            // nothing of this module; `AiSensitiveInformationArchitectureTest`
+            // guards what the contexts may take from it.
+            if ($file->getFilename() === 'MeasureDisclosure.php') {
+                continue;
+            }
+
+            if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile|StudentNotebook|student_notebook|SupportHandover|support_handover|PedagogicalResource|pedagogical_resource|curricular_(changes|expectations|assessment|adaptation\b)|CurricularAdaptationContent|MeasureGoalLinks|intervention_student_goals|measureConcretisation/', (string) file_get_contents($file->getPathname())) === 1) {
+                $offenders[] = $file->getPathname();
             }
         }
 
@@ -528,12 +543,14 @@ class AccompanimentAiExclusionTest extends TestCase
     public function nothing_of_the_collaboration_requests_reaches_the_ai(): void
     {
         $offenders = [];
+        $files = $this->aiCodeFiles();
 
-        foreach ([app_path('Services/Ai'), app_path('Support/Privacy')] as $root) {
-            foreach (File::allFiles($root) as $file) {
-                if (preg_match('/CollaborationRequest|collaboration_request|CollaborationRecipient|external_recipient|strategies_tried|ElementCollaboration|forClassWithEnrollments/', (string) file_get_contents($file->getPathname())) === 1) {
-                    $offenders[] = $file->getPathname();
-                }
+        $this->assertNotEmpty(array_filter($files, fn (\SplFileInfo $file): bool => ! str_contains($file->getPathname(), DIRECTORY_SEPARATOR.'Services'.DIRECTORY_SEPARATOR.'Ai'.DIRECTORY_SEPARATOR)
+            && ! str_contains($file->getPathname(), DIRECTORY_SEPARATOR.'Support'.DIRECTORY_SEPARATOR.'Privacy'.DIRECTORY_SEPARATOR)), 'A recolha tem de incluir o código de IA fora de Services/Ai.');
+
+        foreach ($files as $file) {
+            if (preg_match('/CollaborationRequest|collaboration_request|CollaborationRecipient|external_recipient|strategies_tried|ElementCollaboration|forClassWithEnrollments|PersonalCollaboration|DirectCollaboration|student_label/', (string) file_get_contents($file->getPathname())) === 1) {
+                $offenders[] = $file->getPathname();
             }
         }
 

@@ -17,6 +17,15 @@ publicação de qualquer incremento exige autorização própria.
 
 Data: 2026-12-09.
 
+> **Estado em 0.335.13 (2026-12-29).** Os incrementos descritos abaixo estão nas versões publicadas: o
+> módulo «Acompanhamento» (`accompaniment`, «Educação Especial e Inclusão») continua fora dos planos e
+> abre-se só por concessão a uma organização. A lista dos alunos acompanhados tem filtros por
+> responsabilidade, turma, ano de escolaridade, nível e tipo de medida, modalidade de apoio e medidas a
+> rever (EE03, 0.335.13); escola, ciclo e grupos transversais continuam por fazer. A colaboração direta
+> entre contas pessoais está implementada e desligada por omissão (`LAPIS_PERSONAL_COLLABORATION_ENABLED`).
+> A cópia de segurança está no esquema v60. Pormenor e evidência na
+> [matriz de lacunas](educacao-especial-matriz-de-lacunas.md#estado-em-033513-2026-12-29).
+
 ---
 
 ## 1. Avaliação crítica do referencial
@@ -206,7 +215,7 @@ intervenções próprias, sem alterar planos nem concessões. As três primeiras
 | Perda de texto por guardar nos formulários da área | Feito (0.245.0): a guarda de alterações por guardar das Aulas cobre todos os formulários da área ([domain-model §10.12](domain-model.md)). |
 | Marcar um apoio a um aluno acompanhado sem turma | Feito (0.245.0): o diálogo dos apoios, aberto da área, põe primeiro os alunos acompanhados (§10.12). |
 | Começar uma medida a partir de «Medidas e adaptações» | Feito (0.245.0): ação «Registar medida», com o formulário da ficha do aluno (§10.14). |
-| Mais de uma responsabilidade no mesmo acompanhamento | Em curso. |
+| Mais de uma responsabilidade no mesmo acompanhamento | Feito (0.246.0): uma ou mais responsabilidades por acompanhamento, na tabela `accompaniment_responsibilities` (migração `2027_01_02_000100`). |
 
 ## 4. Transversal a todos os incrementos
 

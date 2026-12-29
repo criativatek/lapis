@@ -94,6 +94,20 @@ quiser preservar o aspeto dos antigos, o caminho é derivar o valor **uma vez**
 de `document.identity.logo_path` — o que **aquele** documento congelou — e
 escrevê-lo na coluna, nunca inferi-lo em cada render.
 
+**A única exceção ao congelamento é o encerramento de uma conta pessoal.** Quando
+`AnonymiseClosedAccount` executa o encerramento (fim do prazo de recuperação), os
+relatórios da organização pessoal são reescritos pela tabela, fora do modelo:
+`report_sections` ficam sem `body`, `generated_body`, `data` e `sources`;
+`teacher_input` fica a `null`; `title` passa à designação do tipo; e, num
+finalizado, `document` é substituído por um esqueleto (versão, `finalized_at`,
+`erased: true`, metadados do relatório sem autor e os `key`/`heading`/`position`
+das secções), guardado cifrado, com `document_hash` recalculado sobre ele — o
+documento continua íntegro (`isIntact()`), só que já sem conteúdo. Até à
+0.335.14 isto aplicava-se só às sínteses de avaliação; desde então aplica-se a
+todos os tipos. Os relatórios de uma organização institucional nunca são
+tocados. A decisão é do titular da conta, e é a única via de escrita sobre um
+documento finalizado; ver [account-closure.md](../account-closure.md).
+
 Não existe «desfinalizar». Corrigir um relatório terminado significa derivar um
 novo a partir dele, que herda **juízos** (caracterização, dificuldades validadas,
 estratégias, texto reescrito pelo professor) e nunca **números**.

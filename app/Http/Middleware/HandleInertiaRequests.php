@@ -9,6 +9,7 @@ use App\Models\SupportRequest;
 use App\Models\SupportRequestStatus;
 use App\Models\TeachingLevels;
 use App\Models\User;
+use App\Services\Ai\Personal\PersonalAi;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Classes\ClassAccess;
 use App\Support\Collaboration\PersonalCollaboration;
@@ -275,6 +276,15 @@ class HandleInertiaRequests extends Middleware
             'nav' => fn () => $hasOrganization
                 ? app(NavigationBuilder::class)->forCurrentOrganization($context()['inHigher'])
                 : ['sections' => [], 'footer' => []],
+            // «Ligação pessoal de IA» no menu das Configurações. A chave só existe nas páginas das
+            // Configurações: nas outras, as props partilhadas ficam byte a byte como eram. Falsa
+            // numa sessão de suporte e para quem não a pode iniciar nem tem uma ligação a gerir.
+            // Apresentação: as rotas continuam a autorizar cada pedido (EnsurePersonalAiEnabled).
+            ...(! $request->is('settings/*') ? [] : [
+                'personalAiSettings' => fn (): bool => $user !== null && $hasOrganization && ! $request->session()->has('impersonator_id')
+                    && ((app(PersonalAi::class)->providerEnabled('openrouter') && app(Entitlements::class)->allows(PersonalAi::MODULE))
+                        || app(EnsurePersonalAiEnabled::class)->hasSomethingToManage($user)),
+            ]),
             // The two lists say different things and must stay apart: `modules`
             // is ALLOWED — full use, writes included — and every component
             // already written against it keeps that exact meaning.
