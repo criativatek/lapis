@@ -11,6 +11,7 @@ use App\Models\ClassificationScope;
 use App\Models\ClassificationStatus;
 use App\Models\Enrollment;
 use App\Models\EnrollmentCharacterisation;
+use App\Models\EnrollmentCharacterisationSourceMeasure;
 use App\Models\EvidenceRecord;
 use App\Models\ExternalSubjectResult;
 use App\Models\Instrument;
@@ -19,10 +20,12 @@ use App\Models\InstrumentStudentComment;
 use App\Models\Intervention;
 use App\Models\InterventionDescriptionSource;
 use App\Models\InterventionDomainRelation;
+use App\Models\InterventionReview;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
 use App\Models\InterventionType;
 use App\Models\Organization;
+use App\Models\RectificationReason;
 use App\Models\Report;
 use App\Models\ReportSection;
 use App\Models\ReportStatus;
@@ -69,7 +72,8 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
         'ENTRADA-TARDIA', 'IMPORTACAO', 'AVALIACAO-TARDIA', 'NAO-FREQUENTA', 'RESULTADO-EXTERNO',
         'REGISTO', 'REGISTO-ELIMINADO', 'REFLEXAO', 'RESPOSTA', 'CARACT-ANTES', 'CARACT-AGORA',
         'FORCAS', 'MEDIDA-TITULO', 'MEDIDA-DESCRICAO', 'RELATORIO-NOME', 'RELATORIO-SECCAO',
-        'RELATORIO-INPUT', 'RELATORIO-DOC',
+        'RELATORIO-INPUT', 'RELATORIO-DOC', 'LAPIS-MOTIVO', 'MATERIAL-PROPRIO', 'MEDIDA-ORIGEM', 'ANOTACAO',
+        'MEDIDA-GRUPO', 'REVISAO-MEDIDA',
     ];
 
     private function closedLongAgo(User $user): User
@@ -101,9 +105,9 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
         }
 
         $this->assertSame(1, $removed['instrument_student_comments']);
-        $this->assertSame(1, $removed['item_score_reasons']);
+        $this->assertSame(2, $removed['item_score_reasons']);
         $this->assertSame(1, $removed['applicability_reasons']);
-        $this->assertSame(1, $removed['classification_notes']);
+        $this->assertSame(2, $removed['classification_notes']);
         $this->assertSame(1, $removed['enrollment_notes']);
         $this->assertSame(1, $removed['subject_participation_notes']);
         $this->assertSame(1, $removed['external_subject_result_notes']);
@@ -111,8 +115,11 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
         $this->assertSame(1, $removed['self_assessment_reflections']);
         $this->assertSame(1, $removed['self_assessment_text_answers']);
         $this->assertSame(1, $removed['enrollment_characterisation_texts']);
-        $this->assertSame(2, $removed['characterisation_revision_texts']);
-        $this->assertSame(1, $removed['class_measure_texts']);
+        // A primeira revisão já guardava a secção sem valor (estava vazia): não há nada a retirar.
+        $this->assertSame(1, $removed['characterisation_revision_texts']);
+        $this->assertSame(2, $removed['class_measure_texts']);
+        $this->assertSame(1, $removed['evidence_material_labels']);
+        $this->assertSame(1, $removed['characterisation_source_measure_texts']);
         $this->assertSame(2, $removed['report_texts']);
 
         // AS LINHAS FICAM, e as colunas obrigatórias ficam com o marcador — cifrado onde a coluna
@@ -135,6 +142,30 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
         // O código da aplicação num motivo de estado fica: o motor lê-o.
         $this->assertSame(1, DB::table('student_item_scores')->where('organization_id', $personal->getKey())->where('state_reason', InstrumentCompleteness::BONUS_NOT_AWARDED)->count());
         $this->assertSame('absent', DB::table('student_item_scores')->where('id', $seeded['absent_score'])->value('result_state'));
+
+        // O material do catálogo é texto da aplicação: fica. O acrescentado passa ao marcador.
+        $labels = DB::table('evidence_record_materials')->where('organization_id', $personal->getKey())->orderBy('id')->pluck('label', 'material_key')
+            ->map(fn ($value) => Crypt::decryptString((string) $value))->all();
+        $this->assertSame(['custom:01JZZZZZZZZZZZZZZZZZZZZZZZ' => AnonymiseClosedAccount::ERASED_TEXT, 'notebook' => 'Caderno'], $labels);
+
+        // A medida de origem fica com o nível; o texto de origem passa ao marcador e as anotações saem.
+        $source = DB::table('enrollment_characterisation_source_measures')->where('organization_id', $personal->getKey())->sole();
+        $this->assertSame([AnonymiseClosedAccount::ERASED_TEXT, null, 'universal'], [$source->raw_token, $source->unresolved_annotations, $source->support_measure_level]);
+
+        // A cadeia de retificação fica intacta: só saem os textos.
+        $chain = DB::table('classifications')->where('organization_id', $personal->getKey())->orderBy('id')->get();
+        $this->assertSame('superseded', $chain[0]->status);
+        $this->assertEquals($chain[1]->id, $chain[0]->superseded_by_id);
+        $this->assertEquals($chain[0]->id, $chain[1]->rectifies_id);
+        $this->assertSame('entry_error', $chain[1]->rectification_reason);
+        $this->assertSame([null, null, null, null], [$chain[0]->override_reason, $chain[0]->rectification_note, $chain[1]->override_reason, $chain[1]->rectification_note]);
+
+        // As notas da revisão da medida saem; a revisão fica.
+        $this->assertSame(1, DB::table('intervention_reviews')->where('organization_id', $personal->getKey())->whereNull('notes')->count());
+
+        // Uma segunda passagem pelos mesmos passos não encontra nada: nem reescreve, nem conta.
+        $again = DB::transaction(fn () => app(AnonymiseClosedAccount::class)->eraseIndividualTexts($personal));
+        $this->assertSame(0, array_sum($again), (string) json_encode(array_filter($again)));
 
         // As revisões guardam as secções que mudaram, já sem valor.
         $this->assertSame(['summary' => null], json_decode(Crypt::decryptString((string) DB::table('characterisation_revisions')->where('organization_id', $personal->getKey())->orderBy('id')->value('previous_values')), true));
@@ -231,9 +262,102 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
 
         foreach (['instrument_student_comments', 'item_score_reasons', 'applicability_reasons', 'classification_notes', 'enrollment_notes',
             'subject_participation_notes', 'external_subject_result_notes', 'evidence_record_texts', 'self_assessment_reflections',
-            'self_assessment_text_answers', 'enrollment_characterisation_texts', 'characterisation_revision_texts', 'class_measure_texts', 'report_texts'] as $key) {
+            'self_assessment_text_answers', 'enrollment_characterisation_texts', 'characterisation_revision_texts', 'class_measure_texts', 'report_texts',
+            'evidence_material_labels', 'characterisation_source_measure_texts'] as $key) {
             $this->assertSame(0, $removed[$key], $key);
         }
+    }
+
+    // ---- contas encerradas antes desta versão: lapis:closure-texts-backfill ----
+
+    /** Uma conta que o encerramento já anonimizou antes destes passos existirem. */
+    private function closedBeforeThisVersion(User $user): User
+    {
+        $user->forceFill([
+            'closure_requested_at' => now()->subDays(100),
+            'anonymized_at' => now()->subDays(10),
+            'deactivated_at' => now()->subDays(10),
+        ])->save();
+
+        return $user->refresh();
+    }
+
+    #[Test]
+    public function the_backfill_simulates_by_default_and_writes_nothing(): void
+    {
+        $user = User::factory()->create();
+        $personal = $user->personalOrganization();
+        $this->seedFreeTexts($personal, $user, 'PESSOAL');
+        $this->closedBeforeThisVersion($user);
+        $before = $this->plainTexts($personal);
+
+        $this->artisan('lapis:closure-texts-backfill')
+            ->expectsOutputToContain('Simulação')
+            ->expectsOutputToContain('instrument_student_comments=1')
+            ->doesntExpectOutputToContain('PESSOAL')
+            ->assertSuccessful();
+
+        $this->assertSame($before, $this->plainTexts($personal));
+        $this->assertSame(0, AuditEvent::query()->withoutGlobalScopes()->where('event', 'account.closure_texts_backfilled')->count());
+    }
+
+    #[Test]
+    public function the_backfill_applies_only_when_asked_and_a_second_run_finds_nothing(): void
+    {
+        $user = User::factory()->create();
+        $personal = $user->personalOrganization();
+        $this->seedFreeTexts($personal, $user, 'PESSOAL');
+        $this->closedBeforeThisVersion($user);
+
+        $this->artisan('lapis:closure-texts-backfill', ['--apply' => true])->assertSuccessful();
+
+        $left = $this->plainTexts($personal);
+        foreach (self::TEXTS as $text) {
+            $this->assertStringNotContainsString("PESSOAL-{$text}", $left, "Ficou o texto {$text}.");
+        }
+
+        $event = AuditEvent::query()->withoutGlobalScopes()->where('event', 'account.closure_texts_backfilled')->sole();
+        $this->assertSame(1, ((array) $event->properties)['instrument_student_comments']);
+        $this->assertStringNotContainsString('PESSOAL-', (string) json_encode($event->getAttributes(), JSON_UNESCAPED_UNICODE));
+
+        $this->artisan('lapis:closure-texts-backfill', ['--apply' => true])
+            ->expectsOutputToContain('nada a retirar')
+            ->assertSuccessful();
+
+        $this->assertSame($left, $this->plainTexts($personal));
+        $this->assertSame(1, AuditEvent::query()->withoutGlobalScopes()->where('event', 'account.closure_texts_backfilled')->count());
+    }
+
+    #[Test]
+    public function the_backfill_leaves_accounts_not_anonymised_and_institutions_untouched(): void
+    {
+        $user = User::factory()->create();
+        $this->seedFreeTexts($user->personalOrganization(), $user, 'PESSOAL');
+        $institution = Organization::factory()->institutional()->withMember($user)->create();
+        $this->seedFreeTexts($institution, $user, 'ESCOLA');
+        $this->closedBeforeThisVersion($user);
+
+        // Uma conta ativa e outra com o encerramento pedido, ainda na janela: não estão anonimizadas.
+        $active = User::factory()->create();
+        $this->seedFreeTexts($active->personalOrganization(), $active, 'ATIVA');
+        $waiting = User::factory()->create(['closure_requested_at' => now()->subDay()]);
+        $this->seedFreeTexts($waiting->personalOrganization(), $waiting, 'JANELA');
+
+        $this->artisan('lapis:closure-texts-backfill', ['--apply' => true])->assertSuccessful();
+
+        foreach (['ESCOLA' => $institution, 'ATIVA' => $active->personalOrganization(), 'JANELA' => $waiting->personalOrganization()] as $marker => $organization) {
+            $texts = $this->plainTexts($organization);
+
+            foreach (self::TEXTS as $text) {
+                $this->assertStringContainsString("{$marker}-{$text}", $texts, "{$marker}: o texto {$text} não podia ter sido tocado.");
+            }
+        }
+    }
+
+    #[Test]
+    public function the_backfill_refuses_apply_and_dry_run_together(): void
+    {
+        $this->artisan('lapis:closure-texts-backfill', ['--apply' => true, '--dry-run' => true])->assertFailed();
     }
 
     // ---- fixtures ---------------------------------------------------------
@@ -273,6 +397,13 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
                 'instrument_id' => $instrument->id, 'instrument_item_id' => $absentItem->id, 'enrollment_id' => $enrollment->id,
                 'result_state' => 'absent', 'points_earned' => null, 'state_reason' => "{$marker}-MOTIVO-ESTADO",
             ]);
+            // Parece um código, mas é texto do professor: numa colação que ignora acentos e
+            // maiúsculas, um padrão «lapis:%» apanhá-lo-ia como código.
+            $textItem = InstrumentItem::factory()->recycle($organization)->create(['instrument_id' => $instrument->id, 'sequence' => 3]);
+            StudentItemScore::factory()->recycle($organization)->create([
+                'instrument_id' => $instrument->id, 'instrument_item_id' => $textItem->id, 'enrollment_id' => $enrollment->id,
+                'result_state' => 'absent', 'points_earned' => null, 'state_reason' => "Lápis: não trouxe {$marker}-LAPIS-MOTIVO",
+            ]);
             StudentItemScore::factory()->recycle($organization)->create([
                 'instrument_id' => $instrument->id, 'instrument_item_id' => $bonusItem->id, 'enrollment_id' => $enrollment->id,
                 'result_state' => 'assessed', 'points_earned' => 0, 'state_reason' => InstrumentCompleteness::BONUS_NOT_AWARDED,
@@ -289,8 +420,17 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
                 'enrollment_id' => $enrollment->id, 'academic_period_id' => $period->id, 'scope' => ClassificationScope::Period,
                 'assessment_profile_version_id' => $version->id, 'status' => ClassificationStatus::Proposed,
             ]);
+            // Retificada: a linha nova aponta a antiga, que fica substituída por ela (noutro âmbito
+            // só para não colidir com a regra de uma classificação viva por âmbito).
+            $rectifying = Classification::create([
+                'enrollment_id' => $enrollment->id, 'academic_period_id' => $period->id, 'scope' => ClassificationScope::Accumulated,
+                'assessment_profile_version_id' => $version->id, 'status' => ClassificationStatus::Proposed,
+                'rectifies_id' => $classification->id, 'rectification_reason' => RectificationReason::EntryError,
+                'rectification_note' => "{$marker}-RETIFICACAO", 'rectified_by' => $author->id, 'rectified_at' => now(),
+            ]);
             DB::table('classifications')->where('id', $classification->id)->update([
-                'override_reason' => "{$marker}-FUNDAMENTO", 'rectification_note' => "{$marker}-RETIFICACAO",
+                'status' => ClassificationStatus::Superseded->value, 'superseded_by_id' => $rectifying->id,
+                'override_reason' => "{$marker}-FUNDAMENTO",
             ]);
 
             SubjectParticipation::factory()->recycle($organization)->create(['enrollment_id' => $enrollment->id, 'note' => "{$marker}-NAO-FREQUENTA"]);
@@ -304,6 +444,13 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
             $deleted = EvidenceRecord::create([
                 'class_id' => $class->id, 'enrollment_id' => $enrollment->id, 'occurred_at' => now(),
                 'kind' => 'note', 'description' => "{$marker}-REGISTO-ELIMINADO", 'created_by' => $author->id,
+            ]);
+            // Um material acrescentado pelo professor (texto dele) e um do catálogo, no registo do aluno.
+            DB::table('evidence_record_materials')->insert([
+                ['organization_id' => $organization->getKey(), 'evidence_record_id' => $deleted->id, 'material_key' => 'custom:01JZZZZZZZZZZZZZZZZZZZZZZZ',
+                    'label' => Crypt::encryptString("{$marker}-MATERIAL-PROPRIO"), 'created_at' => now(), 'updated_at' => now()],
+                ['organization_id' => $organization->getKey(), 'evidence_record_id' => $deleted->id, 'material_key' => 'notebook',
+                    'label' => Crypt::encryptString('Caderno'), 'created_at' => now(), 'updated_at' => now()],
             ]);
             $deleted->delete();
             $classNote = EvidenceRecord::create([
@@ -324,6 +471,10 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
             $characterisation = EnrollmentCharacterisation::create(['enrollment_id' => $enrollment->id]);
             app(RecordCharacterisation::class)->apply($characterisation, ['summary' => "{$marker}-CARACT-ANTES"], $author);
             app(RecordCharacterisation::class)->apply($characterisation->refresh(), ['summary' => "{$marker}-CARACT-AGORA", 'strengths' => "{$marker}-FORCAS"], $author);
+            EnrollmentCharacterisationSourceMeasure::create([
+                'enrollment_characterisation_id' => $characterisation->id, 'support_measure_level' => 'universal',
+                'raw_token' => "{$marker}-MEDIDA-ORIGEM", 'unresolved_annotations' => ["{$marker}-ANOTACAO"],
+            ]);
 
             // Medidas de turma: uma dirigida ao aluno, outra à turma inteira.
             $measure = [
@@ -335,6 +486,13 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
             $studentMeasure = Intervention::create($measure + [
                 'enrollment_id' => $enrollment->id, 'target_type' => InterventionTargetType::Student,
                 'title' => "{$marker}-MEDIDA-TITULO", 'description' => "{$marker}-MEDIDA-DESCRICAO",
+            ]);
+            Intervention::create($measure + [
+                'target_type' => InterventionTargetType::Group, 'title' => "{$marker}-MEDIDA-GRUPO",
+            ]);
+            InterventionReview::create([
+                'intervention_id' => $studentMeasure->id, 'reviewed_on' => '2026-10-20',
+                'notes' => "{$marker}-REVISAO-MEDIDA", 'reviewed_by' => $author->id,
             ]);
             $classMeasure = Intervention::create($measure + [
                 'target_type' => InterventionTargetType::SchoolClass, 'title' => "{$marker}-MEDIDA-TURMA",
@@ -405,6 +563,9 @@ class ExecuteAccountClosuresFreeTextsTest extends TestCase
         $collect('evidence_records', ['description'], true);
         $collect('self_assessments', ['reflection'], true);
         $collect('enrollment_characterisations', ['summary', 'strengths', 'interests', 'needs', 'barriers', 'participation'], true);
+        $collect('evidence_record_materials', ['label'], true);
+        $collect('enrollment_characterisation_source_measures', ['raw_token', 'unresolved_annotations'], false);
+        $collect('intervention_reviews', ['notes'], true);
         $collect('characterisation_revisions', ['previous_values'], true);
         $collect('interventions', ['title', 'description'], true);
         $collect('reports', ['title'], false);

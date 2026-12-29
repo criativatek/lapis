@@ -215,9 +215,10 @@ chegou a ser nada, e é por isso que **não** é o executor.
 Então a identidade sai e as linhas ficam. O esquema já pôs os dados pessoais
 em sítios nomeados — `users` para o professor, `student_identities`
 (`display_name` e `school_number` cifrados) para o aluno, com `students` a
-guardar só um pseudónimo. Esvaziar esses é o que apagamento significa aqui:
-uma classificação, um registo ou um relatório sobrevivem, e deixam de dizer
-respeito a pessoa identificável.
+guardar só um pseudónimo. O encerramento esvazia esses sítios e retira os
+textos livres individuais enumerados abaixo; uma classificação, um registo ou
+um relatório sobrevivem, sob o pseudónimo. Os documentos já gerados e
+congelados e o registo de auditoria seguem regras próprias, tratadas à parte.
 
 ### O que faz, por categoria
 
@@ -229,15 +230,15 @@ respeito a pessoa identificável.
 | `passkeys`, `sessions` (do utilizador) | **Eliminados** |
 | `classroom_settings`, `classroom_items` (do utilizador) | **Eliminados** — as preferências e os textos próprios da Sala de Aula (frases, atividades, leitura, mensagem de fecho) são da pessoa, não de uma organização. Ver [sala-de-aula.md](sala-de-aula.md) |
 | `usage_events`, `usage_daily_rollups`, `usage_user_states` (do utilizador) | **Já eliminados no pedido de encerramento** (métricas de utilização, 0.163.0); a anonimização volta a chamar `ForgetUsageData` por segurança, e não encontra nada. Ver [usage-insights.md](usage-insights.md) |
-| `student_identities` da organização pessoal | **Eliminados** — é isto que remove toda a PII de aluno |
+| `student_identities` da organização pessoal | **Eliminados** — a identificação direta do aluno (nome, número, data de nascimento, fotografia) |
 | `organization_identities` da organização pessoal | **Eliminados** |
 | Fotografias de aluno dessa organização | **Eliminadas** do disco |
 | `organizations.name` da organização pessoal | **Anonimizado** (a organização fica: 40 chaves RESTRICT apontam-lhe) |
-| Texto livre sobre cada aluno, na organização pessoal: `instrument_student_comments.body`, `evidence_records.description` dos registos de um aluno (também nos eliminados; as notas da turma ficam) e `enrollment_instrument_applicability.reason` | **Substituídos** pelo marcador `[removido]` (colunas obrigatórias; cifrado onde a coluna se lê cifrada) |
-| …e ainda `student_item_scores.state_reason` (exceto os códigos `lapis:` da aplicação), `classifications.override_reason` e `.rectification_note`, `enrollments.late_entry_note`, `.import_note` e `.late_assessment_reason`, `subject_participations.note`, `external_subject_results.note`, `self_assessments.reflection`, `self_assessment_responses.text_value`, as seis secções de `enrollment_characterisations` e, nas revisões delas (`characterisation_revisions.previous_values`), os valores anteriores (ficam as secções, sem valor) | **Esvaziados** |
+| Texto livre sobre cada aluno, na organização pessoal: `instrument_student_comments.body`, `evidence_records.description` dos registos de um aluno (também nos eliminados; as notas da turma ficam) `enrollment_instrument_applicability.reason`, `enrollment_characterisation_source_measures.raw_token` e o rótulo dos materiais acrescentados (`custom:`) em `evidence_record_materials.label` dos registos de um aluno | **Substituídos** pelo marcador `[removido]` (colunas obrigatórias; cifrado onde a coluna se lê cifrada) |
+| …e ainda `student_item_scores.state_reason` (exceto os códigos de máquina do motor, por lista exata), `classifications.override_reason` e `.rectification_note`, `enrollments.late_entry_note`, `.import_note` e `.late_assessment_reason`, `subject_participations.note`, `external_subject_results.note`, `self_assessments.reflection`, `self_assessment_responses.text_value`, as seis secções de `enrollment_characterisations`, nas revisões delas (`characterisation_revisions.previous_values`) os valores anteriores (ficam as secções, sem valor), e `enrollment_characterisation_source_measures.unresolved_annotations` | **Esvaziados** |
 | Medidas de turma dirigidas a um aluno ou a um grupo (`interventions` com `target_type` `student`/`group`) | **Esvaziadas** como as ancoradas no acompanhamento: textos e notas das revisões; o título passa à designação do tipo. As dirigidas à turma inteira ficam |
 | Relatórios da organização pessoal, de todos os tipos | **Reduzidos ao esqueleto** como as sínteses: secções sem texto, `teacher_input` vazio, título com a designação do tipo e, nos finalizados, documento com o tipo, o intervalo, as datas e os títulos das secções (hash recalculado) |
-| Turmas, avaliações, registos, relatórios | **Preservados** (as linhas), agora sem se referirem a pessoa identificável |
+| Turmas, avaliações, registos, relatórios | **Preservados** (as linhas), sob o pseudónimo |
 | Organização institucional de que seja membro | **Intocada**, incluindo a membership |
 
 ### Organizações institucionais
@@ -284,6 +285,24 @@ janela mede-se em dias.
 **O dry run não imprime dados pessoais** — só ids internos e a data do
 pedido. É algo que um operador corre para decidir se avança, não uma forma de
 ler os nomes de quem pediu para ser esquecido.
+
+### Contas encerradas antes da 0.335.14 — `lapis:closure-texts-backfill`
+
+`retention:execute` não volta a uma conta já anonimizada. Para aplicar a essas
+contas os passos de texto livre acrescentados na 0.335.14
+(`AnonymiseClosedAccount::eraseIndividualTexts`) existe um comando pontual:
+
+```bash
+php artisan lapis:closure-texts-backfill           # simula (por omissão): só contagens
+php artisan lapis:closure-texts-backfill --apply   # executa
+```
+
+Só considera contas com `anonymized_at` preenchido e, em cada uma, só a
+organização pessoal. A simulação calcula as contagens com os mesmos métodos,
+dentro de uma transação que é sempre desfeita. Cada conta é uma transação; o
+que já foi retirado não se reescreve nem se conta, e só uma passagem que mude
+alguma coisa fica na auditoria (`account.closure_texts_backfilled`, só
+contagens). A saída tem ids internos e contagens.
 
 ### Falhas
 
