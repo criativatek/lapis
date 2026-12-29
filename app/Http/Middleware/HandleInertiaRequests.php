@@ -276,12 +276,15 @@ class HandleInertiaRequests extends Middleware
             'nav' => fn () => $hasOrganization
                 ? app(NavigationBuilder::class)->forCurrentOrganization($context()['inHigher'])
                 : ['sections' => [], 'footer' => []],
-            // «Ligação pessoal de IA» no menu das Configurações: só nas páginas das Configurações,
-            // nunca numa sessão de suporte, e só para quem a pode iniciar ou tem uma ligação a gerir.
+            // «Ligação pessoal de IA» no menu das Configurações. A chave só existe nas páginas das
+            // Configurações: nas outras, as props partilhadas ficam byte a byte como eram. Falsa
+            // numa sessão de suporte e para quem não a pode iniciar nem tem uma ligação a gerir.
             // Apresentação: as rotas continuam a autorizar cada pedido (EnsurePersonalAiEnabled).
-            'personalAiSettings' => fn (): bool => $user !== null && $hasOrganization && $request->is('settings/*') && ! $request->session()->has('impersonator_id')
-                && ((app(PersonalAi::class)->providerEnabled('openrouter') && app(Entitlements::class)->allows(PersonalAi::MODULE))
-                    || app(EnsurePersonalAiEnabled::class)->hasSomethingToManage($user)),
+            ...(! $request->is('settings/*') ? [] : [
+                'personalAiSettings' => fn (): bool => $user !== null && $hasOrganization && ! $request->session()->has('impersonator_id')
+                    && ((app(PersonalAi::class)->providerEnabled('openrouter') && app(Entitlements::class)->allows(PersonalAi::MODULE))
+                        || app(EnsurePersonalAiEnabled::class)->hasSomethingToManage($user)),
+            ]),
             // The two lists say different things and must stay apart: `modules`
             // is ALLOWED — full use, writes included — and every component
             // already written against it keeps that exact meaning.

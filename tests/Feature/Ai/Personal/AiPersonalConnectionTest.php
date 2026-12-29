@@ -99,6 +99,38 @@ class AiPersonalConnectionTest extends TestCase
     }
 
     #[Test]
+    public function the_settings_menu_entry_shows_only_where_and_to_whom_it_belongs(): void
+    {
+        $menu = fn (string $uri): mixed => $this->get($uri)->assertOk()->viewData('page')['props']['personalAiSettings'] ?? null;
+
+        // Quem a pode iniciar, nas Configurações: sim.
+        $this->teacher();
+        $this->assertTrue($menu('/settings/profile'));
+
+        // Fora das Configurações a chave nem existe: as props partilhadas das outras páginas não mudam.
+        $this->assertArrayNotHasKey('personalAiSettings', $this->get('/dashboard')->assertOk()->viewData('page')['props']);
+
+        // Numa sessão de suporte técnico: nunca.
+        $this->withSession(['impersonator_id' => 999]);
+        $this->assertFalse($menu('/settings/profile'));
+    }
+
+    #[Test]
+    public function the_settings_menu_entry_is_hidden_without_the_entitlement_or_the_switch_and_with_nothing_to_manage(): void
+    {
+        $menu = fn (): mixed => $this->get('/settings/profile')->assertOk()->viewData('page')['props']['personalAiSettings'] ?? null;
+
+        // Sem o direito e sem ligação.
+        $this->actingAs(User::factory()->create());
+        $this->assertFalse($menu());
+
+        // Com o direito, mas desligada, sem nada para gerir.
+        $this->enablePersonalAi(false);
+        $this->teacher();
+        $this->assertFalse($menu());
+    }
+
+    #[Test]
     public function the_provider_switch_alone_also_closes_the_routes(): void
     {
         config(['lapis.ai.personal.providers.openrouter.enabled' => false]);
