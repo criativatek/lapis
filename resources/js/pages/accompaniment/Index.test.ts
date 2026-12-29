@@ -185,7 +185,7 @@ describe('accompaniment/Index', () => {
             ],
             measure_groups: [
                 { level: 'selective', label: 'Medida seletiva', any_label: 'Qualquer medida seletiva', options: [{ value: 'tutorial_support', label: 'Apoio tutorial' }] },
-                { level: null, label: 'Designações de redações anteriores', any_label: null, options: [{ value: 'old_measure', label: 'Medida antiga' }] },
+                { level: null, label: 'Designações de outras redações', any_label: null, options: [{ value: 'old_measure', label: 'Medida antiga' }] },
             ],
             modalities: [{ value: 'group_support', label: 'Apoio em grupo' }],
         };
@@ -281,7 +281,7 @@ describe('accompaniment/Index', () => {
             const wrapper = mountPage({ filterOptions, filters: none, total: 1 });
             const measure = wrapper.get('#filter-measure');
 
-            expect(measure.findAll('optgroup').map((group) => group.attributes('label'))).toEqual(['Medida seletiva', 'Designações de redações anteriores']);
+            expect(measure.findAll('optgroup').map((group) => group.attributes('label'))).toEqual(['Medida seletiva', 'Designações de outras redações']);
             expect(measure.text()).toContain('Qualquer medida seletiva');
             expect(wrapper.find('#filter-level').exists()).toBe(false);
 

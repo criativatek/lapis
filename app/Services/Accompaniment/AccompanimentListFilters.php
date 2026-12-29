@@ -178,7 +178,7 @@ final class AccompanimentListFilters
         }
 
         if ($unnamed !== []) {
-            $groups[] = ['level' => null, 'label' => 'Designações de redações anteriores', 'any_label' => null, 'options' => $unnamed];
+            $groups[] = ['level' => null, 'label' => 'Designações de outras redações', 'any_label' => null, 'options' => $unnamed];
         }
 
         return $groups;
