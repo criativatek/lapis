@@ -30,6 +30,7 @@ use App\Support\Accompaniment\CollaborationMoment;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Privacy\MeasureDisclosure;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -251,7 +252,9 @@ class CollaborationRequestController extends Controller
                 'purpose' => match (true) {
                     $instrument !== null => $this->instrumentPurpose($instrument, $student),
                     $measure === null => '',
-                    default => (string) __('A propósito da medida «:measure»: ', ['measure' => $measure->displayTitle()]),
+                    // Uma medida reservada não se nomeia no texto do pedido, que outros leem.
+                    $this->measureMayBeNamed($measure) => (string) __('A propósito da medida «:measure»: ', ['measure' => $measure->displayTitle()]),
+                    default => (string) __('A propósito de uma medida: '),
                 },
                 'intervention_ulid' => $instrument === null ? $measure?->ulid : null,
                 'instrument_ulid' => $instrument?->ulid,
@@ -590,6 +593,33 @@ class CollaborationRequestController extends Controller
      * pede o acompanha hoje, ou uma medida de uma turma que ele leciona (sem ser
      * observador) que chega ao aluno. Qualquer outra responde como inexistente.
      *
+     * @param  Collection<int, SchoolClass>  $classes
+     * @param  Collection<int, Accompaniment>  $accompaniments
+     */
+    /**
+     * Se a designação da medida pode ir pré-escrita na finalidade do pedido. A regra é a de
+     * `MeasureDisclosure::forIntervention` (a mais restritiva das partes ganha): uma medida que
+     * não viajaria com rótulo nenhum também não se nomeia aqui. O docente pode sempre escrever o
+     * que entender; o sistema é que não o propõe.
+     */
+    private function measureMayBeNamed(Intervention $measure): bool
+    {
+        $measure->loadMissing('supportMeasures');
+
+        return MeasureDisclosure::forIntervention([
+            'type_code' => $measure->intervention_type?->value,
+            'support_measure_code' => $measure->support_measure_code?->value,
+            'support_measure_level' => $measure->support_measure_level?->value,
+            'evaluation_adaptation_code' => $measure->evaluation_adaptation_code?->value,
+            'support_measures' => $measure->supportMeasures
+                ->map(fn ($framed): array => ['code' => $framed->support_measure_code->value, 'level' => $framed->support_measure_level->value])
+                ->values()->all(),
+            'legal_framed' => $measure->legal_mapping_source !== null,
+            'belongs_to_support_record' => $measure->accompaniment_id !== null,
+        ]) !== null;
+    }
+
+    /**
      * @param  Collection<int, SchoolClass>  $classes
      * @param  Collection<int, Accompaniment>  $accompaniments
      */
