@@ -478,3 +478,23 @@ nem versões de plano.
    consulta e exportação (`ReadOnly`) para quem aderiu — nunca fecha a quem lá tem trabalho; uma
    revogação fecha-a (`Locked`). Auditoria: `experimental_area.activated` (pelo próprio, na
    organização) e `experimental_area.granted` (pela plataforma).
+8. **Pedidos de acesso experimental** (Admin › Áreas experimentais, `/admin/experimental-access`;
+   só com a área em `request` há pedidos novos). O dono de uma conta pessoal pede em
+   `/areas-experimentais/educacao-especial` (botão «Pedir acesso experimental», também no ecrã de
+   área indisponível e na página pública das condições), aceitando no mesmo passo as condições
+   específicas (`docs/legal.md`). Um pedido **não tem texto livre** (organização, pessoa, área,
+   estado, quem decidiu) e há **um só pendente** por organização e área.
+   - **Aprovar** concede a área pelo caminho do ponto 7 (atribuição da plataforma até à data
+     comum). Se a conta já não puder aderir (suspensa, a encerrar, bloqueada, com o módulo
+     revogado) ou a área estiver em `off`, a aprovação é recusada e o pedido fica pendente.
+   - **Recusar** e **Anular** só fecham o pedido; o professor pode voltar a pedir.
+   - **Aprovar todos os pendentes** (passagem à ativação autónoma): aprova um a um, e os que não
+     possam ser aprovados ficam pendentes e contam-se no aviso.
+   - Um pedido decidido não volta a ser decidido; pedidos e aceitações nunca se apagam.
+   - O professor vê o estado (pendente, aprovado, recusado, anulado) no ecrã do pedido e no ecrã
+     de área indisponível. **Não se enviam emails.**
+   - Numa sessão de suporte técnico ninguém pede nem decide (403). Numa instituição o estado é
+     «decide a administração» e não há pedido.
+   - Auditoria só com ids: `experimental_area.requested` (na organização),
+     `experimental_area.request_approved`, `…request_declined`, `…request_cancelled` e
+     `…requests_approved_in_bulk` (plataforma).
