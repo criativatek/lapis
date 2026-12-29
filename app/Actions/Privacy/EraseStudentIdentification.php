@@ -67,6 +67,7 @@ class EraseStudentIdentification
     public function apply(Student $student, User $operator, int $instructedBy, string $reference): void
     {
         DB::transaction(function () use ($student, $operator, $instructedBy, $reference): void {
+            $student = Student::query()->whereKey($student->getKey())->lockForUpdate()->firstOrFail();
             $found = $this->inspect($student);
             $enrollmentIds = $student->enrollments()->pluck('id');
 

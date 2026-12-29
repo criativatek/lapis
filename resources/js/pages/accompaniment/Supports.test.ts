@@ -180,7 +180,8 @@ describe('accompaniment/Supports', () => {
         });
 
         const section = wrapper.get('[data-testid="supports-to-schedule"]');
-        expect(section.text()).toContain('Apoios por agendar');
+        expect(section.text()).toContain('Apoios por agendar (1)');
+        expect(section.get('[data-testid="support-schedule"]').attributes('aria-label')).toContain('Aluno Acompanhado');
         expect(section.text()).toContain('Aluno Acompanhado · Apoio individual · desde 15/10/2026');
 
         await wrapper.get('[data-testid="support-schedule"]').trigger('click');

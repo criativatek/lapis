@@ -9,6 +9,7 @@ use App\Models\SupportRequest;
 use App\Models\SupportRequestStatus;
 use App\Models\TeachingLevels;
 use App\Models\User;
+use App\Services\Ai\Personal\PersonalAi;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Classes\ClassAccess;
 use App\Support\Collaboration\PersonalCollaboration;
@@ -282,6 +283,9 @@ class HandleInertiaRequests extends Middleware
             // still consult but not change. A key in neither is locked. This
             // lets a screen tell "you cannot do this" from "you cannot do this
             // right now" without ever asking about plans or subscriptions.
+            'personalAiSettings' => fn (): bool => $user !== null && $hasOrganization && $request->is('settings/*') && ! $request->session()->has('impersonator_id')
+                && ((app(PersonalAi::class)->providerEnabled('openrouter') && app(Entitlements::class)->allows(PersonalAi::MODULE))
+                    || app(EnsurePersonalAiEnabled::class)->hasSomethingToManage($user)),
             'modules' => fn () => app(Entitlements::class)->modules(),
             'readOnlyModules' => fn () => app(Entitlements::class)->readOnlyModules(),
             // The header context. Academic year reads the same heuristic

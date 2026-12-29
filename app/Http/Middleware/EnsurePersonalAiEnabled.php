@@ -30,7 +30,7 @@ class EnsurePersonalAiEnabled
         return $next($request);
     }
 
-    private function hasSomethingToManage(mixed $user): bool
+    public function hasSomethingToManage(mixed $user): bool
     {
         return $user instanceof User && AiPersonalConnection::query()
             ->ownedBy($user)

@@ -333,6 +333,9 @@ class AssistedErasureCommandsTest extends TestCase
         $this->heAct()->put("/superior/grelhas/{$grid->ulid}/comentario", [
             'enrollment' => $enrollment->ulid, 'comment' => 'Texto fictício sobre o estudante', 'version' => $versionBefore,
         ])->assertStatus(409);
+        $this->heAct()->put("/superior/grelhas/{$grid->ulid}/comentario", [
+            'enrollment' => $enrollment->ulid, 'comment' => 'Texto anterior', 'version' => $versionBefore + 1,
+        ])->assertStatus(409);
         $this->assertNull(DB::table('higher_education_grid_students')->where('enrollment_id', $enrollment->id)->value('comment'));
     }
 

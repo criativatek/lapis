@@ -237,11 +237,13 @@ useUnsavedSource({
                 data-test="comment-conflict"
             >
                 <p>
-                    O comentário foi alterado noutra janela. O que está
-                    guardado:
+                    {{ conflict.comment === null ? 'O comentário foi apagado. O seu texto não foi gravado.' : 'O comentário foi alterado noutra janela. Texto guardado' }}
                 </p>
-                <p class="max-h-32 overflow-auto whitespace-pre-wrap">
-                    {{ conflict.comment ?? '(sem comentário)' }}
+                <p
+                    v-if="conflict.comment !== null"
+                    class="max-h-32 overflow-auto whitespace-pre-wrap"
+                >
+                    {{ conflict.comment }}
                 </p>
                 <div class="flex flex-wrap gap-2">
                     <Button
@@ -250,10 +252,10 @@ useUnsavedSource({
                         variant="outline"
                         data-test="comment-keep"
                         @click="takeStored"
-                        >Manter o guardado</Button
+                        >{{ conflict.comment === null ? 'Descartar o meu rascunho' : 'Manter o guardado' }}</Button
                     >
                     <Button
-                        v-if="canEdit"
+                        v-if="canEdit && conflict.comment !== null"
                         type="button"
                         size="sm"
                         variant="outline"

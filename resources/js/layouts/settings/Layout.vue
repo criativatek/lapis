@@ -13,7 +13,7 @@ import type { NavItem } from '@/types';
 
 const page = usePage();
 
-const baseNavItems: NavItem[] = [
+const standardNavItems: NavItem[] = [
     {
         title: 'Perfil',
         href: editProfile(),
@@ -46,6 +46,10 @@ const educationLevelsItem: NavItem = {
 // Com a disponibilização ligada (`teachingLevels`), «Níveis de ensino» é de todos e fica logo a
 // seguir ao Perfil. Sem ela, só existe para quem tem a capacidade do Ensino Superior.
 const sidebarNavItems = computed<NavItem[]>(() => {
+    const baseNavItems = page.props.personalAiSettings
+        ? [...standardNavItems, { title: 'Ligação pessoal de IA', href: '/settings/ai' }]
+        : standardNavItems;
+
     if (page.props.teachingLevels) {
         const [profile, ...rest] = baseNavItems;
 

@@ -2,6 +2,7 @@
 
 namespace App\Actions\HigherEducation\Grid;
 
+use App\Actions\Privacy\EraseStudentIdentification;
 use App\Models\HigherEducationGrid;
 use App\Models\HigherEducationGridStudent;
 use App\Models\User;
@@ -29,8 +30,16 @@ class SaveGridComment
                 throw ValidationException::withMessages(['comment' => __('O estudante já não está inscrito nesta unidade. Atualize a página.')]);
             }
 
-            $stored = HigherEducationGridStudent::query()->where('grid_id', $locked->id)->where('enrollment_id', $enrollment->getKey())->first();
+            // O apagamento bloqueia o mesmo estudante antes de inspecionar os textos.
+            $student = $enrollment->student()->lockForUpdate()->firstOrFail();
+            $identity = $student->identity()->lockForUpdate()->first();
+            $removed = $identity === null || $identity->display_name === EraseStudentIdentification::neutralName($student);
+
+            $stored = HigherEducationGridStudent::query()->where('grid_id', $locked->id)->where('enrollment_id', $enrollment->getKey())->lockForUpdate()->first();
             $current = $stored?->comment;
+            if ($removed) {
+                return ['result' => 'conflict', 'comment' => null, 'version' => $stored->comment_version ?? 0];
+            }
             if ($current === $comment) {
                 return ['result' => 'saved', 'comment' => $current, 'version' => $stored->comment_version ?? 0];
             }

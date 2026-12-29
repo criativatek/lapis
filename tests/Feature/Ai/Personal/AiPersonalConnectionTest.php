@@ -200,7 +200,7 @@ class AiPersonalConnectionTest extends TestCase
             && $request['code'] === 'abc' && $request['code_challenge_method'] === 'S256' && $request['code_verifier'] !== '');
 
         $page = $this->get('/settings/ai')->assertOk();
-        $page->assertInertia(fn ($inertia) => $inertia->component('settings/Ai')->where('connection.hint', '9f3a'));
+        $page->assertInertia(fn ($inertia) => $inertia->component('settings/Ai')->where('personalAiSettings', true)->where('connection.hint', '9f3a'));
         $this->assertStringNotContainsString(self::FAKE_KEY, (string) $page->getContent());
         $this->assertStringNotContainsString(self::FAKE_KEY, print_r(session()->all(), true));
         $this->assertStringNotContainsString(self::FAKE_KEY, implode("\n", $this->logged));

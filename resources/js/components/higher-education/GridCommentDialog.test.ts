@@ -82,6 +82,19 @@ describe('GridCommentDialog', () => {
         expect(wrapper.get('textarea').element.value).toBe('Por guardar');
     });
 
+    it('não propõe restaurar um texto apagado', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({
+            ok: false, status: 409, json: async () => ({ comment: null, version: 5 }),
+        })));
+        const wrapper = open();
+        await wrapper.get('textarea').setValue('Anterior');
+        await wrapper.get('[data-test="comment-save"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-test="comment-replace"]').exists()).toBe(false);
+        expect(wrapper.get('[data-test="comment-conflict"]').text()).toContain('apagado');
+        expect(wrapper.get('[data-test="comment-keep"]').text()).toBe('Descartar o meu rascunho');
+    });
+
     it('num conflito mostra o guardado e não apaga o que se escreveu', async () => {
         vi.stubGlobal(
             'fetch',

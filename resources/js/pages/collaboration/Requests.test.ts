@@ -48,6 +48,15 @@ describe('collaboration/Requests', () => {
         expect(wrapper.get('[data-testid="collaboration-request-notice"]').text()).toContain('Não é o procedimento de identificação');
     });
 
+    it('filters only the current list and restores its order', async () => {
+        const wrapper = mount(Requests, { props: props({ requests: [row({ awaiting_me: true }), row({ ulid: 'req-2', awaiting_me: false })] }) });
+        const toggle = wrapper.get('[data-testid="pending-only"]');
+        await toggle.trigger('click');
+        expect(wrapper.findAll('[data-testid="request-phase"]')).toHaveLength(1);
+        await toggle.trigger('click');
+        expect(wrapper.findAll('[data-testid="request-phase"]')).toHaveLength(2);
+    });
+
     it('shows the phase of each request so a request, a commitment and a completed intervention never look alike', () => {
         const wrapper = mount(Requests, {
             props: props({
