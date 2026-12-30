@@ -44,11 +44,20 @@ class SupportSessionAccountRouteClassificationTest extends TestCase
         'passkey.registration-options',
         'passkey.store',
         'passkey.destroy',
+        // A exportação e a cópia de segurança pessoais.
+        'data-exports.store',
+        'data-exports.download',
+        'data-imports.create',
+        'data-imports.store',
+        'data-imports.edit',
+        'data-imports.confirm',
+        'data-imports.destroy',
     ];
 
     /** Permitidas, com o motivo. */
     private const ALLOWED = [
         'profile.edit' => 'leitura da página de perfil',
+        'data-exports.index' => 'lista das exportações (só datas e estado); descarregar é recusado',
         'logout' => 'termina e audita a sessão de suporte (EndSupportSession)',
         'password.confirmation' => 'só diz se há uma confirmação válida; não altera nada',
         'well-known.passkeys' => 'endereços estáticos da gestão de passkeys',
@@ -66,7 +75,7 @@ class SupportSessionAccountRouteClassificationTest extends TestCase
         'verification.verify' => 'ligação assinada enviada ao próprio endereço',
     ];
 
-    private const ACCOUNT_AREA = '#^(user/|passkeys/|two-factor|login$|logout$|register$|forgot-password|reset-password|email/|settings/(profile|password|security|account-closure)(/|$)|\.well-known/passkey)#';
+    private const ACCOUNT_AREA = '#^(user/|passkeys/|two-factor|login$|logout$|register$|forgot-password|reset-password|email/|settings/(profile|password|security|account-closure)(/|$)|\.well-known/passkey|data-exports|data-imports)#';
 
     #[Test]
     public function every_account_route_is_classified(): void

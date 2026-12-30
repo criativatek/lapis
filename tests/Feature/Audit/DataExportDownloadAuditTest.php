@@ -69,6 +69,29 @@ class DataExportDownloadAuditTest extends TestCase
     }
 
     #[Test]
+    public function a_support_session_cannot_download_the_personal_export(): void
+    {
+        $technician = User::factory()->create();
+        $technician->forceFill(['is_platform_admin' => true, 'is_support_technician' => true])->save();
+
+        $this->actingAs($this->user)
+            ->withSession([
+                'organization_id' => $this->user->personalOrganization()->id,
+                'impersonator_id' => $technician->id,
+            ])
+            ->get("/data-exports/{$this->export->ulid}")
+            ->assertForbidden();
+
+        $this->assertNull($this->export->refresh()->downloaded_at);
+        $this->assertNoAuditEvent('data_export.downloaded');
+
+        // Fora da sessão de suporte, o professor descarrega como sempre.
+        $this->flushSession();
+        $this->download()->assertOk();
+        $this->assertNotNull($this->export->refresh()->downloaded_at);
+    }
+
+    #[Test]
     public function a_refused_or_expired_download_records_nothing(): void
     {
         $this->download(User::factory()->create())->assertStatus(404);

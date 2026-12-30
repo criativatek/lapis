@@ -155,7 +155,9 @@ sessão de suporte técnico:
   `EnforceSupportSessionAccountBoundaries`, no grupo `web` e antes da associação
   de modelos: perfil (nome e email), palavra-passe, confirmação da palavra-passe,
   autenticação de dois fatores, passkeys, página de segurança, eliminação e
-  encerramento da conta — com ou sem confirmação da palavra-passe na sessão;
+  encerramento da conta, e ainda a exportação e a cópia de segurança pessoais
+  (criar, descarregar, carregar, pré-visualizar, restaurar ou eliminar) — com
+  ou sem confirmação da palavra-passe na sessão;
 - a confirmação da palavra-passe (`auth.password_confirmed_at`) é esquecida ao
   iniciar e ao terminar a sessão de suporte;
 - «Terminar sessão» termina e audita a sessão de suporte como «Terminar acesso»

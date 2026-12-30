@@ -134,9 +134,14 @@ class DataImportAccessControlTest extends TestCase
 
         $this->assertSame('validated', $import->fresh()->status->value);
 
-        // Read access is untouched — support impersonating a teacher can
-        // still SEE what a pending import would do, just never act on it.
+        // Nor read: the preview shows the contents of the personal backup,
+        // which a support session does not read (EnforceSupportSessionAccountBoundaries).
         $this->actingAs($owner)->withSession(['organization_id' => $organization->id, 'impersonator_id' => 999])
+            ->get("/data-imports/{$import->ulid}")->assertForbidden();
+
+        // The teacher still sees it outside the support session.
+        $this->flushSession();
+        $this->actingAs($owner)->withSession(['organization_id' => $organization->id])
             ->get("/data-imports/{$import->ulid}")->assertOk();
     }
 

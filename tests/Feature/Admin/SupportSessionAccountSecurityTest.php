@@ -90,6 +90,12 @@ class SupportSessionAccountSecurityTest extends TestCase
         yield 'pedir o encerramento da conta' => ['post', '/settings/account-closure', []];
         yield 'cancelar o encerramento da conta' => ['delete', '/settings/account-closure', []];
         yield 'reenviar a verificação do email' => ['post', '/email/verification-notification', []];
+        yield 'criar a exportação pessoal' => ['post', '/data-exports', []];
+        yield 'descarregar a exportação pessoal' => ['get', '/data-exports/01JZZZZZZZZZZZZZZZZZZZZZZZ', []];
+        yield 'carregar uma cópia de segurança' => ['post', '/data-imports', []];
+        yield 'ler a pré-visualização de uma cópia de segurança' => ['get', '/data-imports/01JZZZZZZZZZZZZZZZZZZZZZZZ', []];
+        yield 'confirmar o restauro de uma cópia' => ['post', '/data-imports/01JZZZZZZZZZZZZZZZZZZZZZZZ/confirm', []];
+        yield 'eliminar uma cópia carregada' => ['delete', '/data-imports/01JZZZZZZZZZZZZZZZZZZZZZZZ', []];
     }
 
     /** @param  array<string, mixed>  $data */
