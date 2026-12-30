@@ -10,8 +10,9 @@ export type ExperimentalAreaState = {
     /** active | available | institution | unavailable | ended (ExperimentalAreaActivation). */
     status: 'active' | 'available' | 'institution' | 'unavailable' | 'ended';
     /**
-     * Se a área aceita pedidos agora (`open`), se estão fechados (`closed`: desligada, sem data ou,
-     * por agora, em ativação pelo próprio) ou se a experimentação terminou pela data (`ended`).
+     * Se a área aceita pedidos agora (`open`), se estão fechados (`closed`: desligada, sem data, sem
+     * a versão legal que a descreve em vigor ou, por agora, em ativação pelo próprio) ou se a
+     * experimentação terminou pela data (`ended`). Só abre com o modo, a data de fim E a data legal.
      */
     requestWindow: 'open' | 'closed' | 'ended';
     /** Com `ended`: o último dia da experimentação, por extenso («31 de agosto de 2027»). */

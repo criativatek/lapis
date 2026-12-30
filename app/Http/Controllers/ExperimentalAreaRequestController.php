@@ -47,10 +47,15 @@ class ExperimentalAreaRequestController extends Controller
         }
 
         $organization = $this->currentOrganization->get();
+        $areaState = $state->for($organization, $this->actor($request), $experimentalArea);
 
         return Inertia::render('experimental-areas/Request', [
-            'area' => $state->for($organization, $this->actor($request), $experimentalArea),
-            'conditions' => ExperimentalAreaConditions::summary($experimentalArea, $organization->timezone),
+            'area' => $areaState,
+            // O resumo só serve o formulário, que só existe com os pedidos abertos. Fechados (ou depois
+            // do fim) não se envia: quem tem história lê as condições que aceitou na página delas.
+            'conditions' => $areaState['requestWindow'] === ExperimentalAreaRequestState::OPEN
+                ? ExperimentalAreaConditions::summary($experimentalArea, $organization->timezone)
+                : null,
             'supportSession' => $request->session()->has('impersonator_id'),
         ]);
     }

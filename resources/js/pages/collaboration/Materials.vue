@@ -91,7 +91,7 @@ const blockedMessage = computed(() => {
         case 'legal':
             return 'Partilhar com outras contas ainda não está disponível; pode ver, aceitar e copiar o que lhe partilharem.';
         case 'unverified':
-            return 'Para partilhar com outras contas, confirme primeiro o seu endereço de email.';
+            return 'Para partilhar com outras contas, confirme primeiro o seu endereço de e-mail.';
         case 'plan':
             return 'Partilhar com outras contas faz parte do plano Pro; pode continuar a ver e a retirar o que já partilhou.';
         default:

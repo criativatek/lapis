@@ -177,7 +177,9 @@ class ExperimentalAreaLegalDateTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->component('experimental-areas/Request')
                 ->where('area.requestWindow', 'closed')
                 ->where('area.canRequest', false)
-                ->where('area.conditionsAvailable', false));
+                ->where('area.conditionsAvailable', false)
+                // Sem formulário, o resumo das condições não segue para a página.
+                ->where('conditions', null));
 
         // Enviar volta ao ecrã, sem pedido nem aceitação.
         $this->sendRequest()->assertRedirect(self::REQUEST_URL)->assertSessionHasNoErrors();
@@ -248,7 +250,8 @@ class ExperimentalAreaLegalDateTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('requestAccess.area', 'accompaniment'));
 
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.requestWindow', 'open')->where('area.canRequest', true));
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.requestWindow', 'open')->where('area.canRequest', true)
+                ->where('conditions.version', ExperimentalAreaConditions::version($this->area())));
 
         $this->sendRequest()->assertSessionHasNoErrors();
         $this->assertSame(1, $this->requests());
@@ -290,7 +293,9 @@ class ExperimentalAreaLegalDateTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('area.requestWindow', 'closed')
                 ->where('area.request.status', 'pending')
                 ->where('area.canRequest', false)
-                ->where('area.conditionsAvailable', true));
+                ->where('area.conditionsAvailable', true)
+                // Quem tem história lê as condições que aceitou na página delas, não no resumo.
+                ->where('conditions', null));
 
         $this->actingAs($this->teacher)->get(self::CONDITIONS_URL)->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('document.accepted_copy', true)->where('requestAccess', null));
@@ -316,5 +321,79 @@ class ExperimentalAreaLegalDateTest extends TestCase
         $this->assertSame(ExperimentalAreaActivation::ACTIVE, app(ExperimentalAreaActivation::class)->status($this->organization, $this->teacher, $this->area()));
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('area.status', ExperimentalAreaActivation::ACTIVE));
+    }
+
+    /**
+     * O backoffice não anuncia «Pedidos abertos» com o modo `request` e sem a versão legal em vigor:
+     * o resumo da área recebe que o texto legal ainda não vigora e diz que a área está fechada.
+     */
+    #[Test]
+    #[DataProvider('legalDateNotInForce')]
+    public function the_backoffice_shows_the_area_closed_without_the_legal_text(?string $date): void
+    {
+        $this->legalDate($date);
+
+        $this->actingAs($this->admin)->get('/admin/experimental-access')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('admin/ExperimentalAccess')
+                ->where('areas.0.key', ExperimentalAreas::ACCOMPANIMENT)
+                ->where('areas.0.activation', ExperimentalArea::REQUEST)
+                ->where('areas.0.isOpen', false)
+                ->where('areas.0.closedReason', 'legal_text'));
+
+        $this->legalDate(self::REACHED);
+
+        $this->actingAs($this->admin)->get('/admin/experimental-access')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('areas.0.isOpen', true)->where('areas.0.closedReason', null));
+    }
+
+    /**
+     * O resumo segue a abertura real: com o modo ligado e a data legal em vigor, mas sem data de fim
+     * ou com ela passada, a área está fechada e diz porquê. Um pendente não leva «Aprovar».
+     */
+    #[Test]
+    public function the_backoffice_follows_the_real_opening_without_an_end_date_or_after_it(): void
+    {
+        $this->legalDate(self::REACHED);
+        $this->sendRequest()->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)->get('/admin/experimental-access')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('areas.0.isOpen', true)->where('requests.data.0.canApprove', true));
+
+        config(['lapis.experimental_areas.accompaniment.until' => null]);
+
+        $this->actingAs($this->admin)->get('/admin/experimental-access')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('areas.0.isOpen', false)
+                ->where('areas.0.closedReason', 'no_end_date')
+                ->where('requests.data.0.canApprove', false));
+
+        config(['lapis.experimental_areas.accompaniment.until' => '2027-01-02']);
+
+        $this->actingAs($this->admin)->get('/admin/experimental-access')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('areas.0.isOpen', false)
+                ->where('areas.0.closedReason', 'ended')
+                ->where('requests.data.0.canApprove', false));
+    }
+
+    /**
+     * Uma concessão manual de `accompaniment` (piloto, formação), sem o motivo reservado da área
+     * experimental, não depende da data legal: a área abre na mesma. A data legal fecha só a
+     * experimentação, não as outras vias de acesso.
+     */
+    #[Test]
+    public function a_manual_grant_without_the_reserved_reason_still_opens_the_area_without_the_legal_date(): void
+    {
+        $this->legalDate(null);
+
+        $this->actingAs($this->admin)->post("/admin/accounts/{$this->organization->ulid}/capability-grants", [
+            'module_keys' => [ExperimentalAreas::ACCOMPANIMENT],
+            'reason' => 'Piloto fictício com colaboradores',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $grant = CapabilityGrant::query()->withoutGlobalScope('organization')->where('organization_id', $this->organization->getKey())->sole();
+        $this->assertNotSame($this->area()->grantReason(), $grant->reason);
+        $this->assertFalse($this->area()->legalTextInForce());
+
+        app(Entitlements::class)->flush();
+        $this->actAs($this->teacher, $this->organization)->get('/acompanhamento')->assertOk();
     }
 }

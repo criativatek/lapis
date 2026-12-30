@@ -22,6 +22,8 @@ type Row = {
     areaName: string;
     status: 'pending' | 'approved' | 'declined' | 'cancelled';
     statusLabel: string;
+    /** Pendente e com a área aberta: aprovar é possível (fechada, o servidor recusaria). */
+    canApprove: boolean;
     createdAt: string;
     decidedAt: string | null;
     deciderName: string | null;
@@ -32,6 +34,10 @@ type Area = {
     key: string;
     name: string;
     activation: 'off' | 'request' | 'self_service';
+    /** O estado real de abertura, calculado no servidor (ExperimentalArea::isOpen()). */
+    isOpen: boolean;
+    /** Com um modo ligado e a área fechada: porquê. */
+    closedReason: 'ended' | 'no_end_date' | 'legal_text' | null;
     endsOn: string | null;
     pending: number;
     /** O último pedido pendente à vista: «Aprovar todos» só aprova até esse. */
@@ -70,6 +76,25 @@ const statusClasses: Record<Row['status'], string> = {
     declined: 'bg-muted text-muted-foreground',
     cancelled: 'bg-muted text-muted-foreground',
 };
+
+const closedLabels: Record<NonNullable<Area['closedReason']>, string> = {
+    ended: 'Fechada: a experimentação terminou',
+    no_end_date: 'Fechada: falta a data de fim',
+    legal_text: 'Fechada: falta a versão legal em vigor',
+};
+
+/** O estado da área no resumo: segue a abertura real, não só o modo configurado. */
+function activationLabel(area: Area): string {
+    if (area.activation === 'off') {
+        return activationLabels.off;
+    }
+
+    if (!area.isOpen) {
+        return area.closedReason ? closedLabels[area.closedReason] : 'Fechada';
+    }
+
+    return activationLabels[area.activation];
+}
 
 function filter(): void {
     router.get(
@@ -149,16 +174,33 @@ function decodeLabel(label: string): string {
             <div class="text-sm">
                 <p class="font-medium">{{ area.name }}</p>
                 <p class="text-muted-foreground">
-                    {{ activationLabels[area.activation] }}
+                    <span data-test="experimental-area-activation">{{
+                        activationLabel(area)
+                    }}</span>
                     <template v-if="area.endsOn">
                         · até {{ area.endsOn }}</template
                     >
                     · {{ area.pending }} pendente(s)
                 </p>
+                <!-- Fechada, «Aprovar» não aparece: diz-se o que acontece aos pendentes. -->
+                <p
+                    v-if="!area.isOpen && area.pending > 0"
+                    class="text-xs text-muted-foreground"
+                    data-test="experimental-area-closed-note"
+                >
+                    {{
+                        area.closedReason === 'ended'
+                            ? 'Os pendentes já não podem ser aprovados: podem encerrar-se sem decisão.'
+                            : 'Os pendentes ficam à espera e podem ser aprovados quando a área reabrir.'
+                    }}
+                </p>
             </div>
             <!-- Secundária: é para a passagem à ativação autónoma (Fase 2), não
                  para o dia a dia da Fase 1, que decide pedido a pedido. -->
-            <div v-if="area.pending > 0" class="space-y-1 text-right">
+            <div
+                v-if="area.pending > 0 && area.isOpen"
+                class="space-y-1 text-right"
+            >
                 <Button
                     variant="outline"
                     :disabled="busy"
@@ -277,6 +319,7 @@ function decodeLabel(label: string): string {
                     class="grid grid-cols-2 gap-2"
                 >
                     <Button
+                        v-if="row.canApprove"
                         class="min-h-11"
                         :disabled="busy"
                         @click="decide(row, 'approve')"
@@ -362,6 +405,7 @@ function decodeLabel(label: string): string {
                                 class="flex flex-wrap justify-end gap-2"
                             >
                                 <Button
+                                    v-if="row.canApprove"
                                     size="sm"
                                     :disabled="busy"
                                     data-test="approve-request"

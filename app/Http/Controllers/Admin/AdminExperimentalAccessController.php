@@ -39,7 +39,7 @@ class AdminExperimentalAccessController extends Controller
 
         $requests = ExperimentalAccessRequest::query()
             ->withoutGlobalScope('organization')
-            ->with(['organization:id,ulid,name,owner_id', 'organization.owner:id,email', 'decider:id,name', 'capabilityGrant' => fn ($query) => $query->withoutGlobalScope('organization')])
+            ->with(['organization:id,ulid,name,owner_id,timezone', 'organization.owner:id,email', 'decider:id,name', 'capabilityGrant' => fn ($query) => $query->withoutGlobalScope('organization')])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->orderByDesc('id')
             ->paginate(50)
@@ -52,6 +52,11 @@ class AdminExperimentalAccessController extends Controller
                 'areaName' => ($area = ExperimentalAreas::find($row->module_key)) !== null ? ExperimentalAreaPages::name($area) : $row->module_key,
                 'status' => $row->status->value,
                 'statusLabel' => $row->status->label(),
+                // Com a área fechada, aprovar é recusado (DecideExperimentalAccessRequest): o botão não
+                // aparece. A mesma regra e o mesmo fuso (o da conta) com que o servidor decide.
+                'canApprove' => $row->status === ExperimentalAccessRequestStatus::Pending
+                    && ($area = ExperimentalAreas::find($row->module_key)) !== null
+                    && $area->isOpen($row->organization->timezone ?? (string) config('app.timezone')),
                 'createdAt' => $row->created_at->format('d/m/Y H:i'),
                 'decidedAt' => $row->decided_at?->format('d/m/Y H:i'),
                 'deciderName' => $row->decider?->name,
@@ -66,6 +71,10 @@ class AdminExperimentalAccessController extends Controller
                 'key' => $area->key(),
                 'name' => ExperimentalAreaPages::name($area),
                 'activation' => $area->activation(),
+                // O estado real de abertura (`isOpen()`), e porquê está fechada: o resumo não anuncia
+                // pedidos abertos que ninguém consegue fazer.
+                'isOpen' => $area->isOpen((string) config('app.timezone')),
+                'closedReason' => self::closedReason($area),
                 'endsOn' => $area->endsAt((string) config('app.timezone'))?->setTimezone((string) config('app.timezone'))->format('d/m/Y'),
                 'pending' => ExperimentalAccessRequest::query()->withoutGlobalScope('organization')
                     ->where('module_key', $area->key())->where('status', ExperimentalAccessRequestStatus::Pending->value)->count(),
@@ -120,6 +129,23 @@ class AdminExperimentalAccessController extends Controller
             : __('Aprovados: :approved. Ficaram pendentes: :skipped (a área não está aberta, a conta já não pode aderir, as condições mudaram desde o pedido ou o pedido é da sua própria conta).', $result)]);
 
         return back();
+    }
+
+    /**
+     * Porque está fechada uma área com um modo ligado: terminou, não tem data de fim, ou a versão
+     * legal que a descreve ainda não está em vigor. `null` com a área aberta ou desligada.
+     */
+    private static function closedReason(ExperimentalArea $area): ?string
+    {
+        $timezone = (string) config('app.timezone');
+
+        return match (true) {
+            $area->activation() === ExperimentalArea::OFF, $area->isOpen($timezone) => null,
+            $area->hasEnded($timezone) => 'ended',
+            $area->endsAt($timezone) === null => 'no_end_date',
+            ! $area->legalTextInForce() => 'legal_text',
+            default => null,
+        };
     }
 
     private function find(string $ulid): ExperimentalAccessRequest

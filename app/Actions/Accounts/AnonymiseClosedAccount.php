@@ -446,8 +446,9 @@ class AnonymiseClosedAccount
             }
 
             // A PARTILHA DE MATERIAIS ENTRE CONTAS: as partilhas que enviou terminam e perdem a
-            // fotografia, o endereço e a mensagem; nas que recebeu sai a fotografia. As cópias já
-            // feitas são elementos de quem as fez e ficam.
+            // fotografia, o endereço, o índice cego e a mensagem; nas que recebeu e aceitou sai o
+            // mesmo. As que esperam a sua resposta seguem a rotina diária. As cópias já feitas são
+            // elementos de quem as fez e ficam.
             foreach (app(CrossAccountShares::class)->eraseFor($user) as $key => $count) {
                 $removed['material_shares_'.$key] = $count;
             }
