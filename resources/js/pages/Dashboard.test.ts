@@ -1193,6 +1193,10 @@ describe('Dashboard — porta do Ensino Superior', () => {
         expect(group.element.tagName).toBe('DETAILS');
         expect(group.attributes('open')).toBeUndefined();
         expect(group.get('summary').text()).toBe('Só se também lecionar no básico ou secundário');
+        // Título, texto e «Como começar» da escola vivem dentro do grupo, e não por cima dele.
+        expect(checklist.element.children).toHaveLength(1);
+        expect(group.get('h2').text()).toBe('Ano letivo da escola');
+        expect(group.find('[data-test="getting-started-link"]').exists()).toBe(true);
         expect(checklist.text()).not.toContain('Próximo passo');
         expect(checklist.get('a[href="/subjects"]').classes()).not.toContain('bg-primary');
         expect(wrapper.find('[data-testid="next-up-action"]').exists()).toBe(false);

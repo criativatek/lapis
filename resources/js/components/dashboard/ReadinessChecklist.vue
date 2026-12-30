@@ -52,8 +52,9 @@ const props = defineProps<{
 }>();
 
 const mainItems = computed(() => {
+    // No modo da escola recolhida, a lista toda vai dentro do grupo (o próprio invólucro é o <details>).
     if (props.alsoSchool) {
-        return [];
+        return props.items;
     }
 
     if (props.accompanimentOnly) {
@@ -64,7 +65,7 @@ const mainItems = computed(() => {
 });
 const optionalItems = computed(() => {
     if (props.alsoSchool) {
-        return props.items;
+        return [];
     }
 
     if (props.accompanimentOnly) {
@@ -90,8 +91,18 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
 </script>
 
 <template>
-    <section class="mx-auto w-full max-w-3xl" aria-labelledby="readiness-heading" data-testid="readiness-checklist">
-        <div class="mb-5">
+    <section class="mx-auto w-full max-w-3xl" :aria-labelledby="alsoSchool ? 'readiness-also-school-summary' : 'readiness-heading'" data-testid="readiness-checklist">
+        <!-- Com o Ensino Superior à vista, tudo o que é da escola (título, texto, «Como começar» e passos) fica dentro de um só grupo recolhido. -->
+        <component
+            :is="alsoSchool ? 'details' : 'div'"
+            :class="alsoSchool ? 'group rounded-xl border border-dashed border-border p-4' : undefined"
+            :data-testid="alsoSchool ? 'readiness-optional' : undefined"
+        >
+        <summary v-if="alsoSchool" id="readiness-also-school-summary" class="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-medium">
+            {{ optionalLabel }}
+            <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div :class="alsoSchool ? 'mt-3 mb-4' : 'mb-5'">
             <div class="flex items-start justify-between gap-3">
                 <h2 id="readiness-heading" class="text-lg font-semibold">{{ alsoSchool ? 'Ano letivo da escola' : canWork ? 'Continue a preparar o ano letivo' : 'Prepare o ano letivo' }}</h2>
                 <Button
@@ -120,7 +131,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
             </Link>
         </div>
 
-        <ol class="space-y-3" aria-label="Preparação do ano letivo">
+        <ol v-if="mainItems.length > 0" class="space-y-3" :aria-label="alsoSchool ? optionalLabel : 'Preparação do ano letivo'">
             <li v-for="item in mainItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next && showNextBadge ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
                 <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                     <CheckCircle2 v-if="item.completed" class="mt-0.5 size-6 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -148,6 +159,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                 </div>
             </li>
         </ol>
+        </component>
 
         <!-- O que ainda não é preciso fica recolhido: para quem vive dos acompanhamentos, o que é de turmas; para quem ainda não tem turma, os perfis. -->
         <details v-if="optionalItems.length > 0" class="group mt-4 rounded-xl border border-dashed border-border p-4" data-testid="readiness-optional">
