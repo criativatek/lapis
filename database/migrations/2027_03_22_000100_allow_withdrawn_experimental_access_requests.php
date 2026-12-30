@@ -20,8 +20,7 @@ return new class extends Migration
             return;
         }
 
-        $this->dropStatusCheck();
-        DB::statement("ALTER TABLE experimental_access_requests ADD CONSTRAINT ea_requests_status_check CHECK (status IN ('pending','approved','declined','cancelled','withdrawn'))");
+        $this->replaceStatusCheck("'pending','approved','declined','cancelled','withdrawn'");
     }
 
     public function down(): void
@@ -34,8 +33,7 @@ return new class extends Migration
             return;
         }
 
-        $this->dropStatusCheck();
-        DB::statement("ALTER TABLE experimental_access_requests ADD CONSTRAINT ea_requests_status_check CHECK (status IN ('pending','approved','declined','cancelled'))");
+        $this->replaceStatusCheck("'pending','approved','declined','cancelled'");
     }
 
     private function enforcesChecks(): bool
@@ -43,11 +41,14 @@ return new class extends Migration
         return in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
     }
 
-    private function dropStatusCheck(): void
+    /**
+     * Troca a regra num só `ALTER TABLE`: não há um instante sem regra de estados, e uma falha a meio
+     * não deixa a tabela sem ela. MySQL (8.0.19+) tem `DROP CHECK`; MariaDB, `DROP CONSTRAINT`.
+     */
+    private function replaceStatusCheck(string $states): void
     {
-        // MySQL (8.0.19+) tem `DROP CHECK`; MariaDB, `DROP CONSTRAINT`.
-        DB::statement(DB::connection()->getDriverName() === 'mariadb'
-            ? 'ALTER TABLE experimental_access_requests DROP CONSTRAINT ea_requests_status_check'
-            : 'ALTER TABLE experimental_access_requests DROP CHECK ea_requests_status_check');
+        $drop = DB::connection()->getDriverName() === 'mariadb' ? 'DROP CONSTRAINT' : 'DROP CHECK';
+
+        DB::statement("ALTER TABLE experimental_access_requests {$drop} ea_requests_status_check, ADD CONSTRAINT ea_requests_status_check CHECK (status IN ({$states}))");
     }
 };
