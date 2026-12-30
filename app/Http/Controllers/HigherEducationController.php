@@ -67,6 +67,8 @@ class HigherEducationController extends Controller
             'subjects' => Subject::query()->orderBy('name')->get(['ulid', 'name', 'code']),
             'canCreate' => app(Entitlements::class)->accessState('higher_education')->permitsCreate()
                 && Gate::allows('create', AcademicYear::class) && Gate::allows('create', SchoolClass::class),
+            // Os valores com que abre «Novo ano letivo»: só sugestões, que a docente confirma ou muda.
+            'yearSuggestion' => $this->yearSuggestion(),
             // O painel (`/superior`) e as duas vistas do menu: «Unidades curriculares» e «Anos letivos».
             'view' => match ($request->query('vista')) {
                 'unidades' => 'unidades',
@@ -74,6 +76,35 @@ class HigherEducationController extends Controller
                 default => 'painel',
             },
         ]);
+    }
+
+    /**
+     * O ano letivo em curso (o mesmo corte do ano da escola: a partir de julho, o ano que começa em
+     * setembro), de 1 de setembro a 31 de agosto, com a instituição do ano mais recente. Se essa
+     * designação já existe no superior, o ano seguinte; se também, nenhuma sugestão.
+     *
+     * @return array{label: string, starts_on: string, ends_on: string, institution_name: string|null}|null
+     */
+    private function yearSuggestion(): ?array
+    {
+        $today = now();
+        $firstStart = $today->month >= 7 ? $today->year : $today->year - 1;
+        $existing = AcademicYear::query()->forHigherEducation()->orderByDesc('starts_on')->orderByDesc('id')->get(['label', 'institution_name']);
+
+        foreach ([$firstStart, $firstStart + 1] as $startYear) {
+            $label = $startYear.'/'.($startYear + 1);
+
+            if (! $existing->contains('label', $label)) {
+                return [
+                    'label' => $label,
+                    'starts_on' => "{$startYear}-09-01",
+                    'ends_on' => ($startYear + 1).'-08-31',
+                    'institution_name' => $existing->first()?->institution_name,
+                ];
+            }
+        }
+
+        return null;
     }
 
     public function storeYear(StoreYearRequest $request): RedirectResponse

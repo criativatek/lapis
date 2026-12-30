@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { CalendarPlus, Plus, University } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -19,6 +19,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import {
+    CONDITIONS_LINK,
+    TWO_FACTOR_LINK,
+} from '@/composables/useHigherEducationConditionsLink';
 
 export type HigherEducationUnitRow = {
     ulid: string;
@@ -44,9 +48,36 @@ export type Props = {
     canCreate: boolean;
     /** O painel, ou uma das vistas do menu (`?vista=unidades|anos`). */
     view?: 'painel' | 'unidades' | 'anos';
+    /** Os valores com que abre «Novo ano letivo»: só sugestões, que se confirmam ou mudam. */
+    yearSuggestion?: {
+        label: string;
+        starts_on: string;
+        ends_on: string;
+        institution_name: string | null;
+    } | null;
 };
 
-const props = withDefaults(defineProps<Props>(), { view: 'painel' });
+const props = withDefaults(defineProps<Props>(), {
+    view: 'painel',
+    yearSuggestion: null,
+});
+
+/*
+ * Antes do primeiro ano letivo, o que impede de gravar (a autenticação em dois passos, ou as
+ * condições por aceitar) é o PRIMEIRO passo, e não um erro depois de preencher o formulário.
+ */
+const page = usePage();
+const unlockStep = computed(() => {
+    const experiment = page.props?.higherExperiment;
+
+    if (experiment?.twoFactorRequired === true) {
+        return TWO_FACTOR_LINK;
+    }
+
+    return experiment?.conditionsPending === true
+        ? { ...CONDITIONS_LINK, label: 'Ler e aceitar as condições' }
+        : null;
+});
 
 function date(value: string): string {
     const [year, month, day] = value.split('-');
@@ -71,6 +102,12 @@ const yearLabelTooLong = computed(
     () => yearLabelLength.value > YEAR_LABEL_MAX_LENGTH,
 );
 const unitForm = useForm({ academic_year: '', name: '', code: '', label: '' });
+/* O ano acabado de criar: o formulário da unidade abre-se logo a seguir, a dizê-lo. */
+const unitAfterYear = ref<string | null>(null);
+/* O formulário do ano abriu com a sugestão: diz-se que as datas são para confirmar. */
+const yearSuggested = ref(false);
+/* Sugestões para a edição, com a terminologia do superior. */
+const EDITION_SUGGESTIONS = ['1.º semestre', '2.º semestre', 'Anual'];
 
 const hasYears = computed(() => props.years.length > 0);
 const pageTitle = computed(
@@ -94,41 +131,72 @@ const pageDescription = computed(
 const yearEditing = ref<HigherEducationYearRow | null>(null);
 
 function openYear(year: HigherEducationYearRow | null = null): void {
+    // Um ano novo abre com a sugestão do servidor (o ano em curso e a instituição do anterior).
+    const suggestion = year === null ? props.yearSuggestion : null;
+
     yearEditing.value = year;
+    yearSuggested.value = suggestion !== null;
     yearForm.clearErrors();
-    yearForm.label = year?.label ?? '';
-    yearForm.starts_on = year?.starts_on ?? '';
-    yearForm.ends_on = year?.ends_on ?? '';
-    yearForm.institution_name = year?.institution_name ?? '';
+    yearForm.label = year?.label ?? suggestion?.label ?? '';
+    yearForm.starts_on = year?.starts_on ?? suggestion?.starts_on ?? '';
+    yearForm.ends_on = year?.ends_on ?? suggestion?.ends_on ?? '';
+    yearForm.institution_name =
+        year?.institution_name ?? suggestion?.institution_name ?? '';
     yearOpen.value = true;
 }
 
-function openUnit(): void {
+/** @param yearUlid o ano da unidade; por omissão, o mais recente. */
+function openUnit(yearUlid: string | null = null): void {
     unitForm.reset();
     unitForm.clearErrors();
-    unitForm.academic_year = props.years[0]?.ulid ?? '';
+    unitForm.academic_year = yearUlid ?? props.years[0]?.ulid ?? '';
     unitOpen.value = true;
 }
 
 function submitYear(): void {
-    const options = {
+    if (yearEditing.value !== null) {
+        yearForm.put(`/superior/anos/${yearEditing.value.ulid}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                yearOpen.value = false;
+            },
+        });
+
+        return;
+    }
+
+    // O PRIMEIRO ano: sem um passo à parte, segue-se logo a primeira unidade curricular.
+    const known = new Set(props.years.map((year) => year.ulid));
+    const firstYear = known.size === 0;
+
+    yearForm.post('/superior/anos', {
         preserveScroll: true,
         onSuccess: () => {
             yearOpen.value = false;
-        },
-    };
+            const created = props.years.find((year) => !known.has(year.ulid));
 
-    if (yearEditing.value === null) {
-        yearForm.post('/superior/anos', options);
-    } else {
-        yearForm.put(`/superior/anos/${yearEditing.value.ulid}`, options);
+            if (firstYear && created && props.canCreate) {
+                void nextTick(() => {
+                    openUnit(created.ulid);
+                    unitAfterYear.value = created.label;
+                });
+            }
+        },
+    });
+}
+
+function closeUnit(open: boolean): void {
+    unitOpen.value = open;
+
+    if (!open) {
+        unitAfterYear.value = null;
     }
 }
 
 function submitUnit(): void {
     unitForm.post('/superior/unidades', {
         onSuccess: () => {
-            unitOpen.value = false;
+            closeUnit(false);
         },
     });
 }
@@ -181,14 +249,37 @@ function onUnitNameInput(): void {
         <EmptyState
             v-if="!hasYears"
             title="Ainda não tem nada no ensino superior."
-            description="Comece por criar o ano letivo e, depois, a primeira unidade curricular."
+            :description="
+                canCreate
+                    ? 'Comece pelo ano letivo; a primeira unidade curricular cria-se logo a seguir. Não precisa de disciplinas nem de turmas.'
+                    : 'Quando houver um ano letivo com unidades curriculares em que leciona, aparecem aqui.'
+            "
             :icon="University"
         >
             <template v-if="canCreate" #action>
-                <ol class="space-y-3 text-left text-sm">
-                    <li class="flex items-center gap-3">
+                <ol class="space-y-3 text-left text-sm" data-test="first-steps">
+                    <li v-if="unlockStep" class="flex items-center gap-3">
                         <span class="font-medium">1.</span>
+                        <Button class="min-h-11" as-child>
+                            <Link
+                                :href="unlockStep.href"
+                                data-test="first-unlock"
+                                >{{ unlockStep.label }}</Link
+                            >
+                        </Button>
+                    </li>
+                    <li
+                        class="flex items-center gap-3"
+                        :class="unlockStep ? 'text-muted-foreground' : ''"
+                    >
+                        <span class="font-medium"
+                            >{{ unlockStep ? 2 : 1 }}.</span
+                        >
+                        <template v-if="unlockStep">
+                            Criar o ano letivo.
+                        </template>
                         <Button
+                            v-else
                             class="min-h-11"
                             data-test="first-year"
                             @click="openYear()"
@@ -196,8 +287,10 @@ function onUnitNameInput(): void {
                         >
                     </li>
                     <li class="flex items-center gap-3 text-muted-foreground">
-                        <span class="font-medium">2.</span> Criar a unidade
-                        curricular (depois do ano).
+                        <span class="font-medium"
+                            >{{ unlockStep ? 3 : 2 }}.</span
+                        >
+                        Criar a primeira unidade curricular (logo a seguir).
                     </li>
                 </ol>
             </template>
@@ -245,12 +338,25 @@ function onUnitNameInput(): void {
                 }}
             </p>
 
-            <p
+            <div
                 v-else-if="year.units.length === 0"
-                class="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border p-4 text-sm"
+                :data-test="`empty-year-${year.ulid}`"
             >
-                Este ano ainda não tem unidades curriculares.
-            </p>
+                <p class="text-muted-foreground">
+                    Este ano ainda não tem unidades curriculares.
+                </p>
+                <Button
+                    v-if="canCreate"
+                    type="button"
+                    class="min-h-11"
+                    :data-test="`first-unit-${year.ulid}`"
+                    @click="openUnit(year.ulid)"
+                >
+                    <Plus class="size-4" aria-hidden="true" /> Criar a primeira
+                    unidade curricular
+                </Button>
+            </div>
 
             <ul v-else class="grid gap-3 sm:grid-cols-2">
                 <li
@@ -352,6 +458,14 @@ function onUnitNameInput(): void {
                                     :message="yearForm.errors.ends_on"
                                 />
                             </div>
+                            <p
+                                v-if="yearSuggested"
+                                class="text-xs text-muted-foreground sm:col-span-2"
+                                data-test="year-suggestion-hint"
+                            >
+                                Datas sugeridas para o ano letivo em curso.
+                                Confirme-as com o calendário da instituição.
+                            </p>
                         </div>
                         <div class="grid gap-2">
                             <Label for="year-institution"
@@ -375,14 +489,22 @@ function onUnitNameInput(): void {
             </DialogContent>
         </Dialog>
 
-        <Dialog v-model:open="unitOpen">
+        <Dialog :open="unitOpen" @update:open="closeUnit">
             <DialogContent>
                 <form @submit.prevent="submitUnit">
                     <DialogHeader>
-                        <DialogTitle>Nova unidade curricular</DialogTitle>
-                        <DialogDescription
-                            >Bastam o nome e a edição. O código é opcional: se o
-                            deixar vazio, é gerado.</DialogDescription
+                        <DialogTitle>{{
+                            unitAfterYear
+                                ? 'Agora, a primeira unidade curricular'
+                                : 'Nova unidade curricular'
+                        }}</DialogTitle>
+                        <DialogDescription data-test="unit-dialog-description"
+                            ><template v-if="unitAfterYear"
+                                >O ano letivo {{ unitAfterYear }} está criado.
+                            </template>
+                            Bastam o nome e a edição (o semestre ou a turma). O
+                            código é opcional: se o deixar vazio, é
+                            gerado.</DialogDescription
                         >
                     </DialogHeader>
                     <div class="grid gap-4 py-4">
@@ -438,8 +560,38 @@ function onUnitNameInput(): void {
                                     v-model="unitForm.label"
                                     placeholder="Ex.: 1.º semestre, turma A"
                                     required
+                                    aria-describedby="unit-label-hint"
                                 />
                                 <InputError :message="unitForm.errors.label" />
+                            </div>
+                        </div>
+                        <div
+                            class="-mt-2 grid gap-2"
+                            role="group"
+                            aria-labelledby="unit-label-hint"
+                        >
+                            <p
+                                id="unit-label-hint"
+                                class="text-xs text-muted-foreground"
+                            >
+                                A edição distingue esta unidade de outras com o
+                                mesmo nome. Pode escolher:
+                            </p>
+                            <div class="flex flex-wrap gap-2">
+                                <Button
+                                    v-for="suggestion in EDITION_SUGGESTIONS"
+                                    :key="suggestion"
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="min-h-11 sm:min-h-9"
+                                    :aria-pressed="
+                                        unitForm.label === suggestion
+                                    "
+                                    :data-test="`edition-${suggestion}`"
+                                    @click="unitForm.label = suggestion"
+                                    >{{ suggestion }}</Button
+                                >
                             </div>
                         </div>
                     </div>
