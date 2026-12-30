@@ -14,7 +14,11 @@ use Illuminate\Support\Facades\Schema;
  * Só ids, a versão e o hash da fotografia copiada: é o que permite, mais tarde, avisar que há uma
  * versão mais recente sem guardar o conteúdo outra vez.
  *
- * NÃO ESCREVE EM DADOS EXISTENTES. A reversão RECUSA-SE com linhas gravadas.
+ * Escreve-se também com a partilha entre contas desligada (as cópias da mesma escola registam a
+ * origem), por isso pode ter linhas antes de essa funcionalidade se ligar.
+ *
+ * NÃO ESCREVE EM DADOS EXISTENTES. A reversão RECUSA-SE com linhas gravadas: o rollback é só de
+ * código (as origens são a única ligação entre uma cópia e a partilha de onde veio).
  */
 return new class extends Migration
 {

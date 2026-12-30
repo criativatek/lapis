@@ -138,6 +138,8 @@ type SharedInstrument = Omit<ImportableInstrument, 'class_label'> & {
     // que não existem nesta turma vêm listados (ficam sem domínio, sem correspondências inventadas).
     share_kind?: 'account';
     unmatched_domains?: string[];
+    // O código coincide, o nome é outro: «X passou a Y».
+    renamed_domains?: string[];
 };
 
 // O valor de uma opção partilhada no seletor da importação (InstrumentImportBox).
@@ -696,6 +698,7 @@ function applyImportedTemplate(): void {
           ? sharedNotes.url({ class: props.schoolClass.ulid, share: shareUlid })
           : sourceNotes.url({ class: props.schoolClass.ulid, instrument: source.ulid });
     const unmatchedDomains = accountShare && 'unmatched_domains' in source ? (source.unmatched_domains ?? []) : [];
+    const renamedDomains = accountShare && 'renamed_domains' in source ? (source.renamed_domains ?? []) : [];
 
     form.title = source.title;
     form.total_points = source.total_points ?? 0;
@@ -735,12 +738,26 @@ function applyImportedTemplate(): void {
 
     // Da fotografia de outra conta: os domínios que esta turma não tem dizem-se pelo nome, e as
     // cotações dessas questões ficam sem domínio até o professor o escolher.
+    const renamedNote = renamedDomains.length > 0 ? `Nesta turma, ${renamedDomains.join('; ')}.` : null;
+
     if (unmatchedDomains.length > 0) {
         creationMode.value = 'detailed';
-        importNote.value = `Estes domínios não existem nesta turma: ${unmatchedDomains.join(', ')}. As cotações dessas questões ficam sem domínio; escolha-o antes de preparar.`;
+        importNote.value = [
+            `Estes domínios não existem nesta turma: ${unmatchedDomains.join(', ')}. As questões que os usavam ficam sem domínio; escolha-o antes de preparar.`,
+            renamedNote,
+        ]
+            .filter((text): text is string => text !== null)
+            .join(' ');
 
         return;
     }
+
+    // O aviso dos domínios renomeados junta-se a qualquer outro que a importação dê.
+    const withRenamed = (): void => {
+        if (renamedNote !== null) {
+            importNote.value = [importNote.value, renamedNote].filter((text): text is string => text !== null).join(' ');
+        }
+    };
 
     if (creationMode.value !== 'quick') {
         // Na criação avançada o aviso também se dá: as questões ficam à vista, mas sem domínio.
@@ -748,6 +765,8 @@ function applyImportedTemplate(): void {
             importNote.value =
                 'Algumas questões avaliavam domínios que esta turma não tem; reveja a distribuição abaixo.';
         }
+
+        withRenamed();
 
         return;
     }
@@ -761,6 +780,8 @@ function applyImportedTemplate(): void {
         importNote.value =
             'Importado. Este elemento tem bónus ou numeração própria, por isso continua na criação avançada.';
     }
+
+    withRenamed();
 }
 
 const selectedDomainIds = ref<number[]>(

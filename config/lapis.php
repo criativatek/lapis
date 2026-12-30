@@ -840,8 +840,11 @@ return [
     | também a colaboração entre contas pessoais ligada (reutiliza os bloqueios, as
     | preferências e os avisos por email). Desligada, as rotas respondem 404, nada
     | aparece na navegação, nas páginas nem nos dados partilhados e nenhum email
-    | sai; as tabelas existem e ficam vazias. Liga-se no ambiente, no mesmo dia em
-    | que vigoram os textos legais que a descrevem.
+    | sai; `cross_account_shares` fica vazia. `instrument_origins` regista também a
+    | origem das cópias feitas a partir da partilha entre colegas da mesma escola, por
+    | isso pode ter linhas com a chave desligada (a sua reversão recusa-se com dados).
+    | Quem já tem partilhas continua a poder recusá-las e retirá-las. Liga-se no
+    | ambiente, no mesmo dia em que vigoram os textos legais que a descrevem.
     |
     */
 

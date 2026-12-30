@@ -200,11 +200,27 @@ class CrossAccountShareTest extends TestCase
     /**
      * @return TestResponse<Response>
      */
+    /**
+     * Como a interface: pré-visualiza (POST, com a mensagem) e envia com o hash da fotografia vista.
+     * Quando a pré-visualização é recusada, envia sem hash válido — a recusa vem antes.
+     *
+     * @return TestResponse<Response>
+     */
     private function send(User $as, Organization $organization, Instrument $instrument, string $email, ?string $message = null): TestResponse
     {
+        $hash = $this->preview($as, $organization, $instrument, $message)->json('snapshot_hash');
+
         return $this->actAs($as, $organization)
             ->from("/instruments/{$instrument->ulid}")
-            ->post("/instruments/{$instrument->ulid}/partilhas-externas", ['email' => $email, 'message' => $message]);
+            ->post("/instruments/{$instrument->ulid}/partilhas-externas", ['email' => $email, 'message' => $message, 'snapshot_hash' => is_string($hash) ? $hash : str_repeat('0', 64)]);
+    }
+
+    /**
+     * @return TestResponse<Response>
+     */
+    private function preview(User $as, Organization $organization, Instrument $instrument, ?string $message = null): TestResponse
+    {
+        return $this->actAs($as, $organization)->postJson("/instruments/{$instrument->ulid}/partilhas-externas/pre-visualizacao", ['message' => $message]);
     }
 
     /** A rotina diária das partilhas (e dos convites), como corre em produção. */
@@ -381,7 +397,7 @@ class CrossAccountShareTest extends TestCase
         $this->subscribeOrganizationTo($this->authorOrg, 'base');
 
         $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertForbidden();
-        $this->actAs($this->author, $this->authorOrg)->getJson("/instruments/{$this->instrument->ulid}/partilhas-externas/pre-visualizacao")->assertForbidden();
+        $this->preview($this->author, $this->authorOrg, $this->instrument)->assertForbidden();
         $this->assertSame(0, CrossAccountShare::query()->count());
 
         $props = $this->props($this->actAs($this->author, $this->authorOrg)->get("/instruments/{$this->instrument->ulid}"));
@@ -447,7 +463,7 @@ class CrossAccountShareTest extends TestCase
         $shared = $this->sharedOnCreatePage($share);
         $this->assertNotNull($shared);
         $this->assertSame(
-            ['ulid', 'title', 'applied_on', 'total_points', 'allow_bonus', 'items', 'share_ulid', 'share_kind', 'shared_by_name', 'subject_label', 'unmatched_domains'],
+            ['ulid', 'title', 'applied_on', 'total_points', 'allow_bonus', 'items', 'share_ulid', 'share_kind', 'shared_by_name', 'subject_label', 'unmatched_domains', 'renamed_domains'],
             array_keys($shared),
             'Lista branca do que viaja para a página de criar.',
         );
@@ -531,6 +547,8 @@ class CrossAccountShareTest extends TestCase
         // Q3: Escrita não existe na turma: fica sem domínio, sem correspondência inventada, e com aviso.
         $this->assertSame([], $shared['items'][2]['domains']);
         $this->assertSame(['Escrita'], $shared['unmatched_domains']);
+        // O código OR coincide, o nome é outro: diz-se.
+        $this->assertSame(['Oralidade passou a Comunicação oral'], $shared['renamed_domains']);
 
         // Nenhum id de domínio da autora chegou à página.
         $authorIds = $this->inTenant($this->authorOrg, fn () => Domain::query()->pluck('id')->all());
@@ -764,9 +782,10 @@ class CrossAccountShareTest extends TestCase
         $this->accept($this->recipient, $this->recipientOrg, $share);
 
         // Nenhuma rota da autora serve a destinatária, e vice-versa.
-        foreach (["/instruments/{$this->instrument->ulid}", "/classes/{$this->authorClass->ulid}", "/classes/{$this->authorClass->ulid}/instruments/create", "/instruments/{$this->instrument->ulid}/partilhas-externas/pre-visualizacao"] as $url) {
+        foreach (["/instruments/{$this->instrument->ulid}", "/classes/{$this->authorClass->ulid}", "/classes/{$this->authorClass->ulid}/instruments/create"] as $url) {
             $this->assertContains($this->actAs($this->recipient, $this->recipientOrg)->get($url)->getStatusCode(), [403, 404], $url);
         }
+        $this->assertContains($this->preview($this->recipient, $this->recipientOrg, $this->instrument)->getStatusCode(), [403, 404]);
         $this->assertContains($this->actAs($this->author, $this->authorOrg)->get("/classes/{$this->recipientClass->ulid}")->getStatusCode(), [403, 404]);
 
         // Nem pela organização da autora na sessão: não é membro dela.
@@ -909,8 +928,7 @@ class CrossAccountShareTest extends TestCase
             $this->instrument->items()->where('code', 'Q2')->update(['criterion_note' => 'Como a '.self::STUDENT_NAME.' respondeu; ligar 912345678']);
         });
 
-        $preview = $this->actAs($this->author, $this->authorOrg)
-            ->getJson("/instruments/{$this->instrument->ulid}/partilhas-externas/pre-visualizacao")
+        $preview = $this->preview($this->author, $this->authorOrg, $this->instrument)
             ->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')
             ->json();
@@ -944,7 +962,7 @@ class CrossAccountShareTest extends TestCase
         config(['lapis.material_sharing_enabled' => false]);
 
         $this->send($this->author, $this->authorOrg, $this->instrument, 'outra@example.test')->assertNotFound();
-        $this->actAs($this->author, $this->authorOrg)->getJson("/instruments/{$this->instrument->ulid}/partilhas-externas/pre-visualizacao")->assertNotFound();
+        $this->preview($this->author, $this->authorOrg, $this->instrument)->assertNotFound();
         $this->actAs($this->recipient, $this->recipientOrg)->get('/colaboracao/materiais')->assertNotFound();
         $this->actAs($this->recipient, $this->recipientOrg)->get("/colaboracao/materiais/{$share->ulid}")->assertNotFound();
         $this->actAs($this->recipient, $this->recipientOrg)
@@ -983,10 +1001,14 @@ class CrossAccountShareTest extends TestCase
         $props = $this->props($this->actAs($this->recipient, $this->recipientOrg)->get("/classes/{$this->recipientClass->ulid}/instruments/create?partilha=01ARZ3NDEKTSV4RRFFQ69G5FAV"));
         $this->assertArrayNotHasKey('preselectedShare', $props);
 
-        // Tirar da lista: sai de «Partilhados comigo», a fotografia apaga-se.
+        // Tirar da lista: sai de «Partilhados comigo»; para quem enviou nada muda.
+        $before = $this->props($this->actAs($this->author, $this->authorOrg)->get("/colaboracao/materiais/{$share->ulid}"))['share'];
         $this->actAs($this->recipient, $this->recipientOrg)->post("/colaboracao/materiais/{$share->ulid}/remover")->assertRedirect('/colaboracao/materiais?separador=comigo');
-        $this->assertNull($share->refresh()->snapshot);
+        $this->assertNotNull($share->refresh()->dismissed_at);
         $this->assertNull($this->sharedOnCreatePage($share));
+        $this->assertSame([], $this->props($this->actAs($this->recipient, $this->recipientOrg)->get('/colaboracao/materiais?separador=comigo'))['received']);
+        $after = $this->props($this->actAs($this->author, $this->authorOrg)->get("/colaboracao/materiais/{$share->ulid}"))['share'];
+        $this->assertSame($before, $after, 'Tirar da lista não muda nada do que quem enviou vê.');
     }
 
     // ------------------------------------------------------------------ requisitos dos textos legais
@@ -998,7 +1020,7 @@ class CrossAccountShareTest extends TestCase
             config(['lapis.legal.material_sharing_effective_from' => $date]);
 
             $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertForbidden();
-            $this->actAs($this->author, $this->authorOrg)->getJson("/instruments/{$this->instrument->ulid}/partilhas-externas/pre-visualizacao")->assertForbidden();
+            $this->preview($this->author, $this->authorOrg, $this->instrument)->assertForbidden();
             $props = $this->props($this->actAs($this->author, $this->authorOrg)->get("/instruments/{$this->instrument->ulid}"));
             $this->assertArrayNotHasKey('accountSharingSummary', $props, "Data «{$date}»: o modo não se oferece.");
         }
@@ -1122,12 +1144,17 @@ class CrossAccountShareTest extends TestCase
         $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test', 'Mensagem fictícia')->assertSessionHasNoErrors();
         $sent = $this->lastShare();
         $this->accept($this->recipient, $this->recipientOrg, $sent);
+        $this->assertTrue($this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais?separador=por-mim'))['sent'][0]['can_open']);
 
         $removed = app(AnonymiseClosedAccount::class)->execute($this->recipient);
         $this->assertSame(1, $removed['material_shares_received']);
+        // Sem conteúdo, quem enviou já não tem página para abrir (a lista não a liga).
+        $this->assertFalse($this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais?separador=por-mim'))['sent'][0]['can_open']);
+        $this->actAs($this->author, $this->authorOrg)->get("/colaboracao/materiais/{$sent->ulid}")->assertNotFound();
         $sent->refresh();
         $this->assertNull($sent->snapshot);
         $this->assertNull($sent->message);
+        $this->assertNull($sent->email_hash, 'O registo da partilha aceite fica anonimizado.');
 
         // E do lado de quem enviou.
         [$other, $otherOrg] = $this->account('Outra Autora Fictícia', 'outra-autora@example.test', 'pro', 'Escola Fictícia Três');
@@ -1148,6 +1175,7 @@ class CrossAccountShareTest extends TestCase
         $this->assertNull($pending->snapshot);
         $this->assertNull($pending->email);
         $this->assertNull($pending->message);
+        $this->assertNull($pending->email_hash);
     }
 
     #[Test]
@@ -1296,5 +1324,180 @@ class CrossAccountShareTest extends TestCase
 
         $this->actAs($this->recipient, $this->recipientOrg)->post("/colaboracao/materiais/{$share->ulid}/resposta", ['decision' => 'decline', 'block' => true])->assertRedirect();
         $this->assertSame(CollaborationInvitationStatus::Declined, $share->refresh()->status);
+    }
+
+    // ------------------------------------------------------------------ correções da revisão
+
+    #[Test]
+    public function the_send_refuses_when_the_element_changed_after_the_preview(): void
+    {
+        $hash = $this->preview($this->author, $this->authorOrg, $this->instrument)->assertOk()->json('snapshot_hash');
+        $this->assertSame(InstrumentShareSnapshot::hash($this->inTenant($this->authorOrg, fn (): array => app(InstrumentShareSnapshot::class)->take($this->instrument->fresh()))), $hash);
+
+        $this->inTenant($this->authorOrg, fn () => $this->instrument->items()->where('code', 'Q1')->update(['label' => 'Enunciado mudado depois de ver']));
+
+        $this->actAs($this->author, $this->authorOrg)->from("/instruments/{$this->instrument->ulid}")
+            ->post("/instruments/{$this->instrument->ulid}/partilhas-externas", ['email' => 'destinataria@example.test', 'snapshot_hash' => $hash])
+            ->assertSessionHasErrors(['snapshot_hash' => 'O elemento mudou desde a pré-visualização. Pré-visualize de novo.']);
+        $this->assertSame(0, CrossAccountShare::query()->count());
+        Mail::assertNothingSent();
+
+        // Sem pré-visualização, também não.
+        $this->actAs($this->author, $this->authorOrg)->post("/instruments/{$this->instrument->ulid}/partilhas-externas", ['email' => 'destinataria@example.test'])
+            ->assertSessionHasErrors(['snapshot_hash']);
+    }
+
+    #[Test]
+    public function the_preview_is_a_post_and_warns_about_the_message_too(): void
+    {
+        $this->actAs($this->author, $this->authorOrg)->getJson("/instruments/{$this->instrument->ulid}/partilhas-externas/pre-visualizacao")->assertStatus(405);
+
+        $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, 'Usei-a com a '.self::STUDENT_NAME.' e liguem para 912345678.')->assertOk()->json('warnings'));
+        $this->assertStringContainsString('Reveja a mensagem: parece referir um aluno desta turma.', $warnings);
+        $this->assertStringContainsString('Reveja a mensagem: parece ter um contacto', $warnings);
+        $this->assertStringNotContainsString(self::STUDENT_NAME, $warnings);
+    }
+
+    #[Test]
+    public function the_preview_warns_about_the_class_label_and_the_school_name_in_the_text(): void
+    {
+        $this->inTenant($this->authorOrg, fn () => $this->instrument->items()->where('code', 'Q2')->update(['criterion_note' => 'Como combinado com a turma 7.º A da '.self::AUTHOR_SCHOOL.'.']));
+
+        $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument)->assertOk()->json('warnings'));
+        $this->assertStringContainsString('Reveja o critério de correção da questão Q2: parece referir a turma ou a escola de origem.', $warnings);
+    }
+
+    #[Test]
+    public function a_question_with_a_domain_without_match_stays_entirely_without_domain(): void
+    {
+        $mixed = $this->inTenant($this->authorOrg, function (): Instrument {
+            $domain = fn (string $code): int => (int) Domain::query()->where('code', $code)->value('id');
+
+            return app(InstrumentBuilder::class)->create($this->authorClass, [
+                'academic_period_id' => $this->periodOf($this->authorOrg)->id,
+                'instrument_type_id' => InstrumentType::where('code', 'TEST')->firstOrFail()->id,
+                'title' => 'Mista fictícia', 'applied_on' => '2026-10-20', 'status' => 'prepared',
+                'counts_toward_classification' => true, 'purpose' => 'summative', 'total_points' => 10,
+            ], [['code' => 'Q1', 'label' => 'Mista', 'points_possible' => 10, 'domains' => [
+                ['domain_id' => $domain('LEI'), 'allocation_percent' => 50],
+                ['domain_id' => $domain('ESC'), 'allocation_percent' => 50],
+            ]]]);
+        });
+
+        $this->send($this->author, $this->authorOrg, $mixed, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $share = $this->lastShare();
+        $this->accept($this->recipient, $this->recipientOrg, $share);
+        $shared = $this->sharedOnCreatePage($share);
+        $this->assertNotNull($shared);
+
+        $this->assertSame([], $shared['items'][0]['domains'], 'Nunca uma distribuição parcial que não soma 100 %.');
+        $this->assertSame(['Escrita'], $shared['unmatched_domains']);
+    }
+
+    #[Test]
+    public function closing_the_recipients_account_leaves_the_shares_still_waiting_untouched(): void
+    {
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test', 'Mensagem fictícia')->assertSessionHasNoErrors();
+        $pending = $this->lastShare();
+        $hash = $pending->email_hash;
+
+        app(AnonymiseClosedAccount::class)->execute($this->recipient);
+
+        $pending->refresh();
+        $this->assertSame(CollaborationInvitationStatus::Pending, $pending->status);
+        $this->assertNotNull($pending->snapshot);
+        $this->assertSame($hash, $pending->email_hash);
+        $this->assertSame('Mensagem fictícia', $pending->message);
+
+        // Para quem enviou, continua igual; a rotina trata-a no fim da validade.
+        $sent = $this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais?separador=por-mim'))['sent'];
+        $this->assertSame('À espera de resposta', $sent[0]['status_label']);
+    }
+
+    #[Test]
+    public function a_share_revoked_before_acceptance_counts_for_repetition_and_the_email_notice_is_not_repeated(): void
+    {
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $first = $this->lastShare();
+        app(CrossAccountShares::class)->revoke($first, $this->author);
+
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')
+            ->assertSessionHasErrors(['email' => 'Só pode voltar a partilhar este elemento com este endereço a partir de 28/11/2026.']);
+
+        // Outro elemento ao mesmo endereço, dentro do intervalo: chega à lista, mas sem novo email.
+        $other = $this->inTenant($this->authorOrg, fn (): Instrument => app(InstrumentBuilder::class)->create($this->authorClass, [
+            'academic_period_id' => $this->periodOf($this->authorOrg)->id,
+            'instrument_type_id' => InstrumentType::where('code', 'TEST')->firstOrFail()->id,
+            'title' => 'Outro elemento fictício', 'applied_on' => '2026-10-20', 'status' => 'prepared',
+            'counts_toward_classification' => true, 'purpose' => 'summative', 'total_points' => 10,
+        ], [['code' => 'Q1', 'label' => 'Única', 'points_possible' => 10]]));
+        $this->send($this->author, $this->authorOrg, $other, 'destinataria@example.test')->assertSessionHasNoErrors();
+
+        Mail::assertSent(PersonalCollaborationNoticeMail::class, 1);
+        $this->assertCount(1, $this->props($this->actAs($this->recipient, $this->recipientOrg)->get('/colaboracao/materiais'))['invitations']);
+    }
+
+    #[Test]
+    public function during_an_account_closure_the_recipient_declines_and_the_sender_revokes_but_nobody_accepts(): void
+    {
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $share = $this->lastShare();
+        $this->send($this->author, $this->authorOrg, $this->inTenant($this->authorOrg, fn (): Instrument => app(InstrumentBuilder::class)->create($this->authorClass, [
+            'academic_period_id' => $this->periodOf($this->authorOrg)->id,
+            'instrument_type_id' => InstrumentType::where('code', 'TEST')->firstOrFail()->id,
+            'title' => 'Segundo fictício', 'applied_on' => '2026-10-20', 'status' => 'prepared',
+            'counts_toward_classification' => true, 'purpose' => 'summative', 'total_points' => 10,
+        ], [['code' => 'Q1', 'label' => 'Única', 'points_possible' => 10]])), 'outra@example.test')->assertSessionHasNoErrors();
+        $sent = $this->lastShare();
+
+        $this->recipient->forceFill(['closure_requested_at' => now(), 'scheduled_deletion_at' => now()->addDays(30)])->save();
+        $this->actAs($this->recipient, $this->recipientOrg)->post("/colaboracao/materiais/{$share->ulid}/resposta", ['decision' => 'accept'])->assertForbidden();
+        $this->actAs($this->recipient, $this->recipientOrg)->post("/colaboracao/materiais/{$share->ulid}/resposta", ['decision' => 'decline', 'block' => true])->assertRedirect();
+        $this->assertSame(CollaborationInvitationStatus::Declined, $share->refresh()->status);
+
+        // Quem enviou, com a conta em encerramento, retira.
+        $this->author->forceFill(['closure_requested_at' => now(), 'scheduled_deletion_at' => now()->addDays(30)])->save();
+        $this->actAs($this->author, $this->authorOrg)->post("/colaboracao/materiais/{$sent->ulid}/retirar")->assertRedirect();
+        $this->assertSame(CollaborationInvitationStatus::Revoked, $sent->refresh()->status);
+    }
+
+    #[Test]
+    public function with_the_key_off_a_base_account_gets_404_before_the_plan_check(): void
+    {
+        $this->subscribeOrganizationTo($this->authorOrg, 'base');
+        config(['lapis.material_sharing_enabled' => false]);
+
+        $this->preview($this->author, $this->authorOrg, $this->instrument)->assertNotFound();
+        $this->actAs($this->author, $this->authorOrg)->post("/instruments/{$this->instrument->ulid}/partilhas-externas", ['email' => 'x@example.test'])->assertNotFound();
+    }
+
+    #[Test]
+    public function the_report_lookup_shows_the_accounts_of_a_material_share_and_none_of_its_content(): void
+    {
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test', 'Mensagem fictícia marcadora')->assertSessionHasNoErrors();
+        $share = $this->lastShare();
+        $this->accept($this->recipient, $this->recipientOrg, $share);
+
+        $this->artisan('collaboration:report-lookup', ['reference' => 'material-partilha:'.strtoupper($share->ulid)])
+            ->expectsOutputToContain('Autora Fictícia')
+            ->expectsOutputToContain('Destinatária Fictícia')
+            ->doesntExpectOutputToContain('Ficha de leitura')
+            ->doesntExpectOutputToContain('Mensagem fictícia marcadora')
+            ->doesntExpectOutputToContain('destinataria@example.test')
+            ->assertSuccessful();
+    }
+
+    #[Test]
+    public function the_materials_page_says_why_sharing_is_not_available(): void
+    {
+        config(['lapis.legal.material_sharing_effective_from' => null]);
+        $this->assertSame('legal', $this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais'))['initiateBlocked']);
+
+        config(['lapis.legal.material_sharing_effective_from' => '2026-10-01']);
+        $this->subscribeOrganizationTo($this->authorOrg, 'base');
+        $this->assertSame('plan', $this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais'))['initiateBlocked']);
+
+        $this->subscribeOrganizationTo($this->authorOrg, 'pro');
+        $this->assertNull($this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais'))['initiateBlocked']);
     }
 }

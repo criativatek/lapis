@@ -31,7 +31,7 @@ type PreviewContent = {
         points_possible: number | null;
         is_bonus: boolean;
         criterion_note: string | null;
-        domains: string[];
+        domains: Array<{ name: string; allocation_percent: number }>;
     }>;
 };
 
@@ -55,9 +55,14 @@ const emit = defineEmits<{ sent: []; revoked: [] }>();
 const email = ref('');
 const message = ref('');
 const step = ref<'compose' | 'preview'>('compose');
-const preview = ref<{ content: PreviewContent; warnings: string[] } | null>(
-    null,
-);
+type Preview = {
+    content: PreviewContent;
+    warnings: string[];
+    // O hash da fotografia vista: o envio devolve-o, e o servidor recusa se o elemento mudou.
+    snapshot_hash: string;
+};
+
+const preview = ref<Preview | null>(null);
 const loadingPreview = ref(false);
 const previewFailed = ref(false);
 const sending = ref(false);
@@ -93,6 +98,22 @@ function points(value: number | null): string {
     return value === null ? '—' : String(value).replace('.', ',');
 }
 
+function domainList(
+    domains: Array<{ name: string; allocation_percent: number }>,
+): string {
+    return domains
+        .map(
+            (domain) => `${domain.name} ${points(domain.allocation_percent)} %`,
+        )
+        .join(', ');
+}
+
+function xsrfToken(): string {
+    return decodeURIComponent(
+        document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '',
+    );
+}
+
 async function showPreview(): Promise<void> {
     if (!emailLooksValid.value || loadingPreview.value) {
         errors.value = emailLooksValid.value
@@ -106,32 +127,45 @@ async function showPreview(): Promise<void> {
     loadingPreview.value = true;
     previewFailed.value = false;
 
-    try {
-        const reply = await fetch(
-            `/instruments/${props.instrumentUlid}/partilhas-externas/pre-visualizacao`,
-            {
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
+    // Pela fila de gravações da grelha, como o envio: a fotografia vista é a do que já está gravado.
+    // Por POST: a mensagem não vai no URL.
+    await new Promise<void>((resolve) =>
+        enqueue((done) => {
+            fetch(
+                `/instruments/${props.instrumentUlid}/partilhas-externas/pre-visualizacao`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-XSRF-TOKEN': xsrfToken(),
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        message:
+                            message.value.trim() === '' ? null : message.value,
+                    }),
                 },
-                credentials: 'same-origin',
-            },
-        );
+            )
+                .then(async (reply) => {
+                    if (!reply.ok) {
+                        throw new Error(String(reply.status));
+                    }
 
-        if (!reply.ok) {
-            throw new Error(String(reply.status));
-        }
-
-        preview.value = (await reply.json()) as {
-            content: PreviewContent;
-            warnings: string[];
-        };
-        step.value = 'preview';
-    } catch {
-        previewFailed.value = true;
-    } finally {
-        loadingPreview.value = false;
-    }
+                    preview.value = (await reply.json()) as Preview;
+                    step.value = 'preview';
+                })
+                .catch(() => {
+                    previewFailed.value = true;
+                })
+                .finally(() => {
+                    loadingPreview.value = false;
+                    done();
+                    resolve();
+                });
+        }),
+    );
 }
 
 function send(): void {
@@ -147,6 +181,7 @@ function send(): void {
             {
                 email: email.value.trim(),
                 message: message.value.trim() === '' ? null : message.value,
+                snapshot_hash: preview.value?.snapshot_hash ?? '',
             },
             {
                 preserveScroll: true,
@@ -159,6 +194,8 @@ function send(): void {
                 },
                 onError: (received) => {
                     errors.value = received as Record<string, string>;
+                    // O elemento mudou (ou falta a pré-visualização): pré-visualiza-se de novo.
+                    preview.value = null;
                     step.value = 'compose';
                 },
                 onFinish: () => {
@@ -261,6 +298,14 @@ function revoke(shareUlid: string): void {
             >
                 Não foi possível preparar a pré-visualização. Tente de novo.
             </p>
+            <p
+                v-if="errors.snapshot_hash"
+                class="text-sm text-destructive"
+                role="alert"
+                data-testid="account-share-changed"
+            >
+                {{ errors.snapshot_hash }}
+            </p>
             <div class="flex justify-end">
                 <Button
                     type="button"
@@ -275,6 +320,17 @@ function revoke(shareUlid: string): void {
         </template>
 
         <template v-else-if="preview">
+            <ul
+                v-if="preview.warnings.length"
+                class="space-y-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+                role="status"
+                data-testid="account-share-warnings"
+            >
+                <li v-for="warning in preview.warnings" :key="warning">
+                    {{ warning }}
+                </li>
+            </ul>
+
             <section
                 class="space-y-2 rounded-lg border border-dashed border-border p-3"
                 data-testid="account-share-preview-content"
@@ -294,8 +350,14 @@ function revoke(shareUlid: string): void {
                         ·
                         {{ points(preview.content.total_points) }} pontos</span
                     >
+                    <span
+                        v-if="preview.content.allow_bonus"
+                        class="text-muted-foreground"
+                    >
+                        · com bónus</span
+                    >
                 </p>
-                <ol class="max-h-60 space-y-2 overflow-y-auto text-sm">
+                <ol class="space-y-2 text-sm">
                     <li
                         v-for="item in preview.content.items"
                         :key="item.code"
@@ -313,7 +375,7 @@ function revoke(shareUlid: string): void {
                             v-if="item.domains.length"
                             class="text-xs text-muted-foreground"
                         >
-                            {{ item.domains.join(', ') }}
+                            {{ domainList(item.domains) }}
                         </p>
                         <p
                             v-if="item.criterion_note"
@@ -328,17 +390,6 @@ function revoke(shareUlid: string): void {
                     Mensagem: {{ message.trim() }}
                 </p>
             </section>
-
-            <ul
-                v-if="preview.warnings.length"
-                class="space-y-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
-                role="status"
-                data-testid="account-share-warnings"
-            >
-                <li v-for="warning in preview.warnings" :key="warning">
-                    {{ warning }}
-                </li>
-            </ul>
 
             <p
                 class="text-sm font-medium"

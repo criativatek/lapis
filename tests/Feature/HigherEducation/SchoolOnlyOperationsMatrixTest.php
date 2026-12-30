@@ -162,6 +162,12 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
                     continue;
                 }
 
+                // A partilha de materiais entre contas está desligada por chave (`material-sharing`), que
+                // responde 404 antes de tudo: não é uma recusa por regime, e na escola não prova nada.
+                if (! $expectRefusal && in_array('material-sharing', $route->gatherMiddleware(), true)) {
+                    continue;
+                }
+
                 foreach (array_intersect($route->methods(), ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) as $method) {
                     Inertia::flushShared();
                     $uri = '/'.str_replace(['{class}', '{'.$parameter.'}'], [$class->ulid, (string) $model->getRouteKey()], $route->uri());

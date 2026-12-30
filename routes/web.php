@@ -1279,7 +1279,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('classes/{class}/instruments/create/shared/{share}/notes', [InstrumentController::class, 'sharedSourceNotes'])->name('instruments.create.shared-notes');
         // As notas da FOTOGRAFIA de um elemento partilhado por outro utilizador do Lapispro
         // (CrossAccountShare aceite): só quem a aceitou, e 404 com a chave desligada.
-        Route::middleware(['module:collaboration', 'material-sharing'])->get('classes/{class}/instruments/create/partilhas-externas/{share}/notes', [InstrumentController::class, 'accountSharedSourceNotes'])->name('instruments.create.account-shared-notes');
+        Route::middleware(['material-sharing', 'module:collaboration'])->get('classes/{class}/instruments/create/partilhas-externas/{share}/notes', [InstrumentController::class, 'accountSharedSourceNotes'])->name('instruments.create.account-shared-notes');
         Route::post('classes/{class}/instruments', [InstrumentController::class, 'store'])->name('instruments.store');
         // As adaptações à avaliação ao preparar (EE06/EE07): a leitura para a data escolhida no
         // formulário, antes de gravar (JSON), e a folha de preparação, pedida de propósito.
@@ -1332,8 +1332,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // «Com outro utilizador do Lapispro»: a fotografia do envio, por email, a contas de qualquer
         // escola (InstrumentAccountShareController). Desligada por chave (`material-sharing`); enviar
         // exige `collaboration_initiate` na organização atual.
-        Route::middleware(['module:collaboration_initiate', 'material-sharing'])->group(function () {
-            Route::get('instruments/{instrument}/partilhas-externas/pre-visualizacao', [InstrumentAccountShareController::class, 'preview'])->name('instruments.account-shares.preview');
+        Route::middleware(['material-sharing', 'module:collaboration_initiate'])->group(function () {
+            // POST: a mensagem que se pré-visualiza não vai no URL nem nos registos.
+            Route::middleware('throttle:60,1')->post('instruments/{instrument}/partilhas-externas/pre-visualizacao', [InstrumentAccountShareController::class, 'preview'])->name('instruments.account-shares.preview');
             Route::middleware('throttle:20,1')->post('instruments/{instrument}/partilhas-externas', [InstrumentAccountShareController::class, 'store'])->name('instruments.account-shares.store');
         });
     });

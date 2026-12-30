@@ -10,6 +10,7 @@ use App\Models\StudentIdentity;
 use App\Support\Collaboration\ContactDetails;
 use App\Support\Privacy\BlindIndex;
 use App\Support\Privacy\FreeTextGuard;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Str;
 
 /**
@@ -69,7 +70,8 @@ final class InstrumentShareSnapshot
                         'name' => (string) $allocation->domain->name,
                         'allocation_percent' => (float) $allocation->allocation_percent,
                     ],
-                    $item->domainAllocations->all(),
+                    // Ordem estável (o hash da pré-visualização tem de coincidir com o do envio).
+                    $item->domainAllocations->sortBy(fn (ItemDomainAllocation $allocation): string => sprintf('%012d-%012d', (int) $allocation->domain_id, (int) $allocation->getKey()))->values()->all(),
                 ))),
             ], $instrument->items->all())),
         ];
@@ -90,7 +92,8 @@ final class InstrumentShareSnapshot
 
     /**
      * Avisos NÃO BLOQUEANTES para quem envia, antes de confirmar: o texto parece referir um aluno
-     * desta turma, ter um nome próprio, um contacto ou um termo de categoria especial. Lidos no
+     * desta turma, ter um nome próprio, um contacto, um termo de categoria especial, o nome da turma
+     * de origem ou o nome da escola (organização). Lidos no
      * tenant de quem envia, onde a turma e os alunos são dele. NUNCA repetem o nome nem o termo:
      * dizem onde olhar. Não entram na auditoria nem na fotografia.
      *
@@ -100,6 +103,7 @@ final class InstrumentShareSnapshot
     public function warnings(Instrument $instrument, array $snapshot, ?string $message = null): array
     {
         $studentNames = $this->studentNamesOf($instrument);
+        $contextNames = $this->contextNamesOf($instrument);
         $warnings = [];
 
         $texts = [(string) __('o título') => (string) ($snapshot['title'] ?? '')];
@@ -123,6 +127,10 @@ final class InstrumentShareSnapshot
                 $warnings[] = (string) __('Reveja :where: parece referir um aluno desta turma.', ['where' => $where]);
             } elseif ($this->guard->givenNamesIn($text) !== []) {
                 $warnings[] = (string) __('Reveja :where: parece ter o nome de uma pessoa.', ['where' => $where]);
+            }
+
+            if ($this->mentionsPhrase($text, $contextNames)) {
+                $warnings[] = (string) __('Reveja :where: parece referir a turma ou a escola de origem.', ['where' => $where]);
             }
 
             if (ContactDetails::in($text)) {
@@ -151,6 +159,42 @@ final class InstrumentShareSnapshot
             ->map(fn (StudentIdentity $identity): string => self::fold((string) $identity->display_name))
             ->filter(fn (string $name): bool => $name !== '')
             ->all());
+    }
+
+    /**
+     * O rótulo da turma do elemento e o nome da organização em que está (a escola, numa instituição),
+     * normalizados. Do tenant de quem envia; nunca saem daqui.
+     *
+     * @return list<string>
+     */
+    private function contextNamesOf(Instrument $instrument): array
+    {
+        $tenancy = app(CurrentOrganization::class);
+        $names = [(string) $instrument->schoolClass?->label];
+
+        if ($tenancy->isResolved() && (int) $tenancy->get()->getKey() === (int) $instrument->organization_id) {
+            $names[] = (string) $tenancy->get()->name;
+        }
+
+        return array_values(array_filter(array_map(fn (string $name): string => self::fold($name), $names), fn (string $name): bool => mb_strlen($name) >= 2));
+    }
+
+    /**
+     * O texto tem uma destas expressões inteiras (já normalizadas).
+     *
+     * @param  list<string>  $phrases
+     */
+    private function mentionsPhrase(string $text, array $phrases): bool
+    {
+        $folded = ' '.self::fold($text).' ';
+
+        foreach ($phrases as $phrase) {
+            if (str_contains($folded, ' '.$phrase.' ')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

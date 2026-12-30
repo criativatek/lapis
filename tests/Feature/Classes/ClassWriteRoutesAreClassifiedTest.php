@@ -71,6 +71,7 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         'instruments.shares.destroy' => 'retirar a partilha (shareStructure) — InstrumentShareTest',
         // Partilhar a fotografia da estrutura com outro utilizador do Lapispro: não escreve dados da turma
         // (shareStructure + collaboration_initiate; atrás da chave, 404 desligada) — CrossAccountShareTest.
+        'instruments.account-shares.preview' => 'pré-visualização da partilha com outra conta, só leitura por POST (shareStructure) — CrossAccountShareTest',
         'instruments.account-shares.store' => 'partilha da estrutura com outra conta (shareStructure) — CrossAccountShareTest',
         // «Já existe um aluno parecido?»: POST só para o nome não ir no URL; não escreve nada — StudentIdentityUniquenessTest.
         'classes.possible-students' => 'só leitura, por POST (manageRoster)',

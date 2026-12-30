@@ -52,6 +52,10 @@ class EnsureAccountIsOperational
         'password.confirm.store',
         // Apagar a própria chave de um fornecedor de IA é sempre permitido.
         'settings.ai.openrouter.disconnect',
+        // Partilha de materiais entre contas: recusar (e bloquear) uma partilha recebida e retirar uma
+        // enviada nunca ficam presos. Aceitar, com a conta em encerramento, recusa-se no controlador.
+        'material-sharing.respond',
+        'material-sharing.revoke',
     ];
 
     /**

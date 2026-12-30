@@ -33,6 +33,8 @@ type SentRow = {
     recipient: string | null;
     sent_on: string;
     can_revoke: boolean;
+    // Ainda há conteúdo para ver (a página da partilha existe).
+    can_open?: boolean;
 };
 
 export type Props = {
@@ -41,6 +43,8 @@ export type Props = {
     received: ReceivedRow[];
     sent: SentRow[];
     canInitiate: boolean;
+    // Porque não pode partilhar (só quando não pode): o plano, a data dos textos legais ou o email.
+    initiateBlocked?: 'plan' | 'legal' | 'unverified' | null;
     // Numa conta pessoal com a colaboração direta: o separador «Colegas» aparece.
     colleagues?: boolean;
     // A funcionalidade não está disponível para quem lê, mas já tem partilhas: só vê o que pode recusar e retirar.
@@ -50,6 +54,19 @@ export type Props = {
 const props = defineProps<Props>();
 
 const revoking = ref<string | null>(null);
+
+const blockedMessage = computed(() => {
+    switch (props.initiateBlocked) {
+        case 'legal':
+            return ' Partilhar com outras contas ainda não está disponível; pode ver, aceitar e copiar o que lhe partilharem.';
+        case 'unverified':
+            return ' Para partilhar com outras contas, confirme primeiro o seu endereço de email.';
+        case 'plan':
+            return ' Partilhar com outras contas faz parte do plano Pro; pode continuar a ver e a retirar o que já partilhou.';
+        default:
+            return '';
+    }
+});
 
 const tabs = computed(() =>
     props.limited
@@ -248,9 +265,10 @@ function revoke(ulid: string): void {
             <p v-else class="text-sm text-muted-foreground">
                 Para partilhar, abra um elemento de avaliação e escolha
                 «Partilhar».
-                <template v-if="!canInitiate">
-                    Partilhar com outras contas faz parte do plano Pro; pode
-                    continuar a ver e retirar o que já partilhou.</template
+                <span
+                    v-if="!canInitiate && initiateBlocked"
+                    data-testid="materials-initiate-blocked"
+                    >{{ blockedMessage }}</span
                 >
             </p>
             <EmptyState
@@ -269,7 +287,14 @@ function revoke(ulid: string): void {
                     class="flex flex-wrap items-center justify-between gap-2 p-3"
                 >
                     <div class="min-w-0">
-                        <p class="font-medium">{{ item.title }}</p>
+                        <Link
+                            v-if="item.can_open"
+                            :href="`/colaboracao/materiais/${item.ulid}`"
+                            class="font-medium hover:underline"
+                            data-testid="materials-open-sent"
+                            >{{ item.title }}</Link
+                        >
+                        <p v-else class="font-medium">{{ item.title }}</p>
                         <p class="text-sm text-muted-foreground">
                             Para {{ item.recipient }} ·
                             {{ item.status_label }} ·

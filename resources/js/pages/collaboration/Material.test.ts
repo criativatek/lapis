@@ -30,7 +30,7 @@ const content = {
             points_possible: 20,
             is_bonus: false,
             criterion_note: null,
-            domains: ['Leitura'],
+            domains: [{ name: 'Leitura', allocation_percent: 100 }],
         },
     ],
 };

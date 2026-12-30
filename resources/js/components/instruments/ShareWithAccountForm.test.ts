@@ -36,13 +36,14 @@ const preview = {
                 points_possible: 20,
                 is_bonus: false,
                 criterion_note: 'Critério fictício',
-                domains: ['Leitura'],
+                domains: [{ name: 'Leitura', allocation_percent: 100 }],
             },
         ],
     },
     warnings: [
         'Reveja o critério de correção da questão Q1: parece referir um aluno desta turma.',
     ],
+    snapshot_hash: 'a'.repeat(64),
 };
 
 function mockFetch(ok = true): void {
@@ -95,8 +96,14 @@ describe('ShareWithAccountForm', () => {
 
         expect(fetch).toHaveBeenCalledWith(
             '/instruments/INS/partilhas-externas/pre-visualizacao',
-            expect.anything(),
+            expect.objectContaining({
+                method: 'POST',
+                body: JSON.stringify({ message: 'Olá' }),
+            }),
         );
+        expect(
+            wrapper.get('[data-testid="account-share-preview-content"]').text(),
+        ).toContain('Leitura 100 %');
         expect(
             wrapper.get('[data-testid="account-share-preview-content"]').text(),
         ).toContain('Ficha fictícia');
@@ -122,7 +129,11 @@ describe('ShareWithAccountForm', () => {
 
         expect(inertia.post).toHaveBeenCalledWith(
             '/instruments/INS/partilhas-externas',
-            { email: 'colega@example.test', message: 'Olá' },
+            {
+                email: 'colega@example.test',
+                message: 'Olá',
+                snapshot_hash: 'a'.repeat(64),
+            },
             expect.anything(),
         );
         (inertia.post.mock.calls[0][2] as Options).onSuccess?.();
@@ -270,5 +281,68 @@ describe('ShareInstrumentDialog with both modes', () => {
         expect(
             document.body.querySelector('[data-testid="share-submit"]'),
         ).toBeNull();
+    });
+});
+
+describe('ShareWithAccountForm, review fixes', () => {
+    it('previews through the page write queue and puts the warnings first', async () => {
+        mockFetch();
+        const writes: Array<(done: () => void) => void> = [];
+        const wrapper = mount(ShareWithAccountForm, {
+            props: {
+                instrumentUlid: 'INS',
+                schedule: (write: (done: () => void) => void) =>
+                    writes.push(write),
+            },
+        });
+
+        await wrapper
+            .get('[data-testid="account-share-email"]')
+            .setValue('colega@example.test');
+        await wrapper
+            .get('[data-testid="account-share-preview"]')
+            .trigger('click');
+        expect(fetch).not.toHaveBeenCalled();
+
+        writes.shift()?.(() => {});
+        await flushPromises();
+
+        expect(fetch).toHaveBeenCalledTimes(1);
+        const html = wrapper.html();
+        expect(html.indexOf('account-share-warnings')).toBeLessThan(
+            html.indexOf('account-share-preview-content'),
+        );
+    });
+
+    it('asks to preview again when the element changed', async () => {
+        mockFetch();
+        const wrapper = mount(ShareWithAccountForm, {
+            props: { instrumentUlid: 'INS' },
+        });
+
+        await wrapper
+            .get('[data-testid="account-share-email"]')
+            .setValue('colega@example.test');
+        await wrapper
+            .get('[data-testid="account-share-preview"]')
+            .trigger('click');
+        await flushPromises();
+        await wrapper
+            .get('[data-testid="account-share-send"]')
+            .trigger('click');
+        (inertia.post.mock.calls[0][2] as Options).onError?.({
+            snapshot_hash:
+                'O elemento mudou desde a pré-visualização. Pré-visualize de novo.',
+        });
+        await flushPromises();
+
+        expect(
+            wrapper
+                .find('[data-testid="account-share-preview-content"]')
+                .exists(),
+        ).toBe(false);
+        expect(
+            wrapper.get('[data-testid="account-share-changed"]').text(),
+        ).toContain('Pré-visualize de novo');
     });
 });

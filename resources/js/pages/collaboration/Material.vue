@@ -26,7 +26,7 @@ type Content = {
         points_possible: number | null;
         is_bonus: boolean;
         criterion_note: string | null;
-        domains: string[];
+        domains: Array<{ name: string; allocation_percent: number }>;
     }>;
 };
 
@@ -163,7 +163,15 @@ function post(url: string, data: Record<string, string | boolean> = {}): void {
                         v-if="item.domains.length"
                         class="text-xs text-muted-foreground"
                     >
-                        Domínios: {{ item.domains.join(', ') }}
+                        Domínios:
+                        {{
+                            item.domains
+                                .map(
+                                    (domain) =>
+                                        `${domain.name} ${points(domain.allocation_percent)} %`,
+                                )
+                                .join(', ')
+                        }}
                     </p>
                     <p
                         v-if="item.criterion_note"

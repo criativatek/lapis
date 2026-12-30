@@ -38,10 +38,10 @@ funcionalidade).
 
 | Gesto | Quem | Notas |
 |---|---|---|
-| Pré-visualizar e enviar | Quem leciona a turma do elemento como titular ou coprofessor (`shareStructure`), com `collaboration_initiate` na organização atual (Pro e Institucional), o email confirmado, a chave ligada e a data legal em vigor | A pré-visualização mostra a fotografia tal como a outra pessoa a lê e **avisos que não bloqueiam** (o texto parece referir um aluno da turma, um nome próprio, um contacto ou um termo de categoria especial), sem repetir o nome. Junto ao botão: «Confirme que o título, os conteúdos e os critérios não referem alunos.» e a responsabilidade de quem partilha. |
+| Pré-visualizar e enviar | Quem leciona a turma do elemento como titular ou coprofessor (`shareStructure`), com `collaboration_initiate` na organização atual (Pro e Institucional), o email confirmado, a chave ligada e a data legal em vigor | A pré-visualização mostra a fotografia tal como a outra pessoa a lê e **avisos que não bloqueiam** (o texto — também a mensagem — parece referir um aluno da turma, um nome próprio, um contacto, um termo de categoria especial, o nome da turma ou o da escola de origem), sem repetir o nome. Junto ao botão: «Confirme que o título, os conteúdos e os critérios não referem alunos.» e a responsabilidade de quem partilha. A pré-visualização é um **POST** (a mensagem não vai no URL nem nos registos), passa pela fila de gravações da grelha e devolve o **hash da fotografia**: o envio tem de o trazer, e se o elemento mudou entretanto o servidor recusa («O elemento mudou desde a pré-visualização. Pré-visualize de novo.»). Envia-se só o que foi visto. |
 | Ver, aceitar, recusar, bloquear, denunciar | O destinatário, com o email confirmado, em qualquer plano (`collaboration`). **Recusar e bloquear** continuam possíveis sem plano, numa conta só de consulta e com a chave desligada, para quem tem partilhas à espera; aceitar não | Visível só se o endereço confirmado corresponder, dentro da validade, de quem não bloqueou e tem a conta ativa, e se aceita convites. Recusar pode bloquear quem enviou (o bloqueio da colaboração entre contas). A denúncia abre um pedido de suporte com a referência `material-partilha:<ULID>` e nada do conteúdo. |
-| Copiar para uma turma | O destinatário, depois de aceitar | Na caixa «Importar de outro elemento» da página de criar, ou a partir da página da partilha («Copiar para uma turma» abre a página de criar com a partilha escolhida). Os domínios correspondem-se aos da turma por **código** exato e, sem ele, por **nome** normalizado; os outros ficam sem domínio e são listados num aviso. Nunca há correspondências por semelhança. |
-| Tirar da lista | O destinatário | A fotografia apaga-se; as cópias ficam. |
+| Copiar para uma turma | O destinatário, depois de aceitar | Na caixa «Importar de outro elemento» da página de criar, ou a partir da página da partilha («Copiar para uma turma» abre a página de criar com a partilha escolhida). Os domínios correspondem-se aos da turma por **código** exato e, sem ele, por **nome** normalizado. Uma questão com algum domínio sem correspondência fica **toda** sem domínio, e o aviso diz quais faltam; quando o código coincide mas o nome é outro, o aviso diz «X passou a Y». Nunca há correspondências por semelhança. |
+| Tirar da lista | O destinatário | Sai de «Partilhados comigo» e da página de criar. Para quem enviou nada muda; o conteúdo apaga-se quando já ninguém o pode ler (ao retirar, no encerramento). As cópias ficam. |
 | Retirar | Quem enviou, em qualquer plano e estado da conta — também só de consulta e com a chave desligada, para o que já partilhou | À espera de resposta: deixa de estar visível. Aceite: sai de «Partilhados comigo» e a leitura das notas fecha. A fotografia, o endereço e a mensagem apagam-se. **As cópias nunca se tocam.** |
 
 **Sem enumeração.** A resposta a «enviar» é sempre a mesma («Enviado. Se o endereço for de uma conta do Lapispro
@@ -54,7 +54,8 @@ própria).
 aceitação se vê, com o nome da conta que aceitou. Quem enviou não sabe se a outra pessoa copiou, nem quantas vezes.
 
 **Aviso por email** só a uma conta existente, confirmada, com os avisos ligados: «Tem um material partilhado consigo
-no Lapispro», com o botão «Ver o material». Sem título, sem mensagem, sem nome, sem conteúdo.
+no Lapispro», com o botão «Ver o material». Sem título, sem mensagem, sem nome, sem conteúdo. Um segundo envio ao
+mesmo endereço, sem resposta ao anterior e dentro do intervalo de repetição, não volta a mandar email.
 
 **Notificação na aplicação:** só a contagem `materialSharesAwaiting` nas props partilhadas (a entrada «Colaboração»
 e o separador «Materiais»), e só com a funcionalidade ligada.
@@ -70,9 +71,9 @@ contas (`lapis.personal_collaboration.invitation_days` e `purge_after_days`), qu
 | Eliminação de uma partilha que terminou sem aceitação | 30 dias depois do fim da validade (`purge_after_days`) |
 | Partilhas enviadas por conta e por dia | 30 |
 | Partilhas à espera de resposta, em simultâneo | 50 |
-| O mesmo elemento para o mesmo endereço | Recusado enquanto houver uma à espera ou aceite; depois de uma que terminou sem aceitação, só 30 dias depois do fim da validade (a data nunca revela uma recusa) |
+| O mesmo elemento para o mesmo endereço | Recusado enquanto houver uma à espera ou aceite; depois de uma que terminou sem aceitação (expirada, recusada ou retirada antes de aceite), só 30 dias depois do fim da validade (a data nunca revela uma recusa) |
 | Envio | `throttle:20,1` |
-| Denúncia | `throttle:6,1` |
+| Denúncia | `throttle:6,1`; o suporte vê as contas envolvidas com `collaboration:report-lookup material-partilha:<ULID>`, nunca o conteúdo |
 
 ## 4. Fim de vida
 
@@ -83,9 +84,12 @@ contas (`lapis.personal_collaboration.invitation_days` e `purge_after_days`), qu
 - **Conta criada depois do envio:** uma partilha dirigida a um endereço ainda sem conta fica visível a quem criar e
   confirmar a conta com esse endereço dentro da validade (pelo índice cego). Nada é enviado a esse endereço.
 - **Encerramento de conta** (`AnonymiseClosedAccount`): as partilhas **enviadas** terminam e perdem a fotografia,
-  o endereço e a mensagem; nas **recebidas** (aceites, ou ainda dirigidas ao seu endereço) sai a fotografia, a mensagem e
-  o endereço. As cópias são elementos da organização
-  de quem copiou e seguem as regras dessa organização.
+  o endereço, o índice cego e a mensagem; nas **recebidas e aceites** sai o mesmo (o registo fica anonimizado). As que
+  ainda esperam a resposta da conta encerrada **não se tocam** — a rotina trata-as —, para não revelar a quem enviou
+  que o endereço tinha conta. As cópias são elementos da organização de quem copiou e seguem as regras dessa
+  organização.
+- **Encerramento em curso:** recusar, bloquear e retirar continuam possíveis (`EnsureAccountIsOperational`);
+  aceitar, não.
 - **Saída ou remoção de uma instituição:** as partilhas **à espera de resposta** de elementos dessa instituição
   terminam; as aceites ficam (as cópias são independentes).
 - **Exportação e backup:** `cross_account_shares` e `instrument_origins` não viajam; a cópia é um elemento como os
@@ -110,6 +114,6 @@ a PR dos textos legais; depois de integradas as duas, esta leitura passa a deleg
 
 - `GET colaboracao/materiais` (`?separador=convites|comigo|por-mim`), `GET colaboracao/materiais/{share}`
 - `POST colaboracao/materiais/{share}/resposta`, `/retirar`, `/remover`, `/denunciar`
-- `GET instruments/{instrument}/partilhas-externas/pre-visualizacao`, `POST instruments/{instrument}/partilhas-externas`
+- `POST instruments/{instrument}/partilhas-externas/pre-visualizacao` (JSON), `POST instruments/{instrument}/partilhas-externas`
   (`module:collaboration_initiate`)
 - `GET classes/{class}/instruments/create/partilhas-externas/{share}/notes`

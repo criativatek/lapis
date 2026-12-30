@@ -69,6 +69,8 @@ class MaterialSharingController extends Controller
             'received' => $received->map(fn (CrossAccountShare $share): array => $this->presenter->forRecipientList($share))->values()->all(),
             'sent' => $sent->map(fn (CrossAccountShare $share): array => $this->presenter->forSenderList($share))->values()->all(),
             'canInitiate' => $this->sharing->mayInitiate($user),
+            // Porque não pode partilhar, para a página dizer a coisa certa (só quando não pode).
+            'initiateBlocked' => $limited || $this->sharing->mayInitiate($user) ? null : $this->sharing->initiateBlockedReason($user),
             // Numa conta pessoal com a colaboração direta, o separador «Colegas» também aparece.
             'colleagues' => app(PersonalCollaboration::class)->participates($user) && $this->tenancy->get()->isPersonal(),
             ...($limited ? ['limited' => true] : []),
@@ -130,8 +132,11 @@ class MaterialSharingController extends Controller
         $record = $this->pendingRecord($user, $share);
 
         if ($validated['decision'] === 'accept') {
-            // Aceitar exige a funcionalidade ligada e `collaboration`; recusar e bloquear, nunca.
+            // Aceitar exige a funcionalidade ligada e `collaboration`; recusar e bloquear, nunca. Com a
+            // conta (ou a organização) em encerramento só se recusa (EnsureAccountIsOperational deixa
+            // passar esta rota por causa disso).
             abort_unless($this->sharing->participates($user), 404);
+            abort_if($user->isClosureRequested() || $this->tenancy->get()->isClosureRequested(), 403, __('A sua conta está em processo de encerramento: pode recusar, mas não aceitar.'));
 
             $this->shares->accept($record, $user);
             Inertia::flash('toast', ['type' => 'success', 'message' => __('Aceite. O material está em «Partilhados comigo»; copie-o para uma turma quando quiser.')]);

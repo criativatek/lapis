@@ -38,18 +38,21 @@ class InstrumentAccountShareController extends Controller
     ) {}
 
     /**
-     * O que a pessoa vai receber, exatamente como o vai ler, e os avisos não bloqueantes. Texto do
-     * professor: não fica em cache.
+     * O que a pessoa vai receber, exatamente como o vai ler, os avisos não bloqueantes (também sobre a
+     * mensagem) e o hash da fotografia, que o envio tem de trazer de volta. Por POST: a mensagem não vai
+     * no URL nem nos registos. Texto do professor: não fica em cache.
      */
     public function preview(Request $request, Instrument $instrument): JsonResponse
     {
         $this->authorizeSharing($request, $instrument);
 
+        $validated = $request->validate(['message' => ['nullable', 'string', 'max:2000']]);
         $snapshot = $this->snapshots->take($instrument);
 
         return response()->json([
             'content' => $this->presenter->content($snapshot),
-            'warnings' => $this->snapshots->warnings($instrument, $snapshot),
+            'warnings' => $this->snapshots->warnings($instrument, $snapshot, $validated['message'] ?? null),
+            'snapshot_hash' => InstrumentShareSnapshot::hash($snapshot),
         ])->header('Cache-Control', 'no-store, private');
     }
 
@@ -60,12 +63,16 @@ class InstrumentAccountShareController extends Controller
         $validated = $request->validate([
             'email' => ['required', 'string', 'email:rfc', 'max:254'],
             'message' => ['nullable', 'string', 'max:2000'],
+            // O hash da fotografia que a pré-visualização mostrou: envia-se só o que foi visto.
+            'snapshot_hash' => ['required', 'string', 'size:64'],
         ], [
+            'snapshot_hash.required' => __('Pré-visualize antes de enviar.'),
+            'snapshot_hash.size' => __('Pré-visualize antes de enviar.'),
             'email.required' => __('Indique o endereço de email da pessoa.'),
             'email.email' => __('Indique um endereço de email válido.'),
         ]);
 
-        $this->shares->send($this->user($request), $instrument, (string) $validated['email'], $validated['message'] ?? null);
+        $this->shares->send($this->user($request), $instrument, (string) $validated['email'], $validated['message'] ?? null, (string) $validated['snapshot_hash']);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => self::sentMessage()]);
 

@@ -55,8 +55,11 @@ class CrossAccountShares
     /**
      * Envia o elemento ao endereço indicado. Quem chama já verificou que pode (chave, capacidade,
      * competência sobre a turma, fora de uma sessão de suporte).
+     *
+     * `$previewedHash` é o hash da fotografia que quem envia viu na pré-visualização: se o elemento
+     * mudou entretanto, nada se envia — envia-se só o que foi visto.
      */
-    public function send(User $sender, Instrument $instrument, string $email, ?string $message): CrossAccountShare
+    public function send(User $sender, Instrument $instrument, string $email, ?string $message, string $previewedHash): CrossAccountShare
     {
         $email = mb_strtolower(trim($email));
         $message = $this->message($message);
@@ -67,7 +70,9 @@ class CrossAccountShares
 
         $hash = MaterialSharing::emailHash($email);
 
-        $share = DB::transaction(function () use ($sender, $instrument, $email, $message, $hash): CrossAccountShare {
+        $notify = true;
+
+        $share = DB::transaction(function () use ($sender, $instrument, $email, $message, $hash, $previewedHash, &$notify): CrossAccountShare {
             // Bloqueia a conta de quem envia: dois envios ao mesmo tempo não passam os limites.
             User::query()->whereKey($sender->getKey())->lockForUpdate()->first();
 
@@ -75,6 +80,19 @@ class CrossAccountShares
             $this->ensureMayRepeat($sender, $instrument, $hash);
 
             $snapshot = $this->snapshots->take($instrument);
+
+            if (! hash_equals(InstrumentShareSnapshot::hash($snapshot), $previewedHash)) {
+                throw ValidationException::withMessages(['snapshot_hash' => (string) __('O elemento mudou desde a pré-visualização. Pré-visualize de novo.')]);
+            }
+
+            // Um segundo envio ao mesmo endereço sem resposta ao anterior, dentro do intervalo de
+            // repetição, não volta a mandar aviso por email: a pessoa já foi avisada (e pode ter recusado).
+            $notify = ! CrossAccountShare::query()
+                ->where('sender_id', $sender->getKey())
+                ->where('email_hash', $hash)
+                ->whereNull('recipient_id')
+                ->where('created_at', '>=', now()->subDays(MaterialSharing::limits()['repeat_after_days']))
+                ->exists();
 
             $share = new CrossAccountShare;
             $share->forceFill([
@@ -111,8 +129,10 @@ class CrossAccountShares
 
         // Depois da resposta: procurar a conta e avisar. Quem envia nunca sabe se houve aviso.
         $senderId = (int) $sender->getKey();
-        defer(function () use ($senderId, $email): void {
-            $this->notifier->notifyNow($this->deliverableRecipient($senderId, $email), PersonalCollaborationNotice::MaterialShared);
+        defer(function () use ($senderId, $email, $notify): void {
+            if ($notify) {
+                $this->notifier->notifyNow($this->deliverableRecipient($senderId, $email), PersonalCollaborationNotice::MaterialShared);
+            }
         });
 
         return $share;
@@ -205,7 +225,9 @@ class CrossAccountShares
     }
 
     /**
-     * O destinatário tira uma partilha aceite da sua lista. A fotografia apaga-se; as cópias ficam.
+     * O destinatário tira uma partilha aceite da sua lista. Para quem enviou nada muda (continua
+     * «Aceite», com o que enviou à vista); as cópias ficam. O conteúdo apaga-se quando já ninguém o pode
+     * ler: ao retirar, ou no encerramento de uma das contas.
      */
     public function dismiss(CrossAccountShare $share, User $recipient): void
     {
@@ -213,7 +235,7 @@ class CrossAccountShares
 
         abort_if($locked === null, 404);
 
-        $locked->forceFill(['dismissed_at' => now(), 'snapshot' => null])->save();
+        $locked->forceFill(['dismissed_at' => now()])->save();
 
         $this->audit->recordPlatform('cross_account_share.dismissed', $recipient, (string) __('Partilha de material retirada da lista.'), [
             'share_id' => $locked->getKey(),
@@ -382,9 +404,11 @@ class CrossAccountShares
     }
 
     /**
-     * Encerramento de uma conta: as partilhas que ENVIOU terminam e perdem a fotografia, o endereço
-     * e a mensagem; nas que RECEBEU sai a fotografia. As cópias são elementos da organização de quem
-     * copiou e seguem as regras dessa organização.
+     * Encerramento de uma conta: as partilhas que ENVIOU terminam e perdem a fotografia, o endereço,
+     * o índice cego e a mensagem; nas que RECEBEU E ACEITOU sai o mesmo. As que ainda esperam a sua
+     * resposta não se tocam — a rotina diária trata-as —, para que quem enviou não fique a saber que o
+     * endereço tinha conta. As cópias são elementos da organização de quem copiou e seguem as regras
+     * dessa organização.
      *
      * @return array{sent: int, received: int}
      */
@@ -392,7 +416,7 @@ class CrossAccountShares
     {
         $sent = CrossAccountShare::query()
             ->where('sender_id', $user->getKey())
-            ->where(fn (Builder $query) => $query->whereNotNull('snapshot')->orWhereNotNull('email')->orWhereNotNull('message')
+            ->where(fn (Builder $query) => $query->whereNotNull('snapshot')->orWhereNotNull('email')->orWhereNotNull('message')->orWhereNotNull('email_hash')
                 ->orWhereIn('status', [CollaborationInvitationStatus::Pending->value, CollaborationInvitationStatus::Accepted->value]))
             ->get(['id', 'status']);
 
@@ -402,19 +426,18 @@ class CrossAccountShares
             CrossAccountShare::query()->whereKey($share->getKey())->update([
                 'snapshot' => null,
                 'email' => null,
+                'email_hash' => null,
                 'message' => null,
                 'updated_at' => now(),
             ] + ($ended ? ['status' => CollaborationInvitationStatus::Revoked->value, 'revoked_at' => now()] : []));
         }
 
-        // As recebidas: as aceites (pela conta) e as que ainda estão dirigidas ao seu endereço.
+        // As recebidas e aceites (pela conta). As que esperam resposta ficam para a rotina diária.
         $received = CrossAccountShare::query()
-            ->where(fn (Builder $mine) => $mine
-                ->where('recipient_id', $user->getKey())
-                ->orWhere('email_hash', MaterialSharing::emailHash((string) $user->email)))
+            ->where('recipient_id', $user->getKey())
             ->where('sender_id', '!=', $user->getKey())
-            ->where(fn (Builder $query) => $query->whereNotNull('snapshot')->orWhereNotNull('message')->orWhereNotNull('email'))
-            ->update(['snapshot' => null, 'message' => null, 'email' => null, 'updated_at' => now()]);
+            ->where(fn (Builder $query) => $query->whereNotNull('snapshot')->orWhereNotNull('message')->orWhereNotNull('email')->orWhereNotNull('email_hash'))
+            ->update(['snapshot' => null, 'message' => null, 'email' => null, 'email_hash' => null, 'updated_at' => now()]);
 
         return ['sent' => $sent->count(), 'received' => $received];
     }
@@ -426,17 +449,21 @@ class CrossAccountShares
      */
     public function endPendingFromDepartingMember(User $member, int $organizationId, ?User $actor = null): int
     {
+        $waiting = [CollaborationInvitationStatus::Pending->value, CollaborationInvitationStatus::Declined->value];
+
+        // Bloqueadas, e o update volta a filtrar pelo estado: uma aceitação ao mesmo tempo não é sobreposta.
         $ids = CrossAccountShare::query()
             ->where('sender_id', $member->getKey())
             ->where('source_organization_id', $organizationId)
-            ->whereIn('status', [CollaborationInvitationStatus::Pending->value, CollaborationInvitationStatus::Declined->value])
+            ->whereIn('status', $waiting)
+            ->lockForUpdate()
             ->pluck('id');
 
         if ($ids->isEmpty()) {
             return 0;
         }
 
-        CrossAccountShare::query()->whereKey($ids->all())->update([
+        CrossAccountShare::query()->whereKey($ids->all())->whereIn('status', $waiting)->update([
             'status' => CollaborationInvitationStatus::Revoked->value,
             'revoked_at' => now(),
             'email' => null,
@@ -508,8 +535,8 @@ class CrossAccountShares
     /**
      * O mesmo elemento para o mesmo endereço: recusado enquanto houver uma partilha à espera de
      * resposta ou aceite; depois de uma que terminou sem aceitação, só `repeat_after_days` depois do
-     * fim da VALIDADE — também se foi recusada —, para que a data nunca revele uma recusa. Uma que
-     * quem enviou retirou não impede de enviar de novo.
+     * fim da VALIDADE — também se foi recusada ou retirada antes de aceite —, para que a data nunca
+     * revele uma recusa. Uma que foi aceite e depois retirada não impede de enviar de novo.
      */
     private function ensureMayRepeat(User $sender, Instrument $instrument, string $hash): void
     {
@@ -518,7 +545,11 @@ class CrossAccountShares
             ->where('email_hash', $hash)
             ->where('source_organization_id', $instrument->organization_id)
             ->where('source_material_id', $instrument->getKey())
-            ->whereIn('status', [CollaborationInvitationStatus::Pending->value, CollaborationInvitationStatus::Declined->value, CollaborationInvitationStatus::Expired->value, CollaborationInvitationStatus::Accepted->value])
+            ->where(fn (Builder $counting) => $counting
+                ->whereIn('status', [CollaborationInvitationStatus::Pending->value, CollaborationInvitationStatus::Declined->value, CollaborationInvitationStatus::Expired->value, CollaborationInvitationStatus::Accepted->value])
+                ->orWhere(fn (Builder $revoked) => $revoked
+                    ->where('status', CollaborationInvitationStatus::Revoked->value)
+                    ->whereNull('recipient_id')))
             ->orderByDesc('expires_at')
             ->first();
 
@@ -530,7 +561,7 @@ class CrossAccountShares
             throw ValidationException::withMessages(['email' => (string) __('Já partilhou este elemento com este endereço.')]);
         }
 
-        if ($previous->expires_at->isFuture()) {
+        if ($previous->expires_at->isFuture() && $previous->status !== CollaborationInvitationStatus::Revoked) {
             throw ValidationException::withMessages(['email' => (string) __('Já partilhou este elemento com este endereço; a partilha ainda está à espera de resposta.')]);
         }
 

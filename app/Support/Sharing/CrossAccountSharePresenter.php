@@ -18,8 +18,10 @@ use Illuminate\Support\Str;
  * (InstrumentController::presentImportSource), para a caixa de importação não mudar de contrato:
  * a `ulid` passa a ser a da partilha e a de cada questão o índice cego da fotografia. Os domínios
  * correspondem-se aos da turma de destino por CÓDIGO exato e, sem ele, por NOME normalizado
- * (minúsculas, sem acentos); o que não corresponde fica sem domínio e é listado em
- * `unmatched_domains` — nunca há correspondências por semelhança.
+ * (minúsculas, sem acentos); o que não corresponde é listado em `unmatched_domains`, e a questão
+ * que tenha UM domínio sem correspondência fica toda sem domínio (nunca uma distribuição parcial que
+ * não soma 100 %). Quando o código coincide mas o nome é outro, `renamed_domains` diz «X passou a Y».
+ * Nunca há correspondências por semelhança.
  */
 final class CrossAccountSharePresenter
 {
@@ -37,30 +39,46 @@ final class CrossAccountSharePresenter
 
         $byCode = [];
         $byName = [];
+        $names = [];
 
         foreach ($destinationDomains as $domain) {
             $byCode[(string) $domain->code] ??= (int) $domain->getKey();
             $byName[self::normalize((string) $domain->name)] ??= (int) $domain->getKey();
+            $names[(int) $domain->getKey()] = (string) $domain->name;
         }
 
         $unmatched = [];
+        $renamed = [];
         $items = [];
 
         foreach ((array) ($snapshot['items'] ?? []) as $item) {
             $domains = [];
+            $complete = true;
 
             foreach ((array) ($item['domains'] ?? []) as $allocation) {
                 $code = (string) ($allocation['code'] ?? '');
                 $name = (string) ($allocation['name'] ?? '');
-                $domainId = $byCode[$code] ?? $byName[self::normalize($name)] ?? null;
+                $byItsCode = $byCode[$code] ?? null;
+                $domainId = $byItsCode ?? $byName[self::normalize($name)] ?? null;
 
                 if ($domainId === null) {
                     $unmatched[$code.'|'.$name] = $name !== '' ? $name : $code;
+                    $complete = false;
 
                     continue;
                 }
 
+                if ($byItsCode !== null && self::normalize($name) !== self::normalize($names[$domainId] ?? '')) {
+                    $renamed[$code.'|'.$name] = (string) __(':from passou a :to', ['from' => $name, 'to' => $names[$domainId] ?? '']);
+                }
+
                 $domains[] = ['domain_id' => $domainId, 'allocation_percent' => (float) ($allocation['allocation_percent'] ?? 0)];
+            }
+
+            // Uma questão com algum domínio sem correspondência fica toda sem domínio: o aviso diz
+            // quais faltam, e o professor distribui a cotação de novo.
+            if (! $complete) {
+                $domains = [];
             }
 
             $items[] = [
@@ -86,6 +104,7 @@ final class CrossAccountSharePresenter
             'shared_by_name' => (string) $share->sender?->name,
             'subject_label' => isset($snapshot['subject_label']) ? (string) $snapshot['subject_label'] : null,
             'unmatched_domains' => array_values($unmatched),
+            'renamed_domains' => array_values($renamed),
         ];
     }
 
@@ -130,7 +149,10 @@ final class CrossAccountSharePresenter
                 'points_possible' => isset($item['points_possible']) ? (float) $item['points_possible'] : null,
                 'is_bonus' => (bool) ($item['is_bonus'] ?? false),
                 'criterion_note' => $item['criterion_note'] ?? null,
-                'domains' => array_values(array_map(fn (array $domain): string => (string) ($domain['name'] ?? $domain['code'] ?? ''), (array) ($item['domains'] ?? []))),
+                'domains' => array_values(array_map(fn (array $domain): array => [
+                    'name' => (string) ($domain['name'] ?? $domain['code'] ?? ''),
+                    'allocation_percent' => (float) ($domain['allocation_percent'] ?? 0),
+                ], (array) ($item['domains'] ?? []))),
             ], array_filter((array) ($snapshot['items'] ?? []), 'is_array'))),
         ];
     }
@@ -172,6 +194,9 @@ final class CrossAccountSharePresenter
             'recipient' => $accepted ? (string) $share->recipient?->name : $share->email,
             'sent_on' => $share->created_at->toDateString(),
             'can_revoke' => $accepted || $share->labelForSender() === __('À espera de resposta'),
+            // A página da partilha só existe enquanto houver conteúdo (retirada, expirada ou com uma
+            // das contas encerrada, já não há).
+            'can_open' => is_array($share->snapshot),
         ];
     }
 

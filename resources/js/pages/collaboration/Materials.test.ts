@@ -101,4 +101,48 @@ describe('Materials', () => {
             wrapper.find('[data-testid="collaboration-sections"]').exists(),
         ).toBe(false);
     });
+
+    it('says why sharing is not available, and links to what was sent', () => {
+        const wrapper = mount(Materials, {
+            props: props({
+                tab: 'por-mim',
+                canInitiate: false,
+                initiateBlocked: 'unverified',
+                sent: [
+                    {
+                        ulid: 'S9',
+                        title: 'Ficha',
+                        status: 'accepted',
+                        status_label: 'Aceite',
+                        recipient: 'Colega',
+                        sent_on: '2026-10-15',
+                        can_revoke: true,
+                        can_open: true,
+                    },
+                    {
+                        ulid: 'S8',
+                        title: 'Ficha retirada',
+                        status: 'ended',
+                        status_label: 'Retirada',
+                        recipient: null,
+                        sent_on: '2026-10-14',
+                        can_revoke: false,
+                        can_open: false,
+                    },
+                ],
+            }),
+        });
+
+        expect(
+            wrapper.findAll('[data-testid="materials-open-sent"]'),
+        ).toHaveLength(1);
+        expect(
+            wrapper.get('[data-testid="materials-initiate-blocked"]').text(),
+        ).toContain('confirme primeiro o seu endereço de email');
+        expect(
+            wrapper
+                .get('[data-testid="materials-open-sent"]')
+                .attributes('href'),
+        ).toBe('/colaboracao/materiais/S9');
+    });
 });

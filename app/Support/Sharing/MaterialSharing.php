@@ -106,6 +106,21 @@ final class MaterialSharing
             && $this->entitlements->allows('collaboration');
     }
 
+    /**
+     * Porque é que quem participa não pode iniciar: a data legal ainda não vigora, o email está por
+     * confirmar, ou o plano da organização atual não inclui `collaboration_initiate`.
+     *
+     * @return 'legal'|'unverified'|'plan'
+     */
+    public function initiateBlockedReason(User $user): string
+    {
+        return match (true) {
+            ! self::legalInForce() => 'legal',
+            ! $user->hasVerifiedEmail() => 'unverified',
+            default => 'plan',
+        };
+    }
+
     /** Pode partilhar materiais da organização atual com outras contas (`collaboration_initiate`). */
     public function mayInitiate(?User $user): bool
     {
