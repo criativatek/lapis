@@ -58,7 +58,12 @@ const props = defineProps<{
     document: LegalDocument;
     controller: Controller;
     /** Só nas condições de uma área experimental com os pedidos abertos: o botão do pedido. */
-    requestAccess?: { area: string; label: string } | null;
+    requestAccess?: {
+        area: string;
+        label: string;
+        /** Como se adere: pedir (`request`) ou ativar (`self_service`). */
+        activation?: 'request' | 'self_service';
+    } | null;
 }>();
 
 const page = usePage();
@@ -245,9 +250,18 @@ const identity = computed(() =>
                     data-test="legal-request-access"
                 >
                     <p class="mb-4 text-sm text-muted-foreground">
-                        Para aderir, peça o acesso: no passo seguinte aceita
-                        estas condições e envia o pedido. A resposta aparece na
-                        aplicação.
+                        <template
+                            v-if="requestAccess.activation === 'self_service'"
+                        >
+                            Para aderir, ative o acesso: no passo seguinte
+                            aceita estas condições e a área fica disponível de
+                            imediato.
+                        </template>
+                        <template v-else>
+                            Para aderir, peça o acesso: no passo seguinte aceita
+                            estas condições e envia o pedido. A resposta aparece
+                            na aplicação.
+                        </template>
                     </p>
                     <RequestAccessButton
                         :area="requestAccess.area"

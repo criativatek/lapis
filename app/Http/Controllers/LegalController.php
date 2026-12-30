@@ -89,8 +89,8 @@ class LegalController extends Controller
             'document' => $document,
             'controller' => LegalDocuments::controller(),
             'requestAccess' => $document['accepted_copy'] ? null : match ($area->activation()) {
-                ExperimentalArea::REQUEST => ['area' => $area->key(), 'label' => __('Pedir acesso experimental')],
-                ExperimentalArea::SELF_SERVICE => ['area' => $area->key(), 'label' => __('Ativar o acesso experimental')],
+                ExperimentalArea::REQUEST => ['area' => $area->key(), 'label' => __('Pedir acesso experimental'), 'activation' => ExperimentalArea::REQUEST],
+                ExperimentalArea::SELF_SERVICE => ['area' => $area->key(), 'label' => __('Ativar o acesso experimental'), 'activation' => ExperimentalArea::SELF_SERVICE],
                 default => null,
             },
         ]);

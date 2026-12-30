@@ -179,7 +179,7 @@ class ExperimentalAccessRequestTest extends TestCase
 
         $this->get('/condicoes-educacao-especial')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('legal/Document')
-                ->where('requestAccess', ['area' => 'accompaniment', 'label' => 'Ativar o acesso experimental'])
+                ->where('requestAccess', ['area' => 'accompaniment', 'label' => 'Ativar o acesso experimental', 'activation' => 'self_service'])
                 ->where('document.version', ExperimentalAreaConditions::version($this->area())));
 
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
@@ -208,7 +208,7 @@ class ExperimentalAccessRequestTest extends TestCase
         $response = $this->get('/condicoes-educacao-especial')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('legal/Document')
                 ->where('document.effective_from', '2026-10-01')
-                ->where('requestAccess', ['area' => 'accompaniment', 'label' => 'Pedir acesso experimental']));
+                ->where('requestAccess', ['area' => 'accompaniment', 'label' => 'Pedir acesso experimental', 'activation' => 'request']));
 
         /** @var array{sections: list<array{heading: string, body: list<string>}>, intro: string, related: list<array{href: string}>} $document */
         $document = $response->viewData('page')['props']['document'];
