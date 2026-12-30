@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { computed, nextTick, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import ConsequenceConfirmDialog from '@/components/collaboration/ConsequenceConfirmDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -75,24 +75,51 @@ const errors = ref<Record<string, string>>({});
 const revoking = ref<string | null>(null);
 // A partilha cuja retirada se está a confirmar (retirar apaga de imediato e não tem volta).
 const confirmingRevoke = ref<AccountShareRow | null>(null);
-// Depois de retirar, o botão que abriu a confirmação deixa de existir: o foco vai para o título
-// visível da lista e, se a lista já não aparecer, para o campo do email (controlo visível).
+// Depois de retirar, o botão que abriu a confirmação deixa de existir. O destino do foco decide-se
+// no clique, antes do pedido: a lista só volta do servidor DEPOIS do sucesso (o diálogo recarrega-a
+// a seguir), e perguntar então se ela ainda existe encontraria a lista antiga. Com outras partilhas
+// a ficar, o foco vai para o título da lista; se era a única, para o controlo principal do passo
+// (o campo do e-mail, ou o título da pré-visualização), que continua lá depois da recarga.
 const listHeading = ref<HTMLElement | null>(null);
 const emailInput = ref<{ $el?: HTMLElement } | null>(null);
+const previewHeading = ref<HTMLElement | null>(null);
+type RevokeFocus = 'list' | 'primary';
+let revokeFocus: RevokeFocus | null = null;
 let focusAfterRevoke = false;
+// Retirada feita, recarga da lista por chegar: volta a aplicar o destino quando ela chegar.
+let focusAfterReload = false;
 
-function focusAfterRevoking(): void {
-    if (listHeading.value) {
-        listHeading.value.focus();
-
-        return;
-    }
-
+function focusEmail(): void {
     const field = emailInput.value?.$el;
     (field instanceof HTMLInputElement
         ? field
         : field?.querySelector('input')
     )?.focus();
+}
+
+function focusPrimary(): void {
+    if (step.value === 'preview' && previewHeading.value) {
+        previewHeading.value.focus();
+
+        return;
+    }
+
+    focusEmail();
+}
+
+function focusAfterRevoking(): void {
+    if (revokeFocus === 'list' && listHeading.value) {
+        listHeading.value.focus();
+
+        return;
+    }
+
+    focusPrimary();
+}
+
+function askRevoke(item: AccountShareRow): void {
+    revokeFocus = shares.value.length <= 1 ? 'primary' : 'list';
+    confirmingRevoke.value = item;
 }
 
 function onRevokeDialogClosed(event: Event): void {
@@ -110,6 +137,22 @@ const emailErrorId = useId();
 
 const messageMax = computed(() => props.accountSharing?.message_max ?? 500);
 const shares = computed(() => props.accountSharing?.shares ?? []);
+// A lista recarregada chegou depois da retirada: o destino decidido no clique aplica-se de novo
+// (o título da lista pode ter saído com a última partilha).
+watch(shares, () => {
+    if (!focusAfterReload) {
+        return;
+    }
+
+    focusAfterReload = false;
+    void nextTick(focusAfterRevoking);
+});
+
+// Ao mudar de passo, o botão carregado deixa de existir: o foco segue para o passo novo.
+watch(step, (current) => {
+    void nextTick(current === 'preview' ? focusPrimary : focusEmail);
+});
+
 const emailLooksValid = computed(() =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()),
 );
@@ -269,6 +312,7 @@ function revoke(shareUlid: string): void {
                 preserveScroll: true,
                 onSuccess: () => {
                     focusAfterRevoke = true;
+                    focusAfterReload = true;
                     emit('revoked');
                 },
                 onFinish: () => {
@@ -388,7 +432,14 @@ function revoke(shareUlid: string): void {
                 class="space-y-2 rounded-lg border border-dashed border-border p-3"
                 data-testid="account-share-preview-content"
             >
-                <h3 class="text-sm font-medium">O que a pessoa vai receber</h3>
+                <h3
+                    ref="previewHeading"
+                    tabindex="-1"
+                    class="text-sm font-medium outline-none"
+                    data-testid="account-share-preview-heading"
+                >
+                    O que a pessoa vai receber
+                </h3>
                 <p class="text-sm">
                     <strong class="font-medium">{{
                         preview.content.title
@@ -522,7 +573,7 @@ function revoke(shareUlid: string): void {
                         :disabled="revoking !== null"
                         :aria-label="`Retirar a partilha com ${item.recipient}`"
                         data-testid="account-share-revoke"
-                        @click="confirmingRevoke = item"
+                        @click="askRevoke(item)"
                     >
                         Retirar
                     </Button>

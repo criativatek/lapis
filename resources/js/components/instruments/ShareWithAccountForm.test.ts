@@ -472,4 +472,96 @@ describe('ShareWithAccountForm, review fixes', () => {
         );
         inertia.post.mockReset();
     });
+
+    it('revoking the only share sends the focus to the email field, even though the list comes back after the success', async () => {
+        const row = {
+            ulid: 'S1',
+            title: 'Ficha',
+            status: 'pending' as const,
+            status_label: 'À espera de resposta',
+            recipient: 'colega@example.test',
+            sent_on: '2026-10-15',
+            can_revoke: true,
+        };
+        const wrapper = mount(ShareWithAccountForm, {
+            props: {
+                instrumentUlid: 'INS',
+                accountSharing: { message_max: 500, shares: [row] },
+            },
+            attachTo: document.body,
+        });
+        // A ordem real: o sucesso chega com a lista antiga, e o diálogo só depois a recarrega.
+        inertia.post.mockImplementation(
+            (
+                _url: string,
+                _data: unknown,
+                options: { onSuccess?: () => void; onFinish?: () => void },
+            ) => {
+                options.onSuccess?.();
+                options.onFinish?.();
+            },
+        );
+
+        await wrapper
+            .get('[data-testid="account-share-revoke"]')
+            .trigger('click');
+        await flushPromises();
+        (
+            document.body.querySelector(
+                '[data-testid="account-share-revoke-confirm-confirm"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flushPromises();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        await flushPromises();
+
+        expect(wrapper.emitted('revoked')).toHaveLength(1);
+        const email = wrapper.get(
+            '[data-testid="account-share-email"]',
+        ).element;
+        expect(document.activeElement).toBe(email);
+
+        // A recarga chega: a lista sai, e o foco não cai no corpo da página.
+        await wrapper.setProps({
+            accountSharing: { message_max: 500, shares: [] },
+        });
+        await flushPromises();
+
+        expect(
+            wrapper.find('[data-testid="account-share-list-heading"]').exists(),
+        ).toBe(false);
+        expect(document.activeElement).toBe(email);
+        expect(document.activeElement).not.toBe(document.body);
+        inertia.post.mockReset();
+    });
+
+    it('moving to the preview focuses its heading, and going back focuses the email field', async () => {
+        mockFetch();
+        const wrapper = mount(ShareWithAccountForm, {
+            props: { instrumentUlid: 'INS' },
+            attachTo: document.body,
+        });
+
+        await wrapper
+            .get('[data-testid="account-share-email"]')
+            .setValue('colega@example.test');
+        await wrapper
+            .get('[data-testid="account-share-preview"]')
+            .trigger('click');
+        await flushPromises();
+
+        expect(document.activeElement).toBe(
+            wrapper.get('[data-testid="account-share-preview-heading"]')
+                .element,
+        );
+
+        await wrapper
+            .get('[data-testid="account-share-back"]')
+            .trigger('click');
+        await flushPromises();
+
+        expect(document.activeElement).toBe(
+            wrapper.get('[data-testid="account-share-email"]').element,
+        );
+    });
 });
