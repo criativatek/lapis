@@ -1341,7 +1341,7 @@ class LegalDocuments
                         'O acesso aos dados está limitado a quem precisa dele para operar e manter o serviço, e essas pessoas estão vinculadas a um dever de confidencialidade.',
                         'A aplicação permite que pessoal técnico especificamente autorizado aceda a uma conta para prestar assistência, diagnosticar uma anomalia, fazer manutenção, proteger a segurança do serviço, investigar um incidente ou verificar o correto funcionamento. Esse acesso não depende de ter existido um pedido seu: pode ser iniciado pela nossa própria verificação técnica quando isso se justifique. Fica limitado ao necessário para essas finalidades e é feito apenas por quem foi especificamente autorizado para o efeito.',
                         'Esse acesso fica sempre registado no registo de atividade, identificado como acesso técnico e não como uma ação sua — e não altera a repartição de responsabilidades descrita neste acordo: continuamos subcontratantes quanto aos dados dos alunos, mesmo quando o acesso técnico implica vê-los para reproduzir ou verificar um problema.',
-                        ...(self::describesSpecialEducation() ? ['Na área «Educação Especial e Inclusão», o acesso técnico é só de leitura: durante uma sessão de suporte técnico, a aplicação recusa qualquer alteração aos dados dessa área.'] : []),
+                        ...(self::describesSpecialEducation() ? ['Na área «Educação Especial e Inclusão», o acesso técnico é só de leitura: durante uma sessão de suporte técnico, a aplicação recusa criar, alterar ou eliminar acompanhamentos, objetivos, apoios, sessões do diário, medidas, perfis pedagógicos, registos da caderneta e sínteses.'] : []),
                     ],
                 ],
                 [

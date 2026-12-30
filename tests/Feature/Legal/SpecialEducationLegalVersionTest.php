@@ -265,6 +265,10 @@ class SpecialEducationLegalVersionTest extends TestCase
 
         $this->assertStringContainsString('nunca são transmitidos a um subcontratante de inteligência artificial', $this->section('processing', 'As suas instruções'));
         $this->assertStringContainsString('o acesso técnico é só de leitura', $this->section('processing', 'Confidencialidade'));
+        // Restrita às categorias que a Política enumera em «Acesso técnico»: a identificação de um aluno com turma
+        // edita-se fora da área (`classes.students.update`), e o Acordo não pode prometer mais do que a guarda cobre.
+        $this->assertStringContainsString('a aplicação recusa criar, alterar ou eliminar acompanhamentos, objetivos, apoios, sessões do diário, medidas, perfis pedagógicos, registos da caderneta e sínteses.', $this->section('processing', 'Confidencialidade'));
+        $this->assertStringNotContainsString('recusa qualquer alteração aos dados dessa área', $this->section('processing', 'Confidencialidade'));
         $this->assertStringContainsString('para a avaliação de impacto que lhe caiba fazer', $this->section('processing', 'Apoio ao responsável pelo tratamento'));
     }
 
