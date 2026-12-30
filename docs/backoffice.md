@@ -571,10 +571,11 @@ nem versões de plano.
      indisponível e a página das condições dizem «Ativar o acesso experimental».
      **Uma recusa não impede ativar depois:** em `self_service`, quem teve um pedido recusado (ou
      encerrado sem decisão, ou retirado) pode ativar a área como qualquer outra conta pessoal, e o
-     ecrã di-lo («Agora pode ativar a área…»). Para impedir uma conta concreta de aderir, usa-se a
-     exceção de módulo (Admin › ficha comercial, `organization_module_overrides` com
-     `enabled=false` para `accompaniment`): a ativação e o pedido respeitam-na e a área fica
-     fechada mesmo com uma concessão. Revogar uma concessão da área também impede nova adesão. No
+     ecrã di-lo («Agora pode ativar a área…»). Para tirar a área a uma conta que já aderiu,
+     revoga-se a concessão na ficha comercial da conta (Admin › Comercial › conta › atribuições,
+     «Revogar»; `admin.accounts.capability-grants.revoke`): a área fecha e, com uma concessão do
+     módulo revogada, a conta deixa de poder pedir ou ativar (`ExperimentalAreaActivation`). Não há
+     na interface um bloqueio prévio de uma conta que ainda não aderiu. No
      Backoffice, um pedido fechado pela ativação aparece como «Aprovado · fechado pela ativação do
      professor».
    - Auditoria só com ids: `experimental_area.requested`, `experimental_area.request_withdrawn`,
