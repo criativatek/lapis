@@ -1140,7 +1140,7 @@ class ExperimentalAccessRequestTest extends TestCase
     }
 
     #[Test]
-    public function the_request_and_the_closing_lock_the_organization_and_the_pending_request(): void
+    public function the_request_locks_the_organization_and_the_closing_locks_it_before_the_request(): void
     {
         $this->open();
         $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
@@ -1155,8 +1155,16 @@ class ExperimentalAccessRequestTest extends TestCase
         });
 
         $this->requestAs($this->teacher, $this->organization)->assertSessionHasErrors('area');
-        $this->assertTrue(collect($queries)->contains(fn (string $sql): bool => str_contains($sql, 'experimental_access_requests')
-            && str_contains($sql, 'pending_module_key') && str_ends_with($sql, $lock)), 'O pendente lê-se com bloqueio.');
+        // O pedido bloqueia a organização e só DEPOIS lê o pendente — sem `for update` próprio (P3-1):
+        // em MySQL, um `FOR UPDATE` sobre um pendente inexistente bloquearia o intervalo do índice, e
+        // com ele os pedidos de outras organizações.
+        $organizationRead = collect($queries)->search(fn (string $sql): bool => (str_contains($sql, 'from `organizations`') || str_contains($sql, 'from "organizations"'))
+            && str_ends_with($sql, $lock));
+        $pendingRead = collect($queries)->search(fn (string $sql): bool => str_contains($sql, 'experimental_access_requests') && str_contains($sql, 'pending_module_key'));
+        $this->assertNotFalse($organizationRead, 'O pedido bloqueia a organização.');
+        $this->assertNotFalse($pendingRead, 'O pedido lê o pendente.');
+        $this->assertLessThan($pendingRead, $organizationRead, 'A organização bloqueia-se antes de ler o pendente.');
+        $this->assertStringNotContainsString('for update', $queries[$pendingRead], 'O pendente lê-se sem bloqueio próprio.');
 
         $queries = [];
         $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/decline")->assertSessionHasNoErrors();
