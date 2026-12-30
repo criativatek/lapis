@@ -13,6 +13,7 @@ import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotic
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { GridDraftScope } from '@/composables/useGridDraft';
+import { useHigherEducationConditionsLink } from '@/composables/useHigherEducationConditionsLink';
 import {
     cellKey,
     studentKey,
@@ -74,6 +75,8 @@ const commentingName = computed(
         )?.name ?? '',
 );
 
+// Sem 2FA, os avisos do portão levam a Configurações › Segurança; senão, às condições.
+const conditionsLink = useHigherEducationConditionsLink();
 const base = `/superior/grelhas/${props.grid.ulid}`;
 const unitUrl = `/superior/unidades/${props.unit.ulid}?separador=classificacoes`;
 
@@ -472,8 +475,13 @@ async function leaveTo(url: string, purpose: string): Promise<void> {
             data-test="conditions-notice"
         >
             {{ conditionsNotice }}
-            <a href="/superior/condicoes" class="text-primary underline"
-                >Ver condições</a
+            <a
+                :href="conditionsLink.href"
+                target="_blank"
+                rel="noopener"
+                class="text-primary underline"
+                data-test="conditions-notice-link"
+                >{{ conditionsLink.label }}</a
             >
         </p>
         <PageHeader
@@ -608,10 +616,14 @@ async function leaveTo(url: string, purpose: string): Promise<void> {
                 {{ sync.failure.value }}
                 <a
                     v-if="sync.conditions.value"
-                    href="/superior/condicoes"
+                    :href="(sync.conditionsAction.value ?? conditionsLink).href"
                     target="_blank"
+                    rel="noopener"
                     class="text-primary underline"
-                    >Ver condições</a
+                    data-test="save-failure-conditions-link"
+                    >{{
+                        (sync.conditionsAction.value ?? conditionsLink).label
+                    }}</a
                 >
             </p>
             <p

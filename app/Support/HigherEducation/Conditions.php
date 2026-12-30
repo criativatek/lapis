@@ -61,6 +61,19 @@ final class Conditions
             : __('Antes de alterar dados do ensino superior, é preciso aceitar as condições em vigor. Nada foi gravado.');
     }
 
+    /**
+     * Para onde leva o aviso da recusa: sem a autenticação em dois passos, a Configurações › Segurança
+     * (onde se ativa); senão, às condições (onde se aceitam).
+     *
+     * @return array{label: string, href: string}
+     */
+    public static function refusalAction(Organization $organization, User $user): array
+    {
+        return self::needsTwoFactor($organization, $user)
+            ? ['label' => __('Ativar a autenticação em dois passos'), 'href' => route('security.edit')]
+            : ['label' => __('Ver condições'), 'href' => route('higher-education.conditions')];
+    }
+
     public static function version(string $mode): string
     {
         return (string) config("higher_education_conditions.{$mode}.version");

@@ -9,11 +9,14 @@ use App\Models\CalculationSnapshot;
 use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\ClassificationStatus;
+use App\Models\EducationLevel;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\SchoolClass;
 use App\Models\SnapshotTrigger;
+use App\Models\Subject;
 use App\Models\User;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia;
@@ -663,5 +666,24 @@ class AcademicYearTest extends TestCase
         $this->actingAs($user)->post('/academic-years', $this->validPayload())->assertRedirect('/academic-years');
 
         $this->assertArrayNotHasKey('toast', session('inertia.flash_data') ?? []);
+    }
+
+    #[Test]
+    public function the_subject_of_a_higher_education_unit_does_not_hide_the_next_step(): void
+    {
+        $user = User::factory()->create();
+        $organization = $user->personalOrganization();
+        // Uma unidade curricular do superior: a sua disciplina não é uma disciplina da escola.
+        app(CurrentOrganization::class)->runFor($organization, function () use ($organization): void {
+            SchoolClass::factory()->recycle($organization)->create([
+                'academic_year_id' => AcademicYear::factory()->recycle($organization)->create(['education_level' => EducationLevel::Higher, 'label' => '2026/2027 Superior'])->id,
+                'subject_id' => Subject::factory()->recycle($organization)->create()->id,
+                'grade_level' => null,
+            ]);
+        });
+
+        $this->actingAs($user)->post('/academic-years', $this->validPayload())->assertRedirect('/academic-years');
+
+        $this->assertSame(['label' => 'Seguinte: disciplinas →', 'href' => '/subjects'], session('inertia.flash_data')['toast']['action']);
     }
 }
