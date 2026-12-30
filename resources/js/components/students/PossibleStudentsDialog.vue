@@ -46,9 +46,15 @@ const emit = defineEmits<{
         <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-test="possible-students-dialog">
             <DialogHeader>
                 <DialogTitle>Já existe um aluno parecido</DialogTitle>
-                <DialogDescription>
+                <DialogDescription v-if="canUse">
                     Compare o código, o processo e as turmas que aparecem. Um nome parecido não basta para concluir que é a mesma pessoa. Se for, use o aluno que já existe: fica com o mesmo
                     nome, código e história. Se é outro aluno, crie um novo.
+                </DialogDescription>
+                <!-- Sem «Usar este aluno» (sessão de suporte técnico): o texto não manda fazer o que
+                     o ecrã não oferece. -->
+                <DialogDescription v-else data-test="possible-students-cannot-use">
+                    Compare o código, o processo e as turmas que aparecem. Um nome parecido não basta para concluir que é a mesma pessoa. Numa sessão de suporte técnico não é possível
+                    usar o aluno que já existe: se for o mesmo, não crie outro, porque só o professor o pode acrescentar a esta turma. Se é outro aluno, crie um novo.
                 </DialogDescription>
             </DialogHeader>
 
