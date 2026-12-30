@@ -72,7 +72,8 @@ contas (`lapis.personal_collaboration.invitation_days` e `purge_after_days`), qu
 | Partilhas enviadas por conta e por dia | 30 |
 | Partilhas à espera de resposta, em simultâneo | 50 |
 | O mesmo elemento para o mesmo endereço | Recusado enquanto houver uma à espera ou aceite; depois de uma que terminou sem aceitação (expirada, recusada ou retirada antes de aceite), só 30 dias depois do fim da validade (a data nunca revela uma recusa) |
-| Envio | `throttle:20,1` |
+| Pré-visualização | `throttle:60,1,material-share-preview` (contador próprio) |
+| Envio | `throttle:20,1,material-share-send` (contador próprio: esgotar as pré-visualizações não bloqueia o envio) |
 | Denúncia | `throttle:6,1`; o suporte vê as contas envolvidas com `collaboration:report-lookup material-partilha:<ULID>`, nunca o conteúdo |
 
 ## 4. Fim de vida
@@ -91,7 +92,8 @@ contas (`lapis.personal_collaboration.invitation_days` e `purge_after_days`), qu
 - **Encerramento em curso:** recusar, bloquear e retirar continuam possíveis (`EnsureAccountIsOperational`);
   aceitar, não.
 - **Saída ou remoção de uma instituição:** as partilhas **à espera de resposta** de elementos dessa instituição
-  terminam; as aceites ficam (as cópias são independentes).
+  terminam; as aceites ficam (as cópias são independentes). O envio volta a confirmar, dentro da transação e com a
+  linha da organização bloqueada, que quem envia ainda é membro: um envio simultâneo à saída nunca fica pendente.
 - **Exportação e backup:** `cross_account_shares` e `instrument_origins` não viajam; a cópia é um elemento como os
   outros e viaja como tal. Não muda a versão do esquema.
 

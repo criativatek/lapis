@@ -64,6 +64,13 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
     {
         parent::setUp();
         $this->freezeToday();
+        // A partilha de materiais entre contas ligada e com os textos legais em vigor: sem a chave, as
+        // rotas `partilhas-externas` responderiam 404 antes da guarda, e a matriz não provaria nada nelas.
+        config([
+            'lapis.personal_collaboration_enabled' => true,
+            'lapis.material_sharing_enabled' => true,
+            'lapis.legal.material_sharing_effective_from' => '2026-01-01',
+        ]);
 
         $head = $this->plainUser('Responsável Matriz');
         $this->teacher = $this->plainUser('Docente Matriz');
@@ -159,12 +166,6 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
                 $others = array_diff($route->parameterNames(), [$parameter, 'class']);
 
                 if ($others !== [] || ltrim($route->getActionName(), '\\') === RedirectController::class) {
-                    continue;
-                }
-
-                // A partilha de materiais entre contas está desligada por chave (`material-sharing`), que
-                // responde 404 antes de tudo: não é uma recusa por regime, e na escola não prova nada.
-                if (! $expectRefusal && in_array('material-sharing', $route->gatherMiddleware(), true)) {
                     continue;
                 }
 

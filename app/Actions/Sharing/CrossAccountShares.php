@@ -10,6 +10,7 @@ use App\Models\CrossAccountShare;
 use App\Models\Instrument;
 use App\Models\InstrumentOrigin;
 use App\Models\InstrumentOriginType;
+use App\Models\Organization;
 use App\Models\PersonalCollaborationSetting;
 use App\Models\SharedMaterialType;
 use App\Models\User;
@@ -73,6 +74,13 @@ class CrossAccountShares
         $notify = true;
 
         $share = DB::transaction(function () use ($sender, $instrument, $email, $message, $hash, $previewedHash, &$notify): CrossAccountShare {
+            // Quem envia ainda pertence à organização do elemento? A saída de uma instituição bloqueia a
+            // linha da organização (LeaveOrganization, RemoveOrganizationMember) antes de terminar as
+            // pendentes: com o bloqueio partilhado, ou este envio espera pela saída e é recusado, ou a
+            // saída espera por ele e termina-o. Antes do bloqueio da conta, pela mesma ordem da saída.
+            $organization = Organization::query()->whereKey($instrument->organization_id)->sharedLock()->first();
+            abort_if($organization === null || ! $organization->members()->whereKey($sender->getKey())->exists(), 403);
+
             // Bloqueia a conta de quem envia: dois envios ao mesmo tempo não passam os limites.
             User::query()->whereKey($sender->getKey())->lockForUpdate()->first();
 

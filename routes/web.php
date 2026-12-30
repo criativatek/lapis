@@ -1333,9 +1333,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // escola (InstrumentAccountShareController). Desligada por chave (`material-sharing`); enviar
         // exige `collaboration_initiate` na organização atual.
         Route::middleware(['material-sharing', 'module:collaboration_initiate'])->group(function () {
-            // POST: a mensagem que se pré-visualiza não vai no URL nem nos registos.
-            Route::middleware('throttle:60,1')->post('instruments/{instrument}/partilhas-externas/pre-visualizacao', [InstrumentAccountShareController::class, 'preview'])->name('instruments.account-shares.preview');
-            Route::middleware('throttle:20,1')->post('instruments/{instrument}/partilhas-externas', [InstrumentAccountShareController::class, 'store'])->name('instruments.account-shares.store');
+            // POST: a mensagem que se pré-visualiza não vai no URL nem nos registos. Cada limite tem o
+            // seu prefixo: sem ele, os `throttle` do mesmo utilizador partilham um contador.
+            Route::middleware('throttle:60,1,material-share-preview')->post('instruments/{instrument}/partilhas-externas/pre-visualizacao', [InstrumentAccountShareController::class, 'preview'])->name('instruments.account-shares.preview');
+            Route::middleware('throttle:20,1,material-share-send')->post('instruments/{instrument}/partilhas-externas', [InstrumentAccountShareController::class, 'store'])->name('instruments.account-shares.store');
         });
     });
 

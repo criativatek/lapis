@@ -46,6 +46,7 @@ use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
 use ZipArchive;
@@ -1469,6 +1470,44 @@ class CrossAccountShareTest extends TestCase
 
         $this->preview($this->author, $this->authorOrg, $this->instrument)->assertNotFound();
         $this->actAs($this->author, $this->authorOrg)->post("/instruments/{$this->instrument->ulid}/partilhas-externas", ['email' => 'x@example.test'])->assertNotFound();
+    }
+
+    #[Test]
+    public function exhausting_the_previews_does_not_block_the_send(): void
+    {
+        $hash = $this->preview($this->author, $this->authorOrg, $this->instrument)->assertOk()->json('snapshot_hash');
+
+        // O primeiro pedido já contou: mais 59 esgotam as 60 pré-visualizações por minuto.
+        for ($attempt = 2; $attempt <= 60; $attempt++) {
+            $this->preview($this->author, $this->authorOrg, $this->instrument)->assertOk();
+        }
+        $this->preview($this->author, $this->authorOrg, $this->instrument)->assertStatus(429);
+
+        // O envio tem o seu próprio contador.
+        $this->actAs($this->author, $this->authorOrg)
+            ->from("/instruments/{$this->instrument->ulid}")
+            ->post("/instruments/{$this->instrument->ulid}/partilhas-externas", ['email' => 'destinataria@example.test', 'message' => null, 'snapshot_hash' => $hash])
+            ->assertRedirect("/instruments/{$this->instrument->ulid}")
+            ->assertSessionHasNoErrors();
+        $this->assertSame(1, CrossAccountShare::query()->count());
+    }
+
+    #[Test]
+    public function a_sender_who_no_longer_belongs_to_the_organization_cannot_send(): void
+    {
+        $hash = (string) $this->preview($this->author, $this->authorOrg, $this->instrument)->assertOk()->json('snapshot_hash');
+
+        // A saída aconteceu entre a pré-visualização e o envio: nada fica à espera.
+        $this->authorOrg->members()->detach($this->author->id);
+
+        try {
+            $this->inTenant($this->authorOrg, fn () => app(CrossAccountShares::class)->send($this->author, $this->instrument, 'destinataria@example.test', null, $hash));
+            $this->fail('O envio devia ser recusado.');
+        } catch (HttpException $refused) {
+            $this->assertSame(403, $refused->getStatusCode());
+        }
+
+        $this->assertSame(0, CrossAccountShare::query()->count());
     }
 
     #[Test]
