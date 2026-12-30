@@ -1749,6 +1749,21 @@ class CrossAccountShareTest extends TestCase
             ->assertJsonPath('errors.email.0', 'Só pode voltar a partilhar este elemento com este endereço a partir de '.implode('/', array_reverse(explode('-', (string) $promised))).'.');
     }
 
+    /** As mensagens visíveis dizem «e-mail», como o resto da interface. */
+    #[Test]
+    public function the_address_messages_say_e_mail(): void
+    {
+        $this->preview($this->author, $this->authorOrg, $this->instrument, null, 'sem-arroba')->assertStatus(422)
+            ->assertJsonValidationErrors(['email' => 'Indique um endereço de e-mail válido.']);
+
+        $this->actAs($this->author, $this->authorOrg)->from("/instruments/{$this->instrument->ulid}")
+            ->post("/instruments/{$this->instrument->ulid}/partilhas-externas", ['email' => '', 'snapshot_hash' => str_repeat('0', 64)])
+            ->assertSessionHasErrors(['email' => 'Indique o endereço de e-mail da pessoa.']);
+
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $this->assertStringContainsString('com o e-mail confirmado', (string) (session('inertia.flash_data')['toast']['message'] ?? ''));
+    }
+
     #[Test]
     public function the_preview_already_says_what_the_send_would_refuse(): void
     {

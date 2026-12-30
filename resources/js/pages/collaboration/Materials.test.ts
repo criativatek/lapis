@@ -165,7 +165,7 @@ describe('Materials', () => {
         ).toHaveLength(1);
         expect(
             wrapper.get('[data-testid="materials-initiate-blocked"]').text(),
-        ).toContain('confirme primeiro o seu endereço de email');
+        ).toContain('confirme primeiro o seu endereço de e-mail');
         expect(
             wrapper
                 .get('[data-testid="materials-open-sent"]')

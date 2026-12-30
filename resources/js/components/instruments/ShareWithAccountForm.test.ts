@@ -160,7 +160,10 @@ describe('ShareWithAccountForm', () => {
         expect(fetch).not.toHaveBeenCalled();
         expect(
             wrapper.get('[data-testid="account-share-email-error"]').text(),
-        ).toContain('válido');
+        ).toBe('Indique um endereço de e-mail válido.');
+        expect(wrapper.find('label').text()).toBe(
+            'E-mail da pessoa, com conta no Lapispro',
+        );
 
         await wrapper
             .get('[data-testid="account-share-email"]')

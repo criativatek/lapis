@@ -191,7 +191,7 @@ async function showPreview(): Promise<void> {
     if (!emailLooksValid.value || loadingPreview.value) {
         errors.value = emailLooksValid.value
             ? {}
-            : { email: 'Indique um endereço de email válido.' };
+            : { email: 'Indique um endereço de e-mail válido.' };
 
         return;
     }
@@ -343,7 +343,7 @@ function revoke(shareUlid: string): void {
         <template v-if="step === 'compose'">
             <div class="grid gap-1.5">
                 <Label :for="emailId"
-                    >Email da pessoa, com conta no Lapispro</Label
+                    >E-mail da pessoa, com conta no Lapispro</Label
                 >
                 <Input
                     ref="emailInput"

@@ -50,7 +50,7 @@ class InstrumentAccountShareController extends Controller
             'message' => ['nullable', 'string', 'max:2000'],
             'email' => ['nullable', 'string', 'email:rfc', 'max:254'],
         ], [
-            'email.email' => __('Indique um endereço de email válido.'),
+            'email.email' => __('Indique um endereço de e-mail válido.'),
         ]);
 
         // A repetição, o limite diário e o intervalo depois de retirar dizem-se já aqui, não só no envio.
@@ -79,8 +79,8 @@ class InstrumentAccountShareController extends Controller
         ], [
             'snapshot_hash.required' => __('Pré-visualize antes de enviar.'),
             'snapshot_hash.size' => __('Pré-visualize antes de enviar.'),
-            'email.required' => __('Indique o endereço de email da pessoa.'),
-            'email.email' => __('Indique um endereço de email válido.'),
+            'email.required' => __('Indique o endereço de e-mail da pessoa.'),
+            'email.email' => __('Indique um endereço de e-mail válido.'),
         ]);
 
         $this->shares->send($this->user($request), $instrument, (string) $validated['email'], $validated['message'] ?? null, (string) $validated['snapshot_hash']);
@@ -119,7 +119,7 @@ class InstrumentAccountShareController extends Controller
     /** A mesma frase para todos os endereços: com conta, sem conta, por confirmar ou bloqueados. */
     public static function sentMessage(): string
     {
-        return (string) __('Enviado. Se o endereço for de uma conta do Lapispro com o email confirmado, a pessoa vê o material em «Partilhados comigo».');
+        return (string) __('Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado, a pessoa vê o material em «Partilhados comigo».');
     }
 
     private function authorizeSharing(Request $request, Instrument $instrument): void
