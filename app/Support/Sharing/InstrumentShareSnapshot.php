@@ -216,9 +216,10 @@ final class InstrumentShareSnapshot
         }
 
         // As marcas combinatórias (\p{M}: acentos decompostos, NFD, comuns em texto vindo do macOS
-        // ou de um PDF) e os caracteres de formato (\p{Cf}: o hífen suave) ficam DENTRO da palavra:
-        // sem eles, «Simões» em NFD partia-se em «Simo» + «es» e o aviso não disparava.
-        preg_match_all('/[\p{L}\p{N}\p{M}\p{Cf}]+/u', $text, $found);
+        // ou de um PDF) e o hífen suave (U+00AD) ficam DENTRO da palavra: sem eles, «Simões» em NFD
+        // partia-se em «Simo» + «es» e o aviso não disparava. Os outros caracteres de formato (o
+        // espaço de largura zero, U+200B) SEPARAM palavras: «Ana\u{200B}Simões» são duas.
+        preg_match_all('/[\p{L}\p{N}\p{M}\x{00AD}]+/u', $text, $found);
         $words = $found[0];
         $folded = array_map(fn (string $word): string => self::fold($word), $words);
 

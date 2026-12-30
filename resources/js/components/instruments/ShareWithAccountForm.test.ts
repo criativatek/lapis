@@ -403,4 +403,73 @@ describe('ShareWithAccountForm, review fixes', () => {
             'Não foi possível preparar a pré-visualização',
         );
     });
+
+    it('after revoking, the focus goes to the visible list heading, or to the email field when the list is gone', async () => {
+        const row = {
+            ulid: 'S1',
+            title: 'Ficha',
+            status: 'pending' as const,
+            status_label: 'À espera de resposta',
+            recipient: 'colega@example.test',
+            sent_on: '2026-10-15',
+            can_revoke: true,
+        };
+        const wrapper = mount(ShareWithAccountForm, {
+            props: {
+                instrumentUlid: 'INS',
+                accountSharing: {
+                    message_max: 500,
+                    shares: [
+                        row,
+                        { ...row, ulid: 'S2', recipient: 'outra@example.test' },
+                    ],
+                },
+            },
+            attachTo: document.body,
+        });
+        let emptyList = false;
+        inertia.post.mockImplementation(
+            async (
+                _url: string,
+                _data: unknown,
+                options: { onSuccess?: () => void; onFinish?: () => void },
+            ) => {
+                if (emptyList) {
+                    await wrapper.setProps({
+                        accountSharing: { message_max: 500, shares: [] },
+                    });
+                }
+
+                options.onSuccess?.();
+                options.onFinish?.();
+            },
+        );
+
+        const revokeAndConfirm = async (): Promise<void> => {
+            await wrapper
+                .get('[data-testid="account-share-revoke"]')
+                .trigger('click');
+            await flushPromises();
+            (
+                document.body.querySelector(
+                    '[data-testid="account-share-revoke-confirm-confirm"]',
+                ) as HTMLButtonElement
+            ).click();
+            await flushPromises();
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            await flushPromises();
+        };
+
+        await revokeAndConfirm();
+        expect(document.activeElement).toBe(
+            wrapper.get('[data-testid="account-share-list-heading"]').element,
+        );
+
+        emptyList = true;
+        await revokeAndConfirm();
+        expect(document.activeElement).toBe(
+            wrapper.get('[data-testid="account-share-email"]').element,
+        );
+        inertia.post.mockReset();
+    });
 });

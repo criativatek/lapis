@@ -1763,7 +1763,8 @@ class CrossAccountShareTest extends TestCase
     {
         // «Fictícia» com o acento decomposto (NFD, como vem do macOS ou de um PDF) e «Marcadora» com
         // um hífen suave no meio: os dois disparam o aviso, como o texto composto.
-        foreach (["Pedido da Ficti\u{0301}cia.", "Pedido da Mar\u{00AD}cadora.", 'Pedido da Fictícia.'] as $message) {
+        // E um nome colado a outra palavra por um espaço de largura zero (U+200B) também.
+        foreach (["Pedido da Ficti\u{0301}cia.", "Pedido da Mar\u{00AD}cadora.", 'Pedido da Fictícia.', "Pedido da Ana\u{200B}Marcadora."] as $message) {
             $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, $message)->assertOk()->json('warnings'));
             $this->assertStringContainsString('Reveja a mensagem: parece referir um aluno desta turma («', $warnings, json_encode($message, JSON_UNESCAPED_UNICODE) ?: '');
         }
@@ -1800,5 +1801,35 @@ class CrossAccountShareTest extends TestCase
         $this->assertSame(CollaborationInvitationStatus::Revoked, $share->status);
         $this->assertNull($share->snapshot);
         $this->assertNull($share->email);
+    }
+
+    #[Test]
+    public function the_element_dialog_revokes_without_depending_on_the_plan_or_the_account_state(): void
+    {
+        $url = fn (CrossAccountShare $share): string => "/instruments/{$this->instrument->ulid}/partilhas-externas/{$share->ulid}/retirar";
+        $back = "/instruments/{$this->instrument->ulid}";
+
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $first = $this->lastShare();
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'outra@example.test')->assertSessionHasNoErrors();
+        $second = $this->lastShare();
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'terceira@example.test')->assertSessionHasNoErrors();
+        $third = $this->lastShare();
+
+        // Subscrição suspensa (só de consulta): retira, como pela rota de Materiais.
+        OrganizationSubscription::withoutGlobalScope('organization')->where('organization_id', $this->authorOrg->id)->update(['status' => SubscriptionStatus::Suspended]);
+        app(Entitlements::class)->flush();
+        $this->actAs($this->author, $this->authorOrg)->from($back)->post($url($first))->assertRedirect($back);
+        $this->assertSame(CollaborationInvitationStatus::Revoked, $first->refresh()->status);
+        $this->assertNull($first->snapshot);
+
+        // Com a conta em encerramento: também retira.
+        $this->author->forceFill(['closure_requested_at' => now(), 'scheduled_deletion_at' => now()->addDays(30)])->save();
+        $this->actAs($this->author, $this->authorOrg)->from($back)->post($url($second))->assertRedirect($back);
+        $this->assertSame(CollaborationInvitationStatus::Revoked, $second->refresh()->status);
+
+        // Numa sessão de suporte, não (403), e a partilha fica.
+        $this->actAs($this->author, $this->authorOrg)->withSession(['impersonator_id' => 999])->post($url($third))->assertForbidden();
+        $this->assertSame(CollaborationInvitationStatus::Pending, $third->refresh()->status);
     }
 }

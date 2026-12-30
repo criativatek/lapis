@@ -258,8 +258,75 @@ describe('Materials', () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
         await flushPromises();
 
+        // Um controlo visível: o separador atual.
         expect(document.activeElement).toBe(
-            wrapper.get('[data-testid="materials-sent-heading"]').element,
+            wrapper.get('a[href="/colaboracao/materiais?separador=por-mim"]')
+                .element,
+        );
+        expect(document.activeElement?.getAttribute('aria-current')).toBe(
+            'page',
+        );
+        inertia.post.mockReset();
+    });
+
+    it('a Base account that revokes its last share: the tab goes away and the focus lands on the tab that is now current', async () => {
+        const wrapper = mount(Materials, {
+            props: props({
+                tab: 'por-mim',
+                canInitiate: false,
+                initiateBlocked: 'plan',
+                sentTab: true,
+                sent: [
+                    {
+                        ulid: 'S5',
+                        title: 'Antiga',
+                        status: 'accepted',
+                        status_label: 'Aceite',
+                        recipient: 'Colega',
+                        sent_on: '2026-10-10',
+                        can_revoke: true,
+                    },
+                ],
+            }),
+            attachTo: document.body,
+        });
+        inertia.post.mockReset();
+        inertia.post.mockImplementation(
+            async (
+                _url: string,
+                _data: unknown,
+                options: { onSuccess?: () => void; onFinish?: () => void },
+            ) => {
+                // O servidor responde com o separador escondido e «Partilhados comigo» atual.
+                await wrapper.setProps({
+                    tab: 'comigo',
+                    sentTab: false,
+                    sent: [],
+                });
+                options.onSuccess?.();
+                options.onFinish?.();
+            },
+        );
+
+        await wrapper.get('[data-testid="materials-revoke"]').trigger('click');
+        await flushPromises();
+        (
+            document.body.querySelector(
+                '[data-testid="materials-revoke-confirm-confirm"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flushPromises();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        await flushPromises();
+
+        expect(
+            wrapper
+                .find('a[href="/colaboracao/materiais?separador=por-mim"]')
+                .exists(),
+        ).toBe(false);
+        expect(document.activeElement).toBe(
+            wrapper.get('a[href="/colaboracao/materiais?separador=comigo"]')
+                .element,
         );
         inertia.post.mockReset();
     });

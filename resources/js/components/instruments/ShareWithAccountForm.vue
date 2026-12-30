@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { computed, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId } from 'vue';
 import ConsequenceConfirmDialog from '@/components/collaboration/ConsequenceConfirmDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -75,6 +75,35 @@ const errors = ref<Record<string, string>>({});
 const revoking = ref<string | null>(null);
 // A partilha cuja retirada se está a confirmar (retirar apaga de imediato e não tem volta).
 const confirmingRevoke = ref<AccountShareRow | null>(null);
+// Depois de retirar, o botão que abriu a confirmação deixa de existir: o foco vai para o título
+// visível da lista e, se a lista já não aparecer, para o campo do email (controlo visível).
+const listHeading = ref<HTMLElement | null>(null);
+const emailInput = ref<{ $el?: HTMLElement } | null>(null);
+let focusAfterRevoke = false;
+
+function focusAfterRevoking(): void {
+    if (listHeading.value) {
+        listHeading.value.focus();
+
+        return;
+    }
+
+    const field = emailInput.value?.$el;
+    (field instanceof HTMLInputElement
+        ? field
+        : field?.querySelector('input')
+    )?.focus();
+}
+
+function onRevokeDialogClosed(event: Event): void {
+    if (!focusAfterRevoke) {
+        return;
+    }
+
+    focusAfterRevoke = false;
+    event.preventDefault();
+    void nextTick(focusAfterRevoking);
+}
 const emailId = useId();
 const messageId = useId();
 const emailErrorId = useId();
@@ -238,7 +267,10 @@ function revoke(shareUlid: string): void {
             {},
             {
                 preserveScroll: true,
-                onSuccess: () => emit('revoked'),
+                onSuccess: () => {
+                    focusAfterRevoke = true;
+                    emit('revoked');
+                },
                 onFinish: () => {
                     revoking.value = null;
                     confirmingRevoke.value = null;
@@ -270,6 +302,7 @@ function revoke(shareUlid: string): void {
                     >Email da pessoa, com conta no Lapispro</Label
                 >
                 <Input
+                    ref="emailInput"
                     :id="emailId"
                     v-model="email"
                     type="email"
@@ -456,7 +489,13 @@ function revoke(shareUlid: string): void {
             class="space-y-2"
             aria-labelledby="account-share-list-heading"
         >
-            <h3 id="account-share-list-heading" class="text-sm font-medium">
+            <h3
+                id="account-share-list-heading"
+                ref="listHeading"
+                tabindex="-1"
+                class="text-sm font-medium"
+                data-testid="account-share-list-heading"
+            >
                 Partilhado com outras contas
             </h3>
             <ul
@@ -493,18 +532,21 @@ function revoke(shareUlid: string): void {
                 Retirar tira o material da lista da pessoa. As cópias que já fez
                 continuam a ser dela.
             </p>
-            <ConsequenceConfirmDialog
-                :open="confirmingRevoke !== null"
-                :title="`Retirar a partilha com ${confirmingRevoke?.recipient ?? ''}?`"
-                :consequences="
-                    revokeConsequences(confirmingRevoke?.revoke_repeat_from)
-                "
-                confirm-label="Retirar"
-                :processing="revoking !== null"
-                testid="account-share-revoke-confirm"
-                @cancel="confirmingRevoke = null"
-                @confirm="confirmingRevoke && revoke(confirmingRevoke.ulid)"
-            />
         </section>
+
+        <!-- Fora da lista: se a última partilha sair, a confirmação fecha-se na mesma e devolve o foco. -->
+        <ConsequenceConfirmDialog
+            :open="confirmingRevoke !== null"
+            :title="`Retirar a partilha com ${confirmingRevoke?.recipient ?? ''}?`"
+            :consequences="
+                revokeConsequences(confirmingRevoke?.revoke_repeat_from)
+            "
+            confirm-label="Retirar"
+            :processing="revoking !== null"
+            testid="account-share-revoke-confirm"
+            @close-auto-focus="onRevokeDialogClosed"
+            @cancel="confirmingRevoke = null"
+            @confirm="confirmingRevoke && revoke(confirmingRevoke.ulid)"
+        />
     </div>
 </template>

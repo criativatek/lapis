@@ -58,24 +58,32 @@ export type Props = {
     limited?: true;
 };
 
-const props = defineProps<Props>();
+// `sentTab` por omissão verdadeiro: um booleano em falta seria lido como `false` e esconderia o separador.
+const props = withDefaults(defineProps<Props>(), { sentTab: true });
 
 const revoking = ref<string | null>(null);
 // A partilha cuja retirada se está a confirmar.
 const confirmingRevoke = ref<SentRow | null>(null);
-// Depois de retirar, a linha (e o botão que abriu a confirmação) desaparece: o foco vai para o título
-// da lista, em vez de cair no `body`.
-const sentHeading = ref<HTMLElement | null>(null);
-let focusListAfterClose = false;
+// Depois de retirar, o botão que abriu a confirmação deixa de existir: o foco vai para o separador
+// atual (um controlo visível), em vez de cair no `body`. Também quando o separador «Partilhados por
+// mim» desaparece (uma conta Base que retirou a última): vai para o separador que ficou atual.
+const tabsNav = ref<HTMLElement | null>(null);
+let focusTabAfterClose = false;
+
+function focusCurrentTab(): void {
+    tabsNav.value
+        ?.querySelector<HTMLElement>('a[aria-current="page"]')
+        ?.focus();
+}
 
 function onRevokeDialogClosed(event: Event): void {
-    if (!focusListAfterClose) {
+    if (!focusTabAfterClose) {
         return;
     }
 
-    focusListAfterClose = false;
+    focusTabAfterClose = false;
     event.preventDefault();
-    void nextTick(() => sentHeading.value?.focus());
+    void nextTick(focusCurrentTab);
 }
 
 const blockedMessage = computed(() => {
@@ -150,7 +158,7 @@ function revoke(ulid: string): void {
         {
             preserveScroll: true,
             onSuccess: () => {
-                focusListAfterClose = true;
+                focusTabAfterClose = true;
             },
             onFinish: () => {
                 revoking.value = null;
@@ -178,6 +186,7 @@ function revoke(ulid: string): void {
         />
 
         <nav
+            ref="tabsNav"
             aria-label="Materiais"
             class="flex flex-wrap gap-2 border-b border-border"
             data-testid="materials-tabs"
@@ -284,15 +293,6 @@ function revoke(ulid: string): void {
         </template>
 
         <template v-else>
-            <!-- Onde o foco fica depois de retirar (a linha que tinha o botão desaparece). -->
-            <h2
-                ref="sentHeading"
-                tabindex="-1"
-                class="sr-only"
-                data-testid="materials-sent-heading"
-            >
-                Partilhados por mim
-            </h2>
             <p
                 v-if="limited"
                 class="text-sm text-muted-foreground"
@@ -365,19 +365,22 @@ function revoke(ulid: string): void {
                 Retirar tira o material da lista da outra pessoa. As cópias que
                 já fez continuam a ser dela.
             </p>
-            <ConsequenceConfirmDialog
-                :open="confirmingRevoke !== null"
-                :title="`Retirar a partilha com ${confirmingRevoke?.recipient ?? ''}?`"
-                :consequences="
-                    revokeConsequences(confirmingRevoke?.revoke_repeat_from)
-                "
-                confirm-label="Retirar"
-                :processing="revoking !== null"
-                testid="materials-revoke-confirm"
-                @close-auto-focus="onRevokeDialogClosed"
-                @cancel="confirmingRevoke = null"
-                @confirm="confirmingRevoke && revoke(confirmingRevoke.ulid)"
-            />
         </template>
+
+        <!-- Fora do separador: se «Partilhados por mim» desaparecer depois de retirar, a confirmação
+             fecha-se na mesma e o foco vai para o separador que ficou atual. -->
+        <ConsequenceConfirmDialog
+            :open="confirmingRevoke !== null"
+            :title="`Retirar a partilha com ${confirmingRevoke?.recipient ?? ''}?`"
+            :consequences="
+                revokeConsequences(confirmingRevoke?.revoke_repeat_from)
+            "
+            confirm-label="Retirar"
+            :processing="revoking !== null"
+            testid="materials-revoke-confirm"
+            @close-auto-focus="onRevokeDialogClosed"
+            @cancel="confirmingRevoke = null"
+            @confirm="confirmingRevoke && revoke(confirmingRevoke.ulid)"
+        />
     </div>
 </template>
