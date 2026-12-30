@@ -6,6 +6,7 @@ use App\Actions\Interventions\BulkChangeInterventionStatus;
 use App\Actions\Interventions\ChangeInterventionStatus;
 use App\Actions\Interventions\CreateIntervention;
 use App\Http\Controllers\Concerns\HandlesInterventionPayload;
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Http\Requests\StoreInterventionRequest;
 use App\Http\Requests\UpdateInterventionRequest;
 use App\Models\AcademicPeriod;
@@ -70,10 +71,15 @@ use Inertia\Response;
  * The whole point of the module is that registering one is fast: pick who, pick
  * the type, done. Everything else — duration, status, legal framing,
  * effectiveness — is optional and stays out of the way until asked for.
+ *
+ * Numa sessão de suporte técnico (`impersonator_id` na sessão) todas as escritas
+ * — registar, editar, mudar o estado, rever, remover — recusam com 403
+ * (RefusesDuringImpersonation). Ler continua permitido.
  */
 class InterventionController extends Controller
 {
     use HandlesInterventionPayload;
+    use RefusesDuringImpersonation;
 
     /** A point key as the Análise writes it: `period:<ulid>` or `moment:<ulid>`. */
     private const READING_POINT = '/^(period|moment):[0-9a-z]{26}$/';
@@ -518,6 +524,7 @@ class InterventionController extends Controller
 
     public function store(StoreInterventionRequest $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('update', $class);
 
         $validated = $this->validatePayload($request, isCreate: true);
@@ -701,6 +708,7 @@ class InterventionController extends Controller
      */
     public function update(UpdateInterventionRequest $request, Intervention $intervention, UsageRecorder $usage): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         $class = $this->classOf($intervention);
         Gate::authorize('update', $class);
 
@@ -794,6 +802,7 @@ class InterventionController extends Controller
      */
     public function updateStatus(Request $request, Intervention $intervention, UsageRecorder $usage, ChangeInterventionStatus $changer): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('update', $this->classOf($intervention));
 
         $validated = $request->validate([
@@ -846,6 +855,7 @@ class InterventionController extends Controller
      */
     public function bulkStatus(Request $request, SchoolClass $class, BulkChangeInterventionStatus $bulk, UsageRecorder $usage): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('update', $class);
 
         $validated = $request->validate([
@@ -875,6 +885,7 @@ class InterventionController extends Controller
 
     public function addReview(Request $request, Intervention $intervention, UsageRecorder $usage): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('update', $this->classOf($intervention));
 
         $validated = $request->validate([
@@ -945,8 +956,9 @@ class InterventionController extends Controller
         return back();
     }
 
-    public function destroy(Intervention $intervention): RedirectResponse
+    public function destroy(Request $request, Intervention $intervention): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('update', $this->classOf($intervention));
 
         $intervention->delete();
@@ -956,8 +968,9 @@ class InterventionController extends Controller
         return back();
     }
 
-    public function destroyBatch(Intervention $intervention): RedirectResponse
+    public function destroyBatch(Request $request, Intervention $intervention): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('update', $this->classOf($intervention));
 
         if ($intervention->created_batch_ulid === null) {

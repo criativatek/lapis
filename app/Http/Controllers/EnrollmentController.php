@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\Enrollment;
 use App\Models\Organization;
 use App\Models\SchoolClass;
@@ -22,6 +23,8 @@ use Inertia\Inertia;
 
 class EnrollmentController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     public function __construct(protected StudentEnrollmentService $service, protected AuditLog $audit) {}
 
     /**
@@ -303,11 +306,19 @@ class EnrollmentController extends Controller
         // string, que é onde o Inertia põe os dados de um DELETE.
         $needsConfirmation = $history->needsConfirmation($onTheRoll);
 
+        // SESSÃO DE SUPORTE TÉCNICO: quem dá suporte não confirma, pelo professor, que se apague
+        // texto que ele escreveu sobre a criança (comentários, exceções às adaptações). Recusa antes
+        // de qualquer efeito, sempre que a remoção apagaria essa história ou o pedido traz a
+        // confirmação. Remover um aluno acrescentado por engano, sem história, continua possível.
+        if ($needsConfirmation !== [] || $request->boolean('confirm_discard')) {
+            $this->refuseDuringImpersonation($request);
+        }
+
         if ($needsConfirmation !== [] && ! $request->boolean('confirm_discard')) {
             Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => ($onTheRoll->student->identity->display_name ?? 'este aluno')
-                    .' tem '.implode(' e ', $needsConfirmation).'. Confirme a remoção para os apagar.',
+                    .' tem '.implode(' e ', $needsConfirmation).'. Confirme a remoção para as apagar.',
             ]);
 
             return back();

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Characterisation\ApplyCharacterisationImport;
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\SchoolClass;
 use App\Services\Audit\AuditLog;
 use App\Services\Characterisation\Import\BuildCharacterisationPreview;
@@ -36,9 +37,15 @@ use Illuminate\Validation\ValidationException;
  *
  * That split is why «nada é gravado antes de confirmar» is not a promise this
  * controller has to keep — it is a shape it cannot break.
+ *
+ * Numa sessão de suporte técnico ambos recusam com 403
+ * (RefusesDuringImpersonation): a pré-visualização é o primeiro passo de uma
+ * escrita e não tem uso próprio para quem dá suporte.
  */
 class CharacterisationImportController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     /**
      * Named to match the message DocxTableExtractor throws when the same
      * limit is crossed — stated here too so the validator's own message
@@ -74,6 +81,8 @@ class CharacterisationImportController extends Controller
      */
     public function preview(Request $request, SchoolClass $class): JsonResponse
     {
+        $this->refuseDuringImpersonation($request);
+
         // `update`, not `view`: this produces a proposal to change the class,
         // and someone who may only read it has no business generating one.
         Gate::authorize('update', $class);
@@ -566,6 +575,7 @@ class CharacterisationImportController extends Controller
      */
     public function store(Request $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('update', $class);
 
         $data = $request->validate([

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\AdaptationExceptionOutcome;
 use App\Models\AssessmentAdaptationException;
 use App\Models\Enrollment;
@@ -18,11 +19,15 @@ use Inertia\Inertia;
 /**
  * A exceção à aplicação de uma adaptação, para UM aluno num elemento (AdaptationExceptions). Uma
  * só rota regista, corrige e retira: sem `outcome`, retira-se. Escreve quem avalia a turma.
+ * Numa sessão de suporte técnico recusa com 403 (RefusesDuringImpersonation).
  */
 class AdaptationExceptionController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     public function update(Request $request, Instrument $instrument, Enrollment $enrollment, AdaptationExceptions $exceptions): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('assess', $instrument->schoolClass);
         // Um ulid de outra turma é um 404: confirmar que existe já seria dizer demais.
         abort_unless((int) $enrollment->class_id === (int) $instrument->class_id, 404);

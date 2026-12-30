@@ -69,9 +69,10 @@ type Student = {
      */
     can_be_removed: boolean;
     /**
-     * O que o professor perde se remover este aluno e confirmar — hoje, os
-     * comentários nos elementos de avaliação. Vazio quando não há nada a
-     * apagar ou quando o aluno nem pode ser removido.
+     * O que o professor perde se remover este aluno e confirmar — hoje, as
+     * observações nos elementos de avaliação e as exceções às adaptações.
+     * Vazio quando não há nada a apagar ou quando o aluno nem pode ser
+     * removido.
      */
     removal_discards: string[];
     /** A chave que a secção «Grupos» devolve ao servidor. */
@@ -697,6 +698,20 @@ function removeStudentPhoto(): void {
  */
 const removing = ref<Set<string>>(new Set());
 
+/**
+ * O que a remoção apaga, por palavras. As etiquetas vêm do servidor
+ * (EnrollmentHistory) e são todas femininas — «observações nos elementos de
+ * avaliação», «exceções às adaptações» —, por isso a frase não precisa de
+ * concordar com nada.
+ */
+function discardsPhrase(discards: string[]): string {
+    return discards.map((label) => `as ${label}`).join(' e ');
+}
+
+function capitalised(text: string): string {
+    return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
 function remove(student: Student): void {
     if (removing.value.has(student.ulid)) {
         return;
@@ -706,7 +721,7 @@ function remove(student: Student): void {
 
     const question =
         discards.length > 0
-            ? `Remover ${student.name} da turma?\n\nOs ${discards.join(' e os ')} sobre este aluno serão apagados. Esta ação não pode ser desfeita.`
+            ? `Remover ${student.name} da turma?\n\n${capitalised(discardsPhrase(discards))} sobre este aluno serão apagadas. Esta ação não pode ser desfeita.`
             : `Remover ${student.name} da turma?`;
 
     if (!confirm(question)) {
@@ -1732,13 +1747,15 @@ const shortcutGroups = computed(() =>
                                     "
                                     :aria-label="
                                         student.can_be_removed
-                                            ? `Remover ${student.name} da turma`
+                                            ? student.removal_discards.length > 0
+                                                ? `Remover ${student.name} da turma (apaga ${discardsPhrase(student.removal_discards)})`
+                                                : `Remover ${student.name} da turma`
                                             : `${student.name} não pode ser removido: já tem registos pedagógicos nesta turma`
                                     "
                                     :title="
                                         student.can_be_removed
                                             ? student.removal_discards.length > 0
-                                                ? 'Remover (apaga os comentários deste aluno)'
+                                                ? `Remover (apaga ${discardsPhrase(student.removal_discards)} deste aluno)`
                                                 : 'Remover'
                                             : 'Já tem registos pedagógicos nesta turma — os dados são preservados'
                                     "
