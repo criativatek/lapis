@@ -366,6 +366,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
     Route::post('dashboard/onboarding-dismissal', [OnboardingController::class, 'dismiss'])->name('onboarding.dismiss');
     Route::delete('dashboard/onboarding-dismissal', [OnboardingController::class, 'restore'])->name('onboarding.restore');
+    // O cartão do Ensino Superior no Painel: «Também leciono no básico ou secundário» (só na sessão).
+    Route::post('dashboard/higher-education-entry-dismissal', [DashboardController::class, 'dismissHigherEducationEntry'])->name('dashboard.higher-education-entry.dismiss');
 
     // Which organization the session is acting for (Fatia 2). The membership
     // check lives in the controller, not a route param binding — a stranger's

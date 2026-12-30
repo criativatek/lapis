@@ -18,6 +18,8 @@ import ReadinessChecklist from '@/components/dashboard/ReadinessChecklist.vue';
 import WeekAgenda from '@/components/dashboard/WeekAgenda.vue';
 import LapisMoment from '@/components/lapis/LapisMoment.vue';
 import HigherActivationCard from '@/components/teaching-levels/HigherActivationCard.vue';
+import type { HigherEducationEntry } from '@/components/teaching-levels/HigherEducationEntryCard.vue';
+import HigherEducationEntryCard from '@/components/teaching-levels/HigherEducationEntryCard.vue';
 import { Button } from '@/components/ui/button';
 import { useDashboardLayout } from '@/composables/useDashboardLayout';
 import { useDemoEntry } from '@/composables/useDemoEntry';
@@ -60,6 +62,8 @@ const props = defineProps<{
     firstSteps: { dismissed: boolean; all_done: boolean; items: FirstStepsItem[] };
     /** O que o DashboardComposer sabe do dia: só factos, já gated por módulo. */
     dashboard: DashboardData;
+    /** A porta do Ensino Superior: só para quem o tem e ainda não tem turmas da escola. */
+    higherEducationEntry?: HigherEducationEntry;
 }>();
 
 const page = usePage();
@@ -110,6 +114,9 @@ function restoreFirstSteps(): void {
  * inventado: cada número vem do DashboardComposer.
  */
 const data = computed(() => props.dashboard);
+// Com o cartão do Ensino Superior à vista, o único botão principal é «Abrir o Ensino Superior»: os
+// passos da escola continuam por baixo, mas discretos (sem frase no topo nem «A seguir»).
+const higherEntryShown = computed(() => props.higherEducationEntry !== undefined);
 const today = computed(() => data.value.context.date);
 // D-7: o Painel pode estar projetado na aula — os nomes das pendências ficam
 // ocultos até o professor carregar em «Mostrar nomes». Só em memória: voltar ao
@@ -207,7 +214,7 @@ const nextStepOfYear = computed<NextUpStep | null>(() => {
     return item?.cta ? { id: item.id, name: item.name, description: item.description, cta: item.cta } : null;
 });
 const pendingStep = computed<NextUpStep | null>(() => {
-    if (cardCoversStep.value) {
+    if (cardCoversStep.value || higherEntryShown.value) {
         return null;
     }
 
@@ -253,6 +260,9 @@ function restoreReadiness(): void {
     <Head title="Painel do Professor" />
 
     <div class="flex flex-col gap-7 p-4 sm:p-6 lg:px-8">
+        <!-- Quem tem o Ensino Superior e ainda não tem turmas da escola: as unidades curriculares ficam lá. -->
+        <HigherEducationEntryCard v-if="higherEducationEntry" :entry="higherEducationEntry" />
+
         <!-- Quem leciona no superior e ainda não o ativou (só com a disponibilização ligada). -->
         <HigherActivationCard />
 
@@ -264,7 +274,7 @@ function restoreReadiness(): void {
             :queue="queue"
             :can-open-assessments="canOpenAssessments"
             :can-open-records="canOpenRecords"
-            :next-step="stepInNextUp || cardCoversStep ? null : heroNextStep"
+            :next-step="stepInNextUp || cardCoversStep || higherEntryShown ? null : heroNextStep"
             :waiting-for="heroWaitingFor"
             :new-accompaniment="readiness.new_accompaniment ?? null"
         >
@@ -329,7 +339,7 @@ function restoreReadiness(): void {
         <ReadinessChecklist
             v-if="!readiness.is_ready && !readiness.can_work"
             :items="readiness.items"
-            :quiet-next="stepInNextUp"
+            :quiet-next="stepInNextUp || higherEntryShown"
             :hide-next-action="cardCoversStep"
             :can-work="false"
             :collapse-assess="noClass"
@@ -342,7 +352,7 @@ function restoreReadiness(): void {
         <ReadinessChecklist
             v-if="readinessOnTop"
             :items="readiness.items"
-            :quiet-next="stepInNextUp"
+            :quiet-next="stepInNextUp || higherEntryShown"
             :hide-next-action="cardCoversStep"
             :can-work="true"
             dismissible
@@ -395,7 +405,7 @@ function restoreReadiness(): void {
             <ReadinessChecklist
                 v-if="showReadiness && !readinessOnTop"
                 :items="readiness.items"
-                :quiet-next="stepInNextUp"
+                :quiet-next="stepInNextUp || higherEntryShown"
                 :can-work="true"
                 dismissible
                 :accompaniment-only="readiness.accompaniment_only === true"

@@ -1148,3 +1148,53 @@ describe('Dashboard — uma só chamada no primeiro contacto', () => {
         expect(wrapper.get('[data-testid="readiness-checklist"]').findAll(`a[href="${cta.href}"]`)).toHaveLength(1);
     });
 });
+
+describe('Dashboard — porta do Ensino Superior', () => {
+    const subjects = { id: 'subjects', tier: 'work' as const, name: 'Disciplinas configuradas', description: 'Adicione as disciplinas que leciona.', completed: false, can_act: true, is_next: true, cta: { label: 'Configurar disciplinas', href: '/subjects' } };
+
+    function mountWithoutClasses(higherEducationEntry?: { href: string; units: number }) {
+        return mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: false, can_work: true, has_class: false, items: [subjects] },
+                firstSteps: { dismissed: false, all_done: false, items: [] },
+                dashboard: data({ context: { ...data().context, has_classes: false, class_count: 0 } }),
+                ...(higherEducationEntry ? { higherEducationEntry } : {}),
+            },
+        });
+    }
+
+    beforeEach(() => {
+        window.localStorage.clear();
+        vi.mocked(router.post).mockClear();
+    });
+
+    it('sem o Ensino Superior o Painel é o de sempre: sem cartão, com o próximo passo da escola', () => {
+        const wrapper = mountWithoutClasses();
+
+        expect(wrapper.find('[data-test="higher-education-entry"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="next-up-action"]').attributes('href')).toBe('/subjects');
+    });
+
+    it('com o Ensino Superior e sem turmas, o cartão fica no topo e é o único botão principal', () => {
+        const wrapper = mountWithoutClasses({ href: '/superior', units: 0 });
+        const html = wrapper.html();
+        const card = wrapper.get('[data-test="higher-education-entry"]');
+
+        expect(card.text()).toContain('As suas unidades curriculares ficam no Ensino Superior');
+        expect(card.get('[data-test="higher-education-entry-open"]').attributes('href')).toBe('/superior');
+        // A preparação do ano da escola continua lá, por baixo do cartão e sem botão principal.
+        expect(html.indexOf('data-test="higher-education-entry"')).toBeLessThan(html.indexOf('data-testid="readiness-checklist"'));
+        expect(wrapper.get('[data-testid="readiness-checklist"] a[href="/subjects"]').classes()).not.toContain('bg-primary');
+        expect(wrapper.find('[data-testid="next-up-action"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="hero-next-step"]').exists()).toBe(false);
+    });
+
+    it('«Também leciono no básico ou secundário» dispensa o cartão no servidor', async () => {
+        const wrapper = mountWithoutClasses({ href: '/superior', units: 2 });
+
+        expect(wrapper.get('[data-test="higher-education-entry-description"]').text()).toContain('As suas 2 unidades curriculares');
+        await wrapper.get('[data-test="higher-education-entry-also-school"]').trigger('click');
+        expect(router.post).toHaveBeenCalledWith('/dashboard/higher-education-entry-dismissal', {}, expect.objectContaining({ preserveScroll: true }));
+    });
+});
