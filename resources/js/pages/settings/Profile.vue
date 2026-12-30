@@ -203,7 +203,7 @@ const canRestoreBackup = computed(() =>
                     autocomplete="current-password"
                 />
                 <p class="text-sm text-muted-foreground">
-                    Para mudar o email, confirme que é você.
+                    Para mudar o email, confirme a sua identidade.
                     <template v-if="user.email_verified_at"
                         >Enviamos um aviso para o endereço atual.</template
                     >

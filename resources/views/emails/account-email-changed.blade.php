@@ -27,7 +27,7 @@
                             </p>
 
                             <p style="font-size:15px; line-height:1.6; margin:0 0 16px;">
-                                {{ __('Se foi você, não precisa de fazer nada.') }}
+                                {{ __('Se a alteração foi sua, não precisa de fazer nada.') }}
                             </p>
 
                             <p style="font-size:15px; line-height:1.6; margin:0 0 16px;">
