@@ -906,7 +906,7 @@ Exceção exclusivamente comercial e financeira, configurada só no servidor por
 
 **O que deixa de se aplicar:** quotas individuais (diárias, mensais e de tokens), limites e plafonds da organização, direito de plano sobre as capacidades de motor, parte diária, orçamento mensal (esgotado ou não configurado). Não há teto financeiro na aplicação.
 
-**Sessões de apoio técnico.** Com um técnico a impersonar uma conta excecionada, a IA é recusada com mensagem própria: nem como excecionada, nem como regular.
+**Sessões de suporte técnico.** Com um técnico dentro de qualquer conta (excecionada ou não), o `AiGateway` recusa todos os casos de uso com o motivo `support_session` e mensagem própria: nada é enviado nem cobrado, nem como excecionada, nem como regular, nem pela ligação pessoal.
 
 **O que se mantém:** um módulo de IA desligado explicitamente numa organização (a exceção dispensa só o direito de plano), interruptor global e por funcionalidade, exclusões, privacidade e pseudonimização, isolamento entre organizações e Policies, limites de pedidos por minuto, reserva/liquidação/reconciliação (um modelo sem preço continua recusado) e o registo de cada pedido. Os módulos que não são de IA continuam a depender do plano.
 

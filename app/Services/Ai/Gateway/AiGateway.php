@@ -671,10 +671,16 @@ class AiGateway
         return $this->external ??= app(AiExternalCommunication::class);
     }
 
-    /** @throws AiUnavailable */
+    /**
+     * Numa sessão de suporte técnico não se faz nenhum pedido, em nenhuma conta
+     * e em nenhum caso de uso: nem como conta isenta, nem pelo orçamento comum,
+     * nem pela ligação pessoal.
+     *
+     * @throws AiUnavailable
+     */
     protected function refuseSupportSession(AiAsk $ask, ?Organization $organization, ?User $user): void
     {
-        if (! $this->exemptAccounts()->isInSupportSession($user)) {
+        if (! session()->has('impersonator_id')) {
             return;
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Admin\EndSupportSession;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StartSupportAccessRequest;
 use App\Models\Organization;
@@ -9,6 +10,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
@@ -32,19 +34,17 @@ class AdminImpersonateController extends Controller
             abort(403, __('Não é possível impersonar esta conta.'));
         }
 
-        // Remember who we really are, then become the teacher. Audit BEFORE the
-        // switch so the causer is the admin, not the impersonated user.
+        // Audit FIRST, while the causer is still the admin: if the trail cannot
+        // be written, nothing below happens. Then remember who we really are and
+        // where the start was audited (the end is audited there too), and only
+        // then become the teacher.
         $validated = $request->validated();
         $accessId = (string) Str::ulid();
 
-        session([
-            'impersonator_id' => Auth::id(),
-            'support_access_id' => $accessId,
-        ]);
         $this->audit(
             $organization,
             'admin.impersonation_started',
-            "Impersonação iniciada de {$target->email}.",
+            EndSupportSession::summary('Impersonação iniciada de', $target->email),
             [
                 'category' => $validated['category'],
                 'ticket_reference' => $validated['ticket_reference'] ?? null,
@@ -53,32 +53,38 @@ class AdminImpersonateController extends Controller
             ],
         );
 
+        session([
+            'impersonator_id' => Auth::id(),
+            'support_access_id' => $accessId,
+            'support_organization_id' => $organization->id,
+        ]);
+        // A confirmação da palavra-passe é de quem a fez: não passa para a conta do professor.
+        session()->forget('auth.password_confirmed_at');
+
         Auth::login($target);
 
         return redirect('/dashboard');
     }
 
-    public function stop(): RedirectResponse
+    public function stop(Request $request, EndSupportSession $endSupportSession): RedirectResponse
     {
-        $impersonatorId = session()->pull('impersonator_id');
-        $accessId = session()->pull('support_access_id');
-
-        if ($impersonatorId === null) {
+        if (! $request->session()->has('impersonator_id')) {
             abort(403);
         }
 
         $impersonated = User::find(Auth::id()); // the teacher we are currently viewing as
-        Auth::login(User::query()->where('id', $impersonatorId)->firstOrFail());
+        $technician = $endSupportSession->end($request->session(), $impersonated);
 
-        $organization = $impersonated?->personalOrganization();
-        if ($organization !== null) {
-            $this->audit(
-                $organization,
-                'admin.impersonation_stopped',
-                "Impersonação terminada de {$impersonated->email}.",
-                ['support_access_id' => $accessId],
-            );
+        if ($technician === null) {
+            // Sem o técnico, a sessão não fica na conta do professor.
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect('/');
         }
+
+        Auth::login($technician);
 
         return redirect('/admin');
     }

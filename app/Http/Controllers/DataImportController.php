@@ -177,6 +177,8 @@ class DataImportController extends Controller
      */
     public function edit(Request $request, DataImport $dataImport): Response
     {
+        // Segunda camada: o middleware EnforceSupportSessionAccountBoundaries já recusa.
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('view', $dataImport);
 
         $organization = $this->currentOrganization->get();

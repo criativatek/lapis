@@ -145,6 +145,32 @@ do professor fica como está.
 Na Atividade, o professor passa a ver também os eventos feitos em seu nome pelo
 suporte, apresentados como «Suporte técnico Lapispro» — nunca o nome, o email
 ou o id do administrador, nem o ticket ou o identificador do acesso.
+
+### 9. Adenda de 2026-12-30 — segurança da conta e IA fora da sessão de suporte
+
+Independentemente da revisão do §7 (sessões só de leitura, ADR próprio), numa
+sessão de suporte técnico:
+
+- as rotas de segurança da conta do professor são sempre recusadas (403) por
+  `EnforceSupportSessionAccountBoundaries`, no grupo `web` e antes da associação
+  de modelos: perfil (nome e email), palavra-passe, confirmação da palavra-passe,
+  autenticação de dois fatores, passkeys, página de segurança, eliminação e
+  encerramento da conta, e ainda a exportação e a cópia de segurança pessoais
+  (criar, descarregar, carregar, pré-visualizar, restaurar ou eliminar) — com
+  ou sem confirmação da palavra-passe na sessão;
+- a confirmação da palavra-passe (`auth.password_confirmed_at`) é esquecida ao
+  iniciar e ao terminar a sessão de suporte;
+- «Terminar sessão» termina e audita a sessão de suporte como «Terminar acesso»
+  (`admin.impersonation_stopped`, com `ended_by = logout`), através de
+  `App\Actions\Admin\EndSupportSession`, na organização onde o início foi
+  auditado (`support_organization_id` na sessão). A marca da sessão de suporte
+  só sai da sessão depois de o fim ficar gravado: se a gravação falhar, a sessão
+  continua marcada e restrita;
+- o `AiGateway` recusa todos os pedidos de IA em qualquer conta, com o motivo
+  `support_session`.
+
+Fora da sessão de suporte nada muda para o professor.
+
 ## Consequences
 
 - Os nomes dos eventos de auditoria (`admin.impersonation_started`,
