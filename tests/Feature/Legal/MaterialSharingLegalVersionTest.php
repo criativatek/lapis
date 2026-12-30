@@ -132,13 +132,13 @@ class MaterialSharingLegalVersionTest extends TestCase
         // O encerramento, como `CrossAccountShares::eraseFor` o faz: enviadas revogadas e apagadas,
         // recebidas e aceites apagadas; as que esperam resposta não se tocam; as cópias ficam.
         $this->assertStringContainsString(
-            'Encerramento de uma conta: as partilhas que essa conta enviou são revogadas e deixam de estar disponíveis para quem as recebeu; as que recebeu e aceitou deixam de estar disponíveis nela. Em ambos os casos são apagados o conteúdo, a mensagem e o endereço de email, incluindo a sua representação irreversível. As partilhas dirigidas a essa conta que ainda aguardavam resposta, ou que recusou, não são alteradas no encerramento: seguem a validade e os prazos de eliminação indicados nesta secção, para não revelar a quem as enviou se o endereço correspondia a uma conta. As cópias que outros utilizadores já tiverem feito são independentes do original, continuam a pertencer a quem as fez (ou à organização em que as fez) e seguem as regras de conservação dessa organização.',
+            'Encerramento de uma conta: terminado o período de recuperação, as partilhas que essa conta enviou são revogadas e deixam de estar disponíveis para quem as recebeu, e as que recebeu e aceitou deixam de estar disponíveis nela. Em ambos os casos são apagados o conteúdo, a mensagem e o endereço de email a que a partilha foi dirigida, incluindo o código que guardávamos a partir desse endereço para evitar envios repetidos (não permite voltar a lê-lo). Durante o período de recuperação, as partilhas que essa conta enviou já não aparecem a quem as recebeu e voltam a aparecer se o encerramento for cancelado. As partilhas dirigidas a essa conta que ainda aguardavam resposta, ou que recusou, não são alteradas no encerramento: seguem a validade e os prazos de eliminação indicados nesta secção, para não revelar a quem as enviou se o endereço correspondia a uma conta. As cópias que outros utilizadores já tiverem feito são independentes do original, continuam a pertencer a quem as fez (ou à organização em que as fez) e seguem as regras de conservação dessa organização.',
             $privacy,
         );
         $this->assertStringNotContainsString('nas partilhas que essa conta recebeu, o conteúdo é apagado', $privacy);
 
         // A partilha só aparece a quem aceita convites (`PersonalCollaborationSetting::acceptsInvitations`).
-        $this->assertStringContainsString('se o endereço corresponder a uma conta do Lapispro com o email confirmado e essa pessoa aceitar convites (a preferência «Receber convites de colaboração»), a partilha aparece nessa conta', $privacy);
+        $this->assertStringContainsString('se o endereço corresponder a uma conta do Lapispro com o email confirmado e essa pessoa aceitar convites (a preferência «Receber convites de colaboração e partilhas de materiais»), a partilha aparece nessa conta', $privacy);
 
         // Só se partilham elementos de avaliação (`cross_account_shares_type_check`).
         $terms = $this->section('terms', self::HEADING);
