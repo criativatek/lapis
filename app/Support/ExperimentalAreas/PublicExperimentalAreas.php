@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Route;
  * A DATA NUNCA SE ESCREVE NO CÓDIGO. Vem de `lapis.experimental_areas.accompaniment.until`, conta
  * até ao fim desse dia em Lisboa (um visitante não tem organização nem fuso próprio) e chega à
  * página já escrita, em DD/MM/AAAA (`date()`). As datas do Ensino Superior continuam por extenso
- * (`longDate()`), como sempre.
+ * (`longDate()`), exceto nas páginas públicas em que aparecem ao lado das da Educação Especial e
+ * Inclusão (as duas abertas): aí também em DD/MM/AAAA. Os textos legais do Superior não mudam.
  *
  * O ENSINO SUPERIOR NÃO SE REGISTA AQUI (ver `ExperimentalAreas`): lê-se o estado que já tem — a
  * ativação autónoma ligada (`SelfService`) e um período oficial em vigor (`ExperimentalPeriod`).
@@ -68,8 +69,9 @@ final class PublicExperimentalAreas
                 'until' => $until,
                 'href' => route('experimental-areas.start', absolute: false),
             ],
+            // Com as duas abertas, a página fala das duas datas lado a lado: as duas em DD/MM/AAAA.
             'higherEducation' => $higherEndsAt === null ? null : [
-                'until' => self::longDate($higherEndsAt),
+                'until' => self::date($higherEndsAt),
                 // O caminho que o Superior já tem: as condições e a ativação, depois da entrada.
                 'href' => route('higher-education.activation', absolute: false),
             ],
@@ -113,8 +115,9 @@ final class PublicExperimentalAreas
 
     /**
      * O Ensino Superior para a pergunta frequente de /planos, SÓ quando está aberto ao público
-     * (ativação autónoma e período em vigor): a data de fim configurada, por extenso. Fechado, não
-     * acrescenta nenhuma chave e a resposta fica palavra por palavra a de sempre.
+     * (ativação autónoma e período em vigor): a data de fim configurada — por extenso, ou em
+     * DD/MM/AAAA com a Educação Especial e Inclusão também aberta, para /planos não misturar os dois
+     * formatos. Fechado, não acrescenta nenhuma chave e a resposta fica palavra por palavra a de sempre.
      *
      * @return array{}|array{higherEducation: array{open: true, until: string}}
      */
@@ -122,7 +125,11 @@ final class PublicExperimentalAreas
     {
         $endsAt = self::higherEducationEndsAt();
 
-        return $endsAt === null ? [] : ['higherEducation' => ['open' => true, 'until' => self::longDate($endsAt)]];
+        if ($endsAt === null) {
+            return [];
+        }
+
+        return ['higherEducation' => ['open' => true, 'until' => self::accompanimentIsOpen() ? self::date($endsAt) : self::longDate($endsAt)]];
     }
 
     /**

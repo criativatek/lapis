@@ -220,14 +220,14 @@ class ExperimentalAreaPublicPagesTest extends TestCase
 
         config(['lapis.higher_education.self_service_enabled' => true]);
         $this->get('/')->assertInertia(fn (Assert $page) => $page
-            ->where('experimentalAreas.higherEducation.until', '31 de agosto de 2031')
+            ->where('experimentalAreas.higherEducation.until', '31/08/2031')
             ->where('experimentalAreas.higherEducation.href', '/ensino-superior/ativar')
             ->where('experimentalAreas.jointUntil', '31/08/2031'));
 
         // Datas diferentes: uma frase com uma só data não fala das duas.
         config(['lapis.higher_education.experimental_until' => '2031-07-31']);
         $this->get('/')->assertInertia(fn (Assert $page) => $page
-            ->where('experimentalAreas.higherEducation.until', '31 de julho de 2031')
+            ->where('experimentalAreas.higherEducation.until', '31/07/2031')
             ->where('experimentalAreas.jointUntil', null));
 
         // O Superior aberto não faz aparecer nada com a Educação Especial desligada.
@@ -398,5 +398,12 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         config(['lapis.higher_education.experimental_until' => '2031-08-31']);
         $this->get('/planos')->assertInertia(fn (Assert $page) => $page
             ->where('higherEducation', ['open' => true, 'until' => '31 de agosto de 2031']));
+
+        // Com a Educação Especial e Inclusão também aberta, /planos não mistura formatos.
+        $this->configureArea('request', '2031-03-07');
+        $this->get('/planos')->assertInertia(fn (Assert $page) => $page
+            ->where('higherEducation', ['open' => true, 'until' => '31/08/2031'])
+            ->where('experimentalAreas.higherEducation.until', '31/08/2031')
+            ->where('experimentalAreas.accompaniment.until', '07/03/2031'));
     }
 }
