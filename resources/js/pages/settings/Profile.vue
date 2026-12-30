@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { Form, Head, usePage } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
+import { usePasskeyVerify } from '@laravel/passkeys/vue';
 import { computed, ref } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import {
+    index as passkeyConfirmOptions,
+    store as passkeyConfirmStore,
+} from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyConfirmationController';
 import AccountClosure from '@/components/AccountClosure.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -12,8 +17,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import UsageMetricsPreference from '@/components/UsageMetricsPreference.vue';
+import { useSupportSession } from '@/composables/useSupportSession';
 import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
+import type { ClosureStatus } from '@/types/closure';
 
 defineOptions({
     layout: {
@@ -31,21 +38,47 @@ const user = computed(() => page.props.auth.user);
 
 // Em acesso técnico só se consulta: o nome, o email e o encerramento da conta não se alteram
 // (o servidor recusa-o na mesma).
-const supportSession = computed(() => Boolean(page.props.impersonating));
+const { supportSession, readOnlySentence } = useSupportSession();
+const closure = computed(() => page.props.closure as ClosureStatus | null);
 
-// Mudar o email pede a palavra-passe atual (salvo uma confirmação recente): o campo só aparece
-// quando o endereço escrito é outro.
+// Mudar o email pede a palavra-passe atual (salvo uma confirmação recente, também com a chave de
+// acesso, aqui mesmo e sem perder o que foi escrito): o campo só aparece quando o endereço é outro.
 const email = ref(String(user.value.email ?? ''));
+const identityConfirmed = ref(false);
+const emailChanged = computed(() => email.value !== user.value.email);
 const asksForPassword = computed(
     () =>
-        page.props.emailChangeNeedsPassword !== false &&
-        email.value !== user.value.email,
+        Boolean(page.props.errors?.current_password) ||
+        (page.props.emailChangeNeedsPassword !== false &&
+            !identityConfirmed.value &&
+            emailChanged.value),
 );
+
+const {
+    verify: confirmWithPasskey,
+    isLoading: confirmingWithPasskey,
+    error: passkeyError,
+    isSupported: passkeySupported,
+} = usePasskeyVerify({
+    routes: {
+        options: passkeyConfirmOptions().url,
+        submit: passkeyConfirmStore().url,
+    },
+    onSuccess: () => {
+        identityConfirmed.value = true;
+    },
+});
+
+function formatDate(iso: string): string {
+    return new Date(iso).toLocaleDateString('pt-PT');
+}
 
 // Exporting is every plan's (Matriz §7/§20: portability, not a paid feature).
 // Restoring a complete backup is Pro and Institucional, and the route now says
 // so — this only stops offering a card that could only answer 403.
-const canRestoreBackup = computed(() => page.props.modules.includes('data_backup_restore'));
+const canRestoreBackup = computed(() =>
+    page.props.modules.includes('data_backup_restore'),
+);
 </script>
 
 <template>
@@ -57,7 +90,11 @@ const canRestoreBackup = computed(() => page.props.modules.includes('data_backup
         <Heading
             variant="small"
             title="Perfil"
-            description="Alterar o seu nome e endereço de email"
+            :description="
+                supportSession
+                    ? 'Nome e endereço de email'
+                    : 'Alterar o seu nome e endereço de email'
+            "
         />
 
         <div
@@ -65,9 +102,11 @@ const canRestoreBackup = computed(() => page.props.modules.includes('data_backup
             class="space-y-3 text-sm"
             data-test="profile-support-session"
         >
-            <p class="rounded-md border border-dashed p-3 text-muted-foreground">
-                Em acesso técnico só se pode consultar: o nome, o email e a
-                segurança da conta não se alteram.
+            <p
+                class="rounded-md border border-dashed p-3 text-muted-foreground"
+            >
+                {{ readOnlySentence }} O nome, o email e a segurança da conta
+                não se alteram.
             </p>
             <dl class="grid gap-2">
                 <div>
@@ -78,6 +117,29 @@ const canRestoreBackup = computed(() => page.props.modules.includes('data_backup
                     <dt class="font-medium">Endereço de email</dt>
                     <dd class="text-muted-foreground">{{ user.email }}</dd>
                 </div>
+                <div>
+                    <dt class="font-medium">Verificação do email</dt>
+                    <dd
+                        class="text-muted-foreground"
+                        data-test="profile-support-verification"
+                    >
+                        {{
+                            user.email_verified_at
+                                ? 'Endereço verificado'
+                                : 'Endereço por verificar'
+                        }}
+                    </dd>
+                </div>
+                <div v-if="closure">
+                    <dt class="font-medium">Encerramento da conta</dt>
+                    <dd
+                        class="text-muted-foreground"
+                        data-test="profile-support-closure"
+                    >
+                        Pedido em {{ formatDate(closure.requested_at) }}; prazo
+                        até {{ formatDate(closure.scheduled_deletion_at) }}.
+                    </dd>
+                </div>
             </dl>
         </div>
 
@@ -85,6 +147,7 @@ const canRestoreBackup = computed(() => page.props.modules.includes('data_backup
             v-else
             v-bind="ProfileController.update.form()"
             class="space-y-6"
+            @success="identityConfirmed = false"
             v-slot="{ errors, processing }"
         >
             <div class="grid gap-2">
@@ -130,20 +193,35 @@ const canRestoreBackup = computed(() => page.props.modules.includes('data_backup
                     autocomplete="current-password"
                 />
                 <p class="text-sm text-muted-foreground">
-                    Para mudar o email, confirme que é você. Enviamos um aviso
-                    para o endereço atual.
-                    <template v-if="page.props.hasPasskeys">
-                        Entra com uma chave de acesso?
-                        <Link
-                            href="/settings/profile/confirm"
-                            class="text-foreground underline underline-offset-4"
-                            data-test="email-change-passkey"
-                            >Confirmar com a chave de acesso</Link
-                        >.
-                    </template>
+                    Para mudar o email, confirme que é você.
+                    <template v-if="user.email_verified_at"
+                        >Enviamos um aviso para o endereço atual.</template
+                    >
                 </p>
+                <div
+                    v-if="page.props.hasPasskeys && passkeySupported"
+                    class="grid gap-1"
+                >
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="confirmingWithPasskey"
+                        data-test="email-change-passkey"
+                        @click="confirmWithPasskey"
+                        >Confirmar com a chave de acesso</Button
+                    >
+                    <InputError :message="passkeyError ?? undefined" />
+                </div>
                 <InputError class="mt-2" :message="errors.current_password" />
             </div>
+
+            <p
+                v-if="identityConfirmed && emailChanged"
+                class="text-sm font-medium text-green-600"
+                data-test="email-change-confirmed"
+            >
+                Identidade confirmada. Pode guardar o novo email.
+            </p>
 
             <div v-if="page.props.mustVerifyEmail && !user.email_verified_at">
                 <p class="-mt-4 text-sm text-muted-foreground">
@@ -161,7 +239,8 @@ const canRestoreBackup = computed(() => page.props.modules.includes('data_backup
                     v-if="page.props.status === 'verification-link-sent'"
                     class="mt-2 text-sm font-medium text-green-600"
                 >
-                    Foi enviada uma nova ligação de verificação para o seu endereço de email.
+                    Foi enviada uma nova ligação de verificação para o seu
+                    endereço de email.
                 </div>
             </div>
 
@@ -174,12 +253,28 @@ const canRestoreBackup = computed(() => page.props.modules.includes('data_backup
 
         <div class="grid gap-3 sm:grid-cols-2">
             <div class="rounded-lg border border-border p-4 text-sm">
-                <Link href="/data-exports" class="font-medium text-primary hover:underline">Exportar os meus dados</Link>
-                <p class="mt-1 text-muted-foreground">Uma cópia dos dados a que a sua conta tem acesso.</p>
+                <Link
+                    href="/data-exports"
+                    class="font-medium text-primary hover:underline"
+                    >Exportar os meus dados</Link
+                >
+                <p class="mt-1 text-muted-foreground">
+                    Uma cópia dos dados a que a sua conta tem acesso.
+                </p>
             </div>
-            <div v-if="canRestoreBackup" class="rounded-lg border border-border p-4 text-sm">
-                <Link href="/data-imports/create" class="font-medium text-primary hover:underline">Importar dados</Link>
-                <p class="mt-1 text-muted-foreground">Restaure dados a partir de uma exportação criada pelo Lapispro.</p>
+            <div
+                v-if="canRestoreBackup"
+                class="rounded-lg border border-border p-4 text-sm"
+            >
+                <Link
+                    href="/data-imports/create"
+                    class="font-medium text-primary hover:underline"
+                    >Importar dados</Link
+                >
+                <p class="mt-1 text-muted-foreground">
+                    Restaure dados a partir de uma exportação criada pelo
+                    Lapispro.
+                </p>
             </div>
         </div>
     </div>

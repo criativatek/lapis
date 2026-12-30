@@ -15,8 +15,8 @@ vi.mock('@inertiajs/vue3', () => ({
 
 const wrappers: VueWrapper[] = [];
 
-function mountWith(usageMetrics: Record<string, unknown> | null) {
-    mocks.props = { usageMetrics };
+function mountWith(usageMetrics: Record<string, unknown> | null, impersonating: unknown = null) {
+    mocks.props = { usageMetrics, impersonating };
     const wrapper = mount(UsageMetricsPreference, { attachTo: document.body });
     wrappers.push(wrapper);
 
@@ -73,5 +73,17 @@ describe('UsageMetricsPreference', () => {
         expect(
             mountWith({ ...collecting, resumed_at: '2026-10-14T08:00:00+01:00' }).text(),
         ).toContain('A sua utilização é registada desde 14/10/2026.');
+    });
+
+    it('in a support session it is shown disabled, with the reason, and never sent', async () => {
+        const wrapper = mountWith(collecting, { name: 'Professora Fictícia' });
+
+        expect(wrapper.find('[data-test="usage-opt-out"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.get('[data-test="usage-metrics-support-session"]').text()).toBe(
+            'Em acesso técnico só se pode consultar.',
+        );
+
+        await wrapper.find('[data-test="usage-opt-out"]').trigger('click');
+        expect(mocks.put).not.toHaveBeenCalled();
     });
 });

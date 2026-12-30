@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { useSupportSession } from '@/composables/useSupportSession';
 
 /**
  * «Não registar a minha utilização» (docs/usage-insights.md, «Direito de
@@ -27,13 +28,14 @@ const metrics = computed(
     () => page.props.usageMetrics as UsageMetrics | null | undefined,
 );
 const saving = ref(false);
+const { supportSession, readOnlySentence } = useSupportSession();
 
 function formatDate(iso: string | null): string {
     return iso === null ? '' : new Date(iso).toLocaleDateString('pt-PT');
 }
 
 function update(value: boolean | 'indeterminate'): void {
-    if (value === 'indeterminate' || saving.value) {
+    if (value === 'indeterminate' || saving.value || supportSession.value) {
         return;
     }
 
@@ -65,7 +67,7 @@ function update(value: boolean | 'indeterminate'): void {
                     id="usage-opt-out"
                     class="mt-0.5"
                     :model-value="metrics.opted_out"
-                    :disabled="saving"
+                    :disabled="saving || supportSession"
                     data-test="usage-opt-out"
                     @update:model-value="update"
                 />
@@ -91,6 +93,9 @@ function update(value: boolean | 'indeterminate'): void {
                 </template>
                 <template v-else>A sua utilização está a ser registada.</template>
                 <a href="/privacidade" class="ml-1 underline">Saber mais na Política de Privacidade</a>
+            </p>
+            <p v-if="supportSession" class="text-sm text-muted-foreground" data-test="usage-metrics-support-session">
+                {{ readOnlySentence }}
             </p>
         </div>
     </div>

@@ -13,6 +13,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { useSupportSession } from '@/composables/useSupportSession';
 import type { Auth } from '@/types/auth';
 
 const page = usePage();
@@ -22,6 +23,7 @@ const organization = computed(() => auth.value.organization);
 const isInstitutional = computed(() => organization.value?.type === 'institutional');
 
 const form = useForm({});
+const { supportSession, readOnlySentence } = useSupportSession();
 
 function leave(): void {
     form.post('/organizations/leave', { preserveScroll: true });
@@ -42,7 +44,11 @@ function leave(): void {
                 É membro de <strong>{{ organization.name }}</strong
                 >.
             </p>
-            <Dialog>
+            <template v-if="supportSession">
+                <Button variant="destructive" disabled data-test="leave-organization-disabled">Sair da organização</Button>
+                <p class="text-sm text-muted-foreground">{{ readOnlySentence }}</p>
+            </template>
+            <Dialog v-else>
                 <DialogTrigger as-child>
                     <Button variant="destructive">Sair da organização</Button>
                 </DialogTrigger>
