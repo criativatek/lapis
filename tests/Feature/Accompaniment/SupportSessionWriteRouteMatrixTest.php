@@ -28,7 +28,8 @@ use Throwable;
  * (`experimental-areas.request`, `experimental-areas.request.withdraw`, a ativação pelo próprio
  * `experimental-areas.activate`,
  * `admin.experimental-access.*`) e as de ALSO_COVERED (exceções à aplicação de adaptações, comentários e notas
- * dos elementos) recusa com 403 quando a sessão tem `impersonator_id`.
+ * dos elementos) recusa com 403 quando a sessão tem `impersonator_id`. As leituras de READS_COVERED
+ * (texto de outra conta lido a pedido, em GET) recusam da mesma maneira.
  *
  * Percorre as rotas REGISTADAS: uma rota nova nestes nomes sem a guarda faz este teste falhar.
  * Chama a ação do controlador diretamente — sem associação de modelos nem middleware — com a
@@ -69,6 +70,16 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
     ];
 
     private const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
+
+    /**
+     * Leituras (GET) que a sessão de suporte também não faz, e porquê. Ficam fora da pesquisa por
+     * método, por isso nomeiam-se aqui: uma rota que desapareça ou mude de nome faz falhar o teste.
+     *
+     * @var array<string, string>
+     */
+    private const READS_COVERED = [
+        'instruments.create.account-shared-notes' => 'as notas de correção de uma partilha recebida de outra conta, lidas a pedido na página de criar: texto de outro professor, que o suporte não lê',
+    ];
 
     /**
      * Rotas de escrita fora destes nomes que mexem no mesmo: como correu, num elemento de
@@ -171,6 +182,34 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
     }
 
     #[Test]
+    public function every_covered_read_route_refuses_during_a_support_session(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        Gate::before(fn (): bool => true);
+
+        $refusal = __('Não é possível realizar esta ação durante uma sessão de suporte.');
+        $failures = [];
+
+        foreach (array_keys(self::READS_COVERED) as $name) {
+            $route = Route::getRoutes()->getByName($name);
+            $this->assertNotNull($route, "A leitura {$name} já não existe: atualize READS_COVERED.");
+            $this->assertContains('GET', $route->methods(), $name);
+
+            $outcome = app(CurrentOrganization::class)->runFor(
+                $user->personalOrganization(),
+                fn (): string => $this->invokeDuringSupportSession($route, $user, $refusal),
+            );
+
+            if ($outcome !== 'refused') {
+                $failures[] = "{$name} ({$route->getActionName()}): {$outcome}";
+            }
+        }
+
+        $this->assertSame([], $failures, "Leituras feitas numa sessão de suporte:\n".implode("\n", $failures));
+    }
+
+    #[Test]
     public function every_exemption_still_names_a_registered_write_route(): void
     {
         $names = array_map(fn (RouteDefinition $route): string => (string) $route->getName(), $this->coveredRoutes());
@@ -190,7 +229,7 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
 
         [$controllerClass, $method] = explode('@', $action, 2);
 
-        $httpMethod = array_values(array_intersect($route->methods(), self::WRITE_METHODS))[0];
+        $httpMethod = array_values(array_intersect($route->methods(), self::WRITE_METHODS))[0] ?? 'GET';
         $request = Request::create('/'.ltrim($route->uri(), '/'), $httpMethod);
         $session = app('session')->driver('array');
         $session->put('impersonator_id', $user->getKey() + 1000);
