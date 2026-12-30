@@ -351,9 +351,6 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   dados da unidade curricular e tentativas de exame, tudo com registo de quem corrigiu e quando. Uma inscrição ou uma
   tentativa anulada deixa de contar nos resultados e não volta a contar ao restaurar uma cópia de segurança.
 - **Acrescentar à mão um estudante que já existe** propõe a ficha existente em vez de criar outra.
-- **«Níveis em que leciono»** nas Configurações. Quem se inscrever escolhe, no primeiro acesso, ensino básico e
-  secundário, ensino superior ou ambos (ou decide depois); quem já usa o Lapispro não vê esta pergunta. Com «Ambos»,
-  um alternador na barra lateral muda entre «Escola» e «Ensino Superior».
 - Os estudantes do Ensino Superior deixam de contar para o limite de alunos do plano Base durante a fase experimental.
 - A ativação do Ensino Superior pelo próprio professor está preparada mas **desligada**.
 
@@ -362,6 +359,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Backoffice › Capacidades: o número de resgates de cada código conta todas as contas.
 - Reativar e inscrever alunos bloqueia a organização antes de contar o limite (sem corridas em MySQL).
 - Cópia de segurança no esquema 58 (retificações do Ensino Superior).
+- «Níveis em que leciono» (a pergunta do primeiro acesso para contas novas e o alternador «Escola | Ensino Superior»):
+  preparado e **desligado**, como a ativação pelo próprio professor; não aparece a ninguém enquanto estiver desligado.
 
 ## [0.334.18] — 2026-12-26
 
