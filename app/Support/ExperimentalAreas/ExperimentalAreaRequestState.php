@@ -76,7 +76,7 @@ final class ExperimentalAreaRequestState
     }
 
     /**
-     * @return array{key: string, name: string, requestUrl: string, conditionsUrl: string, conditionsAvailable: bool, areaUrl: string, status: string, requestWindow: string, endedOn: string|null, canRequest: bool, needsNewAcceptance: bool, otherAccess: bool, until: string|null, untilLabel: string|null, endsSoon: bool, accessUntil: string|null, request: array{status: string, statusLabel: string, createdAt: string, decidedAt: string|null}|null}
+     * @return array{key: string, name: string, requestUrl: string, conditionsUrl: string, conditionsAvailable: bool, areaUrl: string, status: string, requestWindow: string, endedOn: string|null, canRequest: bool, canWithdraw: bool, needsNewAcceptance: bool, otherAccess: bool, until: string|null, untilLabel: string|null, endsSoon: bool, accessUntil: string|null, request: array{status: string, statusLabel: string, createdAt: string, decidedAt: string|null}|null}
      */
     public function for(Organization $organization, User $user, ExperimentalArea $area): array
     {
@@ -121,6 +121,8 @@ final class ExperimentalAreaRequestState
             'requestWindow' => $window,
             'endedOn' => $window === self::ENDED && $configuredEnd !== null ? self::date($configuredEnd, $timezone) : null,
             'canRequest' => $window === self::OPEN && $status === ExperimentalAreaActivation::AVAILABLE && (! $pending || $needsNewAcceptance),
+            // Só quem fez o pedido o retira, e só enquanto está pendente — em qualquer modo e momento.
+            'canWithdraw' => $pending && $latest->user_id === $user->getKey(),
             'needsNewAcceptance' => $needsNewAcceptance,
             'otherAccess' => $otherAccess,
             // `until` é o que o formulário devolve para provar a data que se teve à vista; `untilLabel`

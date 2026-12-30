@@ -28,6 +28,7 @@ const row = {
     status: 'pending' as const,
     statusLabel: 'Pendente',
     canApprove: true,
+    approvalBlock: null,
     createdAt: '15/10/2026',
     decidedAt: null,
     deciderName: null,
@@ -35,6 +36,7 @@ const row = {
 };
 
 type AreaOverrides = {
+    activation?: 'off' | 'request' | 'self_service';
     isOpen?: boolean;
     closedReason?: 'ended' | 'no_end_date' | 'legal_text' | null;
     endsOn?: string | null;
@@ -42,7 +44,13 @@ type AreaOverrides = {
 
 function mountPage(
     areaOverrides: AreaOverrides = {},
-    rowOverrides: { canApprove?: boolean } = {},
+    rowOverrides: Partial<{
+        canApprove: boolean;
+        approvalBlock: 'own_account' | 'conditions_changed' | null;
+        status: 'pending' | 'withdrawn';
+        statusLabel: string;
+        decidedAt: string | null;
+    }> = {},
 ) {
     return mount(ExperimentalAccess, {
         props: {
@@ -124,8 +132,76 @@ describe('admin/ExperimentalAccess', () => {
         expect(
             wrapper.get('[data-test="experimental-area-closed-note"]').text(),
         ).toBe(
-            'Os pendentes ficam à espera e podem ser aprovados quando a área reabrir.',
+            'Os pendentes ficam à espera e podem ser aprovados quando a área reabrir, se as condições não mudarem; se mudarem, o professor é convidado a aceitá-las de novo.',
         );
+    });
+
+    it('desligada depois do fim, diz que terminou e não promete aprovação', () => {
+        const wrapper = mountPage(
+            {
+                activation: 'off',
+                isOpen: false,
+                closedReason: 'ended',
+                endsOn: null,
+            },
+            { canApprove: false },
+        );
+
+        expect(
+            wrapper.get('[data-test="experimental-area-activation"]').text(),
+        ).toBe('Fechada: a experimentação terminou');
+        expect(
+            wrapper.get('[data-test="experimental-area-closed-note"]').text(),
+        ).toBe(
+            'Os pendentes já não podem ser aprovados: podem encerrar-se sem decisão.',
+        );
+    });
+
+    it.each([
+        [
+            'own_account' as const,
+            'É o pedido da sua própria conta: tem de ser aprovado por outra pessoa da plataforma.',
+        ],
+        [
+            'conditions_changed' as const,
+            'As condições mudaram desde o pedido: o professor tem de aceitar a versão atual antes da aprovação.',
+        ],
+    ])(
+        'um pendente que o servidor recusaria (%s) não mostra «Aprovar» e diz porquê',
+        (approvalBlock, note) => {
+            const wrapper = mountPage({}, { canApprove: false, approvalBlock });
+
+            expect(wrapper.find('[data-test="approve-request"]').exists()).toBe(
+                false,
+            );
+            expect(
+                wrapper
+                    .findAll('[data-test="approval-block-note"]')
+                    .map((element) => element.text()),
+            ).toEqual([note, note]);
+        },
+    );
+
+    it('um pedido retirado pelo professor não tem ações e diz quem o fechou', () => {
+        const wrapper = mountPage(
+            {},
+            {
+                status: 'withdrawn',
+                statusLabel: 'Retirado pelo professor',
+                canApprove: false,
+                decidedAt: '16/10/2026 10:00',
+            },
+        );
+        const card = wrapper.get('[data-test="experimental-access-card"]');
+
+        expect(card.text()).toContain('Retirado pelo professor');
+        expect(card.text()).toContain(
+            'Retirado: 16/10/2026 10:00 · pelo professor',
+        );
+        expect(card.findAll('button')).toHaveLength(0);
+        expect(
+            wrapper.get('[data-test="experimental-access-row"]').text(),
+        ).toContain('pelo professor');
     });
 
     it('no telemóvel, cada pedido é um cartão com o estado e as três ações', () => {

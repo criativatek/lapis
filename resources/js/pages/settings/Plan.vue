@@ -6,6 +6,7 @@ import {
     experimentalAreaAction,
     experimentalAreaStatusLabel,
 } from '@/components/experimental-areas/types';
+import WithdrawRequestButton from '@/components/experimental-areas/WithdrawRequestButton.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import type { Offer } from '@/components/landing/offer';
@@ -494,6 +495,12 @@ function formatDate(iso: string): string {
                             >{{ experimentalAreaAction(area).label }}</Link
                         >
                     </Button>
+                    <!-- O pedido pendente retira-se também daqui. -->
+                    <WithdrawRequestButton
+                        v-if="area.canWithdraw"
+                        class="w-full"
+                        :request-url="area.requestUrl"
+                    />
                 </li>
             </ul>
         </div>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\ExperimentalAreas\RequestExperimentalAreaAccess;
+use App\Actions\ExperimentalAreas\WithdrawExperimentalAccessRequest;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\User;
 use App\Support\ExperimentalAreas\ExperimentalArea;
@@ -57,6 +58,8 @@ class ExperimentalAreaRequestController extends Controller
                 ? ExperimentalAreaConditions::summary($experimentalArea, $organization->timezone)
                 : null,
             'supportSession' => $request->session()->has('impersonator_id'),
+            // A adesão recomenda (não exige) a autenticação de dois fatores.
+            'twoFactorEnabled' => $this->actor($request)->hasEnabledTwoFactorAuthentication(),
         ]);
     }
 
@@ -97,6 +100,27 @@ class ExperimentalAreaRequestController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Pedido enviado. A resposta aparece nesta página e em Configurações › Plano.')]);
 
         return redirect()->route('experimental-areas.request.show', $area);
+    }
+
+    /**
+     * Retirar o PRÓPRIO pedido pendente (confirmação simples no ecrã). Em qualquer modo e momento —
+     * retirar nunca dá acesso a nada. Numa sessão de suporte técnico, ninguém o retira em nome do
+     * professor.
+     */
+    public function destroy(Request $request, string $area, WithdrawExperimentalAccessRequest $withdraw): RedirectResponse
+    {
+        $this->refuseDuringImpersonation($request);
+        $experimentalArea = ExperimentalAreaPages::forSlug($area);
+        abort_if($experimentalArea === null || ! $this->mayView($request, $experimentalArea), 404);
+
+        $withdraw->handle($this->currentOrganization->get(), $this->actor($request), $experimentalArea);
+        $timezone = $this->currentOrganization->get()->timezone;
+        Inertia::flash('toast', ['type' => 'success', 'message' => ExperimentalAreaRequestState::window($experimentalArea, $timezone) === ExperimentalAreaRequestState::OPEN
+            ? __('Pedido retirado. Pode voltar a pedir quando quiser.')
+            : __('Pedido retirado.')]);
+
+        // De volta ao ecrã de onde se retirou (o do pedido ou Configurações › Plano).
+        return back(fallback: route('experimental-areas.request.show', $area));
     }
 
     /**

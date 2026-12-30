@@ -13,6 +13,7 @@ type MockForm = Record<string, unknown> & {
 
 const mocks = vi.hoisted(() => ({
     forms: [] as MockForm[],
+    withdraw: vi.fn(),
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -41,6 +42,8 @@ vi.mock('@inertiajs/vue3', () => ({
 
         return form;
     },
+    usePage: () => ({ props: { impersonating: null } }),
+    router: { delete: mocks.withdraw },
 }));
 
 const wrappers: VueWrapper[] = [];
@@ -491,6 +494,7 @@ describe('settings/Plan — áreas experimentais', () => {
         requestWindow: 'open',
         endedOn: null,
         canRequest: false,
+        canWithdraw: false,
         needsNewAcceptance: false,
         otherAccess: false,
         until: '30/06/2027',
@@ -580,5 +584,41 @@ describe('settings/Plan — áreas experimentais', () => {
             wrapper.find('[data-test="experimental-area-status-label"]').text(),
         ).toBe('A experimentação terminou');
         expect(action(wrapper).text()).toBe('Ver o pedido');
+    });
+
+    it('um pedido próprio pendente retira-se também daqui', async () => {
+        mocks.withdraw.mockClear();
+        const wrapper = mountPage({
+            experimentalAreas: [
+                {
+                    ...area,
+                    canWithdraw: true,
+                    request: {
+                        ...area.request!,
+                        status: 'pending',
+                        decidedAt: null,
+                    },
+                },
+            ],
+        });
+        const trigger = wrapper.get('[data-test="withdraw-request"]');
+
+        expect(trigger.classes()).toContain('min-h-11');
+        await trigger.trigger('click');
+        await wrapper
+            .get('[data-test="confirm-withdraw-request"]')
+            .trigger('click');
+        expect(mocks.withdraw).toHaveBeenCalledWith(
+            '/areas-experimentais/educacao-especial/pedido',
+            expect.anything(),
+        );
+    });
+
+    it('sem pedido próprio pendente, não há «Retirar o pedido»', () => {
+        const wrapper = mountPage({ experimentalAreas: [area] });
+
+        expect(wrapper.find('[data-test="withdraw-request"]').exists()).toBe(
+            false,
+        );
     });
 });

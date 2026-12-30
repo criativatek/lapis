@@ -72,6 +72,7 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
         requestWindow: 'open' as const,
         endedOn: null,
         canRequest: true,
+        canWithdraw: false,
         needsNewAcceptance: false,
         otherAccess: false,
         until: '30/06/2027',
@@ -117,9 +118,7 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
             },
         });
 
-        expect(wrapper.text()).toContain(
-            'Pedido enviado em 15/10/2026',
-        );
+        expect(wrapper.text()).toContain('Pedido enviado em 15/10/2026');
         expect(
             wrapper
                 .find('a[href="/areas-experimentais/educacao-especial"]')

@@ -500,6 +500,22 @@ nem versões de plano.
        deixou de fazer sentido, por exemplo depois do fim. O professor vê «encerrado sem decisão».
        Não se chama «Anular», porque esse é o rótulo do padrão de desfazer (`docs/usabilidade.md`
        §8).
+   - **Retirado pelo professor** (estado `withdrawn`): o próprio professor retira o seu pedido
+     PENDENTE, no ecrã do pedido ou em Configurações › Plano («Retirar o pedido», com uma
+     confirmação simples), em qualquer modo e momento; numa sessão de suporte é recusado. O pedido
+     sai dos pendentes e fica no histórico como «Retirado pelo professor» (sem «quem decidiu»), já
+     não se decide, e o professor pode voltar a pedir enquanto os pedidos estiverem abertos. Os
+     limites contra abusos são os de sempre: um só pendente por organização e área e os limites de
+     ritmo próprios do pedido e da retirada (10 por minuto cada).
+   - A resposta a um pedido (recusado, encerrado sem decisão, retirado) diz-se **sempre**, também
+     com o acesso por outra via («… Continua a ter acesso a esta área por outra via») e depois de
+     uma concessão terminada.
+   - **Nota da área fechada no resumo:** depois do fim (seja qual for o modo, também `off`), «os
+     pendentes já não podem ser aprovados»; fechada de momento, «podem ser aprovados quando a área
+     reabrir, se as condições não mudarem; se mudarem, o professor é convidado a aceitá-las de
+     novo». Com a área aberta, «Aprovar» não aparece num pendente da conta do próprio operador nem
+     num com as condições mudadas desde o pedido, e a linha diz porquê; os outros casos (conta que já
+     não pode aderir) recusam-se com mensagem ao aprovar.
    - **Aprovar todos os pendentes** é uma ação **secundária**: serve a passagem à ativação
      autónoma (Fase 2), não o dia a dia da Fase 1. Aprova um a um, e os que não possam ser
      aprovados ficam pendentes e contam-se no aviso.
@@ -542,7 +558,8 @@ nem versões de plano.
      (atribuição manual, exceção, plano) vê «Já tem acesso».
    - A exportação pessoal leva `configuracao/areas-experimentais.csv` (pedidos e aceitações da
      pessoa, só metadados) quando existirem.
-   - Auditoria só com ids: `experimental_area.requested` (na organização),
+   - Auditoria só com ids: `experimental_area.requested` e `experimental_area.request_withdrawn` (na
+     organização),
      `experimental_area.request_approved`, `…request_declined`, `…request_cancelled` e
      `…requests_approved_in_bulk` (plataforma).
 

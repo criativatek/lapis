@@ -342,6 +342,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::get('areas-experimentais/{area}', [ExperimentalAreaRequestController::class, 'show'])->name('experimental-areas.request.show');
     Route::post('areas-experimentais/{area}/pedido', [ExperimentalAreaRequestController::class, 'store'])
         ->middleware('throttle:10,1,experimental-area-request')->name('experimental-areas.request');
+    // O professor retira o próprio pedido pendente (confirmação simples no ecrã).
+    Route::delete('areas-experimentais/{area}/pedido', [ExperimentalAreaRequestController::class, 'destroy'])
+        ->middleware('throttle:10,1,experimental-area-withdraw')->name('experimental-areas.request.withdraw');
 
     // Sala de Aula (Fase 1, experimental): o ecrã projetado da aula. Com a flag
     // `lapis.classroom.enabled` desligada todas respondem 404 (middleware `classroom`,

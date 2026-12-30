@@ -4,6 +4,7 @@ import { FlaskConical } from '@lucide/vue';
 import { computed, watch } from 'vue';
 import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
 import { experimentalAreaStatusMessage } from '@/components/experimental-areas/types';
+import WithdrawRequestButton from '@/components/experimental-areas/WithdrawRequestButton.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,8 @@ const props = defineProps<{
         acceptance: string;
     } | null;
     supportSession: boolean;
+    /** Se a conta já tem a autenticação de dois fatores: sem ela, recomenda-se (nunca se exige). */
+    twoFactorEnabled: boolean;
 }>();
 
 // `area` só chega como erro do servidor (pedido duplicado ou conta que já não pode aderir).
@@ -75,7 +78,8 @@ const submitLabel = computed(() => {
     }
 
     return props.area.request?.status === 'declined' ||
-        props.area.request?.status === 'cancelled'
+        props.area.request?.status === 'cancelled' ||
+        props.area.request?.status === 'withdrawn'
         ? 'Pedir novamente'
         : 'Pedir acesso experimental';
 });
@@ -110,6 +114,12 @@ function submit(): void {
             />
             <span>{{ message }}</span>
         </p>
+
+        <!-- O próprio pedido pendente pode retirar-se, com uma confirmação simples. -->
+        <WithdrawRequestButton
+            v-if="area.canWithdraw"
+            :request-url="area.requestUrl"
+        />
 
         <!-- Últimos dias da campanha: um pedido feito agora pode não chegar a ser
              decidido. Diz-se a data do fim, sem prometer prazos de resposta. -->
@@ -180,6 +190,20 @@ function submit(): void {
                     class="underline underline-offset-4"
                     >Acordo de Tratamento de Dados</a
                 >
+            </p>
+
+            <!-- Recomenda-se, não se exige: a área guarda dados de alunos. -->
+            <p
+                v-if="!twoFactorEnabled"
+                class="text-sm text-muted-foreground"
+                data-test="experimental-area-two-factor"
+            >
+                Recomendamos que ative a autenticação de dois fatores, em
+                <Link
+                    href="/settings/security"
+                    class="underline underline-offset-4"
+                    >Configurações › Segurança</Link
+                >: protege a sua conta e os dados dos alunos que vai registar.
             </p>
 
             <p

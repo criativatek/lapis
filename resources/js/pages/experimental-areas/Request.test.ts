@@ -6,6 +6,10 @@ import type { ExperimentalAreaState } from '@/components/experimental-areas/type
 import Request from './Request.vue';
 
 const post = vi.hoisted(() => vi.fn());
+const withdraw = vi.hoisted(() => vi.fn());
+const page = vi.hoisted(() => ({
+    props: { impersonating: null as { name: string } | null },
+}));
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: () => () => null }),
     Link: defineComponent({
@@ -17,6 +21,8 @@ vi.mock('@inertiajs/vue3', () => ({
     }),
     useForm: (data: Record<string, unknown>) =>
         reactive({ ...data, errors: {}, processing: false, post }),
+    usePage: () => page,
+    router: { delete: withdraw },
 }));
 
 // Dados fictícios.
@@ -34,6 +40,7 @@ function area(
         requestWindow: 'open',
         endedOn: null,
         canRequest: true,
+        canWithdraw: false,
         needsNewAcceptance: false,
         otherAccess: false,
         until: '30/06/2027',
@@ -59,7 +66,12 @@ const conditions = {
 describe('experimental-areas/Request', () => {
     it('uma só caixa, nunca pré-selecionada, e o pedido segue com a versão vista', async () => {
         const wrapper = mount(Request, {
-            props: { area: area(), conditions, supportSession: false },
+            props: {
+                area: area(),
+                conditions,
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
         });
         const button = wrapper.find(
             '[data-test="submit-experimental-request"]',
@@ -99,6 +111,7 @@ describe('experimental-areas/Request', () => {
                 }),
                 conditions,
                 supportSession: false,
+                twoFactorEnabled: true,
             },
         });
 
@@ -120,6 +133,7 @@ describe('experimental-areas/Request', () => {
                 area: area({ canRequest: false, conditionsAvailable: false }),
                 conditions,
                 supportSession: false,
+                twoFactorEnabled: true,
             },
         });
 
@@ -143,6 +157,7 @@ describe('experimental-areas/Request', () => {
                 }),
                 conditions,
                 supportSession: false,
+                twoFactorEnabled: true,
             },
         });
 
@@ -160,6 +175,7 @@ describe('experimental-areas/Request', () => {
                 area: area({ otherAccess: true }),
                 conditions,
                 supportSession: false,
+                twoFactorEnabled: true,
             },
         });
 
@@ -185,6 +201,7 @@ describe('experimental-areas/Request', () => {
                 }),
                 conditions,
                 supportSession: false,
+                twoFactorEnabled: true,
             },
         });
 
@@ -196,7 +213,12 @@ describe('experimental-areas/Request', () => {
 
     it('numa sessão de suporte não se pede em nome do professor', () => {
         const wrapper = mount(Request, {
-            props: { area: area(), conditions, supportSession: true },
+            props: {
+                area: area(),
+                conditions,
+                supportSession: true,
+                twoFactorEnabled: true,
+            },
         });
 
         expect(
@@ -224,6 +246,7 @@ describe('experimental-areas/Request', () => {
                 }),
                 conditions,
                 supportSession: false,
+                twoFactorEnabled: true,
             },
         });
 
@@ -253,6 +276,7 @@ describe('experimental-areas/Request', () => {
                 }),
                 conditions,
                 supportSession: false,
+                twoFactorEnabled: true,
             },
         });
         const status = wrapper
@@ -260,9 +284,7 @@ describe('experimental-areas/Request', () => {
             .text();
 
         expect(wrapper.find('form').exists()).toBe(false);
-        expect(status).toContain(
-            'A experimentação terminou em 30/06/2027.',
-        );
+        expect(status).toContain('A experimentação terminou em 30/06/2027.');
         expect(status).toContain('já não pode ser aprovado');
         expect(status).not.toContain('confirme');
         expect(wrapper.text()).toContain('a experimentação terminou');
@@ -276,6 +298,7 @@ describe('experimental-areas/Request', () => {
                 // Fechados, o servidor não envia o resumo das condições.
                 conditions: null,
                 supportSession: false,
+                twoFactorEnabled: true,
             },
         });
 
@@ -292,10 +315,16 @@ describe('experimental-areas/Request', () => {
                 area: area({ endsSoon: true }),
                 conditions,
                 supportSession: false,
+                twoFactorEnabled: true,
             },
         });
         const far = mount(Request, {
-            props: { area: area(), conditions, supportSession: false },
+            props: {
+                area: area(),
+                conditions,
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
         });
 
         expect(
@@ -322,10 +351,175 @@ describe('experimental-areas/Request', () => {
                 }),
                 conditions,
                 supportSession: false,
+                twoFactorEnabled: true,
             },
         });
 
         expect(wrapper.text()).toContain('Não é enviado e-mail');
         expect(wrapper.text()).not.toMatch(/\bemail\b/);
+    });
+
+    const pending = {
+        canRequest: false,
+        canWithdraw: true,
+        request: {
+            status: 'pending' as const,
+            statusLabel: 'Pendente',
+            createdAt: '15/10/2026',
+            decidedAt: null,
+        },
+    };
+
+    it('o próprio pedido pendente retira-se com uma confirmação simples, e o foco acompanha', async () => {
+        withdraw.mockClear();
+        const wrapper = mount(Request, {
+            attachTo: document.body,
+            props: {
+                area: area(pending),
+                conditions: null,
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
+        });
+        const trigger = wrapper.get('[data-test="withdraw-request"]');
+
+        expect(trigger.text()).toBe('Retirar o pedido');
+        expect(trigger.classes()).toContain('min-h-11');
+
+        await trigger.trigger('click');
+        const confirmation = wrapper.get(
+            '[data-test="withdraw-request-confirmation"]',
+        );
+        expect(confirmation.text()).toContain(
+            'Retirar o pedido? Deixa de aguardar resposta.',
+        );
+        const confirm = wrapper.get('[data-test="confirm-withdraw-request"]');
+        expect(document.activeElement).toBe(confirm.element);
+        expect(withdraw).not.toHaveBeenCalled();
+
+        // «Manter o pedido» fecha a confirmação e devolve o foco ao botão de origem.
+        await wrapper.get('[data-test="keep-request"]').trigger('click');
+        await wrapper.vm.$nextTick();
+        expect(
+            wrapper
+                .find('[data-test="withdraw-request-confirmation"]')
+                .exists(),
+        ).toBe(false);
+        expect(document.activeElement).toBe(
+            wrapper.get('[data-test="withdraw-request"]').element,
+        );
+
+        await wrapper.get('[data-test="withdraw-request"]').trigger('click');
+        await wrapper
+            .get('[data-test="confirm-withdraw-request"]')
+            .trigger('click');
+        expect(withdraw).toHaveBeenCalledWith(
+            '/areas-experimentais/educacao-especial/pedido',
+            expect.anything(),
+        );
+        wrapper.unmount();
+    });
+
+    it('sem pedido próprio pendente não há «Retirar o pedido»', () => {
+        const wrapper = mount(Request, {
+            props: {
+                area: area({ ...pending, canWithdraw: false }),
+                conditions: null,
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
+        });
+
+        expect(wrapper.find('[data-test="withdraw-request"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it('numa sessão de suporte, «Retirar o pedido» fica desativado e diz porquê', () => {
+        page.props.impersonating = { name: 'Professora Fictícia' };
+        const wrapper = mount(Request, {
+            props: {
+                area: area(pending),
+                conditions: null,
+                supportSession: true,
+                twoFactorEnabled: true,
+            },
+        });
+
+        expect(
+            wrapper
+                .get('[data-test="withdraw-request"]')
+                .attributes('disabled'),
+        ).toBeDefined();
+        expect(wrapper.text()).toContain(
+            'Numa sessão de suporte não é possível retirar o pedido em nome do professor.',
+        );
+        page.props.impersonating = null;
+    });
+
+    it('depois de retirado, o botão diz «Pedir novamente»', () => {
+        const wrapper = mount(Request, {
+            props: {
+                area: area({
+                    request: {
+                        status: 'withdrawn',
+                        statusLabel: 'Retirado pelo professor',
+                        createdAt: '15/10/2026',
+                        decidedAt: '16/10/2026',
+                    },
+                }),
+                conditions,
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
+        });
+
+        expect(
+            wrapper.get('[data-test="submit-experimental-request"]').text(),
+        ).toBe('Pedir novamente');
+        expect(
+            wrapper.get('[data-test="experimental-area-status"]').text(),
+        ).toBe(
+            'Retirou o pedido de 15/10/2026. Pode voltar a pedir quando quiser.',
+        );
+    });
+
+    it('sem dois fatores, recomenda ativá-los em Configurações › Segurança, sem os exigir', async () => {
+        const wrapper = mount(Request, {
+            props: {
+                area: area(),
+                conditions,
+                supportSession: false,
+                twoFactorEnabled: false,
+            },
+        });
+        const note = wrapper.get('[data-test="experimental-area-two-factor"]');
+
+        expect(note.text()).toContain(
+            'Recomendamos que ative a autenticação de dois fatores, em Configurações › Segurança',
+        );
+        expect(note.find('a').attributes('href')).toBe('/settings/security');
+        await wrapper
+            .get('[data-test="accept-experimental-conditions"]')
+            .setValue(true);
+        expect(
+            wrapper
+                .get('[data-test="submit-experimental-request"]')
+                .attributes('disabled'),
+        ).toBeUndefined();
+
+        const withTwoFactor = mount(Request, {
+            props: {
+                area: area(),
+                conditions,
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
+        });
+        expect(
+            withTwoFactor
+                .find('[data-test="experimental-area-two-factor"]')
+                .exists(),
+        ).toBe(false);
     });
 });

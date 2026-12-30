@@ -33,7 +33,7 @@ return [
     'order' => 5,
     'content' => [
         'A área «Educação Especial e Inclusão» está em fase experimental. Pode experimentá-la gratuitamente até '.($experimentalAreaEndsAt === null ? '' : PublicExperimentalAreas::date($experimentalAreaEndsAt)).', inclusive.',
-        'COMO PEDIR ACESSO. Escolha «Pedir acesso experimental», no topo deste artigo. O mesmo botão está na página inicial do site do Lapispro, no bloco «Educação Especial e Inclusão»: aí, se ainda não tiver sessão iniciada, crie a sua conta ou entre, e continue a partir daí. O acesso é ativado pela plataforma depois do pedido.',
+        'COMO PEDIR ACESSO. Escolha «Pedir acesso experimental», no topo deste artigo. O mesmo botão está na página inicial do site do Lapispro, no bloco «Educação Especial e Inclusão»: aí, se ainda não tiver sessão iniciada, crie a sua conta ou entre, e continue a partir daí. O acesso é ativado pela plataforma depois do pedido. Enquanto o pedido estiver pendente, pode retirá-lo no mesmo ecrã ou em Configurações › Plano, e voltar a pedir mais tarde.',
         'QUEM PODE. A experimentação é para contas pessoais com um plano em vigor — o Base, gratuito, também serve. Numa conta de uma escola ou agrupamento, quem decide é a administração da instituição.',
         'AS CONDIÇÕES. Sem cartão de crédito. Sem compromisso de subscrição. Sem cobrança automática. A experimentação não muda o seu plano nem gasta o período experimental do Pro.',
         'O QUE INCLUI. A agenda e a organização dos apoios, o registo das sessões e intervenções, a definição e a monitorização de objetivos, as estratégias e medidas de apoio à aprendizagem, a colaboração entre profissionais autorizados e a preparação de sínteses e relatórios pedagógicos.',
