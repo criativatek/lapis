@@ -68,6 +68,15 @@ class AdminExperimentalAccessController extends Controller
                         && $area->isOpen($row->organization->timezone ?? (string) config('app.timezone'))
                         && $approvalBlock === null,
                     'approvalBlock' => $approvalBlock,
+                    // Para as notas: em ativação pelo próprio, o professor ativa em vez de confirmar.
+                    'areaActivation' => $area?->activation() ?? ExperimentalArea::OFF,
+                    // Aprovado sem decisão da plataforma: fechou-o a ativação do próprio professor
+                    // (a concessão é do dono da conta, que nunca aprova o próprio pedido).
+                    'closedBySelfActivation' => $row->status === ExperimentalAccessRequestStatus::Approved
+                        && $row->decided_by === null
+                        && $row->capabilityGrant !== null
+                        && $row->organization !== null
+                        && (int) $row->capabilityGrant->granted_by === (int) $row->organization->owner_id,
                     'createdAt' => $row->created_at->format('d/m/Y H:i'),
                     'decidedAt' => $row->decided_at?->format('d/m/Y H:i'),
                     'deciderName' => $row->decider?->name,

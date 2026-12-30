@@ -322,6 +322,12 @@ class ExperimentalAreaSelfServiceTest extends TestCase
         // O Backoffice já não o tem nos pendentes.
         $this->actingAs($this->admin)->get('/admin/experimental-access')
             ->assertInertia(fn (AssertableInertia $page) => $page->has('requests.data', 0));
+        // No histórico, fechado pela ativação do professor (não «Aprovado · —»).
+        $this->actingAs($this->admin)->get('/admin/experimental-access?status=all')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('requests.data.0.status', 'approved')
+                ->where('requests.data.0.closedBySelfActivation', true)
+                ->where('requests.data.0.areaActivation', ExperimentalArea::SELF_SERVICE)
+                ->where('requests.data.0.deciderName', null));
     }
 
     // ================================================================= o percurso completo

@@ -29,6 +29,10 @@ type Row = {
      * ou as condições mudaram desde o pedido. Os outros casos recusam-se com mensagem ao aprovar.
      */
     approvalBlock: 'own_account' | 'conditions_changed' | null;
+    /** O modo da área do pedido: em `self_service` o professor ativa em vez de confirmar. */
+    areaActivation: 'off' | 'request' | 'self_service';
+    /** Aprovado pela ativação do próprio professor, sem decisão da plataforma. */
+    closedBySelfActivation: boolean;
     createdAt: string;
     decidedAt: string | null;
     deciderName: string | null;
@@ -83,18 +87,31 @@ const statusClasses: Record<Row['status'], string> = {
     withdrawn: 'bg-muted text-muted-foreground',
 };
 
-const approvalBlockNotes: Record<NonNullable<Row['approvalBlock']>, string> = {
-    own_account:
-        'É o pedido da sua própria conta: tem de ser aprovado por outra pessoa da plataforma.',
-    conditions_changed:
-        'As condições mudaram desde o pedido: o professor tem de aceitar a versão atual antes da aprovação.',
-};
+/** Porque não se aprova um pendente com a área aberta; em `self_service` o professor ativa. */
+function approvalBlockNote(row: Row): string {
+    if (row.approvalBlock === 'own_account') {
+        return 'É o pedido da sua própria conta: tem de ser aprovado por outra pessoa da plataforma.';
+    }
 
-/** Quem fechou um pedido: a plataforma decide; um retirado foi o próprio professor. */
+    return row.areaActivation === 'self_service'
+        ? 'As condições mudaram desde o pedido: já não se aprova daqui, mas o professor pode ativar a área, aceitando as condições atuais.'
+        : 'As condições mudaram desde o pedido: o professor tem de aceitar a versão atual antes da aprovação.';
+}
+
+/**
+ * Quem fechou um pedido: a plataforma decide; um retirado foi o próprio professor, e um aprovado sem
+ * decisão da plataforma fechou-o a ativação do professor.
+ */
 function deciderLabel(row: Row): string {
-    return row.status === 'withdrawn'
-        ? 'pelo professor'
-        : (row.deciderName ?? '—');
+    if (row.status === 'withdrawn') {
+        return 'pelo professor';
+    }
+
+    if (row.closedBySelfActivation) {
+        return 'fechado pela ativação do professor';
+    }
+
+    return row.deciderName ?? '—';
 }
 
 const closedLabels: Record<NonNullable<Area['closedReason']>, string> = {
@@ -216,7 +233,9 @@ function decodeLabel(label: string): string {
                     {{
                         area.closedReason === 'ended'
                             ? 'Os pendentes já não podem ser aprovados: podem encerrar-se sem decisão.'
-                            : 'Os pendentes ficam à espera e podem ser aprovados quando a área reabrir, se as condições não mudarem; se mudarem, o professor é convidado a aceitá-las de novo.'
+                            : area.activation === 'self_service'
+                              ? 'Os pendentes ficam à espera: quando a área reabrir, o professor pode ativá-la, aceitando as condições em vigor, ou a plataforma aprová-los, se as condições não mudarem.'
+                              : 'Os pendentes ficam à espera e podem ser aprovados quando a área reabrir, se as condições não mudarem; se mudarem, o professor é convidado a aceitá-las de novo.'
                     }}
                 </p>
             </div>
@@ -345,7 +364,7 @@ function decodeLabel(label: string): string {
                     class="text-xs text-muted-foreground"
                     data-test="approval-block-note"
                 >
-                    {{ approvalBlockNotes[row.approvalBlock] }}
+                    {{ approvalBlockNote(row) }}
                 </p>
                 <div
                     v-if="row.status === 'pending'"
@@ -438,7 +457,7 @@ function decodeLabel(label: string): string {
                                 class="mb-1 max-w-xs text-right text-xs text-muted-foreground"
                                 data-test="approval-block-note"
                             >
-                                {{ approvalBlockNotes[row.approvalBlock] }}
+                                {{ approvalBlockNote(row) }}
                             </p>
                             <div
                                 v-if="row.status === 'pending'"

@@ -29,6 +29,8 @@ const row = {
     statusLabel: 'Pendente',
     canApprove: true,
     approvalBlock: null,
+    areaActivation: 'request' as 'off' | 'request' | 'self_service',
+    closedBySelfActivation: false,
     createdAt: '15/10/2026',
     decidedAt: null,
     deciderName: null,
@@ -47,9 +49,11 @@ function mountPage(
     rowOverrides: Partial<{
         canApprove: boolean;
         approvalBlock: 'own_account' | 'conditions_changed' | null;
-        status: 'pending' | 'withdrawn';
+        status: 'pending' | 'withdrawn' | 'approved';
         statusLabel: string;
         decidedAt: string | null;
+        areaActivation: 'off' | 'request' | 'self_service';
+        closedBySelfActivation: boolean;
     }> = {},
 ) {
     return mount(ExperimentalAccess, {
@@ -249,5 +253,52 @@ describe('admin/ExperimentalAccess', () => {
             { area: 'accompaniment', up_to: row.ulid },
             expect.anything(),
         );
+    });
+
+    it('um pedido fechado pela ativação do professor diz-se assim, não «Aprovado · —»', () => {
+        const wrapper = mountPage(
+            {},
+            {
+                status: 'approved',
+                statusLabel: 'Aprovado',
+                canApprove: false,
+                decidedAt: '16/10/2026 10:00',
+                closedBySelfActivation: true,
+            },
+        );
+
+        expect(
+            wrapper.get('[data-test="experimental-access-card"]').text(),
+        ).toContain('16/10/2026 10:00 · fechado pela ativação do professor');
+        expect(
+            wrapper.get('[data-test="experimental-access-row"]').text(),
+        ).not.toContain('· —');
+    });
+
+    it('em ativação pelo próprio, as notas falam em ativar, não em aceitar a versão atual', () => {
+        const wrapper = mountPage(
+            { activation: 'self_service' },
+            {
+                canApprove: false,
+                approvalBlock: 'conditions_changed',
+                areaActivation: 'self_service',
+            },
+        );
+
+        expect(wrapper.get('[data-test="approval-block-note"]').text()).toBe(
+            'As condições mudaram desde o pedido: já não se aprova daqui, mas o professor pode ativar a área, aceitando as condições atuais.',
+        );
+
+        const closed = mountPage(
+            {
+                activation: 'self_service',
+                isOpen: false,
+                closedReason: 'legal_text',
+            },
+            { canApprove: false, areaActivation: 'self_service' },
+        );
+        expect(
+            closed.get('[data-test="experimental-area-closed-note"]').text(),
+        ).toContain('o professor pode ativá-la');
     });
 });
