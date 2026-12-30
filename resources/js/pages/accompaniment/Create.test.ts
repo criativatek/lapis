@@ -91,12 +91,22 @@ describe('accompaniment/Create', () => {
         mocks.get.mockReset();
     });
 
-    it('without any class, it starts on the new student without a class', () => {
-        const empty = mount(Create, { props: props({ classes: [] }) });
-        const withClass = mount(Create, { props: props() });
+    it('starts on the new student only without classes and without students of its own', () => {
+        const checked = (wrapper: ReturnType<typeof mount>, value: string) =>
+            (wrapper.find(`input[value="${value}"]`).element as HTMLInputElement).checked;
+        const empty = mount(Create, { props: props({ classes: [], hasOwnStudents: false }) });
+        const studentsWithoutClass = mount(Create, { props: props({ classes: [], hasOwnStudents: true }) });
+        const withClass = mount(Create, { props: props({ hasOwnStudents: true }) });
 
-        expect((empty.find('input[value="new"]').element as HTMLInputElement).checked).toBe(true);
-        expect((withClass.find('input[value="existing"]').element as HTMLInputElement).checked).toBe(true);
+        expect(checked(empty, 'new')).toBe(true);
+        expect(checked(studentsWithoutClass, 'existing')).toBe(true);
+        expect(checked(withClass, 'existing')).toBe(true);
+
+        // Sem turmas e com alunos seus, a opção diz o que é: a pesquisa dos alunos fica à vista.
+        expect(studentsWithoutClass.text()).toContain('Aluno que já acompanho ou tenho');
+        expect(studentsWithoutClass.find('[data-test="own-students-search"]').exists()).toBe(true);
+        expect(withClass.text()).toContain('Aluno de uma das minhas turmas');
+        expect(empty.text()).toContain('Aluno de uma das minhas turmas');
     });
 
     it('warns, wherever free text is asked, not to write diagnoses or health data', () => {

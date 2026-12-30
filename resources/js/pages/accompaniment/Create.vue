@@ -29,6 +29,8 @@ export type Props = {
     students: StudentOption[];
     members: MemberOption[];
     canCreateStudent: boolean;
+    /** Conta pessoal com alunos seus (com ou sem turma), na organização atual. */
+    hasOwnStudents?: boolean;
     responsibilities: ResponsibilityOption[];
     today: string;
     defaultDates?: DefaultDates | null;
@@ -40,9 +42,9 @@ const props = defineProps<Props>();
 const institutional = computed(() => props.mode === 'institution');
 
 const form = useForm({
-    // Sem turmas (uma conta nova, quem só acompanha), o ponto de partida é o aluno novo, sem turma:
-    // «uma das minhas turmas» abriria com uma lista vazia.
-    mode: (props.classes.length === 0 && props.canCreateStudent ? 'new' : 'existing') as 'existing' | 'new',
+    // Sem turmas e sem alunos seus (uma conta nova), o ponto de partida é o aluno novo, sem turma:
+    // a outra opção abriria vazia. Com alunos sem turma (o caso típico da EE), a pesquisa fica à vista.
+    mode: (props.classes.length === 0 && !props.hasOwnStudents && props.canCreateStudent ? 'new' : 'existing') as 'existing' | 'new',
     student: '',
     identification_kind: 'pseudonym' as 'pseudonym' | 'initials' | 'name',
     identification_text: '',
@@ -220,7 +222,8 @@ useUnsavedForm(form, { label: 'Novo acompanhamento', submit });
                 <div v-if="canCreateStudent" class="flex flex-wrap gap-4" role="radiogroup" aria-label="Que aluno">
                     <label class="inline-flex min-h-11 items-center gap-2 text-sm">
                         <input v-model="form.mode" type="radio" value="existing" class="size-4" />
-                        Aluno de uma das minhas turmas
+                        <!-- Sem turmas, os alunos que já tem não são «de uma das minhas turmas». -->
+                        {{ classes.length === 0 && hasOwnStudents ? 'Aluno que já acompanho ou tenho' : 'Aluno de uma das minhas turmas' }}
                     </label>
                     <label class="inline-flex min-h-11 items-center gap-2 text-sm">
                         <input v-model="form.mode" type="radio" value="new" class="size-4" />
