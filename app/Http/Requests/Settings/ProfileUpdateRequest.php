@@ -41,20 +41,26 @@ class ProfileUpdateRequest extends FormRequest
         ];
     }
 
+    /** Um valor que não é texto não se compara: a regra `string` do email recusa-o. */
     public function changesEmail(): bool
     {
-        return (string) $this->input('email') !== (string) $this->user()->email;
+        $email = $this->input('email');
+
+        return is_string($email) && $email !== (string) $this->user()->email;
     }
 
     /**
-     * A mesma regra do middleware `password.confirm`: uma confirmação dentro do
-     * prazo de `auth.password_timeout`.
+     * Quanto tempo uma confirmação (palavra-passe ou chave de acesso) dispensa a
+     * palavra-passe ao mudar o email. Mais curto do que o prazo geral de
+     * `auth.password_timeout`, de propósito.
      */
+    public const EMAIL_CHANGE_CONFIRMATION_SECONDS = 15 * 60;
+
     public static function hasRecentPasswordConfirmation(Request $request): bool
     {
         $confirmedAt = (int) $request->session()->get('auth.password_confirmed_at', 0);
 
         return $confirmedAt > 0
-            && (time() - $confirmedAt) < (int) config('auth.password_timeout', 10800);
+            && (time() - $confirmedAt) < self::EMAIL_CHANGE_CONFIRMATION_SECONDS;
     }
 }

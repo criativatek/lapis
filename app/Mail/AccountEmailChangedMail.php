@@ -10,11 +10,19 @@ use Illuminate\Mail\Mailable;
  * endereço ANTERIOR. Não leva o endereço novo nem nenhum outro dado da conta:
  * diz o que mudou, quando, e o que fazer se não foi a própria pessoa.
  *
+ * A ligação é construída a partir de `app.url`, nunca do pedido que originou
+ * o envio.
+ *
  * SEM `ShouldQueue` (não há worker em produção), como os restantes avisos.
  */
 class AccountEmailChangedMail extends Mailable
 {
-    public function __construct(public CarbonInterface $changedAt) {}
+    public string $supportUrl;
+
+    public function __construct(public CarbonInterface $changedAt)
+    {
+        $this->supportUrl = rtrim((string) config('app.url'), '/').route('support.public.create', [], false);
+    }
 
     public function build(): self
     {
@@ -25,7 +33,7 @@ class AccountEmailChangedMail extends Mailable
             ->view('emails.account-email-changed', [
                 'date' => $moment->format('d/m/Y'),
                 'time' => $moment->format('H:i'),
-                'supportUrl' => route('support.public.create'),
+                'supportUrl' => $this->supportUrl,
             ]);
     }
 }

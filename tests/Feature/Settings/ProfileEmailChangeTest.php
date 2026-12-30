@@ -12,9 +12,9 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * Mudar o email da conta pede a palavra-passe atual (ou uma confirmação
- * recente, que também se faz com uma chave de acesso) e avisa o endereço
- * anterior. Mudar só o nome não pede nada.
+ * Mudar o email da conta pede a palavra-passe atual (ou uma confirmação dos
+ * últimos 15 minutos, que também se faz com uma chave de acesso) e avisa o
+ * endereço anterior, se estava verificado. Mudar só o nome não pede nada.
  */
 class ProfileEmailChangeTest extends TestCase
 {
@@ -110,13 +110,13 @@ class ProfileEmailChangeTest extends TestCase
     }
 
     #[Test]
-    public function a_recent_confirmation_with_a_passkey_or_the_password_is_enough(): void
+    public function a_confirmation_from_fourteen_minutes_ago_is_enough(): void
     {
         Mail::fake();
         $teacher = $this->teacher();
 
         $this->actingAs($teacher)
-            ->withSession(['auth.password_confirmed_at' => time()])
+            ->withSession(['auth.password_confirmed_at' => now()->subMinutes(14)->getTimestamp()])
             ->patch('/settings/profile', ['name' => 'Professora', 'email' => 'novo@example.test'])
             ->assertSessionHasNoErrors();
 
@@ -125,12 +125,15 @@ class ProfileEmailChangeTest extends TestCase
     }
 
     #[Test]
-    public function an_expired_confirmation_is_not_enough(): void
+    public function a_confirmation_from_sixteen_minutes_ago_is_not_enough(): void
     {
         $teacher = $this->teacher();
 
+        // Ainda dentro do prazo geral de `auth.password_timeout`, mas fora do prazo próprio da mudança de email.
+        $this->assertGreaterThan(16 * 60, (int) config('auth.password_timeout'));
+
         $this->actingAs($teacher)
-            ->withSession(['auth.password_confirmed_at' => time() - (int) config('auth.password_timeout') - 1])
+            ->withSession(['auth.password_confirmed_at' => now()->subMinutes(16)->getTimestamp()])
             ->patch('/settings/profile', ['name' => 'Professora', 'email' => 'novo@example.test'])
             ->assertSessionHasErrors('current_password');
 
@@ -138,15 +141,67 @@ class ProfileEmailChangeTest extends TestCase
     }
 
     #[Test]
-    public function the_confirmation_route_asks_for_the_identity_and_returns_to_the_profile(): void
+    public function an_email_that_is_not_text_is_a_validation_error_not_a_failure(): void
     {
         $teacher = $this->teacher();
 
-        $this->actingAs($teacher)->get('/settings/profile/confirm')->assertRedirect('/user/confirm-password');
+        $this->actingAs($teacher)
+            ->patch('/settings/profile', ['name' => 'Professora', 'email' => ['novo@example.test']])
+            ->assertSessionHasErrors('email');
 
-        $this->withSession(['auth.password_confirmed_at' => time()])
-            ->get('/settings/profile/confirm')
-            ->assertRedirect('/settings/profile');
+        $this->assertSame('antigo@example.test', $teacher->refresh()->email);
+    }
+
+    #[Test]
+    public function an_unverified_previous_address_is_not_written_to(): void
+    {
+        Mail::fake();
+        $teacher = $this->teacher();
+        $teacher->forceFill(['email_verified_at' => null])->save();
+
+        $this->actingAs($teacher)
+            ->patch('/settings/profile', ['name' => 'Professora', 'email' => 'novo@example.test', 'current_password' => 'password'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('novo@example.test', $teacher->refresh()->email);
+        Mail::assertNothingSent();
+    }
+
+    #[Test]
+    public function the_notice_link_comes_from_the_configured_address_not_from_the_request(): void
+    {
+        Mail::fake();
+        config(['app.url' => 'https://lapispro.example']);
+        $teacher = $this->teacher();
+
+        $this->actingAs($teacher)
+            ->withHeader('Host', 'anfitriao-falso.example')
+            ->patch('http://anfitriao-falso.example/settings/profile', ['name' => 'Professora', 'email' => 'novo@example.test', 'current_password' => 'password'])
+            ->assertSessionHasNoErrors();
+
+        Mail::assertSent(AccountEmailChangedMail::class, function (AccountEmailChangedMail $mail): bool {
+            $this->assertSame('https://lapispro.example/contacto', $mail->supportUrl);
+            $this->assertStringNotContainsString('anfitriao-falso', $mail->render());
+
+            return true;
+        });
+    }
+
+    #[Test]
+    public function confirming_the_password_has_its_own_limit(): void
+    {
+        $teacher = $this->teacher();
+        $this->actingAs($teacher);
+
+        for ($attempt = 1; $attempt <= 6; $attempt++) {
+            $this->post('/user/confirm-password', ['password' => 'errada'])->assertSessionHasErrors('password');
+        }
+
+        $this->post('/user/confirm-password', ['password' => 'password'])->assertTooManyRequests();
+        $this->assertFalse(session()->has('auth.password_confirmed_at'));
+
+        // A confirmação por chave de acesso tem o limitador próprio do Fortify.
+        $this->assertContains('throttle:passkeys', app('router')->getRoutes()->getByName('passkey.confirm')?->gatherMiddleware() ?? []);
     }
 
     #[Test]
@@ -168,7 +223,7 @@ class ProfileEmailChangeTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->withSession(['auth.password_confirmed_at' => time()])->get('/settings/profile')
+        $this->withSession(['auth.password_confirmed_at' => now()->subMinutes(14)->getTimestamp()])->get('/settings/profile')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('emailChangeNeedsPassword', false)
                 ->where('hasPasskeys', true));

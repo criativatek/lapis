@@ -94,6 +94,7 @@ class ProfileController extends Controller
 
         $user = $request->user();
         $previousEmail = (string) $user->email;
+        $previousWasVerified = $user->hasVerifiedEmail();
 
         $user->fill($request->safe()->only(['name', 'email']));
         $emailChanged = $user->isDirty('email');
@@ -104,7 +105,8 @@ class ProfileController extends Controller
 
         $user->save();
 
-        if ($emailChanged) {
+        // Só a um endereço que a pessoa confirmou ser seu.
+        if ($emailChanged && $previousWasVerified) {
             $this->noticeOfEmailChange($previousEmail);
         }
 

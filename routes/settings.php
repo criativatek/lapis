@@ -12,6 +12,7 @@ use App\Http\Controllers\Settings\UsageMetricsController;
 use App\Http\Middleware\EnsureEducationLevelsPage;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
 
 Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');
@@ -21,10 +22,12 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('settings/profile', [ProfileController::class, 'update'])
         ->middleware('throttle:6,1,profile-update')
         ->name('profile.update');
-    // Confirmar a identidade (palavra-passe ou chave de acesso) antes de mudar o email, e voltar ao perfil.
-    Route::get('settings/profile/confirm', fn () => to_route('profile.edit'))
-        ->middleware(RequirePassword::class)
-        ->name('profile.confirm-identity');
+    // Confirmar a palavra-passe com limite próprio. Substitui a rota do Fortify (mesmo método, URI
+    // e nome, registada depois), que não tem limite. A confirmação por chave de acesso
+    // (`passkey.confirm`) já tem o limitador `passkeys`.
+    Route::post('user/confirm-password', [ConfirmablePasswordController::class, 'store'])
+        ->middleware('throttle:6,1,password-confirm')
+        ->name('password.confirm.store');
 
     // «Não registar a minha utilização» (docs/usage-insights.md). Sem {user},
     // como o encerramento: atua sempre sobre a pessoa autenticada. Sem
