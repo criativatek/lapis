@@ -47,6 +47,7 @@ class ExperimentalAreaNeedsRequestScreenTest extends TestCase
         $this->assertFalse(Route::has(PublicExperimentalAreas::REQUEST_SCREEN_ROUTE));
         $this->assertFalse(PublicExperimentalAreas::accompanimentIsOpen());
         $this->assertSame([], PublicExperimentalAreas::props());
+        $this->assertNull(PublicExperimentalAreas::requestScreenUrl());
 
         foreach (ExperimentalAreaPublicPagesTest::publicPages() as [$path, $component]) {
             $this->get($path)

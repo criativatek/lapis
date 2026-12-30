@@ -164,7 +164,10 @@ describe('a página da área', () => {
             global: {
                 stubs: {
                     ...shell,
-                    PageHero: { template: '<div><slot name="note" /></div>' },
+                    PageHero: {
+                        template:
+                            '<div><div data-test="hero-actions"><slot name="actions" :spaced="true">ações de sempre</slot></div><slot name="note" /></div>',
+                    },
                     ColorBand: true,
                     ScreenFrame: true,
                     BenefitCard: true,
@@ -189,6 +192,25 @@ describe('a página da área', () => {
         expect(note.get('a').attributes('href')).toBe('/contacto');
     });
 
+    it('fechada, o primeiro ecrã fica com as ações de sempre', () => {
+        const page = feature('educacao-especial-e-inclusao');
+
+        expect(page.get('[data-test="hero-actions"]').text()).toBe(
+            'ações de sempre',
+        );
+        expect(page.find('[data-test="feature-access-request"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it('noutra página, mesmo com a prop, as ações são as de sempre', () => {
+        expect(
+            feature('avaliacao', areas)
+                .get('[data-test="hero-actions"]')
+                .text(),
+        ).toBe('ações de sempre');
+    });
+
     it('aberta, diz a data e leva ao pedido de acesso', () => {
         const note = feature('educacao-especial-e-inclusao', areas).get(
             '[data-test="feature-access"]',
@@ -198,10 +220,31 @@ describe('a página da área', () => {
             'Esta área está em experimentação gratuita até 7 de março de 2031',
         );
         expect(note.text()).not.toContain('caso a caso');
-        const link = note.get('[data-test="feature-access-request"]');
-        expect(link.text()).toBe('Pedir acesso experimental');
-        expect(link.attributes('href')).toBe(
+        expect(note.find('a').exists()).toBe(false);
+    });
+
+    it('aberta, pedir acesso é o botão principal (44 px) e entrar na aplicação o secundário', () => {
+        const actions = feature('educacao-especial-e-inclusao', areas).get(
+            '[data-test="hero-actions"]',
+        );
+        const buttons = actions.findAll('a');
+
+        expect(buttons).toHaveLength(2);
+        expect(buttons[0].attributes('data-test')).toBe(
+            'feature-access-request',
+        );
+        expect(buttons[0].text()).toBe('Pedir acesso experimental');
+        expect(buttons[0].attributes('href')).toBe(
             '/experimentar/educacao-especial-e-inclusao',
         );
+        expect(buttons[0].classes()).toEqual(
+            expect.arrayContaining(['h-11', 'bg-blue-600', 'w-full']),
+        );
+        expect(buttons[1].attributes('data-test')).toBe('feature-access-login');
+        expect(buttons[1].text()).toBe('Entrar na aplicação');
+        expect(buttons[1].classes()).toEqual(
+            expect.arrayContaining(['h-11', 'border-blue-200', 'w-full']),
+        );
+        expect(buttons[1].classes()).not.toContain('bg-blue-600');
     });
 });

@@ -19,7 +19,10 @@ import { dashboard, login, register } from '@/routes';
  *
  * `titleAccent` is the second sentence of the headline, set in blue: the
  * position («menos peso administrativo») in ink, the promise («mais espaço
- * para ser professor») in the action colour.
+ * para ser professor») in the action colour. *
+ * The `actions` slot replaces the buttons and the «Ainda não tem conta?» line
+ * (the Educação Especial e Inclusão page, while its experimentation is open).
+ * Without it, the hero renders exactly the actions it always had.
  */
 
 const props = withDefaults(
@@ -177,54 +180,56 @@ const highlighted = computed(() => {
                 >
                     {{ lead }}
                 </p>
-                <div
-                    class="flex flex-wrap items-center gap-3"
-                    :class="lead ? 'mt-6' : undefined"
-                >
-                    <Button
-                        as-child
-                        size="lg"
-                        class="group/cta w-full sm:w-auto"
-                        :class="[
-                            LANDING_PRIMARY,
-                            split ? 'h-12 px-7 text-base' : undefined,
-                        ]"
+                <slot name="actions" :spaced="lead !== undefined">
+                    <div
+                        class="flex flex-wrap items-center gap-3"
+                        :class="lead ? 'mt-6' : undefined"
                     >
-                        <Link
-                            :href="
-                                authenticated
-                                    ? dashboard()
-                                    : primary === 'login'
-                                      ? login()
-                                      : register()
-                            "
+                        <Button
+                            as-child
+                            size="lg"
+                            class="group/cta w-full sm:w-auto"
+                            :class="[
+                                LANDING_PRIMARY,
+                                split ? 'h-12 px-7 text-base' : undefined,
+                            ]"
                         >
-                            {{
-                                authenticated
-                                    ? 'Ir para o painel'
-                                    : primary === 'login'
-                                      ? 'Entrar na aplicação'
-                                      : cta
-                            }}
-                            <ArrowRight
-                                aria-hidden="true"
-                                class="transition-transform duration-300 group-hover/cta:translate-x-0.5"
-                            />
-                        </Link>
-                    </Button>
-                    <slot name="secondary" />
-                </div>
-                <p
-                    v-if="!authenticated && primary === 'login'"
-                    class="mt-3 text-sm text-slate-600"
-                >
-                    Ainda não tem conta?
-                    <Link
-                        :href="register()"
-                        class="font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >Criar conta</Link
+                            <Link
+                                :href="
+                                    authenticated
+                                        ? dashboard()
+                                        : primary === 'login'
+                                          ? login()
+                                          : register()
+                                "
+                            >
+                                {{
+                                    authenticated
+                                        ? 'Ir para o painel'
+                                        : primary === 'login'
+                                          ? 'Entrar na aplicação'
+                                          : cta
+                                }}
+                                <ArrowRight
+                                    aria-hidden="true"
+                                    class="transition-transform duration-300 group-hover/cta:translate-x-0.5"
+                                />
+                            </Link>
+                        </Button>
+                        <slot name="secondary" />
+                    </div>
+                    <p
+                        v-if="!authenticated && primary === 'login'"
+                        class="mt-3 text-sm text-slate-600"
                     >
-                </p>
+                        Ainda não tem conta?
+                        <Link
+                            :href="register()"
+                            class="font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >Criar conta</Link
+                        >
+                    </p>
+                </slot>
                 <slot name="note" />
                 <ul
                     v-if="chips.length"

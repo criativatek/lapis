@@ -30,6 +30,21 @@ const required = {
 };
 
 describe('PageHero actions', () => {
+    it('an actions slot replaces the buttons and the registration line', () => {
+        const wrapper = mount(PageHero, {
+            props: required,
+            slots: {
+                actions: '<a href="/outro" data-test="own">Outra ação</a>',
+            },
+        });
+
+        expect(wrapper.get('[data-test="own"]').text()).toBe('Outra ação');
+        expect(wrapper.find(`a[href="${login().url}"]`).exists()).toBe(false);
+        expect(wrapper.find(`a[href="${register().url}"]`).exists()).toBe(
+            false,
+        );
+    });
+
     it('uses login by default and offers registration as a discreet link', () => {
         const wrapper = mount(PageHero, { props: required });
 

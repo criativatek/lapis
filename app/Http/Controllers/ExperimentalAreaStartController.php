@@ -19,26 +19,16 @@ use Illuminate\Http\Request;
  */
 class ExperimentalAreaStartController extends Controller
 {
-    /** O parâmetro `area` do ecrã do pedido de acesso. */
-    private const REQUEST_SLUG = 'educacao-especial';
-
     public function __invoke(Request $request): RedirectResponse
     {
-        abort_unless(PublicExperimentalAreas::accompanimentIsOpen(), 404);
+        // Só com a área aberta — o que inclui o ecrã do pedido de acesso registado.
+        $requestScreen = PublicExperimentalAreas::requestScreenUrl();
+        abort_if($requestScreen === null, 404);
 
         if ($request->user() === null) {
             return redirect()->guest(route('register'));
         }
 
-        return redirect()->to(self::destination());
-    }
-
-    /**
-     * O ecrã do pedido de acesso. Existe sempre que se chega aqui: sem ele a área conta como fechada
-     * (`PublicExperimentalAreas::accompanimentIsOpen`) e este controlador já respondeu 404.
-     */
-    private static function destination(): string
-    {
-        return route(PublicExperimentalAreas::REQUEST_SCREEN_ROUTE, ['area' => self::REQUEST_SLUG], false);
+        return redirect()->to($requestScreen);
     }
 }

@@ -284,9 +284,13 @@ class ExperimentalAreaPublicPagesTest extends TestCase
 
         $this->get('/help/'.self::ARTICLE)->assertNotFound();
 
+        $this->assertSame([], PublicExperimentalAreas::props());
+        $this->assertNull(PublicExperimentalAreas::requestScreenUrl());
+
         $this->get('/help/account.plans')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
+                ->missing('article.action')
                 ->where('article.content', fn (Collection $content): bool => $content->contains(self::CLOSED_PLANS_PARAGRAPH))
                 ->where('related', fn (Collection $related): bool => $related->pluck('id')->doesntContain(self::ARTICLE)));
     }
@@ -315,7 +319,12 @@ class ExperimentalAreaPublicPagesTest extends TestCase
 
         $this->actingAs($user)->get('/help/'.self::ARTICLE)
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('article.id', self::ARTICLE));
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('article.id', self::ARTICLE)
+                // Lido dentro da aplicação: a ligação direta ao ecrã do pedido, sem prazos inventados.
+                ->where('article.action', ['label' => 'Pedir acesso experimental', 'href' => '/pedido-de-acesso/educacao-especial']));
+        $this->assertStringContainsString('no topo deste artigo', $text);
+        $this->assertDoesNotMatchRegularExpression('/\b(dias?|horas?|semanas?) úte(is|l)|\bem \d+ (dias|horas)/u', $text);
     }
 
     #[Test]

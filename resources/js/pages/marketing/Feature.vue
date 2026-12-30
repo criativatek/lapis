@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowRight } from '@lucide/vue';
 import { computed } from 'vue';
+import { LANDING_PRIMARY } from '@/components/landing/chrome';
 import {
     SPECIAL_EDUCATION,
     specialEducationFeatureAccess,
@@ -15,6 +16,8 @@ import { featureFor } from '@/components/marketing/features';
 import MarketingShell from '@/components/marketing/MarketingShell.vue';
 import PageHero from '@/components/marketing/PageHero.vue';
 import ScreenFrame from '@/components/marketing/ScreenFrame.vue';
+import { Button } from '@/components/ui/button';
+import { dashboard, login } from '@/routes';
 
 /**
  * One of the feature pages. The words come from features.ts by slug;
@@ -36,6 +39,11 @@ const props = defineProps<{
 
 const feature = computed(() => featureFor(props.slug));
 
+/**
+ * Com a experimentação aberta, «Pedir acesso experimental» é a ação principal
+ * do primeiro ecrã e «Entrar na aplicação» passa a secundária (slot `actions`
+ * do PageHero). Fechada, o primeiro ecrã fica o de sempre.
+ */
 const openAccess = computed(() =>
     props.experimentalAreas && props.slug === SPECIAL_EDUCATION.id
         ? {
@@ -68,6 +76,47 @@ const ACCESS_CHIPS = [
             :authenticated="authenticated"
             :chips="feature.access ? ACCESS_CHIPS : undefined"
         >
+            <template v-if="openAccess" #actions="{ spaced }">
+                <div
+                    class="flex flex-wrap items-center gap-3"
+                    :class="spaced ? 'mt-6' : undefined"
+                >
+                    <Button
+                        as-child
+                        size="lg"
+                        class="group/cta w-full sm:w-auto"
+                        :class="LANDING_PRIMARY"
+                    >
+                        <Link
+                            :href="openAccess.href"
+                            data-test="feature-access-request"
+                        >
+                            {{ SPECIAL_EDUCATION.cta }}
+                            <ArrowRight
+                                aria-hidden="true"
+                                class="transition-transform duration-300 group-hover/cta:translate-x-0.5"
+                            />
+                        </Link>
+                    </Button>
+                    <Button
+                        as-child
+                        variant="outline"
+                        size="lg"
+                        class="w-full rounded-full border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800 sm:w-auto"
+                    >
+                        <Link
+                            :href="authenticated ? dashboard() : login()"
+                            data-test="feature-access-login"
+                        >
+                            {{
+                                authenticated
+                                    ? 'Ir para o painel'
+                                    : 'Entrar na aplicação'
+                            }}
+                        </Link>
+                    </Button>
+                </div>
+            </template>
             <template v-if="feature.access" #note>
                 <p
                     data-test="feature-access"
@@ -75,12 +124,6 @@ const ACCESS_CHIPS = [
                 >
                     <template v-if="openAccess">
                         {{ openAccess.text }}
-                        <Link
-                            :href="openAccess.href"
-                            class="font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            data-test="feature-access-request"
-                            >{{ SPECIAL_EDUCATION.cta }}</Link
-                        >
                     </template>
                     <template v-else>
                         {{ feature.access }}

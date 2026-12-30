@@ -80,6 +80,20 @@ final class PublicExperimentalAreas
      */
     public const REQUEST_SCREEN_ROUTE = 'experimental-areas.request.show';
 
+    /** O parâmetro `area` do ecrã do pedido de acesso, para a Educação Especial e Inclusão. */
+    public const REQUEST_SCREEN_AREA = 'educacao-especial';
+
+    /**
+     * O endereço do ecrã do pedido de acesso, SÓ com a área aberta (o que garante que a rota existe).
+     * Fechada, null: ninguém liga para um ecrã que o site não oferece.
+     */
+    public static function requestScreenUrl(): ?string
+    {
+        return self::accompanimentIsOpen()
+            ? route(self::REQUEST_SCREEN_ROUTE, ['area' => self::REQUEST_SCREEN_AREA], false)
+            : null;
+    }
+
     /**
      * Se a área está aberta ao público agora: o modo `request`, uma data de fim no futuro E o ecrã
      * do pedido de acesso registado. O modo `self_service` conta como fechado enquanto a ativação

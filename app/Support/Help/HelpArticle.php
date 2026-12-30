@@ -26,6 +26,7 @@ final readonly class HelpArticle
      * @param  list<string>  $keywords  Free-text tags `HelpCenter::search()` matches against, in addition to title/summary/content.
      * @param  list<string>  $related  Other article ids, shown as "ver também".
      * @param  list<string>  $contexts  Route names this article is relevant to — read by `HelpCenter::forContext()` for the in-page "Precisa de ajuda?" block.
+     * @param  array{label: string, href: string}|null  $action  Uma ação direta, mostrada como botão por cima do texto (um endereço da aplicação, nunca externo). Null na grande maioria dos artigos.
      */
     public function __construct(
         public string $id,
@@ -53,6 +54,7 @@ final readonly class HelpArticle
         public ?string $audience = null,
         /** O artigo oferece «Abrir a turma de demonstração» (a página só a mostra a quem lá pode entrar). */
         public bool $demoEntry = false,
+        public ?array $action = null,
     ) {}
 
     public const HIGHER_EDUCATION = 'higher_education';
@@ -86,6 +88,7 @@ final readonly class HelpArticle
             planNote: $data['plan_note'] ?? null,
             audience: $data['audience'] ?? null,
             demoEntry: (bool) ($data['demo_entry'] ?? false),
+            action: $data['action'] ?? null,
         );
     }
 
@@ -94,11 +97,13 @@ final readonly class HelpArticle
      * carries an article uses this, so the frontend type never has to track
      * two slightly different shapes for the same thing.
      *
-     * @return array{id: string, title: string, summary: string, category: string, content: list<string>, keywords: list<string>, related: list<string>, contexts: list<string>, order: int, plan_note: ?string, demo_entry: bool}
+     * `action` SÓ VIAJA QUANDO EXISTE: um artigo sem ação manda exatamente as chaves de sempre.
+     *
+     * @return array{id: string, title: string, summary: string, category: string, content: list<string>, keywords: list<string>, related: list<string>, contexts: list<string>, order: int, plan_note: ?string, demo_entry: bool, action?: array{label: string, href: string}}
      */
     public function toArray(): array
     {
-        return [
+        $article = [
             'id' => $this->id,
             'title' => $this->title,
             'summary' => $this->summary,
@@ -111,5 +116,11 @@ final readonly class HelpArticle
             'plan_note' => $this->planNote,
             'demo_entry' => $this->demoEntry,
         ];
+
+        if ($this->action !== null) {
+            $article['action'] = $this->action;
+        }
+
+        return $article;
     }
 }
