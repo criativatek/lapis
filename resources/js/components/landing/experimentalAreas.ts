@@ -98,6 +98,14 @@ export function higherEducationCompareNote(until: string): string {
 }
 
 /**
+ * A nota da comparação sobre a Educação Especial e Inclusão quando ela está
+ * fechada mas o Ensino Superior está aberto: só ela continua «caso a caso».
+ * Com as duas fechadas fica a nota de sempre (`EXPERIMENTAL_AREAS_NOTE`).
+ */
+export const SPECIAL_EDUCATION_ONLY_NOTE =
+    'A Educação Especial e Inclusão está em fase experimental: não vem incluída automaticamente em nenhum plano e o acesso é ativado caso a caso.';
+
+/**
  * A pergunta frequente sobre a Educação Especial e Inclusão nos planos, com a
  * área aberta: a forma de acesso de hoje em vez de «caso a caso… fale
  * connosco». Fechada, fica a resposta de sempre (em LandingFaq).

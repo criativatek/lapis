@@ -178,7 +178,7 @@ Route::get('seguranca', [MarketingController::class, 'security'])->name('marketi
 Route::get('sobre', [MarketingController::class, 'about'])->name('marketing.about');
 
 // O botão da Educação Especial e Inclusão no site público. Só existe com a área aberta (404 com
-// ela desligada); sem sessão leva à criação de conta e volta, com sessão leva à área. Só LÊ.
+// ela fechada); sem sessão leva à criação de conta e volta, com sessão leva ao pedido de acesso. Só LÊ.
 Route::get('experimentar/educacao-especial-e-inclusao', ExperimentalAreaStartController::class)
     ->name('experimental-areas.start');
 

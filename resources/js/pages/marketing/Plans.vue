@@ -94,6 +94,7 @@ const chips = computed(() =>
             :plans="plans"
             :offer="offer"
             :experimental-areas="experimentalAreas"
+            :higher-education="higherEducation"
         />
         <LandingVoucher />
         <LandingFaq

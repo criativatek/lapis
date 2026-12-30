@@ -5,15 +5,16 @@ namespace App\Support\ExperimentalAreas;
 use App\Support\HigherEducation\ExperimentalPeriod;
 use App\Support\HigherEducation\SelfService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Route;
 
 /**
  * O que o SITE PÚBLICO diz das áreas experimentais: a página inicial, /funcionalidades e /planos.
  *
- * NADA APARECE COM A ÁREA FECHADA. A Educação Especial e Inclusão só se anuncia no modo `request`
- * com uma data de fim no futuro. Com `off`, sem data, com a data passada — e também com
- * `self_service`, enquanto a ativação autónoma não existir — `props()` devolve um array vazio e as
- * páginas recebem exatamente as props de antes, nem uma chave a mais. O texto aprovado promete uma
- * data, e não se inventa uma.
+ * NADA APARECE COM A ÁREA FECHADA. A Educação Especial e Inclusão só se anuncia no modo `request`,
+ * com uma data de fim no futuro e com o ecrã do pedido de acesso registado. Com `off`, sem data,
+ * com a data passada, sem esse ecrã — e também com `self_service`, enquanto a ativação autónoma não
+ * existir — `props()` devolve um array vazio e as páginas recebem exatamente as props de antes, nem
+ * uma chave a mais. O texto aprovado promete uma data, e não se inventa uma.
  *
  * A DATA NUNCA SE ESCREVE NO CÓDIGO. Vem de `lapis.experimental_areas.accompaniment.until`, conta
  * até ao fim desse dia em Lisboa (um visitante não tem organização nem fuso próprio) e chega à
@@ -74,15 +75,24 @@ final class PublicExperimentalAreas
     }
 
     /**
-     * Se a área está aberta ao público agora: o modo `request` e uma data de fim no futuro. O modo
-     * `self_service` conta como fechado enquanto a ativação autónoma não existir: o site não promete
-     * um botão que não leva a lado nenhum.
+     * O nome da rota do ecrã do pedido de acesso. Sem ela, o botão «Pedir acesso experimental» não
+     * teria onde levar quem já tem sessão: a área conta como fechada.
+     */
+    public const REQUEST_SCREEN_ROUTE = 'experimental-areas.request.show';
+
+    /**
+     * Se a área está aberta ao público agora: o modo `request`, uma data de fim no futuro E o ecrã
+     * do pedido de acesso registado. O modo `self_service` conta como fechado enquanto a ativação
+     * autónoma não existir, e sem o ecrã do pedido também: o site não promete um botão que não leva
+     * a lado nenhum.
      */
     public static function accompanimentIsOpen(): bool
     {
         $area = ExperimentalAreas::for(ExperimentalAreas::ACCOMPANIMENT);
 
-        return $area->activation() === ExperimentalArea::REQUEST && $area->isOpen(self::TIMEZONE);
+        return $area->activation() === ExperimentalArea::REQUEST
+            && $area->isOpen(self::TIMEZONE)
+            && Route::has(self::REQUEST_SCREEN_ROUTE);
     }
 
     /**

@@ -6,6 +6,7 @@ import {
     HIGHER_EDUCATION_ONLY_NOTE,
     higherEducationCompareNote,
     SPECIAL_EDUCATION,
+    SPECIAL_EDUCATION_ONLY_NOTE,
     specialEducationFaqAnswer,
 } from './experimentalAreas';
 import type { PublicExperimentalAreas } from './experimentalAreas';
@@ -225,6 +226,62 @@ describe('a linha na comparação de planos', () => {
                 .find('[data-test="experimental-area-accompaniment-plan"]')
                 .exists(),
         ).toBe(false);
+    });
+
+    it('fechada e com o Superior também fechado, a nota de sempre, palavra por palavra', () => {
+        const wrapper = mount(LandingCompare, {
+            props: { plans, offer: testOffer(), higherEducation: undefined },
+        });
+
+        expect(wrapper.get('[data-test="experimental-areas"]').text()).toBe(
+            'Educação Especial e Inclusão e Ensino Superior estão em fase experimental: não vêm incluídos automaticamente em nenhum plano e o acesso é ativado caso a caso.',
+        );
+    });
+
+    it('fechada com o Superior aberto, o Superior não é «caso a caso» e diz a data dele', () => {
+        const wrapper = mount(LandingCompare, {
+            props: {
+                plans,
+                offer: testOffer(),
+                higherEducation: { open: true, until: '31 de julho de 2031' },
+            },
+        });
+        const note = wrapper.get('[data-test="experimental-areas"]').text();
+
+        expect(note).toBe(
+            `${SPECIAL_EDUCATION_ONLY_NOTE} ${higherEducationCompareNote('31 de julho de 2031')}`,
+        );
+        expect(note).toContain(
+            'O Ensino Superior está em experimentação gratuita até 31 de julho de 2031',
+        );
+        expect(note).not.toContain('Ensino Superior estão');
+        expect(note.match(/caso a caso/g)).toHaveLength(1);
+        expect(
+            wrapper
+                .find('[data-test="experimental-area-accompaniment-plan"]')
+                .exists(),
+        ).toBe(false);
+    });
+
+    it('fechada com o Superior aberto e já num plano, fica só a nota da Educação Especial', () => {
+        const wrapper = mount(LandingCompare, {
+            props: {
+                plans: [
+                    ...plans.slice(0, 2),
+                    {
+                        key: 'institutional',
+                        name: 'Institucional',
+                        moduleKeys: ['higher_education'],
+                    },
+                ],
+                offer: testOffer(),
+                higherEducation: { open: true, until: '31 de julho de 2031' },
+            },
+        });
+
+        expect(wrapper.get('[data-test="experimental-areas"]').text()).toBe(
+            SPECIAL_EDUCATION_ONLY_NOTE,
+        );
     });
 
     it('aberta, diz a data e onde fica depois, sem preço', () => {

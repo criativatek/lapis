@@ -7,6 +7,7 @@ use App\Support\ExperimentalAreas\PublicExperimentalAreas;
 use App\Support\Help\HelpCenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,6 +21,10 @@ use Tests\TestCase;
  * DESLIGADA, NADA MUDA: as páginas não recebem nenhuma chave nova, o botão não existe (404) e o
  * artigo não se lista nem se abre. As datas destes testes são FICTÍCIAS (2031): a data real vem
  * sempre da configuração, e um texto que a tivesse escrita falharia aqui.
+ *
+ * O ECRÃ DO PEDIDO DE ACESSO é de outra frente e é condição para a área abrir: aqui regista-se só o
+ * nome da rota (`registerRequestScreen`). Sem ela, a área conta como fechada — ver
+ * `ExperimentalAreaNeedsRequestScreenTest`.
  */
 class ExperimentalAreaPublicPagesTest extends TestCase
 {
@@ -27,16 +32,27 @@ class ExperimentalAreaPublicPagesTest extends TestCase
 
     private const ARTICLE = 'accompaniment.experimentation';
 
+    /** O último parágrafo de «Planos, Membro Fundador e renovação» com as duas áreas fechadas. */
+    private const CLOSED_PLANS_PARAGRAPH = 'Educação Especial e Inclusão e Ensino Superior estão em fase experimental: não vêm incluídos automaticamente em nenhum plano e o acesso é ativado caso a caso. Para saber como ter acesso, fale connosco através do Suporte.';
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->travelTo(Carbon::parse('2030-11-20 10:00:00', 'Europe/Lisbon'));
+        self::registerRequestScreen();
         $this->configureArea('off', null);
         config([
             'lapis.higher_education.self_service_enabled' => false,
             'lapis.higher_education.experimental_until' => null,
         ]);
+    }
+
+    /** O ecrã do pedido de acesso, simulado só pelo nome e pelo endereço da rota. */
+    public static function registerRequestScreen(): void
+    {
+        Route::middleware('web')->get('pedido-de-acesso/{area}', fn () => 'pedido')->name(PublicExperimentalAreas::REQUEST_SCREEN_ROUTE);
+        Route::getRoutes()->refreshNameLookups();
     }
 
     private function configureArea(string $activation, ?string $until): void
@@ -196,40 +212,60 @@ class ExperimentalAreaPublicPagesTest extends TestCase
     }
 
     #[Test]
-    public function without_the_request_screen_a_signed_in_teacher_goes_to_the_area(): void
+    public function a_signed_in_teacher_goes_to_the_request_screen(): void
     {
         $this->configureArea('request', '2031-03-07');
 
         $this->actingAs(User::factory()->create())
             ->get('/experimentar/educacao-especial-e-inclusao')
-            ->assertRedirect(route('accompaniment.index'));
+            ->assertRedirect('/pedido-de-acesso/educacao-especial');
     }
 
     /**
-     * O ecrã do pedido de acesso é de outra frente: quando a rota existir, o botão leva lá sem tocar
-     * no controlador. Simula-se registando só o nome da rota.
-     *
-     * @return array<string, array{string, string}>
+     * Com as DUAS áreas fechadas — o Superior sem ativação autónoma, mesmo com uma data configurada —
+     * nenhuma chave nova chega às páginas públicas, e a ajuda não lista, não encontra nem abre o
+     * artigo da área; a pergunta dos planos fica a de sempre.
      */
-    public static function requestScreens(): array
-    {
-        return [
-            'nome combinado' => ['experimental-areas.request.show', 'pedido-de-acesso/{area}'],
-            'nome do ramo do pedido' => ['experimental-areas.show', 'areas-experimentais/{area}'],
-        ];
-    }
-
     #[Test]
-    #[DataProvider('requestScreens')]
-    public function with_the_request_screen_a_signed_in_teacher_goes_to_the_request(string $name, string $uri): void
+    public function with_both_areas_closed_no_new_key_reaches_the_public_pages_or_the_help(): void
     {
-        $this->configureArea('request', '2031-03-07');
-        Route::middleware('web')->get($uri, fn () => 'pedido')->name($name);
-        Route::getRoutes()->refreshNameLookups();
+        config(['lapis.higher_education.experimental_until' => '2031-08-31']);
 
-        $this->actingAs(User::factory()->create())
-            ->get('/experimentar/educacao-especial-e-inclusao')
-            ->assertRedirect(str_replace('{area}', 'educacao-especial', '/'.$uri));
+        foreach (self::publicPages() as [$path, $component]) {
+            $this->get($path)
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->component($component)
+                    ->missing('experimentalAreas')
+                    ->missing('higherEducation'));
+        }
+
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/help')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('help/Index')
+                ->missing('experimentalAreas')
+                ->missing('higherEducation')
+                ->where('categories', fn (Collection $categories): bool => $categories
+                    ->flatMap(fn (array $category): array => $category['articles'])
+                    ->pluck('id')
+                    ->doesntContain(self::ARTICLE)));
+
+        $this->get('/help/search?q='.rawurlencode('experimentar educação especial'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('help/Search')
+                ->where('results', fn (Collection $results): bool => $results->pluck('id')->doesntContain(self::ARTICLE)));
+
+        $this->get('/help/'.self::ARTICLE)->assertNotFound();
+
+        $this->get('/help/account.plans')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('article.content', fn (Collection $content): bool => $content->contains(self::CLOSED_PLANS_PARAGRAPH))
+                ->where('related', fn (Collection $related): bool => $related->pluck('id')->doesntContain(self::ARTICLE)));
     }
 
     #[Test]
@@ -272,7 +308,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
     #[Test]
     public function the_plans_article_says_the_current_way_in_only_with_the_area_open(): void
     {
-        $closed = 'Educação Especial e Inclusão e Ensino Superior estão em fase experimental: não vêm incluídos automaticamente em nenhum plano e o acesso é ativado caso a caso. Para saber como ter acesso, fale connosco através do Suporte.';
+        $closed = self::CLOSED_PLANS_PARAGRAPH;
 
         $this->assertContains($closed, (new HelpCenter)->find('account.plans')->content ?? []);
 

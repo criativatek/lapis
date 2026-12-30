@@ -13,9 +13,13 @@ import type { CompareRow, RowAvailability } from './commercial';
 import {
     HIGHER_EDUCATION_ONLY_NOTE,
     higherEducationCompareNote,
+    SPECIAL_EDUCATION_ONLY_NOTE,
     specialEducationPlanLine,
 } from './experimentalAreas';
-import type { PublicExperimentalAreas } from './experimentalAreas';
+import type {
+    HigherEducationState,
+    PublicExperimentalAreas,
+} from './experimentalAreas';
 import LandingSection from './LandingSection.vue';
 import { aiLabel } from './offer';
 import type { Offer } from './offer';
@@ -52,7 +56,16 @@ const props = defineProps<{
      * tabela fica a nota de sempre, palavra por palavra.
      */
     experimentalAreas?: PublicExperimentalAreas;
+    /**
+     * Só com o Ensino Superior aberto à ativação autónoma. Com a Educação
+     * Especial e Inclusão fechada, a nota deixa de dizer que o Superior é
+     * ativado «caso a caso».
+     */
+    higherEducation?: HigherEducationState;
 }>();
+
+const higherEducationInPlan = (): boolean =>
+    props.plans.some((plan) => plan.moduleKeys.includes('higher_education'));
 
 /**
  * A nota sobre o Ensino Superior, com a Educação Especial e Inclusão aberta.
@@ -60,9 +73,7 @@ const props = defineProps<{
  * experimentação continua a não estar, e diz-se a data dele.
  */
 const higherEducationNote = (): string | null => {
-    if (
-        props.plans.some((plan) => plan.moduleKeys.includes('higher_education'))
-    ) {
+    if (higherEducationInPlan()) {
         return null;
     }
 
@@ -71,6 +82,22 @@ const higherEducationNote = (): string | null => {
     return open
         ? higherEducationCompareNote(open.until)
         : HIGHER_EDUCATION_ONLY_NOTE;
+};
+
+/**
+ * A nota com a Educação Especial e Inclusão fechada. Com o Superior também
+ * fechado, a de sempre, palavra por palavra. Com o Superior aberto, a
+ * Educação Especial continua «caso a caso» e o Superior diz a data dele, como
+ * no estado em que as duas estão abertas.
+ */
+const closedNote = (): string => {
+    if (!props.higherEducation) {
+        return EXPERIMENTAL_AREAS_NOTE;
+    }
+
+    return higherEducationInPlan()
+        ? SPECIAL_EDUCATION_ONLY_NOTE
+        : `${SPECIAL_EDUCATION_ONLY_NOTE} ${higherEducationCompareNote(props.higherEducation.until)}`;
 };
 
 const rowLabel = (row: CompareRow): string =>
@@ -378,7 +405,7 @@ const hasPlanned = () =>
             data-test="experimental-areas"
             class="mt-6 max-w-3xl text-sm leading-relaxed text-pretty text-muted-foreground"
         >
-            {{ EXPERIMENTAL_AREAS_NOTE }}
+            {{ closedNote() }}
         </p>
     </LandingSection>
 </template>

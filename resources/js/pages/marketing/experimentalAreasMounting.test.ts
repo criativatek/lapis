@@ -116,6 +116,24 @@ describe('/planos', () => {
         expect(
             wrapper.findComponent(LandingFaq).props('experimentalAreas'),
         ).toBeUndefined();
+        expect(
+            wrapper.findComponent(LandingCompare).props('higherEducation'),
+        ).toBeUndefined();
+    });
+
+    it('só com o Superior aberto, a comparação recebe o estado dele', () => {
+        const higherEducation = {
+            open: true as const,
+            until: '31 de julho de 2031',
+        };
+        const wrapper = page({ higherEducation });
+
+        expect(
+            wrapper.findComponent(LandingCompare).props('experimentalAreas'),
+        ).toBeUndefined();
+        expect(
+            wrapper.findComponent(LandingCompare).props('higherEducation'),
+        ).toEqual(higherEducation);
     });
 
     it('passa a área e o estado do Superior à comparação e às perguntas', () => {
