@@ -3,65 +3,53 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import VerifyEmail from './VerifyEmail.vue';
 
+const { passthrough } = vi.hoisted(() => ({
+    passthrough: (tag: string) =>
+        defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h(tag, attrs, slots.default?.({ processing: false })) }),
+}));
+
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: () => () => null }),
-    Form: defineComponent({
-        setup:
-            (_props, { slots }) =>
-            () =>
-                h('form', {}, slots.default?.({ processing: false })),
-    }),
-    Link: defineComponent({
-        props: { href: { type: [String, Object], default: '' } },
-        setup:
-            (props, { slots, attrs }) =>
-            () =>
-                h(
-                    'a',
-                    {
-                        ...attrs,
-                        href:
-                            typeof props.href === 'string'
-                                ? props.href
-                                : (props.href as { url: string }).url,
-                    },
-                    slots.default?.(),
-                ),
-    }),
+    Link: passthrough('button'),
+    Form: passthrough('form'),
+    router: { flushAll: vi.fn(), post: vi.fn() },
+    usePage: () => ({ props: {} }),
 }));
 
-vi.mock('@/routes', () => ({
-    logout: () => ({ url: '/logout', method: 'post' }),
-}));
+vi.mock('@/components/TextLink.vue', () => ({ default: passthrough('button') }));
 
-vi.mock('@/routes/profile', () => ({
-    edit: () => ({ url: '/settings/profile', method: 'get' }),
-}));
+/**
+ * Validação do professor (25/12, ensaiado no browser): «Terminar sessão», no
+ * primeiro ecrã depois do registo, tinha 105 × 20 px. Fica com 44 px de altura,
+ * como «Entrar» no registo.
+ */
+describe('auth/VerifyEmail — alvo de toque de «Terminar sessão»', () => {
+    it('tem 44 px de altura mínima', () => {
+        const button = mount(VerifyEmail).get('[data-test="verify-email-logout"]');
 
-vi.mock('@/routes/verification', () => ({
-    send: {
-        form: () => ({
-            action: '/email/verification-notification',
-            method: 'post',
-        }),
-    },
-}));
+        expect(button.text()).toBe('Terminar sessão');
+        expect(button.classes()).toEqual(expect.arrayContaining(['min-h-11', 'items-center']));
+    });
+});
 
-describe('Verificação do email', () => {
-    it('leva ao perfil para corrigir um endereço mal escrito', () => {
-        const page = mount(VerifyEmail);
+vi.mock('@/routes/profile', () => ({ edit: () => '/settings/profile' }));
 
-        const link = page.get('[data-test="verify-email-fix-address"]');
+/**
+ * A mesma página serve o registo e a mudança de email: o texto não fala só do
+ * registo, e há um caminho para corrigir um endereço mal escrito.
+ */
+describe('auth/VerifyEmail — depois de mudar o email', () => {
+    it('leva ao perfil para corrigir o endereço', () => {
+        const link = mount(VerifyEmail).get('[data-test="verify-email-fix-address"]');
+
         expect(link.text()).toBe('Corrigir o endereço');
         expect(link.attributes('href')).toBe('/settings/profile');
     });
 
-    it('a mensagem de reenvio serve também para uma mudança de email', () => {
-        const page = mount(VerifyEmail, {
-            props: { status: 'verification-link-sent' },
-        });
+    it('a mensagem de reenvio não fala só do registo', () => {
+        const text = mount(VerifyEmail, { props: { status: 'verification-link-sent' } }).text();
 
-        expect(page.text()).toContain('da sua conta');
-        expect(page.text()).not.toContain('no registo');
+        expect(text).toContain('da sua conta');
+        expect(text).not.toContain('no registo');
     });
 });
