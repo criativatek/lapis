@@ -46,7 +46,18 @@ class InstrumentAccountShareController extends Controller
     {
         $this->authorizeSharing($request, $instrument);
 
-        $validated = $request->validate(['message' => ['nullable', 'string', 'max:2000']]);
+        $validated = $request->validate([
+            'message' => ['nullable', 'string', 'max:2000'],
+            'email' => ['nullable', 'string', 'email:rfc', 'max:254'],
+        ], [
+            'email.email' => __('Indique um endereço de email válido.'),
+        ]);
+
+        // A repetição, o limite diário e o intervalo depois de retirar dizem-se já aqui, não só no envio.
+        if (is_string($validated['email'] ?? null) && $validated['email'] !== '') {
+            $this->shares->assertMaySend($this->user($request), $instrument, $validated['email']);
+        }
+
         $snapshot = $this->snapshots->take($instrument);
 
         return response()->json([

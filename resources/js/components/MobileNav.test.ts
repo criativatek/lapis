@@ -13,6 +13,7 @@ const currentUrl = ref('/dashboard');
 
 const mocks = vi.hoisted(() => ({
     nav: { sections: [], footer: [] } as SharedNav,
+    awaiting: {} as Record<string, number>,
     setOpenMobile: vi.fn(),
 }));
 
@@ -25,7 +26,7 @@ vi.mock('@inertiajs/vue3', () => ({
                 h('a', attrs, slots.default?.()),
     }),
     usePage: () => ({
-        props: { nav: mocks.nav },
+        props: { nav: mocks.nav, ...mocks.awaiting },
         get url() {
             return currentUrl.value;
         },
@@ -87,10 +88,26 @@ const pro = [
 
 afterEach(() => {
     mocks.setOpenMobile.mockReset();
+    mocks.awaiting = {};
     currentUrl.value = '/dashboard';
 });
 
 describe('MobileNav', () => {
+    it('o nome acessível do «Menu» diz «partilha» quando só há partilhas, e «itens» com as duas', () => {
+        mocks.awaiting = { materialSharesAwaiting: 1 };
+        expect(
+            nav(pro).get('[data-testid="mobile-nav-menu"]').text(),
+        ).toContain('1 partilha à espera de resposta');
+
+        mocks.awaiting = {
+            materialSharesAwaiting: 1,
+            collaborationRequestsAwaiting: 1,
+        };
+        const mixed = nav(pro).get('[data-testid="mobile-nav-menu"]').text();
+        expect(mixed).toContain('2 itens à espera');
+        expect(mixed).not.toContain('pedido');
+    });
+
     it('no Pro: Painel, Aulas, Turmas, Grelhas e Menu', () => {
         const wrapper = nav(pro);
         const links = wrapper.findAll('a');

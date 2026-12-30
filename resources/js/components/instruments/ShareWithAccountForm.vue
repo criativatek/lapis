@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import { computed, ref, useId } from 'vue';
+import ConsequenceConfirmDialog from '@/components/collaboration/ConsequenceConfirmDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { revokeConsequences, sentStatusLine } from '@/lib/materialSharing';
 
 export type AccountShareRow = {
     ulid: string;
@@ -13,6 +15,9 @@ export type AccountShareRow = {
     recipient: string | null;
     sent_on: string;
     can_revoke: boolean;
+    // Até quando espera resposta, e a partir de quando se pode voltar a enviar depois de retirar.
+    waiting_until?: string | null;
+    revoke_repeat_from?: string | null;
 };
 
 export type AccountSharing = {
@@ -68,6 +73,8 @@ const previewFailed = ref(false);
 const sending = ref(false);
 const errors = ref<Record<string, string>>({});
 const revoking = ref<string | null>(null);
+// A partilha cuja retirada se está a confirmar (retirar apaga de imediato e não tem volta).
+const confirmingRevoke = ref<AccountShareRow | null>(null);
 const emailId = useId();
 const messageId = useId();
 const emailErrorId = useId();
@@ -86,12 +93,6 @@ function enqueue(write: PageWrite): void {
     }
 
     write(() => {});
-}
-
-function formatDate(iso: string): string {
-    const [year, month, day] = iso.split('-');
-
-    return `${day}/${month}/${year}`;
 }
 
 function points(value: number | null): string {
@@ -142,13 +143,29 @@ async function showPreview(): Promise<void> {
                         'X-XSRF-TOKEN': xsrfToken(),
                     },
                     credentials: 'same-origin',
+                    // O endereço também: a repetição, o limite diário e o intervalo depois de
+                    // retirar dizem-se já aqui, antes de rever tudo.
                     body: JSON.stringify({
+                        email: email.value.trim(),
                         message:
                             message.value.trim() === '' ? null : message.value,
                     }),
                 },
             )
                 .then(async (reply) => {
+                    if (reply.status === 422) {
+                        const body = (await reply.json()) as {
+                            errors?: Record<string, string[]>;
+                        };
+                        errors.value = Object.fromEntries(
+                            Object.entries(body.errors ?? {}).map(
+                                ([field, messages]) => [field, messages[0]],
+                            ),
+                        );
+
+                        return;
+                    }
+
                     if (!reply.ok) {
                         throw new Error(String(reply.status));
                     }
@@ -222,6 +239,7 @@ function revoke(shareUlid: string): void {
                 onSuccess: () => emit('revoked'),
                 onFinish: () => {
                     revoking.value = null;
+                    confirmingRevoke.value = null;
                     done();
                 },
             },
@@ -451,8 +469,7 @@ function revoke(shareUlid: string): void {
                     <span class="text-sm">
                         {{ item.recipient }}
                         <span class="text-xs text-muted-foreground"
-                            >· {{ item.status_label }} ·
-                            {{ formatDate(item.sent_on) }}</span
+                            >· {{ sentStatusLine(item) }}</span
                         >
                     </span>
                     <Button
@@ -464,7 +481,7 @@ function revoke(shareUlid: string): void {
                         :disabled="revoking !== null"
                         :aria-label="`Retirar a partilha com ${item.recipient}`"
                         data-testid="account-share-revoke"
-                        @click="revoke(item.ulid)"
+                        @click="confirmingRevoke = item"
                     >
                         Retirar
                     </Button>
@@ -474,6 +491,18 @@ function revoke(shareUlid: string): void {
                 Retirar tira o material da lista da pessoa. As cópias que já fez
                 continuam a ser dela.
             </p>
+            <ConsequenceConfirmDialog
+                :open="confirmingRevoke !== null"
+                :title="`Retirar a partilha com ${confirmingRevoke?.recipient ?? ''}?`"
+                :consequences="
+                    revokeConsequences(confirmingRevoke?.revoke_repeat_from)
+                "
+                confirm-label="Retirar"
+                :processing="revoking !== null"
+                testid="account-share-revoke-confirm"
+                @cancel="confirmingRevoke = null"
+                @confirm="confirmingRevoke && revoke(confirmingRevoke.ulid)"
+            />
         </section>
     </div>
 </template>

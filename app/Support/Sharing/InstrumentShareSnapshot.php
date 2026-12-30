@@ -123,8 +123,12 @@ final class InstrumentShareSnapshot
                 continue;
             }
 
-            if ($this->mentionsAny($text, $studentNames)) {
-                $warnings[] = (string) __('Reveja :where: parece referir um aluno desta turma.', ['where' => $where]);
+            // O aviso diz a palavra que o disparou, tal como está no texto de quem envia (que é dele):
+            // nunca o nome do aluno tirado da turma.
+            $mention = $this->studentMention($text, $studentNames);
+
+            if ($mention !== null) {
+                $warnings[] = (string) __('Reveja :where: parece referir um aluno desta turma («:word»).', ['where' => $where, 'word' => $mention]);
             } elseif ($this->guard->givenNamesIn($text) !== []) {
                 $warnings[] = (string) __('Reveja :where: parece ter o nome de uma pessoa.', ['where' => $where]);
             }
@@ -198,31 +202,48 @@ final class InstrumentShareSnapshot
     }
 
     /**
-     * O texto tem o nome completo de um aluno, ou uma palavra do nome com quatro ou mais letras.
+     * O texto tem o nome completo de um aluno, ou uma palavra do nome com quatro ou mais letras? Devolve
+     * esse trecho TAL COMO ESTÁ NO TEXTO (as palavras originais, com acentos e maiúsculas), ou null.
      *
      * @param  list<string>  $names
      */
-    private function mentionsAny(string $text, array $names): bool
+    private function studentMention(string $text, array $names): ?string
     {
         if ($names === []) {
-            return false;
+            return null;
         }
 
-        $folded = ' '.self::fold($text).' ';
+        preg_match_all('/[\p{L}\p{N}]+/u', $text, $found);
+        $words = $found[0];
+        $folded = array_map(fn (string $word): string => self::fold($word), $words);
 
+        // O nome completo primeiro (a sequência de palavras), depois cada palavra do nome.
         foreach ($names as $name) {
-            if (str_contains($folded, ' '.$name.' ')) {
-                return true;
-            }
+            $parts = explode(' ', $name);
+            $length = count($parts);
 
-            foreach (explode(' ', $name) as $word) {
-                if (mb_strlen($word) >= 4 && str_contains($folded, ' '.$word.' ')) {
-                    return true;
+            for ($start = 0; $start + $length <= count($folded); $start++) {
+                if (array_slice($folded, $start, $length) === $parts) {
+                    return implode(' ', array_slice($words, $start, $length));
                 }
             }
         }
 
-        return false;
+        foreach ($names as $name) {
+            foreach (explode(' ', $name) as $part) {
+                if (mb_strlen($part) < 4) {
+                    continue;
+                }
+
+                $position = array_search($part, $folded, true);
+
+                if ($position !== false) {
+                    return $words[$position];
+                }
+            }
+        }
+
+        return null;
     }
 
     private static function fold(string $text): string

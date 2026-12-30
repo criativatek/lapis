@@ -48,8 +48,10 @@ const props = defineProps<{
  *    ATUAL enquanto a partilha valer. Só numa instituição.
  *  - «Com outro utilizador do Lapispro» (ShareWithAccountForm): por email, a contas de qualquer
  *    escola; a pessoa recebe uma FOTOGRAFIA do momento do envio. Só com a funcionalidade ligada.
- * Só a estrutura viaja (o servidor nunca envia alunos nem resultados). Retirar não pede confirmação:
- * volta-se a partilhar com um gesto.
+ * Só a estrutura viaja (o servidor nunca envia alunos nem resultados). Na escola, retirar não pede
+ * confirmação: volta-se a partilhar com um gesto. Com outra conta pede (ConsequenceConfirmDialog, em
+ * ShareWithAccountForm): retirar apaga a fotografia de imediato e, se ainda não foi aceite, conta na
+ * regra de repetição.
  */
 const hasSchool = computed(() => !!props.summary);
 const hasAccount = computed(() => !!props.accountSummary);

@@ -5,6 +5,7 @@ import type { LucideIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
+import { collaborationAwaiting } from '@/lib/collaborationAwaiting';
 import { isDemoPath } from '@/lib/demoPath';
 import { navIcon } from '@/lib/navIcons';
 import type { SharedNavItem } from '@/types';
@@ -116,12 +117,15 @@ const columns = computed(
 
 // Pedidos de colaboração à espera de uma ação de quem lê (E14): só a contagem. O «Menu»
 // leva um ponto, porque a entrada «Colaboração» (com o número) está dentro dele.
-const awaiting = computed(
-    () =>
+// Com partilhas de materiais, o nome acessível diz «partilha» (ou «itens», se houver das duas).
+const awaitingSummary = computed(() =>
+    collaborationAwaiting(
         Number(page.props.collaborationRequestsAwaiting ?? 0) +
-        Number(page.props.personalCollaborationAwaiting ?? 0) +
+            Number(page.props.personalCollaborationAwaiting ?? 0),
         Number(page.props.materialSharesAwaiting ?? 0),
+    ),
 );
+const awaiting = computed(() => awaitingSummary.value.count);
 </script>
 
 <template>
@@ -170,11 +174,7 @@ const awaiting = computed(
                     </span>
                     <span>Menu</span>
                     <span v-if="awaiting > 0" class="sr-only"
-                        >({{
-                            awaiting === 1
-                                ? '1 pedido à espera de ação sua'
-                                : `${awaiting} pedidos à espera de ação sua`
-                        }})</span
+                        >({{ awaitingSummary.label }})</span
                     >
                 </button>
             </li>

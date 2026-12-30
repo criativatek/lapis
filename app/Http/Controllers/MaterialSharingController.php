@@ -55,11 +55,20 @@ class MaterialSharingController extends Controller
         $received = $limited ? collect() : $this->shares->acceptedFor($user)->with('sender:id,name')->orderByDesc('responded_at')->limit(self::LIST_LIMIT)->get();
         $sent = $this->shares->sentBy($user)->with('recipient:id,name')->orderByDesc('created_at')->limit(self::LIST_LIMIT)->get();
 
+        // «Partilhados por mim» só aparece a quem pode partilhar ou já partilhou: a quem não pode (o
+        // plano Base, por exemplo) e nunca partilhou não se mostra uma lista vazia com uma instrução
+        // que não pode seguir.
+        $canInitiate = $this->sharing->mayInitiate($user);
+        $sentTab = $limited || $canInitiate || $sent->isNotEmpty();
+        $allowed = array_filter($limited ? ['convites', 'por-mim'] : self::TABS, fn (string $key): bool => $key !== 'por-mim' || $sentTab);
+
+        // Sem separador pedido, abre no que tem conteúdo; por omissão, «Partilhados comigo».
         $requested = (string) $request->query('separador', '');
         $tab = match (true) {
-            in_array($requested, $limited ? ['convites', 'por-mim'] : self::TABS, true) => $requested,
+            in_array($requested, $allowed, true) => $requested,
             $invitations->isNotEmpty() => 'convites',
-            $limited => 'por-mim',
+            $received->isNotEmpty() => 'comigo',
+            $limited || $sent->isNotEmpty() => 'por-mim',
             default => 'comigo',
         };
 
@@ -68,9 +77,10 @@ class MaterialSharingController extends Controller
             'invitations' => $invitations->map(fn (CrossAccountShare $share): array => $this->presenter->forRecipientList($share))->values()->all(),
             'received' => $received->map(fn (CrossAccountShare $share): array => $this->presenter->forRecipientList($share))->values()->all(),
             'sent' => $sent->map(fn (CrossAccountShare $share): array => $this->presenter->forSenderList($share))->values()->all(),
-            'canInitiate' => $this->sharing->mayInitiate($user),
+            'canInitiate' => $canInitiate,
             // Porque não pode partilhar, para a página dizer a coisa certa (só quando não pode).
-            'initiateBlocked' => $limited || $this->sharing->mayInitiate($user) ? null : $this->sharing->initiateBlockedReason($user),
+            'initiateBlocked' => $limited || $canInitiate ? null : $this->sharing->initiateBlockedReason($user),
+            'sentTab' => $sentTab,
             // Numa conta pessoal com a colaboração direta, o separador «Colegas» também aparece.
             'colleagues' => app(PersonalCollaboration::class)->participates($user) && $this->tenancy->get()->isPersonal(),
             ...($limited ? ['limited' => true] : []),
@@ -102,6 +112,12 @@ class MaterialSharingController extends Controller
                 'recipient' => $asRecipient ? null : $this->presenter->forSenderList($record)['recipient'],
                 'sent_on' => $record->created_at->toDateString(),
                 'expires_on' => $pending !== null ? $record->expires_at->toDateString() : null,
+                // Para as confirmações: quem enviou, até quando espera e até quando não pode voltar a
+                // partilhar depois de retirar; quem recebe, até quando quem enviou não lhe pode voltar a
+                // enviar este elemento depois de recusar.
+                'waiting_until' => $asRecipient ? null : $this->presenter->forSenderList($record)['waiting_until'],
+                'revoke_repeat_from' => $asRecipient ? null : $this->presenter->forSenderList($record)['revoke_repeat_from'],
+                'decline_repeat_from' => $pending !== null ? CrossAccountSharePresenter::repeatFrom($record) : null,
                 'message' => $record->message,
                 'content' => $this->presenter->content($record->snapshot),
                 // Sem a funcionalidade (ou sem plano), uma partilha à espera só se recusa.
@@ -146,7 +162,7 @@ class MaterialSharingController extends Controller
 
         $this->shares->decline($record, $user, (bool) ($validated['block'] ?? false));
         Inertia::flash('toast', ['type' => 'success', 'message' => ($validated['block'] ?? false)
-            ? __('Recusado. Esta pessoa deixa de lhe poder partilhar materiais ou enviar convites.')
+            ? __('Recusado. Esta pessoa deixa de lhe poder partilhar materiais ou enviar convites. Pode desbloqueá-la em Colaboração › Colegas › Pessoas bloqueadas.')
             : __('Recusado.')]);
 
         return to_route('material-sharing.index', ['separador' => 'convites']);

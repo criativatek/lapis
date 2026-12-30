@@ -2,9 +2,15 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, useId } from 'vue';
 import CollaborationAbuseReport from '@/components/collaboration/CollaborationAbuseReport.vue';
+import ConsequenceConfirmDialog from '@/components/collaboration/ConsequenceConfirmDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import {
+    declineConsequences,
+    revokeConsequences,
+    sentStatusLine,
+} from '@/lib/materialSharing';
 
 /**
  * Uma partilha de material entre contas (docs/partilha-de-materiais-entre-contas.md): a FOTOGRAFIA
@@ -40,6 +46,11 @@ export type Props = {
         recipient: string | null;
         sent_on: string;
         expires_on: string | null;
+        // Quem enviou: até quando espera resposta e, se retirar, a partir de quando pode voltar a enviar.
+        waiting_until?: string | null;
+        revoke_repeat_from?: string | null;
+        // Quem recebe: se recusar, a partir de quando quem enviou lhe pode voltar a enviar este elemento.
+        decline_repeat_from?: string | null;
         message: string | null;
         content: Content;
         // Sem a funcionalidade disponível, uma partilha à espera só se recusa.
@@ -52,6 +63,8 @@ const props = defineProps<Props>();
 
 const block = ref(false);
 const busy = ref(false);
+// A confirmação aberta: retirar e recusar não têm volta (docs/usabilidade.md §7).
+const confirming = ref<'revoke' | 'decline' | null>(null);
 // A turma escolhida; por omissão a primeira. Calculada (não fixada ao abrir): depois de aceitar, a
 // mesma página volta com as turmas que antes não vinham.
 const chosenClass = ref<string | null>(null);
@@ -89,7 +102,27 @@ function post(url: string, data: Record<string, string | boolean> = {}): void {
         preserveScroll: true,
         onFinish: () => {
             busy.value = false;
+            confirming.value = null;
         },
+    });
+}
+
+/** «Recusar e bloquear», junto à denúncia: a mesma confirmação, já com o bloqueio escolhido. */
+function declineAndBlock(): void {
+    block.value = true;
+    confirming.value = 'decline';
+}
+
+function confirmDecline(): void {
+    post(`/colaboracao/materiais/${props.share.ulid}/resposta`, {
+        decision: 'decline',
+        block: block.value,
+    });
+}
+
+function confirmRevoke(): void {
+    post(`/colaboracao/materiais/${props.share.ulid}/retirar`, {
+        to_list: true,
     });
 }
 </script>
@@ -103,7 +136,7 @@ function post(url: string, data: Record<string, string | boolean> = {}): void {
             :description="
                 share.role === 'recipient'
                     ? `Partilhado por ${share.shared_by_name} a ${formatDate(share.sent_on)}`
-                    : `Partilhado com ${share.recipient} · ${share.status_label}`
+                    : `Partilhado com ${share.recipient} · ${sentStatusLine({ status_label: share.status_label ?? '', sent_on: share.sent_on, waiting_until: share.waiting_until })}`
             "
         >
             <template #actions>
@@ -212,12 +245,7 @@ function post(url: string, data: Record<string, string | boolean> = {}): void {
                     class="min-h-11"
                     :disabled="busy"
                     data-testid="material-decline"
-                    @click="
-                        post(`/colaboracao/materiais/${share.ulid}/resposta`, {
-                            decision: 'decline',
-                            block,
-                        })
-                    "
+                    @click="confirming = 'decline'"
                 >
                     Recusar
                 </Button>
@@ -303,11 +331,7 @@ function post(url: string, data: Record<string, string | boolean> = {}): void {
                 class="min-h-11"
                 :disabled="busy"
                 data-testid="material-revoke"
-                @click="
-                    post(`/colaboracao/materiais/${share.ulid}/retirar`, {
-                        to_list: true,
-                    })
-                "
+                @click="confirming = 'revoke'"
             >
                 Retirar a partilha
             </Button>
@@ -321,6 +345,45 @@ function post(url: string, data: Record<string, string | boolean> = {}): void {
             v-if="share.role === 'recipient'"
             :endpoint="`/colaboracao/materiais/${share.ulid}/denunciar`"
             subject="material"
+        />
+        <!-- Quem denuncia quase sempre quer também deixar de receber: o gesto fica ao lado. -->
+        <p
+            v-if="share.role === 'recipient' && share.state === 'pending'"
+            class="text-sm"
+        >
+            <Button
+                type="button"
+                variant="outline"
+                class="min-h-11"
+                :disabled="busy"
+                data-testid="material-decline-block"
+                @click="declineAndBlock"
+            >
+                Recusar e bloquear esta pessoa
+            </Button>
+        </p>
+
+        <ConsequenceConfirmDialog
+            :open="confirming === 'decline'"
+            :title="block ? 'Recusar e bloquear?' : 'Recusar este material?'"
+            :consequences="
+                declineConsequences(share.decline_repeat_from, block)
+            "
+            :confirm-label="block ? 'Recusar e bloquear' : 'Recusar'"
+            :processing="busy"
+            testid="material-decline-confirm"
+            @cancel="confirming = null"
+            @confirm="confirmDecline"
+        />
+        <ConsequenceConfirmDialog
+            :open="confirming === 'revoke'"
+            title="Retirar a partilha?"
+            :consequences="revokeConsequences(share.revoke_repeat_from)"
+            confirm-label="Retirar"
+            :processing="busy"
+            testid="material-revoke-confirm"
+            @cancel="confirming = null"
+            @confirm="confirmRevoke"
         />
     </div>
 </template>

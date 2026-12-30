@@ -2,9 +2,11 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
+import ConsequenceConfirmDialog from '@/components/collaboration/ConsequenceConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
+import { revokeConsequences, sentStatusLine } from '@/lib/materialSharing';
 
 /**
  * «Materiais» — a partilha de materiais pedagógicos entre contas
@@ -35,6 +37,9 @@ type SentRow = {
     can_revoke: boolean;
     // Ainda há conteúdo para ver (a página da partilha existe).
     can_open?: boolean;
+    // Até quando espera resposta, e a partir de quando se pode voltar a enviar depois de retirar.
+    waiting_until?: string | null;
+    revoke_repeat_from?: string | null;
 };
 
 export type Props = {
@@ -45,6 +50,8 @@ export type Props = {
     canInitiate: boolean;
     // Porque não pode partilhar (só quando não pode): o plano, a data dos textos legais ou o email.
     initiateBlocked?: 'plan' | 'legal' | 'unverified' | null;
+    // «Partilhados por mim» aparece a quem pode partilhar ou já partilhou (não a uma conta Base vazia).
+    sentTab?: boolean;
     // Numa conta pessoal com a colaboração direta: o separador «Colegas» aparece.
     colleagues?: boolean;
     // A funcionalidade não está disponível para quem lê, mas já tem partilhas: só vê o que pode recusar e retirar.
@@ -54,15 +61,17 @@ export type Props = {
 const props = defineProps<Props>();
 
 const revoking = ref<string | null>(null);
+// A partilha cuja retirada se está a confirmar.
+const confirmingRevoke = ref<SentRow | null>(null);
 
 const blockedMessage = computed(() => {
     switch (props.initiateBlocked) {
         case 'legal':
-            return ' Partilhar com outras contas ainda não está disponível; pode ver, aceitar e copiar o que lhe partilharem.';
+            return 'Partilhar com outras contas ainda não está disponível; pode ver, aceitar e copiar o que lhe partilharem.';
         case 'unverified':
-            return ' Para partilhar com outras contas, confirme primeiro o seu endereço de email.';
+            return 'Para partilhar com outras contas, confirme primeiro o seu endereço de email.';
         case 'plan':
-            return ' Partilhar com outras contas faz parte do plano Pro; pode continuar a ver e a retirar o que já partilhou.';
+            return 'Partilhar com outras contas faz parte do plano Pro; pode continuar a ver e a retirar o que já partilhou.';
         default:
             return '';
     }
@@ -93,11 +102,15 @@ const tabs = computed(() =>
                   label: 'Partilhados comigo',
                   count: props.received.length,
               },
-              {
-                  key: 'por-mim',
-                  label: 'Partilhados por mim',
-                  count: props.sent.length,
-              },
+              ...(props.sentTab === false
+                  ? []
+                  : [
+                        {
+                            key: 'por-mim',
+                            label: 'Partilhados por mim',
+                            count: props.sent.length,
+                        },
+                    ]),
           ],
 );
 
@@ -124,6 +137,7 @@ function revoke(ulid: string): void {
             preserveScroll: true,
             onFinish: () => {
                 revoking.value = null;
+                confirmingRevoke.value = null;
             },
         },
     );
@@ -262,14 +276,21 @@ function revoke(ulid: string): void {
                 momento. Pode continuar a ver e a retirar o que já partilhou, e
                 a recusar o que lhe partilharam.
             </p>
-            <p v-else class="text-sm text-muted-foreground">
+            <!-- Quem não pode partilhar lê só porquê, sem a instrução que não pode seguir. -->
+            <p
+                v-else-if="!canInitiate && initiateBlocked"
+                class="text-sm text-muted-foreground"
+                data-testid="materials-initiate-blocked"
+            >
+                {{ blockedMessage }}
+            </p>
+            <p
+                v-else
+                class="text-sm text-muted-foreground"
+                data-testid="materials-how-to-share"
+            >
                 Para partilhar, abra um elemento de avaliação e escolha
                 «Partilhar».
-                <span
-                    v-if="!canInitiate && initiateBlocked"
-                    data-testid="materials-initiate-blocked"
-                    >{{ blockedMessage }}</span
-                >
             </p>
             <EmptyState
                 v-if="sent.length === 0"
@@ -297,8 +318,7 @@ function revoke(ulid: string): void {
                         <p v-else class="font-medium">{{ item.title }}</p>
                         <p class="text-sm text-muted-foreground">
                             Para {{ item.recipient }} ·
-                            {{ item.status_label }} ·
-                            {{ formatDate(item.sent_on) }}
+                            {{ sentStatusLine(item) }}
                         </p>
                     </div>
                     <Button
@@ -309,7 +329,7 @@ function revoke(ulid: string): void {
                         :disabled="revoking !== null"
                         :aria-label="`Retirar a partilha de ${item.title}`"
                         data-testid="materials-revoke"
-                        @click="revoke(item.ulid)"
+                        @click="confirmingRevoke = item"
                     >
                         Retirar
                     </Button>
@@ -319,6 +339,18 @@ function revoke(ulid: string): void {
                 Retirar tira o material da lista da outra pessoa. As cópias que
                 já fez continuam a ser dela.
             </p>
+            <ConsequenceConfirmDialog
+                :open="confirmingRevoke !== null"
+                :title="`Retirar a partilha de ${confirmingRevoke?.title ?? ''}?`"
+                :consequences="
+                    revokeConsequences(confirmingRevoke?.revoke_repeat_from)
+                "
+                confirm-label="Retirar"
+                :processing="revoking !== null"
+                testid="materials-revoke-confirm"
+                @cancel="confirmingRevoke = null"
+                @confirm="confirmingRevoke && revoke(confirmingRevoke.ulid)"
+            />
         </template>
     </div>
 </template>

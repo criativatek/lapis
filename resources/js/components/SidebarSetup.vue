@@ -8,6 +8,8 @@ import type { SharedNavSection } from '@/types';
 defineProps<{
     sections: SharedNavSection[];
     badges?: Record<string, number>;
+    badgeLabels?: Record<string, string>;
+    hrefs?: Record<string, string>;
     /** No rodapé a lista tem altura própria e desloca-se sozinha. */
     scrolls?: boolean;
 }>();
@@ -49,6 +51,8 @@ const panel = useId();
                 :key="index"
                 :section="section"
                 :badges="badges"
+                :badge-labels="badgeLabels"
+                :hrefs="hrefs"
             />
         </div>
     </div>

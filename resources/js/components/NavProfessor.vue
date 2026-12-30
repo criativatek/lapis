@@ -19,7 +19,22 @@ const props = defineProps<{
      * com os pedidos de colaboração que esperam uma ação de quem lê (E14). Nunca conteúdo.
      */
     badges?: Record<string, number>;
+    /** O nome acessível de cada contagem (por omissão, «N pedidos à espera de ação sua»). */
+    badgeLabels?: Record<string, string>;
+    /** Para onde leva uma entrada, quando a contagem pede outro destino (só as partilhas: os convites). */
+    hrefs?: Record<string, string>;
 }>();
+
+function badgeLabel(item: SharedNavItem): string {
+    const count = badge(item);
+
+    return (
+        props.badgeLabels?.[item.key] ??
+        (count === 1
+            ? '1 pedido à espera de ação sua'
+            : `${count} pedidos à espera de ação sua`)
+    );
+}
 
 function badge(item: SharedNavItem): number {
     return Math.max(0, Number(props.badges?.[item.key] ?? 0));
@@ -100,18 +115,14 @@ const priorityClasses =
                          sidebar having to show it (§14). `title` covers the
                          expanded sidebar, where the tooltip does not appear. -->
                     <Link
-                        :href="item.href"
+                        :href="hrefs?.[item.key] ?? item.href"
                         :title="item.description ?? undefined"
                         :aria-label="item.description ? hint(item) : undefined"
                     >
                         <component :is="navIcon(item.icon)" />
                         <span>{{ item.label }}</span>
                         <span v-if="badge(item) > 0" class="sr-only"
-                            >({{
-                                badge(item) === 1
-                                    ? '1 pedido à espera de ação sua'
-                                    : `${badge(item)} pedidos à espera de ação sua`
-                            }})</span
+                            >({{ badgeLabel(item) }})</span
                         >
                     </Link>
                 </SidebarMenuButton>

@@ -98,7 +98,10 @@ describe('ShareWithAccountForm', () => {
             '/instruments/INS/partilhas-externas/pre-visualizacao',
             expect.objectContaining({
                 method: 'POST',
-                body: JSON.stringify({ message: 'Olá' }),
+                body: JSON.stringify({
+                    email: 'colega@example.test',
+                    message: 'Olá',
+                }),
             }),
         );
         expect(
@@ -194,18 +197,35 @@ describe('ShareWithAccountForm', () => {
                             recipient: 'colega@example.test',
                             sent_on: '2026-10-15',
                             can_revoke: true,
+                            waiting_until: '2026-10-29',
+                            revoke_repeat_from: '2026-11-28',
                         },
                     ],
                 },
             },
+            attachTo: document.body,
         });
 
         expect(
             wrapper.get('[data-testid="account-share-list"]').text(),
-        ).toContain('À espera de resposta');
+        ).toContain('À espera de resposta até 29/10/2026');
         await wrapper
             .get('[data-testid="account-share-revoke"]')
             .trigger('click');
+        await flushPromises();
+
+        // Retirar pede confirmação, com a data a partir da qual se pode voltar a enviar.
+        expect(inertia.post).not.toHaveBeenCalled();
+        expect(
+            document.body.querySelector(
+                '[data-testid="account-share-revoke-confirm-consequences"]',
+            )?.textContent,
+        ).toContain('a partir de 28/11/2026');
+        (
+            document.body.querySelector(
+                '[data-testid="account-share-revoke-confirm-confirm"]',
+            ) as HTMLButtonElement
+        ).click();
 
         expect(inertia.post).toHaveBeenCalledWith(
             '/colaboracao/materiais/S1/retirar',
@@ -344,5 +364,43 @@ describe('ShareWithAccountForm, review fixes', () => {
         expect(
             wrapper.get('[data-testid="account-share-changed"]').text(),
         ).toContain('Pré-visualize de novo');
+    });
+
+    it('says in the preview what the send would refuse, and stays on the address', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 422,
+                json: async () => ({
+                    errors: {
+                        email: [
+                            'Só pode voltar a partilhar este elemento com este endereço a partir de 28/11/2026.',
+                        ],
+                    },
+                }),
+            })),
+        );
+        const wrapper = mount(ShareWithAccountForm, {
+            props: { instrumentUlid: 'INS' },
+        });
+
+        await wrapper
+            .get('[data-testid="account-share-email"]')
+            .setValue('colega@example.test');
+        await wrapper
+            .get('[data-testid="account-share-preview"]')
+            .trigger('click');
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('a partir de 28/11/2026');
+        expect(
+            wrapper
+                .find('[data-testid="account-share-preview-content"]')
+                .exists(),
+        ).toBe(false);
+        expect(wrapper.text()).not.toContain(
+            'Não foi possível preparar a pré-visualização',
+        );
     });
 });

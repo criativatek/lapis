@@ -1,7 +1,9 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Props } from './Material.vue';
 import Material from './Material.vue';
+
+enableAutoUnmount(afterEach);
 
 const inertia = vi.hoisted(() => ({ post: vi.fn() }));
 
@@ -59,11 +61,32 @@ function props(
 }
 
 describe('Material', () => {
-    it('answers a share waiting for a reply, with the option to block', async () => {
-        const wrapper = mount(Material, { props: props() });
+    it('answers a share waiting for a reply, with the option to block, after a confirmation that says what it costs', async () => {
+        inertia.post.mockClear();
+        const wrapper = mount(Material, {
+            props: props({ decline_repeat_from: '2026-11-28' }),
+            attachTo: document.body,
+        });
 
         await wrapper.get('[data-testid="material-block"]').setValue(true);
         await wrapper.get('[data-testid="material-decline"]').trigger('click');
+        await flushPromises();
+
+        // Nada sai antes de confirmar.
+        expect(inertia.post).not.toHaveBeenCalled();
+        const consequences = document.body.querySelector(
+            '[data-testid="material-decline-confirm-consequences"]',
+        );
+        expect(consequences?.textContent).toContain(
+            'só poderá voltar a enviar-lhe este elemento a partir de 28/11/2026',
+        );
+        expect(consequences?.textContent).toContain('Pessoas bloqueadas');
+
+        (
+            document.body.querySelector(
+                '[data-testid="material-decline-confirm-confirm"]',
+            ) as HTMLButtonElement
+        ).click();
 
         expect(inertia.post).toHaveBeenCalledWith(
             '/colaboracao/materiais/S1/resposta',
@@ -99,5 +122,93 @@ describe('Material', () => {
                 .get('[data-testid="material-copy-link"]')
                 .attributes('href'),
         ).toBe('/classes/C1/instruments/create?partilha=S1');
+    });
+
+    it('cancels a decline without sending anything', async () => {
+        inertia.post.mockClear();
+        const wrapper = mount(Material, {
+            props: props(),
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-testid="material-decline"]').trigger('click');
+        await flushPromises();
+        (
+            document.body.querySelector(
+                '[data-testid="material-decline-confirm-cancel"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flushPromises();
+
+        expect(inertia.post).not.toHaveBeenCalled();
+        expect(
+            document.body.querySelector(
+                '[data-testid="material-decline-confirm"]',
+            ),
+        ).toBeNull();
+    });
+
+    it('offers «Recusar e bloquear» next to the report, with the block already chosen', async () => {
+        inertia.post.mockClear();
+        const wrapper = mount(Material, {
+            props: props(),
+            attachTo: document.body,
+        });
+
+        await wrapper
+            .get('[data-testid="material-decline-block"]')
+            .trigger('click');
+        await flushPromises();
+        (
+            document.body.querySelector(
+                '[data-testid="material-decline-confirm-confirm"]',
+            ) as HTMLButtonElement
+        ).click();
+
+        expect(inertia.post).toHaveBeenCalledWith(
+            '/colaboracao/materiais/S1/resposta',
+            { decision: 'decline', block: true },
+            expect.anything(),
+        );
+    });
+
+    it('confirms a retraction with the date from which the same address can be used again', async () => {
+        inertia.post.mockClear();
+        const wrapper = mount(Material, {
+            props: props({
+                role: 'sender',
+                state: 'pending',
+                status_label: 'À espera de resposta',
+                shared_by_name: null,
+                recipient: 'colega@example.test',
+                waiting_until: '2026-10-29',
+                revoke_repeat_from: '2026-11-28',
+            }),
+            attachTo: document.body,
+        });
+
+        expect(wrapper.text()).toContain('À espera de resposta até 29/10/2026');
+
+        await wrapper.get('[data-testid="material-revoke"]').trigger('click');
+        await flushPromises();
+        expect(inertia.post).not.toHaveBeenCalled();
+        expect(
+            document.body.querySelector(
+                '[data-testid="material-revoke-confirm-consequences"]',
+            )?.textContent,
+        ).toContain(
+            'Só poderá voltar a partilhar este elemento com este endereço a partir de 28/11/2026.',
+        );
+
+        (
+            document.body.querySelector(
+                '[data-testid="material-revoke-confirm-confirm"]',
+            ) as HTMLButtonElement
+        ).click();
+        expect(inertia.post).toHaveBeenCalledWith(
+            '/colaboracao/materiais/S1/retirar',
+            { to_list: true },
+            expect.anything(),
+        );
     });
 });

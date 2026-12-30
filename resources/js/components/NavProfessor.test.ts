@@ -196,7 +196,13 @@ describe('NavProfessor — o módulo de Educação Especial e Inclusão', () => 
 });
 
 describe('NavProfessor — a entrada «Colaboração»', () => {
-    function collaborationMenu(badges: Record<string, number>) {
+    function collaborationMenu(
+        badges: Record<string, number>,
+        extra: {
+            badgeLabels?: Record<string, string>;
+            hrefs?: Record<string, string>;
+        } = {},
+    ) {
         currentUrl.value = '/dashboard';
 
         return mount({
@@ -204,6 +210,7 @@ describe('NavProfessor — a entrada «Colaboração»', () => {
                 h(SidebarProvider, { defaultOpen: true }, () =>
                     h(NavProfessor, {
                         badges,
+                        ...extra,
                         section: {
                             label: 'Ação pedagógica',
                             items: [
@@ -238,6 +245,29 @@ describe('NavProfessor — a entrada «Colaboração»', () => {
             '2',
         );
         expect(wrapper.get('a[href="/records"]').text()).toBe('Registos');
+    });
+
+    it('só com partilhas à espera: leva aos convites de Materiais e não diz «pedido»', () => {
+        const wrapper = collaborationMenu(
+            { collaboration: 1 },
+            {
+                badgeLabels: {
+                    collaboration: '1 partilha à espera de resposta',
+                },
+                hrefs: {
+                    collaboration: '/colaboracao/materiais?separador=convites',
+                },
+            },
+        );
+
+        const link = wrapper.get(
+            'a[href="/colaboracao/materiais?separador=convites"]',
+        );
+        expect(link.text()).toContain('1 partilha à espera de resposta');
+        expect(link.text()).not.toContain('pedido');
+        expect(wrapper.find('a[href="/colaboracao/pedidos"]').exists()).toBe(
+            false,
+        );
     });
 
     it('sem pedidos à espera não mostra contagem nenhuma', () => {

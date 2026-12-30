@@ -1869,6 +1869,12 @@ function onBeforeUnload(event: BeforeUnloadEvent): void {
 let stopRouterListener: (() => void) | null = null;
 
 onMounted(() => {
+    // Chegou de «Copiar para esta turma» (`?partilha=`): a importação aplica-se logo, sem pedir o
+    // mesmo botão outra vez. É seguro: nada fica gravado até «Preparar grelha».
+    if (props.preselectedShare && !props.initial && selectedImportUlid.value !== null) {
+        applyImportedTemplate();
+    }
+
     window.addEventListener('beforeunload', onBeforeUnload);
     stopRouterListener = router.on('before', (event) => {
         const visit = event.detail.visit as { method?: string; prefetch?: boolean; only?: string[]; async?: boolean };

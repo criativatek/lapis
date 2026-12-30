@@ -222,9 +222,9 @@ class CrossAccountShareTest extends TestCase
     /**
      * @return TestResponse<Response>
      */
-    private function preview(User $as, Organization $organization, Instrument $instrument, ?string $message = null): TestResponse
+    private function preview(User $as, Organization $organization, Instrument $instrument, ?string $message = null, ?string $email = null): TestResponse
     {
-        return $this->actAs($as, $organization)->postJson("/instruments/{$instrument->ulid}/partilhas-externas/pre-visualizacao", ['message' => $message]);
+        return $this->actAs($as, $organization)->postJson("/instruments/{$instrument->ulid}/partilhas-externas/pre-visualizacao", ['message' => $message, 'email' => $email]);
     }
 
     /** A rotina diária das partilhas (e dos convites), como corre em produção. */
@@ -461,7 +461,7 @@ class CrossAccountShareTest extends TestCase
         }
 
         $shown = $this->props($this->actAs($this->recipient, $this->recipientOrg)->get("/colaboracao/materiais/{$share->ulid}"))['share'];
-        $this->assertSame(['ulid', 'role', 'state', 'status_label', 'shared_by_name', 'recipient', 'sent_on', 'expires_on', 'message', 'content', 'can_accept'], array_keys($shown));
+        $this->assertSame(['ulid', 'role', 'state', 'status_label', 'shared_by_name', 'recipient', 'sent_on', 'expires_on', 'waiting_until', 'revoke_repeat_from', 'decline_repeat_from', 'message', 'content', 'can_accept'], array_keys($shown));
         $this->assertSame(['title', 'subject_label', 'total_points', 'allow_bonus', 'items'], array_keys($shown['content']));
 
         $shared = $this->sharedOnCreatePage($share);
@@ -939,9 +939,9 @@ class CrossAccountShareTest extends TestCase
 
         $this->assertSame('Ficha de leitura fictícia', $preview['content']['title']);
         $warnings = implode(' | ', $preview['warnings']);
-        $this->assertStringContainsString('critério de correção da questão Q2: parece referir um aluno desta turma', $warnings);
+        // O aviso diz onde olhar e a palavra que o disparou, tal como está no texto de quem envia.
+        $this->assertStringContainsString('critério de correção da questão Q2: parece referir um aluno desta turma («'.self::STUDENT_NAME.'»)', $warnings);
         $this->assertStringContainsString('contacto', $warnings);
-        $this->assertStringNotContainsString(self::STUDENT_NAME, $warnings, 'O aviso diz onde olhar, sem repetir o nome.');
 
         $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
         $share = $this->lastShare();
@@ -1357,9 +1357,13 @@ class CrossAccountShareTest extends TestCase
         $this->actAs($this->author, $this->authorOrg)->getJson("/instruments/{$this->instrument->ulid}/partilhas-externas/pre-visualizacao")->assertStatus(405);
 
         $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, 'Usei-a com a '.self::STUDENT_NAME.' e liguem para 912345678.')->assertOk()->json('warnings'));
-        $this->assertStringContainsString('Reveja a mensagem: parece referir um aluno desta turma.', $warnings);
+        $this->assertStringContainsString('Reveja a mensagem: parece referir um aluno desta turma («'.self::STUDENT_NAME.'»).', $warnings);
         $this->assertStringContainsString('Reveja a mensagem: parece ter um contacto', $warnings);
-        $this->assertStringNotContainsString(self::STUDENT_NAME, $warnings);
+
+        // Só uma palavra do nome, escrita à maneira de quem envia: é essa que o aviso repete, não a da turma.
+        $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, 'Pedido da MARCADORA.')->assertOk()->json('warnings'));
+        $this->assertStringContainsString('Reveja a mensagem: parece referir um aluno desta turma («MARCADORA»).', $warnings);
+        $this->assertStringNotContainsString('Aluna', $warnings);
     }
 
     #[Test]
@@ -1624,5 +1628,106 @@ class CrossAccountShareTest extends TestCase
 
         $this->subscribeOrganizationTo($this->authorOrg, 'pro');
         $this->assertNull($this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais'))['initiateBlocked']);
+    }
+
+    // ------------------------------------------------------------------ parecer de usabilidade
+
+    #[Test]
+    public function the_confirmations_get_the_dates_that_retracting_and_declining_cost(): void
+    {
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $share = $this->lastShare();
+        $expires = $share->expires_at->copy()->timezone('Europe/Lisbon')->toDateString();
+        $repeatFrom = $share->expires_at->copy()->addDays(30)->timezone('Europe/Lisbon')->toDateString();
+
+        // Quem enviou: até quando espera resposta e, se retirar agora, a partir de quando pode voltar a enviar.
+        $row = $this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais?separador=por-mim'))['sent'][0];
+        $this->assertSame($expires, $row['waiting_until']);
+        $this->assertSame($repeatFrom, $row['revoke_repeat_from']);
+        $page = $this->props($this->actAs($this->author, $this->authorOrg)->get("/colaboracao/materiais/{$share->ulid}"))['share'];
+        $this->assertSame($repeatFrom, $page['revoke_repeat_from']);
+        $this->assertSame($expires, $page['waiting_until']);
+        $this->assertNull($page['decline_repeat_from']);
+
+        // Quem recebe: se recusar, até quando quem enviou não lhe pode voltar a enviar este elemento.
+        $page = $this->props($this->actAs($this->recipient, $this->recipientOrg)->get("/colaboracao/materiais/{$share->ulid}"))['share'];
+        $this->assertSame($repeatFrom, $page['decline_repeat_from']);
+        $this->assertNull($page['revoke_repeat_from']);
+
+        // Depois de aceite, retirar não custa nada na repetição: não há data.
+        $this->accept($this->recipient, $this->recipientOrg, $share);
+        $row = $this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais?separador=por-mim'))['sent'][0];
+        $this->assertNull($row['revoke_repeat_from']);
+        $this->assertNull($row['waiting_until']);
+
+        // E a data é a que o envio aplica de facto depois de retirar uma que esperava resposta.
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'outra@example.test')->assertSessionHasNoErrors();
+        $second = $this->lastShare();
+        $promised = $this->props($this->actAs($this->author, $this->authorOrg)->get("/colaboracao/materiais/{$second->ulid}"))['share']['revoke_repeat_from'];
+        $this->actAs($this->author, $this->authorOrg)->post("/colaboracao/materiais/{$second->ulid}/retirar")->assertRedirect();
+        $this->preview($this->author, $this->authorOrg, $this->instrument, null, 'outra@example.test')
+            ->assertStatus(422)
+            ->assertJsonPath('errors.email.0', 'Só pode voltar a partilhar este elemento com este endereço a partir de '.implode('/', array_reverse(explode('-', (string) $promised))).'.');
+    }
+
+    #[Test]
+    public function the_preview_already_says_what_the_send_would_refuse(): void
+    {
+        // O próprio endereço.
+        $this->preview($this->author, $this->authorOrg, $this->instrument, null, 'autora@example.test')->assertStatus(422)->assertJsonValidationErrors(['email' => 'Esse é o seu próprio endereço.']);
+
+        // Já aceite: diz como enviar uma versão nova.
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $this->accept($this->recipient, $this->recipientOrg, $this->lastShare());
+        $this->preview($this->author, $this->authorOrg, $this->instrument, null, 'destinataria@example.test')
+            ->assertStatus(422)
+            ->assertJsonPath('errors.email.0', 'Já partilhou este elemento com este endereço e a pessoa aceitou. Para enviar uma versão nova, retire primeiro a anterior em «Partilhados por mim»: deixa de estar na lista da outra pessoa, e as cópias que fez continuam a ser dela.');
+
+        // O limite diário.
+        config(['lapis.material_sharing.per_day' => 1]);
+        $this->preview($this->author, $this->authorOrg, $this->instrument, null, 'nova@example.test')
+            ->assertStatus(422)
+            ->assertJsonPath('errors.email.0', 'Atingiu o limite de 1 partilhas por dia. Tem de esperar até amanhã para partilhar de novo.');
+
+        // Um endereço sem nada contra: a pré-visualização sai, e nada se criou.
+        config(['lapis.material_sharing.per_day' => 30]);
+        $this->preview($this->author, $this->authorOrg, $this->instrument, null, 'nova@example.test')->assertOk()->assertJsonStructure(['content', 'warnings', 'snapshot_hash']);
+        $this->assertSame(1, CrossAccountShare::query()->count());
+    }
+
+    #[Test]
+    public function the_materials_page_opens_where_there_is_something_and_hides_the_sent_tab_from_who_cannot_send(): void
+    {
+        // Sem nada: «Partilhados comigo».
+        $this->assertSame('comigo', $this->props($this->actAs($this->recipient, $this->recipientOrg)->get('/colaboracao/materiais'))['tab']);
+
+        // Só partilhas enviadas: abre em «Partilhados por mim».
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $share = $this->lastShare();
+        $this->assertSame('por-mim', $this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais'))['tab']);
+
+        // Um convite à espera: abre em «Convites»; depois de aceite, em «Partilhados comigo».
+        $this->assertSame('convites', $this->props($this->actAs($this->recipient, $this->recipientOrg)->get('/colaboracao/materiais'))['tab']);
+        $this->accept($this->recipient, $this->recipientOrg, $share);
+        $this->assertSame('comigo', $this->props($this->actAs($this->recipient, $this->recipientOrg)->get('/colaboracao/materiais'))['tab']);
+
+        // Base sem nada enviado: sem «Partilhados por mim», nem pedido diretamente.
+        $this->subscribeOrganizationTo($this->recipientOrg, 'base');
+        $props = $this->props($this->actAs($this->recipient, $this->recipientOrg)->get('/colaboracao/materiais?separador=por-mim'));
+        $this->assertFalse($props['sentTab']);
+        $this->assertSame('comigo', $props['tab']);
+
+        // Quem pode partilhar vê sempre o separador.
+        $this->assertTrue($this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais'))['sentTab']);
+    }
+
+    #[Test]
+    public function declining_and_blocking_says_where_the_block_is_undone(): void
+    {
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $share = $this->lastShare();
+
+        $this->actAs($this->recipient, $this->recipientOrg)->post("/colaboracao/materiais/{$share->ulid}/resposta", ['decision' => 'decline', 'block' => true])->assertRedirect();
+        $this->assertStringContainsString('Colaboração › Colegas › Pessoas bloqueadas', (string) (session('inertia.flash_data')['toast']['message'] ?? ''));
     }
 }

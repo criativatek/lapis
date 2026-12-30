@@ -54,6 +54,25 @@ class CrossAccountShares
     ) {}
 
     /**
+     * As mesmas verificações do envio sobre o endereço (o próprio, o limite diário, as pendentes e a
+     * regra de repetição), para a PRÉ-VISUALIZAÇÃO as dizer logo, antes de a pessoa rever tudo. Sem
+     * transação nem bloqueios: é um aviso antecipado; o envio volta a verificar tudo dentro da sua
+     * transação, pela ordem dos bloqueios (send()). Só fala das partilhas de quem envia: não diz nada
+     * sobre o endereço ter conta.
+     */
+    public function assertMaySend(User $sender, Instrument $instrument, string $email): void
+    {
+        $email = mb_strtolower(trim($email));
+
+        if ($email === mb_strtolower(trim((string) $sender->email))) {
+            throw ValidationException::withMessages(['email' => (string) __('Esse é o seu próprio endereço.')]);
+        }
+
+        $this->ensureWithinLimits($sender);
+        $this->ensureMayRepeat($sender, $instrument, MaterialSharing::emailHash($email));
+    }
+
+    /**
      * Envia o elemento ao endereço indicado. Quem chama já verificou que pode (chave, capacidade,
      * competência sobre a turma, fora de uma sessão de suporte).
      *
@@ -574,7 +593,8 @@ class CrossAccountShares
         }
 
         if ($previous->isAccepted()) {
-            throw ValidationException::withMessages(['email' => (string) __('Já partilhou este elemento com este endereço.')]);
+            // Aceite: para enviar uma versão nova, retira-se a anterior (e a pessoa deixa de a ver).
+            throw ValidationException::withMessages(['email' => (string) __('Já partilhou este elemento com este endereço e a pessoa aceitou. Para enviar uma versão nova, retire primeiro a anterior em «Partilhados por mim»: deixa de estar na lista da outra pessoa, e as cópias que fez continuam a ser dela.')]);
         }
 
         if ($previous->expires_at->isFuture() && $previous->status !== CollaborationInvitationStatus::Revoked) {

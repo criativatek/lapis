@@ -4,6 +4,7 @@ namespace App\Support\Sharing;
 
 use App\Models\CrossAccountShare;
 use App\Models\Domain;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -185,6 +186,7 @@ final class CrossAccountSharePresenter
     public function forSenderList(CrossAccountShare $share): array
     {
         $accepted = $share->isAccepted();
+        $waiting = ! $accepted && $share->labelForSender() === __('À espera de resposta');
 
         return [
             'ulid' => $share->ulid,
@@ -197,7 +199,26 @@ final class CrossAccountSharePresenter
             // A página da partilha só existe enquanto houver conteúdo (retirada, expirada ou com uma
             // das contas encerrada, já não há).
             'can_open' => is_array($share->snapshot),
+            // Até quando espera resposta (uma recusa lê-se assim até ao fim da validade).
+            'waiting_until' => $waiting ? self::lisbonDate($share->expires_at) : null,
+            // Retirar uma que ainda não foi aceite conta na regra de repetição: a confirmação diz até
+            // quando não se pode voltar a partilhar o mesmo elemento com o mesmo endereço.
+            'revoke_repeat_from' => $waiting ? self::repeatFrom($share) : null,
         ];
+    }
+
+    /**
+     * O dia (Lisboa, AAAA-MM-DD) a partir do qual o mesmo elemento volta a poder ir para o mesmo
+     * endereço depois de uma partilha que termina sem aceitação (CrossAccountShares::ensureMayRepeat).
+     */
+    public static function repeatFrom(CrossAccountShare $share): string
+    {
+        return self::lisbonDate($share->expires_at->copy()->addDays(MaterialSharing::limits()['repeat_after_days']));
+    }
+
+    private static function lisbonDate(CarbonInterface $moment): string
+    {
+        return $moment->copy()->timezone('Europe/Lisbon')->toDateString();
     }
 
     public static function normalize(string $text): string
