@@ -337,12 +337,41 @@ class ExperimentalAreaLegalDateTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->component('admin/ExperimentalAccess')
                 ->where('areas.0.key', ExperimentalAreas::ACCOMPANIMENT)
                 ->where('areas.0.activation', ExperimentalArea::REQUEST)
-                ->where('areas.0.legalTextInForce', false));
+                ->where('areas.0.isOpen', false)
+                ->where('areas.0.closedReason', 'legal_text'));
 
         $this->legalDate(self::REACHED);
 
         $this->actingAs($this->admin)->get('/admin/experimental-access')->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('areas.0.legalTextInForce', true));
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('areas.0.isOpen', true)->where('areas.0.closedReason', null));
+    }
+
+    /**
+     * O resumo segue a abertura real: com o modo ligado e a data legal em vigor, mas sem data de fim
+     * ou com ela passada, a área está fechada e diz porquê. Um pendente não leva «Aprovar».
+     */
+    #[Test]
+    public function the_backoffice_follows_the_real_opening_without_an_end_date_or_after_it(): void
+    {
+        $this->legalDate(self::REACHED);
+        $this->sendRequest()->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)->get('/admin/experimental-access')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('areas.0.isOpen', true)->where('requests.data.0.canApprove', true));
+
+        config(['lapis.experimental_areas.accompaniment.until' => null]);
+
+        $this->actingAs($this->admin)->get('/admin/experimental-access')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('areas.0.isOpen', false)
+                ->where('areas.0.closedReason', 'no_end_date')
+                ->where('requests.data.0.canApprove', false));
+
+        config(['lapis.experimental_areas.accompaniment.until' => '2027-01-02']);
+
+        $this->actingAs($this->admin)->get('/admin/experimental-access')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('areas.0.isOpen', false)
+                ->where('areas.0.closedReason', 'ended')
+                ->where('requests.data.0.canApprove', false));
     }
 
     /**

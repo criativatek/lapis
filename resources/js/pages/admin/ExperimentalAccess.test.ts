@@ -27,16 +27,30 @@ const row = {
     areaName: 'Educação Especial e Inclusão',
     status: 'pending' as const,
     statusLabel: 'Pendente',
+    canApprove: true,
     createdAt: '15/10/2026',
     decidedAt: null,
     deciderName: null,
     grantExpiresAt: null,
 };
 
-function mountPage(areaOverrides: { legalTextInForce?: boolean } = {}) {
+type AreaOverrides = {
+    isOpen?: boolean;
+    closedReason?: 'ended' | 'no_end_date' | 'legal_text' | null;
+    endsOn?: string | null;
+};
+
+function mountPage(
+    areaOverrides: AreaOverrides = {},
+    rowOverrides: { canApprove?: boolean } = {},
+) {
     return mount(ExperimentalAccess, {
         props: {
-            requests: { data: [row], links: [], total: 1 },
+            requests: {
+                data: [{ ...row, ...rowOverrides }],
+                links: [],
+                total: 1,
+            },
             filters: { status: 'pending' },
             statuses: [{ value: 'pending', label: 'Pendentes' }],
             areas: [
@@ -44,7 +58,8 @@ function mountPage(areaOverrides: { legalTextInForce?: boolean } = {}) {
                     key: 'accompaniment',
                     name: 'Educação Especial e Inclusão',
                     activation: 'request' as const,
-                    legalTextInForce: true,
+                    isOpen: true,
+                    closedReason: null,
                     endsOn: '30/06/2027',
                     pending: 1,
                     lastPendingUlid: row.ulid,
@@ -65,11 +80,52 @@ describe('admin/ExperimentalAccess', () => {
     });
 
     it('sem a versão legal em vigor, o resumo diz que a área está fechada e porquê', () => {
-        const label = mountPage({ legalTextInForce: false }).find(
-            '[data-test="experimental-area-activation"]',
-        );
+        const label = mountPage({
+            isOpen: false,
+            closedReason: 'legal_text',
+        }).find('[data-test="experimental-area-activation"]');
 
         expect(label.text()).toBe('Fechada: falta a versão legal em vigor');
+    });
+
+    it('com o modo ligado mas sem data de fim, ou com a data passada, não diz «Pedidos abertos»', () => {
+        expect(
+            mountPage({
+                isOpen: false,
+                closedReason: 'no_end_date',
+                endsOn: null,
+            })
+                .get('[data-test="experimental-area-activation"]')
+                .text(),
+        ).toBe('Fechada: falta a data de fim');
+        expect(
+            mountPage({ isOpen: false, closedReason: 'ended', endsOn: null })
+                .get('[data-test="experimental-area-activation"]')
+                .text(),
+        ).toBe('Fechada: a experimentação terminou');
+    });
+
+    it('com a área fechada, «Aprovar» e «Aprovar todos» não aparecem, e diz-se o que acontece aos pendentes', () => {
+        const wrapper = mountPage(
+            { isOpen: false, closedReason: 'legal_text' },
+            { canApprove: false },
+        );
+        const labels = wrapper.findAll('button').map((button) => button.text());
+
+        expect(wrapper.find('[data-test="approve-all-pending"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.find('[data-test="approve-request"]').exists()).toBe(
+            false,
+        );
+        expect(labels).not.toContain('Aprovar');
+        expect(labels).toContain('Recusar');
+        expect(labels).toContain('Encerrar sem decisão');
+        expect(
+            wrapper.get('[data-test="experimental-area-closed-note"]').text(),
+        ).toBe(
+            'Os pendentes ficam à espera e podem ser aprovados quando a área reabrir.',
+        );
     });
 
     it('no telemóvel, cada pedido é um cartão com o estado e as três ações', () => {
