@@ -357,20 +357,43 @@ const restoreForm = useForm({});
 const studentImport = ref<InstanceType<typeof StudentListImport> | null>(null);
 const restoreErrorRegion = ref<HTMLElement | null>(null);
 
+/* As tentativas pendentes cancelam-se ao sair da página. */
+const focusTimers = new Set<ReturnType<typeof setTimeout>>();
+let leftPage = false;
+
 /*
  * O botão usado desaparece com a gravação, e o diálogo, ao fechar, ainda tenta devolver o foco a
  * quem o abriu: insiste-se até o foco chegar onde faz sentido.
  */
 function focusSoon(selector: string, attempts = 20): void {
-    setTimeout(() => {
-        const target = document.querySelector<HTMLElement>(selector);
+    // Fora da página já não há onde pôr o foco (e a resposta pode chegar depois de sair).
+    if (leftPage) {
+        return;
+    }
+
+    const timer = setTimeout(() => {
+        focusTimers.delete(timer);
+        const page = globalThis.document;
+
+        if (leftPage || page === undefined) {
+            return;
+        }
+
+        const target = page.querySelector<HTMLElement>(selector);
         target?.focus();
 
-        if ((!target || document.activeElement !== target) && attempts > 0) {
+        if ((!target || page.activeElement !== target) && attempts > 0) {
             focusSoon(selector, attempts - 1);
         }
     }, 50);
+    focusTimers.add(timer);
 }
+
+onBeforeUnmount(() => {
+    leftPage = true;
+    focusTimers.forEach((timer) => clearTimeout(timer));
+    focusTimers.clear();
+});
 
 function restoreEnrollment(enrollment: string): void {
     // Lido agora: depois da resposta, o aviso de duplicado já não existe.
