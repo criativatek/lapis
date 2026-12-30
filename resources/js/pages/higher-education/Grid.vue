@@ -77,6 +77,10 @@ const commentingName = computed(
 
 // Sem 2FA, os avisos do portão levam a Configurações › Segurança; senão, às condições.
 const conditionsLink = useHigherEducationConditionsLink();
+// A ligação da falha de gravação: a do servidor; sem ela, a da faixa (nenhuma em suporte técnico sem 2FA).
+const saveFailureLink = computed(
+    () => sync.conditionsAction.value ?? conditionsLink.value,
+);
 const base = `/superior/grelhas/${props.grid.ulid}`;
 const unitUrl = `/superior/unidades/${props.unit.ulid}?separador=classificacoes`;
 
@@ -476,6 +480,7 @@ async function leaveTo(url: string, purpose: string): Promise<void> {
         >
             {{ conditionsNotice }}
             <a
+                v-if="conditionsLink"
                 :href="conditionsLink.href"
                 target="_blank"
                 rel="noopener"
@@ -615,15 +620,13 @@ async function leaveTo(url: string, purpose: string): Promise<void> {
             >
                 {{ sync.failure.value }}
                 <a
-                    v-if="sync.conditions.value"
-                    :href="(sync.conditionsAction.value ?? conditionsLink).href"
+                    v-if="sync.conditions.value && saveFailureLink"
+                    :href="saveFailureLink.href"
                     target="_blank"
                     rel="noopener"
                     class="text-primary underline"
                     data-test="save-failure-conditions-link"
-                    >{{
-                        (sync.conditionsAction.value ?? conditionsLink).label
-                    }}</a
+                    >{{ saveFailureLink.label }}</a
                 >
             </p>
             <p

@@ -9,6 +9,26 @@ vi.mock('@inertiajs/vue3', () => ({
 }));
 
 describe('SyntheticDataNotice', () => {
+    it('em acesso técnico, sem 2FA, não aponta para a Segurança (recusada): diz que só se consulta', () => {
+        props.current = {
+            impersonating: { name: 'Docente Fictícia' },
+            higherExperiment: {
+                syntheticDataOnly: true,
+                endsOn: null,
+                ended: false,
+                conditionsPending: false,
+                twoFactorRequired: true,
+            },
+        };
+        const wrapper = mount(SyntheticDataNotice);
+        const notice = wrapper.get('[data-test="two-factor-required"]');
+
+        expect(notice.text()).toBe('Em acesso técnico só se pode consultar.');
+        expect(wrapper.find('a[href="/settings/security"]').exists()).toBe(
+            false,
+        );
+    });
+
     it('depois do fim diz que só se consulta e exporta, sem anunciar datas passadas', () => {
         props.current = {
             higherExperiment: {

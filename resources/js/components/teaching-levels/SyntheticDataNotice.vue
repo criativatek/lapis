@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { useSupportSession } from '@/composables/useSupportSession';
 
 /** A salvaguarda da fase experimental: informa; quem impede a escrita sem aceitação é o servidor. */
 const page = usePage();
 const experiment = computed(() => page.props.higherExperiment ?? null);
+// Em acesso técnico a Segurança é recusada: diz-se que só se consulta, sem ligação para lá.
+const { supportSession, readOnlySentence } = useSupportSession();
 </script>
 
 <template>
@@ -54,7 +57,16 @@ const experiment = computed(() => page.props.higherExperiment ?? null);
                 >Ler e aceitar</a
             >
         </p>
-        <p v-if="experiment.twoFactorRequired" data-test="two-factor-required">
+        <p
+            v-if="experiment.twoFactorRequired && supportSession"
+            data-test="two-factor-required"
+        >
+            {{ readOnlySentence }}
+        </p>
+        <p
+            v-else-if="experiment.twoFactorRequired"
+            data-test="two-factor-required"
+        >
             Para alterar dados,
             <a
                 target="_blank"

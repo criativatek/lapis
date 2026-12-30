@@ -271,6 +271,7 @@ function destroy(): void {
         >
             {{ conditionsNotice }}
             <a
+                v-if="conditionsLink"
                 :href="conditionsLink.href"
                 target="_blank"
                 rel="noopener"

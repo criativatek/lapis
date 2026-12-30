@@ -13,6 +13,8 @@ vi.mock('@inertiajs/vue3', () => ({
             () =>
                 h('a', slots.default?.()),
     }),
+    // Fora de uma sessão de suporte técnico (`impersonating` ausente).
+    usePage: () => ({ props: {} }),
     useForm: (data: Record<string, unknown>) =>
         reactive({ ...data, errors: {}, processing: false, post }),
 }));

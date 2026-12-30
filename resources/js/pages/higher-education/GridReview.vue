@@ -235,6 +235,7 @@ const ACTIONS: Record<string, string> = {
         >
             {{ conditionsNotice }}
             <a
+                v-if="conditionsLink"
                 :href="conditionsLink.href"
                 target="_blank"
                 rel="noopener"

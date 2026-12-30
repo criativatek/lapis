@@ -44,7 +44,7 @@ class RequireHigherEducationConditions
 
         $message = Conditions::refusal($organization, $user);
         // Sem 2FA, o aviso leva a Configurações › Segurança; sem a aceitação, às condições.
-        $action = Conditions::refusalAction($organization, $user);
+        $action = Conditions::refusalAction($organization, $user, $request->hasSession() && $request->session()->has('impersonator_id'));
 
         // Um pedido do Inertia não se redireciona: o Inertia toma o redirecionamento por êxito e o que
         // a pessoa escreveu perdia-se. Volta atrás com um erro, e a página fica como estava.
@@ -53,7 +53,7 @@ class RequireHigherEducationConditions
                 'type' => 'error',
                 'message' => $message,
                 'persistent' => true,
-                'action' => [...$action, 'newTab' => true],
+                ...($action === null ? [] : ['action' => [...$action, 'newTab' => true]]),
             ]);
 
             return back()->withErrors(['conditions' => $message]);

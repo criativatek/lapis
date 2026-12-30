@@ -507,7 +507,10 @@ const regimeErrors = computed(
 const page = usePage();
 // Sem 2FA, o aviso do portão leva a Configurações › Segurança; senão, às condições.
 const conditionsLink = computed(() =>
-    conditionsLinkFor(page.props?.higherExperiment),
+    conditionsLinkFor(
+        page.props?.higherExperiment,
+        Boolean(page.props?.impersonating),
+    ),
 );
 /* Erros de pedidos que não passam pelo formulário (aplicar o modelo). */
 const pageErrors = computed(
@@ -3556,8 +3559,9 @@ function printPage(): void {
                                 <!-- Noutro separador, para as notas por guardar ficarem onde estão. -->
                                 <a
                                     v-if="
+                                        conditionsLink &&
                                         gradesProblem ===
-                                        gradeErrorBag.conditions
+                                            gradeErrorBag.conditions
                                     "
                                     :href="conditionsLink.href"
                                     target="_blank"

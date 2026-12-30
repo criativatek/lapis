@@ -23,6 +23,7 @@ import {
     CONDITIONS_LINK,
     TWO_FACTOR_LINK,
 } from '@/composables/useHigherEducationConditionsLink';
+import { useSupportSession } from '@/composables/useSupportSession';
 
 export type HigherEducationUnitRow = {
     ulid: string;
@@ -67,6 +68,7 @@ const props = withDefaults(defineProps<Props>(), {
  * condições por aceitar) é o PRIMEIRO passo, e não um erro depois de preencher o formulário.
  */
 const page = usePage();
+const { supportSession, readOnlySentence } = useSupportSession();
 type FirstStep = {
     key: string;
     kind: 'link' | 'year' | 'text';
@@ -91,7 +93,10 @@ const firstSteps = computed<FirstStep[]>(() => {
     const unlock = unlockStep.value;
     const steps: FirstStep[] = [];
 
-    if (unlock) {
+    // Em acesso técnico a Segurança é recusada: em vez da ligação, diz-se que só se consulta.
+    if (unlock === TWO_FACTOR_LINK && supportSession.value) {
+        steps.push({ key: 'unlock', kind: 'text', label: readOnlySentence });
+    } else if (unlock) {
         steps.push({ key: 'unlock', kind: 'link', ...unlock });
     }
 

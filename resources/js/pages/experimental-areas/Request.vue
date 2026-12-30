@@ -226,8 +226,9 @@ function submit(): void {
             </p>
 
             <!-- Recomenda-se, não se exige: a área guarda dados de alunos. -->
+            <!-- Em acesso técnico a Segurança é recusada: não se aponta para lá. -->
             <p
-                v-if="!twoFactorEnabled"
+                v-if="!twoFactorEnabled && !supportSession"
                 class="text-sm text-muted-foreground"
                 data-test="experimental-area-two-factor"
             >

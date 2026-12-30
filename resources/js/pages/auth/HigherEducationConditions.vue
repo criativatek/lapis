@@ -3,6 +3,7 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import { watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { useSupportSession } from '@/composables/useSupportSession';
 
 // O texto e a versão vêm do servidor (config/higher_education_conditions.php): aceita-se a versão
 // que se leu, e o servidor recusa outra.
@@ -27,6 +28,7 @@ const props = defineProps<{
     specificConditionsPublished?: boolean;
 }>();
 
+const { supportSession, readOnlySentence } = useSupportSession();
 const form = useForm({
     version: props.conditions.version,
     accept: false,
@@ -57,11 +59,16 @@ function submit(): void {
             data-test="two-factor-required"
         >
             Para registar ou alterar dados é preciso ter a autenticação em dois
-            passos ativa. Ative-a em
-            <Link href="/settings/security" class="font-medium underline"
-                >Configurações › Segurança</Link
-            >
-            e volte a esta área. Até lá, pode consultar e exportar.
+            passos ativa.
+            <!-- Em acesso técnico a Segurança é recusada: não se aponta para lá. -->
+            <template v-if="supportSession">{{ readOnlySentence }}</template>
+            <template v-else>
+                Ative-a em
+                <Link href="/settings/security" class="font-medium underline"
+                    >Configurações › Segurança</Link
+                >
+                e volte a esta área. Até lá, pode consultar e exportar.
+            </template>
         </p>
 
         <ul

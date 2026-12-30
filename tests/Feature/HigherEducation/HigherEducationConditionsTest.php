@@ -184,7 +184,9 @@ class HigherEducationConditionsTest extends TestCase
         $this->from('/superior')->post('/superior/anos', self::YEAR, $inertia)
             ->assertRedirect('/superior')->assertSessionHasErrors('conditions');
         $this->assertSame(route('security.edit'), session('inertia.flash_data.toast.action.href'));
-        $this->assertSame('Ativar a autenticação em dois passos', session('inertia.flash_data.toast.action.label'));
+        $this->assertSame('Ativar a autenticação de dois fatores', session('inertia.flash_data.toast.action.label'));
+        // Numa sessão de suporte técnico a Segurança é recusada: o aviso não aponta para lá.
+        $this->assertNull(Conditions::refusalAction($this->organization, $this->teacher, true));
         $this->assertTrue(session('inertia.flash_data.toast.action.newTab'));
         $this->postJson('/superior/anos', self::YEAR)->assertForbidden()
             ->assertJsonPath('reason', 'higher_education_conditions')

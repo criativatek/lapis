@@ -28,7 +28,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { CONDITIONS_LINK } from '@/composables/useHigherEducationConditionsLink';
 import { useUnsavedSource } from '@/composables/useUnsavedForms';
 
 const props = defineProps<{
@@ -141,11 +140,18 @@ async function save(enrollment: string): Promise<boolean> {
             failures[enrollment] =
                 `${reply.message ?? 'Não foi possível guardar.'} O texto continua aqui.`;
             const action = reply.action;
-            refusalLinks[enrollment] =
+
+            // A ligação é a do servidor; sem ela (suporte técnico sem 2FA, em que a Segurança é recusada),
+            // nenhuma.
+            if (
                 typeof action?.label === 'string' &&
                 typeof action?.href === 'string'
-                    ? { label: action.label, href: action.href }
-                    : CONDITIONS_LINK;
+            ) {
+                refusalLinks[enrollment] = {
+                    label: action.label,
+                    href: action.href,
+                };
+            }
 
             return false;
         }

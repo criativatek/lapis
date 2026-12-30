@@ -93,7 +93,7 @@ describe('GridCommentDialog', () => {
                     message:
                         'Para alterar dados do ensino superior é preciso ter a autenticação em dois passos ativa (Configurações › Segurança). Nada foi gravado.',
                     action: {
-                        label: 'Ativar a autenticação em dois passos',
+                        label: 'Ativar a autenticação de dois fatores',
                         href: '/settings/security',
                     },
                 }),

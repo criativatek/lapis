@@ -62,16 +62,19 @@ final class Conditions
     }
 
     /**
-     * Para onde leva o aviso da recusa: sem a autenticação em dois passos, a Configurações › Segurança
-     * (onde se ativa); senão, às condições (onde se aceitam).
+     * Para onde leva o aviso da recusa: sem a autenticação de dois fatores, a Configurações › Segurança
+     * (onde se ativa); senão, às condições (onde se aceitam). Numa sessão de suporte técnico a Segurança
+     * é recusada: sem ligação (`null`), em vez de uma que acaba num 403.
      *
-     * @return array{label: string, href: string}
+     * @return array{label: string, href: string}|null
      */
-    public static function refusalAction(Organization $organization, User $user): array
+    public static function refusalAction(Organization $organization, User $user, bool $supportSession = false): ?array
     {
-        return self::needsTwoFactor($organization, $user)
-            ? ['label' => __('Ativar a autenticação em dois passos'), 'href' => route('security.edit')]
-            : ['label' => __('Ver condições'), 'href' => route('higher-education.conditions')];
+        if (self::needsTwoFactor($organization, $user)) {
+            return $supportSession ? null : ['label' => __('Ativar a autenticação de dois fatores'), 'href' => route('security.edit')];
+        }
+
+        return ['label' => __('Ver condições'), 'href' => route('higher-education.conditions')];
     }
 
     public static function version(string $mode): string

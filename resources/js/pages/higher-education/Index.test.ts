@@ -328,6 +328,24 @@ describe('higher-education/Index', () => {
         ).toBe('first-unlock');
     });
 
+    it('em acesso técnico sem 2FA, o primeiro passo não aponta para a Segurança, que é recusada', () => {
+        pageProps.current = {
+            impersonating: { name: 'Docente Fictícia' },
+            higherExperiment: {
+                twoFactorRequired: true,
+                conditionsPending: false,
+            },
+        };
+        const wrapper = mount(Index, {
+            props: { years: [], subjects: [], canCreate: true },
+        });
+
+        expect(wrapper.find('[data-test="first-unlock"]').exists()).toBe(false);
+        expect(wrapper.get('[data-test="first-step-unlock"]').text()).toContain(
+            'Em acesso técnico só se pode consultar.',
+        );
+    });
+
     it('com as condições por aceitar, o primeiro passo leva às condições', () => {
         pageProps.current = {
             higherExperiment: {

@@ -428,7 +428,7 @@ describe('grelha de correção do Ensino Superior', () => {
                     message:
                         'Para alterar dados do ensino superior é preciso ter a autenticação em dois passos ativa (Configurações › Segurança). Nada foi gravado.',
                     action: {
-                        label: 'Ativar a autenticação em dois passos',
+                        label: 'Ativar a autenticação de dois fatores',
                         href: '/settings/security',
                     },
                 }),
@@ -440,7 +440,7 @@ describe('grelha de correção do Ensino Superior', () => {
 
         const link = wrapper!.get('[data-test="save-failure-conditions-link"]');
         expect(link.attributes('href')).toBe('/settings/security');
-        expect(link.text()).toBe('Ativar a autenticação em dois passos');
+        expect(link.text()).toBe('Ativar a autenticação de dois fatores');
     });
 
     const conflict = (cell: Record<string, unknown>) => ({
