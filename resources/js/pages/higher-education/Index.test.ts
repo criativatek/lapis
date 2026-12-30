@@ -297,7 +297,7 @@ describe('higher-education/Index', () => {
         expect(
             document.querySelector('[data-test="year-suggestion-hint"]')
                 ?.textContent,
-        ).toContain('instituição do ano anterior');
+        ).toContain('a instituição é a do ano anterior');
         wrapper.unmount();
     });
 

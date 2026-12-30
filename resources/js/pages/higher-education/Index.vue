@@ -543,8 +543,8 @@ function onUnitNameInput(): void {
                                 data-test="year-suggestion-hint"
                             >
                                 <template v-if="yearInstitutionSuggested"
-                                    >Datas sugeridas para o ano letivo em curso
-                                    e instituição do ano anterior.</template
+                                    >Datas sugeridas para o ano letivo em curso;
+                                    a instituição é a do ano anterior.</template
                                 >
                                 <template v-else
                                     >Datas sugeridas para o ano letivo em
