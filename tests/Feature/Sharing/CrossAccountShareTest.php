@@ -6,6 +6,7 @@ use App\Actions\Accounts\AnonymiseClosedAccount;
 use App\Actions\DataExports\GenerateDataExport;
 use App\Actions\Organizations\LeaveOrganization;
 use App\Actions\Sharing\CrossAccountShares;
+use App\Http\Controllers\InstrumentAccountShareController;
 use App\Http\Middleware\RequireMaterialSharing;
 use App\Mail\PersonalCollaborationNoticeMail;
 use App\Models\AcademicPeriod;
@@ -23,6 +24,7 @@ use App\Models\InstrumentStudentComment;
 use App\Models\InstrumentType;
 use App\Models\Organization;
 use App\Models\OrganizationSubscription;
+use App\Models\PersonalCollaborationSetting;
 use App\Models\Scale;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
@@ -1811,6 +1813,23 @@ class CrossAccountShareTest extends TestCase
 
         $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
         $this->assertStringContainsString('com o e-mail confirmado', (string) (session('inertia.flash_data')['toast']['message'] ?? ''));
+    }
+
+    /** «Enviado…» é igual exista ou não a conta, receba ou não convites: nunca revela nada do endereço. */
+    #[Test]
+    public function the_sent_message_is_the_same_whatever_the_address(): void
+    {
+        $expected = 'Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado e a pessoa aceitar convites, vê a partilha em «Convites», onde a pode aceitar.';
+        $this->assertSame($expected, InstrumentAccountShareController::sentMessage());
+
+        $refusing = User::factory()->create(['email' => 'nao-recebe@example.test']);
+        PersonalCollaborationSetting::query()->create(['user_id' => $refusing->id, 'accepts_invitations' => false]);
+
+        foreach (['destinataria@example.test', 'sem-conta@example.test', 'nao-recebe@example.test'] as $email) {
+            $this->flushSession();
+            $this->send($this->author, $this->authorOrg, $this->instrument, $email)->assertSessionHasNoErrors();
+            $this->assertSame($expected, session('inertia.flash_data')['toast']['message'] ?? null, $email);
+        }
     }
 
     #[Test]

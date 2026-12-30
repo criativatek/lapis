@@ -116,10 +116,14 @@ class InstrumentAccountShareController extends Controller
         return back();
     }
 
-    /** A mesma frase para todos os endereços: com conta, sem conta, por confirmar ou bloqueados. */
+    /**
+     * A mesma frase para todos os endereços: com conta, sem conta, por confirmar, sem receber convites
+     * ou bloqueados. Diz as condições em geral, nunca se este endereço as cumpre. A partilha aparece
+     * primeiro em «Convites»; só depois de aceite passa a «Partilhados comigo».
+     */
     public static function sentMessage(): string
     {
-        return (string) __('Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado, a pessoa vê o material em «Partilhados comigo».');
+        return (string) __('Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado e a pessoa aceitar convites, vê a partilha em «Convites», onde a pode aceitar.');
     }
 
     private function authorizeSharing(Request $request, Instrument $instrument): void
