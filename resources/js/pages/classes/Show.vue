@@ -720,8 +720,46 @@ function capitalised(text: string): string {
     return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
+/**
+ * Sessão de suporte técnico: remover um aluno que levaria consigo texto do
+ * professor (observações, exceções às adaptações) recusa no servidor
+ * (EnrollmentController::destroy). O botão fica desativado, e não escondido,
+ * com a razão; remover um aluno sem essa história continua possível.
+ */
+function removalBlockedBySupportSession(student: Student): boolean {
+    return impersonating.value && student.can_be_removed && student.removal_discards.length > 0;
+}
+
+function removeButtonLabel(student: Student): string {
+    if (!student.can_be_removed) {
+        return `${student.name} não pode ser removido: já tem registos pedagógicos nesta turma`;
+    }
+
+    if (removalBlockedBySupportSession(student)) {
+        return `Remover ${student.name} da turma: não disponível numa sessão de suporte técnico, porque apagaria ${discardsPhrase(student.removal_discards)}`;
+    }
+
+    return student.removal_discards.length > 0
+        ? `Remover ${student.name} da turma (apaga ${discardsPhrase(student.removal_discards)})`
+        : `Remover ${student.name} da turma`;
+}
+
+function removeButtonTitle(student: Student): string {
+    if (!student.can_be_removed) {
+        return 'Já tem registos pedagógicos nesta turma — os dados são preservados';
+    }
+
+    if (removalBlockedBySupportSession(student)) {
+        return `Não disponível numa sessão de suporte técnico: apagaria ${discardsPhrase(student.removal_discards)} deste aluno`;
+    }
+
+    return student.removal_discards.length > 0
+        ? `Remover (apaga ${discardsPhrase(student.removal_discards)} deste aluno)`
+        : 'Remover';
+}
+
 function remove(student: Student): void {
-    if (removing.value.has(student.ulid)) {
+    if (removing.value.has(student.ulid) || removalBlockedBySupportSession(student)) {
         return;
     }
 
@@ -1752,22 +1790,11 @@ const shortcutGroups = computed(() =>
                                     class="size-11"
                                     :disabled="
                                         !student.can_be_removed ||
+                                        removalBlockedBySupportSession(student) ||
                                         removing.has(student.ulid)
                                     "
-                                    :aria-label="
-                                        student.can_be_removed
-                                            ? student.removal_discards.length > 0
-                                                ? `Remover ${student.name} da turma (apaga ${discardsPhrase(student.removal_discards)})`
-                                                : `Remover ${student.name} da turma`
-                                            : `${student.name} não pode ser removido: já tem registos pedagógicos nesta turma`
-                                    "
-                                    :title="
-                                        student.can_be_removed
-                                            ? student.removal_discards.length > 0
-                                                ? `Remover (apaga ${discardsPhrase(student.removal_discards)} deste aluno)`
-                                                : 'Remover'
-                                            : 'Já tem registos pedagógicos nesta turma — os dados são preservados'
-                                    "
+                                    :aria-label="removeButtonLabel(student)"
+                                    :title="removeButtonTitle(student)"
                                     @click="remove(student)"
                                 >
                                     <Trash2 class="size-4" />

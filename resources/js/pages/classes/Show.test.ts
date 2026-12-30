@@ -348,6 +348,47 @@ describe('classes/Show — remover um aluno com história', () => {
         expect(button!.attributes('title')).toContain('registos pedagógicos');
         expect(button!.attributes('aria-label')).toContain('não pode ser removido');
     });
+
+    it('in a support session, disables — without hiding — the removal that would discard the teacher\'s text, and says why', async () => {
+        mocks.page.props.impersonating = true;
+        mocks.router.delete.mockClear();
+        const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+        try {
+            const wrapper = mount(Show, {
+                props: {
+                    ...baseProps(),
+                    students: [
+                        student({ removal_discards: ['exceções às adaptações'] }),
+                        student({ ulid: 'enrollment-2', id: 2, class_number: 2, name: 'Rita Teste' }),
+                    ],
+                },
+            });
+            wrappers.push(wrapper);
+
+            // Com história que a remoção apagaria: o servidor recusaria, o botão di-lo.
+            const blocked = removeButton(wrapper, 'Maria Teste');
+            expect(blocked).toBeDefined();
+            expect(blocked!.attributes('disabled')).toBeDefined();
+            expect(blocked!.attributes('title')).toBe(
+                'Não disponível numa sessão de suporte técnico: apagaria as exceções às adaptações deste aluno',
+            );
+            expect(blocked!.attributes('aria-label')).toBe(
+                'Remover Maria Teste da turma: não disponível numa sessão de suporte técnico, porque apagaria as exceções às adaptações',
+            );
+            await blocked!.trigger('click');
+            expect(confirmSpy).not.toHaveBeenCalled();
+            expect(mocks.router.delete).not.toHaveBeenCalled();
+
+            // Sem nada a apagar (um aluno acrescentado por engano): continua possível.
+            const plain = removeButton(wrapper, 'Rita Teste');
+            expect(plain!.attributes('disabled')).toBeUndefined();
+            expect(plain!.attributes('aria-label')).toBe('Remover Rita Teste da turma');
+        } finally {
+            mocks.page.props.impersonating = false;
+            confirmSpy.mockRestore();
+        }
+    });
 });
 
 /**
