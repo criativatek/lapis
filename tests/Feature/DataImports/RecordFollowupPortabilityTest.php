@@ -779,6 +779,8 @@ class RecordFollowupPortabilityTest extends TestCase
             ->post("/data-imports/{$import->ulid}/confirm")
             ->assertForbidden();
 
+        // A pessoa sem relação com o restauro, fora de qualquer sessão de suporte.
+        $this->flushSession();
         $stranger = User::factory()->create();
         $this->actingAs($stranger)->withSession(['organization_id' => $stranger->personalOrganization()->id])
             ->get("/data-imports/{$import->ulid}")

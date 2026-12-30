@@ -9,6 +9,7 @@ use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Mail\AccountEmailChangedMail;
 use App\Models\User;
 use App\Support\Accounts\AccountClosureException;
 use App\Support\Legal\PrivacyVersion;
@@ -19,8 +20,10 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class ProfileController extends Controller
 {
@@ -48,6 +51,9 @@ class ProfileController extends Controller
                 : null,
             'closureRetentionDays' => $this->retentionPolicy->personalAccountClosureDays(),
             'usageMetrics' => $this->usageMetrics($user),
+            // Mudar o email pede a palavra-passe atual, salvo uma confirmação recente.
+            'emailChangeNeedsPassword' => ! ProfileUpdateRequest::hasRecentPasswordConfirmation($request),
+            'hasPasskeys' => $user->passkeys()->exists(),
         ]);
     }
 
@@ -83,17 +89,58 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        // Os dados da conta não se alteram numa sessão de suporte (ver EnforceSupportSessionAccountBoundaries).
+        $this->refuseDuringImpersonation($request);
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $user = $request->user();
+        $previousEmail = (string) $user->email;
+        $previousWasVerified = $user->hasVerifiedEmail();
+
+        $user->fill($request->safe()->only(['name', 'email']));
+        $emailChanged = $user->isDirty('email');
+
+        if ($emailChanged) {
+            $user->email_verified_at = null;
         }
 
-        $request->user()->save();
+        $user->save();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
+        // Só a um endereço que a pessoa confirmou ser seu.
+        if ($emailChanged && $previousWasVerified) {
+            $this->noticeOfEmailChange($previousEmail);
+        }
+
+        // A ligação para confirmar o endereço NOVO. Uma falha de entrega fica no registo técnico e
+        // é dita na página de verificação, de onde se pode reenviar (User::sendEmailVerificationNotification).
+        $verificationSent = false;
+
+        if ($emailChanged) {
+            $request->session()->forget('verification_send_failed');
+            $user->sendEmailVerificationNotification();
+            $verificationSent = ! $request->session()->get('verification_send_failed', false);
+        }
+
+        Inertia::flash('toast', match (true) {
+            ! $emailChanged => ['type' => 'success', 'message' => __('Perfil atualizado.')],
+            $verificationSent => ['type' => 'success', 'message' => __('Perfil atualizado. Enviámos uma ligação para confirmar o novo endereço.')],
+            default => ['type' => 'warning', 'message' => __('Perfil atualizado. Não foi possível enviar a ligação de confirmação agora; use «Enviar novamente».')],
+        });
 
         return to_route('profile.edit');
+    }
+
+    /**
+     * O aviso vai para o endereço ANTERIOR: é aí que a pessoa dá pela alteração
+     * se não foi ela a fazê-la. Não leva o endereço novo. Uma falha de entrega
+     * fica no registo técnico e não desfaz a alteração.
+     */
+    protected function noticeOfEmailChange(string $previousEmail): void
+    {
+        try {
+            Mail::to($previousEmail)->send(new AccountEmailChangedMail(now()));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**
@@ -149,6 +196,8 @@ class ProfileController extends Controller
      */
     public function destroy(ProfileDeleteRequest $request, DeleteUserAccount $deleteUserAccount): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
+
         $user = $request->user();
 
         try {

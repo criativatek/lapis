@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed, nextTick } from 'vue';
 import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
 import {
     experimentalAreaAction,
     experimentalAreaStatusLabel,
 } from '@/components/experimental-areas/types';
+import WithdrawRequestButton from '@/components/experimental-areas/WithdrawRequestButton.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import type { Offer } from '@/components/landing/offer';
@@ -82,6 +83,18 @@ defineProps<{
     /** Só com uma área experimental ligada ou com história nela (pedido, aceitação, concessão). */
     experimentalAreas?: ExperimentalAreaState[];
 }>();
+
+// O erro de retirar um pedido (`errors.request`) mostra-se na entrada das áreas, fora do botão.
+const page = usePage();
+const experimentalAreaError = computed(
+    () => (page.props.errors as Record<string, string> | undefined)?.request,
+);
+
+/** Depois de retirar um pedido, o foco vai para o estado novo da área. */
+async function focusExperimentalStatus(key: string): Promise<void> {
+    await nextTick();
+    document.getElementById(`experimental-area-status-${key}`)?.focus();
+}
 
 const form = useForm({});
 
@@ -473,6 +486,15 @@ function formatDate(iso: string): string {
             data-test="experimental-areas-entry"
         >
             <h3 class="text-sm font-medium">Áreas experimentais</h3>
+            <!-- Fora do botão de retirar, que pode desaparecer entretanto. -->
+            <p
+                v-if="experimentalAreaError"
+                role="alert"
+                class="text-sm text-red-700 dark:text-red-500"
+                data-test="experimental-area-error"
+            >
+                {{ experimentalAreaError }}
+            </p>
             <ul class="space-y-3">
                 <li
                     v-for="area in experimentalAreas"
@@ -483,9 +505,12 @@ function formatDate(iso: string): string {
                         <span class="block font-medium text-foreground">{{
                             area.name
                         }}</span>
-                        <span data-test="experimental-area-status-label">{{
-                            experimentalAreaStatusLabel(area)
-                        }}</span>
+                        <span
+                            :id="`experimental-area-status-${area.key}`"
+                            tabindex="-1"
+                            data-test="experimental-area-status-label"
+                            >{{ experimentalAreaStatusLabel(area) }}</span
+                        >
                     </p>
                     <Button as-child variant="outline" class="min-h-11">
                         <Link
@@ -494,6 +519,23 @@ function formatDate(iso: string): string {
                             >{{ experimentalAreaAction(area).label }}</Link
                         >
                     </Button>
+                    <!-- O pedido pendente retira-se também daqui (discreto quando
+                         a ação principal é ativar). -->
+                    <WithdrawRequestButton
+                        v-if="area.canWithdraw"
+                        class="w-full"
+                        :request-url="area.requestUrl"
+                        :activation="area.activation"
+                        :can-rejoin="
+                            area.requestWindow === 'open' &&
+                            area.status === 'available'
+                        "
+                        :subtle="
+                            area.activation === 'self_service' &&
+                            area.canRequest
+                        "
+                        :on-withdrawn="() => focusExperimentalStatus(area.key)"
+                    />
                 </li>
             </ul>
         </div>

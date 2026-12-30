@@ -11,6 +11,7 @@ use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
 use App\Support\ExperimentalAreas\ExperimentalArea;
 use App\Support\ExperimentalAreas\ExperimentalAreaActivation;
+use App\Support\ExperimentalAreas\ExperimentalAreaConditions;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -22,11 +23,12 @@ use Illuminate\Validation\ValidationException;
  * experimental do Pro nem mexe em concessões ou códigos já existentes.
  *
  * Quem concede:
- * - o DONO da conta, só com a área em `self_service`;
+ * - o DONO da conta, só com a área em `self_service` E com a aceitação das condições em vigor já
+ *   gravada (`ActivateExperimentalArea` grava-a na mesma transação);
  * - um administrador da plataforma, com a área em `request` ou `self_service` (aprovação de um
  *   pedido).
  *
- * Com a área em `off` ninguém concede. Não há ainda rota nem página que chame esta ação.
+ * Com a área em `off` ninguém concede. Chamam-na a aprovação de um pedido e a ativação autónoma.
  */
 class GrantExperimentalAreaAccess
 {
@@ -71,6 +73,17 @@ class GrantExperimentalAreaAccess
             if ($teacher === null || $endsAt === null
                 || $this->activation->status($locked, $teacher, $area) !== ExperimentalAreaActivation::AVAILABLE) {
                 throw ValidationException::withMessages(['area' => __('A experimentação desta área não está disponível para esta conta.')]);
+            }
+
+            // Pelo próprio, só com a aceitação das condições em vigor (versão, data de fim e texto),
+            // desta pessoa e nesta organização. Pela plataforma, a aceitação verifica-se no pedido
+            // (`DecideExperimentalAccessRequest`).
+            if (! $byPlatform) {
+                $acceptance = ExperimentalAreaConditions::currentAcceptance($locked, $grantedBy, $area);
+
+                if ($acceptance === null || ! ExperimentalAreaConditions::isCurrent($locked, $acceptance->getKey(), $area)) {
+                    throw ValidationException::withMessages(['accept' => __('Para ativar, é preciso aceitar as condições em vigor.')]);
+                }
             }
 
             $grant = new CapabilityGrant;

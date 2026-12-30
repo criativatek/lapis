@@ -13,6 +13,7 @@ import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotic
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { GridDraftScope } from '@/composables/useGridDraft';
+import { useHigherEducationConditionsLink } from '@/composables/useHigherEducationConditionsLink';
 import {
     cellKey,
     studentKey,
@@ -74,6 +75,12 @@ const commentingName = computed(
         )?.name ?? '',
 );
 
+// Sem 2FA, os avisos do portão levam a Configurações › Segurança; senão, às condições.
+const conditionsLink = useHigherEducationConditionsLink();
+// A ligação da falha de gravação: a do servidor; sem ela, a da faixa (nenhuma em suporte técnico sem 2FA).
+const saveFailureLink = computed(
+    () => sync.conditionsAction.value ?? conditionsLink.value,
+);
 const base = `/superior/grelhas/${props.grid.ulid}`;
 const unitUrl = `/superior/unidades/${props.unit.ulid}?separador=classificacoes`;
 
@@ -472,8 +479,14 @@ async function leaveTo(url: string, purpose: string): Promise<void> {
             data-test="conditions-notice"
         >
             {{ conditionsNotice }}
-            <a href="/superior/condicoes" class="text-primary underline"
-                >Ver condições</a
+            <a
+                v-if="conditionsLink"
+                :href="conditionsLink.href"
+                target="_blank"
+                rel="noopener"
+                class="text-primary underline"
+                data-test="conditions-notice-link"
+                >{{ conditionsLink.label }}</a
             >
         </p>
         <PageHeader
@@ -607,11 +620,13 @@ async function leaveTo(url: string, purpose: string): Promise<void> {
             >
                 {{ sync.failure.value }}
                 <a
-                    v-if="sync.conditions.value"
-                    href="/superior/condicoes"
+                    v-if="sync.conditions.value && saveFailureLink"
+                    :href="saveFailureLink.href"
                     target="_blank"
+                    rel="noopener"
                     class="text-primary underline"
-                    >Ver condições</a
+                    data-test="save-failure-conditions-link"
+                    >{{ saveFailureLink.label }}</a
                 >
             </p>
             <p

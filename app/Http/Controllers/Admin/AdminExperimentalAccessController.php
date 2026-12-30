@@ -9,6 +9,7 @@ use App\Models\ExperimentalAccessRequest;
 use App\Models\ExperimentalAccessRequestStatus;
 use App\Models\User;
 use App\Support\ExperimentalAreas\ExperimentalArea;
+use App\Support\ExperimentalAreas\ExperimentalAreaConditions;
 use App\Support\ExperimentalAreas\ExperimentalAreaPages;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +38,7 @@ class AdminExperimentalAccessController extends Controller
         $filter = (string) $request->query('status', ExperimentalAccessRequestStatus::Pending->value);
         $status = $filter === 'all' ? '' : (ExperimentalAccessRequestStatus::tryFrom($filter) ?? ExperimentalAccessRequestStatus::Pending)->value;
 
+        $admin = $this->user($request);
         $requests = ExperimentalAccessRequest::query()
             ->withoutGlobalScope('organization')
             ->with(['organization:id,ulid,name,owner_id,timezone', 'organization.owner:id,email', 'decider:id,name', 'capabilityGrant' => fn ($query) => $query->withoutGlobalScope('organization')])
@@ -44,24 +46,43 @@ class AdminExperimentalAccessController extends Controller
             ->orderByDesc('id')
             ->paginate(50)
             ->withQueryString()
-            ->through(fn (ExperimentalAccessRequest $row): array => [
-                'ulid' => $row->ulid,
-                'organizationUlid' => $row->organization?->ulid,
-                'organizationName' => $row->organization?->name,
-                'ownerEmail' => $row->organization?->owner?->email,
-                'areaName' => ($area = ExperimentalAreas::find($row->module_key)) !== null ? ExperimentalAreaPages::name($area) : $row->module_key,
-                'status' => $row->status->value,
-                'statusLabel' => $row->status->label(),
-                // Com a área fechada, aprovar é recusado (DecideExperimentalAccessRequest): o botão não
-                // aparece. A mesma regra e o mesmo fuso (o da conta) com que o servidor decide.
-                'canApprove' => $row->status === ExperimentalAccessRequestStatus::Pending
-                    && ($area = ExperimentalAreas::find($row->module_key)) !== null
-                    && $area->isOpen($row->organization->timezone ?? (string) config('app.timezone')),
-                'createdAt' => $row->created_at->format('d/m/Y H:i'),
-                'decidedAt' => $row->decided_at?->format('d/m/Y H:i'),
-                'deciderName' => $row->decider?->name,
-                'grantExpiresAt' => $row->capabilityGrant?->expires_at->setTimezone((string) config('app.timezone'))->format('d/m/Y H:i'),
-            ]);
+            ->through(function (ExperimentalAccessRequest $row) use ($admin): array {
+                $area = ExperimentalAreas::find($row->module_key);
+                // Porque não se pode aprovar um pendente com a área aberta, nos casos baratos de ver
+                // aqui (os outros, o servidor recusa com a mensagem): a conta do próprio operador, ou
+                // as condições mudadas desde o pedido.
+                $approvalBlock = self::approvalBlock($row, $admin);
+
+                return [
+                    'ulid' => $row->ulid,
+                    'organizationUlid' => $row->organization?->ulid,
+                    'organizationName' => $row->organization?->name,
+                    'ownerEmail' => $row->organization?->owner?->email,
+                    'areaName' => $area !== null ? ExperimentalAreaPages::name($area) : $row->module_key,
+                    'status' => $row->status->value,
+                    'statusLabel' => $row->status->label(),
+                    // Com a área fechada, aprovar é recusado (DecideExperimentalAccessRequest): o botão
+                    // não aparece. A mesma regra e o mesmo fuso (o da conta) com que o servidor decide.
+                    'canApprove' => $row->status === ExperimentalAccessRequestStatus::Pending
+                        && $area !== null
+                        && $area->isOpen($row->organization->timezone ?? (string) config('app.timezone'))
+                        && $approvalBlock === null,
+                    'approvalBlock' => $approvalBlock,
+                    // Para as notas: em ativação pelo próprio, o professor ativa em vez de confirmar.
+                    'areaActivation' => $area?->activation() ?? ExperimentalArea::OFF,
+                    // Aprovado sem decisão da plataforma: fechou-o a ativação do próprio professor
+                    // (a concessão é do dono da conta, que nunca aprova o próprio pedido).
+                    'closedBySelfActivation' => $row->status === ExperimentalAccessRequestStatus::Approved
+                        && $row->decided_by === null
+                        && $row->capabilityGrant !== null
+                        && $row->organization !== null
+                        && (int) $row->capabilityGrant->granted_by === (int) $row->organization->owner_id,
+                    'createdAt' => $row->created_at->format('d/m/Y H:i'),
+                    'decidedAt' => $row->decided_at?->format('d/m/Y H:i'),
+                    'deciderName' => $row->decider?->name,
+                    'grantExpiresAt' => $row->capabilityGrant?->expires_at->setTimezone((string) config('app.timezone'))->format('d/m/Y H:i'),
+                ];
+            });
 
         return Inertia::render('admin/ExperimentalAccess', [
             'requests' => $requests,
@@ -132,16 +153,42 @@ class AdminExperimentalAccessController extends Controller
     }
 
     /**
-     * Porque está fechada uma área com um modo ligado: terminou, não tem data de fim, ou a versão
-     * legal que a descreve ainda não está em vigor. `null` com a área aberta ou desligada.
+     * Um pendente que o servidor recusaria aprovar com a área aberta, nos casos baratos de ver
+     * na lista: é a conta do próprio operador (`own_account`), ou as condições mudaram desde o pedido
+     * (`conditions_changed`). Os outros (conta que já não pode aderir) recusam-se com mensagem ao aprovar.
+     */
+    private static function approvalBlock(ExperimentalAccessRequest $row, User $admin): ?string
+    {
+        $area = ExperimentalAreas::find($row->module_key);
+
+        // Com a área fechada a razão é essa (a nota do resumo), e as condições não se comparam: sem
+        // data de fim em vigor, nenhuma aceitação seria a atual.
+        if ($row->status !== ExperimentalAccessRequestStatus::Pending || $area === null || $row->organization === null
+            || ! $area->isOpen($row->organization->timezone)) {
+            return null;
+        }
+
+        return match (true) {
+            $admin->owns($row->organization) => 'own_account',
+            ! ExperimentalAreaConditions::isCurrent($row->organization, $row->acceptance_id, $area) => 'conditions_changed',
+            default => null,
+        };
+    }
+
+    /**
+     * Porque está fechada uma área: terminou (seja qual for o modo), ou, com um modo ligado, não tem
+     * data de fim ou a versão legal que a descreve ainda não está em vigor. `null` com a área aberta,
+     * ou desligada antes do fim.
      */
     private static function closedReason(ExperimentalArea $area): ?string
     {
         $timezone = (string) config('app.timezone');
 
+        // O fim vem primeiro: desligada e com a data passada, a experimentação terminou na mesma, e os
+        // pendentes já não podem ser aprovados (é o que o servidor diz ao aprovar).
         return match (true) {
-            $area->activation() === ExperimentalArea::OFF, $area->isOpen($timezone) => null,
             $area->hasEnded($timezone) => 'ended',
+            $area->activation() === ExperimentalArea::OFF, $area->isOpen($timezone) => null,
             $area->endsAt($timezone) === null => 'no_end_date',
             ! $area->legalTextInForce() => 'legal_text',
             default => null,

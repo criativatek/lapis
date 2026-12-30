@@ -417,6 +417,32 @@ describe('grelha de correção do Ensino Superior', () => {
         );
     });
 
+    it('sem a autenticação em dois passos, a recusa leva a Configurações › Segurança', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 403,
+                json: async () => ({
+                    reason: 'higher_education_conditions',
+                    message:
+                        'Para alterar dados do ensino superior é preciso ter a autenticação em dois passos ativa (Configurações › Segurança). Nada foi gravado.',
+                    action: {
+                        label: 'Ativar a autenticação de dois fatores',
+                        href: '/settings/security',
+                    },
+                }),
+            })),
+        );
+        open();
+        await type('e1', 'q1', '8');
+        await settle();
+
+        const link = wrapper!.get('[data-test="save-failure-conditions-link"]');
+        expect(link.attributes('href')).toBe('/settings/security');
+        expect(link.text()).toBe('Ativar a autenticação de dois fatores');
+    });
+
     const conflict = (cell: Record<string, unknown>) => ({
         ...cell,
         result: 'conflict',

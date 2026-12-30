@@ -42,7 +42,7 @@ vi.mock('@inertiajs/vue3', async () => {
 const areas: PublicExperimentalAreas = {
     accompaniment: {
         activation: 'request',
-        until: '7 de março de 2031',
+        until: '07/03/2031',
         href: '/experimentar/educacao-especial-e-inclusao',
     },
     higherEducation: null,
@@ -217,10 +217,22 @@ describe('a página da área', () => {
         );
 
         expect(note.text()).toContain(
-            'Esta área está em experimentação gratuita até 7 de março de 2031',
+            'Esta área está em experimentação gratuita até 07/03/2031',
         );
         expect(note.text()).not.toContain('caso a caso');
         expect(note.find('a').exists()).toBe(false);
+    });
+
+    it('em ativação pelo próprio, o botão principal diz «Ativar o acesso experimental»', () => {
+        const button = feature('educacao-especial-e-inclusao', {
+            ...areas,
+            accompaniment: {
+                ...areas.accompaniment,
+                activation: 'self_service',
+            },
+        }).get('[data-test="feature-access-request"]');
+
+        expect(button.text()).toBe('Ativar o acesso experimental');
     });
 
     it('aberta, pedir acesso é o botão principal (44 px) e entrar na aplicação o secundário', () => {

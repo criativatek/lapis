@@ -54,6 +54,13 @@ const conflicts = reactive<Record<string, GridCommentConflict>>({});
 const failure = computed(() =>
     props.enrollment === null ? null : (failures[props.enrollment] ?? null),
 );
+/** A recusa veio do portão do superior (2FA ou condições): a ligação que o servidor indica. */
+const refusalLinks = reactive<Record<string, { label: string; href: string }>>(
+    {},
+);
+const refusalLink = computed(() =>
+    props.enrollment === null ? null : (refusalLinks[props.enrollment] ?? null),
+);
 const conflict = computed(() =>
     props.enrollment === null ? null : (conflicts[props.enrollment] ?? null),
 );
@@ -98,6 +105,7 @@ async function save(enrollment: string): Promise<boolean> {
 
     saving.value = true;
     delete failures[enrollment];
+    delete refusalLinks[enrollment];
 
     try {
         const response = await fetch(props.url, {
@@ -117,7 +125,36 @@ async function save(enrollment: string): Promise<boolean> {
             }),
         });
         const reply = (await response.json().catch(() => null)) as
-            (GridCommentConflict & { message?: string }) | null;
+            | (Omit<GridCommentConflict, 'reason'> & {
+                  reason?: string;
+                  message?: string;
+                  action?: { label?: unknown; href?: unknown };
+              })
+            | null;
+
+        // O portão do Ensino Superior: diz o motivo e leva onde se resolve, em vez de «tente de novo».
+        if (
+            response.status === 403 &&
+            reply?.reason === 'higher_education_conditions'
+        ) {
+            failures[enrollment] =
+                `${reply.message ?? 'Não foi possível guardar.'} O texto continua aqui.`;
+            const action = reply.action;
+
+            // A ligação é a do servidor; sem ela (suporte técnico sem 2FA, em que a Segurança é recusada),
+            // nenhuma.
+            if (
+                typeof action?.label === 'string' &&
+                typeof action?.href === 'string'
+            ) {
+                refusalLinks[enrollment] = {
+                    label: action.label,
+                    href: action.href,
+                };
+            }
+
+            return false;
+        }
 
         if (response.status === 409 && reply) {
             conflicts[enrollment] = {
@@ -323,6 +360,15 @@ useUnsavedSource({
             </div>
             <p v-if="failure" class="text-sm text-destructive" role="alert">
                 {{ failure }}
+                <a
+                    v-if="refusalLink"
+                    :href="refusalLink.href"
+                    target="_blank"
+                    rel="noopener"
+                    class="font-medium underline"
+                    data-test="comment-refusal-link"
+                    >{{ refusalLink.label }}</a
+                >
             </p>
             <DialogFooter>
                 <Button type="button" variant="ghost" @click="close"

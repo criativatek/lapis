@@ -112,8 +112,10 @@ class DataExportController extends Controller
         return to_route('data-exports.index');
     }
 
-    public function download(DataExport $dataExport): StreamedResponse
+    public function download(Request $request, DataExport $dataExport): StreamedResponse
     {
+        // Segunda camada: o middleware EnforceSupportSessionAccountBoundaries já recusa.
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('download', $dataExport);
 
         if ($dataExport->downloaded_at === null) {

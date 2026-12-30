@@ -82,8 +82,8 @@ class RequireModule
     }
 
     /**
-     * Numa área experimental com os pedidos abertos (`request`), o ecrã diz se o professor pode pedir
-     * o acesso e em que estado está o pedido. Com a área em `off` (ou fora de uma área) não acrescenta
+     * Numa área experimental com a adesão ligada (`request` ou `self_service`), o ecrã diz se o
+     * professor pode pedir ou ativar o acesso e em que estado está o pedido. Com a área em `off` (ou fora de uma área) não acrescenta
      * nada: as props ficam exatamente as de antes.
      *
      * @return array<string, mixed>
@@ -93,7 +93,7 @@ class RequireModule
         $area = ExperimentalAreas::find($module);
         $user = $request->user();
 
-        if ($area === null || $user === null || $area->activation() !== ExperimentalArea::REQUEST) {
+        if ($area === null || $user === null || ! in_array($area->activation(), [ExperimentalArea::REQUEST, ExperimentalArea::SELF_SERVICE], true)) {
             return [];
         }
 

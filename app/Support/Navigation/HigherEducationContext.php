@@ -57,6 +57,8 @@ class HigherEducationContext
         'help.*', 'support.*', 'legal.*',
         // «Exportar os meus dados» abre-se de Configurações › Perfil: é da conta, não de um nível.
         'data-exports.*',
+        // Confirmar a palavra-passe antes de Configurações › Segurança: o envio do formulário, com limite próprio.
+        'password.confirm.store',
     ];
 
     /** A lista de anos do pedido, lida uma vez (M8). */

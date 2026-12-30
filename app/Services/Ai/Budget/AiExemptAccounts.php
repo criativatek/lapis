@@ -27,17 +27,6 @@ class AiExemptAccounts
     }
 
     /**
-     * Whether a support technician is inside one of these accounts. The
-     * exemption belongs to the person, not to whoever is looking through their
-     * account: in that session no AI request is made at all — neither as
-     * exempt, nor as regular on the budget of the others.
-     */
-    public function isInSupportSession(?User $user): bool
-    {
-        return $this->includes($user) && session()->has('impersonator_id');
-    }
-
-    /**
      * Anything that is not a plain positive integer is ignored: a malformed
      * entry exempts nobody.
      *

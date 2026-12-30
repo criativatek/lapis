@@ -8,6 +8,7 @@ import {
     JOINT_AREAS,
     jointAreasLead,
     SPECIAL_EDUCATION,
+    specialEducationCta,
     specialEducationFreeUntil,
 } from './experimentalAreas';
 import type { PublicExperimentalAreas } from './experimentalAreas';
@@ -159,7 +160,7 @@ const titleId = computed(() =>
                             :href="accompaniment.href"
                             data-test="special-education-cta"
                         >
-                            {{ SPECIAL_EDUCATION.cta }}
+                            {{ specialEducationCta(accompaniment.activation) }}
                             <ArrowRight aria-hidden="true" class="size-4" />
                         </Link>
                     </Button>

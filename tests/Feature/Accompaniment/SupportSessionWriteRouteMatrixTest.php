@@ -24,7 +24,9 @@ use Throwable;
  * Especial e Inclusão (`accompaniment.*`), das medidas da turma (`interventions.*`, seletivas
  * e adicionais incluídas), da caracterização pedagógica (`*characterisation*`), da partilha de
  * materiais entre contas (`material-sharing.*`, `instruments.account-shares.*`), do pedido de
- * acesso a uma área experimental e da sua decisão pela plataforma (`experimental-areas.request`,
+ * acesso a uma área experimental, da sua retirada pelo professor e da sua decisão pela plataforma
+ * (`experimental-areas.request`, `experimental-areas.request.withdraw`, a ativação pelo próprio
+ * `experimental-areas.activate`,
  * `admin.experimental-access.*`) e as de ALSO_COVERED (exceções à aplicação de adaptações, comentários e notas
  * dos elementos) recusa com 403 quando a sessão tem `impersonator_id`. As leituras de READS_COVERED
  * (texto de outra conta lido a pedido, em GET) recusam da mesma maneira.
@@ -96,6 +98,8 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         'higher-education.grids.comment.update',
         'classes.existing-students.store',
         'experimental-areas.request',
+        'experimental-areas.request.withdraw',
+        'experimental-areas.activate',
     ];
 
     /**

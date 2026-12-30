@@ -36,10 +36,12 @@ use App\Services\HigherEducation\StudentList\StudentListNormalizer;
 use App\Services\HigherEducation\UnitIdentity;
 use App\Services\StudentEnrollmentService;
 use App\Services\SubjectCodeGenerator;
-use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\CreationRights;
+use App\Support\HigherEducation\InstitutionKey;
 use App\Support\Navigation\HigherEducationContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -65,8 +67,9 @@ class HigherEducationController extends Controller
         return Inertia::render('higher-education/Index', [
             'years' => $years,
             'subjects' => Subject::query()->orderBy('name')->get(['ulid', 'name', 'code']),
-            'canCreate' => app(Entitlements::class)->accessState('higher_education')->permitsCreate()
-                && Gate::allows('create', AcademicYear::class) && Gate::allows('create', SchoolClass::class),
+            'canCreate' => CreationRights::for($request->user()),
+            // Os valores com que abre «Novo ano letivo»: só sugestões, que a docente confirma ou muda.
+            'yearSuggestion' => $this->yearSuggestion($context->years($request)),
             // O painel (`/superior`) e as duas vistas do menu: «Unidades curriculares» e «Anos letivos».
             'view' => match ($request->query('vista')) {
                 'unidades' => 'unidades',
@@ -74,6 +77,37 @@ class HigherEducationController extends Controller
                 default => 'painel',
             },
         ]);
+    }
+
+    /**
+     * O ano letivo EM CURSO (o mesmo corte do ano da escola: a partir de julho, o ano que começa em
+     * setembro), de 1 de setembro a 31 de agosto, para a instituição do ano mais recente (a mesma
+     * docente, o mesmo contexto). Só quando esse ano ainda não existe para essa instituição (a
+     * unicidade é designação + instituição); noutro caso não há sugestão, nunca um ano que não é o
+     * em curso.
+     *
+     * Deriva dos anos do superior já lidos neste pedido (`HigherEducationContext::years()`, memorizados
+     * e do mais recente para o mais antigo): nenhuma leitura nova de `academic_years` (M8).
+     *
+     * @param  Collection<int, AcademicYear>  $years
+     * @return array{label: string, starts_on: string, ends_on: string, institution_name: string|null}|null
+     */
+    private function yearSuggestion(Collection $years): ?array
+    {
+        $today = now();
+        $startYear = $today->month >= 7 ? $today->year : $today->year - 1;
+        $label = $startYear.'/'.($startYear + 1);
+        $institution = $years->first()?->institution_name;
+        $institutionKey = InstitutionKey::forYear(EducationLevel::Higher, $institution);
+
+        $exists = $years->contains(fn (AcademicYear $year): bool => $year->label === $label && $year->institution_key === $institutionKey);
+
+        return $exists ? null : [
+            'label' => $label,
+            'starts_on' => "{$startYear}-09-01",
+            'ends_on' => ($startYear + 1).'-08-31',
+            'institution_name' => $institution,
+        ];
     }
 
     public function storeYear(StoreYearRequest $request): RedirectResponse

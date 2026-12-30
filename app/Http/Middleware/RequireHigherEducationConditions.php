@@ -43,6 +43,8 @@ class RequireHigherEducationConditions
         }
 
         $message = Conditions::refusal($organization, $user);
+        // Sem 2FA, o aviso leva a Configurações › Segurança; sem a aceitação, às condições.
+        $action = Conditions::refusalAction($organization, $user, $request->hasSession() && $request->session()->has('impersonator_id'));
 
         // Um pedido do Inertia não se redireciona: o Inertia toma o redirecionamento por êxito e o que
         // a pessoa escreveu perdia-se. Volta atrás com um erro, e a página fica como estava.
@@ -51,7 +53,7 @@ class RequireHigherEducationConditions
                 'type' => 'error',
                 'message' => $message,
                 'persistent' => true,
-                'action' => ['label' => __('Ver condições'), 'href' => route('higher-education.conditions'), 'newTab' => true],
+                ...($action === null ? [] : ['action' => [...$action, 'newTab' => true]]),
             ]);
 
             return back()->withErrors(['conditions' => $message]);
@@ -59,7 +61,7 @@ class RequireHigherEducationConditions
 
         if ($request->expectsJson()) {
             // `reason` deixa o cliente distinguir este 403 de uma falta de permissão.
-            return response()->json(['message' => $message, 'reason' => 'higher_education_conditions'], 403);
+            return response()->json(['message' => $message, 'reason' => 'higher_education_conditions', 'action' => $action], 403);
         }
 
         return redirect()->route('higher-education.conditions');

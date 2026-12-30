@@ -175,7 +175,7 @@ class DecideExperimentalAccessRequest
             ->firstOrFail();
 
         if ($locked->status !== ExperimentalAccessRequestStatus::Pending) {
-            throw ValidationException::withMessages(['request' => __('Este pedido já foi decidido.')]);
+            throw ValidationException::withMessages(['request' => __('Este pedido já foi decidido ou retirado pelo professor.')]);
         }
 
         return $locked;

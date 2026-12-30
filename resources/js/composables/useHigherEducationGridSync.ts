@@ -86,6 +86,8 @@ export function useHigherEducationGridSync(options: {
     const failure = ref<string | null>(null);
     /** A recusa veio do portão das condições: a página oferece a ligação para as ler. */
     const conditions = ref(false);
+    /** Para onde leva esse aviso, dito pelo servidor: sem 2FA, Configurações › Segurança. */
+    const conditionsAction = ref<{ label: string; href: string } | null>(null);
     const restored = ref(0);
     /** O que vai a caminho: enquanto lá está, o que se vê nunca se dá por guardado. */
     const inFlight = new Map<string, CellValue>();
@@ -266,12 +268,21 @@ export function useHigherEducationGridSync(options: {
                         ? ((await response.json().catch(() => null)) as {
                               reason?: string;
                               message?: string;
+                              action?: { label?: unknown; href?: unknown };
                           } | null)
                         : null;
 
                 if (refusal?.reason === 'higher_education_conditions') {
                     failure.value = `${refusal.message} O que escreveu fica neste dispositivo.`;
                     conditions.value = true;
+                    conditionsAction.value =
+                        typeof refusal.action?.label === 'string' &&
+                        typeof refusal.action?.href === 'string'
+                            ? {
+                                  label: refusal.action.label,
+                                  href: refusal.action.href,
+                              }
+                            : null;
 
                     return;
                 }
@@ -572,6 +583,7 @@ export function useHigherEducationGridSync(options: {
         status,
         failure,
         conditions,
+        conditionsAction,
         restored,
         conflicts,
         errors,

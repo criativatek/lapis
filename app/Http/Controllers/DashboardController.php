@@ -11,11 +11,16 @@ use App\Models\Instrument;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Models\Subject;
+use App\Models\TeachingLevels;
 use App\Models\User;
 use App\Services\Dashboard\DashboardComposer;
+use App\Services\HigherEducation\HigherEducationYearsOverview;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\CreationRights;
+use App\Support\Navigation\HigherEducationContext;
 use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -30,6 +35,12 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
+    /**
+     * «Também leciono no básico ou secundário»: o cartão do Ensino Superior fica dispensado até ao
+     * fim da sessão. Só na sessão, sem migração; e desaparece sozinho com a primeira turma da escola.
+     */
+    public const HIGHER_EDUCATION_ENTRY_DISMISSED = 'dashboard_higher_education_entry_dismissed';
+
     public function __invoke(
         Request $request,
         ResolveSelectedAcademicYear $selectedYearResolver,
@@ -44,7 +55,8 @@ class DashboardController extends Controller
         // passos e todos os blocos do ano leem o mesmo que o chip mostra. O ano
         // em curso da organização só serve de regresso (a faixa do hero).
         $selectedAcademicYear = $selectedYearResolver->forRequest($academicYears, $request);
-        $hasSubjects = Subject::query()->exists();
+        // Só as disciplinas da escola: a de uma unidade curricular do superior não conta.
+        $hasSubjects = Subject::query()->forSchool()->exists();
 
         // A prontidão do ano e os primeiros passos leem TODAS as turmas do
         // professor (uma turma arquivada já foi criada); o painel do dia lê
@@ -86,13 +98,62 @@ class DashboardController extends Controller
         // existe quando é verdade e o Painel dos outros não muda.
         $newAccompaniment = $this->newAccompanimentDoor($teacher, $entitlements, $selectedYearClasses, $dashboard);
 
+        $higherEducationEntry = $this->higherEducationEntry($request, $teacher, $classes, $accompanimentOnly);
+
         return Inertia::render('Dashboard', [
             'teacherName' => $teacher->name,
             'readiness' => $newAccompaniment === null ? $readiness : [...$readiness, 'new_accompaniment' => $newAccompaniment],
             'firstSteps' => $this->firstSteps($teacher, $selectedYearClasses, $academicYears->isNotEmpty(), $hasSubjects, $accompanimentOnly),
             // O dia, a semana, a fila, o arrumado, as turmas e o período.
             'dashboard' => $dashboard,
+            // A porta do Ensino Superior: a chave só existe quando o cartão se mostra, para o Painel
+            // de quem não tem o módulo (ou já tem turmas da escola) não mudar.
+            ...($higherEducationEntry === null ? [] : ['higherEducationEntry' => $higherEducationEntry]),
         ]);
+    }
+
+    /**
+     * O cartão «As suas unidades curriculares ficam no Ensino Superior», no topo do Painel da escola.
+     * Para quem tem acesso ao superior (a mesma regra da entrada na barra lateral) e ainda não tem
+     * turmas da escola: quem lá cai à procura das unidades curriculares não fica a criar uma
+     * «disciplina». Também numa instituição com o módulo: um membro sem turmas da escola é,
+     * em regra, um docente do superior. Nunca numa sessão de suporte técnico, nunca a quem vive
+     * dos acompanhamentos (EE/Inclusão), nem a quem disse que só leciona na escola.
+     *
+     * @param  Collection<int, SchoolClass>  $classes  todas as turmas da escola do professor, de todos os anos
+     * @return array{href: string, units: int}|null
+     */
+    private function higherEducationEntry(Request $request, User $teacher, Collection $classes, bool $accompanimentOnly): ?array
+    {
+        if ($classes->isNotEmpty()
+            || $accompanimentOnly
+            || $teacher->teaching_levels === TeachingLevels::School
+            || ($request->hasSession() && ($request->session()->has('impersonator_id') || $request->session()->get(self::HIGHER_EDUCATION_ENTRY_DISMISSED) === true))
+            || ! app(HigherEducationContext::class)->isAvailable()) {
+            return null;
+        }
+
+        // As unidades curriculares em que leciona (as mesmas da lista do superior), para a frase.
+        $units = app(HigherEducationYearsOverview::class)->unitCountFor($teacher);
+
+        // Sem unidades e sem poder criar (membro que não é o responsável, acesso só de consulta ou em
+        // conclusão), o botão levaria a um ecrã vazio sem nada para fazer: não há cartão.
+        if ($units === 0 && ! CreationRights::for($teacher)) {
+            return null;
+        }
+
+        return ['href' => route('higher-education.index', absolute: false), 'units' => $units];
+    }
+
+    /** «Também leciono no básico ou secundário»: o cartão sai até ao fim da sessão. */
+    public function dismissHigherEducationEntry(Request $request): RedirectResponse
+    {
+        // Numa sessão de suporte técnico o cartão nunca aparece: não há nada a dispensar.
+        abort_if($request->session()->has('impersonator_id'), 403);
+
+        $request->session()->put(self::HIGHER_EDUCATION_ENTRY_DISMISSED, true);
+
+        return to_route('dashboard');
     }
 
     /**

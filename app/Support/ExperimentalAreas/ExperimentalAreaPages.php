@@ -28,6 +28,11 @@ final class ExperimentalAreaPages
         ExperimentalAreas::ACCOMPANIMENT => 'accompaniment.index',
     ];
 
+    /** @var array<string, string> A rota do primeiro passo depois de ativar (o primeiro aluno). */
+    private const START_ROUTES = [
+        ExperimentalAreas::ACCOMPANIMENT => 'accompaniment.create',
+    ];
+
     public static function forSlug(string $slug): ?ExperimentalArea
     {
         $key = array_search($slug, self::SLUGS, true);
@@ -55,6 +60,12 @@ final class ExperimentalAreaPages
     public static function requestUrl(ExperimentalArea $area): string
     {
         return route('experimental-areas.request.show', self::slug($area), false);
+    }
+
+    /** O endereço (relativo) do primeiro passo depois de ativar a área. */
+    public static function startUrl(ExperimentalArea $area): string
+    {
+        return route(self::START_ROUTES[$area->key()], [], false);
     }
 
     /** O endereço (relativo) da porta da área. */

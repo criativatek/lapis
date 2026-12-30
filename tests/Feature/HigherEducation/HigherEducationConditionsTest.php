@@ -169,6 +169,37 @@ class HigherEducationConditionsTest extends TestCase
 
         $response->assertRedirect('/superior')->assertSessionHasErrors('conditions');
         $this->assertSame(0, $this->years());
+        // Faltam as condições: o aviso leva às condições.
+        $this->assertSame(route('higher-education.conditions'), session('inertia.flash_data.toast.action.href'));
+        $this->assertSame('Ver condições', session('inertia.flash_data.toast.action.label'));
+    }
+
+    public function test_without_two_factor_the_refusal_leads_to_security_settings_and_not_to_the_conditions(): void
+    {
+        $inertia = ['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'text/html, application/xhtml+xml'];
+        $this->accept();
+        $this->enableRealData();
+
+        // Sem a autenticação em dois passos: o aviso leva a Configurações › Segurança.
+        $this->from('/superior')->post('/superior/anos', self::YEAR, $inertia)
+            ->assertRedirect('/superior')->assertSessionHasErrors('conditions');
+        $this->assertSame(route('security.edit'), session('inertia.flash_data.toast.action.href'));
+        $this->assertSame('Ativar a autenticação de dois fatores', session('inertia.flash_data.toast.action.label'));
+        // Numa sessão de suporte técnico a Segurança é recusada: o aviso não aponta para lá.
+        $this->assertNull(Conditions::refusalAction($this->organization, $this->teacher, true));
+        $this->assertTrue(session('inertia.flash_data.toast.action.newTab'));
+        $this->postJson('/superior/anos', self::YEAR)->assertForbidden()
+            ->assertJsonPath('reason', 'higher_education_conditions')
+            ->assertJsonPath('action.href', route('security.edit'));
+
+        // Com a 2FA ativa, falta aceitar as condições dos dados reais: o aviso volta às condições.
+        $this->enableTwoFactor($this->teacher);
+        $this->from('/superior')->post('/superior/anos', self::YEAR, $inertia)
+            ->assertRedirect('/superior')->assertSessionHasErrors('conditions');
+        $this->assertSame(route('higher-education.conditions'), session('inertia.flash_data.toast.action.href'));
+        $this->postJson('/superior/anos', self::YEAR)->assertForbidden()
+            ->assertJsonPath('action.href', route('higher-education.conditions'));
+        $this->assertSame(0, $this->years());
     }
 
     public function test_a_new_version_asks_again_and_leaves_reading_export_and_data_as_they_were(): void

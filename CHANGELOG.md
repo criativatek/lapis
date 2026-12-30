@@ -25,6 +25,27 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.19] — 2026-12-30
+
+> **Quem leciona no Ensino Superior passa a encontrar logo as suas unidades curriculares, e mudar o email da conta fica mais seguro.** Uma migração aditiva. A experimentação da Educação Especial e Inclusão fica pronta para os pedidos e para a ativação pelo próprio professor, ainda desligada.
+
+### Ensino Superior (experimental)
+- No Painel, quem tem acesso ao Ensino Superior e ainda não tem turmas da escola vê no topo «As suas unidades curriculares ficam no Ensino Superior», com «Abrir o Ensino Superior». A preparação do ano letivo da escola fica recolhida em «Só se também lecionar no básico ou secundário».
+- O primeiro ano letivo do Ensino Superior abre com as datas do ano em curso sugeridas e, criado o ano, segue logo para a primeira unidade curricular, com sugestões para a edição («1.º semestre», «2.º semestre», «Anual»).
+- Quando falta a autenticação de dois fatores para gravar, o aviso leva diretamente a Configurações › Segurança; quando faltam as condições, às condições.
+- «Disciplinas configuradas», na preparação do ano letivo da escola, deixa de contar as disciplinas das unidades curriculares.
+
+### Segurança
+- Mudar o endereço de email da conta passa a pedir a palavra-passe atual (ou a chave de acesso), salvo se acabou de a confirmar. O endereço anterior, se estava verificado, recebe um aviso da alteração, sem o endereço novo.
+
+### Corrigido
+- Depois de mudar o email, a ligação de confirmação passa a ser enviada para o novo endereço. A página de verificação mostra para onde a ligação foi e tem «Corrigir o endereço».
+- Em «Novo acompanhamento», quem ainda não tem turmas nem alunos começa em «Aluno novo, sem turma»; quem tem alunos sem turma vê logo a pesquisa dos seus alunos.
+
+### Interno
+- Sessões de suporte técnico: a segurança da conta do professor (email, palavra-passe, autenticação de dois fatores, chaves de acesso, confirmação da palavra-passe, encerramento), a exportação e a cópia de segurança pessoais, o reenvio da verificação e a inteligência artificial ficam fora de alcance; a confirmação da palavra-passe do administrador é esquecida ao iniciar e ao terminar; o fim fica sempre auditado, também ao terminar sessão, e uma falha da auditoria mantém a sessão restrita. A confirmação da palavra-passe passa a ter limite de tentativas.
+- Educação Especial e Inclusão, experimentação desligada por omissão: condições específicas na versão 2 (servem para pedir ou ativar), datas em DD/MM/AAAA, o professor pode retirar o próprio pedido pendente com uma confirmação simples, a resposta ao pedido nunca se perde, e a ativação pelo próprio professor (`self_service`) com a aceitação das condições e a concessão na mesma operação. Migração aditiva e reversível que acrescenta o estado «retirado» aos pedidos de acesso. As páginas, a ajuda e os planos continuam iguais enquanto a área estiver fechada.
+
 ## [0.335.18] — 2026-12-30
 
 > **Um só nome para as exceções à aplicação de adaptações.** Sem migrações. A partilha de elementos de avaliação entre contas continua desligada; os seus textos legais, ainda sem data, ficam fiéis ao que a aplicação faz.
@@ -364,9 +385,6 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   dados da unidade curricular e tentativas de exame, tudo com registo de quem corrigiu e quando. Uma inscrição ou uma
   tentativa anulada deixa de contar nos resultados e não volta a contar ao restaurar uma cópia de segurança.
 - **Acrescentar à mão um estudante que já existe** propõe a ficha existente em vez de criar outra.
-- **«Níveis em que leciono»** nas Configurações. Quem se inscrever escolhe, no primeiro acesso, ensino básico e
-  secundário, ensino superior ou ambos (ou decide depois); quem já usa o Lapispro não vê esta pergunta. Com «Ambos»,
-  um alternador na barra lateral muda entre «Escola» e «Ensino Superior».
 - Os estudantes do Ensino Superior deixam de contar para o limite de alunos do plano Base durante a fase experimental.
 - A ativação do Ensino Superior pelo próprio professor está preparada mas **desligada**.
 
@@ -375,6 +393,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Backoffice › Capacidades: o número de resgates de cada código conta todas as contas.
 - Reativar e inscrever alunos bloqueia a organização antes de contar o limite (sem corridas em MySQL).
 - Cópia de segurança no esquema 58 (retificações do Ensino Superior).
+- «Níveis em que leciono» (a pergunta do primeiro acesso para contas novas e o alternador «Escola | Ensino Superior»):
+  preparado e **desligado**, como a ativação pelo próprio professor; não aparece a ninguém enquanto estiver desligado.
 
 ## [0.334.18] — 2026-12-26
 

@@ -35,6 +35,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { conditionsLinkFor } from '@/composables/useHigherEducationConditionsLink';
 import { useUnsavedSource } from '@/composables/useUnsavedForms';
 import {
     EXAM_STATUS_LABELS,
@@ -504,6 +505,13 @@ const regimeErrors = computed(
     () => regimeForm.errors as Record<string, string | undefined>,
 );
 const page = usePage();
+// Sem 2FA, o aviso do portão leva a Configurações › Segurança; senão, às condições.
+const conditionsLink = computed(() =>
+    conditionsLinkFor(
+        page.props?.higherExperiment,
+        Boolean(page.props?.impersonating),
+    ),
+);
 /* Erros de pedidos que não passam pelo formulário (aplicar o modelo). */
 const pageErrors = computed(
     () => (page.props.errors ?? {}) as Record<string, string | undefined>,
@@ -3551,15 +3559,16 @@ function printPage(): void {
                                 <!-- Noutro separador, para as notas por guardar ficarem onde estão. -->
                                 <a
                                     v-if="
+                                        conditionsLink &&
                                         gradesProblem ===
-                                        gradeErrorBag.conditions
+                                            gradeErrorBag.conditions
                                     "
-                                    href="/superior/condicoes"
+                                    :href="conditionsLink.href"
                                     target="_blank"
                                     rel="noopener"
                                     class="font-medium underline"
                                     data-test="grades-conditions-link"
-                                    >Ver condições</a
+                                    >{{ conditionsLink.label }}</a
                                 >
                             </p>
                             <p

@@ -13,7 +13,15 @@ vi.mock('@/composables/useLightThemeLock', () => ({
 }));
 
 // Dados fictícios.
-function mountDocument(acceptedCopy: boolean) {
+function mountDocument(
+    acceptedCopy: boolean,
+    experimentalArea = false,
+    requestAccess: {
+        area: string;
+        label: string;
+        activation?: 'request' | 'self_service';
+    } | null = null,
+) {
     return mount(Document, {
         props: {
             document: {
@@ -23,6 +31,7 @@ function mountDocument(acceptedCopy: boolean) {
                 sections: [],
                 related: [],
                 accepted_copy: acceptedCopy,
+                experimental_area: experimentalArea,
             },
             controller: {
                 name: null,
@@ -31,6 +40,7 @@ function mountDocument(acceptedCopy: boolean) {
                 privacy_email: null,
                 complete: false,
             },
+            requestAccess,
         },
         global: {
             stubs: {
@@ -54,5 +64,33 @@ describe('legal/Document', () => {
         expect(mountDocument(false).text()).toContain(
             'Em vigor desde 5 de janeiro de 2027',
         );
+    });
+
+    it('as condições de uma área experimental escrevem as datas em DD/MM/AAAA', () => {
+        const inForce = mountDocument(false, true).text();
+        const accepted = mountDocument(true, true).text();
+
+        expect(inForce).toContain('Em vigor desde 05/01/2027');
+        expect(inForce).not.toContain('de janeiro de');
+        expect(accepted).toContain('Aceite em 05/01/2027');
+    });
+
+    it('o convite a aderir diz pedir ou ativar, conforme o modo', () => {
+        const request = mountDocument(false, true, {
+            area: 'accompaniment',
+            label: 'Pedir acesso experimental',
+            activation: 'request',
+        }).get('[data-test="legal-request-access"]');
+        const selfService = mountDocument(false, true, {
+            area: 'accompaniment',
+            label: 'Ativar o acesso experimental',
+            activation: 'self_service',
+        }).get('[data-test="legal-request-access"]');
+
+        expect(request.text()).toContain('Para aderir, peça o acesso');
+        expect(selfService.text()).toContain(
+            'Para aderir, ative o acesso: no passo seguinte aceita estas condições e a área fica disponível de imediato.',
+        );
+        expect(selfService.text()).not.toContain('envia o pedido');
     });
 });
