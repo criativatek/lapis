@@ -14,6 +14,7 @@ use App\Models\Subject;
 use App\Models\TeachingLevels;
 use App\Models\User;
 use App\Services\Dashboard\DashboardComposer;
+use App\Services\HigherEducation\HigherEducationYearsOverview;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Navigation\HigherEducationContext;
 use App\Support\Retention\ResolveSelectedAcademicYear;
@@ -130,13 +131,11 @@ class DashboardController extends Controller
             return null;
         }
 
-        // As unidades curriculares em que leciona (as mesmas da lista do superior), para a frase.
-        $units = SchoolClass::query()
-            ->whereIn('academic_year_id', AcademicYear::query()->forHigherEducation()->select('academic_years.id'))
-            ->whereHas('teachers', fn ($query) => $query->whereKey($teacher->getKey()))
-            ->count();
-
-        return ['href' => route('higher-education.index', absolute: false), 'units' => $units];
+        return [
+            'href' => route('higher-education.index', absolute: false),
+            // As unidades curriculares em que leciona (as mesmas da lista do superior), para a frase.
+            'units' => app(HigherEducationYearsOverview::class)->unitCountFor($teacher),
+        ];
     }
 
     /** «Também leciono no básico ou secundário»: o cartão sai até ao fim da sessão. */

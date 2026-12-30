@@ -37,6 +37,15 @@ class HigherEducationYearsOverview
         ])->all());
     }
 
+    /** Quantas unidades curriculares tem o utilizador no superior: as mesmas da lista de `for()`. */
+    public function unitCountFor(User $user): int
+    {
+        return SchoolClass::query()
+            ->whereHas('academicYear', fn ($years) => $years->where('education_level', EducationLevel::Higher))
+            ->whereHas('teachers', fn ($teachers) => $teachers->whereKey($user->getKey()))
+            ->count();
+    }
+
     /**
      * @return array<string, mixed>
      */
