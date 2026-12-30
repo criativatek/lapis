@@ -82,6 +82,37 @@ describe('GridCommentDialog', () => {
         expect(wrapper.get('textarea').element.value).toBe('Por guardar');
     });
 
+    it('sem a autenticação em dois passos diz o motivo e leva à Segurança, sem «tente de novo»', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 403,
+                json: async () => ({
+                    reason: 'higher_education_conditions',
+                    message:
+                        'Para alterar dados do ensino superior é preciso ter a autenticação em dois passos ativa (Configurações › Segurança). Nada foi gravado.',
+                    action: {
+                        label: 'Ativar a autenticação em dois passos',
+                        href: '/settings/security',
+                    },
+                }),
+            })),
+        );
+        const wrapper = open();
+
+        await wrapper.get('textarea').setValue('Por guardar');
+        await wrapper.get('[data-test="comment-save"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('O texto continua aqui.');
+        expect(wrapper.text()).not.toContain('tente de novo');
+        const link = wrapper.get('[data-test="comment-refusal-link"]');
+        expect(link.attributes('href')).toBe('/settings/security');
+        expect(link.attributes('target')).toBe('_blank');
+        expect(wrapper.emitted('close')).toBeUndefined();
+    });
+
     it('com a identificação retirada não propõe substituir e o texto fica para copiar', async () => {
         const fetch = vi.fn(async () => ({
             ok: false,

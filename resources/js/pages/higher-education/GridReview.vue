@@ -236,6 +236,8 @@ const ACTIONS: Record<string, string> = {
             {{ conditionsNotice }}
             <a
                 :href="conditionsLink.href"
+                target="_blank"
+                rel="noopener"
                 class="text-primary underline"
                 data-test="conditions-notice-link"
                 >{{ conditionsLink.label }}</a
