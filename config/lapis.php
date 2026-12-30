@@ -964,9 +964,12 @@ return [
     | self_service (o próprio professor ativa). Um valor desconhecido vale off.
     | `until`: último dia incluído (AAAA-MM-DD), lido no fuso da organização.
     | Sem data, ou com uma data passada ou ilegível, a área está fechada.
+    | A área só abre também com a versão legal que a descreve em vigor
+    | (`lapis.legal.special_education_effective_from` alcançada): sem ela está
+    | fechada em todas as superfícies, mesmo em request ou self_service.
     | As condições específicas (`config/experimental_area_conditions.php`) e a
-    | sua página pública só existem com a área em request ou self_service; os
-    | pedidos de acesso só com request.
+    | sua página pública só existem com a área aberta em request ou
+    | self_service; os pedidos de acesso só com request.
     |
     */
 

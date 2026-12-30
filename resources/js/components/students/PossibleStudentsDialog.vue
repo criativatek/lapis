@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { UserPlus } from '@lucide/vue';
+import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -20,7 +21,7 @@ import { describeOrigins } from '@/lib/possibleStudents';
  * oferece para usar; e `canUse` falso esconde «usar» a todos — numa sessão de suporte técnico, em
  * que o servidor recusaria a inscrição. «É outro aluno: criar novo» fica sempre.
  */
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
     open: boolean;
     candidates: PossibleStudent[];
     busy?: boolean;
@@ -39,6 +40,10 @@ const emit = defineEmits<{
     use: [student: PossibleStudent];
     'create-new': [];
 }>();
+
+// Todos os parecidos já estão nesta turma: não há nada a acrescentar. Só muda o texto da sessão de
+// suporte técnico (ramo sem «Usar este aluno»); o texto do professor fica como estava.
+const allAlreadyInClass = computed(() => props.candidates.length > 0 && props.candidates.every((student) => student.already_in_class));
 </script>
 
 <template>
@@ -46,9 +51,20 @@ const emit = defineEmits<{
         <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-test="possible-students-dialog">
             <DialogHeader>
                 <DialogTitle>Já existe um aluno parecido</DialogTitle>
-                <DialogDescription>
+                <DialogDescription v-if="canUse">
                     Compare o código, o processo e as turmas que aparecem. Um nome parecido não basta para concluir que é a mesma pessoa. Se for, use o aluno que já existe: fica com o mesmo
                     nome, código e história. Se é outro aluno, crie um novo.
+                </DialogDescription>
+                <!-- Sem «Usar este aluno» (sessão de suporte técnico): o texto não manda fazer o que
+                     o ecrã não oferece. -->
+                <DialogDescription v-else data-test="possible-students-cannot-use">
+                    Compare o código, o processo e as turmas que aparecem. Um nome parecido não basta para concluir que é a mesma pessoa.
+                    <template v-if="allAlreadyInClass">Se for o mesmo, já está nesta turma: não crie outro.</template>
+                    <template v-else>
+                        Numa sessão de suporte técnico não é possível usar o aluno que já existe: se for o mesmo, não crie outro; se ainda não estiver nesta turma, só o professor o pode
+                        acrescentar.
+                    </template>
+                    Se é outro aluno, crie um novo.
                 </DialogDescription>
             </DialogHeader>
 

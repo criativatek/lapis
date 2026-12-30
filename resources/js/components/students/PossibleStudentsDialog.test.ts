@@ -81,5 +81,32 @@ describe('PossibleStudentsDialog', () => {
         expect(wrapper.text()).toContain('Maria João Silva');
         expect(wrapper.text()).not.toContain('Usar este aluno');
         expect(wrapper.text()).toContain('É outro aluno: criar novo');
+        // O texto não manda usar o aluno que o ecrã já não oferece.
+        expect(wrapper.text()).not.toContain('use o aluno que já existe');
+        expect(wrapper.text()).toContain('Numa sessão de suporte técnico não é possível usar o aluno que já existe');
+    });
+
+    it('during a support session, does not say the teacher must add a student who is already in the class', () => {
+        const wrapper = mountDialog([{ ...student, already_in_class: true }], { canUse: false });
+        const description = wrapper.get('[data-test="possible-students-cannot-use"]').text();
+
+        expect(description).toContain('Se for o mesmo, já está nesta turma: não crie outro.');
+        expect(description).not.toContain('acrescentar');
+        expect(description).toContain('Se é outro aluno, crie um novo.');
+    });
+
+    it('during a support session, with a student not yet in the class, says only the teacher can add them', () => {
+        const wrapper = mountDialog([student, { ...student, ulid: 'other', already_in_class: true }], { canUse: false });
+        const description = wrapper.get('[data-test="possible-students-cannot-use"]').text();
+
+        expect(description).toContain('se ainda não estiver nesta turma, só o professor o pode acrescentar');
+        expect(description).not.toContain('use o aluno que já existe');
+    });
+
+    it('outside a support session, the text still says to use the existing student', () => {
+        const wrapper = mountDialog([student]);
+
+        expect(wrapper.text()).toContain('use o aluno que já existe');
+        expect(wrapper.text()).not.toContain('sessão de suporte técnico');
     });
 });

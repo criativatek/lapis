@@ -241,6 +241,8 @@ describe('classes/Show — remover um aluno com história', () => {
         wrappers.push(wrapper);
 
         const button = removeButton(wrapper, 'Maria Teste');
+        // Fora de uma sessão de suporte, nenhuma linha sobre ela.
+        expect(wrapper.find('[data-test="support-removal-notice"]').exists()).toBe(false);
         expect(button!.attributes('title')).toBe('Remover (apaga as observações nos elementos de avaliação deste aluno)');
         // O `title` não aparece num ecrã tátil: o nome acessível diz o mesmo.
         expect(button!.attributes('aria-label')).toBe(
@@ -271,7 +273,7 @@ describe('classes/Show — remover um aluno com história', () => {
                     student({
                         removal_discards: [
                             'observações nos elementos de avaliação',
-                            'exceções às adaptações',
+                            'exceções à aplicação de adaptações',
                         ],
                     }),
                     student({
@@ -279,7 +281,7 @@ describe('classes/Show — remover um aluno com história', () => {
                         id: 2,
                         class_number: 2,
                         name: 'Rita Teste',
-                        removal_discards: ['exceções às adaptações'],
+                        removal_discards: ['exceções à aplicação de adaptações'],
                     }),
                 ],
             },
@@ -289,23 +291,23 @@ describe('classes/Show — remover um aluno com história', () => {
         const deletesBefore = mocks.router.delete.mock.calls.length;
         const both = removeButton(wrapper, 'Maria Teste');
         expect(both!.attributes('title')).toBe(
-            'Remover (apaga as observações nos elementos de avaliação e as exceções às adaptações deste aluno)',
+            'Remover (apaga as observações nos elementos de avaliação e as exceções à aplicação de adaptações deste aluno)',
         );
         await both!.trigger('click');
         expect(String(confirmSpy.mock.calls[0][0])).toContain(
-            'As observações nos elementos de avaliação e as exceções às adaptações sobre este aluno serão apagadas.',
+            'As observações nos elementos de avaliação e as exceções à aplicação de adaptações sobre este aluno serão apagadas.',
         );
 
         const onlyExceptions = removeButton(wrapper, 'Rita Teste');
         expect(onlyExceptions!.attributes('title')).toBe(
-            'Remover (apaga as exceções às adaptações deste aluno)',
+            'Remover (apaga as exceções à aplicação de adaptações deste aluno)',
         );
         expect(onlyExceptions!.attributes('aria-label')).toBe(
-            'Remover Rita Teste da turma (apaga as exceções às adaptações)',
+            'Remover Rita Teste da turma (apaga as exceções à aplicação de adaptações)',
         );
         await onlyExceptions!.trigger('click');
         expect(String(confirmSpy.mock.calls[1][0])).toContain(
-            'As exceções às adaptações sobre este aluno serão apagadas.',
+            'As exceções à aplicação de adaptações sobre este aluno serão apagadas.',
         );
         // Recusado no diálogo: nenhum pedido sai.
         expect(mocks.router.delete.mock.calls.length).toBe(deletesBefore);
@@ -347,6 +349,56 @@ describe('classes/Show — remover um aluno com história', () => {
         expect(button!.attributes('disabled')).toBeDefined();
         expect(button!.attributes('title')).toContain('registos pedagógicos');
         expect(button!.attributes('aria-label')).toContain('não pode ser removido');
+    });
+
+    it('in a support session, disables — without hiding — the removal that would discard the teacher\'s text, and says why', async () => {
+        mocks.page.props.impersonating = true;
+        mocks.router.delete.mockClear();
+        const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+        try {
+            const wrapper = mount(Show, {
+                props: {
+                    ...baseProps(),
+                    students: [
+                        student({ removal_discards: ['exceções à aplicação de adaptações'] }),
+                        student({ ulid: 'enrollment-2', id: 2, class_number: 2, name: 'Rita Teste' }),
+                    ],
+                },
+            });
+            wrappers.push(wrapper);
+
+            // Com história que a remoção apagaria: o servidor recusaria, o botão di-lo.
+            const blocked = removeButton(wrapper, 'Maria Teste');
+            expect(blocked).toBeDefined();
+            expect(blocked!.attributes('disabled')).toBeDefined();
+            expect(blocked!.attributes('title')).toBe(
+                'Não disponível numa sessão de suporte técnico: apagaria as exceções à aplicação de adaptações deste aluno',
+            );
+            expect(blocked!.attributes('aria-label')).toBe(
+                'Remover Maria Teste da turma: não disponível numa sessão de suporte técnico, porque apagaria as exceções à aplicação de adaptações',
+            );
+            // A razão também à vista (o `title` de um botão desativado não aparece, nem no tátil),
+            // ligada ao botão desativado.
+            const notice = wrapper.get('[data-test="support-removal-notice"]');
+            expect(notice.text()).toBe(
+                'Numa sessão de suporte técnico não é possível remover alunos com observações ou exceções à aplicação de adaptações registadas.',
+            );
+            expect(notice.attributes('id')).toBeTruthy();
+            expect(blocked!.attributes('aria-describedby')).toBe(notice.attributes('id'));
+            await blocked!.trigger('click');
+            expect(confirmSpy).not.toHaveBeenCalled();
+            expect(mocks.router.delete).not.toHaveBeenCalled();
+
+            // Sem nada a apagar (um aluno acrescentado por engano): continua possível.
+            const plain = removeButton(wrapper, 'Rita Teste');
+            expect(plain!.attributes('disabled')).toBeUndefined();
+            expect(plain!.attributes('aria-label')).toBe('Remover Rita Teste da turma');
+            expect(plain!.attributes('aria-describedby')).toBeUndefined();
+        } finally {
+            mocks.page.props.impersonating = false;
+            confirmSpy.mockRestore();
+        }
     });
 });
 

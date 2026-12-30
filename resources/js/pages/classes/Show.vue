@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Archive, ArchiveRestore, ClipboardList, Ellipsis, FileUp, Footprints, Pencil, Trash2, TriangleAlert, UserPlus } from '@lucide/vue';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, useId } from 'vue';
 import ClassGroupsSection from '@/components/classes/ClassGroupsSection.vue';
 import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
 import ClassRightNow from '@/components/classes/ClassRightNow.vue';
@@ -70,7 +70,7 @@ type Student = {
     can_be_removed: boolean;
     /**
      * O que o professor perde se remover este aluno e confirmar — hoje, as
-     * observações nos elementos de avaliação e as exceções às adaptações.
+     * observações nos elementos de avaliação e as exceções à aplicação de adaptações.
      * Vazio quando não há nada a apagar ou quando o aluno nem pode ser
      * removido.
      */
@@ -709,7 +709,7 @@ const removing = ref<Set<string>>(new Set());
 /**
  * O que a remoção apaga, por palavras. As etiquetas vêm do servidor
  * (EnrollmentHistory) e são todas femininas — «observações nos elementos de
- * avaliação», «exceções às adaptações» —, por isso a frase não precisa de
+ * avaliação», «exceções à aplicação de adaptações» —, por isso a frase não precisa de
  * concordar com nada.
  */
 function discardsPhrase(discards: string[]): string {
@@ -720,8 +720,56 @@ function capitalised(text: string): string {
     return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
+/**
+ * Sessão de suporte técnico: remover um aluno que levaria consigo texto do
+ * professor (observações, exceções à aplicação de adaptações) recusa no servidor
+ * (EnrollmentController::destroy). O botão fica desativado, e não escondido,
+ * com a razão; remover um aluno sem essa história continua possível.
+ */
+function removalBlockedBySupportSession(student: Student): boolean {
+    return impersonating.value && student.can_be_removed && student.removal_discards.length > 0;
+}
+
+/**
+ * A razão dita UMA vez, à vista, junto à tabela: o `title` de um botão
+ * desativado não aparece (sem eventos do ponteiro) nem num ecrã tátil. Os
+ * botões desativados por esta razão apontam-lhe com `aria-describedby`.
+ */
+const supportRemovalNoticeId = useId();
+const hasRemovalBlockedBySupportSession = computed(
+    () => canManageRoster.value && props.students.some((student) => removalBlockedBySupportSession(student)),
+);
+
+function removeButtonLabel(student: Student): string {
+    if (!student.can_be_removed) {
+        return `${student.name} não pode ser removido: já tem registos pedagógicos nesta turma`;
+    }
+
+    if (removalBlockedBySupportSession(student)) {
+        return `Remover ${student.name} da turma: não disponível numa sessão de suporte técnico, porque apagaria ${discardsPhrase(student.removal_discards)}`;
+    }
+
+    return student.removal_discards.length > 0
+        ? `Remover ${student.name} da turma (apaga ${discardsPhrase(student.removal_discards)})`
+        : `Remover ${student.name} da turma`;
+}
+
+function removeButtonTitle(student: Student): string {
+    if (!student.can_be_removed) {
+        return 'Já tem registos pedagógicos nesta turma — os dados são preservados';
+    }
+
+    if (removalBlockedBySupportSession(student)) {
+        return `Não disponível numa sessão de suporte técnico: apagaria ${discardsPhrase(student.removal_discards)} deste aluno`;
+    }
+
+    return student.removal_discards.length > 0
+        ? `Remover (apaga ${discardsPhrase(student.removal_discards)} deste aluno)`
+        : 'Remover';
+}
+
 function remove(student: Student): void {
-    if (removing.value.has(student.ulid)) {
+    if (removing.value.has(student.ulid) || removalBlockedBySupportSession(student)) {
         return;
     }
 
@@ -1593,6 +1641,14 @@ const shortcutGroups = computed(() =>
             </div>
         </details>
 
+        <p
+            v-if="students.length && hasRemovalBlockedBySupportSession"
+            :id="supportRemovalNoticeId"
+            class="text-sm text-muted-foreground"
+            data-test="support-removal-notice"
+        >
+            Numa sessão de suporte técnico não é possível remover alunos com observações ou exceções à aplicação de adaptações registadas.
+        </p>
         <section
             v-if="students.length"
             class="overflow-hidden rounded-lg border border-border"
@@ -1752,22 +1808,12 @@ const shortcutGroups = computed(() =>
                                     class="size-11"
                                     :disabled="
                                         !student.can_be_removed ||
+                                        removalBlockedBySupportSession(student) ||
                                         removing.has(student.ulid)
                                     "
-                                    :aria-label="
-                                        student.can_be_removed
-                                            ? student.removal_discards.length > 0
-                                                ? `Remover ${student.name} da turma (apaga ${discardsPhrase(student.removal_discards)})`
-                                                : `Remover ${student.name} da turma`
-                                            : `${student.name} não pode ser removido: já tem registos pedagógicos nesta turma`
-                                    "
-                                    :title="
-                                        student.can_be_removed
-                                            ? student.removal_discards.length > 0
-                                                ? `Remover (apaga ${discardsPhrase(student.removal_discards)} deste aluno)`
-                                                : 'Remover'
-                                            : 'Já tem registos pedagógicos nesta turma — os dados são preservados'
-                                    "
+                                    :aria-label="removeButtonLabel(student)"
+                                    :aria-describedby="removalBlockedBySupportSession(student) ? supportRemovalNoticeId : undefined"
+                                    :title="removeButtonTitle(student)"
                                     @click="remove(student)"
                                 >
                                     <Trash2 class="size-4" />

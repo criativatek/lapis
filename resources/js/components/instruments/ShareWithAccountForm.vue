@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { computed, nextTick, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import ConsequenceConfirmDialog from '@/components/collaboration/ConsequenceConfirmDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -75,24 +75,64 @@ const errors = ref<Record<string, string>>({});
 const revoking = ref<string | null>(null);
 // A partilha cuja retirada se está a confirmar (retirar apaga de imediato e não tem volta).
 const confirmingRevoke = ref<AccountShareRow | null>(null);
-// Depois de retirar, o botão que abriu a confirmação deixa de existir: o foco vai para o título
-// visível da lista e, se a lista já não aparecer, para o campo do email (controlo visível).
+// Depois de retirar, o botão que abriu a confirmação deixa de existir. O destino do foco decide-se
+// no clique, antes do pedido: a lista só volta do servidor DEPOIS do sucesso (o diálogo recarrega-a
+// a seguir), e perguntar então se ela ainda existe encontraria a lista antiga. Com outras partilhas
+// a ficar, o foco vai para o título da lista; se era a única, para o controlo principal do passo
+// (o campo do e-mail, ou o título da pré-visualização), que continua lá depois da recarga.
 const listHeading = ref<HTMLElement | null>(null);
 const emailInput = ref<{ $el?: HTMLElement } | null>(null);
+const previewHeading = ref<HTMLElement | null>(null);
+// A caixa dos avisos fica ACIMA do título da pré-visualização: o título recebe o foco sem deslocar
+// a página e a caixa é trazida à vista; o leitor de ecrã lê-a pelo `aria-describedby` do título.
+const warningsBox = ref<HTMLElement | null>(null);
+type RevokeFocus = 'list' | 'primary';
+let revokeFocus: RevokeFocus | null = null;
 let focusAfterRevoke = false;
+// Retirada feita, recarga da lista por chegar: volta a aplicar o destino quando ela chegar.
+let focusAfterReload = false;
+// Onde o foco foi posto depois de retirar: a recarga só o repõe se ele ainda lá estiver (ou se caiu
+// no corpo da página), para não o roubar a quem já passou, por exemplo, à mensagem.
+let revokeFocusTarget: Element | null = null;
 
-function focusAfterRevoking(): void {
-    if (listHeading.value) {
-        listHeading.value.focus();
-
-        return;
-    }
-
+function focusEmail(): void {
     const field = emailInput.value?.$el;
     (field instanceof HTMLInputElement
         ? field
         : field?.querySelector('input')
     )?.focus();
+}
+
+function focusPrimary(): void {
+    if (step.value === 'preview' && previewHeading.value) {
+        if (warningsBox.value) {
+            previewHeading.value.focus({ preventScroll: true });
+            warningsBox.value.scrollIntoView?.({ block: 'start' });
+
+            return;
+        }
+
+        previewHeading.value.focus();
+
+        return;
+    }
+
+    focusEmail();
+}
+
+function focusAfterRevoking(): void {
+    if (revokeFocus === 'list' && listHeading.value) {
+        listHeading.value.focus();
+    } else {
+        focusPrimary();
+    }
+
+    revokeFocusTarget = document.activeElement;
+}
+
+function askRevoke(item: AccountShareRow): void {
+    revokeFocus = shares.value.length <= 1 ? 'primary' : 'list';
+    confirmingRevoke.value = item;
 }
 
 function onRevokeDialogClosed(event: Event): void {
@@ -107,9 +147,37 @@ function onRevokeDialogClosed(event: Event): void {
 const emailId = useId();
 const messageId = useId();
 const emailErrorId = useId();
+const warningsId = useId();
 
 const messageMax = computed(() => props.accountSharing?.message_max ?? 500);
 const shares = computed(() => props.accountSharing?.shares ?? []);
+// A lista recarregada chegou depois da retirada: o destino decidido no clique aplica-se de novo
+// (o título da lista pode ter saído com a última partilha).
+watch(shares, () => {
+    if (!focusAfterReload) {
+        return;
+    }
+
+    focusAfterReload = false;
+    void nextTick(() => {
+        const active = document.activeElement;
+
+        if (
+            active === null ||
+            active === document.body ||
+            active === revokeFocusTarget ||
+            !active.isConnected
+        ) {
+            focusAfterRevoking();
+        }
+    });
+});
+
+// Ao mudar de passo, o botão carregado deixa de existir: o foco segue para o passo novo.
+watch(step, (current) => {
+    void nextTick(current === 'preview' ? focusPrimary : focusEmail);
+});
+
 const emailLooksValid = computed(() =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()),
 );
@@ -148,7 +216,7 @@ async function showPreview(): Promise<void> {
     if (!emailLooksValid.value || loadingPreview.value) {
         errors.value = emailLooksValid.value
             ? {}
-            : { email: 'Indique um endereço de email válido.' };
+            : { email: 'Indique um endereço de e-mail válido.' };
 
         return;
     }
@@ -269,6 +337,7 @@ function revoke(shareUlid: string): void {
                 preserveScroll: true,
                 onSuccess: () => {
                     focusAfterRevoke = true;
+                    focusAfterReload = true;
                     emit('revoked');
                 },
                 onFinish: () => {
@@ -299,7 +368,7 @@ function revoke(shareUlid: string): void {
         <template v-if="step === 'compose'">
             <div class="grid gap-1.5">
                 <Label :for="emailId"
-                    >Email da pessoa, com conta no Lapispro</Label
+                    >E-mail da pessoa, com conta no Lapispro</Label
                 >
                 <Input
                     ref="emailInput"
@@ -373,22 +442,42 @@ function revoke(shareUlid: string): void {
         </template>
 
         <template v-else-if="preview">
-            <ul
+            <div
                 v-if="preview.warnings.length"
-                class="space-y-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
-                role="status"
+                :id="warningsId"
+                ref="warningsBox"
+                class="space-y-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
                 data-testid="account-share-warnings"
             >
-                <li v-for="warning in preview.warnings" :key="warning">
-                    {{ warning }}
-                </li>
-            </ul>
+                <ul class="space-y-1">
+                    <li v-for="warning in preview.warnings" :key="warning">
+                        {{ warning }}
+                    </li>
+                </ul>
+                <p
+                    class="font-medium"
+                    data-testid="account-share-warnings-review"
+                >
+                    Reveja o conteúdo antes de o partilhar.
+                </p>
+            </div>
 
             <section
                 class="space-y-2 rounded-lg border border-dashed border-border p-3"
                 data-testid="account-share-preview-content"
             >
-                <h3 class="text-sm font-medium">O que a pessoa vai receber</h3>
+                <!-- Os avisos vêm antes do título: o título, que recebe o foco, aponta-lhes. -->
+                <h3
+                    ref="previewHeading"
+                    tabindex="-1"
+                    class="text-sm font-medium"
+                    :aria-describedby="
+                        preview.warnings.length ? warningsId : undefined
+                    "
+                    data-testid="account-share-preview-heading"
+                >
+                    O que a pessoa vai receber
+                </h3>
                 <p class="text-sm">
                     <strong class="font-medium">{{
                         preview.content.title
@@ -522,7 +611,7 @@ function revoke(shareUlid: string): void {
                         :disabled="revoking !== null"
                         :aria-label="`Retirar a partilha com ${item.recipient}`"
                         data-testid="account-share-revoke"
-                        @click="confirmingRevoke = item"
+                        @click="askRevoke(item)"
                     >
                         Retirar
                     </Button>
