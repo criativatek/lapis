@@ -409,13 +409,18 @@ class AiExemptAccountsTest extends TestCase
         $this->post('/help/assistente', ['question' => 'Como criar uma turma?'])
             ->assertSessionHas('helpAnswerError');
 
-        $this->assertStringContainsString('sessão de apoio', (string) session('helpAnswerError.message'));
+        $this->assertStringContainsString('sessão de suporte técnico', (string) session('helpAnswerError.message'));
         $this->assertCount(0, $keys);
         $this->assertSame(0, AiBudgetOperation::query()->count());
         $this->assertSame(['support_session'], AiUsageEvent::query()->pluck('error_category')->all());
 
-        // The same technician inside a regular account changes nothing for it.
+        // A regular account is refused in a support session as well (AiSupportSessionTest)…
         $this->actingAs($this->regular);
+        $this->assertSame(AiUnavailable::SUPPORT_SESSION, $this->refused($this->regular, AiUnavailable::class)->reason());
+        $this->assertCount(0, $keys);
+
+        // …and outside it the exemption still never reaches a regular account.
+        session()->forget('impersonator_id');
         $this->ask($this->regular);
         $this->assertSame([self::PRODUCTION_KEY], $keys->getArrayCopy());
     }

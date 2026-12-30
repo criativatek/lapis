@@ -65,12 +65,12 @@ class AiUnavailable extends RuntimeException
 
     public const SUPPORT_SESSION = 'support_session';
 
-    /** A technician inside an exempt account: see `AiExemptAccounts::isInSupportSession()`. */
+    /** A support technician inside any account: see `AiGateway::refuseSupportSession()`. */
     public static function supportSession(): self
     {
         return new self(
-            'AI is not used in a support session on an exempt account.',
-            'Numa sessão de apoio técnico nesta conta, a inteligência artificial não pode ser usada: a conta tem um regime próprio, que só a própria pessoa utiliza. Nenhum pedido foi enviado.',
+            'AI is not used in a support session.',
+            'Numa sessão de suporte técnico, a inteligência artificial não é utilizada. Nenhum pedido foi enviado.',
             self::SUPPORT_SESSION,
         );
     }
