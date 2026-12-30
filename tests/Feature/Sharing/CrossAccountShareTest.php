@@ -1019,8 +1019,10 @@ class CrossAccountShareTest extends TestCase
         $this->assertSame('Ficha de leitura fictícia', $preview['content']['title']);
         $warnings = implode(' | ', $preview['warnings']);
         // O aviso diz onde olhar e a palavra que o disparou, tal como está no texto de quem envia.
-        $this->assertStringContainsString('Possível referência a um aluno: a palavra «'.self::STUDENT_NAME.'», no critério de correção da questão Q2, pode identificar um aluno da sua turma. Reveja o conteúdo antes de o partilhar.', $warnings);
-        $this->assertStringContainsString('Possível contacto (e-mail, telefone ou ligação) no critério de correção da questão Q2. Reveja o conteúdo antes de o partilhar.', $warnings);
+        // O nome completo diz-se «o nome»; o «Reveja…» aparece uma só vez, na caixa, não em cada aviso.
+        $this->assertContains('Possível referência a um aluno: o nome «'.self::STUDENT_NAME.'», no critério de correção da questão Q2, pode identificar um aluno da sua turma.', $preview['warnings']);
+        $this->assertContains('Possível contacto (e-mail, telefone ou ligação) no critério de correção da questão Q2.', $preview['warnings']);
+        $this->assertStringNotContainsString('Reveja', $warnings);
 
         $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
         $share = $this->lastShare();
@@ -1442,7 +1444,7 @@ class CrossAccountShareTest extends TestCase
         $this->actAs($this->author, $this->authorOrg)->getJson("/instruments/{$this->instrument->ulid}/partilhas-externas/pre-visualizacao")->assertStatus(405);
 
         $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, 'Usei-a com a '.self::STUDENT_NAME.' e liguem para 912345678.')->assertOk()->json('warnings'));
-        $this->assertStringContainsString('Possível referência a um aluno: a palavra «'.self::STUDENT_NAME.'», na mensagem, pode identificar um aluno da sua turma. Reveja o conteúdo antes de o partilhar.', $warnings);
+        $this->assertStringContainsString('Possível referência a um aluno: o nome «'.self::STUDENT_NAME.'», na mensagem, pode identificar um aluno da sua turma.', $warnings);
         $this->assertStringContainsString('Possível contacto (e-mail, telefone ou ligação) na mensagem.', $warnings);
 
         // Só uma palavra do nome, escrita à maneira de quem envia: é essa que o aviso repete, não a da turma.
@@ -1452,10 +1454,25 @@ class CrossAccountShareTest extends TestCase
 
         // Os outros avisos têm o mesmo formato, dizem onde olhar e não repetem o nome nem o termo.
         $warnings = $this->preview($this->author, $this->authorOrg, $this->instrument, 'Fala com a Ana, que tem dislexia.')->assertOk()->json('warnings');
-        $this->assertContains('Possível nome de uma pessoa na mensagem. Reveja o conteúdo antes de o partilhar.', $warnings);
-        $this->assertContains('Possível referência a dados de saúde ou a outra informação sensível na mensagem. Reveja o conteúdo antes de o partilhar.', $warnings);
+        $this->assertContains('Possível nome de uma pessoa na mensagem.', $warnings);
+        $this->assertContains('Possível referência a dados de saúde ou a outra informação sensível na mensagem.', $warnings);
         $this->assertStringNotContainsString('Ana', implode(' | ', $warnings));
         $this->assertStringNotContainsString('dislexia', implode(' | ', $warnings));
+    }
+
+    #[Test]
+    public function a_short_given_name_of_a_student_shows_the_word_but_a_short_particle_does_not_warn(): void
+    {
+        $this->inTenant($this->authorOrg, fn () => app(StudentEnrollmentService::class)->enrollNew($this->authorClass, ['name' => 'Rui da Exemplar', 'class_number' => 2, 'enrolled_on' => '2026-09-14']));
+
+        // «Rui» tem três letras, mas é um nome de pessoa e é o de um aluno da turma: diz a palavra.
+        $warnings = $this->preview($this->author, $this->authorOrg, $this->instrument, 'Pedido do Rui.')->assertOk()->json('warnings');
+        $this->assertContains('Possível referência a um aluno: a palavra «Rui», na mensagem, pode identificar um aluno da sua turma.', $warnings);
+        $this->assertNotContains('Possível nome de uma pessoa na mensagem.', $warnings);
+
+        // A partícula «da», também parte do nome, não dispara nada na mensagem.
+        $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, 'Leitura da tarde.')->assertOk()->json('warnings'));
+        $this->assertStringNotContainsString('na mensagem', $warnings);
     }
 
     #[Test]
@@ -1464,7 +1481,7 @@ class CrossAccountShareTest extends TestCase
         $this->inTenant($this->authorOrg, fn () => $this->instrument->items()->where('code', 'Q2')->update(['criterion_note' => 'Como combinado com a turma 7.º A da '.self::AUTHOR_SCHOOL.'.']));
 
         $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument)->assertOk()->json('warnings'));
-        $this->assertStringContainsString('Possível referência à turma ou à escola de origem no critério de correção da questão Q2. Reveja o conteúdo antes de o partilhar.', $warnings);
+        $this->assertStringContainsString('Possível referência à turma ou à escola de origem no critério de correção da questão Q2.', $warnings);
     }
 
     #[Test]

@@ -83,6 +83,9 @@ const confirmingRevoke = ref<AccountShareRow | null>(null);
 const listHeading = ref<HTMLElement | null>(null);
 const emailInput = ref<{ $el?: HTMLElement } | null>(null);
 const previewHeading = ref<HTMLElement | null>(null);
+// A caixa dos avisos fica ACIMA do título da pré-visualização: o título recebe o foco sem deslocar
+// a página e a caixa é trazida à vista; o leitor de ecrã lê-a pelo `aria-describedby` do título.
+const warningsBox = ref<HTMLElement | null>(null);
 type RevokeFocus = 'list' | 'primary';
 let revokeFocus: RevokeFocus | null = null;
 let focusAfterRevoke = false;
@@ -99,6 +102,13 @@ function focusEmail(): void {
 
 function focusPrimary(): void {
     if (step.value === 'preview' && previewHeading.value) {
+        if (warningsBox.value) {
+            previewHeading.value.focus({ preventScroll: true });
+            warningsBox.value.scrollIntoView?.({ block: 'nearest' });
+
+            return;
+        }
+
         previewHeading.value.focus();
 
         return;
@@ -134,6 +144,7 @@ function onRevokeDialogClosed(event: Event): void {
 const emailId = useId();
 const messageId = useId();
 const emailErrorId = useId();
+const warningsId = useId();
 
 const messageMax = computed(() => props.accountSharing?.message_max ?? 500);
 const shares = computed(() => props.accountSharing?.shares ?? []);
@@ -417,16 +428,25 @@ function revoke(shareUlid: string): void {
         </template>
 
         <template v-else-if="preview">
-            <ul
+            <div
                 v-if="preview.warnings.length"
-                class="space-y-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
-                role="status"
+                :id="warningsId"
+                ref="warningsBox"
+                class="space-y-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
                 data-testid="account-share-warnings"
             >
-                <li v-for="warning in preview.warnings" :key="warning">
-                    {{ warning }}
-                </li>
-            </ul>
+                <ul class="space-y-1">
+                    <li v-for="warning in preview.warnings" :key="warning">
+                        {{ warning }}
+                    </li>
+                </ul>
+                <p
+                    class="font-medium"
+                    data-testid="account-share-warnings-review"
+                >
+                    Reveja o conteúdo antes de o partilhar.
+                </p>
+            </div>
 
             <section
                 class="space-y-2 rounded-lg border border-dashed border-border p-3"
@@ -435,6 +455,9 @@ function revoke(shareUlid: string): void {
                 <h3
                     ref="previewHeading"
                     tabindex="-1"
+                    :aria-describedby="
+                        preview.warnings.length ? warningsId : undefined
+                    "
                     class="text-sm font-medium outline-none"
                     data-testid="account-share-preview-heading"
                 >

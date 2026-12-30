@@ -95,10 +95,11 @@ final class InstrumentShareSnapshot
      * desta turma, ter um nome próprio, um contacto, um termo de categoria especial, o nome da turma
      * de origem ou o nome da escola (organização). Lidos no
      * tenant de quem envia, onde a turma e os alunos são dele. Cada aviso começa pelo que pode ter
-     * sido encontrado («Possível …»), diz onde olhar e termina com «Reveja o conteúdo antes de o
-     * partilhar.»; o aviso de aluno diz também a palavra que o disparou, TAL COMO ESTÁ NO TEXTO de
-     * quem envia (é texto dele), nunca o nome tirado da turma. Os outros avisos não repetem o nome nem
-     * o termo. Não entram na auditoria, na fotografia nem no que o destinatário lê.
+     * sido encontrado («Possível …») e diz onde olhar; o «Reveja o conteúdo antes de o partilhar.»
+     * aparece uma só vez, no fim da caixa (ShareWithAccountForm). O aviso de aluno diz também a
+     * palavra — ou o nome, se for mais de uma — que o disparou, TAL COMO ESTÁ NO TEXTO de quem envia
+     * (é texto dele), nunca o nome tirado da turma. Os outros avisos não repetem o nome nem o termo.
+     * Não entram na auditoria, na fotografia nem no que o destinatário lê.
      *
      * @param  array<string, mixed>  $snapshot
      * @return list<string>
@@ -129,24 +130,27 @@ final class InstrumentShareSnapshot
 
             // O aviso diz a palavra que o disparou, tal como está no texto de quem envia (que é dele):
             // nunca o nome do aluno tirado da turma.
-            $mention = $this->studentMention($text, $studentNames);
+            $givenNames = $this->guard->givenNamesIn($text);
+            $mention = $this->studentMention($text, $studentNames, $givenNames);
 
             if ($mention !== null) {
-                $warnings[] = (string) __('Possível referência a um aluno: a palavra «:word», :where, pode identificar um aluno da sua turma. Reveja o conteúdo antes de o partilhar.', ['where' => $where, 'word' => $mention]);
-            } elseif ($this->guard->givenNamesIn($text) !== []) {
-                $warnings[] = (string) __('Possível nome de uma pessoa :where. Reveja o conteúdo antes de o partilhar.', ['where' => $where]);
+                $warnings[] = str_contains($mention, ' ')
+                    ? (string) __('Possível referência a um aluno: o nome «:word», :where, pode identificar um aluno da sua turma.', ['where' => $where, 'word' => $mention])
+                    : (string) __('Possível referência a um aluno: a palavra «:word», :where, pode identificar um aluno da sua turma.', ['where' => $where, 'word' => $mention]);
+            } elseif ($givenNames !== []) {
+                $warnings[] = (string) __('Possível nome de uma pessoa :where.', ['where' => $where]);
             }
 
             if ($this->mentionsPhrase($text, $contextNames)) {
-                $warnings[] = (string) __('Possível referência à turma ou à escola de origem :where. Reveja o conteúdo antes de o partilhar.', ['where' => $where]);
+                $warnings[] = (string) __('Possível referência à turma ou à escola de origem :where.', ['where' => $where]);
             }
 
             if (ContactDetails::in($text)) {
-                $warnings[] = (string) __('Possível contacto (e-mail, telefone ou ligação) :where. Reveja o conteúdo antes de o partilhar.', ['where' => $where]);
+                $warnings[] = (string) __('Possível contacto (e-mail, telefone ou ligação) :where.', ['where' => $where]);
             }
 
             if ($this->guard->firstSensitiveTerm($text) !== null) {
-                $warnings[] = (string) __('Possível referência a dados de saúde ou a outra informação sensível :where. Reveja o conteúdo antes de o partilhar.', ['where' => $where]);
+                $warnings[] = (string) __('Possível referência a dados de saúde ou a outra informação sensível :where.', ['where' => $where]);
             }
         }
 
@@ -209,9 +213,15 @@ final class InstrumentShareSnapshot
      * O texto tem o nome completo de um aluno, ou uma palavra do nome com quatro ou mais letras? Devolve
      * esse trecho TAL COMO ESTÁ NO TEXTO (as palavras originais, com acentos e maiúsculas), ou null.
      *
+     * Uma palavra mais curta do nome («Ana», «Rui», «Eva») só conta se o FreeTextGuard também a
+     * reconhecer, nesse texto, como nome de pessoa (`$givenNames`): nesses casos o texto já levava o
+     * aviso genérico de nome, por isso o aviso de aluno não acrescenta falsos positivos — só diz qual
+     * é a palavra. Partículas («da», «dos») e palavras comuns curtas ficam de fora, como antes.
+     *
      * @param  list<string>  $names
+     * @param  list<string>  $givenNames
      */
-    private function studentMention(string $text, array $names): ?string
+    private function studentMention(string $text, array $names, array $givenNames = []): ?string
     {
         if ($names === []) {
             return null;
@@ -237,9 +247,11 @@ final class InstrumentShareSnapshot
             }
         }
 
+        $shortNames = array_map(fn (string $name): string => self::fold($name), $givenNames);
+
         foreach ($names as $name) {
             foreach (explode(' ', $name) as $part) {
-                if (mb_strlen($part) < 4) {
+                if (mb_strlen($part) < 4 && ! in_array($part, $shortNames, true)) {
                     continue;
                 }
 
