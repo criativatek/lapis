@@ -1,0 +1,237 @@
+/** O estado do acesso experimental a uma área, calculado no servidor (ExperimentalAreaRequestState). */
+export type ExperimentalAreaState = {
+    key: string;
+    name: string;
+    requestUrl: string;
+    conditionsUrl: string;
+    /** Se a página das condições abre para esta pessoa (área aberta, ou já as aceitou). */
+    conditionsAvailable: boolean;
+    areaUrl: string;
+    /** active | available | institution | unavailable | ended (ExperimentalAreaActivation). */
+    status: 'active' | 'available' | 'institution' | 'unavailable' | 'ended';
+    /**
+     * Se a área aceita pedidos agora (`open`), se estão fechados (`closed`: desligada, sem data ou,
+     * por agora, em ativação pelo próprio) ou se a experimentação terminou pela data (`ended`).
+     */
+    requestWindow: 'open' | 'closed' | 'ended';
+    /** Com `ended`: o último dia da experimentação, por extenso («31 de agosto de 2027»). */
+    endedOn: string | null;
+    canRequest: boolean;
+    /**
+     * Há um pedido pendente, as condições mudaram depois dele e os pedidos estão abertos: falta
+     * aceitar a versão atual. Com os pedidos fechados é sempre `false`.
+     */
+    needsNewAcceptance: boolean;
+    /** Já tem a área por outra via (concessão manual, exceção ou plano). */
+    otherAccess: boolean;
+    /**
+     * Último dia da experimentação, «dd/mm/aaaa», só para o formulário devolver a data que teve à
+     * vista; `null` sem data em vigor. Para mostrar usa-se `untilLabel`.
+     */
+    until: string | null;
+    /** O mesmo dia por extenso («31 de agosto de 2027»). */
+    untilLabel: string | null;
+    /**
+     * Os pedidos estão abertos e o fim está a menos de ENDS_SOON_DAYS dias: um pedido feito agora
+     * pode não ser decidido antes do fim. Não promete nenhum prazo de resposta.
+     */
+    endsSoon: boolean;
+    /** Com a área ativa: até quando vai a concessão, por extenso. */
+    accessUntil: string | null;
+    request: {
+        status: 'pending' | 'approved' | 'declined' | 'cancelled';
+        statusLabel: string;
+        /** Por extenso («5 de janeiro de 2027»). */
+        createdAt: string;
+        decidedAt: string | null;
+    } | null;
+};
+
+/**
+ * A frase que explica ao professor em que ponto está o acesso. Uma só fonte para o ecrã do pedido,
+ * o ecrã de área indisponível e Configurações › Plano, para não dizerem coisas diferentes.
+ */
+export function experimentalAreaStatusMessage(
+    state: ExperimentalAreaState,
+): string | null {
+    if (state.status === 'active') {
+        return state.accessUntil
+            ? `A área está disponível até ${state.accessUntil}.`
+            : 'A área está disponível.';
+    }
+
+    // Um só estado «fechado»: diz-se que fechou e nunca se pede uma ação que já não é possível.
+    if (state.requestWindow !== 'open') {
+        return closedMessage(state);
+    }
+
+    if (state.request?.status === 'pending' && state.needsNewAcceptance) {
+        return 'As condições mudaram desde o seu pedido. Leia a versão atual e confirme para o pedido seguir.';
+    }
+
+    if (state.request?.status === 'pending') {
+        return `Pedido enviado em ${state.request.createdAt}. Está a aguardar resposta, sem precisar de fazer mais nada. Não é enviado e-mail: a resposta aparece no ecrã do pedido e em Configurações › Plano.`;
+    }
+
+    if (state.otherAccess) {
+        return state.canRequest && state.untilLabel
+            ? `Já tem acesso a esta área. Se pedir a experimentação, o acesso fica garantido até ${state.untilLabel}.`
+            : 'Já tem acesso a esta área.';
+    }
+
+    if (state.status === 'institution') {
+        return 'Numa conta institucional, o acesso a esta área é decidido pela administração da instituição.';
+    }
+
+    if (state.request?.status === 'declined') {
+        return state.canRequest
+            ? `O pedido de ${state.request.createdAt} não foi aprovado. Pode voltar a pedir; se precisar de esclarecimentos, fale connosco.`
+            : `O pedido de ${state.request.createdAt} não foi aprovado. Se precisar de esclarecimentos, fale connosco.`;
+    }
+
+    if (state.request?.status === 'cancelled') {
+        return `O pedido de ${state.request.createdAt} foi encerrado sem decisão.${state.canRequest ? ' Pode voltar a pedir.' : ''}`;
+    }
+
+    if (state.status === 'unavailable') {
+        return 'Neste momento, a experimentação desta área não está disponível para esta conta.';
+    }
+
+    return null;
+}
+
+/** Os pedidos fecharam ou a experimentação terminou: o que isso quer dizer para esta conta. */
+function closedMessage(state: ExperimentalAreaState): string {
+    const opening =
+        state.requestWindow === 'ended'
+            ? state.endedOn
+                ? `A experimentação terminou em ${state.endedOn}.`
+                : 'A experimentação terminou.'
+            : 'Os pedidos de acesso estão fechados.';
+
+    if (state.status === 'ended') {
+        return `${opening} O que registou não foi apagado: pode consultá-lo e exportá-lo.`;
+    }
+
+    if (state.request?.status === 'pending') {
+        return state.requestWindow === 'ended'
+            ? `${opening} O pedido de ${state.request.createdAt} já não pode ser aprovado; não precisa de fazer nada.`
+            : `${opening} O pedido de ${state.request.createdAt} continua registado; se for decidido, a resposta aparece no ecrã do pedido e em Configurações › Plano.`;
+    }
+
+    // A resposta a um pedido diz-se sempre, também com os pedidos fechados — é a resposta que o
+    // ecrã prometeu. «Pode voltar a pedir» só com os pedidos abertos, por isso aqui não se diz.
+    if (state.request?.status === 'declined') {
+        return `${opening} O pedido de ${state.request.createdAt} não foi aprovado. Se precisar de esclarecimentos, fale connosco.`;
+    }
+
+    if (state.request?.status === 'cancelled') {
+        return `${opening} O pedido de ${state.request.createdAt} foi encerrado sem decisão.`;
+    }
+
+    if (state.otherAccess) {
+        return `${opening} Continua a ter acesso a esta área por outra via.`;
+    }
+
+    if (state.status === 'institution') {
+        return `${opening} Numa conta institucional, o acesso a esta área é decidido pela administração da instituição.`;
+    }
+
+    return opening;
+}
+
+/** O estado numa palavra ou duas, para a entrada fixa em Configurações › Plano. */
+export function experimentalAreaStatusLabel(
+    state: ExperimentalAreaState,
+): string {
+    if (state.status === 'active') {
+        return state.accessUntil
+            ? `Disponível até ${state.accessUntil}`
+            : 'Disponível';
+    }
+
+    // A mesma ordem da frase (experimentalAreaStatusMessage): o pedido pendente vem antes do
+    // acesso por outra via, para o rótulo e o botão («Confirmar as condições atuais») dizerem o mesmo.
+    if (state.request?.status === 'pending') {
+        if (state.requestWindow === 'ended') {
+            return 'A experimentação terminou';
+        }
+
+        if (state.requestWindow === 'closed') {
+            return 'Pedido pendente · pedidos fechados';
+        }
+
+        return state.needsNewAcceptance
+            ? 'Confirmação das condições necessária'
+            : 'Pedido pendente';
+    }
+
+    if (state.requestWindow !== 'open') {
+        const closing =
+            state.requestWindow === 'ended'
+                ? 'a experimentação terminou'
+                : 'pedidos fechados';
+
+        // A resposta a um pedido mantém-se à vista, com o fecho ao lado.
+        if (state.request?.status === 'declined') {
+            return `Pedido recusado · ${closing}`;
+        }
+
+        if (state.request?.status === 'cancelled') {
+            return `Pedido encerrado sem decisão · ${closing}`;
+        }
+
+        if (state.otherAccess) {
+            return 'Já tem acesso';
+        }
+
+        return state.requestWindow === 'ended'
+            ? 'A experimentação terminou'
+            : 'Pedidos de acesso fechados';
+    }
+
+    if (state.otherAccess) {
+        return 'Já tem acesso';
+    }
+
+    if (state.status === 'institution') {
+        return 'Decide a administração da instituição';
+    }
+
+    if (state.request?.status === 'declined') {
+        return 'Pedido recusado';
+    }
+
+    if (state.request?.status === 'cancelled') {
+        return 'Pedido encerrado sem decisão';
+    }
+
+    return state.canRequest ? 'Pode pedir acesso experimental' : 'Indisponível';
+}
+
+/**
+ * A ação da entrada fixa em Configurações › Plano: o que se pode fazer a seguir, num botão.
+ * Leva sempre ao ecrã do pedido, exceto com a área disponível, que se abre diretamente.
+ */
+export function experimentalAreaAction(state: ExperimentalAreaState): {
+    label: string;
+    href: string;
+} {
+    if (state.status === 'active') {
+        return { label: 'Abrir a área', href: state.areaUrl };
+    }
+
+    if (state.canRequest) {
+        return {
+            label: state.needsNewAcceptance
+                ? 'Confirmar as condições atuais'
+                : 'Pedir acesso experimental',
+            href: state.requestUrl,
+        };
+    }
+
+    return {
+        label: state.request ? 'Ver o pedido' : 'Ver os detalhes',
+        href: state.requestUrl,
+    };
+}

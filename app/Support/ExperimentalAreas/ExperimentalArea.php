@@ -69,6 +69,18 @@ final class ExperimentalArea
      */
     public function endsAt(string $timezone): ?CarbonImmutable
     {
+        $end = $this->configuredEnd($timezone);
+
+        return $end === null || $end->isPast() ? null : $end;
+    }
+
+    /**
+     * O fim configurado, mesmo que já tenha passado: serve só para DIZER quando a experimentação
+     * terminou («A experimentação terminou em…»), nunca para conceder ou aceitar — para isso há
+     * `endsAt()`. Sem data, ou ilegível, nada.
+     */
+    public function configuredEnd(string $timezone): ?CarbonImmutable
+    {
         $value = config("lapis.experimental_areas.{$this->moduleKey}.until");
 
         if (! is_string($value) || preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts) !== 1
@@ -76,9 +88,13 @@ final class ExperimentalArea
             return null;
         }
 
-        $end = CarbonImmutable::createFromFormat('!Y-m-d', $value, $timezone)?->endOfDay();
+        return CarbonImmutable::createFromFormat('!Y-m-d', $value, $timezone)?->endOfDay()->setTimezone((string) config('app.timezone'));
+    }
 
-        return $end === null || $end->isPast() ? null : $end->setTimezone((string) config('app.timezone'));
+    /** Se a data de fim configurada já passou: a experimentação terminou, seja qual for o modo. */
+    public function hasEnded(string $timezone): bool
+    {
+        return $this->configuredEnd($timezone)?->isPast() ?? false;
     }
 
     /** Se a área aceita adesões agora: um modo ligado E uma data de fim no futuro. */

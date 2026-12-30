@@ -14,6 +14,9 @@ describe('auditEventLabel', () => {
     it('nomeia a adesão a uma área experimental', () => {
         expect(auditEventLabel('experimental_area.activated')).toBe('Área experimental ativada');
         expect(auditEventLabel('experimental_area.granted')).toBe('Área experimental concedida pela plataforma');
+        expect(auditEventLabel('experimental_area.requested')).toBe('Acesso experimental pedido');
+        expect(auditEventLabel('experimental_area.conditions_accepted')).toBe('Condições da área experimental aceites');
+        expect(auditEventLabel('experimental_area.request_approved')).toBe('Pedido de acesso experimental aprovado');
     });
 
     it('mostra «Ação registada», nunca a chave técnica, para um evento por nomear', () => {

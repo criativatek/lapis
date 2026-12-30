@@ -6,6 +6,8 @@ use App\Http\Middleware\Concerns\ChecksSafeHttpMethod;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\ExperimentalCapabilities;
+use App\Support\ExperimentalAreas\ExperimentalArea;
+use App\Support\ExperimentalAreas\ExperimentalAreaRequestState;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\RestrictedConclusion;
@@ -54,6 +56,7 @@ class RequireModule
                 return Inertia::render('ModuleUnavailable', [
                     'canManagePlan' => $request->user()?->ownsCurrentOrganization() ?? false,
                     'experimental' => $experimental,
+                    ...$this->experimentalAreaRequest($request, $module),
                 ])->toResponse($request)->setStatusCode(Response::HTTP_FORBIDDEN);
             }
 
@@ -76,5 +79,24 @@ class RequireModule
         }
 
         return $next($request);
+    }
+
+    /**
+     * Numa área experimental com os pedidos abertos (`request`), o ecrã diz se o professor pode pedir
+     * o acesso e em que estado está o pedido. Com a área em `off` (ou fora de uma área) não acrescenta
+     * nada: as props ficam exatamente as de antes.
+     *
+     * @return array<string, mixed>
+     */
+    private function experimentalAreaRequest(Request $request, string $module): array
+    {
+        $area = ExperimentalAreas::find($module);
+        $user = $request->user();
+
+        if ($area === null || $user === null || $area->activation() !== ExperimentalArea::REQUEST) {
+            return [];
+        }
+
+        return ['experimentalArea' => app(ExperimentalAreaRequestState::class)->for(app(CurrentOrganization::class)->get(), $user, $area)];
     }
 }

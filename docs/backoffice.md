@@ -478,3 +478,104 @@ nem versões de plano.
    consulta e exportação (`ReadOnly`) para quem aderiu — nunca fecha a quem lá tem trabalho; uma
    revogação fecha-a (`Locked`). Auditoria: `experimental_area.activated` (pelo próprio, na
    organização) e `experimental_area.granted` (pela plataforma).
+8. **Pedidos de acesso experimental** (Admin › Áreas experimentais, `/admin/experimental-access`;
+   só com a área em `request` há pedidos novos). O dono de uma conta pessoal pede em
+   `/areas-experimentais/educacao-especial` (botão «Pedir acesso experimental», também no ecrã de
+   área indisponível e na página pública das condições), aceitando no mesmo passo as condições
+   específicas (`docs/legal.md`). Um pedido **não tem texto livre** (organização, pessoa, área,
+   estado, quem decidiu) e há **um só pendente** por organização e área.
+   - **Aprovar** concede a área pelo caminho do ponto 7 (atribuição da plataforma até à data
+     comum). Se a conta já não puder aderir (suspensa, a encerrar, bloqueada, com o módulo
+     revogado) ou a área estiver em `off`, a aprovação é recusada e o pedido fica pendente.
+   - **Quatro olhos:** quem administra a plataforma não aprova o pedido da própria conta.
+   - Se as condições (versão, data de fim ou texto) mudaram desde o pedido, a aprovação é recusada
+     até o professor confirmar a versão atual, no mesmo pedido pendente.
+   - **Recusar** e **Encerrar sem decisão** só fecham o pedido. O professor vê sempre a resposta,
+     também com os pedidos fechados ou depois do fim («Os pedidos de acesso estão fechados. O
+     pedido de … não foi aprovado»; no Plano, «Pedido recusado · pedidos fechados»). Só pode voltar
+     a pedir enquanto os pedidos estiverem abertos. A diferença vê-se dos dois lados:
+     - **Recusar** é uma decisão: o professor vê «não foi aprovado», com «Falar connosco» e, com
+       os pedidos abertos, «Pedir novamente»;
+     - **Encerrar sem decisão** (estado `cancelled`) é para um engano, um pedido repetido ou um que
+       deixou de fazer sentido, por exemplo depois do fim. O professor vê «encerrado sem decisão».
+       Não se chama «Anular», porque esse é o rótulo do padrão de desfazer (`docs/usabilidade.md`
+       §8).
+   - **Aprovar todos os pendentes** é uma ação **secundária**: serve a passagem à ativação
+     autónoma (Fase 2), não o dia a dia da Fase 1. Aprova um a um, e os que não possam ser
+     aprovados ficam pendentes e contam-se no aviso.
+   - **Duplicado:** há um só pendente por organização e área (o bloqueio da organização serializa
+     dois cliques e a unicidade na base de dados é a última defesa). Um segundo envio com as
+     condições em vigor é recusado com «Já tem um pedido pendente». Com as condições mudadas, o
+     envio grava a nova aceitação no MESMO pedido. A leitura do pendente não leva `FOR UPDATE`:
+     o bloqueio da organização basta, e um `FOR UPDATE` sobre um pendente inexistente bloquearia
+     em MySQL o intervalo do índice, e com ele os pedidos de outras organizações.
+   - **Um só estado «fechado»** (`requestWindow` em `ExperimentalAreaRequestState`): `open` (em
+     `request` e antes do fim), `closed` (desligada, sem data ou em `self_service`) ou `ended` (a
+     data de fim já passou, seja qual for o modo). Fechado, nenhum ecrã pede uma ação impossível:
+     - o ecrã do pedido, o de área indisponível e Configurações › Plano dizem «Os pedidos de
+       acesso estão fechados» ou «A experimentação terminou em 31 de agosto de 2027», no formato
+       longo do site público;
+     - um pendente nunca pede «confirme as condições» com os pedidos fechados;
+     - depois do fim, o pendente «já não pode ser aprovado».
+   - **Envio com os pedidos fechados entretanto** (o formulário ficou aberto): volta ao ecrã do
+     pedido, sem pedido nem aceitação, com «Os pedidos de acesso fecharam entretanto» ou «A
+     experimentação terminou». Não dá um 404. Quem viu o ecrã aberto continua a vê-lo nessa sessão
+     (marca na sessão, pela pessoa e pela organização), por isso recarregar diz que fechou. Para quem nunca o viu nem
+     tem história, com a área desligada, o endereço continua a dar 404.
+   - Um pedido decidido não volta a ser decidido; pedidos e aceitações nunca se apagam.
+   - O professor vê o estado (pendente, aprovado, recusado, encerrado sem decisão) no ecrã do
+     pedido, no ecrã de área indisponível e em Configurações › Plano. **Não se enviam emails**, e o
+     ecrã di-lo: «a resposta aparece no ecrã do pedido e em Configurações › Plano».
+   - Numa sessão de suporte técnico ninguém pede nem decide (403). Numa instituição o estado é
+     «decide a administração» e não há pedido.
+   - **Aprovar todos os pendentes** só aprova até ao último pedido pendente que estava à vista
+     quando se carregou no botão; um pedido que chegue depois fica para a próxima vez.
+   - **Configurações › Plano** mostra uma entrada fixa «Educação Especial e Inclusão», com o estado
+     e um botão de 44 px conforme o estado: «Pedir acesso experimental», «Confirmar as condições
+     atuais», «Ver o pedido», «Ver os detalhes» ou, com a área ativa, «Abrir a área». Aparece com
+     os pedidos abertos ou quando o professor tem pedido, aceitação ou concessão; depois do fim,
+     só para quem tem história. O ecrã do pedido continua a abrir para esse professor mesmo com a
+     área desligada (sem pedir). Em `self_service` a entrada e o ecrã só existem para quem tem
+     história, e dizem que os pedidos estão fechados.
+     Com a área ativa mostra a data da concessão do professor; quem já tem o módulo por outra via
+     (atribuição manual, exceção, plano) vê «Já tem acesso».
+   - A exportação pessoal leva `configuracao/areas-experimentais.csv` (pedidos e aceitações da
+     pessoa, só metadados) quando existirem.
+   - Auditoria só com ids: `experimental_area.requested` (na organização),
+     `experimental_area.request_approved`, `…request_declined`, `…request_cancelled` e
+     `…requests_approved_in_bulk` (plataforma).
+
+   **Ordem de ativação** (cada passo só depois de o anterior estar em produção e verificado):
+   1. Texto das condições revisto e `version` final; data de vigência em
+      `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_CONDITIONS_FROM` e último dia em
+      `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL`.
+   2. Inclusão em Pro/Institucional e aviso prévio preparados (ver o ponto 3 abaixo) com data
+      anterior a `UNTIL`.
+   3. `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION=request`, `php artisan config:cache`, e
+      verificação: `/condicoes-educacao-especial` abre, o ecrã do pedido abre, a fila do Backoffice
+      está vazia.
+   4. Só depois, se decidido, `self_service`, e **só quando a ativação pelo próprio professor
+      (PR-5) estiver em produção**. Até lá, `self_service` não oferece ação nenhuma: o ecrã diz
+      que os pedidos estão fechados. Antes de mudar, decidir os pendentes: «Aprovar todos os
+      pendentes» (que também funciona em `self_service`) ou «Encerrar sem decisão» os que não
+      devam seguir. Para fechar: `off` (os pedidos e aceitações ficam; quem tem história continua a
+      ver o estado e o texto que aceitou, com «Aceite em <data>»). Depois do fim, os pendentes que
+      restem fecham-se com «Encerrar sem decisão»: já não podem ser aprovados (a aprovação di-lo).
+      Com `off`, ou sem data, a aprovação diz que os pedidos estão fechados **de momento**: o pedido
+      fica pendente e pode ser aprovado quando a área reabrir.
+      **Condição da PR-5:** em `self_service` não há formulário de pedido, por isso um pendente cujas
+      condições mudaram não pode ser confirmado pelo professor nem aprovado. A ativação pelo próprio
+      tem de resolver esse caso antes de se ligar `self_service`.
+
+   **Procedimento — alterar a data de fim ou o texto das condições.**
+   1. `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL` e o texto de `config/experimental_area_conditions.php`
+      fazem parte do que cada professor aceitou (fica guardada a cópia do texto, o seu sha256 e a
+      data). **Depois da primeira aceitação em produção, nenhum dos dois se altera sem um aviso na
+      aplicação com pelo menos 30 dias de antecedência** — é o que as próprias condições prometem.
+   2. Mudar o texto obriga a mudar a `version`. Uma mudança (texto ou data) deixa os pedidos
+      pendentes à espera de nova confirmação do professor, no mesmo pedido; a aprovação recusa-os
+      até lá.
+   3. As condições prometem a inclusão em Pro e Institucional sem suplemento depois da
+      experimentação e o aviso prévio: **a publicação das versões de plano com `accompaniment`
+      (PR-8) e o aviso na aplicação (PR-7) têm de estar em produção antes do dia de
+      `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL`.**
