@@ -52,7 +52,7 @@ defineProps<{
 
         <TextLink
             :href="editProfile()"
-            class="mx-auto flex min-h-11 items-center px-1 text-sm"
+            class="mx-auto flex min-h-11 w-fit items-center px-1 text-sm"
             data-test="verify-email-fix-address"
         >
             Corrigir o endereço
