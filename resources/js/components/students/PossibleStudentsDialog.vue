@@ -41,8 +41,8 @@ const emit = defineEmits<{
     'create-new': [];
 }>();
 
-// Todos os parecidos já estão nesta turma: não há nada a acrescentar, nem por quem dá suporte nem
-// pelo professor, e o texto não o sugere.
+// Todos os parecidos já estão nesta turma: não há nada a acrescentar. Só muda o texto da sessão de
+// suporte técnico (ramo sem «Usar este aluno»); o texto do professor fica como estava.
 const allAlreadyInClass = computed(() => props.candidates.length > 0 && props.candidates.every((student) => student.already_in_class));
 </script>
 
