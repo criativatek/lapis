@@ -38,6 +38,17 @@ const requestLabel = computed(() => {
         : undefined;
 });
 
+// Depois do fim, a área já não está «em fase experimental»: diz-se que a experimentação terminou.
+const title = computed(() => {
+    if (props.experimentalArea?.requestWindow === 'ended') {
+        return 'A experimentação desta área terminou.';
+    }
+
+    return props.experimental
+        ? 'Esta área está em fase experimental.'
+        : 'Esta funcionalidade não está incluída no plano atual.';
+});
+
 const description = computed(() => {
     const area = props.experimentalArea;
 
@@ -67,15 +78,7 @@ const description = computed(() => {
     <Head title="Funcionalidade não incluída" />
 
     <div class="mx-auto w-full max-w-2xl p-4">
-        <EmptyState
-            :icon="Lock"
-            :title="
-                experimental
-                    ? 'Esta área está em fase experimental.'
-                    : 'Esta funcionalidade não está incluída no plano atual.'
-            "
-            :description="description"
-        >
+        <EmptyState :icon="Lock" :title="title" :description="description">
             <template #action>
                 <div class="flex flex-wrap justify-center gap-2">
                     <Button as-child variant="outline">

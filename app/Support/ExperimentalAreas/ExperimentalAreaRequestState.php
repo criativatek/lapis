@@ -26,6 +26,12 @@ final class ExperimentalAreaRequestState
     /** A data de fim configurada já passou: a experimentação terminou. */
     public const ENDED = 'ended';
 
+    /**
+     * Nos últimos dias da campanha, o ecrã avisa que um pedido feito agora pode não ser decidido
+     * antes do fim. É um limiar de aviso, não um prazo de resposta: nenhum prazo é prometido.
+     */
+    public const ENDS_SOON_DAYS = 14;
+
     public function __construct(private ExperimentalAreaActivation $activation, private Entitlements $entitlements) {}
 
     /**
@@ -63,7 +69,7 @@ final class ExperimentalAreaRequestState
     }
 
     /**
-     * @return array{key: string, name: string, requestUrl: string, conditionsUrl: string, conditionsAvailable: bool, areaUrl: string, status: string, requestWindow: string, endedOn: string|null, canRequest: bool, needsNewAcceptance: bool, otherAccess: bool, until: string|null, untilLabel: string|null, accessUntil: string|null, request: array{status: string, statusLabel: string, createdAt: string, decidedAt: string|null}|null}
+     * @return array{key: string, name: string, requestUrl: string, conditionsUrl: string, conditionsAvailable: bool, areaUrl: string, status: string, requestWindow: string, endedOn: string|null, canRequest: bool, needsNewAcceptance: bool, otherAccess: bool, until: string|null, untilLabel: string|null, endsSoon: bool, accessUntil: string|null, request: array{status: string, statusLabel: string, createdAt: string, decidedAt: string|null}|null}
      */
     public function for(Organization $organization, User $user, ExperimentalArea $area): array
     {
@@ -114,6 +120,7 @@ final class ExperimentalAreaRequestState
             // é o mesmo dia por extenso, para ler.
             'until' => ExperimentalAreaConditions::until($area, $timezone),
             'untilLabel' => $endsAt === null ? null : self::longDate($endsAt, $timezone),
+            'endsSoon' => $window === self::OPEN && $endsAt !== null && $endsAt->lessThanOrEqualTo(now()->addDays(self::ENDS_SOON_DAYS)),
             'accessUntil' => $accessUntil,
             'request' => $latest === null ? null : [
                 'status' => $latest->status->value,

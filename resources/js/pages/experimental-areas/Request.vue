@@ -110,6 +110,21 @@ function submit(): void {
             <span>{{ message }}</span>
         </p>
 
+        <!-- Últimos dias da campanha: um pedido feito agora pode não chegar a ser
+             decidido. Diz-se a data do fim, sem prometer prazos de resposta. -->
+        <p
+            v-if="
+                area.endsSoon &&
+                area.untilLabel &&
+                (area.canRequest || area.request?.status === 'pending')
+            "
+            class="text-sm text-muted-foreground"
+            data-test="experimental-area-ends-soon"
+        >
+            Os pedidos feitos agora podem não ser decididos antes do fim, a
+            {{ area.untilLabel }}.
+        </p>
+
         <!-- Fora do formulário: com os pedidos fechados entretanto não há formulário,
              e o motivo tem de se ver na mesma. -->
         <InputError :message="form.errors.area" />

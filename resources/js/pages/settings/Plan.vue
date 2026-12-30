@@ -466,7 +466,7 @@ function formatDate(iso: string): string {
         <!-- Áreas experimentais: uma entrada fixa por área, para voltar ao
              pedido (estado, recusa, confirmação das condições). Só existe com
              os pedidos abertos ou com história na área. É também aqui que a
-             resposta a um pedido aparece: não se enviam emails. -->
+             resposta a um pedido aparece: não se enviam e-mails. -->
         <div
             v-if="experimentalAreas?.length"
             class="space-y-3 rounded-lg border border-border p-4"

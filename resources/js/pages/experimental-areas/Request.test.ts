@@ -38,6 +38,7 @@ function area(
         otherAccess: false,
         until: '30/06/2027',
         untilLabel: '30 de junho de 2027',
+        endsSoon: false,
         accessUntil: null,
         request: null,
         ...overrides,
@@ -283,5 +284,47 @@ describe('experimental-areas/Request', () => {
         ).toBe('Os pedidos de acesso estão fechados.');
         expect(wrapper.text()).toContain('pedidos de acesso fechados');
         expect(wrapper.text()).not.toContain('experimentação gratuita');
+    });
+    it('nos últimos dias avisa que o pedido pode não ser decidido antes do fim', () => {
+        const near = mount(Request, {
+            props: {
+                area: area({ endsSoon: true }),
+                conditions,
+                supportSession: false,
+            },
+        });
+        const far = mount(Request, {
+            props: { area: area(), conditions, supportSession: false },
+        });
+
+        expect(
+            near.find('[data-test="experimental-area-ends-soon"]').text(),
+        ).toBe(
+            'Os pedidos feitos agora podem não ser decididos antes do fim, a 30 de junho de 2027.',
+        );
+        expect(
+            far.find('[data-test="experimental-area-ends-soon"]').exists(),
+        ).toBe(false);
+    });
+
+    it('as mensagens dizem «e-mail», como no login', () => {
+        const wrapper = mount(Request, {
+            props: {
+                area: area({
+                    canRequest: false,
+                    request: {
+                        status: 'pending',
+                        statusLabel: 'Pendente',
+                        createdAt: '15 de outubro de 2026',
+                        decidedAt: null,
+                    },
+                }),
+                conditions,
+                supportSession: false,
+            },
+        });
+
+        expect(wrapper.text()).toContain('Não é enviado e-mail');
+        expect(wrapper.text()).not.toMatch(/\bemail\b/);
     });
 });

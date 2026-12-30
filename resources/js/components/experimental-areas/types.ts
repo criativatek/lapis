@@ -31,6 +31,11 @@ export type ExperimentalAreaState = {
     until: string | null;
     /** O mesmo dia por extenso («31 de agosto de 2027»). */
     untilLabel: string | null;
+    /**
+     * Os pedidos estão abertos e o fim está a menos de ENDS_SOON_DAYS dias: um pedido feito agora
+     * pode não ser decidido antes do fim. Não promete nenhum prazo de resposta.
+     */
+    endsSoon: boolean;
     /** Com a área ativa: até quando vai a concessão, por extenso. */
     accessUntil: string | null;
     request: {
@@ -65,7 +70,7 @@ export function experimentalAreaStatusMessage(
     }
 
     if (state.request?.status === 'pending') {
-        return `Pedido enviado em ${state.request.createdAt}. Está a aguardar resposta, sem precisar de fazer mais nada. Não é enviado email: a resposta aparece no ecrã do pedido e em Configurações › Plano.`;
+        return `Pedido enviado em ${state.request.createdAt}. Está a aguardar resposta, sem precisar de fazer mais nada. Não é enviado e-mail: a resposta aparece no ecrã do pedido e em Configurações › Plano.`;
     }
 
     if (state.otherAccess) {

@@ -25,6 +25,7 @@ function state(
         otherAccess: false,
         until: '30/06/2027',
         untilLabel: '30 de junho de 2027',
+        endsSoon: false,
         accessUntil: null,
         request: null,
         ...overrides,

@@ -1040,6 +1040,27 @@ class ExperimentalAccessRequestTest extends TestCase
     }
 
     #[Test]
+    public function in_the_last_days_the_screen_warns_without_promising_a_deadline(): void
+    {
+        $this->open();
+
+        // Longe do fim, sem aviso.
+        $this->travelTo(Carbon::parse('2027-06-15 12:00:00', 'Europe/Lisbon'));
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.endsSoon', false));
+
+        // A 14 dias do fim (30/06 às 23:59:59), com aviso.
+        $this->travelTo(Carbon::parse('2027-06-17 00:00:00', 'Europe/Lisbon'));
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.endsSoon', true)->where('area.untilLabel', '30 de junho de 2027'));
+
+        // Com os pedidos fechados, nunca.
+        $this->open(ExperimentalArea::OFF);
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.endsSoon', false));
+    }
+
+    #[Test]
     public function the_cancelled_status_is_not_called_annulled(): void
     {
         $this->assertSame('Encerrado sem decisão', ExperimentalAccessRequestStatus::Cancelled->label());

@@ -76,6 +76,7 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
         otherAccess: false,
         until: '30/06/2027',
         untilLabel: '30 de junho de 2027',
+        endsSoon: false,
         accessUntil: null,
         request: null,
     };
@@ -206,6 +207,10 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
         expect(wrapper.text()).toContain(
             'A experimentação terminou em 30 de junho de 2027.',
         );
+        expect(wrapper.text()).toContain(
+            'A experimentação desta área terminou.',
+        );
+        expect(wrapper.text()).not.toContain('em fase experimental');
         expect(wrapper.text()).not.toContain('confirme');
         expect(wrapper.text()).not.toContain('Confirmar as condições');
         expect(
