@@ -6,6 +6,7 @@ use App\Actions\Accounts\AnonymiseClosedAccount;
 use App\Actions\DataExports\GenerateDataExport;
 use App\Actions\Organizations\LeaveOrganization;
 use App\Actions\Sharing\CrossAccountShares;
+use App\Http\Middleware\RequireMaterialSharing;
 use App\Mail\PersonalCollaborationNoticeMail;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
@@ -505,6 +506,30 @@ class CrossAccountShareTest extends TestCase
         $this->assertStringNotContainsString('Ficha de leitura', $raw);
     }
 
+    /**
+     * O elemento e a origem da cópia (com a versão da fotografia) gravam-se na mesma transação: se a
+     * origem falhar, não fica nenhum elemento na turma da destinatária nem o registo da cópia.
+     */
+    #[Test]
+    public function when_the_copy_origin_fails_no_instrument_is_left_behind(): void
+    {
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $share = $this->lastShare();
+        $this->accept($this->recipient, $this->recipientOrg, $share);
+        $shared = $this->sharedOnCreatePage($share);
+        $this->assertNotNull($shared);
+        InstrumentOrigin::creating(fn (): never => throw new \RuntimeException('Falha simulada da origem.'));
+
+        $this->copy($shared, [])->assertServerError();
+
+        $this->inTenant($this->recipientOrg, function (): void {
+            $this->assertSame(0, Instrument::query()->where('class_id', $this->recipientClass->id)->count());
+            $this->assertSame(0, AuditEvent::query()->where('event', 'instrument.created')->count());
+        });
+        $this->assertSame(0, InstrumentOrigin::query()->withoutGlobalScope('organization')->count());
+        $this->assertSame(0, AuditEvent::query()->withoutGlobalScope('organization')->where('event', 'cross_account_share.copied')->count());
+    }
+
     #[Test]
     public function editing_the_original_changes_neither_the_snapshot_nor_the_copy(): void
     {
@@ -858,6 +883,59 @@ class CrossAccountShareTest extends TestCase
             ->assertNotFound();
         $props = $this->props($asSupport($this->recipient, $this->recipientOrg)->get("/classes/{$this->recipientClass->ulid}/instruments/create"));
         $this->assertArrayNotHasKey('sharedInstruments', $props);
+    }
+
+    /**
+     * Numa sessão de suporte, nem a porta (`material-sharing`, 404) nem o controlador (403, a recusa
+     * da sessão de suporte) deixam remover da lista, denunciar, retirar ou pré-visualizar. A porta e
+     * a guarda verificam-se em separado: sem a porta, cada ação recusa com a mensagem da sessão de
+     * suporte, e nada muda.
+     */
+    #[Test]
+    public function a_support_session_neither_dismisses_nor_reports_nor_revokes(): void
+    {
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $share = $this->lastShare();
+        $this->accept($this->recipient, $this->recipientOrg, $share);
+        $this->flushSession();
+
+        $refusal = __('Não é possível realizar esta ação durante uma sessão de suporte.');
+        $asSupport = fn (User $user, Organization $organization) => $this->actAs($user, $organization)->withSession(['impersonator_id' => 999]);
+        $writes = [
+            'material-sharing.dismiss' => [$this->recipient, $this->recipientOrg, "/colaboracao/materiais/{$share->ulid}/remover", []],
+            'material-sharing.report' => [$this->recipient, $this->recipientOrg, "/colaboracao/materiais/{$share->ulid}/denunciar", ['note' => '']],
+            'instruments.account-shares.preview' => [$this->author, $this->authorOrg, "/instruments/{$this->instrument->ulid}/partilhas-externas/pre-visualizacao", ['email' => 'outra@example.test']],
+        ];
+
+        // Pela porta: 404, como se as rotas não existissem.
+        foreach ($writes as $name => [$user, $organization, $url, $payload]) {
+            $asSupport($user, $organization)->post($url, $payload)->assertNotFound();
+        }
+
+        // Pelo controlador, sem a porta: a recusa da sessão de suporte, sempre.
+        $this->withoutMiddleware(RequireMaterialSharing::class);
+        foreach ($writes as $name => [$user, $organization, $url, $payload]) {
+            $response = $asSupport($user, $organization)->post($url, $payload);
+            $this->assertSame(403, $response->getStatusCode(), "{$name} não recusou na sessão de suporte.");
+            $this->assertSame($refusal, $response->exception?->getMessage(), "{$name} recusou por outro motivo.");
+        }
+
+        // Retirar não tem porta: o controlador recusa (403), pelas duas rotas.
+        foreach ([
+            "/colaboracao/materiais/{$share->ulid}/retirar",
+            "/instruments/{$this->instrument->ulid}/partilhas-externas/{$share->ulid}/retirar",
+        ] as $url) {
+            $response = $asSupport($this->author, $this->authorOrg)->post($url);
+            $this->assertSame(403, $response->getStatusCode(), "{$url} não recusou na sessão de suporte.");
+            $this->assertSame($refusal, $response->exception?->getMessage());
+        }
+
+        $share->refresh();
+        $this->assertSame(CollaborationInvitationStatus::Accepted, $share->status);
+        $this->assertNull($share->dismissed_at);
+        $this->assertNotNull($share->snapshot);
+        $this->assertSame(0, SupportRequest::query()->withoutGlobalScope('organization')->count());
+        $this->assertSame(1, CrossAccountShare::query()->count());
     }
 
     // ------------------------------------------------------------------ planos, fim de vida

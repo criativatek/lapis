@@ -53,6 +53,15 @@ class ExperimentalAccessRequestTest extends TestCase
 
     private const UNTIL = '2027-06-30';
 
+    /**
+     * O dia fictício dos testes: depois da data legal da Educação Especial (que não pode ser anterior a
+     * `PrivacyVersion::SPECIAL_EDUCATION_FIRST_DATE`). Sem essa data alcançada a área está fechada —
+     * ver `ExperimentalAreaLegalDateTest`.
+     */
+    private const TODAY = '2027-01-04';
+
+    private const LEGAL_DATE = '2027-01-01';
+
     private const REQUEST_URL = '/areas-experimentais/educacao-especial';
 
     private User $teacher;
@@ -65,9 +74,12 @@ class ExperimentalAccessRequestTest extends TestCase
     {
         parent::setUp();
 
-        $this->freezeToday();
+        $this->freezeToday(self::TODAY);
         $this->withoutVite();
-        config(['lapis.experimental_areas.accompaniment' => ['activation' => 'off', 'until' => null, 'conditions_from' => null]]);
+        config([
+            'lapis.experimental_areas.accompaniment' => ['activation' => 'off', 'until' => null, 'conditions_from' => null],
+            'lapis.legal.special_education_effective_from' => self::LEGAL_DATE,
+        ]);
 
         $this->teacher = User::factory()->create(['name' => 'Professora Fictícia do Pedido']);
         $this->organization = $this->teacher->personalOrganization();
@@ -235,7 +247,7 @@ class ExperimentalAccessRequestTest extends TestCase
 
         // Sem página de vigência configurada, a página aberta não mostra nenhuma data de vigência.
         $this->travelBack();
-        $this->freezeToday();
+        $this->freezeToday(self::TODAY);
         $this->get('/condicoes-educacao-especial')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('document.effective_from', null));
 
@@ -421,6 +433,14 @@ class ExperimentalAccessRequestTest extends TestCase
             ->post("/admin/experimental-access/{$request->ulid}/approve")->assertForbidden();
         $this->actingAs($this->admin)->withSession(['impersonator_id' => $this->admin->id])
             ->post('/admin/experimental-access/approve-pending', ['area' => 'accompaniment'])->assertForbidden();
+
+        // Nem recusa, nem encerra sem decisão: a recusa é a da sessão de suporte.
+        foreach (['decline', 'cancel'] as $decision) {
+            $response = $this->actingAs($this->admin)->withSession(['impersonator_id' => $this->admin->id])
+                ->post("/admin/experimental-access/{$request->ulid}/{$decision}");
+            $this->assertSame(403, $response->getStatusCode(), "{$decision} não recusou na sessão de suporte.");
+            $this->assertSame(__('Não é possível realizar esta ação durante uma sessão de suporte.'), $response->exception?->getMessage());
+        }
 
         $this->assertSame(ExperimentalAccessRequestStatus::Pending, $request->fresh()?->status);
         $this->assertSame(0, $this->grants($this->organization));
@@ -1120,7 +1140,7 @@ class ExperimentalAccessRequestTest extends TestCase
 
         // Com a área desligada, o mesmo; o ecrã do pedido abre para quem tem história, sem pedir.
         $this->travelBack();
-        $this->freezeToday();
+        $this->freezeToday(self::TODAY);
         config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-1']);
         $this->open(ExperimentalArea::OFF);
         $this->actingAs($this->teacher)->get('/condicoes-educacao-especial')->assertOk()

@@ -46,6 +46,9 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         config([
             'lapis.higher_education.self_service_enabled' => false,
             'lapis.higher_education.experimental_until' => null,
+            // A versão da Política que descreve a área, já em vigor: sem ela a área está fechada em
+            // todas as superfícies (ver `ExperimentalAreaLegalDateTest`).
+            'lapis.legal.special_education_effective_from' => '2027-01-04',
         ]);
     }
 

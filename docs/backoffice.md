@@ -510,7 +510,8 @@ nem versões de plano.
      o bloqueio da organização basta, e um `FOR UPDATE` sobre um pendente inexistente bloquearia
      em MySQL o intervalo do índice, e com ele os pedidos de outras organizações.
    - **Um só estado «fechado»** (`requestWindow` em `ExperimentalAreaRequestState`): `open` (em
-     `request` e antes do fim), `closed` (desligada, sem data ou em `self_service`) ou `ended` (a
+     `request`, antes do fim e com a data legal alcançada), `closed` (desligada, sem data, sem a
+     data legal `LAPIS_LEGAL_SPECIAL_EDUCATION_DATE` alcançada ou em `self_service`) ou `ended` (a
      data de fim já passou, seja qual for o modo). Fechado, nenhum ecrã pede uma ação impossível:
      - o ecrã do pedido, o de área indisponível e Configurações › Plano dizem «Os pedidos de
        acesso estão fechados» ou «A experimentação terminou em 31 de agosto de 2027», no formato
@@ -546,6 +547,10 @@ nem versões de plano.
      `…requests_approved_in_bulk` (plataforma).
 
    **Ordem de ativação** (cada passo só depois de o anterior estar em produção e verificado):
+   0. **A versão da Política e do Acordo que descreve a área em vigor**
+      (`LAPIS_LEGAL_SPECIAL_EDUCATION_DATE` alcançada; procedimento em `docs/legal.md`). Sem ela a
+      área está fechada em todas as superfícies, seja qual for o modo: as condições remetem para a
+      Política em vigor, que ainda não a descreveria (`ExperimentalArea::legalTextInForce()`).
    1. Texto das condições revisto e `version` final; data de vigência em
       `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_CONDITIONS_FROM` e último dia em
       `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL`.
@@ -561,8 +566,8 @@ nem versões de plano.
       devam seguir. Para fechar: `off` (os pedidos e aceitações ficam; quem tem história continua a
       ver o estado e o texto que aceitou, com «Aceite em <data>»). Depois do fim, os pendentes que
       restem fecham-se com «Encerrar sem decisão»: já não podem ser aprovados (a aprovação di-lo).
-      Com `off`, ou sem data, a aprovação diz que os pedidos estão fechados **de momento**: o pedido
-      fica pendente e pode ser aprovado quando a área reabrir.
+      Com `off`, sem data ou sem a data legal alcançada, a aprovação diz que os pedidos estão
+      fechados **de momento**: o pedido fica pendente e pode ser aprovado quando a área reabrir.
       **Condição da PR-5:** em `self_service` não há formulário de pedido, por isso um pendente cujas
       condições mudaram não pode ser confirmado pelo professor nem aprovado. A ativação pelo próprio
       tem de resolver esse caso antes de se ligar `self_service`.

@@ -4,6 +4,7 @@ namespace App\Support\ExperimentalAreas;
 
 use App\Models\CapabilityGrant;
 use App\Models\Organization;
+use App\Support\Legal\PrivacyVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -97,10 +98,29 @@ final class ExperimentalArea
         return $this->configuredEnd($timezone)?->isPast() ?? false;
     }
 
-    /** Se a área aceita adesões agora: um modo ligado E uma data de fim no futuro. */
+    /**
+     * Se a área aceita adesões agora: um modo ligado, uma data de fim no futuro E o texto legal que a
+     * descreve já em vigor (`legalTextInForce()`). Sem esse texto a área está fechada em todas as
+     * superfícies — site, pedido, condições, aprovação e ativação autónoma —, porque as condições
+     * remetem para a Política em vigor e esta ainda não a descreveria.
+     */
     public function isOpen(string $timezone): bool
     {
-        return $this->activation() !== self::OFF && $this->endsAt($timezone) !== null;
+        return $this->activation() !== self::OFF && $this->endsAt($timezone) !== null && $this->legalTextInForce();
+    }
+
+    /**
+     * Se a versão dos documentos legais que descreve esta área já está em vigor. Na Educação Especial
+     * e Inclusão é a data `lapis.legal.special_education_effective_from` alcançada
+     * (`PrivacyVersion::describesSpecialEducation()`). Uma área sem texto legal declarado aqui conta
+     * como não descrita, e por isso fechada: abrir uma área nova obriga a dizer que texto a cobre.
+     */
+    public function legalTextInForce(): bool
+    {
+        return match ($this->moduleKey) {
+            ExperimentalAreas::ACCOMPANIMENT => PrivacyVersion::describesSpecialEducation(),
+            default => false,
+        };
     }
 
     /**

@@ -22,9 +22,11 @@ use Throwable;
 /**
  * A MATRIZ DA SESSÃO DE SUPORTE: cada rota de escrita (POST/PUT/PATCH/DELETE) da Educação
  * Especial e Inclusão (`accompaniment.*`), das medidas da turma (`interventions.*`, seletivas
- * e adicionais incluídas), da caracterização pedagógica (`*characterisation*`) e as de
- * ALSO_COVERED (exceções às adaptações, comentários e notas dos elementos) recusa com 403
- * quando a sessão tem `impersonator_id`.
+ * e adicionais incluídas), da caracterização pedagógica (`*characterisation*`), da partilha de
+ * materiais entre contas (`material-sharing.*`, `instruments.account-shares.*`), do pedido de
+ * acesso a uma área experimental e da sua decisão pela plataforma (`experimental-areas.request`,
+ * `admin.experimental-access.*`) e as de ALSO_COVERED (exceções às adaptações, comentários e notas
+ * dos elementos) recusa com 403 quando a sessão tem `impersonator_id`.
  *
  * Percorre as rotas REGISTADAS: uma rota nova nestes nomes sem a guarda faz este teste falhar.
  * Chama a ação do controlador diretamente — sem associação de modelos nem middleware — com a
@@ -32,7 +34,8 @@ use Throwable;
  * suporte, e exige a mensagem dessa recusa (não uma qualquer 403). O comportamento completo,
  * com pedido HTTP real e a prova de que nada fica gravado, está em
  * AccompanimentWritesDuringSupportSessionTest, CharacterisationWritesDuringSupportSessionTest e
- * ClassMeasureWritesDuringSupportSessionTest.
+ * ClassMeasureWritesDuringSupportSessionTest; para as rotas da partilha entre contas e das áreas
+ * experimentais, em CrossAccountShareTest e ExperimentalAccessRequestTest (`a_support_session_*`).
  */
 class SupportSessionWriteRouteMatrixTest extends TestCase
 {
@@ -46,6 +49,21 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
     private const EXEMPT = [
         'accompaniment.students.search' => 'pesquisa de alunos para o formulário de novo acompanhamento: POST só para não pôr o nome na URL; não grava nada',
         'accompaniment.students.possible' => 'alunos parecidos com o nome escrito: mesma leitura em POST; não grava nada',
+        'instruments.account-shares.preview' => 'pré-visualização do que a pessoa vai receber: POST só para não pôr a mensagem nem o email na URL; não grava nada (e também recusa numa sessão de suporte — CrossAccountShareTest)',
+    ];
+
+    /**
+     * Prefixos de nomes de rota cobertos, além de `accompaniment.` e `interventions.`: a partilha
+     * de materiais entre contas e a decisão dos pedidos de acesso experimental pela plataforma.
+     *
+     * @var list<string>
+     */
+    private const COVERED_PREFIXES = [
+        'accompaniment.',
+        'interventions.',
+        'material-sharing.',
+        'instruments.account-shares.',
+        'admin.experimental-access.',
     ];
 
     private const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
@@ -66,6 +84,7 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         'instruments.items.notes',
         'higher-education.grids.comment.update',
         'classes.existing-students.store',
+        'experimental-areas.request',
     ];
 
     /**
@@ -77,9 +96,8 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
 
         foreach (Route::getRoutes()->getRoutes() as $route) {
             $name = (string) $route->getName();
-            $covered = str_starts_with($name, 'accompaniment.')
+            $covered = array_filter(self::COVERED_PREFIXES, fn (string $prefix): bool => str_starts_with($name, $prefix)) !== []
                 || in_array($name, self::ALSO_COVERED, true)
-                || str_starts_with($name, 'interventions.')
                 || str_contains($name, 'characterisation');
 
             if ($covered && array_intersect($route->methods(), self::WRITE_METHODS) !== []) {
@@ -135,6 +153,15 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         }
         foreach (['store', 'bulk-status', 'update', 'status.update', 'reviews.store', 'destroy', 'batch.destroy'] as $intervention) {
             $this->assertContains("interventions.{$intervention}", $checked);
+        }
+        foreach (['respond', 'dismiss', 'report', 'revoke'] as $materialSharing) {
+            $this->assertContains("material-sharing.{$materialSharing}", $checked);
+        }
+        foreach (['store', 'revoke'] as $accountShare) {
+            $this->assertContains("instruments.account-shares.{$accountShare}", $checked);
+        }
+        foreach (['approve', 'approve-pending', 'decline', 'cancel'] as $decision) {
+            $this->assertContains("admin.experimental-access.{$decision}", $checked);
         }
         $this->assertGreaterThan(40, count($checked));
     }

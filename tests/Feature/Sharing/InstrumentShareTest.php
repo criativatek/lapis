@@ -10,6 +10,7 @@ use App\Models\ClassSubstitution;
 use App\Models\ClassSubstitutionKind;
 use App\Models\Enrollment;
 use App\Models\Instrument;
+use App\Models\InstrumentOrigin;
 use App\Models\InstrumentStudentComment;
 use App\Models\InstrumentType;
 use App\Models\MaterialShare;
@@ -23,6 +24,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
@@ -335,6 +337,39 @@ class InstrumentShareTest extends TestCase
 
         $copied = $this->inTenant($this->school, fn () => AuditEvent::query()->where('event', 'material_share.copied')->sole());
         $this->assertFalse($copied->properties['share_active']);
+    }
+
+    /**
+     * O elemento e a origem da cópia gravam-se na mesma transação: se a origem falhar, não fica
+     * nenhum elemento (repetir o envio não deixa um duplicado) nem o registo de que foi criado.
+     */
+    #[Test]
+    public function when_the_copy_origin_fails_no_instrument_is_left_behind(): void
+    {
+        $this->share($this->author, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();
+        $share = $this->shares()->sole();
+        InstrumentOrigin::creating(fn (): never => throw new RuntimeException('Falha simulada da origem.'));
+
+        $period = $this->periodFor($this->colleagueClass);
+        $this->actAs($this->colleague, $this->school)->post("/classes/{$this->colleagueClass->ulid}/instruments", [
+            'title' => 'Cópia sem origem',
+            'academic_period_id' => $period->id,
+            'instrument_type_id' => $this->inTenant($this->school, fn () => InstrumentType::where('code', 'TEST')->firstOrFail()->id),
+            'applied_on' => '2026-11-03',
+            'submission_intent' => 'save',
+            'purpose' => 'summative',
+            'counts_toward_classification' => true,
+            'total_points' => 100,
+            'allow_bonus' => false,
+            'shared_source' => $share->ulid,
+            'items' => [['code' => 'Q1', 'points_possible' => 100]],
+        ])->assertServerError();
+
+        $this->inTenant($this->school, function (): void {
+            $this->assertSame(0, Instrument::query()->where('class_id', $this->colleagueClass->id)->count());
+            $this->assertSame(0, InstrumentOrigin::query()->count());
+            $this->assertSame(0, AuditEvent::query()->whereIn('event', ['instrument.created', 'material_share.copied'])->count());
+        });
     }
 
     // ------------------------------------------------------------------ quem partilha e com quem
