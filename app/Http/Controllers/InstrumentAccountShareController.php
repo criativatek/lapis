@@ -90,6 +90,32 @@ class InstrumentAccountShareController extends Controller
         return back();
     }
 
+    /**
+     * Retirar uma partilha deste elemento, a partir do diálogo «Partilhar» da página do elemento. É
+     * `material-sharing.revoke` (o mesmo efeito, a mesma autorização: só quem enviou, em qualquer plano
+     * e estado da conta, nunca numa sessão de suporte), debaixo de `/instruments/{instrument}/`: a
+     * guarda de saída da grelha reconhece-o assim como um pedido da própria página (Grid.vue,
+     * `isOwnGridRequest`) e não o trava à espera de si próprio na fila de gravações.
+     */
+    public function revoke(Request $request, Instrument $instrument, string $share): RedirectResponse
+    {
+        $this->refuseDuringImpersonation($request);
+        $user = $this->user($request);
+
+        $record = $this->shares->sentBy($user)
+            ->where('ulid', $share)
+            ->where('source_organization_id', $instrument->organization_id)
+            ->where('source_material_id', $instrument->getKey())
+            ->first();
+        abort_if($record === null, 404);
+
+        $this->shares->revoke($record, $user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Partilha retirada. As cópias que a pessoa já fez continuam a ser dela.')]);
+
+        return back();
+    }
+
     /** A mesma frase para todos os endereços: com conta, sem conta, por confirmar ou bloqueados. */
     public static function sentMessage(): string
     {

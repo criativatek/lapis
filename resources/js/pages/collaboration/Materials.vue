@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
 import ConsequenceConfirmDialog from '@/components/collaboration/ConsequenceConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
@@ -63,6 +63,20 @@ const props = defineProps<Props>();
 const revoking = ref<string | null>(null);
 // A partilha cuja retirada se está a confirmar.
 const confirmingRevoke = ref<SentRow | null>(null);
+// Depois de retirar, a linha (e o botão que abriu a confirmação) desaparece: o foco vai para o título
+// da lista, em vez de cair no `body`.
+const sentHeading = ref<HTMLElement | null>(null);
+let focusListAfterClose = false;
+
+function onRevokeDialogClosed(event: Event): void {
+    if (!focusListAfterClose) {
+        return;
+    }
+
+    focusListAfterClose = false;
+    event.preventDefault();
+    void nextTick(() => sentHeading.value?.focus());
+}
 
 const blockedMessage = computed(() => {
     switch (props.initiateBlocked) {
@@ -135,6 +149,9 @@ function revoke(ulid: string): void {
         {},
         {
             preserveScroll: true,
+            onSuccess: () => {
+                focusListAfterClose = true;
+            },
             onFinish: () => {
                 revoking.value = null;
                 confirmingRevoke.value = null;
@@ -267,6 +284,15 @@ function revoke(ulid: string): void {
         </template>
 
         <template v-else>
+            <!-- Onde o foco fica depois de retirar (a linha que tinha o botão desaparece). -->
+            <h2
+                ref="sentHeading"
+                tabindex="-1"
+                class="sr-only"
+                data-testid="materials-sent-heading"
+            >
+                Partilhados por mim
+            </h2>
             <p
                 v-if="limited"
                 class="text-sm text-muted-foreground"
@@ -341,13 +367,14 @@ function revoke(ulid: string): void {
             </p>
             <ConsequenceConfirmDialog
                 :open="confirmingRevoke !== null"
-                :title="`Retirar a partilha de ${confirmingRevoke?.title ?? ''}?`"
+                :title="`Retirar a partilha com ${confirmingRevoke?.recipient ?? ''}?`"
                 :consequences="
                     revokeConsequences(confirmingRevoke?.revoke_repeat_from)
                 "
                 confirm-label="Retirar"
                 :processing="revoking !== null"
                 testid="materials-revoke-confirm"
+                @close-auto-focus="onRevokeDialogClosed"
                 @cancel="confirmingRevoke = null"
                 @confirm="confirmingRevoke && revoke(confirmingRevoke.ulid)"
             />

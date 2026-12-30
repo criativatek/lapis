@@ -91,6 +91,12 @@ describe('Materials', () => {
         ).toContain(
             'A partilha é retirada e o conteúdo apagado.Só poderá voltar a partilhar este elemento com este endereço a partir de 28/11/2026.',
         );
+        // O título nomeia a pessoa, como no diálogo do elemento.
+        expect(
+            document.body.querySelector(
+                '[data-testid="materials-revoke-confirm"]',
+            )?.textContent,
+        ).toContain('Retirar a partilha com colega@example.test?');
         (
             document.body.querySelector(
                 '[data-testid="materials-revoke-confirm-confirm"]',
@@ -209,5 +215,52 @@ describe('Materials', () => {
         expect(withOld.get('[data-testid="materials-sent"]').text()).toContain(
             'Aceite · enviada a 10/10/2026',
         );
+    });
+
+    it('after revoking, the focus goes to the list heading, not to the body', async () => {
+        inertia.post.mockReset();
+        inertia.post.mockImplementation(
+            (
+                _url: string,
+                _data: unknown,
+                options: { onSuccess?: () => void; onFinish?: () => void },
+            ) => {
+                options.onSuccess?.();
+                options.onFinish?.();
+            },
+        );
+        const wrapper = mount(Materials, {
+            props: props({
+                tab: 'por-mim',
+                sent: [
+                    {
+                        ulid: 'S4',
+                        title: 'Ficha',
+                        status: 'accepted',
+                        status_label: 'Aceite',
+                        recipient: 'Colega',
+                        sent_on: '2026-10-15',
+                        can_revoke: true,
+                    },
+                ],
+            }),
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-testid="materials-revoke"]').trigger('click');
+        await flushPromises();
+        (
+            document.body.querySelector(
+                '[data-testid="materials-revoke-confirm-confirm"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flushPromises();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        await flushPromises();
+
+        expect(document.activeElement).toBe(
+            wrapper.get('[data-testid="materials-sent-heading"]').element,
+        );
+        inertia.post.mockReset();
     });
 });

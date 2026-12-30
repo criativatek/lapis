@@ -232,7 +232,9 @@ function revoke(shareUlid: string): void {
     revoking.value = shareUlid;
     enqueue((done) =>
         router.post(
-            `/colaboracao/materiais/${shareUlid}/retirar`,
+            // Debaixo de /instruments/{ulid}/: a guarda de saída da grelha deixa-o passar, mesmo com
+            // este pedido (ou outro) na fila de gravações da página.
+            `/instruments/${props.instrumentUlid}/partilhas-externas/${shareUlid}/retirar`,
             {},
             {
                 preserveScroll: true,

@@ -56,6 +56,7 @@ class EnsureAccountIsOperational
         // enviada nunca ficam presos. Aceitar, com a conta em encerramento, recusa-se no controlador.
         'material-sharing.respond',
         'material-sharing.revoke',
+        'instruments.account-shares.revoke',
     ];
 
     /**

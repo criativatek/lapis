@@ -228,7 +228,7 @@ describe('ShareWithAccountForm', () => {
         ).click();
 
         expect(inertia.post).toHaveBeenCalledWith(
-            '/colaboracao/materiais/S1/retirar',
+            '/instruments/INS/partilhas-externas/S1/retirar',
             {},
             expect.anything(),
         );

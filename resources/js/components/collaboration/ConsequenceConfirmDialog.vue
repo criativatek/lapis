@@ -28,7 +28,13 @@ defineProps<{
     testid: string;
 }>();
 
-const emit = defineEmits<{ cancel: []; confirm: [] }>();
+// `closeAutoFocus`: quem usa o diálogo pode pôr o foco noutro sítio ao fechar (prevenindo o evento),
+// quando o botão que o abriu deixou de existir (a linha retirada).
+const emit = defineEmits<{
+    cancel: [];
+    confirm: [];
+    closeAutoFocus: [event: Event];
+}>();
 
 function onToggle(value: boolean): void {
     if (!value) {
@@ -39,7 +45,11 @@ function onToggle(value: boolean): void {
 
 <template>
     <Dialog :open="open" @update:open="onToggle">
-        <DialogContent class="max-w-lg" :data-testid="testid">
+        <DialogContent
+            class="max-w-lg"
+            :data-testid="testid"
+            @close-auto-focus="emit('closeAutoFocus', $event)"
+        >
             <DialogHeader>
                 <DialogTitle>{{ title }}</DialogTitle>
                 <DialogDescription>

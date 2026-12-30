@@ -1772,4 +1772,33 @@ class CrossAccountShareTest extends TestCase
         $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, 'Responde com clareza.')->assertOk()->json('warnings'));
         $this->assertStringNotContainsString('Reveja a mensagem: parece referir um aluno', $warnings);
     }
+
+    #[Test]
+    public function the_element_dialog_revokes_under_the_instrument_with_the_same_rules(): void
+    {
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $share = $this->lastShare();
+
+        // Ninguém mais: nem quem recebeu, nem por outro elemento.
+        $this->actAs($this->recipient, $this->recipientOrg)->post("/instruments/{$this->instrument->ulid}/partilhas-externas/{$share->ulid}/retirar")->assertNotFound();
+        $other = $this->inTenant($this->authorOrg, fn (): Instrument => app(InstrumentBuilder::class)->create($this->authorClass, [
+            'academic_period_id' => $this->periodOf($this->authorOrg)->id,
+            'instrument_type_id' => InstrumentType::where('code', 'TEST')->firstOrFail()->id,
+            'title' => 'Outro fictício', 'applied_on' => '2026-10-20', 'status' => 'prepared',
+            'counts_toward_classification' => true, 'purpose' => 'summative', 'total_points' => 10,
+        ], [['code' => 'Q1', 'label' => 'Única', 'points_possible' => 10]]));
+        $this->actAs($this->author, $this->authorOrg)->post("/instruments/{$other->ulid}/partilhas-externas/{$share->ulid}/retirar")->assertNotFound();
+        $this->assertSame(CollaborationInvitationStatus::Pending, $share->refresh()->status);
+
+        // Quem enviou, também com a chave desligada: retirada e sem conteúdo, como pela rota de Materiais.
+        config(['lapis.material_sharing_enabled' => false]);
+        $this->actAs($this->author, $this->authorOrg)
+            ->from("/instruments/{$this->instrument->ulid}")
+            ->post("/instruments/{$this->instrument->ulid}/partilhas-externas/{$share->ulid}/retirar")
+            ->assertRedirect("/instruments/{$this->instrument->ulid}");
+        $share->refresh();
+        $this->assertSame(CollaborationInvitationStatus::Revoked, $share->status);
+        $this->assertNull($share->snapshot);
+        $this->assertNull($share->email);
+    }
 }

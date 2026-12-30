@@ -1340,6 +1340,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::middleware('throttle:60,1,material-share-preview')->post('instruments/{instrument}/partilhas-externas/pre-visualizacao', [InstrumentAccountShareController::class, 'preview'])->name('instruments.account-shares.preview');
             Route::middleware('throttle:20,1,material-share-send')->post('instruments/{instrument}/partilhas-externas', [InstrumentAccountShareController::class, 'store'])->name('instruments.account-shares.store');
         });
+        // Retirar a partir do diálogo do elemento: o mesmo que `material-sharing.revoke` (só quem
+        // enviou; qualquer plano e estado da conta; também com a chave desligada), mas debaixo de
+        // `/instruments/{instrument}/`, para a guarda de saída da grelha o deixar passar.
+        Route::post('instruments/{instrument}/partilhas-externas/{share}/retirar', [InstrumentAccountShareController::class, 'revoke'])->name('instruments.account-shares.revoke');
     });
 
     // Avaliações — a read-only view of instruments-as-applications. Creating
