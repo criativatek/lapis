@@ -235,3 +235,26 @@ describe('revogar uma concessão de área terminada', () => {
         vi.unstubAllGlobals();
     });
 });
+
+describe('erro do motivo na atribuição direta', () => {
+    it('mostra o erro do servidor junto ao campo do motivo', async () => {
+        const wrapper = account(null);
+        const form = (
+            wrapper.vm as unknown as {
+                $: {
+                    setupState: {
+                        capabilityGrantForm: { errors: Record<string, string> };
+                    };
+                };
+            }
+        ).$.setupState.capabilityGrantForm;
+
+        form.errors.reason =
+            'Este motivo está reservado às concessões de uma área experimental. Escreva outro.';
+        await nextTick();
+
+        expect(
+            wrapper.get('[data-testid="capability-grant-reason-error"]').text(),
+        ).toContain('Este motivo está reservado');
+    });
+});

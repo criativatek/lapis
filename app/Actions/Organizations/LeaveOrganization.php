@@ -13,6 +13,7 @@ use App\Services\Audit\AuditLog;
 use App\Services\Classes\ClassTeachingHistory;
 use App\Support\HigherEducation\FirstAccess;
 use App\Support\Organizations\MembershipException;
+use App\Support\Sharing\InstrumentSharing;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,7 @@ class LeaveOrganization
         protected EndAccompaniment $endAccompaniments,
         protected CloseMemberSupports $closeSupports,
         protected ClassTeachingHistory $teachingHistory,
+        protected InstrumentSharing $sharing,
     ) {}
 
     public function leave(Organization $organization, User $user): void
@@ -60,6 +62,10 @@ class LeaveOrganization
                 // Os apoios com alunos fecham, e as sessões ficam como história da
                 // instituição (E13, D8): quem sai deixa de poder escrevê-los.
                 $this->closeSupports->forMember($user, (int) $lockedOrganization->getKey());
+
+                // As partilhas de elementos feitas e recebidas por este membro ficam retiradas de vez:
+                // voltar a entrar não as reativa (InstrumentSharing).
+                $this->sharing->revokeForDepartingMember($user, $user);
 
                 $lockedOrganization->members()->detach($user);
 

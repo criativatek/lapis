@@ -129,7 +129,7 @@ function save(value: string): void {
             <DialogHeader>
                 <DialogTitle>Critérios de correção de {{ code }}</DialogTitle>
                 <DialogDescription>
-                    Esta observação pode ser consultada pelos utilizadores autorizados a visualizar a grelha da turma. Fica na grelha e acompanha-a quando a copia para outra.
+                    Esta observação pode ser consultada pelos utilizadores autorizados a visualizar a grelha da turma e pelos colegas com quem o elemento for partilhado. Fica na grelha e acompanha-a quando a copia para outra.
                 </DialogDescription>
             </DialogHeader>
 
