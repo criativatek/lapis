@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
+import PossibleStudentsDialog from '@/components/students/PossibleStudentsDialog.vue';
 import Show from './Show.vue';
 
 type MockForm = Record<string, unknown> & { errors: Record<string, string> };
@@ -1119,6 +1120,8 @@ describe('classes/Show — aluno que já existe', () => {
         const wrapper = mountPage({ is_support_class: false }, { students: [student()], canReuseStudents: true });
 
         expect(wrapper.text()).toContain('Adicionar aluno existente');
+        expect(wrapper.text()).toContain('Aluno ainda não existe no Lapispro?');
+        expect(wrapper.findComponent(PossibleStudentsDialog).props('canUse')).toBe(true);
     });
 
     it('does not offer the empty search to a teacher with no students to reuse', () => {
@@ -1136,6 +1139,8 @@ describe('classes/Show — aluno que já existe', () => {
 
             expect(wrapper.text()).not.toContain('Adicionar aluno existente');
             expect(wrapper.text()).not.toContain('Aluno ainda não existe no Lapispro?');
+            // «Já existe um aluno parecido»: sem «Usar este aluno»; «criar novo» fica.
+            expect(wrapper.findComponent(PossibleStudentsDialog).props('canUse')).toBe(false);
         } finally {
             mocks.page.props.impersonating = false;
         }

@@ -261,8 +261,9 @@ const canFollowUp = computed(
 
 /**
  * Sessão de suporte técnico: inscrever um aluno que já existe recusa no servidor
- * (SupportClassStudentController::store), por isso o seletor nem aparece — um
- * botão que só dá 403 não serve a ninguém.
+ * (SupportClassStudentController::store), por isso nem o seletor nem o «Usar
+ * este aluno» do diálogo «Já existe um aluno parecido» aparecem — um botão que
+ * só dá 403 não serve a ninguém.
  */
 const impersonating = computed(() => Boolean(usePage().props.impersonating));
 
@@ -1506,6 +1507,7 @@ const shortcutGroups = computed(() =>
                 :candidates="possibleStudents"
                 :busy="possibleBusy || form.processing"
                 :error="possibleError"
+                :can-use="!impersonating"
                 @use="useExistingStudent"
                 @create-new="createNewStudent(true)"
             />
