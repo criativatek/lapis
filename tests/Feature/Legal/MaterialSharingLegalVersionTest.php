@@ -120,6 +120,34 @@ class MaterialSharingLegalVersionTest extends TestCase
         ];
     }
 
+    /** @param  list<string>  $newPrivacySections */
+    #[Test]
+    #[DataProvider('publishedStates')]
+    public function the_texts_describe_what_the_code_does_on_closure_and_name_only_assessment_elements(?string $sharing, ?string $invitations, array $newPrivacySections): void
+    {
+        $this->dates($sharing, $invitations);
+
+        $privacy = $this->section('privacy', self::HEADING);
+
+        // O encerramento, como `CrossAccountShares::eraseFor` o faz: enviadas revogadas e apagadas,
+        // recebidas e aceites apagadas; as que esperam resposta não se tocam; as cópias ficam.
+        $this->assertStringContainsString(
+            'Encerramento de uma conta: as partilhas que essa conta enviou são revogadas e deixam de estar disponíveis para quem as recebeu; as que recebeu e aceitou deixam de estar disponíveis nela. Em ambos os casos são apagados o conteúdo, a mensagem e o endereço de email, incluindo a sua representação irreversível. As partilhas dirigidas a essa conta que ainda aguardavam resposta, ou que recusou, não são alteradas no encerramento: seguem a validade e os prazos de eliminação indicados nesta secção, para não revelar a quem as enviou se o endereço correspondia a uma conta. As cópias que outros utilizadores já tiverem feito são independentes do original, continuam a pertencer a quem as fez (ou à organização em que as fez) e seguem as regras de conservação dessa organização.',
+            $privacy,
+        );
+        $this->assertStringNotContainsString('nas partilhas que essa conta recebeu, o conteúdo é apagado', $privacy);
+
+        // A partilha só aparece a quem aceita convites (`PersonalCollaborationSetting::acceptsInvitations`).
+        $this->assertStringContainsString('se o endereço corresponder a uma conta do Lapispro com o email confirmado e essa pessoa aceitar convites (a preferência «Receber convites de colaboração»), a partilha aparece nessa conta', $privacy);
+
+        // Só se partilham elementos de avaliação (`cross_account_shares_type_check`).
+        $terms = $this->section('terms', self::HEADING);
+        $this->assertStringContainsString('um material pedagógico que preparou — um elemento de avaliação —, para que o possa reutilizar', $privacy);
+        $this->assertStringContainsString('a estrutura de um material pedagógico que preparou — um elemento de avaliação. Partilhar depende do plano', $terms);
+        $this->assertStringNotContainsString('grelha de correção', $privacy.$terms);
+        $this->assertStringNotContainsString('instrumento de avaliação', $privacy.$terms);
+    }
+
     #[Test]
     #[DataProvider('datesThatDoNotPublish')]
     public function without_a_reached_sharing_date_every_document_is_exactly_as_before(?string $sharing, ?string $invitations): void
