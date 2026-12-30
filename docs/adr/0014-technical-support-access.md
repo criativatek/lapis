@@ -145,6 +145,7 @@ do professor fica como está.
 Na Atividade, o professor passa a ver também os eventos feitos em seu nome pelo
 suporte, apresentados como «Suporte técnico Lapispro» — nunca o nome, o email
 ou o id do administrador, nem o ticket ou o identificador do acesso.
+
 ### 9. Adenda de 2026-12-30 — segurança da conta e IA fora da sessão de suporte
 
 Independentemente da revisão do §7 (sessões só de leitura, ADR próprio), numa
@@ -159,7 +160,10 @@ sessão de suporte técnico:
   iniciar e ao terminar a sessão de suporte;
 - «Terminar sessão» termina e audita a sessão de suporte como «Terminar acesso»
   (`admin.impersonation_stopped`, com `ended_by = logout`), através de
-  `App\Actions\Admin\EndSupportSession`;
+  `App\Actions\Admin\EndSupportSession`, na organização onde o início foi
+  auditado (`support_organization_id` na sessão). A marca da sessão de suporte
+  só sai da sessão depois de o fim ficar gravado: se a gravação falhar, a sessão
+  continua marcada e restrita;
 - o `AiGateway` recusa todos os pedidos de IA em qualquer conta, com o motivo
   `support_session`.
 

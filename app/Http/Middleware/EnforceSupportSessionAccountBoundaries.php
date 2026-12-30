@@ -56,14 +56,15 @@ class EnforceSupportSessionAccountBoundaries
             return $next($request);
         }
 
-        if ($this->isAccountSecurityRoute($routeName)) {
+        if (self::refuses($routeName)) {
             abort(403, __('Não é possível realizar esta ação durante uma sessão de suporte.'));
         }
 
         return $next($request);
     }
 
-    protected function isAccountSecurityRoute(string $routeName): bool
+    /** Se a rota com este nome é recusada numa sessão de suporte (ver SupportSessionAccountRouteClassificationTest). */
+    public static function refuses(string $routeName): bool
     {
         if (in_array($routeName, self::ACCOUNT_SECURITY_ROUTE_NAMES, true)) {
             return true;

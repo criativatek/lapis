@@ -5,11 +5,14 @@ namespace Tests\Feature\Admin;
 use App\Models\AuditEvent;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Audit\AuditLog;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -220,6 +223,97 @@ class SupportSessionAccountSecurityTest extends TestCase
             'password_confirmation' => 'NovaPalavra-Passe-2026!',
         ])->assertSessionHasNoErrors();
         $this->assertTrue(password_verify('NovaPalavra-Passe-2026!', (string) $teacher->refresh()->password));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function waysToEnd(): iterable
+    {
+        yield 'Terminar acesso' => ['/impersonate/stop'];
+        yield 'Terminar sessão' => ['/logout'];
+    }
+
+    #[Test]
+    #[DataProvider('waysToEnd')]
+    public function when_the_end_cannot_be_audited_the_support_session_stays_marked(string $uri): void
+    {
+        $technician = $this->technician();
+        $teacher = User::factory()->create(['email' => 'professor@example.test']);
+        $organization = $teacher->personalOrganization();
+
+        $this->actingAs($technician)
+            ->post("/admin/accounts/{$organization->ulid}/impersonate", ['category' => 'diagnosis'])
+            ->assertRedirect('/dashboard');
+
+        $this->app->instance(AuditLog::class, new class extends AuditLog
+        {
+            public function record(string $event, ?Model $subject = null, ?User $causer = null, ?string $summary = null, array $properties = []): AuditEvent
+            {
+                throw new RuntimeException('Gravação indisponível.');
+            }
+        });
+
+        $this->post($uri)->assertServerError();
+
+        $this->assertAuthenticatedAs($teacher);
+        $this->assertSame($technician->id, session('impersonator_id'));
+        $this->patch('/settings/profile', ['name' => 'Outro nome', 'email' => 'outro@example.test'])->assertForbidden();
+        $this->assertSame('professor@example.test', $teacher->refresh()->email);
+    }
+
+    #[Test]
+    public function the_end_is_audited_where_the_start_was_even_without_a_personal_organization(): void
+    {
+        $technician = $this->technician();
+        $owner = User::factory()->withoutOrganization()->create();
+        $institution = Organization::factory()->institutional()->withMember($owner)->create(['owner_id' => $owner->id]);
+        $this->assertNull($owner->personalOrganization());
+
+        $this->actingAs($technician)
+            ->post("/admin/accounts/{$institution->ulid}/impersonate", ['category' => 'diagnosis'])
+            ->assertRedirect('/dashboard');
+        $this->assertSame($institution->id, session('support_organization_id'));
+        $started = $this->trail($institution, 'admin.impersonation_started');
+
+        $this->post('/impersonate/stop')->assertRedirect('/admin');
+
+        $stopped = $this->trail($institution, 'admin.impersonation_stopped');
+        $this->assertSame($technician->id, $stopped->causer_id);
+        $this->assertSame($started->properties['support_access_id'], $stopped->properties['support_access_id']);
+        $this->assertFalse(session()->has('support_organization_id'));
+    }
+
+    #[Test]
+    public function a_long_address_still_fits_the_audit_summary(): void
+    {
+        $technician = $this->technician();
+        $teacher = User::factory()->create(['email' => str_repeat('a', 240).'@example.test']);
+        $organization = $teacher->personalOrganization();
+
+        $this->actingAs($technician)
+            ->post("/admin/accounts/{$organization->ulid}/impersonate", ['category' => 'diagnosis'])
+            ->assertRedirect('/dashboard');
+        $this->post('/impersonate/stop')->assertRedirect('/admin');
+
+        foreach (['admin.impersonation_started', 'admin.impersonation_stopped'] as $event) {
+            $this->assertLessThanOrEqual(255, mb_strlen((string) $this->trail($organization, $event)->summary), $event);
+        }
+    }
+
+    #[Test]
+    public function without_the_technician_ending_the_support_session_signs_out(): void
+    {
+        $teacher = User::factory()->create();
+
+        $this->actingAs($teacher)->withSession([
+            'impersonator_id' => 999_999,
+            'support_access_id' => 'acesso-de-teste',
+        ]);
+
+        $this->post('/impersonate/stop')->assertRedirect('/');
+
+        $this->assertGuest();
+        $this->assertFalse(session()->has('impersonator_id'));
+        $this->assertFalse(session()->has('support_access_id'));
     }
 
     private function trail(Organization $organization, string $event): AuditEvent
