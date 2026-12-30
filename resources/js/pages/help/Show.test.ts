@@ -55,3 +55,18 @@ describe('help/Show — abrir a turma de demonstração', () => {
         expect(show(true).find('[data-testid="help-open-demo"]').exists()).toBe(false);
     });
 });
+
+describe('help/Show — ação direta do artigo', () => {
+    const base = { id: 'accompaniment.experimentation', title: 'T', summary: 'S', category: 'Acompanhamento', content: ['p'], keywords: [], related: [], contexts: [], order: 5, plan_note: null, demo_entry: false };
+
+    it('mostra o botão só quando o artigo traz a ação', () => {
+        const article = { ...base, action: { label: 'Pedir acesso experimental', href: '/areas-experimentais/educacao-especial' } };
+        const button = mount(Show, { props: { article, related: [] } }).get('[data-testid="help-article-action"]');
+
+        expect(button.text()).toBe('Pedir acesso experimental');
+        expect(button.attributes('href')).toBe('/areas-experimentais/educacao-especial');
+        expect(button.classes()).toContain('min-h-11');
+
+        expect(mount(Show, { props: { article: base, related: [] } }).find('[data-testid="help-article-action"]').exists()).toBe(false);
+    });
+});

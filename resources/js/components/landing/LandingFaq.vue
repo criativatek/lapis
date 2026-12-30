@@ -6,6 +6,14 @@ import { Button } from '@/components/ui/button';
 import { register } from '@/routes';
 import { LANDING_PRIMARY } from './chrome';
 import { founderEligibility, founderRenewal } from './commercial';
+import {
+    higherEducationOpenFaqAnswer,
+    specialEducationFaqAnswer,
+} from './experimentalAreas';
+import type {
+    HigherEducationState,
+    PublicExperimentalAreas,
+} from './experimentalAreas';
 import type { Offer } from './offer';
 import RevealOnScroll from './RevealOnScroll.vue';
 
@@ -34,6 +42,16 @@ const props = defineProps<{
      * da resposta que a oferece sai.
      */
     offer: Offer;
+    /**
+     * Só com a Educação Especial e Inclusão aberta: a resposta diz a forma de
+     * acesso de hoje. Sem ela, a resposta de sempre.
+     */
+    experimentalAreas?: PublicExperimentalAreas;
+    /**
+     * Só com o Ensino Superior aberto à ativação autónoma. Sem ele, a
+     * resposta de sempre.
+     */
+    higherEducation?: HigherEducationState;
 }>();
 
 const founderSentence = computed(() =>
@@ -74,12 +92,20 @@ const questions = computed(() => [
     },
     {
         question: 'O Lapispro serve para o Ensino Superior?',
-        answer: 'Há uma área de Ensino Superior em fase experimental, prevista até 31 de agosto de 2027 e que pode ser prolongada. Não está aberta à ativação direta: o acesso é ativado caso a caso e, salvo autorização expressa, é para dados fictícios. Durante esta fase é gratuita e não há cobrança automática. A continuidade depois desse termo depende de uma subscrição que a inclua, se estiver disponível, nas condições então em vigor, comunicadas com pelo menos 30 dias de antecedência e aplicáveis só a quem as aceitar expressamente. A inteligência artificial não faz parte desta área.',
+        // Fechado, palavra por palavra como sempre; só aberto à ativação
+        // autónoma se diz onde se ativa e a data da configuração.
+        answer: props.higherEducation
+            ? higherEducationOpenFaqAnswer(props.higherEducation.until)
+            : 'Há uma área de Ensino Superior em fase experimental, prevista até 31 de agosto de 2027 e que pode ser prolongada. Não está aberta à ativação direta: o acesso é ativado caso a caso e, salvo autorização expressa, é para dados fictícios. Durante esta fase é gratuita e não há cobrança automática. A continuidade depois desse termo depende de uma subscrição que a inclua, se estiver disponível, nas condições então em vigor, comunicadas com pelo menos 30 dias de antecedência e aplicáveis só a quem as aceitar expressamente. A inteligência artificial não faz parte desta área.',
     },
     {
         question:
             'A área de Educação Especial e Inclusão está incluída nos planos?',
-        answer: 'Ainda não vem incluída automaticamente em nenhum plano: está em fase experimental e o acesso é ativado caso a caso. Para saber como ter acesso, fale connosco. As medidas, estratégias e registos das suas turmas fazem parte dos planos.',
+        answer: props.experimentalAreas
+            ? specialEducationFaqAnswer(
+                  props.experimentalAreas.accompaniment.until,
+              )
+            : 'Ainda não vem incluída automaticamente em nenhum plano: está em fase experimental e o acesso é ativado caso a caso. Para saber como ter acesso, fale connosco. As medidas, estratégias e registos das suas turmas fazem parte dos planos.',
     },
     {
         question: 'Os dados dos meus alunos estão seguros?',

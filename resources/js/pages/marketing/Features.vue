@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowRight, Sparkles } from '@lucide/vue';
+import type { PublicExperimentalAreas } from '@/components/landing/experimentalAreas';
+import LandingExperimentalAreas from '@/components/landing/LandingExperimentalAreas.vue';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
 import type { Offer } from '@/components/landing/offer';
 import { CAPTURES } from '@/components/marketing/captures';
@@ -12,6 +14,8 @@ defineProps<{
     seoTitle: string;
     contactEmail: string | null;
     offer: Offer;
+    /** Só com a Educação Especial e Inclusão aberta; desligada, não vem. */
+    experimentalAreas?: PublicExperimentalAreas;
 }>();
 
 const areas = [
@@ -99,6 +103,11 @@ const areas = [
                 </Link>
             </div>
         </ColorBand>
+
+        <LandingExperimentalAreas
+            v-if="experimentalAreas"
+            :areas="experimentalAreas"
+        />
 
         <section class="px-4 py-14 sm:px-6 sm:py-20">
             <div

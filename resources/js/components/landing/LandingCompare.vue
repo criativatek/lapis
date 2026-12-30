@@ -10,6 +10,16 @@ import {
     PRO_HIGHLIGHTS,
 } from './commercial';
 import type { CompareRow, RowAvailability } from './commercial';
+import {
+    HIGHER_EDUCATION_ONLY_NOTE,
+    higherEducationCompareNote,
+    SPECIAL_EDUCATION_ONLY_NOTE,
+    specialEducationPlanLine,
+} from './experimentalAreas';
+import type {
+    HigherEducationState,
+    PublicExperimentalAreas,
+} from './experimentalAreas';
 import LandingSection from './LandingSection.vue';
 import { aiLabel } from './offer';
 import type { Offer } from './offer';
@@ -38,7 +48,57 @@ import type { LandingPlan } from './types';
  * free, and the browser's own find-in-page can open a closed one.
  */
 
-const props = defineProps<{ plans: LandingPlan[]; offer: Offer }>();
+const props = defineProps<{
+    plans: LandingPlan[];
+    offer: Offer;
+    /**
+     * Só com a Educação Especial e Inclusão aberta. Desligada, por baixo da
+     * tabela fica a nota de sempre, palavra por palavra.
+     */
+    experimentalAreas?: PublicExperimentalAreas;
+    /**
+     * Só com o Ensino Superior aberto à ativação autónoma. Com a Educação
+     * Especial e Inclusão fechada, a nota deixa de dizer que o Superior é
+     * ativado «caso a caso».
+     */
+    higherEducation?: HigherEducationState;
+}>();
+
+const higherEducationInPlan = (): boolean =>
+    props.plans.some((plan) => plan.moduleKeys.includes('higher_education'));
+
+/**
+ * A nota sobre o Ensino Superior, com a Educação Especial e Inclusão aberta.
+ * Só desaparece quando o Superior estiver de facto num plano; aberto em
+ * experimentação continua a não estar, e diz-se a data dele.
+ */
+const higherEducationNote = (): string | null => {
+    if (higherEducationInPlan()) {
+        return null;
+    }
+
+    const open = props.experimentalAreas?.higherEducation;
+
+    return open
+        ? higherEducationCompareNote(open.until)
+        : HIGHER_EDUCATION_ONLY_NOTE;
+};
+
+/**
+ * A nota com a Educação Especial e Inclusão fechada. Com o Superior também
+ * fechado, a de sempre, palavra por palavra. Com o Superior aberto, a
+ * Educação Especial continua «caso a caso» e o Superior diz a data dele, como
+ * no estado em que as duas estão abertas.
+ */
+const closedNote = (): string => {
+    if (!props.higherEducation) {
+        return EXPERIMENTAL_AREAS_NOTE;
+    }
+
+    return higherEducationInPlan()
+        ? SPECIAL_EDUCATION_ONLY_NOTE
+        : `${SPECIAL_EDUCATION_ONLY_NOTE} ${higherEducationCompareNote(props.higherEducation.until)}`;
+};
 
 const rowLabel = (row: CompareRow): string =>
     row.ai ? aiLabel(row.label, props.offer, row.ai) : row.label;
@@ -319,11 +379,33 @@ const hasPlanned = () =>
         </details>
 
         <!-- Fora do <details>: quem não abre a tabela também tem de saber. -->
+        <template v-if="experimentalAreas">
+            <!-- A área aberta: a sua linha, sem preço. A nota fica só para o
+                 Superior, enquanto ele não estiver num plano. -->
+            <p
+                data-test="experimental-area-accompaniment-plan"
+                class="mt-6 max-w-3xl text-[15px] leading-relaxed font-medium text-pretty text-slate-800"
+            >
+                {{
+                    specialEducationPlanLine(
+                        experimentalAreas.accompaniment.until,
+                    )
+                }}
+            </p>
+            <p
+                v-if="higherEducationNote()"
+                data-test="experimental-areas"
+                class="mt-2 max-w-3xl text-sm leading-relaxed text-pretty text-muted-foreground"
+            >
+                {{ higherEducationNote() }}
+            </p>
+        </template>
         <p
+            v-else
             data-test="experimental-areas"
             class="mt-6 max-w-3xl text-sm leading-relaxed text-pretty text-muted-foreground"
         >
-            {{ EXPERIMENTAL_AREAS_NOTE }}
+            {{ closedNote() }}
         </p>
     </LandingSection>
 </template>

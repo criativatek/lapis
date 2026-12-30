@@ -71,6 +71,7 @@ use App\Http\Controllers\EvaluationSheetInovarExportController;
 use App\Http\Controllers\EvaluationSheetMeetingPackageController;
 use App\Http\Controllers\EvaluationSheetSnapshotExportController;
 use App\Http\Controllers\EvidenceController;
+use App\Http\Controllers\ExperimentalAreaStartController;
 use App\Http\Controllers\FinalDomainDecisionController;
 use App\Http\Controllers\FirstAccessController;
 use App\Http\Controllers\HelpAssistantController;
@@ -175,6 +176,11 @@ Route::get('recursos', [MarketingController::class, 'resources'])->name('marketi
 Route::get('recursos/{slug}', [MarketingController::class, 'guide'])->name('marketing.guide');
 Route::get('seguranca', [MarketingController::class, 'security'])->name('marketing.security');
 Route::get('sobre', [MarketingController::class, 'about'])->name('marketing.about');
+
+// O botão da Educação Especial e Inclusão no site público. Só existe com a área aberta (404 com
+// ela fechada); sem sessão leva à criação de conta e volta, com sessão leva ao pedido de acesso. Só LÊ.
+Route::get('experimentar/educacao-especial-e-inclusao', ExperimentalAreaStartController::class)
+    ->name('experimental-areas.start');
 
 // «Este código vale?» — a validação REAL por trás do campo de voucher da
 // landing. Público porque quem pergunta ainda nem conta tem; throttled porque
