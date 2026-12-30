@@ -96,7 +96,7 @@ class EnrollmentHistory
      */
     protected const CLEARED_ON_CONFIRMATION = [
         'instrument_student_comments' => 'observações nos elementos de avaliação',
-        'assessment_adaptation_exceptions' => 'exceções às adaptações',
+        'assessment_adaptation_exceptions' => 'exceções à aplicação de adaptações',
     ];
 
     /**

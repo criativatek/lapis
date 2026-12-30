@@ -271,7 +271,7 @@ describe('classes/Show — remover um aluno com história', () => {
                     student({
                         removal_discards: [
                             'observações nos elementos de avaliação',
-                            'exceções às adaptações',
+                            'exceções à aplicação de adaptações',
                         ],
                     }),
                     student({
@@ -279,7 +279,7 @@ describe('classes/Show — remover um aluno com história', () => {
                         id: 2,
                         class_number: 2,
                         name: 'Rita Teste',
-                        removal_discards: ['exceções às adaptações'],
+                        removal_discards: ['exceções à aplicação de adaptações'],
                     }),
                 ],
             },
@@ -289,23 +289,23 @@ describe('classes/Show — remover um aluno com história', () => {
         const deletesBefore = mocks.router.delete.mock.calls.length;
         const both = removeButton(wrapper, 'Maria Teste');
         expect(both!.attributes('title')).toBe(
-            'Remover (apaga as observações nos elementos de avaliação e as exceções às adaptações deste aluno)',
+            'Remover (apaga as observações nos elementos de avaliação e as exceções à aplicação de adaptações deste aluno)',
         );
         await both!.trigger('click');
         expect(String(confirmSpy.mock.calls[0][0])).toContain(
-            'As observações nos elementos de avaliação e as exceções às adaptações sobre este aluno serão apagadas.',
+            'As observações nos elementos de avaliação e as exceções à aplicação de adaptações sobre este aluno serão apagadas.',
         );
 
         const onlyExceptions = removeButton(wrapper, 'Rita Teste');
         expect(onlyExceptions!.attributes('title')).toBe(
-            'Remover (apaga as exceções às adaptações deste aluno)',
+            'Remover (apaga as exceções à aplicação de adaptações deste aluno)',
         );
         expect(onlyExceptions!.attributes('aria-label')).toBe(
-            'Remover Rita Teste da turma (apaga as exceções às adaptações)',
+            'Remover Rita Teste da turma (apaga as exceções à aplicação de adaptações)',
         );
         await onlyExceptions!.trigger('click');
         expect(String(confirmSpy.mock.calls[1][0])).toContain(
-            'As exceções às adaptações sobre este aluno serão apagadas.',
+            'As exceções à aplicação de adaptações sobre este aluno serão apagadas.',
         );
         // Recusado no diálogo: nenhum pedido sai.
         expect(mocks.router.delete.mock.calls.length).toBe(deletesBefore);
@@ -359,7 +359,7 @@ describe('classes/Show — remover um aluno com história', () => {
                 props: {
                     ...baseProps(),
                     students: [
-                        student({ removal_discards: ['exceções às adaptações'] }),
+                        student({ removal_discards: ['exceções à aplicação de adaptações'] }),
                         student({ ulid: 'enrollment-2', id: 2, class_number: 2, name: 'Rita Teste' }),
                     ],
                 },
@@ -371,10 +371,10 @@ describe('classes/Show — remover um aluno com história', () => {
             expect(blocked).toBeDefined();
             expect(blocked!.attributes('disabled')).toBeDefined();
             expect(blocked!.attributes('title')).toBe(
-                'Não disponível numa sessão de suporte técnico: apagaria as exceções às adaptações deste aluno',
+                'Não disponível numa sessão de suporte técnico: apagaria as exceções à aplicação de adaptações deste aluno',
             );
             expect(blocked!.attributes('aria-label')).toBe(
-                'Remover Maria Teste da turma: não disponível numa sessão de suporte técnico, porque apagaria as exceções às adaptações',
+                'Remover Maria Teste da turma: não disponível numa sessão de suporte técnico, porque apagaria as exceções à aplicação de adaptações',
             );
             await blocked!.trigger('click');
             expect(confirmSpy).not.toHaveBeenCalled();

@@ -307,7 +307,7 @@ class EnrollmentController extends Controller
         $needsConfirmation = $history->needsConfirmation($onTheRoll);
 
         // SESSÃO DE SUPORTE TÉCNICO: quem dá suporte não confirma, pelo professor, que se apague
-        // texto que ele escreveu sobre a criança (comentários, exceções às adaptações). Recusa antes
+        // texto que ele escreveu sobre a criança (comentários, exceções à aplicação de adaptações). Recusa antes
         // de qualquer efeito, sempre que a remoção apagaria essa história ou o pedido traz a
         // confirmação. Remover um aluno acrescentado por engano, sem história, continua possível.
         if ($needsConfirmation !== [] || $request->boolean('confirm_discard')) {

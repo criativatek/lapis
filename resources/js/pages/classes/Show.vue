@@ -70,7 +70,7 @@ type Student = {
     can_be_removed: boolean;
     /**
      * O que o professor perde se remover este aluno e confirmar — hoje, as
-     * observações nos elementos de avaliação e as exceções às adaptações.
+     * observações nos elementos de avaliação e as exceções à aplicação de adaptações.
      * Vazio quando não há nada a apagar ou quando o aluno nem pode ser
      * removido.
      */
@@ -709,7 +709,7 @@ const removing = ref<Set<string>>(new Set());
 /**
  * O que a remoção apaga, por palavras. As etiquetas vêm do servidor
  * (EnrollmentHistory) e são todas femininas — «observações nos elementos de
- * avaliação», «exceções às adaptações» —, por isso a frase não precisa de
+ * avaliação», «exceções à aplicação de adaptações» —, por isso a frase não precisa de
  * concordar com nada.
  */
 function discardsPhrase(discards: string[]): string {
@@ -722,7 +722,7 @@ function capitalised(text: string): string {
 
 /**
  * Sessão de suporte técnico: remover um aluno que levaria consigo texto do
- * professor (observações, exceções às adaptações) recusa no servidor
+ * professor (observações, exceções à aplicação de adaptações) recusa no servidor
  * (EnrollmentController::destroy). O botão fica desativado, e não escondido,
  * com a razão; remover um aluno sem essa história continua possível.
  */
