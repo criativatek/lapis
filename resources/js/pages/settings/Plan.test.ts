@@ -622,4 +622,29 @@ describe('settings/Plan — áreas experimentais', () => {
             false,
         );
     });
+
+    it('em ativação pelo próprio, «Ativar» é o botão e retirar o pendente é uma ligação discreta', () => {
+        const wrapper = mountPage({
+            experimentalAreas: [
+                {
+                    ...area,
+                    activation: 'self_service',
+                    canRequest: true,
+                    canWithdraw: true,
+                    request: {
+                        ...area.request!,
+                        status: 'pending',
+                        decidedAt: null,
+                    },
+                },
+            ],
+        });
+
+        expect(action(wrapper).text()).toBe('Ativar o acesso experimental');
+        expect(
+            wrapper
+                .get('[data-test="withdraw-request"]')
+                .attributes('data-variant'),
+        ).toBe('link');
+    });
 });

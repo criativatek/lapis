@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { FlaskConical } from '@lucide/vue';
-import { computed, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
 import {
     experimentalAreaJoinLabel,
@@ -76,6 +76,26 @@ const title = computed(() => {
 });
 
 const selfService = computed(() => props.area.activation === 'self_service');
+
+// Em ativação pelo próprio com um pendente, ativar é a ação principal e retirar fica discreto, depois.
+const subtleWithdraw = computed(
+    () => selfService.value && props.area.canRequest,
+);
+
+// O erro de retirar chega à página (`errors.request`): mostra-se aqui, fora do botão, que pode
+// desaparecer entretanto (o pedido deixou de estar pendente).
+const page = usePage();
+const withdrawError = computed(
+    () => (page.props.errors as Record<string, string> | undefined)?.request,
+);
+
+// Depois de retirar, o foco vai para a frase do estado novo («Retirou o pedido de …»).
+const statusLine = ref<HTMLElement | null>(null);
+
+async function focusStatus(): Promise<void> {
+    await nextTick();
+    statusLine.value?.focus();
+}
 const submitLabel = computed(() => experimentalAreaJoinLabel(props.area));
 
 // Em ativação pelo próprio, aceitar e ativar num só passo; no pedido, enviar o pedido.
@@ -104,7 +124,9 @@ function submit(): void {
 
         <p
             v-if="message"
-            class="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4 text-sm"
+            ref="statusLine"
+            tabindex="-1"
+            class="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             role="status"
             data-test="experimental-area-status"
         >
@@ -117,9 +139,12 @@ function submit(): void {
 
         <!-- O próprio pedido pendente pode retirar-se, com uma confirmação simples. -->
         <WithdrawRequestButton
-            v-if="area.canWithdraw"
+            v-if="area.canWithdraw && !subtleWithdraw"
             :request-url="area.requestUrl"
+            :activation="area.activation"
+            :on-withdrawn="focusStatus"
         />
+        <InputError :message="withdrawError" />
 
         <!-- Últimos dias da campanha: um pedido feito agora pode não chegar a ser
              decidido. Diz-se a data do fim, sem prometer prazos de resposta. -->
@@ -237,6 +262,15 @@ function submit(): void {
                 {{ submitLabel }}
             </Button>
         </form>
+
+        <!-- Ativar é a ação principal: o pendente retira-se aqui, discretamente. -->
+        <WithdrawRequestButton
+            v-if="area.canWithdraw && subtleWithdraw"
+            :request-url="area.requestUrl"
+            :activation="area.activation"
+            subtle
+            :on-withdrawn="focusStatus"
+        />
 
         <p
             v-if="

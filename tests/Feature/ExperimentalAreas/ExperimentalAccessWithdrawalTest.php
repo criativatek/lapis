@@ -395,4 +395,38 @@ class ExperimentalAccessWithdrawalTest extends TestCase
                 ->where('requests.data.0.canApprove', false)
                 ->where('requests.data.0.approvalBlock', null));
     }
+
+    #[Test]
+    public function a_closing_account_can_still_withdraw(): void
+    {
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->teacher->forceFill(['closure_requested_at' => now(), 'scheduled_deletion_at' => now()->addDays(30)])->save();
+        // Com a conta em encerramento, as outras escritas recusam-se; retirar o pedido não.
+        $this->requestAs($this->teacher, $this->organization)->assertForbidden();
+
+        $this->withdrawAs($this->teacher, $this->organization)->assertRedirect(self::REQUEST_URL)->assertSessionHasNoErrors();
+        $this->assertSame(ExperimentalAccessRequestStatus::Withdrawn, $this->latestOf($this->organization)->status);
+    }
+
+    #[Test]
+    public function in_self_service_withdrawing_says_the_teacher_can_activate(): void
+    {
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->open(ExperimentalArea::SELF_SERVICE);
+
+        $response = $this->withdrawAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->assertSame('Pedido retirado. Pode ativar o acesso quando quiser.', $this->toastOf($response->baseResponse->getSession()?->get('inertia.flash_data')));
+    }
+
+    #[Test]
+    public function a_platform_approval_is_not_shown_as_closed_by_the_teacher(): void
+    {
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post('/admin/experimental-access/'.$this->latestOf($this->organization)->ulid.'/approve')->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)->get('/admin/experimental-access?status=all')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('requests.data.0.status', 'approved')
+                ->where('requests.data.0.closedBySelfActivation', false)
+                ->where('requests.data.0.deciderName', 'Operadora Fictícia'));
+    }
 }

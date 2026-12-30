@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, useId } from 'vue';
-import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -13,24 +12,39 @@ import { Button } from '@/components/ui/button';
  * de origem. Os botões têm 44 px de altura no telemóvel. Numa sessão de suporte técnico ninguém
  * retira o pedido em nome do professor (o servidor também o recusa).
  *
- * Só se mostra quando o servidor diz que esta pessoa pode retirar (`canWithdraw`).
+ * Só se mostra quando o servidor diz que esta pessoa pode retirar (`canWithdraw`). Depois de
+ * retirar, o botão desaparece (o pedido já não está pendente): quem o mostra recebe `onWithdrawn`
+ * para pôr o foco no estado novo. Um erro do servidor chega como `errors.request` à página, que o
+ * mostra fora deste botão — assim não se perde se ele desaparecer.
  */
-const props = defineProps<{
-    /** O endereço do ecrã do pedido (`/areas-experimentais/<área>`). */
-    requestUrl: string;
-}>();
+const props = withDefaults(
+    defineProps<{
+        /** O endereço do ecrã do pedido (`/areas-experimentais/<área>`). */
+        requestUrl: string;
+        /** Como se adere agora: em ativação pelo próprio já não se volta a «pedir». */
+        activation?: 'off' | 'request' | 'self_service';
+        /** Discreto (uma ligação), quando a ação principal do ecrã é outra (ativar). */
+        subtle?: boolean;
+        /** Chamado depois de retirar, para o ecrã pôr o foco no estado novo. */
+        onWithdrawn?: () => void;
+    }>(),
+    { activation: 'request', subtle: false, onWithdrawn: undefined },
+);
 
 const page = usePage();
 const supportSession = computed(() => Boolean(page.props.impersonating));
 const confirming = ref(false);
 const processing = ref(false);
-const error = ref<string | undefined>();
+const afterwards = computed(() =>
+    props.activation === 'self_service'
+        ? 'Pode ativar o acesso quando quiser.'
+        : 'Pode voltar a pedir enquanto os pedidos estiverem abertos.',
+);
 const questionId = useId();
 const trigger = ref<{ $el: HTMLElement } | null>(null);
 const confirmButton = ref<{ $el: HTMLElement } | null>(null);
 
 async function ask(): Promise<void> {
-    error.value = undefined;
     confirming.value = true;
     await nextTick();
     confirmButton.value?.$el.focus();
@@ -47,11 +61,9 @@ function withdraw(): void {
         preserveScroll: true,
         onStart: () => (processing.value = true),
         onFinish: () => (processing.value = false),
-        onSuccess: () => (confirming.value = false),
-        onError: (errors) => {
-            error.value =
-                errors.request ??
-                'Não foi possível retirar o pedido. Tente de novo.';
+        onSuccess: () => {
+            confirming.value = false;
+            props.onWithdrawn?.();
         },
     });
 }
@@ -63,8 +75,9 @@ function withdraw(): void {
             v-if="!confirming"
             ref="trigger"
             type="button"
-            variant="outline"
+            :variant="subtle ? 'link' : 'outline'"
             class="min-h-11"
+            :class="subtle ? 'px-0' : undefined"
             :disabled="supportSession"
             data-test="withdraw-request"
             @click="ask"
@@ -80,8 +93,8 @@ function withdraw(): void {
             data-test="withdraw-request-confirmation"
         >
             <p :id="questionId" class="text-sm">
-                Retirar o pedido? Deixa de aguardar resposta. Pode voltar a
-                pedir enquanto os pedidos estiverem abertos.
+                Retirar o pedido? Deixa de aguardar resposta.
+                {{ afterwards }}
             </p>
             <div class="flex flex-wrap gap-2">
                 <Button
@@ -115,6 +128,5 @@ function withdraw(): void {
             Numa sessão de suporte não é possível retirar o pedido em nome do
             professor.
         </p>
-        <InputError :message="error" />
     </div>
 </template>

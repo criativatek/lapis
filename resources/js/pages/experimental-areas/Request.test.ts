@@ -8,7 +8,10 @@ import Request from './Request.vue';
 const post = vi.hoisted(() => vi.fn());
 const withdraw = vi.hoisted(() => vi.fn());
 const page = vi.hoisted(() => ({
-    props: { impersonating: null as { name: string } | null },
+    props: {
+        impersonating: null as { name: string } | null,
+        errors: {} as Record<string, string>,
+    },
 }));
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: () => () => null }),
@@ -549,5 +552,92 @@ describe('experimental-areas/Request', () => {
             '/areas-experimentais/educacao-especial/ativar',
             expect.anything(),
         );
+    });
+
+    it('em ativação pelo próprio com um pendente, ativar é a ação principal e retirar é discreto e diz «ativar»', async () => {
+        withdraw.mockClear();
+        const wrapper = mount(Request, {
+            props: {
+                area: area({
+                    ...pending,
+                    activation: 'self_service',
+                    canRequest: true,
+                }),
+                conditions,
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
+        });
+        const trigger = wrapper.get('[data-test="withdraw-request"]');
+
+        expect(trigger.attributes('data-variant')).toBe('link');
+        // Depois do formulário: a primeira ação é ativar.
+        const html = wrapper.html();
+        expect(html.indexOf('submit-experimental-request')).toBeLessThan(
+            html.indexOf('data-test="withdraw-request"'),
+        );
+
+        await trigger.trigger('click');
+        expect(
+            wrapper.get('[data-test="withdraw-request-confirmation"]').text(),
+        ).toContain('Pode ativar o acesso quando quiser.');
+        expect(
+            wrapper.get('[data-test="withdraw-request-confirmation"]').text(),
+        ).not.toContain('voltar a pedir');
+    });
+
+    it('depois de retirar, o foco vai para o estado novo; um erro vê-se fora do botão', async () => {
+        withdraw.mockImplementationOnce(
+            (_url: string, options: { onSuccess?: () => void }) =>
+                options.onSuccess?.(),
+        );
+        const wrapper = mount(Request, {
+            attachTo: document.body,
+            props: {
+                area: area(pending),
+                conditions: null,
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
+        });
+
+        await wrapper.get('[data-test="withdraw-request"]').trigger('click');
+        await wrapper
+            .get('[data-test="confirm-withdraw-request"]')
+            .trigger('click');
+        await wrapper.setProps({
+            area: area({
+                request: {
+                    status: 'withdrawn',
+                    statusLabel: 'Retirado pelo professor',
+                    createdAt: '15/10/2026',
+                    decidedAt: '16/10/2026',
+                },
+            }),
+        });
+        await wrapper.vm.$nextTick();
+        await wrapper.vm.$nextTick();
+        expect(document.activeElement).toBe(
+            wrapper.get('[data-test="experimental-area-status"]').element,
+        );
+        wrapper.unmount();
+
+        // O pedido deixou de estar pendente entretanto: o botão some, o erro fica à vista.
+        page.props.errors = {
+            request:
+                'Não há nenhum pedido pendente seu para retirar. O estado atual está nesta página.',
+        };
+        const failed = mount(Request, {
+            props: {
+                area: area({ ...pending, canWithdraw: false }),
+                conditions: null,
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
+        });
+        expect(failed.text()).toContain(
+            'Não há nenhum pedido pendente seu para retirar.',
+        );
+        page.props.errors = {};
     });
 });

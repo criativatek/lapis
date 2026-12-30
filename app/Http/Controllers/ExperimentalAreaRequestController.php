@@ -168,9 +168,13 @@ class ExperimentalAreaRequestController extends Controller
 
         $withdraw->handle($this->currentOrganization->get(), $this->actor($request), $experimentalArea);
         $timezone = $this->currentOrganization->get()->timezone;
-        Inertia::flash('toast', ['type' => 'success', 'message' => ExperimentalAreaRequestState::window($experimentalArea, $timezone) === ExperimentalAreaRequestState::OPEN
-            ? __('Pedido retirado. Pode voltar a pedir quando quiser.')
-            : __('Pedido retirado.')]);
+        $open = ExperimentalAreaRequestState::window($experimentalArea, $timezone) === ExperimentalAreaRequestState::OPEN;
+        // Em ativação pelo próprio já não se pede: diz-se que pode ativar.
+        Inertia::flash('toast', ['type' => 'success', 'message' => match (true) {
+            $open && $experimentalArea->activation() === ExperimentalArea::SELF_SERVICE => __('Pedido retirado. Pode ativar o acesso quando quiser.'),
+            $open => __('Pedido retirado. Pode voltar a pedir quando quiser.'),
+            default => __('Pedido retirado.'),
+        }]);
 
         // De volta ao ecrã de onde se retirou (o do pedido ou Configurações › Plano).
         return back(fallback: route('experimental-areas.request.show', $area));
