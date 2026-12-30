@@ -9,23 +9,32 @@ use Illuminate\Support\Facades\DB;
  * MySQL/MariaDB). A regra da chave de pendente (`ea_requests_pending_check`) não muda: um retirado
  * não está pendente, por isso tem `pending_module_key` a NULL como os outros estados fechados.
  *
+ * IDEMPOTENTE, e só com sintaxe de MySQL 8.0.19+ (e 9.x): lê a regra atual em `information_schema`
+ * e só a troca se ainda não for a pretendida — uma instrução para a retirar (`DROP CHECK`) e outra
+ * para a criar. Se uma execução anterior falhou entre as duas (a regra não existe), só a cria; se já
+ * aceita `withdrawn`, não faz nada.
+ *
  * Reversível enquanto nenhum pedido tiver sido retirado. Com retirados, recusa-se a reverter: a regra
  * antiga não os aceitaria, e um pedido nunca muda de estado depois de fechado.
  */
 return new class extends Migration
 {
+    private const TABLE = 'experimental_access_requests';
+
+    private const CHECK = 'ea_requests_status_check';
+
     public function up(): void
     {
         if (! $this->enforcesChecks()) {
             return;
         }
 
-        $this->replaceStatusCheck("'pending','approved','declined','cancelled','withdrawn'");
+        $this->ensureStatusCheck(withWithdrawn: true);
     }
 
     public function down(): void
     {
-        if (DB::table('experimental_access_requests')->where('status', 'withdrawn')->exists()) {
+        if (DB::table(self::TABLE)->where('status', 'withdrawn')->exists()) {
             throw new RuntimeException('Cannot revert: experimental_access_requests has withdrawn requests.');
         }
 
@@ -33,7 +42,7 @@ return new class extends Migration
             return;
         }
 
-        $this->replaceStatusCheck("'pending','approved','declined','cancelled'");
+        $this->ensureStatusCheck(withWithdrawn: false);
     }
 
     private function enforcesChecks(): bool
@@ -41,14 +50,45 @@ return new class extends Migration
         return in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
     }
 
-    /**
-     * Troca a regra num só `ALTER TABLE`: não há um instante sem regra de estados, e uma falha a meio
-     * não deixa a tabela sem ela. MySQL (8.0.19+) tem `DROP CHECK`; MariaDB, `DROP CONSTRAINT`.
-     */
-    private function replaceStatusCheck(string $states): void
+    /** Deixa a regra de estados como pretendida, mexendo só no que for preciso. */
+    private function ensureStatusCheck(bool $withWithdrawn): void
     {
-        $drop = DB::connection()->getDriverName() === 'mariadb' ? 'DROP CONSTRAINT' : 'DROP CHECK';
+        $clause = $this->currentClause();
 
-        DB::statement("ALTER TABLE experimental_access_requests {$drop} ea_requests_status_check, ADD CONSTRAINT ea_requests_status_check CHECK (status IN ({$states}))");
+        if ($clause !== null && str_contains($clause, 'withdrawn') === $withWithdrawn) {
+            return;
+        }
+
+        if ($clause !== null) {
+            // MySQL (8.0.19+) tem `DROP CHECK`; MariaDB, `DROP CONSTRAINT`.
+            DB::statement(DB::connection()->getDriverName() === 'mariadb'
+                ? 'ALTER TABLE '.self::TABLE.' DROP CONSTRAINT '.self::CHECK
+                : 'ALTER TABLE '.self::TABLE.' DROP CHECK '.self::CHECK);
+        }
+
+        $states = $withWithdrawn
+            ? "'pending','approved','declined','cancelled','withdrawn'"
+            : "'pending','approved','declined','cancelled'";
+
+        DB::statement('ALTER TABLE '.self::TABLE.' ADD CONSTRAINT '.self::CHECK." CHECK (status IN ({$states}))");
+    }
+
+    /** A cláusula atual da regra de estados desta tabela, ou null se não existir. */
+    private function currentClause(): ?string
+    {
+        $row = DB::selectOne(
+            'SELECT cc.CHECK_CLAUSE AS clause
+               FROM information_schema.CHECK_CONSTRAINTS cc
+               JOIN information_schema.TABLE_CONSTRAINTS tc
+                 ON tc.CONSTRAINT_SCHEMA = cc.CONSTRAINT_SCHEMA
+                AND tc.CONSTRAINT_NAME = cc.CONSTRAINT_NAME
+              WHERE cc.CONSTRAINT_SCHEMA = DATABASE()
+                AND cc.CONSTRAINT_NAME = ?
+                AND tc.TABLE_NAME = ?
+                AND tc.CONSTRAINT_TYPE = ?',
+            [self::CHECK, self::TABLE, 'CHECK'],
+        );
+
+        return $row === null ? null : (string) $row->clause;
     }
 };

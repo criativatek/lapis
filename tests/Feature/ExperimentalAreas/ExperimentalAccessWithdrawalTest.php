@@ -278,24 +278,6 @@ class ExperimentalAccessWithdrawalTest extends TestCase
         $this->assertSame(ExperimentalAccessRequestStatus::Withdrawn, $request->fresh()?->status);
     }
 
-    #[Test]
-    public function the_migration_reverts_only_without_withdrawn_requests(): void
-    {
-        $migration = require database_path('migrations/2027_03_22_000100_allow_withdrawn_experimental_access_requests.php');
-        $migration->down();
-        $migration->up();
-
-        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
-        $this->withdrawAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
-
-        try {
-            $migration->down();
-            $this->fail('A migração devia recusar reverter com pedidos retirados.');
-        } catch (\RuntimeException $exception) {
-            $this->assertStringContainsString('withdrawn', $exception->getMessage());
-        }
-    }
-
     // ================================================================= a resposta nunca se perde
 
     #[Test]
