@@ -815,6 +815,203 @@ class ExperimentalAccessRequestTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('area.status', ExperimentalAreaActivation::ENDED)->where('area.canRequest', false));
     }
 
+    // ================================================================= um só estado «fechado» (O1–O3)
+
+    /** @param  array<string, mixed>|null  $flash */
+    private function toastOf(?array $flash): ?string
+    {
+        return $flash['toast']['message'] ?? null;
+    }
+
+    #[Test]
+    public function o1_a_pending_request_after_the_end_says_it_ended_and_never_asks_to_confirm(): void
+    {
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+
+        // Depois do fim, o texto em vigor deixa de coincidir com o aceite (sem data): antes, isto
+        // pedia «confirme as condições atuais» sem haver formulário.
+        $this->travelTo(Carbon::parse('2027-07-01 00:00:00', 'Europe/Lisbon'));
+
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('experimental-areas/Request')
+                ->where('area.requestWindow', 'ended')
+                ->where('area.endedOn', '30 de junho de 2027')
+                ->where('area.request.status', 'pending')
+                ->where('area.needsNewAcceptance', false)
+                ->where('area.canRequest', false));
+
+        // O mesmo no ecrã de área indisponível.
+        $this->actAs($this->teacher, $this->organization)->get('/acompanhamento')->assertForbidden()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('ModuleUnavailable')
+                ->where('experimentalArea.requestWindow', 'ended')
+                ->where('experimentalArea.needsNewAcceptance', false)
+                ->where('experimentalArea.canRequest', false));
+    }
+
+    #[Test]
+    public function o1_with_the_requests_closed_a_changed_text_does_not_ask_for_a_new_acceptance(): void
+    {
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
+
+        // Aberta: pede-se a nova aceitação, no mesmo pedido.
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.requestWindow', 'open')->where('area.needsNewAcceptance', true));
+
+        // Fechada: não há formulário, por isso não se pede.
+        $this->open(ExperimentalArea::OFF);
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.requestWindow', 'closed')
+                ->where('area.endedOn', null)
+                ->where('area.needsNewAcceptance', false)
+                ->where('area.canRequest', false));
+    }
+
+    #[Test]
+    public function o2_closing_the_requests_with_the_form_open_returns_to_the_screen_and_says_so(): void
+    {
+        $this->open();
+        // Sem história: só viu o ecrã com os pedidos abertos.
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.canRequest', true)->where('area.requestWindow', 'open'));
+
+        $this->open(ExperimentalArea::OFF);
+
+        // Antes: 404 e o modal «Página não encontrada». Agora volta ao ecrã, sem pedido nem aceitação.
+        $this->requestAs($this->teacher, $this->organization)
+            ->assertRedirect(self::REQUEST_URL)
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Os pedidos de acesso fecharam entretanto. O pedido não foi enviado.', $this->toastOf(session('inertia.flash_data')));
+        $this->assertSame(0, $this->requests());
+        $this->assertSame(0, $this->acceptances());
+
+        // Recarregar continua a abrir o ecrã, que diz que os pedidos fecharam.
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.requestWindow', 'closed')->where('area.canRequest', false));
+
+        // Quem nunca viu o ecrã aberto continua a não o encontrar: desligada, a área não existe para ele.
+        $other = $this->newTeacher('Professor Fictício Sem Ecrã', 'pro');
+        $this->actAs($other, $other->personalOrganization())->get(self::REQUEST_URL)->assertNotFound();
+        $this->requestAs($other, $other->personalOrganization())->assertNotFound();
+    }
+
+    #[Test]
+    public function o3_a_request_after_the_end_with_the_mode_still_request_returns_with_ended(): void
+    {
+        $this->open();
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk();
+        // O formulário ficou aberto com a data de então.
+        $until = ExperimentalAreaConditions::until($this->area(), $this->organization->timezone);
+
+        $this->travelTo(Carbon::parse('2027-07-01 00:00:00', 'Europe/Lisbon'));
+
+        // Antes: 302 com um erro escondido num formulário que já não se mostrava.
+        $this->requestAs($this->teacher, $this->organization, until: $until)
+            ->assertRedirect(self::REQUEST_URL)
+            ->assertSessionHasNoErrors();
+        $this->assertSame('A experimentação terminou. O pedido não foi enviado.', $this->toastOf(session('inertia.flash_data')));
+        $this->assertSame(0, $this->requests());
+        $this->assertSame(0, $this->acceptances());
+
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.requestWindow', 'ended')
+                ->where('area.endedOn', '30 de junho de 2027')
+                ->where('area.status', ExperimentalAreaActivation::UNAVAILABLE)
+                ->where('area.canRequest', false)
+                ->where('area.until', null));
+
+        // Depois do fim, quem nunca pediu não vê uma entrada em Configurações › Plano que já não leva a nada.
+        $this->actAs($this->teacher, $this->organization)->get('/settings/plan')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->missing('experimentalAreas'));
+    }
+
+    #[Test]
+    public function self_service_shows_the_screen_only_with_history_and_takes_no_new_requests(): void
+    {
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $this->open(ExperimentalArea::SELF_SERVICE);
+
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('experimental-areas/Request')
+                ->where('area.requestWindow', 'closed')
+                ->where('area.status', ExperimentalAreaActivation::AVAILABLE)
+                ->where('area.request.status', 'pending')
+                ->where('area.needsNewAcceptance', false)
+                ->where('area.canRequest', false));
+
+        // Enviar volta ao ecrã sem nova aceitação nem novo pedido.
+        $this->requestAs($this->teacher, $this->organization)->assertRedirect(self::REQUEST_URL)->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->requests());
+        $this->assertSame(1, $this->acceptances());
+
+        // A entrada em Configurações › Plano mantém-se para quem tem história.
+        $this->actAs($this->teacher, $this->organization)->get('/settings/plan')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('experimentalAreas.0.requestWindow', 'closed')
+                ->where('experimentalAreas.0.request.status', 'pending'));
+
+        // O pendente continua a poder ser aprovado pela plataforma (passagem à Fase 2).
+        $this->actingAs($this->admin)->post('/admin/experimental-access/'.$this->pendingOf($this->organization)->ulid.'/approve')->assertSessionHasNoErrors();
+        $this->assertSame(AccessState::Allowed, $this->state());
+    }
+
+    #[Test]
+    public function the_request_screen_shows_dates_in_full(): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-05 10:00:00', 'Europe/Lisbon'));
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.untilLabel', '30 de junho de 2027')
+                ->where('area.until', '30/06/2027')
+                ->where('area.request.createdAt', '5 de janeiro de 2027'));
+    }
+
+    #[Test]
+    public function the_accepted_copy_says_when_it_was_accepted_and_why_the_area_is_closed(): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-05 10:00:00', 'Europe/Lisbon'));
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+
+        $this->open(ExperimentalArea::OFF);
+        $this->actingAs($this->teacher)->get('/condicoes-educacao-especial')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('document.accepted_copy', true)
+                ->where('document.effective_from', '2027-01-05')
+                ->where('document.intro', fn (string $intro): bool => str_starts_with($intro, 'É o texto que aceitou. Os pedidos de acesso estão fechados;')));
+
+        $this->open();
+        $this->travelTo(Carbon::parse('2027-07-01 00:00:00', 'Europe/Lisbon'));
+        $this->actingAs($this->teacher)->get('/condicoes-educacao-especial')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('document.accepted_copy', true)
+                ->where('document.intro', fn (string $intro): bool => str_starts_with($intro, 'É o texto que aceitou. A experimentação terminou;')));
+    }
+
+    #[Test]
+    public function after_the_end_the_backoffice_says_the_request_can_only_be_closed(): void
+    {
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $pending = $this->pendingOf($this->organization);
+        $this->travelTo(Carbon::parse('2027-07-01 00:00:00', 'Europe/Lisbon'));
+
+        $this->actingAs($this->admin)->post('/admin/experimental-access/'.$pending->ulid.'/approve')
+            ->assertSessionHasErrors(['area' => 'A experimentação desta área não está aberta: este pedido já não pode ser aprovado. Pode encerrá-lo sem decisão.']);
+        $this->assertSame(0, $this->grants($this->organization));
+
+        $this->actingAs($this->admin)->post('/admin/experimental-access/'.$pending->ulid.'/cancel')->assertSessionHasNoErrors();
+        $this->assertSame(ExperimentalAccessRequestStatus::Cancelled, $pending->fresh()?->status);
+    }
+
+    #[Test]
+    public function the_cancelled_status_is_not_called_annulled(): void
+    {
+        $this->assertSame('Encerrado sem decisão', ExperimentalAccessRequestStatus::Cancelled->label());
+    }
+
     // ================================================================= segunda revisão
 
     #[Test]
@@ -828,8 +1025,9 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->open(until: '2027-07-31');
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
             ->assertInertia(fn (AssertableInertia $page) => $page->where('area.status', ExperimentalAreaActivation::ACTIVE)
-                ->where('area.accessUntil', '30/06/2027')
-                ->where('area.until', '31/07/2027'));
+                ->where('area.accessUntil', '30 de junho de 2027')
+                ->where('area.until', '31/07/2027')
+                ->where('area.untilLabel', '31 de julho de 2027'));
     }
 
     #[Test]
@@ -878,7 +1076,9 @@ class ExperimentalAccessRequestTest extends TestCase
                 ->where('area.request.status', 'pending')
                 ->where('area.conditionsAvailable', true));
         $this->actAs($other, $other->personalOrganization())->get(self::REQUEST_URL)->assertNotFound();
-        $this->requestAs($this->teacher, $this->organization)->assertNotFound();
+        // Quem tem história e envia com a área desligada volta ao ecrã, que diz que os pedidos fecharam.
+        $this->requestAs($this->teacher, $this->organization)->assertRedirect(self::REQUEST_URL)->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->requests());
     }
 
     #[Test]

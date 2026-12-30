@@ -18,8 +18,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Admin > Áreas experimentais — os pedidos de acesso: ver, aprovar, recusar, anular, e aprovar em
- * lote os pendentes (passagem à ativação autónoma).
+ * Admin > Áreas experimentais — os pedidos de acesso: ver, aprovar, recusar, encerrar sem decisão,
+ * e aprovar em lote os pendentes (passagem à ativação autónoma).
  *
  * A fronteira de acesso é o middleware `platform-admin` (sem `organization`: a fila atravessa todas
  * as contas, por isso as consultas dizem `withoutGlobalScope('organization')`). Numa sessão de
@@ -97,7 +97,7 @@ class AdminExperimentalAccessController extends Controller
     {
         $this->refuseDuringImpersonation($request);
         $this->decide->cancel($this->find($accessRequest), $this->user($request));
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Pedido anulado.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Pedido encerrado sem decisão. O professor pode voltar a pedir.')]);
 
         return back();
     }

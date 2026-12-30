@@ -2,7 +2,10 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
-import { experimentalAreaStatusLabel } from '@/components/experimental-areas/types';
+import {
+    experimentalAreaAction,
+    experimentalAreaStatusLabel,
+} from '@/components/experimental-areas/types';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import type { Offer } from '@/components/landing/offer';
@@ -462,28 +465,35 @@ function formatDate(iso: string): string {
 
         <!-- Áreas experimentais: uma entrada fixa por área, para voltar ao
              pedido (estado, recusa, confirmação das condições). Só existe com
-             a área ligada ou com história nela. -->
+             os pedidos abertos ou com história na área. É também aqui que a
+             resposta a um pedido aparece: não se enviam emails. -->
         <div
             v-if="experimentalAreas?.length"
             class="space-y-3 rounded-lg border border-border p-4"
             data-test="experimental-areas-entry"
         >
             <h3 class="text-sm font-medium">Áreas experimentais</h3>
-            <ul class="space-y-2">
+            <ul class="space-y-3">
                 <li
                     v-for="area in experimentalAreas"
                     :key="area.key"
-                    class="text-sm text-muted-foreground"
+                    class="flex flex-wrap items-center justify-between gap-3"
                 >
-                    <span class="font-medium text-foreground">{{
-                        area.name
-                    }}</span>
-                    — {{ experimentalAreaStatusLabel(area) }} ·
-                    <Link
-                        :href="area.requestUrl"
-                        class="font-medium text-foreground underline underline-offset-4"
-                        >Ver</Link
-                    >
+                    <p class="text-sm text-muted-foreground">
+                        <span class="block font-medium text-foreground">{{
+                            area.name
+                        }}</span>
+                        <span data-test="experimental-area-status-label">{{
+                            experimentalAreaStatusLabel(area)
+                        }}</span>
+                    </p>
+                    <Button as-child variant="outline" class="min-h-11">
+                        <Link
+                            :href="experimentalAreaAction(area).href"
+                            data-test="experimental-area-action"
+                            >{{ experimentalAreaAction(area).label }}</Link
+                        >
+                    </Button>
                 </li>
             </ul>
         </div>

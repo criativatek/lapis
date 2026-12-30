@@ -939,7 +939,9 @@ mudar a `version`.
   `self_service` E com a área aberta (data de fim configurada e futura); com `off`, sem data ou
   depois do fim dá 404 — não se convida a aderir a uma experimentação fechada. **Exceção:** quem
   aceitou continua a ler, autenticado, o texto que aceitou (a cópia guardada com a última
-  aceitação), sem botão de pedido. A data de vigência mostrada vem de
+  aceitação), sem botão de pedido, com «Aceite em <data>» em vez da data de vigência e uma
+  introdução que diz porquê (pedidos fechados ou experimentação terminada). O texto aceite não
+  muda. A data de vigência mostrada vem de
   `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_CONDITIONS_FROM`; sem ela a página não mostra nenhuma. O fim da
   experimentação vem de `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL`; sem ele, o texto não escreve
   nenhuma data (sai o parêntese «(até …)»). Nenhum prazo é escrito como número se não estiver em

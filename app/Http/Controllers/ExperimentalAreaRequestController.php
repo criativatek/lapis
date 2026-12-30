@@ -20,27 +20,33 @@ use Inertia\Response;
  * O pedido de acesso a uma área experimental, do lado do professor: um ecrã com o resumo das
  * condições, a caixa de aceitação (nunca pré-selecionada) e o estado do pedido.
  *
- * O ecrã existe com a área ligada, ou para quem já tem história com ela (pedido, aceitação,
- * concessão), mesmo desligada; pedir só com `request`. Para os outros responde 404. Fora do
- * portão `module:` — é por aqui que se chega à área. Numa sessão de suporte técnico ninguém pede nem
- * aceita condições em nome do professor.
+ * O ecrã existe com a área em `request`, ou para quem já tem história com ela (pedido, aceitação,
+ * concessão) ou o viu aberto nesta sessão, mesmo desligada; pedir só com os pedidos abertos. Com
+ * os pedidos fechados ou depois do fim, o envio volta ao ecrã, que o diz. Para os outros responde
+ * 404. Fora do portão `module:` — é por aqui que se chega à área. Numa sessão de suporte técnico
+ * ninguém pede nem aceita condições em nome do professor.
  */
 class ExperimentalAreaRequestController extends Controller
 {
     use RefusesDuringImpersonation;
+
+    /** A marca, na sessão, de quem (o id da pessoa) viu o ecrã com os pedidos abertos, por área. */
+    private const SEEN = 'experimental_areas.request_seen';
 
     public function __construct(private CurrentOrganization $currentOrganization) {}
 
     public function show(Request $request, string $area, ExperimentalAreaRequestState $state): Response
     {
         $experimentalArea = ExperimentalAreaPages::forSlug($area);
-        $organization = $this->currentOrganization->get();
+        abort_if($experimentalArea === null || ! $this->mayView($request, $experimentalArea), 404);
 
-        // Com a área em `request`, para todos; noutro modo (desligada ou, por agora, `self_service`), só
-        // para quem tem história com ela, para ver em que ponto ficou. Pedir continua a exigir `request`
-        // (`canRequest` e o `store`).
-        abort_if($experimentalArea === null || ($experimentalArea->activation() !== ExperimentalArea::REQUEST
-            && ! ExperimentalAreaRequestState::hasHistory($organization, $this->actor($request), $experimentalArea)), 404);
+        // Quem viu o ecrã com os pedidos abertos continua a vê-lo nesta sessão, mesmo que entretanto
+        // fechem: recarregar diz que fecharam, em vez de «Página não encontrada».
+        if ($experimentalArea->activation() === ExperimentalArea::REQUEST) {
+            $request->session()->put(self::SEEN.'.'.$experimentalArea->key(), $this->actor($request)->getKey());
+        }
+
+        $organization = $this->currentOrganization->get();
 
         return Inertia::render('experimental-areas/Request', [
             'area' => $state->for($organization, $this->actor($request), $experimentalArea),
@@ -51,33 +57,51 @@ class ExperimentalAreaRequestController extends Controller
 
     public function store(Request $request, string $area, RequestExperimentalAreaAccess $requestAccess): RedirectResponse
     {
-        $experimentalArea = $this->area($area);
+        $experimentalArea = ExperimentalAreaPages::forSlug($area);
+        abort_if($experimentalArea === null || ! $this->mayView($request, $experimentalArea), 404);
         $this->refuseDuringImpersonation($request);
+
+        $organization = $this->currentOrganization->get();
+        $window = ExperimentalAreaRequestState::window($experimentalArea, $organization->timezone);
+
+        // Os pedidos fecharam (ou a experimentação terminou) com o ecrã aberto: volta-se ao ecrã, que
+        // já o diz, sem pedido nem aceitação — e não a um «Página não encontrada».
+        if ($window !== ExperimentalAreaRequestState::OPEN) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => $window === ExperimentalAreaRequestState::ENDED
+                ? __('A experimentação terminou. O pedido não foi enviado.')
+                : __('Os pedidos de acesso fecharam entretanto. O pedido não foi enviado.')]);
+
+            return redirect()->route('experimental-areas.request.show', $area);
+        }
 
         $request->validate(['accept' => ['accepted'], 'version' => ['nullable', 'string', 'max:100'], 'until' => ['nullable', 'string', 'max:10']], [
             'accept.accepted' => __('Para pedir o acesso, é preciso aceitar as condições da experimentação.'),
         ]);
 
         // Regista-se a versão (e a data de fim) que a pessoa teve à vista: se entretanto mudou, mostra-se a nova.
-        $until = ExperimentalAreaConditions::until($experimentalArea, $this->currentOrganization->get()->timezone);
+        $until = ExperimentalAreaConditions::until($experimentalArea, $organization->timezone);
 
         if ($request->string('version')->value() !== ExperimentalAreaConditions::version($experimentalArea)
             || ($request->filled('until') ? $request->string('until')->value() : null) !== $until) {
             throw ValidationException::withMessages(['accept' => __('As condições mudaram entretanto. Leia a versão atual.')]);
         }
 
-        $requestAccess->handle($this->currentOrganization->get(), $this->actor($request), $experimentalArea);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Pedido enviado. A resposta aparece nesta página.')]);
+        $requestAccess->handle($organization, $this->actor($request), $experimentalArea);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Pedido enviado. A resposta aparece nesta página e em Configurações › Plano.')]);
 
         return redirect()->route('experimental-areas.request.show', $area);
     }
 
-    private function area(string $slug): ExperimentalArea
+    /**
+     * Quem vê o ecrã: com a área em `request`, todos; noutro modo (desligada ou, por agora,
+     * `self_service`), só quem tem história com ela (pedido, aceitação, concessão), para ver em que
+     * ponto ficou, ou quem o viu aberto nesta sessão. Para os outros a área não existe (404).
+     */
+    private function mayView(Request $request, ExperimentalArea $area): bool
     {
-        $area = ExperimentalAreaPages::forSlug($slug);
-        abort_if($area === null || $area->activation() !== ExperimentalArea::REQUEST, 404);
-
-        return $area;
+        return $area->activation() === ExperimentalArea::REQUEST
+            || $request->session()->get(self::SEEN.'.'.$area->key()) === $this->actor($request)->getKey()
+            || ExperimentalAreaRequestState::hasHistory($this->currentOrganization->get(), $this->actor($request), $area);
     }
 
     private function actor(Request $request): User

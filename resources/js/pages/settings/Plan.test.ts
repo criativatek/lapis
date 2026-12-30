@@ -488,16 +488,19 @@ describe('settings/Plan — áreas experimentais', () => {
         conditionsAvailable: true,
         areaUrl: '/acompanhamento',
         status: 'available',
+        requestWindow: 'open',
+        endedOn: null,
         canRequest: false,
         needsNewAcceptance: false,
         otherAccess: false,
         until: '30/06/2027',
+        untilLabel: '30 de junho de 2027',
         accessUntil: null,
         request: {
             status: 'declined',
             statusLabel: 'Recusado',
-            createdAt: '15/10/2026',
-            decidedAt: '16/10/2026',
+            createdAt: '15 de outubro de 2026',
+            decidedAt: '16 de outubro de 2026',
         },
     };
 
@@ -509,27 +512,72 @@ describe('settings/Plan — áreas experimentais', () => {
         ).toBe(false);
     });
 
-    it('mostra uma entrada fixa com o estado e a ligação ao pedido', () => {
+    function action(wrapper: VueWrapper) {
+        return wrapper.find('[data-test="experimental-area-action"]');
+    }
+
+    it('mostra uma entrada fixa com o estado e um botão de 44 px para o pedido', () => {
         const wrapper = mountPage({ experimentalAreas: [area] });
         const entry = wrapper.find('[data-test="experimental-areas-entry"]');
 
-        expect(entry.text()).toContain(
-            'Educação Especial e Inclusão — Pedido recusado · Ver',
-        );
-        expect(entry.find('a').attributes('href')).toBe(
+        expect(
+            entry.find('[data-test="experimental-area-status-label"]').text(),
+        ).toBe('Pedido recusado');
+        expect(action(wrapper).text()).toBe('Ver o pedido');
+        expect(action(wrapper).attributes('href')).toBe(
             '/areas-experimentais/educacao-especial',
         );
+        // O botão (e não uma ligação de 22×17 px): o alvo tem a altura mínima de 44 px.
+        expect(action(wrapper).classes()).toContain('min-h-11');
+        expect(entry.text()).not.toContain('· Ver');
     });
 
-    it('com a área ativa mostra a data da concessão', () => {
+    it('quem pode pedir vê «Pedir acesso experimental»', () => {
+        const wrapper = mountPage({
+            experimentalAreas: [{ ...area, canRequest: true, request: null }],
+        });
+
+        expect(action(wrapper).text()).toBe('Pedir acesso experimental');
+    });
+
+    it('com a área ativa mostra a data da concessão e abre a área', () => {
         const wrapper = mountPage({
             experimentalAreas: [
-                { ...area, status: 'active', accessUntil: '15/06/2027' },
+                {
+                    ...area,
+                    status: 'active',
+                    accessUntil: '15 de junho de 2027',
+                },
             ],
         });
 
         expect(
             wrapper.find('[data-test="experimental-areas-entry"]').text(),
-        ).toContain('Disponível até 15/06/2027');
+        ).toContain('Disponível até 15 de junho de 2027');
+        expect(action(wrapper).text()).toBe('Abrir a área');
+        expect(action(wrapper).attributes('href')).toBe('/acompanhamento');
+    });
+
+    it('depois do fim, a entrada diz que terminou', () => {
+        const wrapper = mountPage({
+            experimentalAreas: [
+                {
+                    ...area,
+                    status: 'unavailable',
+                    requestWindow: 'ended',
+                    endedOn: '30 de junho de 2027',
+                    request: {
+                        ...area.request!,
+                        status: 'pending',
+                        decidedAt: null,
+                    },
+                },
+            ],
+        });
+
+        expect(
+            wrapper.find('[data-test="experimental-area-status-label"]').text(),
+        ).toBe('A experimentação terminou');
+        expect(action(wrapper).text()).toBe('Ver o pedido');
     });
 });

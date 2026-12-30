@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button';
  *
  * Por omissão mostra os PENDENTES: é o que falta fazer. Aprovar concede a área até ao fim comum
  * da experimentação (pelo caminho único das concessões, sem tocar no plano nem no período
- * experimental do Pro); recusar e anular só fecham o pedido. «Aprovar todos os pendentes» é a
- * passagem à ativação autónoma. Os pedidos não têm texto livre.
+ * experimental do Pro); «Recusar» e «Encerrar sem decisão» só fecham o pedido, e o professor vê a
+ * diferença (não aprovado / encerrado sem decisão). Não se chama «Anular»: esse é o rótulo do padrão
+ * de desfazer (docs/usabilidade.md §8). «Aprovar todos os pendentes» é a passagem à ativação
+ * autónoma (Fase 2), por isso é uma ação secundária. Os pedidos não têm texto livre.
  */
 
 type Row = {
@@ -80,8 +82,8 @@ function filter(): void {
 function decide(row: Row, action: 'approve' | 'decline' | 'cancel'): void {
     const questions = {
         approve: `Aprovar o pedido de ${row.organizationName ?? 'esta conta'}? A área fica disponível até ao fim da experimentação.`,
-        decline: `Recusar o pedido de ${row.organizationName ?? 'esta conta'}?`,
-        cancel: `Anular o pedido de ${row.organizationName ?? 'esta conta'}? O professor poderá voltar a pedir.`,
+        decline: `Recusar o pedido de ${row.organizationName ?? 'esta conta'}? O professor vê que o pedido não foi aprovado e pode perguntar porquê.`,
+        cancel: `Encerrar sem decisão o pedido de ${row.organizationName ?? 'esta conta'}? Serve para um engano, um pedido repetido ou um que deixou de fazer sentido. O professor vê «encerrado sem decisão» e pode voltar a pedir.`,
     };
 
     if (!confirm(questions[action])) {
@@ -154,14 +156,21 @@ function decodeLabel(label: string): string {
                     · {{ area.pending }} pendente(s)
                 </p>
             </div>
-            <Button
-                v-if="area.pending > 0"
-                :disabled="busy"
-                data-test="approve-all-pending"
-                @click="approvePending(area)"
-            >
-                Aprovar todos os pendentes
-            </Button>
+            <!-- Secundária: é para a passagem à ativação autónoma (Fase 2), não
+                 para o dia a dia da Fase 1, que decide pedido a pedido. -->
+            <div v-if="area.pending > 0" class="space-y-1 text-right">
+                <Button
+                    variant="outline"
+                    :disabled="busy"
+                    data-test="approve-all-pending"
+                    @click="approvePending(area)"
+                >
+                    Aprovar todos os pendentes
+                </Button>
+                <p class="text-xs text-muted-foreground">
+                    Só na passagem à ativação pelo próprio professor.
+                </p>
+            </div>
         </section>
 
         <p
@@ -194,6 +203,29 @@ function decodeLabel(label: string): string {
                 >{{ requests.total }} pedido(s)</span
             >
         </section>
+
+        <!-- A diferença entre as duas formas de fechar um pedido, dita uma vez. -->
+        <dl
+            v-if="requests.data.some((row) => row.status === 'pending')"
+            class="grid gap-2 rounded-lg border border-border bg-muted/30 p-4 text-sm sm:grid-cols-2"
+            data-test="experimental-access-legend"
+        >
+            <div>
+                <dt class="font-medium">Recusar</dt>
+                <dd class="text-muted-foreground">
+                    Uma decisão: o professor vê «não foi aprovado» e pode
+                    perguntar porquê ou voltar a pedir.
+                </dd>
+            </div>
+            <div>
+                <dt class="font-medium">Encerrar sem decisão</dt>
+                <dd class="text-muted-foreground">
+                    Para um engano, um pedido repetido ou um que deixou de fazer
+                    sentido (por exemplo, depois do fim). O professor vê
+                    «encerrado sem decisão» e pode voltar a pedir.
+                </dd>
+            </div>
+        </dl>
 
         <p
             v-if="requests.data.length === 0"
@@ -240,7 +272,7 @@ function decodeLabel(label: string): string {
                 </p>
                 <div
                     v-if="row.status === 'pending'"
-                    class="grid grid-cols-3 gap-2"
+                    class="grid grid-cols-2 gap-2"
                 >
                     <Button
                         class="min-h-11"
@@ -256,11 +288,11 @@ function decodeLabel(label: string): string {
                         >Recusar</Button
                     >
                     <Button
-                        class="min-h-11"
+                        class="col-span-2 min-h-11"
                         variant="ghost"
                         :disabled="busy"
                         @click="decide(row, 'cancel')"
-                        >Anular</Button
+                        >Encerrar sem decisão</Button
                     >
                 </div>
             </li>
@@ -348,7 +380,7 @@ function decodeLabel(label: string): string {
                                     :disabled="busy"
                                     data-test="cancel-request"
                                     @click="decide(row, 'cancel')"
-                                    >Anular</Button
+                                    >Encerrar sem decisão</Button
                                 >
                             </div>
                         </td>

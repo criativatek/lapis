@@ -61,10 +61,29 @@ describe('admin/ExperimentalAccess', () => {
         expect(card.findAll('button').map((button) => button.text())).toEqual([
             'Aprovar',
             'Recusar',
-            'Anular',
+            'Encerrar sem decisão',
         ]);
         // A lista de cartões só existe abaixo de `sm`; a tabela, a partir daí.
         expect(card.element.parentElement?.className).toContain('sm:hidden');
+    });
+
+    it('«Recusar» e «Encerrar sem decisão» explicam-se; nenhum se chama «Anular»', () => {
+        const wrapper = mountPage();
+        const legend = wrapper.find('[data-test="experimental-access-legend"]');
+
+        expect(legend.text()).toContain('Recusar');
+        expect(legend.text()).toContain('Encerrar sem decisão');
+        expect(
+            wrapper
+                .findAll('button')
+                .some((button) => button.text() === 'Anular'),
+        ).toBe(false);
+    });
+
+    it('«Aprovar todos os pendentes» é uma ação secundária', () => {
+        const button = mountPage().find('[data-test="approve-all-pending"]');
+
+        expect(button.attributes('data-variant')).toBe('outline');
     });
 
     it('«Aprovar todos» envia o último pedido pendente que estava à vista', async () => {

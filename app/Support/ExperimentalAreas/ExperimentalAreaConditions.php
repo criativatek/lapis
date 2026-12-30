@@ -136,21 +136,25 @@ final class ExperimentalAreaConditions
         }
 
         $text = $accepted->acceptedText();
+        $state = $area->hasEnded((string) config('app.timezone'))
+            ? 'A experimentação terminou'
+            : 'Os pedidos de acesso estão fechados';
 
-        return self::asDocument($text, $accepted->accepted_at->setTimezone((string) config('app.timezone'))->toDateString(), true);
+        // Na cópia aceite, a data é a da aceitação («Aceite em…»), não a de uma vigência.
+        return self::asDocument($text, $accepted->accepted_at->setTimezone((string) config('app.timezone'))->toDateString(), true, $state);
     }
 
     /**
      * @param  array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>}  $text
      * @return array{title: string, effective_from: string|null, intro: string, related: list<array{label: string, href: string}>, sections: list<array{heading: string, body: list<string>}>, upcoming: null, preview: false, version: string, accepted_copy: bool}
      */
-    private static function asDocument(array $text, ?string $effectiveFrom, bool $acceptedCopy): array
+    private static function asDocument(array $text, ?string $effectiveFrom, bool $acceptedCopy, string $state = ''): array
     {
         return [
             'title' => $text['title'],
             'effective_from' => $effectiveFrom,
             'intro' => $acceptedCopy
-                ? 'É o texto que aceitou. A experimentação já não aceita novas adesões; o que aqui se diz continua a aplicar-se a quem aderiu. '.$text['intro']
+                ? "É o texto que aceitou. {$state}; o que aqui se diz continua a aplicar-se a quem aderiu. ".$text['intro']
                 : $text['intro'],
             'related' => [
                 ['label' => 'Termos de Utilização', 'href' => '/termos'],

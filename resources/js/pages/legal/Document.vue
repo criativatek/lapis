@@ -37,6 +37,8 @@ type LegalDocument = {
     upcoming?: { effective_from: string; href: string } | null;
     /** Esta página É a versão anunciada (ainda não em vigor). */
     preview?: boolean;
+    /** A cópia que a pessoa aceitou (condições de uma área experimental): `effective_from` é o dia da aceitação. */
+    accepted_copy?: boolean;
 };
 
 type Controller = {
@@ -65,11 +67,17 @@ function longDate(iso: string): string {
 
     return Number.isNaN(parsed.getTime())
         ? iso
-        : new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }).format(parsed);
+        : new Intl.DateTimeFormat('pt-PT', {
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+          }).format(parsed);
 }
 
 const upcomingFrom = computed(() =>
-    props.document.upcoming ? longDate(props.document.upcoming.effective_from) : null,
+    props.document.upcoming
+        ? longDate(props.document.upcoming.effective_from)
+        : null,
 );
 
 const effectiveFrom = computed(() => {
@@ -137,15 +145,20 @@ const identity = computed(() =>
                     class="mt-3 text-sm text-muted-foreground"
                 >
                     <template v-if="document.preview">
-                        Versão que entra em vigor em {{ effectiveFrom }}. Até lá,
-                        vale a
+                        Versão que entra em vigor em {{ effectiveFrom }}. Até
+                        lá, vale a
                         <a
                             :href="$page.url.split('?')[0]"
                             class="underline underline-offset-4"
                             >versão atual</a
                         >.
                     </template>
-                    <template v-else>Em vigor desde {{ effectiveFrom }}</template>
+                    <template v-else-if="document.accepted_copy"
+                        >Aceite em {{ effectiveFrom }}</template
+                    >
+                    <template v-else
+                        >Em vigor desde {{ effectiveFrom }}</template
+                    >
                 </p>
 
                 <!-- A versão nova anunciada com antecedência: diz-se aqui, na página em vigor, e dá-se a ler. -->
@@ -156,7 +169,8 @@ const identity = computed(() =>
                     data-test="legal-upcoming"
                 >
                     Uma nova versão entra em vigor em
-                    <strong>{{ upcomingFrom }}</strong>:
+                    <strong>{{ upcomingFrom }}</strong
+                    >:
                     <a
                         :href="document.upcoming.href"
                         class="font-medium underline underline-offset-4"

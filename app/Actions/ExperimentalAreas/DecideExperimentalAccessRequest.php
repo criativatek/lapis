@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * A decisão da plataforma sobre um pedido de acesso experimental: aprovar, recusar ou anular. Só um
- * pedido PENDENTE se decide, uma vez.
+ * A decisão da plataforma sobre um pedido de acesso experimental: aprovar, recusar ou encerrar sem
+ * decisão (`cancel`: um engano, um repetido, um que deixou de fazer sentido). Só um pedido PENDENTE
+ * se decide, uma vez.
  *
  * Aprovar concede a área pelo caminho único (`GrantExperimentalAreaAccess`, por plataforma), até à
  * data comum de fim, sem tocar em subscrições nem no período experimental do Pro. Se a conta já não
@@ -45,6 +46,12 @@ class DecideExperimentalAccessRequest
             // Quatro olhos: quem administra a plataforma não aprova o pedido da própria conta.
             if ($admin->owns($organization)) {
                 throw ValidationException::withMessages(['request' => __('Não pode aprovar o pedido da sua própria conta: peça a outra pessoa da plataforma.')]);
+            }
+
+            // Com a área fechada (desligada ou depois do fim) não há o que aceitar de novo: diz-se o
+            // que fazer ao pedido, em vez de pedir ao professor uma confirmação que já não pode dar.
+            if (! $area->isOpen($organization->timezone)) {
+                throw ValidationException::withMessages(['area' => __('A experimentação desta área não está aberta: este pedido já não pode ser aprovado. Pode encerrá-lo sem decisão.')]);
             }
 
             // Só se aprova o que foi aceite: a versão e a data de fim das condições em vigor.
@@ -80,7 +87,7 @@ class DecideExperimentalAccessRequest
 
     public function cancel(ExperimentalAccessRequest $request, User $admin): ExperimentalAccessRequest
     {
-        return $this->close($request, $admin, ExperimentalAccessRequestStatus::Cancelled, 'experimental_area.request_cancelled', 'Pedido de acesso experimental anulado.');
+        return $this->close($request, $admin, ExperimentalAccessRequestStatus::Cancelled, 'experimental_area.request_cancelled', 'Pedido de acesso experimental encerrado sem decisão.');
     }
 
     /**

@@ -33,7 +33,6 @@ use App\Support\Commercial\Quote;
 use App\Support\Commercial\Vouchers;
 use App\Support\Commercial\VoucherUnavailable;
 use App\Support\Entitlements\CapabilityVoucherUnavailable;
-use App\Support\ExperimentalAreas\ExperimentalArea;
 use App\Support\ExperimentalAreas\ExperimentalAreaRequestState;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\Activation;
@@ -123,7 +122,7 @@ class PlanController extends Controller
 
     /**
      * Uma entrada fixa por área experimental, para voltar ao pedido (estado, recusa, confirmação das
-     * condições). Só com a área ligada ou quando o professor já tem pedido, aceitação ou concessão;
+     * condições). Só com os pedidos abertos ou quando o professor já tem pedido, aceitação ou concessão;
      * sem nenhuma, a prop nem existe e a página fica exatamente a de antes.
      *
      * @return array<string, mixed>
@@ -133,7 +132,11 @@ class PlanController extends Controller
         $entries = [];
 
         foreach (ExperimentalAreas::all() as $area) {
-            if ($area->activation() === ExperimentalArea::REQUEST || ExperimentalAreaRequestState::hasHistory($organization, $user, $area)) {
+            // Depois do fim, só para quem tem história: a quem nunca pediu não se mostra uma entrada
+            // que já não leva a nada.
+            $open = ExperimentalAreaRequestState::window($area, $organization->timezone) === ExperimentalAreaRequestState::OPEN;
+
+            if ($open || ExperimentalAreaRequestState::hasHistory($organization, $user, $area)) {
                 $entries[] = app(ExperimentalAreaRequestState::class)->for($organization, $user, $area);
             }
         }

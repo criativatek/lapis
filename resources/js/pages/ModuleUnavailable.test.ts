@@ -69,10 +69,13 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
         conditionsAvailable: true,
         areaUrl: '/acompanhamento',
         status: 'available' as const,
+        requestWindow: 'open' as const,
+        endedOn: null,
         canRequest: true,
         needsNewAcceptance: false,
         otherAccess: false,
         until: '30/06/2027',
+        untilLabel: '30 de junho de 2027',
         accessUntil: null,
         request: null,
     };
@@ -92,7 +95,7 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
                 .text(),
         ).toBe('Pedir acesso experimental');
         expect(wrapper.find('a[href="/support/novo"]').exists()).toBe(false);
-        expect(wrapper.text()).toContain('até 30/06/2027');
+        expect(wrapper.text()).toContain('até 30 de junho de 2027');
     });
 
     it('com um pedido pendente mostra o estado e leva ao pedido', () => {
@@ -106,14 +109,16 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
                     request: {
                         status: 'pending' as const,
                         statusLabel: 'Pendente',
-                        createdAt: '15/10/2026',
+                        createdAt: '15 de outubro de 2026',
                         decidedAt: null,
                     },
                 },
             },
         });
 
-        expect(wrapper.text()).toContain('Pedido enviado em 15/10/2026');
+        expect(wrapper.text()).toContain(
+            'Pedido enviado em 15 de outubro de 2026',
+        );
         expect(
             wrapper
                 .find('a[href="/areas-experimentais/educacao-especial"]')
@@ -154,15 +159,15 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
                     request: {
                         status: 'declined' as const,
                         statusLabel: 'Recusado',
-                        createdAt: '15/10/2026',
-                        decidedAt: '16/10/2026',
+                        createdAt: '15 de outubro de 2026',
+                        decidedAt: '16 de outubro de 2026',
                     },
                 },
             },
         });
 
         expect(wrapper.text()).toContain(
-            'O pedido de 15/10/2026 não foi aprovado.',
+            'O pedido de 15 de outubro de 2026 não foi aprovado.',
         );
         expect(
             wrapper
@@ -174,5 +179,39 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
                 .find('[data-test="experimental-declined-contact"]')
                 .exists(),
         ).toBe(true);
+    });
+    it('depois do fim, um pendente diz que terminou e não pede confirmação', () => {
+        const wrapper = mount(ModuleUnavailable, {
+            props: {
+                canManagePlan: true,
+                experimental: true,
+                experimentalArea: {
+                    ...base,
+                    status: 'unavailable' as const,
+                    requestWindow: 'ended' as const,
+                    endedOn: '30 de junho de 2027',
+                    canRequest: false,
+                    until: null,
+                    untilLabel: null,
+                    request: {
+                        status: 'pending' as const,
+                        statusLabel: 'Pendente',
+                        createdAt: '15 de outubro de 2026',
+                        decidedAt: null,
+                    },
+                },
+            },
+        });
+
+        expect(wrapper.text()).toContain(
+            'A experimentação terminou em 30 de junho de 2027.',
+        );
+        expect(wrapper.text()).not.toContain('confirme');
+        expect(wrapper.text()).not.toContain('Confirmar as condições');
+        expect(
+            wrapper
+                .find('a[href="/areas-experimentais/educacao-especial"]')
+                .text(),
+        ).toBe('Ver o pedido');
     });
 });

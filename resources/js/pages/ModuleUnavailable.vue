@@ -49,7 +49,7 @@ const description = computed(() => {
             area.request?.status !== 'cancelled';
 
         return fresh
-            ? `Pode pedir o acesso experimental gratuito${area.until ? ` até ${area.until}` : ''}. Leia as condições e envie o pedido num só passo.`
+            ? `Pode pedir o acesso experimental gratuito${area.untilLabel ? ` até ${area.untilLabel}` : ''}. Leia as condições e envie o pedido num só passo.`
             : (experimentalAreaStatusMessage(area) ?? '');
     }
 

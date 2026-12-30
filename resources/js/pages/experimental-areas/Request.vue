@@ -49,6 +49,25 @@ watch(
 const message = computed(() => experimentalAreaStatusMessage(props.area));
 const showForm = computed(() => props.area.canRequest);
 
+// O título diz o estado: depois de os pedidos fecharem, não continua a anunciar a experimentação.
+const title = computed(() => {
+    const { name, status, requestWindow } = props.area;
+
+    if (status === 'active') {
+        return `${name} — acesso experimental`;
+    }
+
+    if (requestWindow === 'ended') {
+        return `${name} — a experimentação terminou`;
+    }
+
+    if (requestWindow === 'closed') {
+        return `${name} — pedidos de acesso fechados`;
+    }
+
+    return `${name} — experimentação gratuita`;
+});
+
 const submitLabel = computed(() => {
     if (props.area.needsNewAcceptance) {
         return 'Confirmar as condições atuais';
@@ -70,10 +89,10 @@ function submit(): void {
 
     <div class="mx-auto w-full max-w-2xl space-y-6 p-4">
         <Heading
-            :title="`${area.name} — experimentação gratuita`"
+            :title="title"
             :description="
                 area.canRequest
-                    ? 'Leia as condições e peça o acesso. A resposta aparece nesta página.'
+                    ? 'Leia as condições e peça o acesso. A resposta aparece nesta página e em Configurações › Plano.'
                     : 'O estado do seu acesso a esta área.'
             "
         />
@@ -90,6 +109,10 @@ function submit(): void {
             />
             <span>{{ message }}</span>
         </p>
+
+        <!-- Fora do formulário: com os pedidos fechados entretanto não há formulário,
+             e o motivo tem de se ver na mesma. -->
+        <InputError :message="form.errors.area" />
 
         <div v-if="area.status === 'active'">
             <Button as-child class="min-h-11">
@@ -163,7 +186,6 @@ function submit(): void {
                 <span>{{ conditions.acceptance }}</span>
             </label>
             <InputError :message="form.errors.accept" />
-            <InputError :message="form.errors.area" />
 
             <Button
                 type="submit"
