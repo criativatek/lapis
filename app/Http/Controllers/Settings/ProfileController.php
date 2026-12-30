@@ -110,7 +110,15 @@ class ProfileController extends Controller
             $this->noticeOfEmailChange($previousEmail);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
+        // A ligação para confirmar o endereço NOVO. Uma falha de entrega fica no registo técnico e
+        // é dita na página de verificação, de onde se pode reenviar (User::sendEmailVerificationNotification).
+        if ($emailChanged) {
+            $user->sendEmailVerificationNotification();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $emailChanged
+            ? __('Perfil atualizado. Enviámos uma ligação para confirmar o novo endereço.')
+            : __('Perfil atualizado.')]);
 
         return to_route('profile.edit');
     }

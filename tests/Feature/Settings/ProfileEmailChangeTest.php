@@ -4,9 +4,11 @@ namespace Tests\Feature\Settings;
 
 use App\Mail\AccountEmailChangedMail;
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -93,6 +95,46 @@ class ProfileEmailChangeTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame('novo@example.test', $teacher->refresh()->email);
+    }
+
+    #[Test]
+    public function the_new_address_receives_the_verification_link(): void
+    {
+        Mail::fake();
+        Notification::fake();
+        $teacher = $this->teacher();
+
+        $this->actingAs($teacher)
+            ->patch('/settings/profile', ['name' => 'Professora', 'email' => 'novo@example.test', 'current_password' => 'password'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/settings/profile')
+            ->assertSessionHas('inertia.flash_data', fn (array $flash): bool => $flash['toast']['message'] === 'Perfil atualizado. Enviámos uma ligação para confirmar o novo endereço.');
+
+        Notification::assertSentTo(
+            $teacher,
+            VerifyEmail::class,
+            fn (VerifyEmail $notification, array $channels, User $notifiable): bool => $notifiable->email === 'novo@example.test',
+        );
+        Notification::assertCount(1);
+
+        // Sem a verificação, a aplicação manda para a página de verificação; o perfil continua aberto.
+        $this->get('/dashboard')->assertRedirect('/email/verify');
+        $this->get('/settings/profile')->assertOk();
+    }
+
+    #[Test]
+    public function changing_only_the_name_sends_no_verification_link(): void
+    {
+        Notification::fake();
+        $teacher = $this->teacher();
+
+        $this->actingAs($teacher)
+            ->patch('/settings/profile', ['name' => 'Outro nome', 'email' => 'antigo@example.test'])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('inertia.flash_data', fn (array $flash): bool => $flash['toast']['message'] === 'Perfil atualizado.');
+
+        Notification::assertNothingSent();
+        $this->assertNotNull($teacher->refresh()->email_verified_at);
     }
 
     #[Test]

@@ -5,13 +5,14 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
 import { logout } from '@/routes';
+import { edit as editProfile } from '@/routes/profile';
 import { send } from '@/routes/verification';
 
 defineOptions({
     layout: {
         title: 'Verificação de e-mail',
         description:
-            'Confirme o seu endereço de e-mail clicando na ligação que acabámos de lhe enviar.',
+            'Confirme o seu endereço de e-mail clicando na ligação que lhe enviámos.',
     },
 });
 
@@ -28,15 +29,15 @@ defineProps<{
         v-if="sendFailed"
         class="mb-4 text-center text-sm font-medium text-amber-600"
     >
-        A conta foi criada, mas não foi possível enviar o email de verificação
-        neste momento. Pode tentar reenviá-lo dentro de instantes.
+        Não foi possível enviar o email de verificação neste momento. Pode
+        tentar reenviá-lo dentro de instantes.
     </div>
     <div
         v-else-if="status === 'verification-link-sent'"
         class="mb-4 text-center text-sm font-medium text-green-600"
     >
-        Foi enviada uma nova ligação de verificação para o endereço de e-mail
-        que indicou no registo.
+        Foi enviada uma nova ligação de verificação para o endereço de e-mail da
+        sua conta.
     </div>
 
     <Form
@@ -49,7 +50,21 @@ defineProps<{
             Enviar novamente
         </Button>
 
-        <TextLink :href="logout()" as="button" class="mx-auto flex min-h-11 items-center px-1 text-sm" data-test="verify-email-logout" @click="forgetTeacherWorkOnExit()">
+        <TextLink
+            :href="editProfile()"
+            class="mx-auto flex min-h-11 items-center px-1 text-sm"
+            data-test="verify-email-fix-address"
+        >
+            Corrigir o endereço
+        </TextLink>
+
+        <TextLink
+            :href="logout()"
+            as="button"
+            class="mx-auto flex min-h-11 items-center px-1 text-sm"
+            data-test="verify-email-logout"
+            @click="forgetTeacherWorkOnExit()"
+        >
             Terminar sessão
         </TextLink>
     </Form>
