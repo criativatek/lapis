@@ -386,8 +386,10 @@ class ExperimentalAccessWithdrawalTest extends TestCase
         // Com a conta em encerramento, as outras escritas recusam-se; retirar o pedido não.
         $this->requestAs($this->teacher, $this->organization)->assertForbidden();
 
-        $this->withdrawAs($this->teacher, $this->organization)->assertRedirect(self::REQUEST_URL)->assertSessionHasNoErrors();
+        $response = $this->withdrawAs($this->teacher, $this->organization)->assertRedirect(self::REQUEST_URL)->assertSessionHasNoErrors();
         $this->assertSame(ExperimentalAccessRequestStatus::Withdrawn, $this->latestOf($this->organization)->status);
+        // A conta a encerrar não pode voltar a pedir: a mensagem não o promete.
+        $this->assertSame('Pedido retirado.', $this->toastOf($response->baseResponse->getSession()?->get('inertia.flash_data')));
     }
 
     #[Test]

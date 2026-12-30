@@ -8,6 +8,7 @@ use App\Actions\ExperimentalAreas\WithdrawExperimentalAccessRequest;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\User;
 use App\Support\ExperimentalAreas\ExperimentalArea;
+use App\Support\ExperimentalAreas\ExperimentalAreaActivation;
 use App\Support\ExperimentalAreas\ExperimentalAreaConditions;
 use App\Support\ExperimentalAreas\ExperimentalAreaPages;
 use App\Support\ExperimentalAreas\ExperimentalAreaRequestState;
@@ -168,7 +169,10 @@ class ExperimentalAreaRequestController extends Controller
 
         $withdraw->handle($this->currentOrganization->get(), $this->actor($request), $experimentalArea);
         $timezone = $this->currentOrganization->get()->timezone;
-        $open = ExperimentalAreaRequestState::window($experimentalArea, $timezone) === ExperimentalAreaRequestState::OPEN;
+        // Só se promete voltar a aderir com a adesão aberta e uma conta que pode aderir (não a
+        // encerrar, não suspensa, não bloqueada).
+        $open = ExperimentalAreaRequestState::window($experimentalArea, $timezone) === ExperimentalAreaRequestState::OPEN
+            && app(ExperimentalAreaActivation::class)->status($this->currentOrganization->get(), $this->actor($request), $experimentalArea) === ExperimentalAreaActivation::AVAILABLE;
         // Em ativação pelo próprio já não se pede: diz-se que pode ativar.
         Inertia::flash('toast', ['type' => 'success', 'message' => match (true) {
             $open && $experimentalArea->activation() === ExperimentalArea::SELF_SERVICE => __('Pedido retirado. Pode ativar o acesso quando quiser.'),

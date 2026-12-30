@@ -25,21 +25,35 @@ const props = withDefaults(
         activation?: 'off' | 'request' | 'self_service';
         /** Discreto (uma ligação), quando a ação principal do ecrã é outra (ativar). */
         subtle?: boolean;
+        /**
+         * Se, depois de retirar, esta conta pode voltar a aderir (adesão aberta e conta que pode
+         * aderir). Sem isso a confirmação não promete pedir nem ativar.
+         */
+        canRejoin?: boolean;
         /** Chamado depois de retirar, para o ecrã pôr o foco no estado novo. */
         onWithdrawn?: () => void;
     }>(),
-    { activation: 'request', subtle: false, onWithdrawn: undefined },
+    {
+        activation: 'request',
+        subtle: false,
+        canRejoin: false,
+        onWithdrawn: undefined,
+    },
 );
 
 const page = usePage();
 const supportSession = computed(() => Boolean(page.props.impersonating));
 const confirming = ref(false);
 const processing = ref(false);
-const afterwards = computed(() =>
-    props.activation === 'self_service'
+const afterwards = computed(() => {
+    if (!props.canRejoin) {
+        return '';
+    }
+
+    return props.activation === 'self_service'
         ? 'Pode ativar o acesso quando quiser.'
-        : 'Pode voltar a pedir enquanto os pedidos estiverem abertos.',
-);
+        : 'Pode voltar a pedir enquanto os pedidos estiverem abertos.';
+});
 const questionId = useId();
 const trigger = ref<{ $el: HTMLElement } | null>(null);
 const confirmButton = ref<{ $el: HTMLElement } | null>(null);

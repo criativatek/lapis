@@ -640,4 +640,37 @@ describe('experimental-areas/Request', () => {
         );
         page.props.errors = {};
     });
+
+    it.each([
+        ['os pedidos fechados', { requestWindow: 'closed' as const }],
+        ['a experimentação terminada', { requestWindow: 'ended' as const }],
+        ['a conta sem poder aderir', { status: 'unavailable' as const }],
+    ])(
+        'com %s, retirar não promete voltar a pedir nem ativar',
+        async (_, overrides) => {
+            for (const activation of ['request', 'self_service'] as const) {
+                const wrapper = mount(Request, {
+                    props: {
+                        area: area({ ...pending, activation, ...overrides }),
+                        conditions: null,
+                        supportSession: false,
+                        twoFactorEnabled: true,
+                    },
+                });
+
+                await wrapper
+                    .get('[data-test="withdraw-request"]')
+                    .trigger('click');
+                const text = wrapper
+                    .get('[data-test="withdraw-request-confirmation"]')
+                    .text();
+
+                expect(text).toContain(
+                    'Retirar o pedido? Deixa de aguardar resposta.',
+                );
+                expect(text).not.toContain('Pode voltar a pedir');
+                expect(text).not.toContain('Pode ativar');
+            }
+        },
+    );
 });

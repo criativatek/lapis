@@ -77,6 +77,13 @@ const title = computed(() => {
 
 const selfService = computed(() => props.area.activation === 'self_service');
 
+// Depois de retirar, só se promete voltar a aderir com a adesão aberta e uma conta que pode aderir.
+const canRejoin = computed(
+    () =>
+        props.area.requestWindow === 'open' &&
+        props.area.status === 'available',
+);
+
 // Em ativação pelo próprio com um pendente, ativar é a ação principal e retirar fica discreto, depois.
 const subtleWithdraw = computed(
     () => selfService.value && props.area.canRequest,
@@ -142,6 +149,7 @@ function submit(): void {
             v-if="area.canWithdraw && !subtleWithdraw"
             :request-url="area.requestUrl"
             :activation="area.activation"
+            :can-rejoin="canRejoin"
             :on-withdrawn="focusStatus"
         />
         <InputError :message="withdrawError" />
@@ -268,6 +276,7 @@ function submit(): void {
             v-if="area.canWithdraw && subtleWithdraw"
             :request-url="area.requestUrl"
             :activation="area.activation"
+            :can-rejoin="canRejoin"
             subtle
             :on-withdrawn="focusStatus"
         />

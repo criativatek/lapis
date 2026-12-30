@@ -526,6 +526,10 @@ function formatDate(iso: string): string {
                         class="w-full"
                         :request-url="area.requestUrl"
                         :activation="area.activation"
+                        :can-rejoin="
+                            area.requestWindow === 'open' &&
+                            area.status === 'available'
+                        "
                         :subtle="
                             area.activation === 'self_service' &&
                             area.canRequest
