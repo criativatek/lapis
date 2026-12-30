@@ -54,7 +54,8 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
      * Rotas de escrita fora destes nomes que mexem no mesmo: como correu, num elemento de
      * avaliação, uma adaptação de uma medida (da turma ou ancorada no aluno); e o texto que o
      * professor escreve nos elementos e sobre os alunos (comentário por aluno, observações dos
-     * resultados, notas das questões, comentário da grelha do superior).
+     * resultados, notas das questões, comentário da grelha do superior); e inscrever numa turma um
+     * aluno que já existe (a partir da ficha do aluno acompanhado).
      *
      * @var list<string>
      */
@@ -64,6 +65,7 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         'instruments.results.note',
         'instruments.items.notes',
         'higher-education.grids.comment.update',
+        'classes.existing-students.store',
     ];
 
     /**

@@ -4,7 +4,10 @@ import { defineComponent, h } from 'vue';
 import Student from './Student.vue';
 import type { Props } from './Student.vue';
 
+const page = vi.hoisted(() => ({ props: { impersonating: false } as Record<string, unknown> }));
+
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => page,
     Head: defineComponent({
         props: { title: { type: String, default: '' } },
         setup: (props) => () => h('div', { 'data-head': props.title }),
@@ -42,6 +45,20 @@ function props(overrides: Partial<Props> = {}): Props {
 }
 
 describe('accompaniment/Student', () => {
+    it('offers «Adicionar a uma turma», but not during a support session', () => {
+        const enrollableClasses = [{ ulid: 'c-9', label: '8.º C', subject: 'Inglês', academic_year: '2026/2027', entry_date: '2026-12-30' }];
+
+        expect(mount(Student, { props: props({ enrollableClasses }) }).text()).toContain('Adicionar a uma turma');
+
+        page.props.impersonating = true;
+
+        try {
+            expect(mount(Student, { props: props({ enrollableClasses }) }).text()).not.toContain('Adicionar a uma turma');
+        } finally {
+            page.props.impersonating = false;
+        }
+    });
+
     it('never puts the student in the page title', () => {
         const wrapper = mount(Student, { props: props() });
 
