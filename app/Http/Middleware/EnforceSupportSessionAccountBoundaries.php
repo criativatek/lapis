@@ -24,11 +24,12 @@ class EnforceSupportSessionAccountBoundaries
     /** @var list<string> */
     protected const ACCOUNT_SECURITY_ROUTE_NAMES = [
         'profile.update',
-        'profile.confirm-identity',
         'profile.destroy',
         'user-profile-information.update',
         'account.closure.request',
         'account.closure.cancel',
+        // Envia um email ao professor.
+        'verification.send',
         'user-password.update',
         'security.edit',
         'password.confirm',
@@ -52,7 +53,9 @@ class EnforceSupportSessionAccountBoundaries
         $routeName = (string) $request->route()?->getName();
 
         if ($routeName === 'logout') {
-            $this->endSupportSession->end($request->session(), $request->user(), endedBy: 'logout');
+            // Audita e deixa a marca: é o logout (`session()->invalidate()`) que a retira.
+            // Se algo falhar antes disso, a sessão continua marcada e restrita.
+            $this->endSupportSession->auditEnd($request->session(), $request->user(), endedBy: 'logout');
 
             return $next($request);
         }

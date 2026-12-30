@@ -32,16 +32,32 @@ class EndSupportSession
     ) {}
 
     /**
+     * Audita o fim e retira a marca da sessão de suporte.
+     *
      * @param  string|null  $endedBy  como terminou, quando não foi por «Terminar acesso»
      * @return User|null o técnico, ou null quando não havia sessão de suporte ou o técnico já não existe
      */
     public function end(Session $session, ?User $impersonated, ?string $endedBy = null): ?User
     {
+        $technician = $this->auditEnd($session, $impersonated, $endedBy);
+
+        $session->forget([...self::SESSION_KEYS, 'auth.password_confirmed_at']);
+
+        return $technician;
+    }
+
+    /**
+     * Só audita o fim; a marca fica. Para quem a retira por outra via — o
+     * `logout`, que invalida a sessão inteira depois disto. Se alguma coisa
+     * falhar pelo caminho, a sessão continua marcada como sessão de suporte.
+     *
+     * @return User|null o técnico, ou null quando não havia sessão de suporte ou o técnico já não existe
+     */
+    public function auditEnd(Session $session, ?User $impersonated, ?string $endedBy = null): ?User
+    {
         $impersonatorId = $session->get('impersonator_id');
 
         if ($impersonatorId === null) {
-            $session->forget('auth.password_confirmed_at');
-
             return null;
         }
 
@@ -57,8 +73,6 @@ class EndSupportSession
 
             $this->record($organization, $technician, self::summary('Impersonação terminada de', $impersonated?->email), $properties);
         }
-
-        $session->forget([...self::SESSION_KEYS, 'auth.password_confirmed_at']);
 
         return $technician;
     }

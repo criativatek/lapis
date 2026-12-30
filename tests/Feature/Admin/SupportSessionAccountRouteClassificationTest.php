@@ -19,10 +19,10 @@ class SupportSessionAccountRouteClassificationTest extends TestCase
     /** Recusadas sempre numa sessão de suporte (403). */
     private const REFUSED = [
         'profile.update',
-        'profile.confirm-identity',
         'profile.destroy',
         'account.closure.request',
         'account.closure.cancel',
+        'verification.send',
         'user-password.update',
         'security.edit',
         'password.confirm',
@@ -61,10 +61,9 @@ class SupportSessionAccountRouteClassificationTest extends TestCase
         'password.email' => 'só para convidados',
         'password.reset' => 'só para convidados',
         'password.update' => 'só para convidados',
-        // Verificação do email: revista na barreira geral da sessão de suporte.
+        // Verificação do email: sem envios; o reenvio (`verification.send`) é recusado.
         'verification.notice' => 'página de aviso, só leitura',
         'verification.verify' => 'ligação assinada enviada ao próprio endereço',
-        'verification.send' => 'reenvio ao próprio endereço; revisto na barreira geral',
     ];
 
     private const ACCOUNT_AREA = '#^(user/|passkeys/|two-factor|login$|logout$|register$|forgot-password|reset-password|email/|settings/(profile|password|security|account-closure)(/|$)|\.well-known/passkey)#';

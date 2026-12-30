@@ -2,17 +2,21 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\AuditEvent;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Tenancy\CurrentOrganization;
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 /**
@@ -85,6 +89,7 @@ class SupportSessionAccountSecurityTest extends TestCase
         yield 'eliminar a conta' => ['delete', '/settings/profile', ['password' => 'password']];
         yield 'pedir o encerramento da conta' => ['post', '/settings/account-closure', []];
         yield 'cancelar o encerramento da conta' => ['delete', '/settings/account-closure', []];
+        yield 'reenviar a verificação do email' => ['post', '/email/verification-notification', []];
     }
 
     /** @param  array<string, mixed>  $data */
@@ -261,6 +266,39 @@ class SupportSessionAccountSecurityTest extends TestCase
     }
 
     #[Test]
+    public function when_signing_out_fails_after_the_audit_the_support_session_stays_marked(): void
+    {
+        $technician = $this->technician();
+        $teacher = User::factory()->create(['email' => 'professor@example.test']);
+        $organization = $teacher->personalOrganization();
+
+        $this->actingAs($technician)
+            ->post("/admin/accounts/{$organization->ulid}/impersonate", ['category' => 'diagnosis'])
+            ->assertRedirect('/dashboard');
+
+        // Um middleware que corre depois da fronteira da sessão de suporte falha no logout.
+        $this->app->instance(HandleInertiaRequests::class, new class extends HandleInertiaRequests
+        {
+            public function handle(Request $request, Closure $next): Response
+            {
+                if ($request->routeIs('logout')) {
+                    throw new RuntimeException('Falha posterior.');
+                }
+
+                return parent::handle($request, $next);
+            }
+        });
+
+        $this->post('/logout')->assertServerError();
+
+        $this->assertTrue($this->trailHas($organization, 'admin.impersonation_stopped'));
+        $this->assertAuthenticatedAs($teacher);
+        $this->assertSame($technician->id, session('impersonator_id'));
+        $this->patch('/settings/profile', ['name' => 'Outro nome', 'email' => 'outro@example.test'])->assertForbidden();
+        $this->assertSame('professor@example.test', $teacher->refresh()->email);
+    }
+
+    #[Test]
     public function the_end_is_audited_where_the_start_was_even_without_a_personal_organization(): void
     {
         $technician = $this->technician();
@@ -314,6 +352,14 @@ class SupportSessionAccountSecurityTest extends TestCase
         $this->assertGuest();
         $this->assertFalse(session()->has('impersonator_id'));
         $this->assertFalse(session()->has('support_access_id'));
+    }
+
+    private function trailHas(Organization $organization, string $event): bool
+    {
+        return app(CurrentOrganization::class)->runFor(
+            $organization,
+            fn (): bool => AuditEvent::query()->where('event', $event)->exists(),
+        );
     }
 
     private function trail(Organization $organization, string $event): AuditEvent
