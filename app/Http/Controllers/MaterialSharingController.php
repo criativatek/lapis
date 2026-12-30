@@ -55,11 +55,12 @@ class MaterialSharingController extends Controller
         $received = $limited ? collect() : $this->shares->acceptedFor($user)->with('sender:id,name')->orderByDesc('responded_at')->limit(self::LIST_LIMIT)->get();
         $sent = $this->shares->sentBy($user)->with('recipient:id,name')->orderByDesc('created_at')->limit(self::LIST_LIMIT)->get();
 
-        // «Partilhados por mim» só aparece a quem pode partilhar ou já partilhou: a quem não pode (o
-        // plano Base, por exemplo) e nunca partilhou não se mostra uma lista vazia com uma instrução
-        // que não pode seguir.
+        // «Partilhados por mim» só se esconde a quem o PLANO não deixa partilhar e nunca partilhou: não
+        // se mostra uma lista vazia com uma instrução que não pode seguir. Antes da data legal ou com o
+        // email por confirmar, o separador fica: é lá que a página diz porquê (e o que fazer).
         $canInitiate = $this->sharing->mayInitiate($user);
-        $sentTab = $limited || $canInitiate || $sent->isNotEmpty();
+        $blockedReason = $limited || $canInitiate ? null : $this->sharing->initiateBlockedReason($user);
+        $sentTab = $blockedReason !== 'plan' || $sent->isNotEmpty();
         $allowed = array_filter($limited ? ['convites', 'por-mim'] : self::TABS, fn (string $key): bool => $key !== 'por-mim' || $sentTab);
 
         // Sem separador pedido, abre no que tem conteúdo; por omissão, «Partilhados comigo».
@@ -79,7 +80,7 @@ class MaterialSharingController extends Controller
             'sent' => $sent->map(fn (CrossAccountShare $share): array => $this->presenter->forSenderList($share))->values()->all(),
             'canInitiate' => $canInitiate,
             // Porque não pode partilhar, para a página dizer a coisa certa (só quando não pode).
-            'initiateBlocked' => $limited || $canInitiate ? null : $this->sharing->initiateBlockedReason($user),
+            'initiateBlocked' => $blockedReason,
             'sentTab' => $sentTab,
             // Numa conta pessoal com a colaboração direta, o separador «Colegas» também aparece.
             'colleagues' => app(PersonalCollaboration::class)->participates($user) && $this->tenancy->get()->isPersonal(),

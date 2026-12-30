@@ -211,4 +211,49 @@ describe('Material', () => {
             expect.anything(),
         );
     });
+
+    it('cancelling «Recusar e bloquear» leaves the block box as it was', async () => {
+        inertia.post.mockClear();
+        const wrapper = mount(Material, {
+            props: props(),
+            attachTo: document.body,
+        });
+
+        await wrapper
+            .get('[data-testid="material-decline-block"]')
+            .trigger('click');
+        await flushPromises();
+        (
+            document.body.querySelector(
+                '[data-testid="material-decline-confirm-cancel"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flushPromises();
+
+        expect(
+            (
+                wrapper.get('[data-testid="material-block"]')
+                    .element as HTMLInputElement
+            ).checked,
+        ).toBe(false);
+
+        // E «Recusar» a seguir recusa sem bloquear.
+        await wrapper.get('[data-testid="material-decline"]').trigger('click');
+        await flushPromises();
+        expect(
+            document.body.querySelector(
+                '[data-testid="material-decline-confirm-consequences"]',
+            )?.textContent,
+        ).not.toContain('Pessoas bloqueadas');
+        (
+            document.body.querySelector(
+                '[data-testid="material-decline-confirm-confirm"]',
+            ) as HTMLButtonElement
+        ).click();
+        expect(inertia.post).toHaveBeenCalledWith(
+            '/colaboracao/materiais/S1/resposta',
+            { decision: 'decline', block: false },
+            expect.anything(),
+        );
+    });
 });

@@ -94,8 +94,10 @@ final class InstrumentShareSnapshot
      * Avisos NÃO BLOQUEANTES para quem envia, antes de confirmar: o texto parece referir um aluno
      * desta turma, ter um nome próprio, um contacto, um termo de categoria especial, o nome da turma
      * de origem ou o nome da escola (organização). Lidos no
-     * tenant de quem envia, onde a turma e os alunos são dele. NUNCA repetem o nome nem o termo:
-     * dizem onde olhar. Não entram na auditoria nem na fotografia.
+     * tenant de quem envia, onde a turma e os alunos são dele. Dizem onde olhar; o aviso de aluno diz
+     * também a palavra que o disparou, TAL COMO ESTÁ NO TEXTO de quem envia (é texto dele), nunca o
+     * nome tirado da turma. Os outros avisos não repetem o nome nem o termo. Não entram na auditoria
+     * nem na fotografia.
      *
      * @param  array<string, mixed>  $snapshot
      * @return list<string>
@@ -213,7 +215,10 @@ final class InstrumentShareSnapshot
             return null;
         }
 
-        preg_match_all('/[\p{L}\p{N}]+/u', $text, $found);
+        // As marcas combinatórias (\p{M}: acentos decompostos, NFD, comuns em texto vindo do macOS
+        // ou de um PDF) e os caracteres de formato (\p{Cf}: o hífen suave) ficam DENTRO da palavra:
+        // sem eles, «Simões» em NFD partia-se em «Simo» + «es» e o aviso não disparava.
+        preg_match_all('/[\p{L}\p{N}\p{M}\p{Cf}]+/u', $text, $found);
         $words = $found[0];
         $folded = array_map(fn (string $word): string => self::fold($word), $words);
 

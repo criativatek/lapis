@@ -107,10 +107,24 @@ function post(url: string, data: Record<string, string | boolean> = {}): void {
     });
 }
 
+// O valor da caixa «bloquear» antes de «Recusar e bloquear» a ligar: ao cancelar, volta a ele.
+const blockBeforeShortcut = ref<boolean | null>(null);
+
 /** «Recusar e bloquear», junto à denúncia: a mesma confirmação, já com o bloqueio escolhido. */
 function declineAndBlock(): void {
+    blockBeforeShortcut.value = block.value;
     block.value = true;
     confirming.value = 'decline';
+}
+
+/** Cancelar a recusa: nada muda, nem a caixa «bloquear» que o atalho ligou. */
+function cancelDecline(): void {
+    if (blockBeforeShortcut.value !== null) {
+        block.value = blockBeforeShortcut.value;
+        blockBeforeShortcut.value = null;
+    }
+
+    confirming.value = null;
 }
 
 function confirmDecline(): void {
@@ -372,7 +386,7 @@ function confirmRevoke(): void {
             :confirm-label="block ? 'Recusar e bloquear' : 'Recusar'"
             :processing="busy"
             testid="material-decline-confirm"
-            @cancel="confirming = null"
+            @cancel="cancelDecline"
             @confirm="confirmDecline"
         />
         <ConsequenceConfirmDialog

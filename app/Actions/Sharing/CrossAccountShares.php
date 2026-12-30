@@ -601,7 +601,9 @@ class CrossAccountShares
             throw ValidationException::withMessages(['email' => (string) __('Já partilhou este elemento com este endereço; a partilha ainda está à espera de resposta.')]);
         }
 
-        $from = $previous->expires_at->copy()->addDays(MaterialSharing::limits()['repeat_after_days']);
+        // Desde o INÍCIO do dia (Lisboa): a data que se promete («a partir de 28/11», também na
+        // confirmação de retirar e de recusar) vale desde as 00:00 desse dia.
+        $from = $previous->expires_at->copy()->addDays(MaterialSharing::limits()['repeat_after_days'])->timezone('Europe/Lisbon')->startOfDay();
 
         if ($from->isFuture()) {
             throw ValidationException::withMessages(['email' => (string) __('Só pode voltar a partilhar este elemento com este endereço a partir de :date.', ['date' => $from->timezone('Europe/Lisbon')->format('d/m/Y')])]);

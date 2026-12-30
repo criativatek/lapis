@@ -1870,8 +1870,10 @@ let stopRouterListener: (() => void) | null = null;
 
 onMounted(() => {
     // Chegou de «Copiar para esta turma» (`?partilha=`): a importação aplica-se logo, sem pedir o
-    // mesmo botão outra vez. É seguro: nada fica gravado até «Preparar grelha».
-    if (props.preselectedShare && !props.initial && selectedImportUlid.value !== null) {
+    // mesmo botão outra vez. É seguro: nada fica gravado até «Preparar grelha». Nunca por cima de um
+    // rascunho recuperado (restoreDraft, no setup): esse é trabalho do professor, e a partilha fica
+    // escolhida na caixa de importação para a aplicar quando quiser.
+    if (props.preselectedShare && !props.initial && selectedImportUlid.value !== null && !restoredDraft.value) {
         applyImportedTemplate();
     }
 

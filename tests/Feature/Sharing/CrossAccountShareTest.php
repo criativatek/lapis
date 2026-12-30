@@ -38,6 +38,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Sharing\InstrumentShareSnapshot;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -1719,6 +1720,14 @@ class CrossAccountShareTest extends TestCase
 
         // Quem pode partilhar vê sempre o separador.
         $this->assertTrue($this->props($this->actAs($this->author, $this->authorOrg)->get('/colaboracao/materiais'))['sentTab']);
+
+        // Antes da data legal (não é o plano), o separador fica: é lá que a página diz porquê.
+        $this->subscribeOrganizationTo($this->recipientOrg, 'pro');
+        config(['lapis.legal.material_sharing_effective_from' => null]);
+        $props = $this->props($this->actAs($this->recipient, $this->recipientOrg)->get('/colaboracao/materiais?separador=por-mim'));
+        $this->assertSame('legal', $props['initiateBlocked']);
+        $this->assertTrue($props['sentTab']);
+        $this->assertSame('por-mim', $props['tab']);
     }
 
     #[Test]
@@ -1729,5 +1738,38 @@ class CrossAccountShareTest extends TestCase
 
         $this->actAs($this->recipient, $this->recipientOrg)->post("/colaboracao/materiais/{$share->ulid}/resposta", ['decision' => 'decline', 'block' => true])->assertRedirect();
         $this->assertStringContainsString('Colaboração › Colegas › Pessoas bloqueadas', (string) (session('inertia.flash_data')['toast']['message'] ?? ''));
+    }
+
+    #[Test]
+    public function the_promised_date_is_true_from_midnight_in_lisbon(): void
+    {
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $share = $this->lastShare();
+        $promised = (string) $this->props($this->actAs($this->author, $this->authorOrg)->get("/colaboracao/materiais/{$share->ulid}"))['share']['revoke_repeat_from'];
+        $this->actAs($this->author, $this->authorOrg)->post("/colaboracao/materiais/{$share->ulid}/retirar")->assertRedirect();
+
+        // Na véspera, às 23:59 de Lisboa: ainda não.
+        $this->travelTo(Carbon::parse($promised.' 00:00:00', 'Europe/Lisbon')->subMinute());
+        $this->preview($this->author, $this->authorOrg, $this->instrument, null, 'destinataria@example.test')->assertStatus(422);
+
+        // No próprio dia, às 00:00: já pode, na pré-visualização e no envio.
+        $this->travelTo(Carbon::parse($promised.' 00:00:00', 'Europe/Lisbon'));
+        $this->preview($this->author, $this->authorOrg, $this->instrument, null, 'destinataria@example.test')->assertOk();
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+    }
+
+    #[Test]
+    public function the_student_warning_fires_on_pasted_text_with_decomposed_accents_or_a_soft_hyphen(): void
+    {
+        // «Fictícia» com o acento decomposto (NFD, como vem do macOS ou de um PDF) e «Marcadora» com
+        // um hífen suave no meio: os dois disparam o aviso, como o texto composto.
+        foreach (["Pedido da Ficti\u{0301}cia.", "Pedido da Mar\u{00AD}cadora.", 'Pedido da Fictícia.'] as $message) {
+            $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, $message)->assertOk()->json('warnings'));
+            $this->assertStringContainsString('Reveja a mensagem: parece referir um aluno desta turma («', $warnings, json_encode($message, JSON_UNESCAPED_UNICODE) ?: '');
+        }
+
+        // Uma frase sem nomes não avisa.
+        $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, 'Responde com clareza.')->assertOk()->json('warnings'));
+        $this->assertStringNotContainsString('Reveja a mensagem: parece referir um aluno', $warnings);
     }
 }
