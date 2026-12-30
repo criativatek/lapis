@@ -8,6 +8,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotice.vue';
 import { Button } from '@/components/ui/button';
+import { useHigherEducationConditionsLink } from '@/composables/useHigherEducationConditionsLink';
 import {
     cents,
     formatCents,
@@ -52,6 +53,9 @@ const props = defineProps<{
     canEdit: boolean;
     conditionsNotice?: string | null;
 }>();
+
+// Sem 2FA, o aviso do portão leva a Configurações › Segurança; senão, às condições.
+const conditionsLink = useHigherEducationConditionsLink();
 
 const base = `/superior/grelhas/${props.grid.ulid}`;
 const results = `/superior/unidades/${props.unit.ulid}?separador=resultados`;
@@ -230,8 +234,11 @@ const ACTIONS: Record<string, string> = {
             data-test="conditions-notice"
         >
             {{ conditionsNotice }}
-            <a href="/superior/condicoes" class="text-primary underline"
-                >Ver condições</a
+            <a
+                :href="conditionsLink.href"
+                class="text-primary underline"
+                data-test="conditions-notice-link"
+                >{{ conditionsLink.label }}</a
             >
         </p>
         <PageHeader

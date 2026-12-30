@@ -27,6 +27,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { useHigherEducationConditionsLink } from '@/composables/useHigherEducationConditionsLink';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import {
     cents,
@@ -67,6 +68,9 @@ const props = defineProps<{
     canEdit: boolean;
     conditionsNotice?: string | null;
 }>();
+
+// Sem 2FA, o aviso do portão leva a Configurações › Segurança; senão, às condições.
+const conditionsLink = useHigherEducationConditionsLink();
 
 type Row = {
     key: number;
@@ -266,8 +270,11 @@ function destroy(): void {
             data-test="conditions-notice"
         >
             {{ conditionsNotice }}
-            <a href="/superior/condicoes" class="text-primary underline"
-                >Ver condições</a
+            <a
+                :href="conditionsLink.href"
+                class="text-primary underline"
+                data-test="conditions-notice-link"
+                >{{ conditionsLink.label }}</a
             >
         </p>
         <PageHeader
