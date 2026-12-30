@@ -132,6 +132,9 @@ class HigherEducationPersonalExportSheetTest extends TestCase
     #[Test]
     public function the_personal_workbook_carries_the_unit_sheet_exactly_as_the_unit_export(): void
     {
+        // O rodapé «Exportado em …» vai ao minuto e o filtro de cells() não o apanha: com o relógio
+        // a andar, as duas folhas diferiam quando o minuto mudava a meio do teste.
+        $this->freezeTime();
         $this->gradedUnit();
 
         $personal = $this->heSheet($this->personalWorkbook($this->heTeacher, $this->heOrganization));
@@ -159,6 +162,8 @@ class HigherEducationPersonalExportSheetTest extends TestCase
     #[Test]
     public function after_the_access_expires_or_is_revoked_the_sheet_still_comes(): void
     {
+        // O rodapé «Exportado em …» vai ao minuto: sem relógio parado, a folha mudava com o minuto.
+        $this->freezeTime();
         $this->gradedUnit();
         $expected = $this->cells($this->unitWorkbook()->getSheet(0));
 

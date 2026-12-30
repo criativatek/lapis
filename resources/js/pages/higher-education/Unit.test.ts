@@ -685,18 +685,23 @@ describe('sair da página com o foco ainda por pôr', () => {
             await vi.advanceTimersByTimeAsync(120);
             expect(lookups()).toBe(2);
 
+            // Ao desmontar, a tentativa pendente sai da fila (clearTimeout), sem esperar por ela.
+            const pendingBeforeUnmount = vi.getTimerCount();
             wrapper.unmount();
+            expect(vi.getTimerCount()).toBe(pendingBeforeUnmount - 1);
+
             const afterUnmount = lookups();
             await vi.advanceTimersByTimeAsync(2000);
 
             expect(lookups()).toBe(afterUnmount);
 
             // Uma resposta que chega depois de sair também não agenda nada.
+            const pendingAfterUnmount = vi.getTimerCount();
             options.onError();
+            expect(vi.getTimerCount()).toBe(pendingAfterUnmount);
             await vi.advanceTimersByTimeAsync(2000);
 
             expect(lookups()).toBe(afterUnmount);
-            expect(vi.getTimerCount()).toBe(0);
         } finally {
             querySelector.mockRestore();
             vi.useRealTimers();
