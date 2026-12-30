@@ -1167,6 +1167,8 @@ describe('Dashboard — porta do Ensino Superior', () => {
     beforeEach(() => {
         window.localStorage.clear();
         vi.mocked(router.post).mockClear();
+        pageProps.modules = ['assessments', 'records'];
+        pageProps.readOnlyModules = [];
     });
 
     it('sem o Ensino Superior o Painel é o de sempre: sem cartão, com o próximo passo da escola', () => {
@@ -1183,11 +1185,27 @@ describe('Dashboard — porta do Ensino Superior', () => {
 
         expect(card.text()).toContain('As suas unidades curriculares ficam no Ensino Superior');
         expect(card.get('[data-test="higher-education-entry-open"]').attributes('href')).toBe('/superior');
-        // A preparação do ano da escola continua lá, por baixo do cartão e sem botão principal.
+        // A preparação do ano da escola continua lá, por baixo do cartão, recolhida e sem botão principal.
         expect(html.indexOf('data-test="higher-education-entry"')).toBeLessThan(html.indexOf('data-testid="readiness-checklist"'));
-        expect(wrapper.get('[data-testid="readiness-checklist"] a[href="/subjects"]').classes()).not.toContain('bg-primary');
+        const checklist = wrapper.get('[data-testid="readiness-checklist"]');
+        expect(checklist.findAll('ol[aria-label="Preparação do ano letivo"] li')).toHaveLength(0);
+        const group = checklist.get('[data-testid="readiness-optional"]');
+        expect(group.element.tagName).toBe('DETAILS');
+        expect(group.attributes('open')).toBeUndefined();
+        expect(group.get('summary').text()).toBe('Só se também lecionar no básico ou secundário');
+        expect(checklist.text()).not.toContain('Próximo passo');
+        expect(checklist.get('a[href="/subjects"]').classes()).not.toContain('bg-primary');
         expect(wrapper.find('[data-testid="next-up-action"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="hero-next-step"]').exists()).toBe(false);
+        // Os atalhos da escola («Nova grelha», «Novo registo») saem enquanto o cartão está à vista.
+        expect(wrapper.find('[aria-label="Ações rápidas"]').exists()).toBe(false);
+    });
+
+    it('sem o cartão, os atalhos e o selo «Próximo passo» ficam como sempre', () => {
+        const wrapper = mountWithoutClasses();
+
+        expect(wrapper.get('[aria-label="Ações rápidas"]').text()).toContain('Nova grelha');
+        expect(wrapper.get('[data-testid="readiness-checklist"]').text()).toContain('Próximo passo');
     });
 
     it('«Também leciono no básico ou secundário» dispensa o cartão no servidor', async () => {

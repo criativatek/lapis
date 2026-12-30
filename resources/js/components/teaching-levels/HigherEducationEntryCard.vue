@@ -94,12 +94,20 @@ function alsoTeachAtSchool(): void {
                     variant="ghost"
                     class="min-h-11 text-muted-foreground"
                     :disabled="leaving"
+                    aria-describedby="higher-education-entry-session-hint"
                     data-test="higher-education-entry-also-school"
                     @click="alsoTeachAtSchool"
                 >
                     Também leciono no básico ou secundário
                 </Button>
             </div>
+            <p
+                id="higher-education-entry-session-hint"
+                class="mt-2 text-xs text-muted-foreground"
+            >
+                Com «Também leciono no básico ou secundário», este cartão fica
+                oculto até terminar a sessão.
+            </p>
         </div>
     </section>
 </template>

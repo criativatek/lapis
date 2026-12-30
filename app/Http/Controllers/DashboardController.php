@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Dashboard\DashboardComposer;
 use App\Services\HigherEducation\HigherEducationYearsOverview;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\CreationRights;
 use App\Support\Navigation\HigherEducationContext;
 use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Tenancy\CurrentOrganization;
@@ -54,7 +55,8 @@ class DashboardController extends Controller
         // passos e todos os blocos do ano leem o mesmo que o chip mostra. O ano
         // em curso da organização só serve de regresso (a faixa do hero).
         $selectedAcademicYear = $selectedYearResolver->forRequest($academicYears, $request);
-        $hasSubjects = Subject::query()->exists();
+        // Só as disciplinas da escola: a de uma unidade curricular do superior não conta.
+        $hasSubjects = Subject::query()->forSchool()->exists();
 
         // A prontidão do ano e os primeiros passos leem TODAS as turmas do
         // professor (uma turma arquivada já foi criada); o painel do dia lê
@@ -131,16 +133,24 @@ class DashboardController extends Controller
             return null;
         }
 
-        return [
-            'href' => route('higher-education.index', absolute: false),
-            // As unidades curriculares em que leciona (as mesmas da lista do superior), para a frase.
-            'units' => app(HigherEducationYearsOverview::class)->unitCountFor($teacher),
-        ];
+        // As unidades curriculares em que leciona (as mesmas da lista do superior), para a frase.
+        $units = app(HigherEducationYearsOverview::class)->unitCountFor($teacher);
+
+        // Sem unidades e sem poder criar (membro que não é o responsável, acesso só de consulta ou em
+        // conclusão), o botão levaria a um ecrã vazio sem nada para fazer: não há cartão.
+        if ($units === 0 && ! CreationRights::for($teacher)) {
+            return null;
+        }
+
+        return ['href' => route('higher-education.index', absolute: false), 'units' => $units];
     }
 
     /** «Também leciono no básico ou secundário»: o cartão sai até ao fim da sessão. */
     public function dismissHigherEducationEntry(Request $request): RedirectResponse
     {
+        // Numa sessão de suporte técnico o cartão nunca aparece: não há nada a dispensar.
+        abort_if($request->session()->has('impersonator_id'), 403);
+
         $request->session()->put(self::HIGHER_EDUCATION_ENTRY_DISMISSED, true);
 
         return to_route('dashboard');

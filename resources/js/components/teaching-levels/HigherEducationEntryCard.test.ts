@@ -36,6 +36,15 @@ describe('HigherEducationEntryCard', () => {
                 .get('[data-test="higher-education-entry-open"]')
                 .attributes('href'),
         ).toBe('/superior');
+        // Diz-se que a dispensa é só desta sessão.
+        expect(
+            wrapper
+                .get('[data-test="higher-education-entry-also-school"]')
+                .attributes('aria-describedby'),
+        ).toBe('higher-education-entry-session-hint');
+        expect(
+            wrapper.get('#higher-education-entry-session-hint').text(),
+        ).toContain('oculto até terminar a sessão');
     });
 
     it('conta as unidades curriculares que já existem, no singular e no plural', () => {

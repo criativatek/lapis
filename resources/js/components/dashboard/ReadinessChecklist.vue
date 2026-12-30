@@ -33,6 +33,12 @@ const props = defineProps<{
      */
     accompanimentOnly?: boolean;
     /**
+     * Quem tem o Ensino Superior e ainda não tem turmas da escola (o cartão do topo leva lá): a lista
+     * da escola fica TODA num grupo recolhido, «Só se também lecionar no básico ou secundário», sem
+     * «Próximo passo» e com os botões discretos — o mesmo padrão de `accompanimentOnly`.
+     */
+    alsoSchool?: boolean;
+    /**
      * Ainda sem turma: os passos «Para avaliar» (perfis) ficam recolhidos, com o
      * mesmo padrão do acompanhamento — só interessam a quem já tem turma para avaliar.
      */
@@ -46,6 +52,10 @@ const props = defineProps<{
 }>();
 
 const mainItems = computed(() => {
+    if (props.alsoSchool) {
+        return [];
+    }
+
     if (props.accompanimentOnly) {
         return props.items.filter((item) => item.tier === 'essential');
     }
@@ -53,13 +63,22 @@ const mainItems = computed(() => {
     return props.collapseAssess ? props.items.filter((item) => item.tier !== 'assess') : props.items;
 });
 const optionalItems = computed(() => {
+    if (props.alsoSchool) {
+        return props.items;
+    }
+
     if (props.accompanimentOnly) {
         return props.items.filter((item) => item.tier !== 'essential');
     }
 
     return props.collapseAssess ? props.items.filter((item) => item.tier === 'assess') : [];
 });
-const optionalLabel = computed(() => (props.accompanimentOnly ? 'Só se for lecionar turmas' : 'Para avaliar, mais tarde'));
+const optionalLabel = computed(() =>
+    props.alsoSchool ? 'Só se também lecionar no básico ou secundário' : props.accompanimentOnly ? 'Só se for lecionar turmas' : 'Para avaliar, mais tarde',
+);
+// No grupo da escola recolhido, nada compete com o cartão do Ensino Superior: sem selo «Próximo passo» e botões discretos.
+const showNextBadge = computed(() => !props.hideNextAction && !props.alsoSchool);
+const quietLinks = computed(() => props.quietNext || props.alsoSchool);
 
 const emit = defineEmits<{ dismiss: [] }>();
 
@@ -74,7 +93,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
     <section class="mx-auto w-full max-w-3xl" aria-labelledby="readiness-heading" data-testid="readiness-checklist">
         <div class="mb-5">
             <div class="flex items-start justify-between gap-3">
-                <h2 id="readiness-heading" class="text-lg font-semibold">{{ canWork ? 'Continue a preparar o ano letivo' : 'Prepare o ano letivo' }}</h2>
+                <h2 id="readiness-heading" class="text-lg font-semibold">{{ alsoSchool ? 'Ano letivo da escola' : canWork ? 'Continue a preparar o ano letivo' : 'Prepare o ano letivo' }}</h2>
                 <Button
                     v-if="dismissible"
                     type="button"
@@ -88,7 +107,8 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                 </Button>
             </div>
             <p class="mt-1 text-sm text-muted-foreground">
-                <template v-if="accompanimentOnly">Para acompanhar alunos basta o ano letivo. Disciplinas, turmas e perfis de avaliação só são precisos se for lecionar turmas.</template>
+                <template v-if="alsoSchool">Para o ensino superior não precisa de nada disto. Se também lecionar no básico ou secundário, prepare aqui o ano da escola.</template>
+                <template v-else-if="accompanimentOnly">Para acompanhar alunos basta o ano letivo. Disciplinas, turmas e perfis de avaliação só são precisos se for lecionar turmas.</template>
                 <template v-else-if="canWork">O painel já trabalha com o que existe. Só os passos «Para avaliar» são necessários para avaliar — horário, aulas, calendário e registos não dependem deles.</template>
                 <template v-else>O ano letivo é o único passo indispensável para começar; os restantes ajudam a ir mais longe e podem esperar.</template>
             </p>
@@ -101,7 +121,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
         </div>
 
         <ol class="space-y-3" aria-label="Preparação do ano letivo">
-            <li v-for="item in mainItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next && !hideNextAction ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
+            <li v-for="item in mainItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next && showNextBadge ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
                 <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                     <CheckCircle2 v-if="item.completed" class="mt-0.5 size-6 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                     <Circle v-else class="mt-0.5 size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -109,7 +129,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <h3 class="font-medium">{{ item.name }}</h3>
-                            <span v-if="item.is_next && !hideNextAction" class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Próximo passo</span>
+                            <span v-if="item.is_next && showNextBadge" class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Próximo passo</span>
                             <span class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground" data-testid="readiness-tier">{{ TIER_LABEL[item.tier] }}</span>
                             <span class="sr-only">{{ item.completed ? 'Concluído' : 'Por fazer' }}</span>
                         </div>
@@ -119,7 +139,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                             v-if="item.cta && !hideNextAction"
                             :href="item.cta.href"
                             class="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium sm:min-h-0"
-                            :class="quietNext ? 'border border-border text-primary hover:bg-muted/60' : 'bg-primary text-primary-foreground hover:opacity-90'"
+                            :class="quietLinks ? 'border border-border text-primary hover:bg-muted/60' : 'bg-primary text-primary-foreground hover:opacity-90'"
                         >
                             {{ item.cta.label }}
                             <ArrowRight class="size-4" aria-hidden="true" />
@@ -136,7 +156,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                 <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
             </summary>
             <ol class="mt-3 space-y-3" :aria-label="optionalLabel">
-                <li v-for="item in optionalItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next && !hideNextAction ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
+                <li v-for="item in optionalItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next && showNextBadge ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
                     <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                         <CheckCircle2 v-if="item.completed" class="mt-0.5 size-6 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                         <Circle v-else class="mt-0.5 size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -144,7 +164,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <h3 class="font-medium">{{ item.name }}</h3>
-                                <span v-if="item.is_next && !hideNextAction" class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Próximo passo</span>
+                                <span v-if="item.is_next && showNextBadge" class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Próximo passo</span>
                                 <span class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground" data-testid="readiness-tier">{{ TIER_LABEL[item.tier] }}</span>
                                 <span class="sr-only">{{ item.completed ? 'Concluído' : 'Por fazer' }}</span>
                             </div>
@@ -154,7 +174,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                                 v-if="item.cta && !hideNextAction"
                                 :href="item.cta.href"
                                 class="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium sm:min-h-0"
-                            :class="quietNext ? 'border border-border text-primary hover:bg-muted/60' : 'bg-primary text-primary-foreground hover:opacity-90'"
+                            :class="quietLinks ? 'border border-border text-primary hover:bg-muted/60' : 'bg-primary text-primary-foreground hover:opacity-90'"
                             >
                                 {{ item.cta.label }}
                                 <ArrowRight class="size-4" aria-hidden="true" />

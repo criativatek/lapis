@@ -5,11 +5,14 @@ namespace Tests\Feature\Dashboard;
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
 use App\Http\Controllers\DashboardController;
 use App\Models\AcademicYear;
+use App\Models\CapabilityGrant;
+use App\Models\EducationLevel;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\TeachingLevels;
 use App\Models\User;
+use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -151,17 +154,85 @@ class HigherEducationEntryCardTest extends TestCase
     }
 
     #[Test]
-    public function an_institution_member_without_school_classes_sees_it_and_one_with_classes_does_not(): void
+    public function in_an_institution_only_someone_who_can_create_or_already_has_units_sees_it(): void
     {
         $head = User::factory()->create(['name' => 'Responsável Fictício']);
         $member = User::factory()->create(['name' => 'Membro Fictício']);
-        $institution = $this->institution($head, [$member]);
+        $colleague = User::factory()->create(['name' => 'Colega Fictício']);
+        $institution = $this->institution($head, [$member, $colleague]);
         $this->grantHigherEducation($institution);
-        $this->schoolClassFor($head, $institution);
+        $this->schoolClassFor($colleague, $institution);
 
-        $this->actAs($member, $institution)->get(route('dashboard'))->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('higherEducationEntry.href', '/superior'));
+        // O responsável, sem turmas da escola, cria anos e unidades: o cartão leva-o a algum lado.
         $this->actAs($head, $institution)->get(route('dashboard'))->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('higherEducationEntry.href', '/superior')->where('higherEducationEntry.units', 0));
+        // Um membro que não é o responsável e ainda não tem unidades acabaria num ecrã vazio: sem cartão.
+        $this->actAs($member, $institution)->get(route('dashboard'))->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->missing('higherEducationEntry'));
+        // Quem tem turmas da escola nunca o vê.
+        $this->actAs($colleague, $institution)->get(route('dashboard'))->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->missing('higherEducationEntry'));
+    }
+
+    #[Test]
+    public function an_account_only_for_consultation_or_in_conclusion_sees_it_only_with_units(): void
+    {
+        $this->grantHigherEducation($this->organization);
+        $this->acceptHigherEducationConditions($this->organization);
+
+        // Em conclusão (acesso terminado, período de conclusão a correr): não se cria.
+        config(['lapis.higher_education.conclusion_days' => 7]);
+        // A concessão é imutável pelo modelo: o fim do acesso escreve-se direto, como nos ensaios da conclusão.
+        CapabilityGrant::query()->withoutGlobalScope('organization')->toBase()
+            ->where('organization_id', $this->organization->id)->update(['expires_at' => now()->subDay()]);
+        app(Entitlements::class)->flush();
+        $this->assertSame(AccessState::Concluding, app(Entitlements::class)->accessStateFor($this->organization, 'higher_education'));
+        $this->actAs($this->teacher, $this->organization)->get(route('dashboard'))->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->missing('higherEducationEntry'));
+
+        // Só de consulta, sem unidades: sem cartão.
+        config(['lapis.higher_education.conclusion_days' => 0]);
+        app(Entitlements::class)->flush();
+        $this->assertSame(AccessState::ReadOnly, app(Entitlements::class)->accessStateFor($this->organization, 'higher_education'));
+        $this->get(route('dashboard'))->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->missing('higherEducationEntry'));
+
+        // Só de consulta, com uma unidade: o cartão leva-a lá, para consultar e exportar.
+        $this->inTenant($this->organization, function (): void {
+            $year = AcademicYear::factory()->recycle($this->organization)->create(['education_level' => EducationLevel::Higher, 'label' => '2026/2027']);
+            $unit = SchoolClass::factory()->recycle($this->organization)->create([
+                'academic_year_id' => $year->id,
+                'subject_id' => Subject::factory()->recycle($this->organization)->create()->id,
+                'grade_level' => null,
+            ]);
+            $unit->teachers()->attach($this->teacher->id, ['role' => 'owner']);
+        });
+        $this->get(route('dashboard'))->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('higherEducationEntry.units', 1));
+    }
+
+    #[Test]
+    public function the_dismissal_is_refused_during_a_technical_support_session(): void
+    {
+        $this->grantHigherEducation($this->organization);
+
+        $this->actAs($this->teacher, $this->organization)->withSession(['organization_id' => $this->organization->id, 'impersonator_id' => User::factory()->create()->id])
+            ->post(route('dashboard.higher-education-entry.dismiss'))->assertForbidden();
+        $this->assertNull(session(DashboardController::HIGHER_EDUCATION_ENTRY_DISMISSED));
+    }
+
+    #[Test]
+    public function the_subject_of_a_higher_education_unit_does_not_complete_the_school_subjects_step(): void
+    {
+        $this->grantHigherEducation($this->organization);
+        $this->acceptHigherEducationConditions($this->organization);
+        $this->actAs($this->teacher, $this->organization);
+        $this->post('/superior/anos', ['label' => '2026/2027', 'starts_on' => '2026-09-01', 'ends_on' => '2027-08-31'])->assertSessionHasNoErrors();
+        $year = AcademicYear::query()->withoutGlobalScopes()->forHigherEducation()->sole();
+        $this->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Unidade Fictícia', 'code' => '', 'label' => '1.º semestre'])->assertSessionHasNoErrors();
+
+        $this->get(route('dashboard'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('readiness.items.1.id', 'subjects')
+            ->where('readiness.items.1.completed', false));
     }
 }

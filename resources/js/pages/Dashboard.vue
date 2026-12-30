@@ -272,10 +272,10 @@ function restoreReadiness(): void {
             :data="data"
             v-model:names-revealed="namesRevealed"
             :queue="queue"
-            :can-open-assessments="canOpenAssessments"
-            :can-open-records="canOpenRecords"
+            :can-open-assessments="canOpenAssessments && !higherEntryShown"
+            :can-open-records="canOpenRecords && !higherEntryShown"
             :next-step="stepInNextUp || cardCoversStep || higherEntryShown ? null : heroNextStep"
-            :waiting-for="heroWaitingFor"
+            :waiting-for="higherEntryShown ? null : heroWaitingFor"
             :new-accompaniment="readiness.new_accompaniment ?? null"
         >
             <template v-if="nextUp" #next>
@@ -340,6 +340,7 @@ function restoreReadiness(): void {
             v-if="!readiness.is_ready && !readiness.can_work"
             :items="readiness.items"
             :quiet-next="stepInNextUp || higherEntryShown"
+            :also-school="higherEntryShown"
             :hide-next-action="cardCoversStep"
             :can-work="false"
             :collapse-assess="noClass"
@@ -353,6 +354,7 @@ function restoreReadiness(): void {
             v-if="readinessOnTop"
             :items="readiness.items"
             :quiet-next="stepInNextUp || higherEntryShown"
+            :also-school="higherEntryShown"
             :hide-next-action="cardCoversStep"
             :can-work="true"
             dismissible
@@ -406,6 +408,7 @@ function restoreReadiness(): void {
                 v-if="showReadiness && !readinessOnTop"
                 :items="readiness.items"
                 :quiet-next="stepInNextUp || higherEntryShown"
+            :also-school="higherEntryShown"
                 :can-work="true"
                 dismissible
                 :accompaniment-only="readiness.accompaniment_only === true"
