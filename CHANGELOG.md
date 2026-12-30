@@ -42,8 +42,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 > **A experimentação da Educação Especial e Inclusão só abre com os seus textos legais em vigor.** Sem migrações. Nada muda para os professores: a área continua fechada e a partilha de elementos entre contas continua desligada.
 
-### Segurança
-- A área experimental da Educação Especial e Inclusão passa a exigir, além do modo e da data de fim, a data dos seus textos legais (`LAPIS_LEGAL_SPECIAL_EDUCATION_DATE`) alcançada. Até lá, o site público, o Centro de Ajuda, a página das condições, o ecrã e o envio do pedido de acesso, Configurações › Plano, a aprovação pela administração da plataforma e a ativação autónoma ficam no estado «pedidos fechados»; quem já tem pedidos ou aceitações continua a vê-los.
+### Interno
+- A área experimental da Educação Especial e Inclusão passa a exigir, além do modo e da data de fim, a data dos seus textos legais (`LAPIS_LEGAL_SPECIAL_EDUCATION_DATE`) alcançada. Até lá, a área não é anunciada, a página das condições não existe para quem não as aceitou, e o pedido de acesso e a aprovação pela administração da plataforma são recusados; quem já tem pedidos ou aceitações continua a vê-los.
 - Criar um elemento de avaliação a partir de uma partilha (da escola ou entre contas) grava o elemento, o registo e a origem da cópia numa só transação.
 - O envio do pedido de acesso recusa a sessão de suporte técnico logo à entrada, e a verificação das sessões de suporte passa a cobrir as rotas da partilha de materiais e das áreas experimentais.
 
