@@ -569,6 +569,14 @@ nem versões de plano.
      mudadas) fecha-se como aprovado, ligado à concessão e à aceitação nova
      (`experimental_area.request_self_activated`). O site, a Ajuda, o Plano, o ecrã de área
      indisponível e a página das condições dizem «Ativar o acesso experimental».
+     **Uma recusa não impede ativar depois:** em `self_service`, quem teve um pedido recusado (ou
+     encerrado sem decisão, ou retirado) pode ativar a área como qualquer outra conta pessoal, e o
+     ecrã di-lo («Agora pode ativar a área…»). Para impedir uma conta concreta de aderir, usa-se a
+     exceção de módulo (Admin › ficha comercial, `organization_module_overrides` com
+     `enabled=false` para `accompaniment`): a ativação e o pedido respeitam-na e a área fica
+     fechada mesmo com uma concessão. Revogar uma concessão da área também impede nova adesão. No
+     Backoffice, um pedido fechado pela ativação aparece como «Aprovado · fechado pela ativação do
+     professor».
    - Auditoria só com ids: `experimental_area.requested`, `experimental_area.request_withdrawn`,
      `experimental_area.conditions_accepted`, `experimental_area.activated` e
      `experimental_area.request_self_activated` (na organização),
