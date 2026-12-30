@@ -973,11 +973,13 @@ data.
 
 ### Ordem de integração e procedimento de publicação
 
-1. **Esta versão só se integra depois da correção que recusa a sessão de suporte técnico também na caracterização
-   pedagógica, na importação da caracterização e nas medidas da turma** (ramo `fix/caracterizacao-sessao-suporte`).
-   `SupportSessionWriteGuardArchitectureTest` lista essas rotas em `AWAITING_GUARD`; quando a correção entrar, o teste
-   falha até a lista ser esvaziada. **A data não pode ser definida enquanto a lista não estiver vazia** e essa correção
-   não estiver em produção: a afirmação do acesso técnico só de leitura depende dela.
+1. **Dependência cumprida no código: a correção que recusa a sessão de suporte técnico também na caracterização
+   pedagógica, na importação da caracterização e nas medidas da turma** (ramo `fix/caracterizacao-sessao-suporte`,
+   PR #542) está fundida neste ramo, e esta versão integra-se depois dela ou com ela, no mesmo lote — nunca antes.
+   A antiga lista `AWAITING_GUARD` de `SupportSessionWriteGuardArchitectureTest` foi esvaziada e retirada: o teste
+   exige a guarda em todas as rotas de escrita da área, sem exceções à espera, e exige que a pesquisa continue a
+   encontrar as doze rotas que estiveram na lista. **A data continua a não poder ser definida enquanto essa correção
+   não estiver em produção**: a afirmação do acesso técnico só de leitura depende dela.
 2. **Aviso às organizações afetadas** antes de definir a data, a cargo do responsável pelo produto: as que usam a área
    e as que aderiram às condições do Ensino Superior (vão ter de as aceitar de novo).
 3. **A data define-se antes de chegar**, para um dia futuro, e a configuração aplica-se **fora do horário letivo** e
@@ -1003,7 +1005,7 @@ teste.
 | Minimização: registar o funcionamento, as necessidades e as estratégias, não diagnósticos | regra de utilização (não há verificação técnica); a mesma regra nas condições de adesão |
 | Pseudónimo, iniciais ou nome; o nome nunca é obrigatório | `CreateAccompaniment`, `UpdateStudentIdentification` (D4) |
 | Só profissionais com relação em vigor; o acesso cai no pedido seguinte | `StudentAccess` (sem cache; `Accompaniment::scopeCurrent`) |
-| Quem escreveu continua a ler as suas sessões do diário e os seus registos da caderneta | `StudentReadingTable` (`SUPPORT_OWN_SESSIONS`, `STUDENT_NOTEBOOK_OWN`) |
+| Quem escreveu continua a ler as suas sessões do diário e os seus registos da caderneta depois de o acompanhamento terminar — enquanto pertencer à organização: numa instituição, a saída tira-lhe a pertença e, com ela, o acesso; a história fica na instituição. Também cessa com o encerramento da conta (os textos são eliminados) e, para cada registo da caderneta, quando o próprio o elimina | `StudentReadingTable` (`SUPPORT_OWN_SESSIONS`, `STUDENT_NOTEBOOK_OWN`); `TimetableActivitySessionPolicy` e `StudentNotebookReader::mayOpen` (autoria, sem relação em vigor); o inquilino exige a pertença (`LeaveOrganization` retira-a; ADR-0002); `AnonymiseClosedAccount` |
 | Pertencer ou administrar a organização não dá acesso ao conteúdo; quem atribui vê a lista | `StudentAccess` (docblock «O que NÃO é uma relação»), `AccompanimentPolicy`, `AccompanimentTermsTest` |
 | Quem acompanha não lê classificações, registos nem caracterização da turma, salvo o perfil e a caderneta partilhada com os professores do aluno | `StudentReadingTable` (`CLASSIFICATIONS`, `RECORDS`, `CHARACTERISATION`: `accompanying => false`; `PEDAGOGICAL_PROFILE`, `STUDENT_NOTEBOOK_STUDENT_TEACHERS`: `accompanying => true`) |
 | A turma sabe quem acompanha e com que responsabilidade, vê os apoios planeados, as medidas aplicáveis, as adaptações e o que for partilhado item a item; o perfil pedagógico é comum; não vê o diário nem as observações e os próximos passos não marcados para partilha; privado nunca | `StudentReadingTable` (`OTHER_ASSIGNMENTS`, `SUPPORTS_PLANNED`, `ANCHORED_MEASURES`, `CURRICULAR_ADAPTATION`, `GOALS_SHARED`, `SHARED_NOTES`, `SUPPORT_SHARED_NOTES`, `PEDAGOGICAL_PROFILE`, `SUPPORT_UNSHARED_AND_OTHERS`, `DIARY_APPRAISAL`, `STUDENT_NOTEBOOK_*`) |
@@ -1012,7 +1014,7 @@ teste.
 | Não cifrados: designação e local dos apoios, etiquetas do diário, dados estruturados | `TimetableActivity` (título e local sem cast de cifra), `DiaryTag` (`label`, `default_sentence`), códigos e níveis de medida, `GoalArea`, datas, `SessionPresence`, `SessionAppraisal`; também `EnrollmentCharacterisationSourceMeasure` (`raw_token`, `unresolved_annotations`), que é texto importado e não escrito pelo professor |
 | Nenhuma funcionalidade de IA recebe dados da área; das medidas seletivas e adicionais nem a existência | `AccompanimentAiExclusionTest`, `AiSensitiveInformationArchitectureTest` (inclui `Characteris*` e `App\Services\Characterisation`), `MeasureDisclosure` (seletivas, adicionais e adaptações à avaliação: `null`) |
 | O Acordo: nenhum dado da área transmitido a um subcontratante de IA | as mesmas três origens |
-| Sessão de suporte técnico: vê, não altera — **depende da correção `fix/caracterizacao-sessao-suporte`** para a caracterização e as medidas da turma | `RefusesDuringImpersonation` nos controladores (acompanhamentos, objetivos, apoios e diário via `TimetableActivityController`/`ActivitySessionController`, medidas, perfil, caderneta, sínteses, continuidade, etiquetas, recursos, identificação); `SupportSessionWriteGuardArchitectureTest` (todas as rotas de escrita de `accompaniment.*`, da caracterização e de `module:interventions`; as que esperam a correção estão em `AWAITING_GUARD`); `AccompanimentWritesDuringSupportSessionTest` |
+| Sessão de suporte técnico: vê, não altera — também na caracterização pedagógica, na sua importação e nas medidas da turma, desde a correção `fix/caracterizacao-sessao-suporte` (PR #542; dependência cumprida no código, a publicar antes da data) | `RefusesDuringImpersonation` nos controladores (acompanhamentos, objetivos, apoios e diário via `TimetableActivityController`/`ActivitySessionController`, medidas, perfil, caderneta, sínteses, continuidade, etiquetas, recursos, identificação, caracterização e sua importação, medidas da turma); `SupportSessionWriteGuardArchitectureTest` (todas as rotas de escrita de `accompaniment.*`, da caracterização e de `module:interventions`, sem exceções à espera); `AccompanimentWritesDuringSupportSessionTest`, `CharacterisationWritesDuringSupportSessionTest`, `ClassMeasureWritesDuringSupportSessionTest`, `SupportSessionWriteRouteMatrixTest` |
 | Um acompanhamento não se apaga: termina | `docs/data-lifecycle.md` «Acompanhamentos» (chaves `restrict`, `ended_at`/`ended_by`) |
 | Exportação: os acompanhamentos de que o profissional é titular, com as medidas ancoradas e todas as suas revisões; do resto da área, só o que ele registou | `GenerateDataExport` (acompanhamentos do exportador com `measures.reviews`; objetivos, etiquetas, sínteses, perfil e caderneta pelos respetivos `*BackupRows`); `docs/backup-schema.md` (v33–v41, v43, v50) |
 | Encerramento de conta pessoal: textos e identificação dos alunos sem turma eliminados | `AnonymiseClosedAccount` (`accompaniment_texts`, `goal_texts`, `support_texts`, `pedagogical_profiles`, `student_notebook_entries`, `accompaniment_synthesis_texts`, `enrollment_characterisation_texts`, `student_identities`) |

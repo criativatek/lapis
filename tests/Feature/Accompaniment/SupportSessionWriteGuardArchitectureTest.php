@@ -24,7 +24,16 @@ use Tests\TestCase;
  *
  * É uma verificação estática, como `AiArchitectureTest`: procura a guarda no corpo do método que a rota chama (no
  * controlador onde está declarado, herança incluída). O comportamento está provado, rota a rota, nos testes de cada
- * área (por exemplo `AccompanimentWritesDuringSupportSessionTest`).
+ * área (por exemplo `AccompanimentWritesDuringSupportSessionTest`, `CharacterisationWritesDuringSupportSessionTest`,
+ * `ClassMeasureWritesDuringSupportSessionTest` e a matriz `SupportSessionWriteRouteMatrixTest`).
+ *
+ * SEM EXCEÇÕES À ESPERA DA GUARDA. As doze rotas da caracterização pedagógica, da sua importação e das medidas da
+ * turma que ainda não recusavam a sessão de suporte (antiga lista `AWAITING_GUARD`) passaram a recusá-la com a
+ * correção `fix/caracterizacao-sessao-suporte` (PR #542): essa dependência da data
+ * `LAPIS_LEGAL_SPECIAL_EDUCATION_DATE` está cumprida no código. A lista foi esvaziada e retirada, e com ela a
+ * exceção no teste principal — uma rota de escrita nova da área sem a guarda faz falhar o teste, sem lista onde a
+ * pôr à espera. Para que essas rotas não saiam do alcance da verificação sem se dar por isso (um nome ou um
+ * middleware mudado), `the_scan_finds_the_known_write_routes` exige que a pesquisa continue a encontrá-las.
  */
 class SupportSessionWriteGuardArchitectureTest extends TestCase
 {
@@ -35,13 +44,17 @@ class SupportSessionWriteGuardArchitectureTest extends TestCase
     ];
 
     /**
-     * ROTAS À ESPERA DA GUARDA, que entra numa PR própria (`fix/caracterizacao-sessao-suporte`). Enquanto esta lista
-     * não estiver vazia, a afirmação da Política sobre o acesso técnico só é verdadeira para as rotas de
-     * `accompaniment.*`, e a data `LAPIS_LEGAL_SPECIAL_EDUCATION_DATE` NÃO PODE ser definida (docs/legal.md, secção
-     * «Educação Especial e Inclusão»). Quando essa PR entrar, o teste `the_routes_awaiting_the_guard_are_still_unguarded`
-     * falha e obriga a esvaziar esta lista.
+     * Rotas de escrita que a pesquisa TEM de encontrar: as principais de `accompaniment.*` e as doze da
+     * caracterização pedagógica, da sua importação e das medidas da turma que estiveram à espera da guarda até à
+     * correção `fix/caracterizacao-sessao-suporte` (PR #542).
      */
-    private const AWAITING_GUARD = [
+    private const KNOWN_WRITE_ROUTES = [
+        'accompaniment.store',
+        'accompaniment.diary.sessions.store',
+        'accompaniment.supports.store',
+        'accompaniment.goals.store',
+        'accompaniment.students.notebook.store',
+        'accompaniment.syntheses.finalize',
         'classes.characterisation.update',
         'classes.characterisation.student.update',
         'classes.characterisation.measures.store',
@@ -125,8 +138,8 @@ class SupportSessionWriteGuardArchitectureTest extends TestCase
     {
         $names = array_keys($this->writeRoutes());
 
-        foreach (['accompaniment.store', 'accompaniment.diary.sessions.store', 'accompaniment.supports.store', 'accompaniment.goals.store', 'accompaniment.students.notebook.store', 'accompaniment.syntheses.finalize', 'classes.characterisation.student.update', 'interventions.store'] as $expected) {
-            $this->assertContains($expected, $names);
+        foreach (self::KNOWN_WRITE_ROUTES as $expected) {
+            $this->assertContains($expected, $names, "A pesquisa deixou de encontrar «{$expected}»: a rota mudou de nome ou saiu do alcance da verificação.");
         }
     }
 
@@ -136,7 +149,7 @@ class SupportSessionWriteGuardArchitectureTest extends TestCase
         $missing = [];
 
         foreach ($this->writeRoutes() as $name => $route) {
-            if (array_key_exists($name, self::NOT_WRITES) || in_array($name, self::AWAITING_GUARD, true)) {
+            if (array_key_exists($name, self::NOT_WRITES)) {
                 continue;
             }
 
@@ -148,16 +161,15 @@ class SupportSessionWriteGuardArchitectureTest extends TestCase
         $this->assertSame([], $missing, 'Rotas de escrita que não recusam a sessão de suporte técnico.');
     }
 
-    /** A lista de espera é honesta: uma rota que já recusa sai da lista, e uma que deixou de existir também. */
+    /**
+     * A lista das rotas que só leem é honesta: uma rota que deixou de existir sai da lista. (O antigo
+     * `the_routes_awaiting_the_guard_are_still_unguarded` verificava também a lista de espera; sem ela, fica esta
+     * parte.)
+     */
     #[Test]
-    public function the_routes_awaiting_the_guard_are_still_unguarded(): void
+    public function the_read_only_exceptions_still_exist(): void
     {
         $routes = $this->writeRoutes();
-
-        foreach (self::AWAITING_GUARD as $name) {
-            $this->assertArrayHasKey($name, $routes, "«{$name}» já não existe: retire-a de AWAITING_GUARD.");
-            $this->assertFalse($this->refusesTheSupportSession($routes[$name]), "«{$name}» já recusa a sessão de suporte: retire-a de AWAITING_GUARD (e, com a lista vazia, a data da Educação Especial pode ser definida).");
-        }
 
         foreach (array_keys(self::NOT_WRITES) as $name) {
             $this->assertArrayHasKey($name, $routes, "«{$name}» já não existe: retire-a de NOT_WRITES.");
