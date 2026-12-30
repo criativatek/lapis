@@ -42,7 +42,7 @@ vi.mock('@inertiajs/vue3', async () => {
 const areas: PublicExperimentalAreas = {
     accompaniment: {
         activation: 'request',
-        until: '7 de março de 2031',
+        until: '07/03/2031',
         href: '/experimentar/educacao-especial-e-inclusao',
     },
     higherEducation: null,
@@ -217,7 +217,7 @@ describe('a página da área', () => {
         );
 
         expect(note.text()).toContain(
-            'Esta área está em experimentação gratuita até 7 de março de 2031',
+            'Esta área está em experimentação gratuita até 07/03/2031',
         );
         expect(note.text()).not.toContain('caso a caso');
         expect(note.find('a').exists()).toBe(false);

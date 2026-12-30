@@ -856,7 +856,7 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('experimental-areas/Request')
                 ->where('area.requestWindow', 'ended')
-                ->where('area.endedOn', '30 de junho de 2027')
+                ->where('area.endedOn', '30/06/2027')
                 ->where('area.request.status', 'pending')
                 ->where('area.needsNewAcceptance', false)
                 ->where('area.canRequest', false));
@@ -937,7 +937,7 @@ class ExperimentalAccessRequestTest extends TestCase
 
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('area.requestWindow', 'ended')
-                ->where('area.endedOn', '30 de junho de 2027')
+                ->where('area.endedOn', '30/06/2027')
                 ->where('area.status', ExperimentalAreaActivation::UNAVAILABLE)
                 ->where('area.canRequest', false)
                 ->where('area.until', null));
@@ -985,9 +985,9 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
 
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.untilLabel', '30 de junho de 2027')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.untilLabel', '30/06/2027')
                 ->where('area.until', '30/06/2027')
-                ->where('area.request.createdAt', '5 de janeiro de 2027'));
+                ->where('area.request.createdAt', '05/01/2027'));
     }
 
     #[Test]
@@ -1072,7 +1072,7 @@ class ExperimentalAccessRequestTest extends TestCase
         // A 14 dias do fim (30/06 às 23:59:59), com aviso.
         $this->travelTo(Carbon::parse('2027-06-17 00:00:00', 'Europe/Lisbon'));
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.endsSoon', true)->where('area.untilLabel', '30 de junho de 2027'));
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.endsSoon', true)->where('area.untilLabel', '30/06/2027'));
 
         // Com os pedidos fechados, nunca.
         $this->open(ExperimentalArea::OFF);
@@ -1099,9 +1099,9 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->open(until: '2027-07-31');
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
             ->assertInertia(fn (AssertableInertia $page) => $page->where('area.status', ExperimentalAreaActivation::ACTIVE)
-                ->where('area.accessUntil', '30 de junho de 2027')
+                ->where('area.accessUntil', '30/06/2027')
                 ->where('area.until', '31/07/2027')
-                ->where('area.untilLabel', '31 de julho de 2027'));
+                ->where('area.untilLabel', '31/07/2027'));
     }
 
     #[Test]

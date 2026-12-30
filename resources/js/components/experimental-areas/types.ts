@@ -15,7 +15,7 @@ export type ExperimentalAreaState = {
      * experimentação terminou pela data (`ended`). Só abre com o modo, a data de fim E a data legal.
      */
     requestWindow: 'open' | 'closed' | 'ended';
-    /** Com `ended`: o último dia da experimentação, por extenso («31 de agosto de 2027»). */
+    /** Com `ended`: o último dia da experimentação, em DD/MM/AAAA («31/08/2027»). */
     endedOn: string | null;
     canRequest: boolean;
     /**
@@ -30,19 +30,19 @@ export type ExperimentalAreaState = {
      * vista; `null` sem data em vigor. Para mostrar usa-se `untilLabel`.
      */
     until: string | null;
-    /** O mesmo dia por extenso («31 de agosto de 2027»). */
+    /** O mesmo dia, para mostrar, em DD/MM/AAAA («31/08/2027»). */
     untilLabel: string | null;
     /**
      * Os pedidos estão abertos e o fim está a menos de ENDS_SOON_DAYS dias: um pedido feito agora
      * pode não ser decidido antes do fim. Não promete nenhum prazo de resposta.
      */
     endsSoon: boolean;
-    /** Com a área ativa: até quando vai a concessão, por extenso. */
+    /** Com a área ativa: até quando vai a concessão, em DD/MM/AAAA. */
     accessUntil: string | null;
     request: {
         status: 'pending' | 'approved' | 'declined' | 'cancelled';
         statusLabel: string;
-        /** Por extenso («5 de janeiro de 2027»). */
+        /** Em DD/MM/AAAA («05/01/2027»). */
         createdAt: string;
         decidedAt: string | null;
     } | null;

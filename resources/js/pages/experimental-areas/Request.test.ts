@@ -37,7 +37,7 @@ function area(
         needsNewAcceptance: false,
         otherAccess: false,
         until: '30/06/2027',
-        untilLabel: '30 de junho de 2027',
+        untilLabel: '30/06/2027',
         endsSoon: false,
         accessUntil: null,
         request: null,
@@ -93,7 +93,7 @@ describe('experimental-areas/Request', () => {
                     request: {
                         status: 'pending',
                         statusLabel: 'Pendente',
-                        createdAt: '15 de outubro de 2026',
+                        createdAt: '15/10/2026',
                         decidedAt: null,
                     },
                 }),
@@ -105,7 +105,7 @@ describe('experimental-areas/Request', () => {
         expect(wrapper.find('form').exists()).toBe(false);
         expect(
             wrapper.find('[data-test="experimental-area-status"]').text(),
-        ).toContain('Pedido enviado em 15 de outubro de 2026');
+        ).toContain('Pedido enviado em 15/10/2026');
         // As condições continuam à mão, fora do formulário.
         expect(
             wrapper
@@ -137,8 +137,8 @@ describe('experimental-areas/Request', () => {
                     request: {
                         status: 'declined',
                         statusLabel: 'Recusado',
-                        createdAt: '15 de outubro de 2026',
-                        decidedAt: '16 de outubro de 2026',
+                        createdAt: '15/10/2026',
+                        decidedAt: '16/10/2026',
                     },
                 }),
                 conditions,
@@ -175,12 +175,12 @@ describe('experimental-areas/Request', () => {
                     status: 'active',
                     canRequest: false,
                     // A data da concessão, não a da configuração.
-                    accessUntil: '15 de junho de 2027',
+                    accessUntil: '15/06/2027',
                     request: {
                         status: 'approved',
                         statusLabel: 'Aprovado',
-                        createdAt: '15 de outubro de 2026',
-                        decidedAt: '16 de outubro de 2026',
+                        createdAt: '15/10/2026',
+                        decidedAt: '16/10/2026',
                     },
                 }),
                 conditions,
@@ -189,7 +189,7 @@ describe('experimental-areas/Request', () => {
         });
 
         expect(wrapper.text()).toContain(
-            'A área está disponível até 15 de junho de 2027.',
+            'A área está disponível até 15/06/2027.',
         );
         expect(wrapper.find('a[href="/acompanhamento"]').exists()).toBe(true);
     });
@@ -218,7 +218,7 @@ describe('experimental-areas/Request', () => {
                     request: {
                         status: 'pending',
                         statusLabel: 'Pendente',
-                        createdAt: '15 de outubro de 2026',
+                        createdAt: '15/10/2026',
                         decidedAt: null,
                     },
                 }),
@@ -240,14 +240,14 @@ describe('experimental-areas/Request', () => {
                 area: area({
                     canRequest: false,
                     requestWindow: 'ended',
-                    endedOn: '30 de junho de 2027',
+                    endedOn: '30/06/2027',
                     until: null,
                     untilLabel: null,
                     status: 'unavailable',
                     request: {
                         status: 'pending',
                         statusLabel: 'Pendente',
-                        createdAt: '15 de outubro de 2026',
+                        createdAt: '15/10/2026',
                         decidedAt: null,
                     },
                 }),
@@ -261,7 +261,7 @@ describe('experimental-areas/Request', () => {
 
         expect(wrapper.find('form').exists()).toBe(false);
         expect(status).toContain(
-            'A experimentação terminou em 30 de junho de 2027.',
+            'A experimentação terminou em 30/06/2027.',
         );
         expect(status).toContain('já não pode ser aprovado');
         expect(status).not.toContain('confirme');
@@ -301,7 +301,7 @@ describe('experimental-areas/Request', () => {
         expect(
             near.find('[data-test="experimental-area-ends-soon"]').text(),
         ).toBe(
-            'Os pedidos feitos agora podem não ser decididos antes do fim, a 30 de junho de 2027.',
+            'Os pedidos feitos agora podem não ser decididos antes do fim, a 30/06/2027.',
         );
         expect(
             far.find('[data-test="experimental-area-ends-soon"]').exists(),
@@ -316,7 +316,7 @@ describe('experimental-areas/Request', () => {
                     request: {
                         status: 'pending',
                         statusLabel: 'Pendente',
-                        createdAt: '15 de outubro de 2026',
+                        createdAt: '15/10/2026',
                         decidedAt: null,
                     },
                 }),

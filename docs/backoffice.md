@@ -514,8 +514,8 @@ nem versões de plano.
      data legal `LAPIS_LEGAL_SPECIAL_EDUCATION_DATE` alcançada ou em `self_service`) ou `ended` (a
      data de fim já passou, seja qual for o modo). Fechado, nenhum ecrã pede uma ação impossível:
      - o ecrã do pedido, o de área indisponível e Configurações › Plano dizem «Os pedidos de
-       acesso estão fechados» ou «A experimentação terminou em 31 de agosto de 2027», no formato
-       longo do site público;
+       acesso estão fechados» ou «A experimentação terminou em 31/08/2027», no formato DD/MM/AAAA
+       de todas as superfícies da área (site público, condições, Ajuda, Plano e Backoffice);
      - um pendente nunca pede «confirme as condições» com os pedidos fechados;
      - depois do fim, o pendente «já não pode ser aprovado».
    - **Envio com os pedidos fechados entretanto** (o formulário ficou aberto): volta ao ecrã do

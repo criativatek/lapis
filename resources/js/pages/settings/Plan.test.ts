@@ -494,14 +494,14 @@ describe('settings/Plan — áreas experimentais', () => {
         needsNewAcceptance: false,
         otherAccess: false,
         until: '30/06/2027',
-        untilLabel: '30 de junho de 2027',
+        untilLabel: '30/06/2027',
         endsSoon: false,
         accessUntil: null,
         request: {
             status: 'declined',
             statusLabel: 'Recusado',
-            createdAt: '15 de outubro de 2026',
-            decidedAt: '16 de outubro de 2026',
+            createdAt: '15/10/2026',
+            decidedAt: '16/10/2026',
         },
     };
 
@@ -547,14 +547,14 @@ describe('settings/Plan — áreas experimentais', () => {
                 {
                     ...area,
                     status: 'active',
-                    accessUntil: '15 de junho de 2027',
+                    accessUntil: '15/06/2027',
                 },
             ],
         });
 
         expect(
             wrapper.find('[data-test="experimental-areas-entry"]').text(),
-        ).toContain('Disponível até 15 de junho de 2027');
+        ).toContain('Disponível até 15/06/2027');
         expect(action(wrapper).text()).toBe('Abrir a área');
         expect(action(wrapper).attributes('href')).toBe('/acompanhamento');
     });
@@ -566,7 +566,7 @@ describe('settings/Plan — áreas experimentais', () => {
                     ...area,
                     status: 'unavailable',
                     requestWindow: 'ended',
-                    endedOn: '30 de junho de 2027',
+                    endedOn: '30/06/2027',
                     request: {
                         ...area.request!,
                         status: 'pending',

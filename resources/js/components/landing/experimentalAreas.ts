@@ -5,8 +5,9 @@
  * Ensino Superior, lido pela página inicial, por /funcionalidades e por
  * /planos.
  *
- * NENHUMA DATA ESTÁ ESCRITA AQUI. Vem do servidor, já por extenso
- * (`App\Support\ExperimentalAreas\PublicExperimentalAreas`), e só vem com a
+ * NENHUMA DATA ESTÁ ESCRITA AQUI. Vem do servidor, já escrita — DD/MM/AAAA na
+ * Educação Especial e Inclusão, por extenso no Ensino Superior
+ * (`App\Support\ExperimentalAreas\PublicExperimentalAreas`) —, e só vem com a
  * área aberta: desligada, a página nem recebe a prop e nada disto aparece.
  *
  * SÓ SE ANUNCIA O QUE A ÁREA JÁ FAZ: os apoios no horário, o diário das
@@ -23,13 +24,13 @@ export type PublicExperimentalAreas = {
          * não existir, `self_service` conta como fechada no servidor.
          */
         activation: 'request';
-        /** O último dia, já escrito por extenso pelo servidor. */
+        /** O último dia, já escrito pelo servidor em DD/MM/AAAA. */
         until: string;
         href: string;
     };
     /** Só quando o Ensino Superior também está aberto ao público. */
     higherEducation: { until: string; href: string } | null;
-    /** As duas abertas, com a mesma data: o bloco conjunto. */
+    /** As duas abertas, com o mesmo último dia: o bloco conjunto (DD/MM/AAAA). */
     jointUntil: string | null;
 };
 

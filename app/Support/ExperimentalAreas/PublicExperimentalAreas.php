@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Route;
  *
  * A DATA NUNCA SE ESCREVE NO CÓDIGO. Vem de `lapis.experimental_areas.accompaniment.until`, conta
  * até ao fim desse dia em Lisboa (um visitante não tem organização nem fuso próprio) e chega à
- * página já escrita por extenso, em português de Portugal.
+ * página já escrita, em DD/MM/AAAA (`date()`). As datas do Ensino Superior continuam por extenso
+ * (`longDate()`), como sempre.
  *
  * O ENSINO SUPERIOR NÃO SE REGISTA AQUI (ver `ExperimentalAreas`): lê-se o estado que já tem — a
  * ativação autónoma ligada (`SelfService`) e um período oficial em vigor (`ExperimentalPeriod`).
@@ -59,7 +60,7 @@ final class PublicExperimentalAreas
         }
 
         $higherEndsAt = self::higherEducationEndsAt();
-        $until = self::longDate($endsAt);
+        $until = self::date($endsAt);
 
         return [
             'accompaniment' => [
@@ -72,7 +73,7 @@ final class PublicExperimentalAreas
                 // O caminho que o Superior já tem: as condições e a ativação, depois da entrada.
                 'href' => route('higher-education.activation', absolute: false),
             ],
-            'jointUntil' => $higherEndsAt !== null && self::longDate($higherEndsAt) === $until ? $until : null,
+            'jointUntil' => $higherEndsAt !== null && self::date($higherEndsAt) === $until ? $until : null,
         ];
     }
 
@@ -134,7 +135,13 @@ final class PublicExperimentalAreas
         return SelfService::enabled() ? ExperimentalPeriod::endsAt(self::TIMEZONE) : null;
     }
 
-    /** «31 de agosto de 2027»: o dia em Lisboa, por extenso, em português de Portugal. */
+    /** «31/08/2027»: o dia em Lisboa, em DD/MM/AAAA — o formato das datas da Educação Especial e Inclusão. */
+    public static function date(CarbonImmutable $moment): string
+    {
+        return $moment->setTimezone(self::TIMEZONE)->format('d/m/Y');
+    }
+
+    /** «31 de agosto de 2027»: o dia em Lisboa, por extenso, em português de Portugal (Ensino Superior). */
     public static function longDate(CarbonImmutable $moment): string
     {
         return $moment->setTimezone(self::TIMEZONE)->settings(['locale' => 'pt_PT'])->isoFormat('D [de] MMMM [de] YYYY');

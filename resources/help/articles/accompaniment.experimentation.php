@@ -13,7 +13,7 @@
 // data de fim no futuro e a versão da Política que descreve a área já em vigor. Com `off`, sem data,
 // com a data passada, sem a data legal alcançada ou com `self_service` (a ativação autónoma ainda não
 // existe), não se lista, não se pesquisa e o endereço dá 404. A data nunca se
-// escreve aqui: vem da configuração, por extenso.
+// escreve aqui: vem da configuração, em DD/MM/AAAA.
 
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\ExperimentalAreas\PublicExperimentalAreas;
@@ -32,7 +32,7 @@ return [
     'category' => 'Acompanhamento',
     'order' => 5,
     'content' => [
-        'A área «Educação Especial e Inclusão» está em fase experimental. Pode experimentá-la gratuitamente até '.($experimentalAreaEndsAt === null ? '' : PublicExperimentalAreas::longDate($experimentalAreaEndsAt)).', inclusive.',
+        'A área «Educação Especial e Inclusão» está em fase experimental. Pode experimentá-la gratuitamente até '.($experimentalAreaEndsAt === null ? '' : PublicExperimentalAreas::date($experimentalAreaEndsAt)).', inclusive.',
         'COMO PEDIR ACESSO. Escolha «Pedir acesso experimental», no topo deste artigo. O mesmo botão está na página inicial do site do Lapispro, no bloco «Educação Especial e Inclusão»: aí, se ainda não tiver sessão iniciada, crie a sua conta ou entre, e continue a partir daí. O acesso é ativado pela plataforma depois do pedido.',
         'QUEM PODE. A experimentação é para contas pessoais com um plano em vigor — o Base, gratuito, também serve. Numa conta de uma escola ou agrupamento, quem decide é a administração da instituição.',
         'AS CONDIÇÕES. Sem cartão de crédito. Sem compromisso de subscrição. Sem cobrança automática. A experimentação não muda o seu plano nem gasta o período experimental do Pro.',

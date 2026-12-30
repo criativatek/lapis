@@ -24,7 +24,7 @@ function state(
         needsNewAcceptance: false,
         otherAccess: false,
         until: '30/06/2027',
-        untilLabel: '30 de junho de 2027',
+        untilLabel: '30/06/2027',
         endsSoon: false,
         accessUntil: null,
         request: null,
@@ -37,15 +37,15 @@ function decided(status: 'declined' | 'cancelled') {
         status,
         statusLabel:
             status === 'declined' ? 'Recusado' : 'Encerrado sem decisão',
-        createdAt: '15 de outubro de 2026',
-        decidedAt: '16 de outubro de 2026',
+        createdAt: '15/10/2026',
+        decidedAt: '16/10/2026',
     };
 }
 
 const closed = { requestWindow: 'closed' as const };
 const ended = {
     requestWindow: 'ended' as const,
-    endedOn: '30 de junho de 2027',
+    endedOn: '30/06/2027',
     until: null,
     untilLabel: null,
 };
@@ -61,14 +61,14 @@ describe('a resposta a um pedido vê-se com os pedidos fechados ou depois do fim
         [
             'terminada',
             ended,
-            'A experimentação terminou em 30 de junho de 2027.',
+            'A experimentação terminou em 30/06/2027.',
             'a experimentação terminou',
         ],
     ])('recusado, com a experimentação %s', (_, window, opening, closing) => {
         const area = state({ ...window, request: decided('declined') });
 
         expect(experimentalAreaStatusMessage(area)).toBe(
-            `${opening} O pedido de 15 de outubro de 2026 não foi aprovado. Se precisar de esclarecimentos, fale connosco.`,
+            `${opening} O pedido de 15/10/2026 não foi aprovado. Se precisar de esclarecimentos, fale connosco.`,
         );
         expect(experimentalAreaStatusLabel(area)).toBe(
             `Pedido recusado · ${closing}`,
@@ -88,7 +88,7 @@ describe('a resposta a um pedido vê-se com os pedidos fechados ou depois do fim
         [
             'terminada',
             ended,
-            'A experimentação terminou em 30 de junho de 2027.',
+            'A experimentação terminou em 30/06/2027.',
             'a experimentação terminou',
         ],
     ])(
@@ -97,7 +97,7 @@ describe('a resposta a um pedido vê-se com os pedidos fechados ou depois do fim
             const area = state({ ...window, request: decided('cancelled') });
 
             expect(experimentalAreaStatusMessage(area)).toBe(
-                `${opening} O pedido de 15 de outubro de 2026 foi encerrado sem decisão.`,
+                `${opening} O pedido de 15/10/2026 foi encerrado sem decisão.`,
             );
             expect(experimentalAreaStatusLabel(area)).toBe(
                 `Pedido encerrado sem decisão · ${closing}`,
@@ -132,7 +132,7 @@ describe('rótulo e botão coerentes com acesso por outra via', () => {
             request: {
                 status: 'pending',
                 statusLabel: 'Pendente',
-                createdAt: '15 de outubro de 2026',
+                createdAt: '15/10/2026',
                 decidedAt: null,
             },
         });

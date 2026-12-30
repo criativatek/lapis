@@ -66,10 +66,13 @@ final class ExperimentalAreaRequestState
         return $area->activation() === ExperimentalArea::REQUEST && $area->isOpen($timezone) ? self::OPEN : self::CLOSED;
     }
 
-    /** «31 de agosto de 2027», como no site público. */
-    public static function longDate(CarbonInterface $date, string $timezone): string
+    /**
+     * «31/08/2027» (DD/MM/AAAA), no fuso da conta: o formato das datas da Educação Especial e
+     * Inclusão em todas as superfícies — site público, condições, pedido, Plano, Ajuda e Backoffice.
+     */
+    public static function date(CarbonInterface $date, string $timezone): string
     {
-        return $date->copy()->setTimezone($timezone)->locale('pt_PT')->isoFormat('D [de] MMMM [de] YYYY');
+        return $date->copy()->setTimezone($timezone)->format('d/m/Y');
     }
 
     /**
@@ -100,7 +103,7 @@ final class ExperimentalAreaRequestState
 
         if ($status === ExperimentalAreaActivation::ACTIVE) {
             $latestGrant = $area->grantsOf($organization)->whereNull('revoked_at')->where('starts_at', '<=', now())->where('expires_at', '>', now())->orderByDesc('expires_at')->first();
-            $accessUntil = $latestGrant === null ? null : self::longDate($latestGrant->expires_at, $timezone);
+            $accessUntil = $latestGrant === null ? null : self::date($latestGrant->expires_at, $timezone);
         }
 
         // Já tem a área por outra via (uma concessão manual de piloto, uma exceção ou o plano).
@@ -116,21 +119,21 @@ final class ExperimentalAreaRequestState
             'areaUrl' => ExperimentalAreaPages::areaUrl($area),
             'status' => $status,
             'requestWindow' => $window,
-            'endedOn' => $window === self::ENDED && $configuredEnd !== null ? self::longDate($configuredEnd, $timezone) : null,
+            'endedOn' => $window === self::ENDED && $configuredEnd !== null ? self::date($configuredEnd, $timezone) : null,
             'canRequest' => $window === self::OPEN && $status === ExperimentalAreaActivation::AVAILABLE && (! $pending || $needsNewAcceptance),
             'needsNewAcceptance' => $needsNewAcceptance,
             'otherAccess' => $otherAccess,
             // `until` é o que o formulário devolve para provar a data que se teve à vista; `untilLabel`
-            // é o mesmo dia por extenso, para ler.
+            // é o mesmo dia, para ler (hoje no mesmo formato DD/MM/AAAA).
             'until' => ExperimentalAreaConditions::until($area, $timezone),
-            'untilLabel' => $endsAt === null ? null : self::longDate($endsAt, $timezone),
+            'untilLabel' => $endsAt === null ? null : self::date($endsAt, $timezone),
             'endsSoon' => $window === self::OPEN && $endsAt !== null && $endsAt->lessThanOrEqualTo(now()->addDays(self::ENDS_SOON_DAYS)),
             'accessUntil' => $accessUntil,
             'request' => $latest === null ? null : [
                 'status' => $latest->status->value,
                 'statusLabel' => $latest->status->label(),
-                'createdAt' => self::longDate($latest->created_at, $timezone),
-                'decidedAt' => $latest->decided_at === null ? null : self::longDate($latest->decided_at, $timezone),
+                'createdAt' => self::date($latest->created_at, $timezone),
+                'decidedAt' => $latest->decided_at === null ? null : self::date($latest->decided_at, $timezone),
             ],
         ];
     }
