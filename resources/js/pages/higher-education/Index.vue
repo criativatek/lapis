@@ -67,6 +67,13 @@ const props = withDefaults(defineProps<Props>(), {
  * condições por aceitar) é o PRIMEIRO passo, e não um erro depois de preencher o formulário.
  */
 const page = usePage();
+type FirstStep = {
+    key: string;
+    kind: 'link' | 'year' | 'text';
+    label: string;
+    href?: string;
+};
+
 const unlockStep = computed(() => {
     const experiment = page.props?.higherExperiment;
 
@@ -77,6 +84,37 @@ const unlockStep = computed(() => {
     return experiment?.conditionsPending === true
         ? { ...CONDITIONS_LINK, label: 'Ler e aceitar as condições' }
         : null;
+});
+
+/* Os passos do estado vazio: o desbloqueio primeiro (sem 2FA, as condições vêm depois), e só então o ano. */
+const firstSteps = computed<FirstStep[]>(() => {
+    const unlock = unlockStep.value;
+    const steps: FirstStep[] = [];
+
+    if (unlock) {
+        steps.push({ key: 'unlock', kind: 'link', ...unlock });
+    }
+
+    if (unlock === TWO_FACTOR_LINK) {
+        steps.push({
+            key: 'conditions',
+            kind: 'text',
+            label: 'Aceitar as condições, se forem pedidas a seguir.',
+        });
+    }
+
+    steps.push(
+        unlock
+            ? { key: 'year', kind: 'text', label: 'Criar o ano letivo.' }
+            : { key: 'year', kind: 'year', label: 'Criar o ano letivo' },
+        {
+            key: 'unit',
+            kind: 'text',
+            label: 'Criar a primeira unidade curricular (logo a seguir).',
+        },
+    );
+
+    return steps;
 });
 
 function date(value: string): string {
@@ -185,6 +223,30 @@ function submitYear(): void {
     });
 }
 
+/**
+ * Uma sugestão de edição nunca apaga o que se escreveu: num campo vazio (ou com outra sugestão)
+ * fica a sugestão; com texto próprio («Turma A») acrescenta-se («Turma A, 1.º semestre»).
+ */
+function chooseEdition(suggestion: string): void {
+    const current = unitForm.label.trim();
+
+    if (current === '' || EDITION_SUGGESTIONS.includes(current)) {
+        unitForm.label = suggestion;
+    } else if (!current.includes(suggestion)) {
+        unitForm.label = `${current}, ${suggestion}`;
+    }
+}
+
+/** Depois do primeiro ano, o ano já vem escolhido: o cursor vai para o nome da unidade curricular. */
+function focusUnitName(event: Event): void {
+    if (unitAfterYear.value === null) {
+        return;
+    }
+
+    event.preventDefault();
+    document.getElementById('unit-name')?.focus();
+}
+
 function closeUnit(open: boolean): void {
     unitOpen.value = open;
 
@@ -219,7 +281,8 @@ function onUnitNameInput(): void {
 
     <div class="mx-auto w-full max-w-4xl space-y-4 p-4">
         <PageHeader :title="pageTitle" :description="pageDescription">
-            <template v-if="canCreate" #actions>
+            <!-- Bloqueado e sem anos, o estado vazio já tem a ação certa: o cabeçalho não oferece outra. -->
+            <template v-if="canCreate && !(unlockStep && !hasYears)" #actions>
                 <Button
                     variant="outline"
                     class="min-h-11"
@@ -258,39 +321,33 @@ function onUnitNameInput(): void {
         >
             <template v-if="canCreate" #action>
                 <ol class="space-y-3 text-left text-sm" data-test="first-steps">
-                    <li v-if="unlockStep" class="flex items-center gap-3">
-                        <span class="font-medium">1.</span>
-                        <Button class="min-h-11" as-child>
-                            <Link
-                                :href="unlockStep.href"
-                                data-test="first-unlock"
-                                >{{ unlockStep.label }}</Link
-                            >
-                        </Button>
-                    </li>
                     <li
+                        v-for="(step, index) in firstSteps"
+                        :key="step.key"
                         class="flex items-center gap-3"
-                        :class="unlockStep ? 'text-muted-foreground' : ''"
+                        :class="
+                            step.kind === 'text' ? 'text-muted-foreground' : ''
+                        "
+                        :data-test="`first-step-${step.key}`"
                     >
-                        <span class="font-medium"
-                            >{{ unlockStep ? 2 : 1 }}.</span
-                        >
-                        <template v-if="unlockStep">
-                            Criar o ano letivo.
-                        </template>
+                        <span class="font-medium">{{ index + 1 }}.</span>
                         <Button
-                            v-else
+                            v-if="step.kind === 'link'"
+                            class="min-h-11"
+                            as-child
+                        >
+                            <Link :href="step.href" data-test="first-unlock">{{
+                                step.label
+                            }}</Link>
+                        </Button>
+                        <Button
+                            v-else-if="step.kind === 'year'"
                             class="min-h-11"
                             data-test="first-year"
                             @click="openYear()"
-                            >Criar o ano letivo</Button
+                            >{{ step.label }}</Button
                         >
-                    </li>
-                    <li class="flex items-center gap-3 text-muted-foreground">
-                        <span class="font-medium"
-                            >{{ unlockStep ? 3 : 2 }}.</span
-                        >
-                        Criar a primeira unidade curricular (logo a seguir).
+                        <template v-else>{{ step.label }}</template>
                     </li>
                 </ol>
             </template>
@@ -490,7 +547,7 @@ function onUnitNameInput(): void {
         </Dialog>
 
         <Dialog :open="unitOpen" @update:open="closeUnit">
-            <DialogContent>
+            <DialogContent @open-auto-focus="focusUnitName">
                 <form @submit.prevent="submitUnit">
                     <DialogHeader>
                         <DialogTitle>{{
@@ -589,7 +646,7 @@ function onUnitNameInput(): void {
                                         unitForm.label === suggestion
                                     "
                                     :data-test="`edition-${suggestion}`"
-                                    @click="unitForm.label = suggestion"
+                                    @click="chooseEdition(suggestion)"
                                     >{{ suggestion }}</Button
                                 >
                             </div>

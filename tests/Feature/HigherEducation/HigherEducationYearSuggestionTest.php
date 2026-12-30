@@ -70,17 +70,40 @@ class HigherEducationYearSuggestionTest extends TestCase
     }
 
     #[Test]
-    public function an_existing_year_moves_the_suggestion_on_and_keeps_its_institution(): void
+    public function once_the_year_in_course_exists_for_that_institution_there_is_no_suggestion(): void
     {
         $this->enterOn('2026-12-30 10:00:00');
         $this->post('/superior/anos', ['label' => '2026/2027', 'starts_on' => '2026-09-01', 'ends_on' => '2027-08-31', 'institution_name' => 'Instituição Fictícia'])
             ->assertSessionHasNoErrors();
 
-        $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('yearSuggestion', ['label' => '2027/2028', 'starts_on' => '2027-09-01', 'ends_on' => '2028-08-31', 'institution_name' => 'Instituição Fictícia']));
-
-        $this->post('/superior/anos', ['label' => '2027/2028', 'starts_on' => '2027-09-01', 'ends_on' => '2028-08-31', 'institution_name' => 'Instituição Fictícia'])
-            ->assertSessionHasNoErrors();
+        // Nunca um ano que não é o em curso.
         $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page->where('yearSuggestion', null));
+    }
+
+    #[Test]
+    public function after_an_earlier_year_the_suggestion_is_the_year_in_course_at_the_same_institution(): void
+    {
+        $this->enterOn('2026-12-30 10:00:00');
+        $this->post('/superior/anos', ['label' => '2025/2026', 'starts_on' => '2025-09-01', 'ends_on' => '2026-08-31', 'institution_name' => 'Instituição Fictícia'])
+            ->assertSessionHasNoErrors();
+
+        $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('yearSuggestion', ['label' => '2026/2027', 'starts_on' => '2026-09-01', 'ends_on' => '2027-08-31', 'institution_name' => 'Instituição Fictícia']));
+    }
+
+    #[Test]
+    public function the_year_in_course_at_another_institution_does_not_block_the_suggestion(): void
+    {
+        $this->enterOn('2026-12-30 10:00:00');
+        // A mesma designação noutra instituição, mais antiga na lista (início anterior).
+        $this->post('/superior/anos', ['label' => '2026/2027', 'starts_on' => '2026-08-01', 'ends_on' => '2027-07-31', 'institution_name' => 'Outra Instituição Fictícia'])
+            ->assertSessionHasNoErrors();
+        $this->post('/superior/anos', ['label' => '2025/2026 B', 'starts_on' => '2026-08-15', 'ends_on' => '2026-08-31', 'institution_name' => 'Instituição Fictícia'])
+            ->assertSessionHasNoErrors();
+
+        // O ano mais recente é da «Instituição Fictícia»: lá, o ano em curso ainda não existe.
+        $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('yearSuggestion.label', '2026/2027')
+            ->where('yearSuggestion.institution_name', 'Instituição Fictícia'));
     }
 }

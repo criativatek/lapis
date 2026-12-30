@@ -172,6 +172,10 @@ describe('higher-education/Index', () => {
         expect(
             document.querySelector<HTMLSelectElement>('#unit-year')?.value,
         ).toBe('y1');
+        // O ano já vem escolhido: o cursor está no nome da unidade curricular.
+        await vi.waitFor(() =>
+            expect(document.activeElement?.id).toBe('unit-name'),
+        );
         wrapper.unmount();
     });
 
@@ -216,6 +220,24 @@ describe('higher-education/Index', () => {
                 .querySelector('[data-test="edition-2.º semestre"]')
                 ?.getAttribute('aria-pressed'),
         ).toBe('true');
+
+        // Outra sugestão troca a sugestão; texto próprio nunca se perde, acrescenta-se.
+        document
+            .querySelector<HTMLButtonElement>(
+                '[data-test="edition-1.º semestre"]',
+            )!
+            .click();
+        await nextTick();
+        const input = document.querySelector<HTMLInputElement>('#unit-label')!;
+        expect(input.value).toBe('1.º semestre');
+        input.value = 'Turma A';
+        input.dispatchEvent(new Event('input'));
+        await nextTick();
+        document
+            .querySelector<HTMLButtonElement>('[data-test="edition-Anual"]')!
+            .click();
+        await nextTick();
+        expect(input.value).toBe('Turma A, Anual');
         wrapper.unmount();
     });
 
@@ -234,6 +256,16 @@ describe('higher-education/Index', () => {
             wrapper.get('[data-test="first-unlock"]').attributes('href'),
         ).toBe('/settings/security');
         expect(wrapper.find('[data-test="first-year"]').exists()).toBe(false);
+        // Depois da 2FA podem vir as condições: o percurso di-lo.
+        expect(
+            wrapper.get('[data-test="first-step-conditions"]').text(),
+        ).toContain('Aceitar as condições');
+        // O cabeçalho não oferece um «Novo ano letivo» que não grava: o desbloqueio é o primeiro botão
+        // (a faixa de cima só tem a ligação no meio do texto).
+        expect(wrapper.find('[data-test="new-year"]').exists()).toBe(false);
+        expect(
+            wrapper.findAll('[data-slot="button"]')[0].attributes('data-test'),
+        ).toBe('first-unlock');
     });
 
     it('com as condições por aceitar, o primeiro passo leva às condições', () => {
