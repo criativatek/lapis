@@ -131,6 +131,48 @@ class InstrumentStudentCommentsTest extends TestCase
         });
     }
 
+    /**
+     * Sessão de suporte técnico: quem dá suporte não grava, substitui nem apaga o texto que o
+     * professor escreveu no elemento — comentário por aluno, observações dos resultados e notas
+     * das questões. Fora da sessão, o professor continua a escrever.
+     */
+    #[Test]
+    public function a_support_session_neither_replaces_nor_deletes_the_teachers_comments(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one, $two]] = $this->scenario();
+            $this->saveComment($instrument, $one, 'Apanhado a copiar na Q2')->assertRedirect();
+            $item = $instrument->items()->orderBy('id')->firstOrFail();
+
+            $snapshot = fn (): array => collect(['instrument_student_comments', 'results_analysis_notes', 'instrument_items'])
+                ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all()])
+                ->all();
+            $before = $snapshot();
+
+            $attempts = [
+                [$this->url($instrument, $one), ['body' => '', 'lock_version' => 1]],
+                [$this->url($instrument, $one), ['body' => 'Substituído em sessão de suporte', 'lock_version' => 1]],
+                [$this->url($instrument, $two), ['body' => 'Novo em sessão de suporte', 'lock_version' => 0]],
+                ["/instruments/{$instrument->ulid}/resultados/observacoes", ['body' => 'Observação em sessão de suporte', 'lock_version' => 0]],
+                ["/instruments/{$instrument->ulid}/items/notes", ['notes' => [$item->id => 'Nota em sessão de suporte']]],
+            ];
+
+            foreach ($attempts as [$url, $data]) {
+                $this->actingAs($this->user)
+                    ->withSession(['impersonator_id' => $this->user->id + 1000])
+                    ->put($url, $data)
+                    ->assertForbidden();
+            }
+
+            $this->assertSame($before, $snapshot());
+            $this->assertSame('Apanhado a copiar na Q2', InstrumentStudentComment::firstOrFail()->body);
+
+            $this->flushSession();
+            $this->saveComment($instrument, $one, 'Revisto pelo professor', 1)->assertRedirect();
+            $this->assertSame('Revisto pelo professor', InstrumentStudentComment::firstOrFail()->body);
+        });
+    }
+
     #[Test]
     public function an_empty_body_for_a_missing_comment_writes_nothing_and_audits_nothing(): void
     {

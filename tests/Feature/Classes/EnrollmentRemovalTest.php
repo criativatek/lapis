@@ -738,6 +738,39 @@ class EnrollmentRemovalTest extends TestCase
     }
 
     #[Test]
+    public function a_support_session_cannot_send_the_confirmation_even_for_a_student_without_history(): void
+    {
+        $class = $this->createClass();
+        $enrollment = $this->enroll($class, 'Joao Enganado');
+
+        $this->actingAs($this->user)
+            ->withSession(['impersonator_id' => $this->user->id + 1000])
+            ->delete("/classes/{$class->ulid}/students/{$enrollment->ulid}", ['confirm_discard' => true])
+            ->assertForbidden();
+
+        $this->assertNotNull(Enrollment::withoutGlobalScopes()->find($enrollment->id));
+    }
+
+    #[Test]
+    public function in_a_support_session_a_student_with_blocking_history_gets_the_usual_refusal(): void
+    {
+        $class = $this->createClass();
+        $enrollment = $this->enroll($class, 'Maria Avaliada');
+        $this->scoreFor($class, $enrollment);
+
+        $this->actingAs($this->user)
+            ->withSession(['impersonator_id' => $this->user->id + 1000])
+            ->delete("/classes/{$class->ulid}/students/{$enrollment->ulid}")
+            ->assertRedirect();
+
+        $toast = $this->toast();
+        $this->assertSame('error', $toast['type']);
+        $this->assertStringContainsString('avaliações registadas', $toast['message']);
+        $this->assertNotNull(Enrollment::withoutGlobalScopes()->find($enrollment->id));
+        $this->assertSame(1, DB::table('student_item_scores')->count());
+    }
+
+    #[Test]
     public function outside_a_support_session_confirming_discards_the_adaptation_exceptions_too(): void
     {
         $class = $this->createClass();

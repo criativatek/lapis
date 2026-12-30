@@ -697,6 +697,33 @@ function removeStudentPhoto(): void {
  */
 const removing = ref<Set<string>>(new Set());
 
+/**
+ * O que a remoção apaga, por palavras, com o artigo certo: as etiquetas vêm do
+ * servidor (EnrollmentHistory), e «exceções» é feminino, «comentários» masculino.
+ */
+function isFeminine(label: string): boolean {
+    return label.startsWith('exceções');
+}
+
+function discardSentence(discards: string[]): string {
+    const sentence = discards
+        .map((label) => `${isFeminine(label) ? 'as' : 'os'} ${label}`)
+        .join(' e ');
+    const participle = discards.every(isFeminine) ? 'apagadas' : 'apagados';
+
+    return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)} sobre este aluno serão ${participle}.`;
+}
+
+function removalTitle(discards: string[]): string {
+    const what = discards
+        .map((label) =>
+            isFeminine(label) ? 'as exceções às adaptações' : 'os comentários',
+        )
+        .join(' e ');
+
+    return `Remover (apaga ${what} deste aluno)`;
+}
+
 function remove(student: Student): void {
     if (removing.value.has(student.ulid)) {
         return;
@@ -706,7 +733,7 @@ function remove(student: Student): void {
 
     const question =
         discards.length > 0
-            ? `Remover ${student.name} da turma?\n\nOs ${discards.join(' e os ')} sobre este aluno serão apagados. Esta ação não pode ser desfeita.`
+            ? `Remover ${student.name} da turma?\n\n${discardSentence(discards)} Esta ação não pode ser desfeita.`
             : `Remover ${student.name} da turma?`;
 
     if (!confirm(question)) {
@@ -1738,7 +1765,9 @@ const shortcutGroups = computed(() =>
                                     :title="
                                         student.can_be_removed
                                             ? student.removal_discards.length > 0
-                                                ? 'Remover (apaga os comentários deste aluno)'
+                                                ? removalTitle(
+                                                      student.removal_discards,
+                                                  )
                                                 : 'Remover'
                                             : 'Já tem registos pedagógicos nesta turma — os dados são preservados'
                                     "

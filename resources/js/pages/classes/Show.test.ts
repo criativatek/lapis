@@ -257,6 +257,54 @@ describe('classes/Show — remover um aluno com história', () => {
         confirmSpy.mockRestore();
     });
 
+    it('names the adaptation exceptions with the right article in the question and the button', async () => {
+        const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const wrapper = mount(Show, {
+            props: {
+                ...baseProps(),
+                students: [
+                    student({
+                        removal_discards: [
+                            'comentários nos elementos de avaliação',
+                            'exceções à aplicação de adaptações',
+                        ],
+                    }),
+                    student({
+                        ulid: 'enrollment-2',
+                        id: 2,
+                        class_number: 2,
+                        name: 'Rita Teste',
+                        removal_discards: ['exceções à aplicação de adaptações'],
+                    }),
+                ],
+            },
+        });
+        wrappers.push(wrapper);
+
+        const deletesBefore = mocks.router.delete.mock.calls.length;
+        const both = removeButton(wrapper, 'Maria Teste');
+        expect(both!.attributes('title')).toBe(
+            'Remover (apaga os comentários e as exceções às adaptações deste aluno)',
+        );
+        await both!.trigger('click');
+        expect(String(confirmSpy.mock.calls[0][0])).toContain(
+            'Os comentários nos elementos de avaliação e as exceções à aplicação de adaptações sobre este aluno serão apagados.',
+        );
+
+        const onlyExceptions = removeButton(wrapper, 'Rita Teste');
+        expect(onlyExceptions!.attributes('title')).toBe(
+            'Remover (apaga as exceções às adaptações deste aluno)',
+        );
+        await onlyExceptions!.trigger('click');
+        expect(String(confirmSpy.mock.calls[1][0])).toContain(
+            'As exceções à aplicação de adaptações sobre este aluno serão apagadas.',
+        );
+        // Recusado no diálogo: nenhum pedido sai.
+        expect(mocks.router.delete.mock.calls.length).toBe(deletesBefore);
+
+        confirmSpy.mockRestore();
+    });
+
     it('keeps the plain confirm and the plain request when nothing would be discarded', async () => {
         mocks.router.delete.mockClear();
         const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);

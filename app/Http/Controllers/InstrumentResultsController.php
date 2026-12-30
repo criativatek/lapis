@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\ResultsAnalysisNote;
@@ -27,6 +28,8 @@ use Inertia\Response;
  */
 class InstrumentResultsController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     public function __construct(
         protected BuildResultsAnalysis $builder,
         protected InstrumentItemAnalysis $itemAnalysis,
@@ -91,6 +94,7 @@ class InstrumentResultsController extends Controller
 
     public function updateNote(Request $request, Instrument $instrument): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('assess', $instrument->schoolClass);
 
         $data = $request->validate([
