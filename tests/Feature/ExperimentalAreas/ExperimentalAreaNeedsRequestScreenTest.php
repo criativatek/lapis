@@ -38,6 +38,7 @@ class ExperimentalAreaNeedsRequestScreenTest extends TestCase
             'lapis.experimental_areas.accompaniment.until' => '2031-03-07',
             'lapis.higher_education.self_service_enabled' => false,
             'lapis.higher_education.experimental_until' => null,
+            'lapis.legal.special_education_effective_from' => '2027-01-04',
         ]);
     }
 

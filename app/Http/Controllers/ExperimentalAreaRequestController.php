@@ -57,9 +57,11 @@ class ExperimentalAreaRequestController extends Controller
 
     public function store(Request $request, string $area, RequestExperimentalAreaAccess $requestAccess): RedirectResponse
     {
+        // Primeiro a sessão de suporte: ninguém pede nem aceita condições em nome do professor, seja
+        // qual for a área do endereço.
+        $this->refuseDuringImpersonation($request);
         $experimentalArea = ExperimentalAreaPages::forSlug($area);
         abort_if($experimentalArea === null || ! $this->mayView($request, $experimentalArea), 404);
-        $this->refuseDuringImpersonation($request);
 
         $organization = $this->currentOrganization->get();
         $window = ExperimentalAreaRequestState::window($experimentalArea, $organization->timezone);

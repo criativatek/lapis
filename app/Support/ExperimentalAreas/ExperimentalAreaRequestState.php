@@ -20,7 +20,10 @@ final class ExperimentalAreaRequestState
     /** Os pedidos estão abertos: a área está em `request` e o fim ainda não chegou. */
     public const OPEN = 'open';
 
-    /** Os pedidos estão fechados (área desligada, sem data ou, por agora, em `self_service`). */
+    /**
+     * Os pedidos estão fechados (área desligada, sem data, sem o texto legal que a descreve em vigor
+     * ou, por agora, em `self_service`).
+     */
     public const CLOSED = 'closed';
 
     /** A data de fim configurada já passou: a experimentação terminou. */
@@ -51,7 +54,8 @@ final class ExperimentalAreaRequestState
      * indisponível e Configurações › Plano: nenhum pede uma ação que já não é possível.
      *
      * Em `self_service` os pedidos estão fechados: até existir a ativação pelo próprio professor, o
-     * ecrã não oferece nenhuma ação nova (os pendentes continuam a poder ser decididos).
+     * ecrã não oferece nenhuma ação nova (os pendentes continuam a poder ser decididos). Também estão
+     * fechados enquanto o texto legal que descreve a área não estiver em vigor (`isOpen()`).
      */
     public static function window(ExperimentalArea $area, string $timezone): string
     {
@@ -59,7 +63,7 @@ final class ExperimentalAreaRequestState
             return self::ENDED;
         }
 
-        return $area->activation() === ExperimentalArea::REQUEST && $area->endsAt($timezone) !== null ? self::OPEN : self::CLOSED;
+        return $area->activation() === ExperimentalArea::REQUEST && $area->isOpen($timezone) ? self::OPEN : self::CLOSED;
     }
 
     /** «31 de agosto de 2027», como no site público. */

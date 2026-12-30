@@ -218,41 +218,47 @@ class InstrumentController extends Controller
             }
         }
 
+        // O elemento, o registo e a origem da cópia gravam-se juntos: se a origem falhar, não fica um
+        // elemento sem ela — que, repetido o envio, daria um duplicado.
         try {
-            $instrument = $this->builder->create(
-                $class,
-                $this->attributesForSubmission($request),
-                $request->validated('items'),
-                $request->validated('groups') ?? [],
-            );
+            $instrument = DB::transaction(function () use ($request, $class, $share, $accountShare): Instrument {
+                $instrument = $this->builder->create(
+                    $class,
+                    $this->attributesForSubmission($request),
+                    $request->validated('items'),
+                    $request->validated('groups') ?? [],
+                );
+
+                $this->audit->record(
+                    'instrument.created',
+                    $instrument,
+                    $this->user(),
+                    "Elemento de avaliação «{$instrument->title}» criado — {$class->label}.",
+                    ['class_id' => $class->id, 'instrument_id' => $instrument->id]
+                        + ($share === null ? [] : ['source_share_id' => $share->id])
+                        + ($accountShare === null ? [] : ['source_cross_account_share_id' => $accountShare->id]),
+                );
+
+                if ($share !== null) {
+                    $this->sharing->recordCopy($this->user(), $share, $instrument);
+
+                    $origin = new InstrumentOrigin;
+                    $origin->forceFill([
+                        'instrument_id' => $instrument->getKey(),
+                        'origin_type' => InstrumentOriginType::MaterialShare,
+                        'origin_id' => $share->getKey(),
+                        'created_at' => now(),
+                    ])->save();
+                }
+
+                if ($accountShare !== null) {
+                    app(CrossAccountShares::class)->recordCopy($this->user(), $accountShare, $instrument);
+                }
+
+                return $instrument;
+            });
         } catch (InstrumentValidationException $exception) {
             return back()->withErrors(['items' => $exception->getMessage()])->withInput();
-        }
-
-        $this->audit->record(
-            'instrument.created',
-            $instrument,
-            $this->user(),
-            "Elemento de avaliação «{$instrument->title}» criado — {$class->label}.",
-            ['class_id' => $class->id, 'instrument_id' => $instrument->id]
-                + ($share === null ? [] : ['source_share_id' => $share->id])
-                + ($accountShare === null ? [] : ['source_cross_account_share_id' => $accountShare->id]),
-        );
-
-        if ($share !== null) {
-            $this->sharing->recordCopy($this->user(), $share, $instrument);
-
-            $origin = new InstrumentOrigin;
-            $origin->forceFill([
-                'instrument_id' => $instrument->getKey(),
-                'origin_type' => InstrumentOriginType::MaterialShare,
-                'origin_id' => $share->getKey(),
-                'created_at' => now(),
-            ])->save();
-        }
-
-        if ($accountShare !== null) {
-            app(CrossAccountShares::class)->recordCopy($this->user(), $accountShare, $instrument);
         }
 
         $usage->action(UsageEventType::InstrumentCreated, $instrument);

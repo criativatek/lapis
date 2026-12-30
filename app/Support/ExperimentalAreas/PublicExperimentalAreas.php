@@ -11,7 +11,9 @@ use Illuminate\Support\Facades\Route;
  * O que o SITE PÚBLICO diz das áreas experimentais: a página inicial, /funcionalidades e /planos.
  *
  * NADA APARECE COM A ÁREA FECHADA. A Educação Especial e Inclusão só se anuncia no modo `request`,
- * com uma data de fim no futuro e com o ecrã do pedido de acesso registado. Com `off`, sem data,
+ * com uma data de fim no futuro, com a versão da Política que a descreve já em vigor
+ * (`ExperimentalArea::legalTextInForce()`) e com o ecrã do pedido de acesso registado. Com `off`, sem
+ * a data legal alcançada, sem data,
  * com a data passada, sem esse ecrã — e também com `self_service`, enquanto a ativação autónoma não
  * existir — `props()` devolve um array vazio e as páginas recebem exatamente as props de antes, nem
  * uma chave a mais. O texto aprovado promete uma data, e não se inventa uma.
@@ -95,8 +97,8 @@ final class PublicExperimentalAreas
     }
 
     /**
-     * Se a área está aberta ao público agora: o modo `request`, uma data de fim no futuro E o ecrã
-     * do pedido de acesso registado. O modo `self_service` conta como fechado enquanto a ativação
+     * Se a área está aberta ao público agora: o modo `request`, uma data de fim no futuro, o texto
+     * legal que a descreve em vigor (dentro de `isOpen()`) E o ecrã do pedido de acesso registado. O modo `self_service` conta como fechado enquanto a ativação
      * autónoma não existir, e sem o ecrã do pedido também: o site não promete um botão que não leva
      * a lado nenhum.
      */

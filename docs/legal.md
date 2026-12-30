@@ -936,8 +936,11 @@ mudar a `version`.
 
 - **Página pública** `/condicoes-educacao-especial` (`legal.experimental-accompaniment`, componente
   `legal/Document`): só existe com `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION` em `request` ou
-  `self_service` E com a área aberta (data de fim configurada e futura); com `off`, sem data ou
-  depois do fim dá 404 — não se convida a aderir a uma experimentação fechada. **Exceção:** quem
+  `self_service` E com a área aberta (data de fim configurada e futura **e a versão da Política que
+  descreve a área já em vigor**, `LAPIS_LEGAL_SPECIAL_EDUCATION_DATE` alcançada — ver a secção
+  seguinte); com `off`, sem data, sem a data legal alcançada ou depois do fim dá 404 — não se
+  convida a aderir a uma experimentação fechada, nem a condições que remetem para uma Política que
+  ainda não descreve a área. **Exceção:** quem
   aceitou continua a ler, autenticado, o texto que aceitou (a cópia guardada com a última
   aceitação), sem botão de pedido, com «Aceite em <data>» em vez da data de vigência e uma
   introdução que diz porquê (pedidos fechados ou experimentação terminada). O texto aceite não
@@ -964,6 +967,13 @@ mudar a `version`.
   condições da área. Uma mudança dos Termos, do Acordo ou da Política não volta a pedir a adesão.
 - O texto remete para a Política de Privacidade e o Acordo de Tratamento de Dados em vigor; não os
   altera. A revisão desses documentos para a área está na secção seguinte, atrás de data própria.
+- **A área só abre com essa data alcançada** (`ExperimentalArea::legalTextInForce()`, dentro de
+  `ExperimentalArea::isOpen()`): sem `LAPIS_LEGAL_SPECIAL_EDUCATION_DATE`, com uma data futura ou
+  com uma data recusada, a área está fechada em todas as superfícies — site público, Centro de
+  Ajuda, página das condições, ecrã e envio do pedido, Configurações › Plano, aprovação pela
+  plataforma e `self_service` —, mesmo com o modo e a data de fim configurados. O ecrã do pedido
+  mostra o estado `closed` («Os pedidos de acesso estão fechados»); quem tem história continua a
+  vê-la (`ExperimentalAreaLegalDateTest`).
 
 ## Educação Especial e Inclusão (área `accompaniment`)
 
@@ -1026,6 +1036,11 @@ data.
    definir, confirmar que a data é posterior a `privacy_version` e a `processing_version` em vigor
    (`LegalDocuments::documentVersions()`).
 4. O mecanismo não muda com este procedimento: é a mesma data, lida da configuração.
+5. **Ativação da experimentação depois da data legal.** `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION=request`
+   pode ser configurada antes, mas a área só abre ao público e aos pedidos quando a data legal chegar
+   (`ExperimentalArea::legalTextInForce()`). Até lá o site não a anuncia, as condições dão 404 e o ecrã do pedido diz
+   que os pedidos estão fechados. A verificação da ativação (`docs/backoffice.md`, ponto 8, «Ordem de ativação»)
+   faz-se por isso depois da data.
 
 **Prova de que nada muda sem a data.** Além do teste (hash dos documentos com e sem datas que não publicam, incluindo
 datas retroativas), o hash SHA-256 dos documentos completos — Termos, Política, Acordo, lista de subcontratantes, as

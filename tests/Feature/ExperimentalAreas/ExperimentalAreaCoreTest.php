@@ -45,6 +45,15 @@ class ExperimentalAreaCoreTest extends TestCase
 
     private const UNTIL = '2027-06-30';
 
+    /**
+     * O dia fictício dos testes: depois da data legal da Educação Especial (que não pode ser anterior a
+     * `PrivacyVersion::SPECIAL_EDUCATION_FIRST_DATE`). Sem essa data alcançada a área está fechada —
+     * ver `ExperimentalAreaLegalDateTest`.
+     */
+    private const TODAY = '2027-01-04';
+
+    private const LEGAL_DATE = '2027-01-01';
+
     private User $teacher;
 
     private Organization $organization;
@@ -55,9 +64,12 @@ class ExperimentalAreaCoreTest extends TestCase
     {
         parent::setUp();
 
-        $this->freezeToday();
+        $this->freezeToday(self::TODAY);
         $this->withoutVite();
-        config(['lapis.experimental_areas.accompaniment' => ['activation' => 'off', 'until' => null]]);
+        config([
+            'lapis.experimental_areas.accompaniment' => ['activation' => 'off', 'until' => null],
+            'lapis.legal.special_education_effective_from' => self::LEGAL_DATE,
+        ]);
 
         // Uma conta pessoal SEM override: o acesso, quando houver, vem só da concessão.
         $this->teacher = User::factory()->create(['name' => 'Professora Fictícia da Área']);

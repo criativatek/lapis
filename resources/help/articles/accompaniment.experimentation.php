@@ -9,9 +9,10 @@
 // leitura), App\Support\ExperimentalAreas\PublicExperimentalAreas e
 // App\Http\Controllers\ExperimentalAreaStartController (o botão do site público).
 //
-// SÓ EXISTE COM A ÁREA ABERTA AO PÚBLICO (`enabled`), a mesma regra do site: o modo `request` e uma
-// data de fim no futuro. Com `off`, sem data, com a data passada ou com `self_service` (a ativação
-// autónoma ainda não existe), não se lista, não se pesquisa e o endereço dá 404. A data nunca se
+// SÓ EXISTE COM A ÁREA ABERTA AO PÚBLICO (`enabled`), a mesma regra do site: o modo `request`, uma
+// data de fim no futuro e a versão da Política que descreve a área já em vigor. Com `off`, sem data,
+// com a data passada, sem a data legal alcançada ou com `self_service` (a ativação autónoma ainda não
+// existe), não se lista, não se pesquisa e o endereço dá 404. A data nunca se
 // escreve aqui: vem da configuração, por extenso.
 
 use App\Support\ExperimentalAreas\ExperimentalAreas;
