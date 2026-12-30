@@ -1,0 +1,206 @@
+<?php
+
+namespace Tests\Feature\Accompaniment;
+
+use App\Models\User;
+use App\Support\Tenancy\CurrentOrganization;
+use BackedEnum;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route as RouteDefinition;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
+use PHPUnit\Framework\Attributes\Test;
+use ReflectionMethod;
+use ReflectionNamedType;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\TestCase;
+use Throwable;
+
+/**
+ * A MATRIZ DA SESSÃO DE SUPORTE: cada rota de escrita (POST/PUT/PATCH/DELETE) da Educação
+ * Especial e Inclusão (`accompaniment.*`), das medidas da turma (`interventions.*`, seletivas
+ * e adicionais incluídas), da caracterização pedagógica (`*characterisation*`) e as de
+ * ALSO_COVERED (exceções às adaptações, comentários e notas dos elementos) recusa com 403
+ * quando a sessão tem `impersonator_id`.
+ *
+ * Percorre as rotas REGISTADAS: uma rota nova nestes nomes sem a guarda faz este teste falhar.
+ * Chama a ação do controlador diretamente — sem associação de modelos nem middleware — com a
+ * autorização aberta (Gate::before), para que a única recusa possível seja a da sessão de
+ * suporte, e exige a mensagem dessa recusa (não uma qualquer 403). O comportamento completo,
+ * com pedido HTTP real e a prova de que nada fica gravado, está em
+ * AccompanimentWritesDuringSupportSessionTest, CharacterisationWritesDuringSupportSessionTest e
+ * ClassMeasureWritesDuringSupportSessionTest.
+ */
+class SupportSessionWriteRouteMatrixTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * Rotas de escrita que ficam de fora, e porquê. Só leituras que viajam em POST.
+     *
+     * @var array<string, string>
+     */
+    private const EXEMPT = [
+        'accompaniment.students.search' => 'pesquisa de alunos para o formulário de novo acompanhamento: POST só para não pôr o nome na URL; não grava nada',
+        'accompaniment.students.possible' => 'alunos parecidos com o nome escrito: mesma leitura em POST; não grava nada',
+    ];
+
+    private const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
+
+    /**
+     * Rotas de escrita fora destes nomes que mexem no mesmo: como correu, num elemento de
+     * avaliação, uma adaptação de uma medida (da turma ou ancorada no aluno); e o texto que o
+     * professor escreve nos elementos e sobre os alunos (comentário por aluno, observações dos
+     * resultados, notas das questões, comentário da grelha do superior); e inscrever numa turma um
+     * aluno que já existe (a partir da ficha do aluno acompanhado).
+     *
+     * @var list<string>
+     */
+    private const ALSO_COVERED = [
+        'instruments.students.adaptation-exception',
+        'instruments.students.comment',
+        'instruments.results.note',
+        'instruments.items.notes',
+        'higher-education.grids.comment.update',
+        'classes.existing-students.store',
+    ];
+
+    /**
+     * @return list<RouteDefinition>
+     */
+    private function coveredRoutes(): array
+    {
+        $routes = [];
+
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $name = (string) $route->getName();
+            $covered = str_starts_with($name, 'accompaniment.')
+                || in_array($name, self::ALSO_COVERED, true)
+                || str_starts_with($name, 'interventions.')
+                || str_contains($name, 'characterisation');
+
+            if ($covered && array_intersect($route->methods(), self::WRITE_METHODS) !== []) {
+                $routes[] = $route;
+            }
+        }
+
+        return $routes;
+    }
+
+    #[Test]
+    public function every_covered_write_route_refuses_during_a_support_session(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        Gate::before(fn (): bool => true);
+
+        $refusal = __('Não é possível realizar esta ação durante uma sessão de suporte.');
+        $routes = $this->coveredRoutes();
+        $checked = [];
+        $failures = [];
+
+        foreach ($routes as $route) {
+            $name = (string) $route->getName();
+
+            if (array_key_exists($name, self::EXEMPT)) {
+                continue;
+            }
+
+            $outcome = app(CurrentOrganization::class)->runFor(
+                $user->personalOrganization(),
+                fn (): string => $this->invokeDuringSupportSession($route, $user, $refusal),
+            );
+
+            if ($outcome !== 'refused') {
+                $failures[] = "{$name} ({$route->getActionName()}): {$outcome}";
+            }
+
+            $checked[] = $name;
+        }
+
+        $this->assertSame([], $failures, "Rotas de escrita aceites numa sessão de suporte:\n".implode("\n", $failures));
+
+        // A matriz não pode passar por não ter percorrido nada.
+        $this->assertContains('classes.characterisation.update', $checked);
+        $this->assertContains('classes.characterisation.student.update', $checked);
+        $this->assertContains('classes.characterisation.measures.store', $checked);
+        $this->assertContains('classes.characterisation-imports.preview', $checked);
+        $this->assertContains('classes.characterisation-imports.store', $checked);
+        $this->assertContains('accompaniment.syntheses.store', $checked);
+        foreach (self::ALSO_COVERED as $alsoCovered) {
+            $this->assertContains($alsoCovered, $checked);
+        }
+        foreach (['store', 'bulk-status', 'update', 'status.update', 'reviews.store', 'destroy', 'batch.destroy'] as $intervention) {
+            $this->assertContains("interventions.{$intervention}", $checked);
+        }
+        $this->assertGreaterThan(40, count($checked));
+    }
+
+    #[Test]
+    public function every_exemption_still_names_a_registered_write_route(): void
+    {
+        $names = array_map(fn (RouteDefinition $route): string => (string) $route->getName(), $this->coveredRoutes());
+
+        foreach (array_keys(self::EXEMPT) as $exempt) {
+            $this->assertContains($exempt, $names, "A exceção {$exempt} já não corresponde a nenhuma rota de escrita: remova-a.");
+        }
+    }
+
+    private function invokeDuringSupportSession(RouteDefinition $route, User $user, string $refusal): string
+    {
+        $action = $route->getActionName();
+
+        if (! str_contains($action, '@')) {
+            return 'ação sem controlador@método';
+        }
+
+        [$controllerClass, $method] = explode('@', $action, 2);
+
+        $httpMethod = array_values(array_intersect($route->methods(), self::WRITE_METHODS))[0];
+        $request = Request::create('/'.ltrim($route->uri(), '/'), $httpMethod);
+        $session = app('session')->driver('array');
+        $session->put('impersonator_id', $user->getKey() + 1000);
+        $request->setLaravelSession($session);
+        $request->setUserResolver(fn () => $user);
+        $request->setRouteResolver(fn () => $route);
+
+        $controller = app($controllerClass);
+        $reflection = new ReflectionMethod($controller, $method);
+        $arguments = [];
+
+        foreach ($reflection->getParameters() as $parameter) {
+            $type = $parameter->getType();
+            $typeName = $type instanceof ReflectionNamedType ? $type->getName() : null;
+            $builtin = $type instanceof ReflectionNamedType && $type->isBuiltin();
+
+            $arguments[] = match (true) {
+                $typeName === null => null,
+                is_a($typeName, FormRequest::class, true) => $typeName::createFrom($request),
+                is_a($typeName, Request::class, true) => $request,
+                is_a($typeName, Model::class, true) => new $typeName,
+                is_a($typeName, BackedEnum::class, true) => $typeName::cases()[0],
+                $typeName === 'string' => 'x',
+                $typeName === 'int' => 0,
+                $builtin => null,
+                default => app($typeName),
+            };
+        }
+
+        try {
+            $controller->{$method}(...$arguments);
+        } catch (HttpException $exception) {
+            if ($exception->getStatusCode() === 403 && $exception->getMessage() === $refusal) {
+                return 'refused';
+            }
+
+            return "HTTP {$exception->getStatusCode()} «{$exception->getMessage()}» em vez da recusa da sessão de suporte";
+        } catch (Throwable $exception) {
+            return $exception::class.' «'.$exception->getMessage().'» antes da recusa da sessão de suporte';
+        }
+
+        return 'aceite (sem exceção)';
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
@@ -33,9 +34,15 @@ use Illuminate\Support\Facades\Gate;
  * início do ano — o comportamento de sempre desse formulário. Quando o pedido
  * traz o n.º na turma e a data (o diálogo «Já existe um aluno parecido»), são
  * esses que ficam.
+ *
+ * SESSÃO DE SUPORTE TÉCNICO: inscrever recusa com 403 (RefusesDuringImpersonation). A
+ * inscrição sai da área de onde se pediu: os professores da turma passam a ver o aluno e,
+ * vindo da ficha do aluno acompanhado, quem o acompanha. A pesquisa continua a ler.
  */
 class SupportClassStudentController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     public function __construct(
         protected ReusableStudents $students,
         protected StudentEnrollmentService $service,
@@ -58,6 +65,7 @@ class SupportClassStudentController extends Controller
 
     public function store(Request $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('manageRoster', $class);
 
         $data = $request->validate([

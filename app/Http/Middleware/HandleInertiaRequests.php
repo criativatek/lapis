@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\Sharing\CrossAccountShares;
 use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\Models\SupportCategory;
@@ -25,6 +26,7 @@ use App\Support\Navigation\HigherEducationContext;
 use App\Support\Navigation\NavigationBuilder;
 use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Retention\ResolveSelectedAcademicYear;
+use App\Support\Sharing\MaterialSharing;
 use App\Support\Tenancy\CurrentOrganization;
 use Closure;
 use Illuminate\Http\Request;
@@ -172,6 +174,13 @@ class HandleInertiaRequests extends Middleware
                 || ! app(CurrentOrganization::class)->get()->isPersonal() || ! app(PersonalCollaboration::class)->participates($user)
                 ? []
                 : ['personalCollaborationAwaiting' => fn (): int => app(PersonalCollaboration::class)->awaitingCount($user)]),
+            // Partilha de materiais entre contas: só a contagem das partilhas recebidas à espera de
+            // resposta (do utilizador, em qualquer organização), e só com a chave ligada. Desligada,
+            // a chave não existe nas props.
+            ...($user === null || ! $hasOrganization || $request->routeIs('admin.*') || ! MaterialSharing::enabled()
+                || ! app(MaterialSharing::class)->participates($user)
+                ? []
+                : ['materialSharesAwaiting' => fn (): int => app(CrossAccountShares::class)->awaitingCount($user)]),
             // A personagem «Lápis»: a chave só existe com a flag ligada e com
             // sessão. Nas páginas de avaliação, documentos ou projeção vem sem figura. Fora
             // disso as props partilhadas ficam byte a byte como eram.
@@ -256,6 +265,10 @@ class HandleInertiaRequests extends Middleware
                 ...($user === null || ! PrivacyVersion::pendingMaterialSharingInvitationsNotice($user->privacy_notice_dismissed_at)
                     ? []
                     : ['privacy_notice_material_sharing_invitations' => true]),
+                // A versão que descreve a área «Educação Especial e Inclusão», ainda por ler: o mesmo.
+                ...($user === null || ! PrivacyVersion::pendingSpecialEducationNotice($user->privacy_notice_dismissed_at)
+                    ? []
+                    : ['privacy_notice_special_education' => true]),
                 // A versão dos Termos sobre a renovação dos Membros Fundadores, ainda por ler: o mesmo.
                 ...($user === null || ! PrivacyVersion::pendingFounderRenewalNotice($user->privacy_notice_dismissed_at)
                     ? []

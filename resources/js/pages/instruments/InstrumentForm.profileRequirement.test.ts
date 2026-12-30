@@ -1000,6 +1000,63 @@ describe('InstrumentForm sem perfil de avaliação', () => {
     });
 });
 
+describe('o rascunho recuperado e a partilha escolhida (?partilha=)', () => {
+    it('não aplica a partilha por cima de um rascunho recuperado, nem o grava por cima', async () => {
+        returnFromProfile();
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                async () =>
+                    new Response(JSON.stringify({ notes: {} }), {
+                        status: 200,
+                        headers: { 'Content-Type': 'application/json' },
+                    }),
+            ),
+        );
+
+        const wrapper = mountForm({
+            profileRequirement: null,
+            preselectedShare: 'share-1',
+            sharedInstruments: [
+                {
+                    ulid: 'colleague-instrument',
+                    share_ulid: 'share-1',
+                    shared_by_name: 'Colega Fictícia',
+                    subject_label: 'Português',
+                    title: 'Teste da colega',
+                    applied_on: '2026-10-05',
+                    total_points: 100,
+                    allow_bonus: false,
+                    items: [
+                        {
+                            ulid: 'q9',
+                            has_criterion_note: false,
+                            code: 'Q1',
+                            label: 'Da colega',
+                            points_possible: 100,
+                            is_bonus: false,
+                            domains: [],
+                        },
+                    ],
+                },
+            ],
+        });
+        await flushPromises();
+        await nextTick();
+
+        // O rascunho fica, com a faixa a dizê-lo; a partilha não lhe passou por cima.
+        expect(title(wrapper)).toBe('Teste 1');
+        expect(
+            wrapper.find('[data-test="restored-draft-notice"]').exists(),
+        ).toBe(true);
+        expect(
+            storedInstrumentDraft<typeof DRAFT>('class-b', OWNER)?.draft.form
+                .title,
+        ).toBe('Teste 1');
+        vi.unstubAllGlobals();
+    });
+});
+
 describe('o rascunho enquanto se copiam os comentários importados', () => {
     type StoredForm = {
         title: string;

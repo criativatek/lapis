@@ -10,7 +10,9 @@ import {
     Scale,
     UsersRound,
 } from '@lucide/vue';
+import type { PublicExperimentalAreas } from '@/components/landing/experimentalAreas';
 import LandingAi from '@/components/landing/LandingAi.vue';
+import LandingExperimentalAreas from '@/components/landing/LandingExperimentalAreas.vue';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
 import type { Offer } from '@/components/landing/offer';
 import { CAPTURES } from '@/components/marketing/captures';
@@ -47,6 +49,11 @@ import { Button } from '@/components/ui/button';
 defineProps<{
     contactEmail: string | null;
     offer: Offer;
+    /**
+     * Só com a Educação Especial e Inclusão aberta (`PublicExperimentalAreas`).
+     * Desligada, o servidor não manda a prop e a página fica a de sempre.
+     */
+    experimentalAreas?: PublicExperimentalAreas;
 }>();
 
 const areas = [
@@ -217,6 +224,11 @@ const guides = [
                 <ArrowRight class="size-4" aria-hidden="true" />
             </Link>
         </ColorBand>
+
+        <LandingExperimentalAreas
+            v-if="experimentalAreas"
+            :areas="experimentalAreas"
+        />
 
         <LandingAi :offer="offer" />
 

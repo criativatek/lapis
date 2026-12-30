@@ -225,4 +225,40 @@ describe('InstrumentForm — Partilhados comigo', () => {
             'Algumas questões avaliavam domínios que esta turma não tem',
         );
     });
+
+    it('chegando de «Copiar para esta turma» (?partilha=), aplica a importação logo, sem gravar nada', async () => {
+        const fetchMock = replyWith({ q3: 'Critério da colega' });
+        vi.stubGlobal('fetch', fetchMock);
+        const wrapper = mountForm({
+            importableInstruments: [own],
+            sharedInstruments: [shared],
+            preselectedShare: 'share-1',
+        });
+        await flushPromises();
+
+        // Já importado: título, questões e critérios, sem clicar outra vez em «Copiar para esta turma».
+        expect(
+            (wrapper.get('#quick-title').element as HTMLInputElement).value,
+        ).toBe('Teste da colega');
+        expect(fetchMock.mock.calls[0][0]).toBe(
+            '/classes/class-a/instruments/create/shared/share-1/notes',
+        );
+        // Nada gravado até o professor submeter.
+        expect(inertia.submit).not.toHaveBeenCalled();
+    });
+
+    it('sem ?partilha= nada se importa sozinho', async () => {
+        const fetchMock = replyWith({});
+        vi.stubGlobal('fetch', fetchMock);
+        const wrapper = mountForm({
+            importableInstruments: [own],
+            sharedInstruments: [shared],
+        });
+        await flushPromises();
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(
+            (wrapper.get('#quick-title').element as HTMLInputElement).value,
+        ).toBe('');
+    });
 });

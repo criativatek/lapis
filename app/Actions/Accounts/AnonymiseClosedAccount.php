@@ -4,6 +4,7 @@ namespace App\Actions\Accounts;
 
 use App\Actions\Accompaniments\EndAccompaniment;
 use App\Actions\Collaboration\ErasePersonalCollaboration;
+use App\Actions\Sharing\CrossAccountShares;
 use App\Actions\Timetable\CloseMemberSupports;
 use App\Actions\Usage\ForgetUsageData;
 use App\Models\Accompaniment;
@@ -442,6 +443,13 @@ class AnonymiseClosedAccount
             // outra parte fica com o esqueleto, com o seu próprio texto e com «Conta encerrada».
             foreach (app(ErasePersonalCollaboration::class)->for($user) as $key => $count) {
                 $removed['personal_collaboration_'.$key] = $count;
+            }
+
+            // A PARTILHA DE MATERIAIS ENTRE CONTAS: as partilhas que enviou terminam e perdem a
+            // fotografia, o endereço e a mensagem; nas que recebeu sai a fotografia. As cópias já
+            // feitas são elementos de quem as fez e ficam.
+            foreach (app(CrossAccountShares::class)->eraseFor($user) as $key => $count) {
+                $removed['material_shares_'.$key] = $count;
             }
 
             $removed['accompaniments_ended'] = $this->endOpenAccompaniments($user);

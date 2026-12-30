@@ -16,17 +16,23 @@ import { describeOrigins } from '@/lib/possibleStudents';
  * «Já existe um aluno parecido» — o aviso antes de criar um aluno novo.
  *
  * Um aluno tem uma identidade única na organização: se já existe, usa-se; se é outra pessoa (um
- * homónimo), cria-se um novo. O ecrã sugere e o professor decide. `canUse` é falso quando quem
- * chama não pode usar o aluno (a pessoa já está na turma, ou o contexto não tem turma onde a pôr).
+ * homónimo), cria-se um novo. O ecrã sugere e o professor decide. Quem já está na turma não se
+ * oferece para usar; e `canUse` falso esconde «usar» a todos — numa sessão de suporte técnico, em
+ * que o servidor recusaria a inscrição. «É outro aluno: criar novo» fica sempre.
  */
-defineProps<{
+withDefaults(defineProps<{
     open: boolean;
     candidates: PossibleStudent[];
     busy?: boolean;
     /** O que «usar» faz neste ecrã: «Usar este aluno» por omissão. */
     useLabel?: string;
     error?: string | null;
-}>();
+    /** Falso numa sessão de suporte técnico: «usar» não aparece. Por omissão, verdadeiro. */
+    canUse?: boolean;
+}>(), {
+    // Um booleano omitido seria `false` em Vue; o comportamento de sempre é oferecer «usar».
+    canUse: true,
+});
 
 const emit = defineEmits<{
     'update:open': [value: boolean];
@@ -76,7 +82,7 @@ const emit = defineEmits<{
                         Este aluno já está nesta turma.
                     </p>
                     <Button
-                        v-else
+                        v-else-if="canUse"
                         type="button"
                         class="min-h-11 w-full sm:w-auto"
                         :disabled="busy"

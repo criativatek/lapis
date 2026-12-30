@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
+import PossibleStudentsDialog from '@/components/students/PossibleStudentsDialog.vue';
 import Show from './Show.vue';
 
 type MockForm = Record<string, unknown> & { errors: Record<string, string> };
@@ -17,6 +18,8 @@ const mocks = vi.hoisted(() => ({
         delete: vi.fn(),
         get: vi.fn(),
     },
+    // `canFollowUp` lê os módulos; `impersonating`, a sessão de suporte técnico.
+    page: { props: { modules: [] as string[], readOnlyModules: [] as string[], impersonating: false } },
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -26,9 +29,7 @@ vi.mock('@inertiajs/vue3', () => ({
         setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()),
     }),
     router: mocks.router,
-    // Lido por `canFollowUp`, que só é avaliado quando a pauta tem alguém —
-    // daí só fazer falta agora que há testes com alunos na turma.
-    usePage: () => ({ props: { modules: [], readOnlyModules: [] } }),
+    usePage: () => mocks.page,
     useForm: (data: Record<string, unknown>) => {
         const form = reactive({
             ...data,
@@ -229,30 +230,85 @@ describe('classes/Show — remover um aluno com história', () => {
         expect(button!.attributes('disabled')).toBeUndefined();
     });
 
-    it('asks, warning about the comments, and sends confirm_discard when something would be discarded', async () => {
+    it('asks, warning about the observations, and sends confirm_discard when something would be discarded', async () => {
         const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
         const wrapper = mount(Show, {
             props: {
                 ...baseProps(),
-                students: [student({ removal_discards: ['comentários nos elementos de avaliação'] })],
+                students: [student({ removal_discards: ['observações nos elementos de avaliação'] })],
             },
         });
         wrappers.push(wrapper);
 
         const button = removeButton(wrapper, 'Maria Teste');
-        expect(button!.attributes('title')).toContain('apaga os comentários');
+        expect(button!.attributes('title')).toBe('Remover (apaga as observações nos elementos de avaliação deste aluno)');
+        // O `title` não aparece num ecrã tátil: o nome acessível diz o mesmo.
+        expect(button!.attributes('aria-label')).toBe(
+            'Remover Maria Teste da turma (apaga as observações nos elementos de avaliação)',
+        );
 
         await button!.trigger('click');
 
         expect(confirmSpy).toHaveBeenCalledTimes(1);
         const question = String(confirmSpy.mock.calls[0][0]);
         expect(question).toContain('Remover Maria Teste da turma?');
-        expect(question).toContain('Os comentários nos elementos de avaliação sobre este aluno serão apagados');
+        expect(question).toContain('As observações nos elementos de avaliação sobre este aluno serão apagadas.');
         expect(question).toContain('não pode ser desfeita');
         expect(mocks.router.delete).toHaveBeenCalledWith(
             '/classes/class-1/students/enrollment-1',
             expect.objectContaining({ data: { confirm_discard: true } }),
         );
+
+        confirmSpy.mockRestore();
+    });
+
+    it('names the adaptation exceptions in the question, the title and the accessible name', async () => {
+        const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const wrapper = mount(Show, {
+            props: {
+                ...baseProps(),
+                students: [
+                    student({
+                        removal_discards: [
+                            'observações nos elementos de avaliação',
+                            'exceções às adaptações',
+                        ],
+                    }),
+                    student({
+                        ulid: 'enrollment-2',
+                        id: 2,
+                        class_number: 2,
+                        name: 'Rita Teste',
+                        removal_discards: ['exceções às adaptações'],
+                    }),
+                ],
+            },
+        });
+        wrappers.push(wrapper);
+
+        const deletesBefore = mocks.router.delete.mock.calls.length;
+        const both = removeButton(wrapper, 'Maria Teste');
+        expect(both!.attributes('title')).toBe(
+            'Remover (apaga as observações nos elementos de avaliação e as exceções às adaptações deste aluno)',
+        );
+        await both!.trigger('click');
+        expect(String(confirmSpy.mock.calls[0][0])).toContain(
+            'As observações nos elementos de avaliação e as exceções às adaptações sobre este aluno serão apagadas.',
+        );
+
+        const onlyExceptions = removeButton(wrapper, 'Rita Teste');
+        expect(onlyExceptions!.attributes('title')).toBe(
+            'Remover (apaga as exceções às adaptações deste aluno)',
+        );
+        expect(onlyExceptions!.attributes('aria-label')).toBe(
+            'Remover Rita Teste da turma (apaga as exceções às adaptações)',
+        );
+        await onlyExceptions!.trigger('click');
+        expect(String(confirmSpy.mock.calls[1][0])).toContain(
+            'As exceções às adaptações sobre este aluno serão apagadas.',
+        );
+        // Recusado no diálogo: nenhum pedido sai.
+        expect(mocks.router.delete.mock.calls.length).toBe(deletesBefore);
 
         confirmSpy.mockRestore();
     });
@@ -1064,6 +1120,8 @@ describe('classes/Show — aluno que já existe', () => {
         const wrapper = mountPage({ is_support_class: false }, { students: [student()], canReuseStudents: true });
 
         expect(wrapper.text()).toContain('Adicionar aluno existente');
+        expect(wrapper.text()).toContain('Aluno ainda não existe no Lapispro?');
+        expect(wrapper.findComponent(PossibleStudentsDialog).props('canUse')).toBe(true);
     });
 
     it('does not offer the empty search to a teacher with no students to reuse', () => {
@@ -1071,6 +1129,21 @@ describe('classes/Show — aluno que já existe', () => {
 
         expect(wrapper.text()).not.toContain('Adicionar aluno existente');
         expect(wrapper.text()).not.toContain('Aluno ainda não existe no Lapispro?');
+    });
+
+    it('hides «Adicionar aluno existente» during a support session, which the server refuses', () => {
+        mocks.page.props.impersonating = true;
+
+        try {
+            const wrapper = mountPage({ is_support_class: true }, { students: [student()], canReuseStudents: true });
+
+            expect(wrapper.text()).not.toContain('Adicionar aluno existente');
+            expect(wrapper.text()).not.toContain('Aluno ainda não existe no Lapispro?');
+            // «Já existe um aluno parecido»: sem «Usar este aluno»; «criar novo» fica.
+            expect(wrapper.findComponent(PossibleStudentsDialog).props('canUse')).toBe(false);
+        } finally {
+            mocks.page.props.impersonating = false;
+        }
     });
 
     it('keeps the search in a support class, which lives on it', () => {

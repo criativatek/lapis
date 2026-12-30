@@ -14,4 +14,7 @@ final class PrivacyVersionMemo
     public bool $resolved = false;
 
     public ?CarbonImmutable $activatedAt = null;
+
+    /** A data da Educação Especial recusada já ficou no registo neste pedido ou job (PrivacyVersion::specialEducationAt). */
+    public bool $specialEducationRefusalLogged = false;
 }

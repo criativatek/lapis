@@ -5,6 +5,8 @@ namespace Tests\Feature\HigherEducation;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\ClassGroup;
+use App\Models\CollaborationInvitationStatus;
+use App\Models\CrossAccountShare;
 use App\Models\EducationLevel;
 use App\Models\Enrollment;
 use App\Models\EvidenceKind;
@@ -64,6 +66,14 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
     {
         parent::setUp();
         $this->freezeToday();
+        // A partilha de materiais entre contas ligada e com os textos legais em vigor. Na unidade do
+        // superior a recusa já vem da guarda `school-class`; a chave só é precisa para a passagem na turma
+        // da escola, onde sem ela as rotas `partilhas-externas` responderiam 404 e teriam de ficar de fora.
+        config([
+            'lapis.personal_collaboration_enabled' => true,
+            'lapis.material_sharing_enabled' => true,
+            'lapis.legal.material_sharing_effective_from' => '2026-01-01',
+        ]);
 
         $head = $this->plainUser('Responsável Matriz');
         $this->teacher = $this->plainUser('Docente Matriz');
@@ -205,6 +215,43 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
     public function the_same_models_on_a_school_class_are_not_refused_by_the_regime(): void
     {
         $this->assertSame([], $this->sweepForged($this->schoolClass, false));
+    }
+
+    /**
+     * Retirar uma partilha com outra conta a partir do diálogo do elemento
+     * (`instruments.account-shares.revoke`): a varredura acima salta as rotas com um segundo parâmetro
+     * (`{share}`), por isso exercita-se aqui. Numa unidade do superior, a guarda `school-class` recusa
+     * (404) e a partilha fica; na turma da escola, retira.
+     */
+    #[Test]
+    public function retracting_a_cross_account_share_from_the_element_is_guarded_by_the_regime(): void
+    {
+        $share = function (Instrument $instrument): CrossAccountShare {
+            $share = new CrossAccountShare;
+            $share->forceFill([
+                'material_type' => 'instrument',
+                'channel' => 'email',
+                'sender_id' => $this->teacher->id,
+                'source_organization_id' => $this->organization->id,
+                'source_material_id' => $instrument->id,
+                'snapshot_hash' => str_repeat('0', 64),
+                'snapshot' => ['title' => 'Fictício', 'items' => []],
+                'status' => 'pending',
+                'expires_at' => now()->addDays(14),
+            ])->save();
+
+            return $share;
+        };
+
+        $unitInstrument = $this->forgedFor($this->unit)['instrument'];
+        $onUnit = $share($unitInstrument);
+        $this->actAs($this->teacher, $this->organization)->post("/instruments/{$unitInstrument->ulid}/partilhas-externas/{$onUnit->ulid}/retirar")->assertNotFound();
+        $this->assertSame(CollaborationInvitationStatus::Pending, $onUnit->refresh()->status);
+
+        $schoolInstrument = $this->forgedFor($this->schoolClass)['instrument'];
+        $onSchool = $share($schoolInstrument);
+        $this->actAs($this->teacher, $this->organization)->post("/instruments/{$schoolInstrument->ulid}/partilhas-externas/{$onSchool->ulid}/retirar")->assertRedirect();
+        $this->assertSame(CollaborationInvitationStatus::Revoked, $onSchool->refresh()->status);
     }
 
     #[Test]

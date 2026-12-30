@@ -16,6 +16,8 @@ type SharedCandidate = {
     title: string;
     shared_by_name: string;
     subject_label?: string | null;
+    // De outro utilizador do Lapispro (fotografia do envio), noutra escola ou conta.
+    share_kind?: 'account';
 };
 
 const props = withDefaults(
@@ -40,6 +42,18 @@ const SHARED_PREFIX = 'partilha:';
 const sharedSelected = computed(
     () => selected.value?.startsWith(SHARED_PREFIX) ?? false,
 );
+
+// A partilha escolhida veio de outra conta: a ajuda diz que é a fotografia do envio.
+const selectedAccountShare = computed(() => {
+    if (!sharedSelected.value) {
+        return null;
+    }
+
+    const ulid = selected.value?.slice(SHARED_PREFIX.length);
+    const candidate = props.shared.find((item) => item.share_ulid === ulid);
+
+    return candidate?.share_kind === 'account' ? candidate : null;
+});
 </script>
 
 <template>
@@ -134,7 +148,18 @@ const sharedSelected = computed(
             }}
         </Button>
         <p
-            v-if="sharedSelected"
+            v-if="selectedAccountShare"
+            class="w-full text-xs text-muted-foreground"
+            data-testid="import-account-shared-help"
+        >
+            Copia a fotografia que {{ selectedAccountShare.shared_by_name }}
+            lhe enviou — título, cotação, questões, domínios e critérios de
+            correção; nenhum dado de alunos. Os domínios correspondem-se aos
+            desta turma pelo código e pelo nome. A cópia passa a ser sua e
+            continua editável.
+        </p>
+        <p
+            v-else-if="sharedSelected"
             class="w-full text-xs text-muted-foreground"
             data-testid="import-shared-help"
         >

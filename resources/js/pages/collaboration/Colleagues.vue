@@ -72,6 +72,8 @@ export type Props = {
         min_letters: number;
         hint_key: string;
     };
+    // A partilha de materiais entre contas está ligada: o separador «Materiais», com a contagem.
+    materialSharing?: { awaiting: number };
 };
 
 const props = defineProps<Props>();
@@ -227,7 +229,7 @@ async function copyCode(): Promise<void> {
             description="Colegas com quem colabora diretamente, cada um a partir da sua conta pessoal."
         />
 
-        <CollaborationSections current="colleagues" />
+        <CollaborationSections current="colleagues" :materials="materialSharing?.awaiting ?? null" />
 
         <PersonalCollaborationDataNotice :text="dataNotice" />
 
@@ -639,7 +641,13 @@ async function copyCode(): Promise<void> {
                         class="size-5"
                         data-testid="setting-invitations"
                     />
-                    Receber convites de colaboração.
+                    <span
+                        >Receber convites de colaboração<template
+                            v-if="materialSharing"
+                        >
+                            e partilhas de materiais</template
+                        >.</span
+                    >
                 </label>
                 <Button
                     type="submit"

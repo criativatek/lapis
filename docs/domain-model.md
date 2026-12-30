@@ -3472,6 +3472,22 @@ viajam, como na importação própria.
   um elemento como os outros e viaja como tal. Não muda a versão do esquema.
 - **Plano:** vale onde o módulo `instruments` vale; nenhum direito novo.
 
+### 10.28 Partilha de elementos de avaliação com outros utilizadores do Lapispro (entre contas)
+
+Um professor partilha um elemento de avaliação com **outro utilizador do Lapispro, de qualquer escola ou conta**,
+por email. Ao contrário da §10.27, a pessoa recebe uma **fotografia** da estrutura tirada no envio (as alterações
+seguintes não lhe chegam) e o envelope vive **fora de qualquer organização** (`cross_account_shares`, sem
+`organization_id`), como os convites da colaboração entre contas pessoais. Ninguém lê a organização do outro:
+o destinatário só lê a fotografia. Desligada por chave (`lapis.material_sharing_enabled`) e, para enviar, com a
+data legal em vigor. A cópia regista a origem em `instrument_origins` (na organização de quem copiou; também
+para as cópias da §10.27). Desenho completo, gestos, limites, fim de vida e auditoria em
+[partilha-de-materiais-entre-contas.md](partilha-de-materiais-entre-contas.md).
+
+| Tabela | Notas |
+|---|---|
+| `cross_account_shares` | `ulid`, `material_type` (`instrument`), `channel` (`email`), `sender_id`, `source_organization_id`/`source_material_id` (do lado de quem envia, sem FK, nunca no que o destinatário lê), `email_hash` (índice cego) e `email` cifrado (só enquanto é preciso), `recipient_id`, `message` e `snapshot` cifrados, `snapshot_version`, `snapshot_hash`, `status` (`CollaborationInvitationStatus`, `CHECK` em MySQL), `token_hash` (reservado), `expires_at`, `responded_at`, `revoked_at`, `dismissed_at`. |
+| `instrument_origins` | `organization_id` (âmbito), `instrument_id` (único, `cascade`), `origin_type` (`material_share`/`cross_account_share`, `CHECK` em MySQL), `origin_id`, `snapshot_version`, `snapshot_hash`, `created_at`. |
+
 ## 11. Arquivo e eliminação
 
 | Comportamento | Onde |

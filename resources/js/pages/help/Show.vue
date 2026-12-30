@@ -19,6 +19,8 @@ type Article = {
     order: number;
     plan_note: string | null;
     demo_entry?: boolean;
+    /** Uma ação direta, só nos artigos que a têm (e só quando faz sentido). */
+    action?: { label: string; href: string };
 };
 
 const props = defineProps<{
@@ -56,6 +58,10 @@ const offersDemo = computed(
 
         <Button v-if="offersDemo" as-child class="min-h-11">
             <Link :href="DEMO_ENTRY_HREF" data-testid="help-open-demo">Abrir a turma de demonstração</Link>
+        </Button>
+
+        <Button v-if="article.action" as-child class="min-h-11">
+            <Link :href="article.action.href" data-testid="help-article-action">{{ article.action.label }}</Link>
         </Button>
 
         <article class="space-y-4">

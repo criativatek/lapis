@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Http\Requests\Assessment\UpdateInstrumentStudentCommentRequest;
 use App\Models\Enrollment;
 use App\Models\Instrument;
@@ -28,6 +29,8 @@ use Inertia\Inertia;
  */
 class InstrumentStudentCommentController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     private const CONFLICT = 'O comentário foi alterado noutra janela. Recarregue a página para ver a versão mais recente.';
 
     public function __construct(protected AuditLog $audit) {}
@@ -60,6 +63,9 @@ class InstrumentStudentCommentController extends Controller
 
     public function update(UpdateInstrumentStudentCommentRequest $request, Instrument $instrument, Enrollment $enrollment): RedirectResponse
     {
+        // Numa sessão de suporte técnico não se grava, substitui nem apaga o comentário do professor.
+        $this->refuseDuringImpersonation($request);
+
         // A autorização (`assess`) está no Form Request.
 
         // A inscrição tem de ser DESTA turma: um ulid de outra turma é um 404 e

@@ -120,6 +120,33 @@ class AdaptationExceptionTest extends ClassAccessTestCase
         $this->assertSame($before, $after);
     }
 
+    /**
+     * Sessão de suporte técnico: quem dá suporte não regista nem retira, pelo professor, como
+     * correu uma adaptação — nem numa exceção nova nem numa que já exista.
+     */
+    #[Test]
+    public function during_a_support_session_an_exception_is_neither_registered_nor_withdrawn(): void
+    {
+        // Uma exceção que o professor já registou, fora da sessão de suporte.
+        $this->register()->assertRedirect();
+        $before = $this->snapshot();
+
+        $url = route('instruments.students.adaptation-exception', [$this->instrument->ulid, $this->student->ulid], false);
+        $attempts = [
+            'registar outra' => ['measure' => $this->measure->ulid, 'code' => 'extra_time', 'outcome' => 'applied_differently', 'note' => self::NOTE.'-suporte', 'lock_version' => 1],
+            'retirar' => ['measure' => $this->measure->ulid, 'code' => 'extra_time', 'outcome' => null, 'lock_version' => 1],
+        ];
+
+        foreach ($attempts as $payload) {
+            $this->as($this->teacher)->withSession(['impersonator_id' => $this->teacher->id + 1000])
+                ->putJson($url, $payload)
+                ->assertForbidden();
+        }
+
+        $this->assertSame($before, $this->snapshot());
+        $this->assertSame(1, $this->stored());
+    }
+
     #[Test]
     public function the_note_is_encrypted_and_the_audit_carries_no_text(): void
     {
@@ -312,7 +339,7 @@ class AdaptationExceptionTest extends ClassAccessTestCase
         $this->register()->assertRedirect();
         $this->asTenant(function (): void {
             $history = app(EnrollmentHistory::class);
-            $this->assertContains('exceções à aplicação de adaptações', $history->needsConfirmation($this->student));
+            $this->assertContains('exceções às adaptações', $history->needsConfirmation($this->student));
             $this->assertSame([$this->student->id], array_keys($history->labelsNeedingConfirmationIn($this->class)));
         });
     }

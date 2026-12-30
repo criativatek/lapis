@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 import { computed } from 'vue';
 import type { PreviousSharedItem } from '@/components/accompaniment/AccompanimentBlock.vue';
@@ -122,6 +122,14 @@ export type Props = {
 
 const props = defineProps<Props>();
 
+/**
+ * Sessão de suporte técnico: quem dá suporte vê o que o profissional vê, mas não altera nada —
+ * nem inscreve o aluno numa turma, que o mostraria aos professores dela (o servidor recusa na
+ * mesma, SupportClassStudentController::store).
+ */
+const page = usePage();
+const impersonating = computed(() => Boolean(page.props.impersonating));
+
 /** As do acompanhamento (ligadas ao aluno); as das turmas leem-se à parte, só leitura. */
 function accompanimentMeasures(rows: MeasureRow[]): MeasureRow[] {
     return rows.filter((row) => row.anchor === 'accompaniment');
@@ -242,7 +250,7 @@ function date(value: string): string {
                             </Link>
                         </li>
                     </ul>
-                    <AddStudentToClass v-if="enrollableClasses && enrollableClasses.length > 0" class="mt-3" :student-ulid="student.ulid" :classes="enrollableClasses" />
+                    <AddStudentToClass v-if="!impersonating && enrollableClasses && enrollableClasses.length > 0" class="mt-3" :student-ulid="student.ulid" :classes="enrollableClasses" />
                 </div>
             </details>
 

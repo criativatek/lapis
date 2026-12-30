@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Activity, ArrowLeft, Banknote, KeyRound, LifeBuoy, LogOut, Mail, ShieldCheck, Sparkles, UserPlus, Users } from '@lucide/vue';
+import { Activity, ArrowLeft, Banknote, FlaskConical, KeyRound, LifeBuoy, LogOut, Mail, ShieldCheck, Sparkles, UserPlus, Users } from '@lucide/vue';
 import { computed } from 'vue';
 import { Toaster } from '@/components/ui/sonner';
 import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
@@ -15,6 +15,7 @@ const baseNav = [
     { label: 'Nova conta', href: '/admin/accounts/create', icon: UserPlus, active: (path: string) => path === '/admin/accounts/create' },
     { label: 'Comercial', href: '/admin/commercial', icon: Banknote, active: (path: string) => path.startsWith('/admin/commercial') },
     { label: 'Capacidades', href: '/admin/capabilities', icon: KeyRound, active: (path: string) => path.startsWith('/admin/capabilities') },
+    { label: 'Áreas experimentais', href: '/admin/experimental-access', icon: FlaskConical, active: (path: string) => path.startsWith('/admin/experimental-access') },
     { label: 'Suporte', href: '/admin/support', icon: LifeBuoy, active: (path: string) => path.startsWith('/admin/support') },
     { label: 'Email (SMTP)', href: '/admin/settings', icon: Mail, active: (path: string) => path === '/admin/settings' },
     { label: 'Inteligência Artificial', href: '/admin/ai', icon: Sparkles, active: (path: string) => path.startsWith('/admin/ai') },

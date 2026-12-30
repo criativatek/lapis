@@ -205,6 +205,15 @@ return [
         // permite a modalidade «dados reais», além da organização autorizada, da aceitação e da 2FA.
         'higher_education_conditions_published_on' => env('LAPIS_LEGAL_HIGHER_EDUCATION_CONDITIONS_DATE'),
 
+        // A VERSÃO QUE DESCREVE A ÁREA «EDUCAÇÃO ESPECIAL E INCLUSÃO» (módulo `accompaniment`): a Política ganha a
+        // secção própria e corrige «Categorias especiais de dados» e «Dados dos alunos»; o Acordo nomeia as categorias
+        // de dados e os titulares da área, a exclusão da IA e o acesso técnico só de leitura. Os Termos não mudam.
+        // Independente das outras datas. Vazia por defeito: sem data (ou com uma data futura ou inválida) os documentos
+        // ficam byte a byte como estavam. Definir esta data (YYYY-MM-DD) é o ato deliberado de publicar a nova versão;
+        // vale no próprio dia, sem anúncio prévio (PrivacyVersion), com a faixa uma vez. Muda as versões da Política e
+        // do Acordo: quem usa o Ensino Superior volta a aceitar as condições (docs/legal.md).
+        'special_education_effective_from' => env('LAPIS_LEGAL_SPECIAL_EDUCATION_DATE'),
+
     ],
 
     /*
@@ -847,6 +856,39 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Partilha de materiais pedagógicos entre contas
+    |--------------------------------------------------------------------------
+    |
+    | DESLIGADA POR DEFEITO (docs/partilha-de-materiais-entre-contas.md). Partilhar
+    | um elemento de avaliação com outro utilizador do Lapispro, de qualquer escola,
+    | por email: a pessoa recebe uma fotografia da estrutura tirada no envio. Exige
+    | também a colaboração entre contas pessoais ligada (reutiliza os bloqueios, as
+    | preferências e os avisos por email). Desligada, as rotas respondem 404, nada
+    | aparece na navegação, nas páginas nem nos dados partilhados e nenhum email
+    | sai; `cross_account_shares` fica vazia. `instrument_origins` regista também a
+    | origem das cópias feitas a partir da partilha entre colegas da mesma escola, por
+    | isso pode ter linhas com a chave desligada (a sua reversão recusa-se com dados).
+    | Quem já tem partilhas continua a poder recusá-las e retirá-las. Liga-se no
+    | ambiente, no mesmo dia em que vigoram os textos legais que a descrevem.
+    |
+    */
+
+    'material_sharing_enabled' => (bool) env('LAPIS_MATERIAL_SHARING_ENABLED', false),
+
+    // A validade (14 dias), o intervalo antes de repetir e a eliminação (30 dias) são os de
+    // `personal_collaboration` (invitation_days, repeat_after_days, purge_after_days): os textos legais
+    // citam-nos a partir daí. Enviar exige também `legal.material_sharing_effective_from` em vigor.
+    'material_sharing' => [
+        // Partilhas enviadas por conta, por dia (desde a meia-noite, hora de Lisboa).
+        'per_day' => 30,
+        // Partilhas à espera de resposta por conta, em simultâneo.
+        'pending' => 50,
+        // Mensagem facultativa de quem partilha.
+        'message_max' => 500,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Turma de demonstração (`/demonstracao`)
     |--------------------------------------------------------------------------
     |
@@ -922,6 +964,9 @@ return [
     | self_service (o próprio professor ativa). Um valor desconhecido vale off.
     | `until`: último dia incluído (AAAA-MM-DD), lido no fuso da organização.
     | Sem data, ou com uma data passada ou ilegível, a área está fechada.
+    | As condições específicas (`config/experimental_area_conditions.php`) e a
+    | sua página pública só existem com a área em request ou self_service; os
+    | pedidos de acesso só com request.
     |
     */
 
@@ -929,6 +974,9 @@ return [
         'accompaniment' => [
             'activation' => env('LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION', 'off'),
             'until' => env('LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL'),
+            // Data (AAAA-MM-DD) desde a qual vigoram as condições específicas da área, mostrada na
+            // página pública. Sem data, a página não mostra nenhuma (não se inventa uma vigência).
+            'conditions_from' => env('LAPIS_EXPERIMENTAL_ACCOMPANIMENT_CONDITIONS_FROM'),
         ],
     ],
 

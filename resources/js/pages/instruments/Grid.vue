@@ -14,6 +14,7 @@ import DomainAssignmentCallout from '@/components/instruments/DomainAssignmentCa
 import type { DomainAssignment } from '@/components/instruments/DomainAssignmentCallout.vue';
 import ShareInstrumentDialog from '@/components/instruments/ShareInstrumentDialog.vue';
 import type { InstrumentSharing } from '@/components/instruments/ShareInstrumentDialog.vue';
+import type { AccountSharing } from '@/components/instruments/ShareWithAccountForm.vue';
 import StudentCommentButton from '@/components/instruments/StudentCommentButton.vue';
 import AssessmentAdaptationsNotice from '@/components/interventions/AssessmentAdaptationsNotice.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
@@ -184,6 +185,9 @@ const props = withDefaults(defineProps<{
     // (`sharing`) só chega quando o diálogo a pede.
     sharingSummary?: { count: number } | null;
     sharing?: InstrumentSharing | null;
+    // «Com outro utilizador do Lapispro»: só com a funcionalidade ligada e `collaboration_initiate`.
+    accountSharingSummary?: { count: number } | null;
+    accountSharing?: AccountSharing | null;
     /** E09: quem levanta o bloqueio de um antigo aluno e em que página (só apresentação). */
     enrollmentExceptions?: { can_grant: boolean; granted_by_owner: boolean; url: string };
     /** Perguntas ainda sem domínio e o passo que o resolve (ver DomainAssignmentCallout). */
@@ -3626,10 +3630,12 @@ function revertCancellation(): void {
                         Editar elemento de avaliação
                     </Link>
                     <ShareInstrumentDialog
-                        v-if="sharingSummary"
+                        v-if="sharingSummary || accountSharingSummary"
                         :instrument-ulid="instrument.ulid"
                         :summary="sharingSummary"
                         :sharing="sharing"
+                        :account-summary="accountSharingSummary"
+                        :account-sharing="accountSharing"
                         :schedule="queuePageWrite"
                     />
                 </div>

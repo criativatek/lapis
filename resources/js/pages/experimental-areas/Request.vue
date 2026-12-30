@@ -1,0 +1,229 @@
+<script setup lang="ts">
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { FlaskConical } from '@lucide/vue';
+import { computed, watch } from 'vue';
+import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
+import { experimentalAreaStatusMessage } from '@/components/experimental-areas/types';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+
+/**
+ * O pedido de acesso a uma área experimental: o resumo das condições, UMA caixa de aceitação (nunca
+ * pré-selecionada) e o envio do pedido — tudo num passo. O estado do pedido fica nesta página.
+ *
+ * O texto e a versão vêm do servidor (config/experimental_area_conditions.php): a auditoria guarda a
+ * versão que a pessoa teve à vista, e uma versão nova com o ecrã aberto pede nova leitura.
+ */
+const props = defineProps<{
+    area: ExperimentalAreaState;
+    conditions: {
+        version: string;
+        items: { title: string; body: string }[];
+        acceptance: string;
+    };
+    supportSession: boolean;
+}>();
+
+// `area` só chega como erro do servidor (pedido duplicado ou conta que já não pode aderir).
+const form = useForm<{
+    version: string;
+    until: string | null;
+    accept: boolean;
+    area?: string;
+}>({
+    version: props.conditions.version,
+    until: props.area.until,
+    accept: false,
+});
+
+watch(
+    () => [props.conditions.version, props.area.until] as const,
+    ([version, until]) => {
+        form.version = version;
+        form.until = until;
+        form.accept = false;
+    },
+);
+
+const message = computed(() => experimentalAreaStatusMessage(props.area));
+const showForm = computed(() => props.area.canRequest);
+
+// O título diz o estado: depois de os pedidos fecharem, não continua a anunciar a experimentação.
+const title = computed(() => {
+    const { name, status, requestWindow } = props.area;
+
+    if (status === 'active') {
+        return `${name} — acesso experimental`;
+    }
+
+    if (requestWindow === 'ended') {
+        return `${name} — a experimentação terminou`;
+    }
+
+    if (requestWindow === 'closed') {
+        return `${name} — pedidos de acesso fechados`;
+    }
+
+    return `${name} — experimentação gratuita`;
+});
+
+const submitLabel = computed(() => {
+    if (props.area.needsNewAcceptance) {
+        return 'Confirmar as condições atuais';
+    }
+
+    return props.area.request?.status === 'declined' ||
+        props.area.request?.status === 'cancelled'
+        ? 'Pedir novamente'
+        : 'Pedir acesso experimental';
+});
+
+function submit(): void {
+    form.post(`${props.area.requestUrl}/pedido`, { preserveScroll: true });
+}
+</script>
+
+<template>
+    <Head :title="`${area.name} — acesso experimental`" />
+
+    <div class="mx-auto w-full max-w-2xl space-y-6 p-4">
+        <Heading
+            :title="title"
+            :description="
+                area.canRequest
+                    ? 'Leia as condições e peça o acesso. A resposta aparece nesta página e em Configurações › Plano.'
+                    : 'O estado do seu acesso a esta área.'
+            "
+        />
+
+        <p
+            v-if="message"
+            class="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4 text-sm"
+            role="status"
+            data-test="experimental-area-status"
+        >
+            <FlaskConical
+                class="mt-0.5 size-4 shrink-0 text-primary"
+                aria-hidden="true"
+            />
+            <span>{{ message }}</span>
+        </p>
+
+        <!-- Últimos dias da campanha: um pedido feito agora pode não chegar a ser
+             decidido. Diz-se a data do fim, sem prometer prazos de resposta. -->
+        <p
+            v-if="
+                area.endsSoon &&
+                area.untilLabel &&
+                (area.canRequest || area.request?.status === 'pending')
+            "
+            class="text-sm text-muted-foreground"
+            data-test="experimental-area-ends-soon"
+        >
+            Os pedidos feitos agora podem não ser decididos antes do fim, a
+            {{ area.untilLabel }}.
+        </p>
+
+        <!-- Fora do formulário: com os pedidos fechados entretanto não há formulário,
+             e o motivo tem de se ver na mesma. -->
+        <InputError :message="form.errors.area" />
+
+        <div v-if="area.status === 'active'">
+            <Button as-child class="min-h-11">
+                <Link :href="area.areaUrl">Abrir a área</Link>
+            </Button>
+        </div>
+
+        <!-- As condições ficam sempre à mão, mesmo sem formulário: quem aceitou
+             continua a poder lê-las depois do fim. -->
+        <p v-if="area.conditionsAvailable" class="text-sm">
+            <a
+                :href="area.conditionsUrl"
+                target="_blank"
+                rel="noopener"
+                class="underline underline-offset-4"
+                data-test="experimental-area-conditions-link"
+                >Ler as condições completas</a
+            >
+        </p>
+
+        <form
+            v-if="showForm"
+            class="space-y-4"
+            data-test="experimental-area-request-form"
+            @submit.prevent="submit"
+        >
+            <ul
+                class="list-disc space-y-2 pl-5 text-sm"
+                data-test="experimental-area-conditions"
+            >
+                <li v-for="item in conditions.items" :key="item.title">
+                    <strong>{{ item.title }}</strong> {{ item.body }}
+                </li>
+            </ul>
+
+            <p class="text-sm">
+                <a
+                    href="/privacidade"
+                    target="_blank"
+                    rel="noopener"
+                    class="underline underline-offset-4"
+                    >Política de Privacidade</a
+                >
+                ·
+                <a
+                    href="/tratamento-de-dados"
+                    target="_blank"
+                    rel="noopener"
+                    class="underline underline-offset-4"
+                    >Acordo de Tratamento de Dados</a
+                >
+            </p>
+
+            <p
+                v-if="supportSession"
+                class="text-sm text-muted-foreground"
+                role="note"
+            >
+                Numa sessão de suporte não é possível pedir o acesso em nome do
+                professor.
+            </p>
+
+            <label class="flex min-h-11 items-start gap-3 text-sm">
+                <input
+                    v-model="form.accept"
+                    type="checkbox"
+                    class="mt-1 size-4 shrink-0 accent-primary"
+                    :disabled="supportSession"
+                    data-test="accept-experimental-conditions"
+                />
+                <span>{{ conditions.acceptance }}</span>
+            </label>
+            <InputError :message="form.errors.accept" />
+
+            <Button
+                type="submit"
+                class="min-h-11 w-full sm:w-auto"
+                :disabled="!form.accept || form.processing || supportSession"
+                data-test="submit-experimental-request"
+            >
+                {{ submitLabel }}
+            </Button>
+        </form>
+
+        <p
+            v-if="
+                !area.canRequest &&
+                (area.status === 'unavailable' ||
+                    area.status === 'institution' ||
+                    area.request?.status === 'declined')
+            "
+            class="text-sm"
+        >
+            <Link href="/support/novo" class="underline underline-offset-4"
+                >Falar connosco</Link
+            >
+        </p>
+    </div>
+</template>

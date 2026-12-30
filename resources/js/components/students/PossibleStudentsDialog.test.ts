@@ -38,8 +38,8 @@ const student = {
     likeness: 'similar' as const,
 };
 
-function mountDialog(candidates = [student]) {
-    const wrapper = mount(PossibleStudentsDialog, { props: { open: true, candidates } });
+function mountDialog(candidates = [student], extra: { canUse?: boolean } = {}) {
+    const wrapper = mount(PossibleStudentsDialog, { props: { open: true, candidates, ...extra } });
     wrappers.push(wrapper);
 
     return wrapper;
@@ -71,6 +71,14 @@ describe('PossibleStudentsDialog', () => {
         const wrapper = mountDialog([{ ...student, already_in_class: true }]);
 
         expect(wrapper.text()).toContain('Este aluno já está nesta turma.');
+        expect(wrapper.text()).not.toContain('Usar este aluno');
+        expect(wrapper.text()).toContain('É outro aluno: criar novo');
+    });
+
+    it('does not offer to use the student during a support session, but still lets one create a new one', () => {
+        const wrapper = mountDialog([student], { canUse: false });
+
+        expect(wrapper.text()).toContain('Maria João Silva');
         expect(wrapper.text()).not.toContain('Usar este aluno');
         expect(wrapper.text()).toContain('É outro aluno: criar novo');
     });
