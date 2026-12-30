@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
+import PossibleStudentsDialog from '@/components/students/PossibleStudentsDialog.vue';
 import Show from './Show.vue';
 
 type MockForm = Record<string, unknown> & { errors: Record<string, string> };
@@ -17,6 +18,8 @@ const mocks = vi.hoisted(() => ({
         delete: vi.fn(),
         get: vi.fn(),
     },
+    // `canFollowUp` lê os módulos; `impersonating`, a sessão de suporte técnico.
+    page: { props: { modules: [] as string[], readOnlyModules: [] as string[], impersonating: false } },
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -26,9 +29,7 @@ vi.mock('@inertiajs/vue3', () => ({
         setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()),
     }),
     router: mocks.router,
-    // Lido por `canFollowUp`, que só é avaliado quando a pauta tem alguém —
-    // daí só fazer falta agora que há testes com alunos na turma.
-    usePage: () => ({ props: { modules: [], readOnlyModules: [] } }),
+    usePage: () => mocks.page,
     useForm: (data: Record<string, unknown>) => {
         const form = reactive({
             ...data,
@@ -1119,6 +1120,8 @@ describe('classes/Show — aluno que já existe', () => {
         const wrapper = mountPage({ is_support_class: false }, { students: [student()], canReuseStudents: true });
 
         expect(wrapper.text()).toContain('Adicionar aluno existente');
+        expect(wrapper.text()).toContain('Aluno ainda não existe no Lapispro?');
+        expect(wrapper.findComponent(PossibleStudentsDialog).props('canUse')).toBe(true);
     });
 
     it('does not offer the empty search to a teacher with no students to reuse', () => {
@@ -1126,6 +1129,21 @@ describe('classes/Show — aluno que já existe', () => {
 
         expect(wrapper.text()).not.toContain('Adicionar aluno existente');
         expect(wrapper.text()).not.toContain('Aluno ainda não existe no Lapispro?');
+    });
+
+    it('hides «Adicionar aluno existente» during a support session, which the server refuses', () => {
+        mocks.page.props.impersonating = true;
+
+        try {
+            const wrapper = mountPage({ is_support_class: true }, { students: [student()], canReuseStudents: true });
+
+            expect(wrapper.text()).not.toContain('Adicionar aluno existente');
+            expect(wrapper.text()).not.toContain('Aluno ainda não existe no Lapispro?');
+            // «Já existe um aluno parecido»: sem «Usar este aluno»; «criar novo» fica.
+            expect(wrapper.findComponent(PossibleStudentsDialog).props('canUse')).toBe(false);
+        } finally {
+            mocks.page.props.impersonating = false;
+        }
     });
 
     it('keeps the search in a support class, which lives on it', () => {

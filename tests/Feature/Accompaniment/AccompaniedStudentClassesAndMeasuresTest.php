@@ -143,4 +143,25 @@ class AccompaniedStudentClassesAndMeasuresTest extends TestCase
 
         $this->inTenant($this->school, fn () => $this->assertSame(0, $this->student->enrollments()->where('class_id', $this->observedClass->id)->count()));
     }
+
+    /**
+     * Sessão de suporte técnico: quem dá suporte não inscreve o aluno numa turma — a
+     * inscrição mostrá-lo-ia aos professores dela, e quem o acompanha. Fora da sessão, inscreve.
+     */
+    #[Test]
+    public function a_support_session_does_not_enrol_the_student_in_a_class(): void
+    {
+        $url = "/classes/{$this->writableClass->ulid}/existing-students";
+        $enrolled = fn (): int => $this->inTenant($this->school, fn (): int => $this->student->enrollments()->where('class_id', $this->writableClass->id)->count());
+
+        $this->actAs($this->professional, $this->school)
+            ->withSession(['impersonator_id' => $this->head->id])
+            ->post($url, ['student_ulid' => $this->student->ulid])
+            ->assertForbidden();
+        $this->assertSame(0, $enrolled());
+
+        $this->flushSession();
+        $this->actAs($this->professional, $this->school)->post($url, ['student_ulid' => $this->student->ulid])->assertRedirect();
+        $this->assertSame(1, $enrolled());
+    }
 }

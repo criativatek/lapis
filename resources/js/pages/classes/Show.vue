@@ -260,6 +260,14 @@ const canFollowUp = computed(
 );
 
 /**
+ * Sessão de suporte técnico: inscrever um aluno que já existe recusa no servidor
+ * (SupportClassStudentController::store), por isso nem o seletor nem o «Usar
+ * este aluno» do diálogo «Já existe um aluno parecido» aparecem — um botão que
+ * só dá 403 não serve a ninguém.
+ */
+const impersonating = computed(() => Boolean(usePage().props.impersonating));
+
+/**
  * N.os de processo, by enrolment. Seeded from what is stored, edited in place,
  * and sent as one column — which is how a teacher has them.
  */
@@ -1440,11 +1448,11 @@ const shortcutGroups = computed(() =>
             <!-- A pesquisa de alunos existentes só serve a quem já os tem (as suas
                  turmas, os que acompanha); uma turma de apoio vive dela. -->
             <ExistingStudentPicker
-                v-if="!schoolClass.archived && showManualEntry && (canReuseStudents || schoolClass.is_support_class)"
+                v-if="!impersonating && !schoolClass.archived && showManualEntry && (canReuseStudents || schoolClass.is_support_class)"
                 :class-ulid="schoolClass.ulid"
             />
             <p
-                v-if="!schoolClass.archived && showManualEntry && (canReuseStudents || schoolClass.is_support_class)"
+                v-if="!impersonating && !schoolClass.archived && showManualEntry && (canReuseStudents || schoolClass.is_support_class)"
                 class="text-xs font-medium text-muted-foreground"
             >
                 Aluno ainda não existe no Lapispro? Adicione-o como novo:
@@ -1499,6 +1507,7 @@ const shortcutGroups = computed(() =>
                 :candidates="possibleStudents"
                 :busy="possibleBusy || form.processing"
                 :error="possibleError"
+                :can-use="!impersonating"
                 @use="useExistingStudent"
                 @create-new="createNewStudent(true)"
             />
