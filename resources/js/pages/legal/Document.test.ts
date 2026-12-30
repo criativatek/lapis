@@ -13,7 +13,7 @@ vi.mock('@/composables/useLightThemeLock', () => ({
 }));
 
 // Dados fictícios.
-function mountDocument(acceptedCopy: boolean) {
+function mountDocument(acceptedCopy: boolean, experimentalArea = false) {
     return mount(Document, {
         props: {
             document: {
@@ -23,6 +23,7 @@ function mountDocument(acceptedCopy: boolean) {
                 sections: [],
                 related: [],
                 accepted_copy: acceptedCopy,
+                experimental_area: experimentalArea,
             },
             controller: {
                 name: null,
@@ -54,5 +55,14 @@ describe('legal/Document', () => {
         expect(mountDocument(false).text()).toContain(
             'Em vigor desde 5 de janeiro de 2027',
         );
+    });
+
+    it('as condições de uma área experimental escrevem as datas em DD/MM/AAAA', () => {
+        const inForce = mountDocument(false, true).text();
+        const accepted = mountDocument(true, true).text();
+
+        expect(inForce).toContain('Em vigor desde 05/01/2027');
+        expect(inForce).not.toContain('de janeiro de');
+        expect(accepted).toContain('Aceite em 05/01/2027');
     });
 });

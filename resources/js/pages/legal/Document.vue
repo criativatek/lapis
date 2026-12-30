@@ -39,6 +39,11 @@ type LegalDocument = {
     preview?: boolean;
     /** A cópia que a pessoa aceitou (condições de uma área experimental): `effective_from` é o dia da aceitação. */
     accepted_copy?: boolean;
+    /**
+     * As condições de uma área experimental: as datas escrevem-se em DD/MM/AAAA, como no resto da
+     * área. Os textos legais gerais ficam por extenso.
+     */
+    experimental_area?: boolean;
 };
 
 type Controller = {
@@ -80,9 +85,20 @@ const upcomingFrom = computed(() =>
         : null,
 );
 
+/** «04/01/2027», a partir de «2027-01-04» (as condições de uma área experimental). */
+function shortDate(iso: string): string {
+    const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+
+    return parts ? `${parts[3]}/${parts[2]}/${parts[1]}` : iso;
+}
+
 const effectiveFrom = computed(() => {
     if (props.document.effective_from === null) {
         return null;
+    }
+
+    if (props.document.experimental_area) {
+        return shortDate(props.document.effective_from);
     }
 
     const parsed = new Date(`${props.document.effective_from}T00:00:00`);

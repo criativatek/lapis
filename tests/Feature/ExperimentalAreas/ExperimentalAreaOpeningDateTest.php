@@ -107,8 +107,12 @@ class ExperimentalAreaOpeningDateTest extends TestCase
             $this->get($path)->assertInertia(fn (AssertableInertia $page) => $page->where('experimentalAreas.accompaniment.until', '31/08/2027'));
         }
         $this->get('/condicoes-educacao-especial')->assertOk()
+            // A página escreve-a «Em vigor desde 04/01/2027» (`experimental_area`, legal/Document.test.ts).
             ->assertInertia(fn (AssertableInertia $page) => $page->where('document.effective_from', '2027-01-04')
+                ->where('document.experimental_area', true)
                 ->where('document.sections', fn ($sections): bool => str_contains((string) json_encode($sections, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'gratuita (até 31/08/2027)')));
+        // Os textos legais gerais continuam por extenso: só as condições da área mudam de formato.
+        $this->get('/privacidade')->assertInertia(fn (AssertableInertia $page) => $page->missing('document.experimental_area'));
         $this->get('/experimentar/educacao-especial-e-inclusao')->assertRedirect(route('register'));
         $this->actAs($teacher, $organization)->get('/experimentar/educacao-especial-e-inclusao')->assertRedirect(self::REQUEST_URL);
 

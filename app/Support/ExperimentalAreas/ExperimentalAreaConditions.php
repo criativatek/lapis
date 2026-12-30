@@ -116,7 +116,7 @@ final class ExperimentalAreaConditions
      * - Fechada (desligada, sem data ou depois do fim): só para quem aceitou, o texto que aceitou (a
      *   última aceitação), sem convite a pedir. Para os outros, nada.
      *
-     * @return array{title: string, effective_from: string|null, intro: string, related: list<array{label: string, href: string}>, sections: list<array{heading: string, body: list<string>}>, upcoming: null, preview: false, version: string, accepted_copy: bool}|null
+     * @return array{title: string, effective_from: string|null, intro: string, related: list<array{label: string, href: string}>, sections: list<array{heading: string, body: list<string>}>, upcoming: null, preview: false, version: string, accepted_copy: bool, experimental_area: true}|null
      */
     public static function document(ExperimentalArea $area, ?User $reader = null): ?array
     {
@@ -146,7 +146,7 @@ final class ExperimentalAreaConditions
 
     /**
      * @param  array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>}  $text
-     * @return array{title: string, effective_from: string|null, intro: string, related: list<array{label: string, href: string}>, sections: list<array{heading: string, body: list<string>}>, upcoming: null, preview: false, version: string, accepted_copy: bool}
+     * @return array{title: string, effective_from: string|null, intro: string, related: list<array{label: string, href: string}>, sections: list<array{heading: string, body: list<string>}>, upcoming: null, preview: false, version: string, accepted_copy: bool, experimental_area: true}
      */
     private static function asDocument(array $text, ?string $effectiveFrom, bool $acceptedCopy, string $state = ''): array
     {
@@ -166,6 +166,8 @@ final class ExperimentalAreaConditions
             'preview' => false,
             'version' => $text['version'],
             'accepted_copy' => $acceptedCopy,
+            // As datas da área escrevem-se em DD/MM/AAAA, também na página das condições.
+            'experimental_area' => true,
         ];
     }
 
