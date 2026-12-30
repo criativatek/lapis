@@ -144,6 +144,8 @@ const unitForm = useForm({ academic_year: '', name: '', code: '', label: '' });
 const unitAfterYear = ref<string | null>(null);
 /* O formulário do ano abriu com a sugestão: diz-se que as datas são para confirmar. */
 const yearSuggested = ref(false);
+/* …e com a instituição do ano anterior, que também se diz. */
+const yearInstitutionSuggested = ref(false);
 /* Sugestões para a edição, com a terminologia do superior. */
 const EDITION_SUGGESTIONS = ['1.º semestre', '2.º semestre', 'Anual'];
 
@@ -174,6 +176,7 @@ function openYear(year: HigherEducationYearRow | null = null): void {
 
     yearEditing.value = year;
     yearSuggested.value = suggestion !== null;
+    yearInstitutionSuggested.value = Boolean(suggestion?.institution_name);
     yearForm.clearErrors();
     yearForm.label = year?.label ?? suggestion?.label ?? '';
     yearForm.starts_on = year?.starts_on ?? suggestion?.starts_on ?? '';
@@ -223,17 +226,36 @@ function submitYear(): void {
     });
 }
 
+/* O limite da edição é o da validação (StoreUnitRequest: `label` até 64 caracteres). */
+const EDITION_MAX_LENGTH = 64;
+
+/** As partes da edição escritas pela docente, sem as sugestões. */
+function ownEditionParts(label: string): string[] {
+    return label
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part !== '' && !EDITION_SUGGESTIONS.includes(part));
+}
+
+/** A sugestão que a edição tem neste momento (só uma de cada vez). */
+const chosenEdition = computed(
+    () =>
+        unitForm.label
+            .split(',')
+            .map((part) => part.trim())
+            .find((part) => EDITION_SUGGESTIONS.includes(part)) ?? null,
+);
+
 /**
- * Uma sugestão de edição nunca apaga o que se escreveu: num campo vazio (ou com outra sugestão)
- * fica a sugestão; com texto próprio («Turma A») acrescenta-se («Turma A, 1.º semestre»).
+ * Uma sugestão de edição nunca apaga o que se escreveu e nunca se acumula com outra: tira a
+ * sugestão anterior e junta a nova ao texto próprio («Turma A, Anual»). Se o resultado passasse o
+ * limite, não se muda nada (cortar em silêncio perdia texto).
  */
 function chooseEdition(suggestion: string): void {
-    const current = unitForm.label.trim();
+    const next = [...ownEditionParts(unitForm.label), suggestion].join(', ');
 
-    if (current === '' || EDITION_SUGGESTIONS.includes(current)) {
-        unitForm.label = suggestion;
-    } else if (!current.includes(suggestion)) {
-        unitForm.label = `${current}, ${suggestion}`;
+    if ([...next].length <= EDITION_MAX_LENGTH) {
+        unitForm.label = next;
     }
 }
 
@@ -520,7 +542,14 @@ function onUnitNameInput(): void {
                                 class="text-xs text-muted-foreground sm:col-span-2"
                                 data-test="year-suggestion-hint"
                             >
-                                Datas sugeridas para o ano letivo em curso.
+                                <template v-if="yearInstitutionSuggested"
+                                    >Datas sugeridas para o ano letivo em curso
+                                    e instituição do ano anterior.</template
+                                >
+                                <template v-else
+                                    >Datas sugeridas para o ano letivo em
+                                    curso.</template
+                                >
                                 Confirme-as com o calendário da instituição.
                             </p>
                         </div>
@@ -642,9 +671,7 @@ function onUnitNameInput(): void {
                                     variant="outline"
                                     size="sm"
                                     class="min-h-11 sm:min-h-9"
-                                    :aria-pressed="
-                                        unitForm.label === suggestion
-                                    "
+                                    :aria-pressed="chosenEdition === suggestion"
                                     :data-test="`edition-${suggestion}`"
                                     @click="chooseEdition(suggestion)"
                                     >{{ suggestion }}</Button

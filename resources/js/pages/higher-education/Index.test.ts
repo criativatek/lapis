@@ -238,6 +238,66 @@ describe('higher-education/Index', () => {
             .click();
         await nextTick();
         expect(input.value).toBe('Turma A, Anual');
+
+        // Outra sugestão substitui a anterior, sem se acumularem, e o «premido» acompanha.
+        document
+            .querySelector<HTMLButtonElement>(
+                '[data-test="edition-1.º semestre"]',
+            )!
+            .click();
+        await nextTick();
+        expect(input.value).toBe('Turma A, 1.º semestre');
+        expect(
+            document
+                .querySelector('[data-test="edition-1.º semestre"]')
+                ?.getAttribute('aria-pressed'),
+        ).toBe('true');
+        expect(
+            document
+                .querySelector('[data-test="edition-Anual"]')
+                ?.getAttribute('aria-pressed'),
+        ).toBe('false');
+
+        // Acima dos 64 caracteres não se muda nada: cortar perdia texto.
+        const long =
+            'Turma do mestrado integrado em engenharia, horário pós-laboral';
+        input.value = long;
+        input.dispatchEvent(new Event('input'));
+        await nextTick();
+        document
+            .querySelector<HTMLButtonElement>(
+                '[data-test="edition-2.º semestre"]',
+            )!
+            .click();
+        await nextTick();
+        expect(input.value).toBe(long);
+        wrapper.unmount();
+    });
+
+    it('com a instituição do ano anterior pré-preenchida, a nota di-lo', async () => {
+        const wrapper = mount(Index, {
+            props: {
+                years: [],
+                subjects: [],
+                canCreate: true,
+                yearSuggestion: {
+                    ...suggestion,
+                    institution_name: 'Instituição Fictícia',
+                },
+            },
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-test="first-year"]').trigger('click');
+
+        expect(
+            document.querySelector<HTMLInputElement>('#year-institution')
+                ?.value,
+        ).toBe('Instituição Fictícia');
+        expect(
+            document.querySelector('[data-test="year-suggestion-hint"]')
+                ?.textContent,
+        ).toContain('instituição do ano anterior');
         wrapper.unmount();
     });
 
