@@ -232,7 +232,7 @@ function onUnitNameInput(): void {
                     v-if="hasYears"
                     class="min-h-11"
                     data-test="new-unit"
-                    @click="openUnit"
+                    @click="openUnit()"
                 >
                     <Plus class="size-4" /> Nova unidade curricular
                 </Button>

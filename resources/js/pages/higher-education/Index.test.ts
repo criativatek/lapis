@@ -175,6 +175,20 @@ describe('higher-education/Index', () => {
         wrapper.unmount();
     });
 
+    it('«Nova unidade curricular», no topo, abre já no ano mais recente', async () => {
+        const wrapper = mount(Index, {
+            props: { years: [year], subjects: [], canCreate: true },
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-test="new-unit"]').trigger('click');
+
+        expect(
+            document.querySelector<HTMLSelectElement>('#unit-year')?.value,
+        ).toBe('y1');
+        wrapper.unmount();
+    });
+
     it('a edição escolhe-se com um toque: 1.º semestre, 2.º semestre ou anual', async () => {
         const wrapper = mount(Index, {
             props: {
