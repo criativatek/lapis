@@ -2,21 +2,59 @@
 
 namespace App\Http\Requests\Settings;
 
+use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Request;
 
 class ProfileUpdateRequest extends FormRequest
 {
+    use PasswordValidationRules;
     use ProfileValidationRules;
 
     /**
      * Get the validation rules that apply to the request.
      *
+     * Mudar o email pede a palavra-passe atual, a menos que a pessoa a tenha
+     * confirmado há pouco (com a palavra-passe ou com uma chave de acesso).
+     * Mudar só o nome não pede nada.
+     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        $rules = $this->profileRules($this->user()->id);
+
+        if ($this->changesEmail() && ! self::hasRecentPasswordConfirmation($this)) {
+            $rules['current_password'] = $this->currentPasswordRules();
+        }
+
+        return $rules;
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'current_password.required' => __('Para mudar o email, indique a palavra-passe atual.'),
+        ];
+    }
+
+    public function changesEmail(): bool
+    {
+        return (string) $this->input('email') !== (string) $this->user()->email;
+    }
+
+    /**
+     * A mesma regra do middleware `password.confirm`: uma confirmação dentro do
+     * prazo de `auth.password_timeout`.
+     */
+    public static function hasRecentPasswordConfirmation(Request $request): bool
+    {
+        $confirmedAt = (int) $request->session()->get('auth.password_confirmed_at', 0);
+
+        return $confirmedAt > 0
+            && (time() - $confirmedAt) < (int) config('auth.password_timeout', 10800);
     }
 }

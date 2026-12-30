@@ -9,6 +9,7 @@ use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Mail\AccountEmailChangedMail;
 use App\Models\User;
 use App\Support\Accounts\AccountClosureException;
 use App\Support\Legal\PrivacyVersion;
@@ -19,8 +20,10 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class ProfileController extends Controller
 {
@@ -48,6 +51,9 @@ class ProfileController extends Controller
                 : null,
             'closureRetentionDays' => $this->retentionPolicy->personalAccountClosureDays(),
             'usageMetrics' => $this->usageMetrics($user),
+            // Mudar o email pede a palavra-passe atual, salvo uma confirmação recente.
+            'emailChangeNeedsPassword' => ! ProfileUpdateRequest::hasRecentPasswordConfirmation($request),
+            'hasPasskeys' => $user->passkeys()->exists(),
         ]);
     }
 
@@ -86,17 +92,39 @@ class ProfileController extends Controller
         // Os dados da conta não se alteram numa sessão de suporte (ver EnforceSupportSessionAccountBoundaries).
         $this->refuseDuringImpersonation($request);
 
-        $request->user()->fill($request->validated());
+        $user = $request->user();
+        $previousEmail = (string) $user->email;
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $user->fill($request->safe()->only(['name', 'email']));
+        $emailChanged = $user->isDirty('email');
+
+        if ($emailChanged) {
+            $user->email_verified_at = null;
         }
 
-        $request->user()->save();
+        $user->save();
+
+        if ($emailChanged) {
+            $this->noticeOfEmailChange($previousEmail);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 
         return to_route('profile.edit');
+    }
+
+    /**
+     * O aviso vai para o endereço ANTERIOR: é aí que a pessoa dá pela alteração
+     * se não foi ela a fazê-la. Não leva o endereço novo. Uma falha de entrega
+     * fica no registo técnico e não desfaz a alteração.
+     */
+    protected function noticeOfEmailChange(string $previousEmail): void
+    {
+        try {
+            Mail::to($previousEmail)->send(new AccountEmailChangedMail(now()));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

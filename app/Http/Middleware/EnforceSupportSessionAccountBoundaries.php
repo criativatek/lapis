@@ -24,6 +24,7 @@ class EnforceSupportSessionAccountBoundaries
     /** @var list<string> */
     protected const ACCOUNT_SECURITY_ROUTE_NAMES = [
         'profile.update',
+        'profile.confirm-identity',
         'profile.destroy',
         'user-profile-information.update',
         'account.closure.request',

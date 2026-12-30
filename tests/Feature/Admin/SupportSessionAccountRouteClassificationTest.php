@@ -19,6 +19,7 @@ class SupportSessionAccountRouteClassificationTest extends TestCase
     /** Recusadas sempre numa sessão de suporte (403). */
     private const REFUSED = [
         'profile.update',
+        'profile.confirm-identity',
         'profile.destroy',
         'account.closure.request',
         'account.closure.cancel',
@@ -66,7 +67,7 @@ class SupportSessionAccountRouteClassificationTest extends TestCase
         'verification.send' => 'reenvio ao próprio endereço; revisto na barreira geral',
     ];
 
-    private const ACCOUNT_AREA = '#^(user/|passkeys/|two-factor|login$|logout$|register$|forgot-password|reset-password|email/|settings/(profile|password|security|account-closure)$|\.well-known/passkey)#';
+    private const ACCOUNT_AREA = '#^(user/|passkeys/|two-factor|login$|logout$|register$|forgot-password|reset-password|email/|settings/(profile|password|security|account-closure)(/|$)|\.well-known/passkey)#';
 
     #[Test]
     public function every_account_route_is_classified(): void

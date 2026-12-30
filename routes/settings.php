@@ -17,7 +17,14 @@ Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    // Contador próprio (prefixo): não partilha o limite com outras rotas de 6 por minuto.
+    Route::patch('settings/profile', [ProfileController::class, 'update'])
+        ->middleware('throttle:6,1,profile-update')
+        ->name('profile.update');
+    // Confirmar a identidade (palavra-passe ou chave de acesso) antes de mudar o email, e voltar ao perfil.
+    Route::get('settings/profile/confirm', fn () => to_route('profile.edit'))
+        ->middleware(RequirePassword::class)
+        ->name('profile.confirm-identity');
 
     // «Não registar a minha utilização» (docs/usage-insights.md). Sem {user},
     // como o encerramento: atua sempre sobre a pessoa autenticada. Sem
