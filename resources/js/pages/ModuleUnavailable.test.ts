@@ -64,6 +64,7 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
     const base = {
         key: 'accompaniment',
         name: 'Educação Especial e Inclusão',
+        activation: 'request' as const,
         requestUrl: '/areas-experimentais/educacao-especial',
         conditionsUrl: '/condicoes-educacao-especial',
         conditionsAvailable: true,
@@ -72,10 +73,11 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
         requestWindow: 'open' as const,
         endedOn: null,
         canRequest: true,
+        canWithdraw: false,
         needsNewAcceptance: false,
         otherAccess: false,
         until: '30/06/2027',
-        untilLabel: '30 de junho de 2027',
+        untilLabel: '30/06/2027',
         endsSoon: false,
         accessUntil: null,
         request: null,
@@ -96,7 +98,7 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
                 .text(),
         ).toBe('Pedir acesso experimental');
         expect(wrapper.find('a[href="/support/novo"]').exists()).toBe(false);
-        expect(wrapper.text()).toContain('até 30 de junho de 2027');
+        expect(wrapper.text()).toContain('até 30/06/2027');
     });
 
     it('com um pedido pendente mostra o estado e leva ao pedido', () => {
@@ -110,16 +112,14 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
                     request: {
                         status: 'pending' as const,
                         statusLabel: 'Pendente',
-                        createdAt: '15 de outubro de 2026',
+                        createdAt: '15/10/2026',
                         decidedAt: null,
                     },
                 },
             },
         });
 
-        expect(wrapper.text()).toContain(
-            'Pedido enviado em 15 de outubro de 2026',
-        );
+        expect(wrapper.text()).toContain('Pedido enviado em 15/10/2026');
         expect(
             wrapper
                 .find('a[href="/areas-experimentais/educacao-especial"]')
@@ -160,15 +160,15 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
                     request: {
                         status: 'declined' as const,
                         statusLabel: 'Recusado',
-                        createdAt: '15 de outubro de 2026',
-                        decidedAt: '16 de outubro de 2026',
+                        createdAt: '15/10/2026',
+                        decidedAt: '16/10/2026',
                     },
                 },
             },
         });
 
         expect(wrapper.text()).toContain(
-            'O pedido de 15 de outubro de 2026 não foi aprovado.',
+            'O pedido de 15/10/2026 não foi aprovado.',
         );
         expect(
             wrapper
@@ -190,14 +190,14 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
                     ...base,
                     status: 'unavailable' as const,
                     requestWindow: 'ended' as const,
-                    endedOn: '30 de junho de 2027',
+                    endedOn: '30/06/2027',
                     canRequest: false,
                     until: null,
                     untilLabel: null,
                     request: {
                         status: 'pending' as const,
                         statusLabel: 'Pendente',
-                        createdAt: '15 de outubro de 2026',
+                        createdAt: '15/10/2026',
                         decidedAt: null,
                     },
                 },
@@ -205,7 +205,7 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
         });
 
         expect(wrapper.text()).toContain(
-            'A experimentação terminou em 30 de junho de 2027.',
+            'A experimentação terminou em 30/06/2027.',
         );
         expect(wrapper.text()).toContain(
             'A experimentação desta área terminou.',
@@ -218,5 +218,43 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
                 .find('a[href="/areas-experimentais/educacao-especial"]')
                 .text(),
         ).toBe('Ver o pedido');
+    });
+
+    it('depois de retirar o pedido, diz que o retirou e convida a pedir novamente', () => {
+        const wrapper = mount(ModuleUnavailable, {
+            props: {
+                canManagePlan: true,
+                experimental: true,
+                experimentalArea: {
+                    ...base,
+                    request: {
+                        status: 'withdrawn',
+                        statusLabel: 'Retirado pelo professor',
+                        createdAt: '15/10/2026',
+                        decidedAt: '16/10/2026',
+                    },
+                },
+            },
+        });
+
+        expect(wrapper.text()).toContain(
+            'Retirou o pedido de 15/10/2026. Pode voltar a pedir quando quiser.',
+        );
+        expect(wrapper.text()).toContain('Pedir novamente');
+    });
+
+    it('em ativação pelo próprio, convida a ativar num só passo', () => {
+        const wrapper = mount(ModuleUnavailable, {
+            props: {
+                canManagePlan: true,
+                experimental: true,
+                experimentalArea: { ...base, activation: 'self_service' },
+            },
+        });
+
+        expect(wrapper.text()).toContain(
+            'Pode ativar o acesso experimental gratuito até 30/06/2027. Leia as condições e ative num só passo: a área fica disponível de imediato.',
+        );
+        expect(wrapper.text()).toContain('Ativar o acesso experimental');
     });
 });

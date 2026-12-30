@@ -68,7 +68,7 @@ function areas(
     return {
         accompaniment: {
             activation: 'request',
-            until: '7 de março de 2031',
+            until: '07/03/2031',
             href: HREF,
         },
         higherEducation: overrides.higherEducation ?? null,
@@ -82,7 +82,7 @@ const joint = (): PublicExperimentalAreas =>
             until: '7 de março de 2031',
             href: '/ensino-superior/ativar',
         },
-        jointUntil: '7 de março de 2031',
+        jointUntil: '07/03/2031',
     });
 
 describe('o bloco da Educação Especial e Inclusão', () => {
@@ -111,9 +111,7 @@ describe('o bloco da Educação Especial e Inclusão', () => {
             'Colaboração entre profissionais autorizados',
             'Preparação de sínteses e relatórios pedagógicos',
         ]);
-        expect(text).toContain(
-            'Experimentação gratuita até 7 de março de 2031.',
-        );
+        expect(text).toContain('Experimentação gratuita até 07/03/2031.');
         expect(text).toContain(
             'Sem cartão de crédito. Sem compromisso de subscrição. Sem cobrança automática.',
         );
@@ -132,6 +130,26 @@ describe('o bloco da Educação Especial e Inclusão', () => {
 
         expect(cta.text()).toBe('Pedir acesso experimental');
         expect(cta.attributes('href')).toBe(HREF);
+    });
+
+    it('em ativação pelo próprio, o botão diz «Ativar o acesso experimental»', () => {
+        const cta = mount(LandingExperimentalAreas, {
+            props: {
+                areas: {
+                    ...areas(),
+                    accompaniment: {
+                        ...areas().accompaniment,
+                        activation: 'self_service',
+                    },
+                },
+            },
+        }).get('[data-test="special-education-cta"]');
+
+        expect(cta.text()).toBe('Ativar o acesso experimental');
+        expect(cta.attributes('href')).toBe(HREF);
+        expect(
+            specialEducationFaqAnswer('07/03/2031', 'self_service'),
+        ).toContain('«Ativar o acesso experimental»');
     });
 
     it('não anuncia o que a área não tem', () => {
@@ -161,7 +179,7 @@ describe('o bloco conjunto, com o Ensino Superior também aberto', () => {
             'Educação Especial e Inclusão e Ensino Superior',
         );
         expect(text).toContain(
-            'Experimente gratuitamente estas áreas do Lapispro até 7 de março de 2031, sem cartão de crédito e sem cobrança automática.',
+            'Experimente gratuitamente estas áreas do Lapispro até 07/03/2031, sem cartão de crédito e sem cobrança automática.',
         );
         expect(text).toContain(
             'Após a fase experimental, ambas estarão incluídas nos planos Pro e Institucional, sem suplementos por especialidade.',
@@ -293,7 +311,7 @@ describe('a linha na comparação de planos', () => {
             .text();
 
         expect(line).toBe(
-            'Educação Especial e Inclusão — experimentação gratuita até 7 de março de 2031; depois incluída em Pro e Institucional.',
+            'Educação Especial e Inclusão — experimentação gratuita até 07/03/2031; depois incluída em Pro e Institucional.',
         );
         expect(line).not.toMatch(/€/);
         expect(wrapper.get('[data-test="experimental-areas"]').text()).toBe(
@@ -333,7 +351,7 @@ describe('a linha na comparação de planos', () => {
             wrapper
                 .get('[data-test="experimental-area-accompaniment-plan"]')
                 .text(),
-        ).toContain('7 de março de 2031');
+        ).toContain('07/03/2031');
     });
 
     it('a nota do Superior só desaparece quando ele estiver de facto num plano', () => {
@@ -378,8 +396,8 @@ describe('as respostas e notas de acesso', () => {
         }).text();
 
         expect(text).not.toContain(closedSpecialEducation);
-        expect(text).toContain(specialEducationFaqAnswer('7 de março de 2031'));
-        expect(specialEducationFaqAnswer('7 de março de 2031')).toContain(
+        expect(text).toContain(specialEducationFaqAnswer('07/03/2031'));
+        expect(specialEducationFaqAnswer('07/03/2031')).toContain(
             '«Pedir acesso experimental»',
         );
     });

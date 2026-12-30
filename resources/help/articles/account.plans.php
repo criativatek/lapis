@@ -11,9 +11,15 @@
 // Educação Especial e Inclusão aberta ao público, ou o Ensino Superior aberto à ativação autónoma, o
 // último parágrafo diz a forma de acesso de hoje em vez de «caso a caso». Fechadas, o texto de sempre.
 
+use App\Support\ExperimentalAreas\ExperimentalArea;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\ExperimentalAreas\PublicExperimentalAreas;
 
 $specialEducationOpen = PublicExperimentalAreas::accompanimentIsOpen();
+// O botão da área, conforme o modo de adesão: pedir (`request`) ou ativar (`self_service`).
+$specialEducationCta = ExperimentalAreas::for(ExperimentalAreas::ACCOMPANIMENT)->activation() === ExperimentalArea::SELF_SERVICE
+    ? 'Ativar o acesso experimental'
+    : 'Pedir acesso experimental';
 $higherEducationOpen = PublicExperimentalAreas::higherEducationEndsAt() !== null;
 
 return [
@@ -34,7 +40,7 @@ return [
             : implode(' ', [
                 'Educação Especial e Inclusão e Ensino Superior estão em fase experimental e não vêm incluídos automaticamente em nenhum plano.',
                 $specialEducationOpen
-                    ? 'A Educação Especial e Inclusão pode ser experimentada gratuitamente, sem cartão de crédito e sem cobrança automática: na página inicial do site, escolha «Pedir acesso experimental». A data de fim está na página «Planos» e no artigo «Experimentar a Educação Especial e Inclusão».'
+                    ? 'A Educação Especial e Inclusão pode ser experimentada gratuitamente, sem cartão de crédito e sem cobrança automática: na página inicial do site, escolha «'.$specialEducationCta.'». A data de fim está na página «Planos» e no artigo «Experimentar a Educação Especial e Inclusão».'
                     : 'Na Educação Especial e Inclusão o acesso é ativado caso a caso; para saber como ter acesso, fale connosco através do Suporte.',
                 $higherEducationOpen
                     ? 'O Ensino Superior pode ser ativado por uma conta pessoal em Configurações › Níveis de ensino, depois de ler e aceitar as condições da fase experimental.'

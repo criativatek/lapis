@@ -5,7 +5,10 @@ import { computed } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import RequestAccessButton from '@/components/experimental-areas/RequestAccessButton.vue';
 import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
-import { experimentalAreaStatusMessage } from '@/components/experimental-areas/types';
+import {
+    experimentalAreaJoinLabel,
+    experimentalAreaStatusMessage,
+} from '@/components/experimental-areas/types';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -25,18 +28,11 @@ const props = defineProps<{
     experimentalArea?: ExperimentalAreaState;
 }>();
 
-const requestLabel = computed(() => {
-    const area = props.experimentalArea;
-
-    if (area?.needsNewAcceptance) {
-        return 'Confirmar as condições atuais';
-    }
-
-    return area?.request?.status === 'declined' ||
-        area?.request?.status === 'cancelled'
-        ? 'Pedir novamente'
-        : undefined;
-});
+const requestLabel = computed(() =>
+    props.experimentalArea
+        ? experimentalAreaJoinLabel(props.experimentalArea)
+        : undefined,
+);
 
 // Depois do fim, a área já não está «em fase experimental»: diz-se que a experimentação terminou.
 const title = computed(() => {
@@ -57,11 +53,18 @@ const description = computed(() => {
             area.canRequest &&
             !area.needsNewAcceptance &&
             area.request?.status !== 'declined' &&
-            area.request?.status !== 'cancelled';
+            area.request?.status !== 'cancelled' &&
+            area.request?.status !== 'withdrawn' &&
+            area.request?.status !== 'pending';
+        const until = area.untilLabel ? ` até ${area.untilLabel}` : '';
 
-        return fresh
-            ? `Pode pedir o acesso experimental gratuito${area.untilLabel ? ` até ${area.untilLabel}` : ''}. Leia as condições e envie o pedido num só passo.`
-            : (experimentalAreaStatusMessage(area) ?? '');
+        if (fresh) {
+            return area.activation === 'self_service'
+                ? `Pode ativar o acesso experimental gratuito${until}. Leia as condições e ative num só passo: a área fica disponível de imediato.`
+                : `Pode pedir o acesso experimental gratuito${until}. Leia as condições e envie o pedido num só passo.`;
+        }
+
+        return experimentalAreaStatusMessage(area) ?? '';
     }
 
     if (props.experimental) {

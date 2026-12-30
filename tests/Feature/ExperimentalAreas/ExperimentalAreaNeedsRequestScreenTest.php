@@ -74,6 +74,6 @@ class ExperimentalAreaNeedsRequestScreenTest extends TestCase
         ExperimentalAreaPublicPagesTest::registerRequestScreen();
 
         $this->assertTrue(PublicExperimentalAreas::accompanimentIsOpen());
-        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('experimentalAreas.accompaniment.until', '7 de março de 2031'));
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('experimentalAreas.accompaniment.until', '07/03/2031'));
     }
 }

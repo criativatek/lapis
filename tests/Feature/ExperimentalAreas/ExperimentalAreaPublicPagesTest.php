@@ -125,7 +125,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
 
     #[Test]
     #[DataProvider('publicPages')]
-    public function in_request_mode_the_pages_carry_the_area_with_its_date_in_full(string $path, string $component): void
+    public function in_request_mode_the_pages_carry_the_area_with_its_date_as_dd_mm_yyyy(string $path, string $component): void
     {
         $this->configureArea('request', '2031-03-07');
 
@@ -134,27 +134,38 @@ class ExperimentalAreaPublicPagesTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component($component)
                 ->where('experimentalAreas.accompaniment.activation', 'request')
-                ->where('experimentalAreas.accompaniment.until', '7 de março de 2031')
+                ->where('experimentalAreas.accompaniment.until', '07/03/2031')
                 ->where('experimentalAreas.accompaniment.href', '/experimentar/educacao-especial-e-inclusao')
                 ->where('experimentalAreas.higherEducation', null)
                 ->where('experimentalAreas.jointUntil', null));
     }
 
     /**
-     * Enquanto a ativação autónoma não existir, `self_service` conta como fechada: nenhum bloco,
-     * nenhuma linha, botão 404, artigo fora da lista — o site não promete um botão sem destino.
+     * Em `self_service` a área está aberta ao público como em `request`, com o modo na prop: o botão
+     * diz «Ativar o acesso experimental», o artigo da Ajuda explica a ativação (sem «o acesso é ativado
+     * pela plataforma depois do pedido») e o botão do site leva ao mesmo ecrã.
      */
     #[Test]
     #[DataProvider('publicPages')]
-    public function self_service_behaves_as_closed_until_self_activation_exists(string $path, string $component): void
+    public function self_service_opens_the_area_to_the_public_with_its_mode(string $path, string $component): void
     {
         $this->configureArea('self_service', '2031-08-31');
 
         $this->get($path)
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component($component)->missing('experimentalAreas'));
-        $this->get('/experimentar/educacao-especial-e-inclusao')->assertNotFound();
-        $this->assertNull((new HelpCenter)->find(self::ARTICLE));
+            ->assertInertia(fn (Assert $page) => $page->component($component)
+                ->where('experimentalAreas.accompaniment.activation', 'self_service')
+                ->where('experimentalAreas.accompaniment.until', '31/08/2031'));
+        $this->get('/experimentar/educacao-especial-e-inclusao')->assertRedirect(route('register'));
+
+        $article = (new HelpCenter)->find(self::ARTICLE);
+        $this->assertNotNull($article);
+        $text = implode("\n", $article->content);
+        $this->assertStringContainsString('COMO ATIVAR. Escolha «Ativar o acesso experimental»', $text);
+        $this->assertStringContainsString('a área fica disponível de imediato', $text);
+        $this->assertStringNotContainsString('O acesso é ativado pela plataforma depois do pedido', $text);
+        $this->assertSame('Ativar o acesso experimental', $article->action['label'] ?? null);
+        $this->assertStringContainsString('escolha «Ativar o acesso experimental»', implode("\n", (new HelpCenter)->find('account.plans')->content ?? []));
     }
 
     #[Test]
@@ -173,7 +184,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         $this->configureArea('request', '2031-03-07');
 
         $this->travelTo(Carbon::parse('2031-03-07 23:59:00', 'Europe/Lisbon'));
-        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('experimentalAreas.accompaniment.until', '7 de março de 2031'));
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('experimentalAreas.accompaniment.until', '07/03/2031'));
 
         $this->travelTo(Carbon::parse('2031-03-08 00:00:01', 'Europe/Lisbon'));
         $this->get('/')->assertInertia(fn (Assert $page) => $page->missing('experimentalAreas'));
@@ -181,7 +192,15 @@ class ExperimentalAreaPublicPagesTest extends TestCase
     }
 
     #[Test]
-    public function the_date_is_written_in_full_in_portuguese(): void
+    public function the_special_education_date_is_dd_mm_yyyy_in_lisbon(): void
+    {
+        $this->assertSame('01/01/2032', PublicExperimentalAreas::date(Carbon::parse('2032-01-01 23:59:59', 'Europe/Lisbon')->toImmutable()));
+        // Um instante em UTC que já é o dia seguinte em Lisboa (verão: UTC+1).
+        $this->assertSame('01/07/2031', PublicExperimentalAreas::date(Carbon::parse('2031-06-30 23:30:00', 'UTC')->toImmutable()));
+    }
+
+    #[Test]
+    public function the_higher_education_date_is_still_written_in_full_in_portuguese(): void
     {
         $this->assertSame('1 de janeiro de 2032', PublicExperimentalAreas::longDate(Carbon::parse('2032-01-01 23:59:59', 'Europe/Lisbon')->toImmutable()));
         // Um instante em UTC que já é o dia seguinte em Lisboa (verão: UTC+1).
@@ -201,14 +220,14 @@ class ExperimentalAreaPublicPagesTest extends TestCase
 
         config(['lapis.higher_education.self_service_enabled' => true]);
         $this->get('/')->assertInertia(fn (Assert $page) => $page
-            ->where('experimentalAreas.higherEducation.until', '31 de agosto de 2031')
+            ->where('experimentalAreas.higherEducation.until', '31/08/2031')
             ->where('experimentalAreas.higherEducation.href', '/ensino-superior/ativar')
-            ->where('experimentalAreas.jointUntil', '31 de agosto de 2031'));
+            ->where('experimentalAreas.jointUntil', '31/08/2031'));
 
         // Datas diferentes: uma frase com uma só data não fala das duas.
         config(['lapis.higher_education.experimental_until' => '2031-07-31']);
         $this->get('/')->assertInertia(fn (Assert $page) => $page
-            ->where('experimentalAreas.higherEducation.until', '31 de julho de 2031')
+            ->where('experimentalAreas.higherEducation.until', '31/07/2031')
             ->where('experimentalAreas.jointUntil', null));
 
         // O Superior aberto não faz aparecer nada com a Educação Especial desligada.
@@ -313,7 +332,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         $this->assertNotNull($article);
         $this->assertSame('Experimentar a Educação Especial e Inclusão', $article->title);
         $text = implode("\n", $article->content);
-        $this->assertStringContainsString('até 7 de março de 2031, inclusive', $text);
+        $this->assertStringContainsString('até 07/03/2031, inclusive', $text);
         $this->assertStringContainsString('«Pedir acesso experimental»', $text);
         $this->assertStringContainsString('Sem cartão de crédito. Sem compromisso de subscrição. Sem cobrança automática.', $text);
         $this->assertStringContainsString('consultar e exportar', $text);
@@ -333,7 +352,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
     #[Test]
     public function the_help_article_follows_the_same_opening_rule_as_the_site(): void
     {
-        foreach ([['request', null], ['request', '2030-11-19'], ['self_service', '2031-03-07'], ['off', '2031-03-07']] as [$activation, $until]) {
+        foreach ([['request', null], ['request', '2030-11-19'], ['self_service', null], ['off', '2031-03-07']] as [$activation, $until]) {
             $this->configureArea($activation, $until);
 
             $this->assertNull((new HelpCenter)->find(self::ARTICLE), "{$activation} / ".($until ?? 'sem data'));
@@ -379,5 +398,12 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         config(['lapis.higher_education.experimental_until' => '2031-08-31']);
         $this->get('/planos')->assertInertia(fn (Assert $page) => $page
             ->where('higherEducation', ['open' => true, 'until' => '31 de agosto de 2031']));
+
+        // Com a Educação Especial e Inclusão também aberta, /planos não mistura formatos.
+        $this->configureArea('request', '2031-03-07');
+        $this->get('/planos')->assertInertia(fn (Assert $page) => $page
+            ->where('higherEducation', ['open' => true, 'until' => '31/08/2031'])
+            ->where('experimentalAreas.higherEducation.until', '31/08/2031')
+            ->where('experimentalAreas.accompaniment.until', '07/03/2031'));
     }
 }

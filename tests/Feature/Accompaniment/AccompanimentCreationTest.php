@@ -327,6 +327,35 @@ class AccompanimentCreationTest extends TestCase
     }
 
     #[Test]
+    public function the_create_page_says_whether_the_personal_account_has_students_of_its_own(): void
+    {
+        $this->freezeToday();
+        [$owner, $organization] = $this->personalAccount('Professora Fictícia Sem Alunos');
+        [$other, $otherOrganization] = $this->personalAccount('Outra Professora Fictícia');
+        // Um aluno de OUTRA conta não conta: só a organização atual.
+        $this->unenrolled($otherOrganization, 'Aluno Fictício da Outra Conta');
+
+        $this->actAs($owner, $organization)->get('/acompanhamento/novo')->assertOk()
+            ->assertInertia(fn ($page) => $page->where('hasOwnStudents', false)->has('classes', 0));
+
+        // Um aluno sem turma, da própria conta (o caso típico da Educação Especial e Inclusão).
+        $this->unenrolled($organization, 'Aluno Fictício Sem Turma');
+        $this->actAs($owner, $organization)->get('/acompanhamento/novo')->assertOk()
+            ->assertInertia(fn ($page) => $page->where('hasOwnStudents', true)->has('classes', 0));
+        $this->actAs($other, $otherOrganization)->get('/acompanhamento/novo')->assertOk()
+            ->assertInertia(fn ($page) => $page->where('hasOwnStudents', true));
+    }
+
+    #[Test]
+    public function the_institution_create_page_never_offers_own_students(): void
+    {
+        [$head, , , $school] = $this->school();
+
+        $this->actAs($head, $school)->get('/acompanhamento/novo')->assertOk()
+            ->assertInertia(fn ($page) => $page->where('hasOwnStudents', false));
+    }
+
+    #[Test]
     public function the_responsible_assigns_a_student_of_a_colleagues_class_to_a_member(): void
     {
         [$head, , $professional, $school, $class, $student] = $this->school();

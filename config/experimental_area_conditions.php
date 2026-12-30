@@ -20,13 +20,13 @@
 
 return [
     'accompaniment' => [
-        'version' => 'educacao-especial-experimental-1',
+        'version' => 'educacao-especial-experimental-2',
 
         'title' => 'Condições específicas da experimentação da Educação Especial e Inclusão',
 
         'items' => [
             ['title' => 'É gratuita durante a experimentação', 'body' => '(até :until). Não pede cartão, não há pagamento e não há cobrança automática no fim.'],
-            ['title' => 'A adesão é voluntária.', 'body' => 'Só começa quando pede o acesso e aceita estas condições. Não muda o seu plano e não consome o período experimental do Pro.'],
+            ['title' => 'A adesão é voluntária.', 'body' => 'Só começa quando pede ou ativa o acesso e aceita estas condições. Não muda o seu plano e não consome o período experimental do Pro.'],
             ['title' => 'Depois da experimentação.', 'body' => 'A área passa a estar incluída nos planos Pro e Institucional, sem suplemento. Avisamos na aplicação com pelo menos 30 dias de antecedência antes de qualquer mudança.'],
             ['title' => 'O seu trabalho fica preservado.', 'body' => 'Quando a experimentação termina, nada é apagado por esse motivo: pode consultar o que registou e exportá-lo em Configurações › Perfil, «Exportar os meus dados».'],
             ['title' => 'Sem inteligência artificial.', 'body' => 'A inteligência artificial não é usada no acompanhamento especializado.'],
@@ -42,7 +42,7 @@ return [
             [
                 'heading' => 'Como se aplicam',
                 'body' => [
-                    'A adesão é voluntária. Aplicam-se a si a partir do momento em que as aceita, ao pedir o acesso experimental; ficam registadas a versão e a data. Não há aceitação automática, pré-selecionada nem retroativa.',
+                    'A adesão é voluntária. Aplicam-se a si a partir do momento em que as aceita, ao pedir ou ativar o acesso experimental; ficam registadas a versão e a data. Não há aceitação automática, pré-selecionada nem retroativa.',
                     'Quem não adere não é abrangido, e o seu plano continua exatamente como está.',
                 ],
             ],

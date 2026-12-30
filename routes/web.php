@@ -337,11 +337,17 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::post('ensino-superior/ativar', [HigherEducationActivationController::class, 'store'])
         ->middleware('throttle:10,1,he-activate')->name('higher-education.activation.store');
 
-    // Pedido de acesso a uma área experimental (só com a área em `request`; com `off` dá 404).
+    // Adesão a uma área experimental: o pedido (`request`) ou a ativação (`self_service`); com `off` dá 404.
     // Fora do portão `module:`: é por aqui que se chega à área.
     Route::get('areas-experimentais/{area}', [ExperimentalAreaRequestController::class, 'show'])->name('experimental-areas.request.show');
     Route::post('areas-experimentais/{area}/pedido', [ExperimentalAreaRequestController::class, 'store'])
         ->middleware('throttle:10,1,experimental-area-request')->name('experimental-areas.request');
+    // Ativação pelo próprio (só com a área em `self_service`): aceitar as condições e ativar.
+    Route::post('areas-experimentais/{area}/ativar', [ExperimentalAreaRequestController::class, 'activate'])
+        ->middleware('throttle:10,1,experimental-area-activate')->name('experimental-areas.activate');
+    // O professor retira o próprio pedido pendente (confirmação simples no ecrã).
+    Route::delete('areas-experimentais/{area}/pedido', [ExperimentalAreaRequestController::class, 'destroy'])
+        ->middleware('throttle:10,1,experimental-area-withdraw')->name('experimental-areas.request.withdraw');
 
     // Sala de Aula (Fase 1, experimental): o ecrã projetado da aula. Com a flag
     // `lapis.classroom.enabled` desligada todas respondem 404 (middleware `classroom`,

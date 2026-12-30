@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import { LANDING_PRIMARY } from '@/components/landing/chrome';
 import {
     SPECIAL_EDUCATION,
+    specialEducationCta,
     specialEducationFeatureAccess,
 } from '@/components/landing/experimentalAreas';
 import type { PublicExperimentalAreas } from '@/components/landing/experimentalAreas';
@@ -40,7 +41,8 @@ const props = defineProps<{
 const feature = computed(() => featureFor(props.slug));
 
 /**
- * Com a experimentação aberta, «Pedir acesso experimental» é a ação principal
+ * Com a experimentação aberta, o botão da área («Pedir acesso experimental» ou,
+ * em ativação pelo próprio, «Ativar o acesso experimental») é a ação principal
  * do primeiro ecrã e «Entrar na aplicação» passa a secundária (slot `actions`
  * do PageHero). Fechada, o primeiro ecrã fica o de sempre.
  */
@@ -51,6 +53,9 @@ const openAccess = computed(() =>
                   props.experimentalAreas.accompaniment.until,
               ),
               href: props.experimentalAreas.accompaniment.href,
+              cta: specialEducationCta(
+                  props.experimentalAreas.accompaniment.activation,
+              ),
           }
         : null,
 );
@@ -91,7 +96,7 @@ const ACCESS_CHIPS = [
                             :href="openAccess.href"
                             data-test="feature-access-request"
                         >
-                            {{ SPECIAL_EDUCATION.cta }}
+                            {{ openAccess.cta }}
                             <ArrowRight
                                 aria-hidden="true"
                                 class="transition-transform duration-300 group-hover/cta:translate-x-0.5"

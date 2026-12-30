@@ -241,7 +241,7 @@ class ExperimentalAreaLegalDateTest extends TestCase
         foreach (array_column(self::publicPages(), 0) as $path) {
             $this->get($path)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('experimentalAreas.accompaniment.activation', 'request')
-                ->where('experimentalAreas.accompaniment.until', '30 de junho de 2027'));
+                ->where('experimentalAreas.accompaniment.until', '30/06/2027'));
         }
 
         $this->get(self::START_URL)->assertRedirect();

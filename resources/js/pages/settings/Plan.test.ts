@@ -13,6 +13,7 @@ type MockForm = Record<string, unknown> & {
 
 const mocks = vi.hoisted(() => ({
     forms: [] as MockForm[],
+    withdraw: vi.fn(),
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -41,6 +42,8 @@ vi.mock('@inertiajs/vue3', () => ({
 
         return form;
     },
+    usePage: () => ({ props: { impersonating: null } }),
+    router: { delete: mocks.withdraw },
 }));
 
 const wrappers: VueWrapper[] = [];
@@ -483,6 +486,7 @@ describe('settings/Plan — áreas experimentais', () => {
     const area: ExperimentalAreaState = {
         key: 'accompaniment',
         name: 'Educação Especial e Inclusão',
+        activation: 'request',
         requestUrl: '/areas-experimentais/educacao-especial',
         conditionsUrl: '/condicoes-educacao-especial',
         conditionsAvailable: true,
@@ -491,17 +495,18 @@ describe('settings/Plan — áreas experimentais', () => {
         requestWindow: 'open',
         endedOn: null,
         canRequest: false,
+        canWithdraw: false,
         needsNewAcceptance: false,
         otherAccess: false,
         until: '30/06/2027',
-        untilLabel: '30 de junho de 2027',
+        untilLabel: '30/06/2027',
         endsSoon: false,
         accessUntil: null,
         request: {
             status: 'declined',
             statusLabel: 'Recusado',
-            createdAt: '15 de outubro de 2026',
-            decidedAt: '16 de outubro de 2026',
+            createdAt: '15/10/2026',
+            decidedAt: '16/10/2026',
         },
     };
 
@@ -547,14 +552,14 @@ describe('settings/Plan — áreas experimentais', () => {
                 {
                     ...area,
                     status: 'active',
-                    accessUntil: '15 de junho de 2027',
+                    accessUntil: '15/06/2027',
                 },
             ],
         });
 
         expect(
             wrapper.find('[data-test="experimental-areas-entry"]').text(),
-        ).toContain('Disponível até 15 de junho de 2027');
+        ).toContain('Disponível até 15/06/2027');
         expect(action(wrapper).text()).toBe('Abrir a área');
         expect(action(wrapper).attributes('href')).toBe('/acompanhamento');
     });
@@ -566,7 +571,7 @@ describe('settings/Plan — áreas experimentais', () => {
                     ...area,
                     status: 'unavailable',
                     requestWindow: 'ended',
-                    endedOn: '30 de junho de 2027',
+                    endedOn: '30/06/2027',
                     request: {
                         ...area.request!,
                         status: 'pending',
@@ -580,5 +585,66 @@ describe('settings/Plan — áreas experimentais', () => {
             wrapper.find('[data-test="experimental-area-status-label"]').text(),
         ).toBe('A experimentação terminou');
         expect(action(wrapper).text()).toBe('Ver o pedido');
+    });
+
+    it('um pedido próprio pendente retira-se também daqui', async () => {
+        mocks.withdraw.mockClear();
+        const wrapper = mountPage({
+            experimentalAreas: [
+                {
+                    ...area,
+                    canWithdraw: true,
+                    request: {
+                        ...area.request!,
+                        status: 'pending',
+                        decidedAt: null,
+                    },
+                },
+            ],
+        });
+        const trigger = wrapper.get('[data-test="withdraw-request"]');
+
+        expect(trigger.classes()).toContain('min-h-11');
+        await trigger.trigger('click');
+        await wrapper
+            .get('[data-test="confirm-withdraw-request"]')
+            .trigger('click');
+        expect(mocks.withdraw).toHaveBeenCalledWith(
+            '/areas-experimentais/educacao-especial/pedido',
+            expect.anything(),
+        );
+    });
+
+    it('sem pedido próprio pendente, não há «Retirar o pedido»', () => {
+        const wrapper = mountPage({ experimentalAreas: [area] });
+
+        expect(wrapper.find('[data-test="withdraw-request"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it('em ativação pelo próprio, «Ativar» é o botão e retirar o pendente é uma ligação discreta', () => {
+        const wrapper = mountPage({
+            experimentalAreas: [
+                {
+                    ...area,
+                    activation: 'self_service',
+                    canRequest: true,
+                    canWithdraw: true,
+                    request: {
+                        ...area.request!,
+                        status: 'pending',
+                        decidedAt: null,
+                    },
+                },
+            ],
+        });
+
+        expect(action(wrapper).text()).toBe('Ativar o acesso experimental');
+        expect(
+            wrapper
+                .get('[data-test="withdraw-request"]')
+                .attributes('data-variant'),
+        ).toBe('link');
     });
 });

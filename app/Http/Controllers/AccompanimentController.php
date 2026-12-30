@@ -254,6 +254,9 @@ class AccompanimentController extends Controller
                 ])->all()
                 : [],
             'canCreateStudent' => ! $institutional,
+            // Conta pessoal com alunos seus (com ou sem turma): a pesquisa deles fica à vista. Só a
+            // organização atual (âmbito do tenant), sem leituras cruzadas.
+            'hasOwnStudents' => ! $institutional && Student::query()->exists(),
             'responsibilities' => AccompanimentResponsibility::options(),
             'today' => $organization->today()->toDateString(),
             'defaultDates' => $this->defaultDates($selected->academicYear ?? $resolveYear->forRequest(AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(), $request)),

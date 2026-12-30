@@ -173,20 +173,29 @@ class ExperimentalAccessRequestTest extends TestCase
     }
 
     #[Test]
-    public function with_self_service_there_are_conditions_but_no_requests(): void
+    public function with_self_service_there_are_conditions_and_activation_but_no_new_requests(): void
     {
         $this->open(ExperimentalArea::SELF_SERVICE);
 
         $this->get('/condicoes-educacao-especial')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('legal/Document')
-                ->where('requestAccess', null)
+                ->where('requestAccess', ['area' => 'accompaniment', 'label' => 'Ativar o acesso experimental', 'activation' => 'self_service'])
                 ->where('document.version', ExperimentalAreaConditions::version($this->area())));
 
-        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertNotFound();
-        $this->requestAs($this->teacher, $this->organization)->assertNotFound();
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.activation', ExperimentalArea::SELF_SERVICE)
+                ->where('area.requestWindow', 'open')
+                ->where('area.canRequest', true)
+                ->where('area.endsSoon', false)
+                ->whereNot('conditions', null));
+        // Um envio para o pedido (um ecrã antigo) volta ao ecrã, sem pedido nem aceitação.
+        $this->requestAs($this->teacher, $this->organization)->assertRedirect(self::REQUEST_URL)->assertSessionHasNoErrors();
         $this->actAs($this->teacher, $this->organization)->get('/acompanhamento')->assertForbidden()
-            ->assertInertia(fn (AssertableInertia $page) => $page->component('ModuleUnavailable')->missing('experimentalArea'));
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('ModuleUnavailable')
+                ->where('experimentalArea.activation', ExperimentalArea::SELF_SERVICE)
+                ->where('experimentalArea.canRequest', true));
         $this->assertSame(0, $this->requests());
+        $this->assertSame(0, $this->acceptances());
     }
 
     // ================================================================= condições
@@ -199,7 +208,7 @@ class ExperimentalAccessRequestTest extends TestCase
         $response = $this->get('/condicoes-educacao-especial')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('legal/Document')
                 ->where('document.effective_from', '2026-10-01')
-                ->where('requestAccess', ['area' => 'accompaniment', 'label' => 'Pedir acesso experimental']));
+                ->where('requestAccess', ['area' => 'accompaniment', 'label' => 'Pedir acesso experimental', 'activation' => 'request']));
 
         /** @var array{sections: list<array{heading: string, body: list<string>}>, intro: string, related: list<array{href: string}>} $document */
         $document = $response->viewData('page')['props']['document'];
@@ -678,12 +687,12 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->assertTrue(ExperimentalAreaConditions::isCurrent($this->organization, $request->acceptance_id, $this->area()));
 
         // Uma versão nova das condições da área já não é a aceite.
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-3']);
         $this->assertNull(ExperimentalAreaConditions::currentAcceptance($this->organization, $this->teacher, $this->area()));
         $this->assertFalse(ExperimentalAreaConditions::isCurrent($this->organization, $request->acceptance_id, $this->area()));
 
         // De volta à versão aceite, a aprovação passa, com os documentos gerais antigos na aceitação.
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-1']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
         $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasNoErrors();
         $this->assertSame(ExperimentalAccessRequestStatus::Approved, $request->refresh()->status);
     }
@@ -742,7 +751,7 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->assertNotSame($request->acceptance_id, $request->refresh()->acceptance_id);
 
         // Uma versão nova do texto tem o mesmo efeito.
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-3']);
         $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasErrors('request');
         $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
 
@@ -856,7 +865,7 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('experimental-areas/Request')
                 ->where('area.requestWindow', 'ended')
-                ->where('area.endedOn', '30 de junho de 2027')
+                ->where('area.endedOn', '30/06/2027')
                 ->where('area.request.status', 'pending')
                 ->where('area.needsNewAcceptance', false)
                 ->where('area.canRequest', false));
@@ -874,7 +883,7 @@ class ExperimentalAccessRequestTest extends TestCase
     {
         $this->open();
         $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-3']);
 
         // Aberta: pede-se a nova aceitação, no mesmo pedido.
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
@@ -937,7 +946,7 @@ class ExperimentalAccessRequestTest extends TestCase
 
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('area.requestWindow', 'ended')
-                ->where('area.endedOn', '30 de junho de 2027')
+                ->where('area.endedOn', '30/06/2027')
                 ->where('area.status', ExperimentalAreaActivation::UNAVAILABLE)
                 ->where('area.canRequest', false)
                 ->where('area.until', null));
@@ -948,7 +957,7 @@ class ExperimentalAccessRequestTest extends TestCase
     }
 
     #[Test]
-    public function self_service_shows_the_screen_only_with_history_and_takes_no_new_requests(): void
+    public function in_self_service_a_pending_request_can_still_be_approved_or_is_closed_by_activating(): void
     {
         $this->open();
         $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
@@ -956,20 +965,20 @@ class ExperimentalAccessRequestTest extends TestCase
 
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('experimental-areas/Request')
-                ->where('area.requestWindow', 'closed')
+                ->where('area.requestWindow', 'open')
                 ->where('area.status', ExperimentalAreaActivation::AVAILABLE)
                 ->where('area.request.status', 'pending')
                 ->where('area.needsNewAcceptance', false)
-                ->where('area.canRequest', false));
+                ->where('area.canRequest', true)
+                ->where('area.canWithdraw', true));
 
-        // Enviar volta ao ecrã sem nova aceitação nem novo pedido.
+        // Enviar para o pedido volta ao ecrã sem nova aceitação nem novo pedido.
         $this->requestAs($this->teacher, $this->organization)->assertRedirect(self::REQUEST_URL)->assertSessionHasNoErrors();
         $this->assertSame(1, $this->requests());
         $this->assertSame(1, $this->acceptances());
 
-        // A entrada em Configurações › Plano mantém-se para quem tem história.
         $this->actAs($this->teacher, $this->organization)->get('/settings/plan')->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('experimentalAreas.0.requestWindow', 'closed')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('experimentalAreas.0.requestWindow', 'open')
                 ->where('experimentalAreas.0.request.status', 'pending'));
 
         // O pendente continua a poder ser aprovado pela plataforma (passagem à Fase 2).
@@ -985,9 +994,9 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
 
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.untilLabel', '30 de junho de 2027')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.untilLabel', '30/06/2027')
                 ->where('area.until', '30/06/2027')
-                ->where('area.request.createdAt', '5 de janeiro de 2027'));
+                ->where('area.request.createdAt', '05/01/2027'));
     }
 
     #[Test]
@@ -1072,7 +1081,7 @@ class ExperimentalAccessRequestTest extends TestCase
         // A 14 dias do fim (30/06 às 23:59:59), com aviso.
         $this->travelTo(Carbon::parse('2027-06-17 00:00:00', 'Europe/Lisbon'));
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.endsSoon', true)->where('area.untilLabel', '30 de junho de 2027'));
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.endsSoon', true)->where('area.untilLabel', '30/06/2027'));
 
         // Com os pedidos fechados, nunca.
         $this->open(ExperimentalArea::OFF);
@@ -1099,9 +1108,9 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->open(until: '2027-07-31');
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
             ->assertInertia(fn (AssertableInertia $page) => $page->where('area.status', ExperimentalAreaActivation::ACTIVE)
-                ->where('area.accessUntil', '30 de junho de 2027')
+                ->where('area.accessUntil', '30/06/2027')
                 ->where('area.until', '31/07/2027')
-                ->where('area.untilLabel', '31 de julho de 2027'));
+                ->where('area.untilLabel', '31/07/2027'));
     }
 
     #[Test]
@@ -1127,7 +1136,7 @@ class ExperimentalAccessRequestTest extends TestCase
 
         // Depois do fim: a página pública desaparece, mas quem aceitou lê o texto que aceitou.
         $this->travelTo(Carbon::parse('2027-07-01 00:00:00', 'Europe/Lisbon'));
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-3']);
         $this->app['auth']->guard('web')->logout();
         $this->get('/condicoes-educacao-especial')->assertNotFound();
         $this->actingAs($other)->get('/condicoes-educacao-especial')->assertNotFound();
@@ -1135,13 +1144,13 @@ class ExperimentalAccessRequestTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->component('legal/Document')
                 ->where('requestAccess', null)
                 ->where('document.accepted_copy', true)
-                ->where('document.version', 'educacao-especial-experimental-1')
+                ->where('document.version', 'educacao-especial-experimental-2')
                 ->where('document.sections', $text['sections']));
 
         // Com a área desligada, o mesmo; o ecrã do pedido abre para quem tem história, sem pedir.
         $this->travelBack();
         $this->freezeToday(self::TODAY);
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-1']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
         $this->open(ExperimentalArea::OFF);
         $this->actingAs($this->teacher)->get('/condicoes-educacao-especial')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('requestAccess', null)->where('document.accepted_copy', true));
@@ -1186,10 +1195,11 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->actAs($other, $other->personalOrganization())->get('/settings/plan')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->missing('experimentalAreas'));
 
-        // Em `self_service` (sem pedido), sem história não há entrada nem ecrã do pedido.
+        // Em `self_service` a adesão está aberta: a entrada aparece também sem história, para ativar.
         $this->open(ExperimentalArea::SELF_SERVICE);
         $this->actAs($other, $other->personalOrganization())->get('/settings/plan')->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->missing('experimentalAreas'));
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('experimentalAreas.0.activation', ExperimentalArea::SELF_SERVICE)
+                ->where('experimentalAreas.0.canRequest', true));
     }
 
     #[Test]
@@ -1290,7 +1300,7 @@ class ExperimentalAccessRequestTest extends TestCase
         unset($conditions['version']);
 
         $this->assertSame(
-            ['educacao-especial-experimental-1' => '6849966be981d18b30dfb5439f115f45c8d68b77b3412a91603e5305da8c4320'],
+            ['educacao-especial-experimental-2' => '7a94ccf7556dfc549b3d146015b5c6d743a639e890d4ca19cb8523c5755e592f'],
             [$version => hash('sha256', (string) json_encode($conditions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))],
             'O texto das condições mudou: muda a `version`, atualiza aqui o hash e, depois da primeira aceitação, avisa com pelo menos 30 dias (docs/backoffice.md).',
         );
@@ -1335,7 +1345,7 @@ class ExperimentalAccessRequestTest extends TestCase
 
         $csv = $this->exportedFile($this->teacher, $this->organization, 'configuracao/areas-experimentais.csv');
         $this->assertIsString($csv);
-        foreach (['Aceitação das condições', 'Pedido de acesso experimental', 'Recusado', 'educacao-especial-experimental-1', '2027-06-30'] as $expected) {
+        foreach (['Aceitação das condições', 'Pedido de acesso experimental', 'Recusado', 'educacao-especial-experimental-2', '2027-06-30'] as $expected) {
             $this->assertStringContainsString($expected, $csv);
         }
         // Só metadados: nem o texto das condições, nem os pedidos de outra conta.

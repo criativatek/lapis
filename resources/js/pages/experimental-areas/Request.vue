@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { FlaskConical } from '@lucide/vue';
-import { computed, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
-import { experimentalAreaStatusMessage } from '@/components/experimental-areas/types';
+import {
+    experimentalAreaJoinLabel,
+    experimentalAreaStatusMessage,
+} from '@/components/experimental-areas/types';
+import WithdrawRequestButton from '@/components/experimental-areas/WithdrawRequestButton.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -24,6 +28,8 @@ const props = defineProps<{
         acceptance: string;
     } | null;
     supportSession: boolean;
+    /** Se a conta já tem a autenticação de dois fatores: sem ela, recomenda-se (nunca se exige). */
+    twoFactorEnabled: boolean;
 }>();
 
 // `area` só chega como erro do servidor (pedido duplicado ou conta que já não pode aderir).
@@ -69,19 +75,42 @@ const title = computed(() => {
     return `${name} — experimentação gratuita`;
 });
 
-const submitLabel = computed(() => {
-    if (props.area.needsNewAcceptance) {
-        return 'Confirmar as condições atuais';
-    }
+const selfService = computed(() => props.area.activation === 'self_service');
 
-    return props.area.request?.status === 'declined' ||
-        props.area.request?.status === 'cancelled'
-        ? 'Pedir novamente'
-        : 'Pedir acesso experimental';
-});
+// Depois de retirar, só se promete voltar a aderir com a adesão aberta e uma conta que pode aderir.
+const canRejoin = computed(
+    () =>
+        props.area.requestWindow === 'open' &&
+        props.area.status === 'available',
+);
 
+// Em ativação pelo próprio com um pendente, ativar é a ação principal e retirar fica discreto, depois.
+const subtleWithdraw = computed(
+    () => selfService.value && props.area.canRequest,
+);
+
+// O erro de retirar chega à página (`errors.request`): mostra-se aqui, fora do botão, que pode
+// desaparecer entretanto (o pedido deixou de estar pendente).
+const page = usePage();
+const withdrawError = computed(
+    () => (page.props.errors as Record<string, string> | undefined)?.request,
+);
+
+// Depois de retirar, o foco vai para a frase do estado novo («Retirou o pedido de …»).
+const statusLine = ref<HTMLElement | null>(null);
+
+async function focusStatus(): Promise<void> {
+    await nextTick();
+    statusLine.value?.focus();
+}
+const submitLabel = computed(() => experimentalAreaJoinLabel(props.area));
+
+// Em ativação pelo próprio, aceitar e ativar num só passo; no pedido, enviar o pedido.
 function submit(): void {
-    form.post(`${props.area.requestUrl}/pedido`, { preserveScroll: true });
+    form.post(
+        `${props.area.requestUrl}/${selfService.value ? 'ativar' : 'pedido'}`,
+        { preserveScroll: true },
+    );
 }
 </script>
 
@@ -93,14 +122,18 @@ function submit(): void {
             :title="title"
             :description="
                 area.canRequest
-                    ? 'Leia as condições e peça o acesso. A resposta aparece nesta página e em Configurações › Plano.'
+                    ? selfService
+                        ? 'Leia as condições e ative o acesso. A área fica disponível de imediato.'
+                        : 'Leia as condições e peça o acesso. A resposta aparece nesta página e em Configurações › Plano.'
                     : 'O estado do seu acesso a esta área.'
             "
         />
 
         <p
             v-if="message"
-            class="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4 text-sm"
+            ref="statusLine"
+            tabindex="-1"
+            class="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             role="status"
             data-test="experimental-area-status"
         >
@@ -110,6 +143,16 @@ function submit(): void {
             />
             <span>{{ message }}</span>
         </p>
+
+        <!-- O próprio pedido pendente pode retirar-se, com uma confirmação simples. -->
+        <WithdrawRequestButton
+            v-if="area.canWithdraw && !subtleWithdraw"
+            :request-url="area.requestUrl"
+            :activation="area.activation"
+            :can-rejoin="canRejoin"
+            :on-withdrawn="focusStatus"
+        />
+        <InputError :message="withdrawError" />
 
         <!-- Últimos dias da campanha: um pedido feito agora pode não chegar a ser
              decidido. Diz-se a data do fim, sem prometer prazos de resposta. -->
@@ -182,12 +225,27 @@ function submit(): void {
                 >
             </p>
 
+            <!-- Recomenda-se, não se exige: a área guarda dados de alunos. -->
+            <p
+                v-if="!twoFactorEnabled"
+                class="text-sm text-muted-foreground"
+                data-test="experimental-area-two-factor"
+            >
+                Recomendamos que ative a autenticação de dois fatores, em
+                <Link
+                    href="/settings/security"
+                    class="underline underline-offset-4"
+                    >Configurações › Segurança</Link
+                >: protege a sua conta e os dados dos alunos que vai registar.
+            </p>
+
             <p
                 v-if="supportSession"
                 class="text-sm text-muted-foreground"
                 role="note"
             >
-                Numa sessão de suporte não é possível pedir o acesso em nome do
+                Numa sessão de suporte não é possível
+                {{ selfService ? 'ativar' : 'pedir' }} o acesso em nome do
                 professor.
             </p>
 
@@ -212,6 +270,16 @@ function submit(): void {
                 {{ submitLabel }}
             </Button>
         </form>
+
+        <!-- Ativar é a ação principal: o pendente retira-se aqui, discretamente. -->
+        <WithdrawRequestButton
+            v-if="area.canWithdraw && subtleWithdraw"
+            :request-url="area.requestUrl"
+            :activation="area.activation"
+            :can-rejoin="canRejoin"
+            subtle
+            :on-withdrawn="focusStatus"
+        />
 
         <p
             v-if="

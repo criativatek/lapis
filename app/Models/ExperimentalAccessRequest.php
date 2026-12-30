@@ -12,7 +12,8 @@ use LogicException;
 /**
  * Um pedido de acesso a uma área experimental. SEM TEXTO LIVRE: quem pediu, que área, o estado e
  * quem decidiu — nunca dados de alunos. Nunca se apaga; muda só de estado, uma vez, de pendente para
- * aprovado, recusado ou anulado. Os campos escrevem-se só pelas ações (`forceFill`).
+ * aprovado, recusado, encerrado sem decisão ou retirado pelo próprio professor. Os campos escrevem-se
+ * só pelas ações (`forceFill`).
  *
  * @property int $id
  * @property string $ulid
