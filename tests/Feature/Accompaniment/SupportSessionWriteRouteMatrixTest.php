@@ -21,8 +21,9 @@ use Throwable;
 
 /**
  * A MATRIZ DA SESSÃO DE SUPORTE: cada rota de escrita (POST/PUT/PATCH/DELETE) da Educação
- * Especial e Inclusão (`accompaniment.*`), das medidas da turma (`interventions.*`, seletivas e adicionais
- * incluídas) e da caracterização pedagógica (`*characterisation*`) recusa com 403 quando a sessão tem `impersonator_id`.
+ * Especial e Inclusão (`accompaniment.*`), das medidas da turma (`interventions.*`, seletivas
+ * e adicionais incluídas), da caracterização pedagógica (`*characterisation*`) e as de
+ * ALSO_COVERED (exceções às adaptações) recusa com 403 quando a sessão tem `impersonator_id`.
  *
  * Percorre as rotas REGISTADAS: uma rota nova nestes nomes sem a guarda faz este teste falhar.
  * Chama a ação do controlador diretamente — sem associação de modelos nem middleware — com a
@@ -49,6 +50,16 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
     private const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
     /**
+     * Rotas de escrita fora destes nomes que mexem no mesmo: como correu, num elemento de
+     * avaliação, uma adaptação de uma medida (da turma ou ancorada no aluno).
+     *
+     * @var list<string>
+     */
+    private const ALSO_COVERED = [
+        'instruments.students.adaptation-exception',
+    ];
+
+    /**
      * @return list<RouteDefinition>
      */
     private function coveredRoutes(): array
@@ -58,6 +69,7 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         foreach (Route::getRoutes()->getRoutes() as $route) {
             $name = (string) $route->getName();
             $covered = str_starts_with($name, 'accompaniment.')
+                || in_array($name, self::ALSO_COVERED, true)
                 || str_starts_with($name, 'interventions.')
                 || str_contains($name, 'characterisation');
 
@@ -109,6 +121,7 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         $this->assertContains('classes.characterisation-imports.preview', $checked);
         $this->assertContains('classes.characterisation-imports.store', $checked);
         $this->assertContains('accompaniment.syntheses.store', $checked);
+        $this->assertContains('instruments.students.adaptation-exception', $checked);
         foreach (['store', 'bulk-status', 'update', 'status.update', 'reviews.store', 'destroy', 'batch.destroy'] as $intervention) {
             $this->assertContains("interventions.{$intervention}", $checked);
         }
