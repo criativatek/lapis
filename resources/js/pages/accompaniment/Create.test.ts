@@ -91,6 +91,14 @@ describe('accompaniment/Create', () => {
         mocks.get.mockReset();
     });
 
+    it('without any class, it starts on the new student without a class', () => {
+        const empty = mount(Create, { props: props({ classes: [] }) });
+        const withClass = mount(Create, { props: props() });
+
+        expect((empty.find('input[value="new"]').element as HTMLInputElement).checked).toBe(true);
+        expect((withClass.find('input[value="existing"]').element as HTMLInputElement).checked).toBe(true);
+    });
+
     it('warns, wherever free text is asked, not to write diagnoses or health data', () => {
         const wrapper = mount(Create, { props: props() });
 

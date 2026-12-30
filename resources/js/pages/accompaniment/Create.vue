@@ -40,7 +40,9 @@ const props = defineProps<Props>();
 const institutional = computed(() => props.mode === 'institution');
 
 const form = useForm({
-    mode: 'existing' as 'existing' | 'new',
+    // Sem turmas (uma conta nova, quem só acompanha), o ponto de partida é o aluno novo, sem turma:
+    // «uma das minhas turmas» abriria com uma lista vazia.
+    mode: (props.classes.length === 0 && props.canCreateStudent ? 'new' : 'existing') as 'existing' | 'new',
     student: '',
     identification_kind: 'pseudonym' as 'pseudonym' | 'initials' | 'name',
     identification_text: '',
