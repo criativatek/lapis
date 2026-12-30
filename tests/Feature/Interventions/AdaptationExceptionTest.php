@@ -339,7 +339,7 @@ class AdaptationExceptionTest extends ClassAccessTestCase
         $this->register()->assertRedirect();
         $this->asTenant(function (): void {
             $history = app(EnrollmentHistory::class);
-            $this->assertContains('exceções à aplicação de adaptações', $history->needsConfirmation($this->student));
+            $this->assertContains('exceções às adaptações', $history->needsConfirmation($this->student));
             $this->assertSame([$this->student->id], array_keys($history->labelsNeedingConfirmationIn($this->class)));
         });
     }

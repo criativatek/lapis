@@ -294,7 +294,7 @@ class InstrumentStudentCommentsTest extends TestCase
 
             $history = app(EnrollmentHistory::class);
             $this->assertSame([], $history->blocking($one));
-            $this->assertSame(['comentários nos elementos de avaliação'], $history->needsConfirmation($one));
+            $this->assertSame(['observações nos elementos de avaliação'], $history->needsConfirmation($one));
             $this->assertSame([], $history->needsConfirmation($two));
 
             $this->actingAs($this->user)->delete("/classes/{$class->ulid}/students/{$one->ulid}");

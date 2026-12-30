@@ -318,7 +318,7 @@ class EnrollmentController extends Controller
             Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => ($onTheRoll->student->identity->display_name ?? 'este aluno')
-                    .' tem '.implode(' e ', $needsConfirmation).'. Confirme a remoção para os apagar.',
+                    .' tem '.implode(' e ', $needsConfirmation).'. Confirme a remoção para as apagar.',
             ]);
 
             return back();

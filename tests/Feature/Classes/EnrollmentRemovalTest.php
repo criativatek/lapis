@@ -599,7 +599,7 @@ class EnrollmentRemovalTest extends TestCase
         $toast = $this->toast();
         $this->assertSame('error', $toast['type']);
         $this->assertSame(
-            'Maria Comentada tem comentários nos elementos de avaliação. Confirme a remoção para os apagar.',
+            'Maria Comentada tem observações nos elementos de avaliação. Confirme a remoção para as apagar.',
             $toast['message'],
         );
         $this->assertNotNull(Enrollment::withoutGlobalScopes()->find($enrollment->id));
@@ -658,7 +658,7 @@ class EnrollmentRemovalTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('students.0.removal_discards', [])
                 ->where('students.1.can_be_removed', true)
-                ->where('students.1.removal_discards', ['comentários nos elementos de avaliação'])
+                ->where('students.1.removal_discards', ['observações nos elementos de avaliação'])
                 ->where('students.2.can_be_removed', false)
                 ->where('students.2.removal_discards', [])
                 ->etc());
