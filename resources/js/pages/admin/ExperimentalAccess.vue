@@ -32,6 +32,8 @@ type Area = {
     key: string;
     name: string;
     activation: 'off' | 'request' | 'self_service';
+    /** Sem a versão legal que descreve a área em vigor, a área está fechada seja qual for o modo. */
+    legalTextInForce: boolean;
     endsOn: string | null;
     pending: number;
     /** O último pedido pendente à vista: «Aprovar todos» só aprova até esse. */
@@ -70,6 +72,15 @@ const statusClasses: Record<Row['status'], string> = {
     declined: 'bg-muted text-muted-foreground',
     cancelled: 'bg-muted text-muted-foreground',
 };
+
+/** O estado da área no resumo: um modo ligado sem a versão legal em vigor continua fechado. */
+function activationLabel(area: Area): string {
+    if (area.activation !== 'off' && !area.legalTextInForce) {
+        return 'Fechada: falta a versão legal em vigor';
+    }
+
+    return activationLabels[area.activation];
+}
 
 function filter(): void {
     router.get(
@@ -149,7 +160,9 @@ function decodeLabel(label: string): string {
             <div class="text-sm">
                 <p class="font-medium">{{ area.name }}</p>
                 <p class="text-muted-foreground">
-                    {{ activationLabels[area.activation] }}
+                    <span data-test="experimental-area-activation">{{
+                        activationLabel(area)
+                    }}</span>
                     <template v-if="area.endsOn">
                         · até {{ area.endsOn }}</template
                     >

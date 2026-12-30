@@ -33,7 +33,7 @@ const row = {
     grantExpiresAt: null,
 };
 
-function mountPage() {
+function mountPage(areaOverrides: { legalTextInForce?: boolean } = {}) {
     return mount(ExperimentalAccess, {
         props: {
             requests: { data: [row], links: [], total: 1 },
@@ -44,9 +44,11 @@ function mountPage() {
                     key: 'accompaniment',
                     name: 'Educação Especial e Inclusão',
                     activation: 'request' as const,
+                    legalTextInForce: true,
                     endsOn: '30/06/2027',
                     pending: 1,
                     lastPendingUlid: row.ulid,
+                    ...areaOverrides,
                 },
             ],
         },
@@ -54,6 +56,22 @@ function mountPage() {
 }
 
 describe('admin/ExperimentalAccess', () => {
+    it('com pedidos e a versão legal em vigor, o resumo diz que os pedidos estão abertos', () => {
+        const label = mountPage().find(
+            '[data-test="experimental-area-activation"]',
+        );
+
+        expect(label.text()).toBe('Pedidos abertos');
+    });
+
+    it('sem a versão legal em vigor, o resumo diz que a área está fechada e porquê', () => {
+        const label = mountPage({ legalTextInForce: false }).find(
+            '[data-test="experimental-area-activation"]',
+        );
+
+        expect(label.text()).toBe('Fechada: falta a versão legal em vigor');
+    });
+
     it('no telemóvel, cada pedido é um cartão com o estado e as três ações', () => {
         const card = mountPage().find('[data-test="experimental-access-card"]');
 

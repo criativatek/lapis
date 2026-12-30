@@ -273,7 +273,8 @@ describe('experimental-areas/Request', () => {
         const wrapper = mount(Request, {
             props: {
                 area: area({ canRequest: false, requestWindow: 'closed' }),
-                conditions,
+                // Fechados, o servidor não envia o resumo das condições.
+                conditions: null,
                 supportSession: false,
             },
         });

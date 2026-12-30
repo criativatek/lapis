@@ -17,11 +17,12 @@ import { Button } from '@/components/ui/button';
  */
 const props = defineProps<{
     area: ExperimentalAreaState;
+    /** Só com os pedidos abertos: fechados não há formulário, e o servidor não o envia. */
     conditions: {
         version: string;
         items: { title: string; body: string }[];
         acceptance: string;
-    };
+    } | null;
     supportSession: boolean;
 }>();
 
@@ -32,13 +33,13 @@ const form = useForm<{
     accept: boolean;
     area?: string;
 }>({
-    version: props.conditions.version,
+    version: props.conditions?.version ?? '',
     until: props.area.until,
     accept: false,
 });
 
 watch(
-    () => [props.conditions.version, props.area.until] as const,
+    () => [props.conditions?.version ?? '', props.area.until] as const,
     ([version, until]) => {
         form.version = version;
         form.until = until;
@@ -149,7 +150,7 @@ function submit(): void {
         </p>
 
         <form
-            v-if="showForm"
+            v-if="showForm && conditions"
             class="space-y-4"
             data-test="experimental-area-request-form"
             @submit.prevent="submit"

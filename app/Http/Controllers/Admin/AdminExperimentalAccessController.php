@@ -66,6 +66,9 @@ class AdminExperimentalAccessController extends Controller
                 'key' => $area->key(),
                 'name' => ExperimentalAreaPages::name($area),
                 'activation' => $area->activation(),
+                // Com um modo ligado, a área continua fechada sem a versão legal que a descreve em vigor:
+                // o resumo di-lo, em vez de anunciar pedidos que ninguém consegue fazer.
+                'legalTextInForce' => $area->legalTextInForce(),
                 'endsOn' => $area->endsAt((string) config('app.timezone'))?->setTimezone((string) config('app.timezone'))->format('d/m/Y'),
                 'pending' => ExperimentalAccessRequest::query()->withoutGlobalScope('organization')
                     ->where('module_key', $area->key())->where('status', ExperimentalAccessRequestStatus::Pending->value)->count(),
