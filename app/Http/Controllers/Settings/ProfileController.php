@@ -83,6 +83,9 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
+        // Os dados da conta não se alteram numa sessão de suporte (ver EnforceSupportSessionAccountBoundaries).
+        $this->refuseDuringImpersonation($request);
+
         $request->user()->fill($request->validated());
 
         if ($request->user()->isDirty('email')) {
@@ -149,6 +152,8 @@ class ProfileController extends Controller
      */
     public function destroy(ProfileDeleteRequest $request, DeleteUserAccount $deleteUserAccount): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
+
         $user = $request->user();
 
         try {

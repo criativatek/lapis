@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Admin\EndSupportSession;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StartSupportAccessRequest;
 use App\Models\Organization;
@@ -9,6 +10,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
@@ -41,6 +43,8 @@ class AdminImpersonateController extends Controller
             'impersonator_id' => Auth::id(),
             'support_access_id' => $accessId,
         ]);
+        // A confirmação da palavra-passe é de quem a fez: não passa para a conta do professor.
+        session()->forget('auth.password_confirmed_at');
         $this->audit(
             $organization,
             'admin.impersonation_started',
@@ -58,27 +62,25 @@ class AdminImpersonateController extends Controller
         return redirect('/dashboard');
     }
 
-    public function stop(): RedirectResponse
+    public function stop(Request $request, EndSupportSession $endSupportSession): RedirectResponse
     {
-        $impersonatorId = session()->pull('impersonator_id');
-        $accessId = session()->pull('support_access_id');
-
-        if ($impersonatorId === null) {
+        if (! $request->session()->has('impersonator_id')) {
             abort(403);
         }
 
         $impersonated = User::find(Auth::id()); // the teacher we are currently viewing as
-        Auth::login(User::query()->where('id', $impersonatorId)->firstOrFail());
+        $technician = $endSupportSession->end($request->session(), $impersonated);
 
-        $organization = $impersonated?->personalOrganization();
-        if ($organization !== null) {
-            $this->audit(
-                $organization,
-                'admin.impersonation_stopped',
-                "Impersonação terminada de {$impersonated->email}.",
-                ['support_access_id' => $accessId],
-            );
+        if ($technician === null) {
+            // Sem o técnico, a sessão não fica na conta do professor.
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect('/');
         }
+
+        Auth::login($technician);
 
         return redirect('/admin');
     }
