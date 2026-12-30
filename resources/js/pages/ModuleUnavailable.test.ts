@@ -218,4 +218,27 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
                 .text(),
         ).toBe('Ver o pedido');
     });
+
+    it('depois de retirar o pedido, diz que o retirou e convida a pedir novamente', () => {
+        const wrapper = mount(ModuleUnavailable, {
+            props: {
+                canManagePlan: true,
+                experimental: true,
+                experimentalArea: {
+                    ...base,
+                    request: {
+                        status: 'withdrawn',
+                        statusLabel: 'Retirado pelo professor',
+                        createdAt: '15/10/2026',
+                        decidedAt: '16/10/2026',
+                    },
+                },
+            },
+        });
+
+        expect(wrapper.text()).toContain(
+            'Retirou o pedido de 15/10/2026. Pode voltar a pedir quando quiser.',
+        );
+        expect(wrapper.text()).toContain('Pedir novamente');
+    });
 });

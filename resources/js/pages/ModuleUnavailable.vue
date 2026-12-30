@@ -33,7 +33,8 @@ const requestLabel = computed(() => {
     }
 
     return area?.request?.status === 'declined' ||
-        area?.request?.status === 'cancelled'
+        area?.request?.status === 'cancelled' ||
+        area?.request?.status === 'withdrawn'
         ? 'Pedir novamente'
         : undefined;
 });
@@ -57,7 +58,8 @@ const description = computed(() => {
             area.canRequest &&
             !area.needsNewAcceptance &&
             area.request?.status !== 'declined' &&
-            area.request?.status !== 'cancelled';
+            area.request?.status !== 'cancelled' &&
+            area.request?.status !== 'withdrawn';
 
         return fresh
             ? `Pode pedir o acesso experimental gratuito${area.untilLabel ? ` até ${area.untilLabel}` : ''}. Leia as condições e envie o pedido num só passo.`
