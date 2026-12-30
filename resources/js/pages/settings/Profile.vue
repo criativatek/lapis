@@ -46,12 +46,13 @@ const closure = computed(() => page.props.closure as ClosureStatus | null);
 const email = ref(String(user.value.email ?? ''));
 const identityConfirmed = ref(false);
 const emailChanged = computed(() => email.value !== user.value.email);
+// Voltar ao email original deixa de pedir o campo; depois de confirmar a identidade, também não.
 const asksForPassword = computed(
     () =>
-        Boolean(page.props.errors?.current_password) ||
-        (page.props.emailChangeNeedsPassword !== false &&
-            !identityConfirmed.value &&
-            emailChanged.value),
+        emailChanged.value &&
+        !identityConfirmed.value &&
+        (page.props.emailChangeNeedsPassword !== false ||
+            Boolean(page.props.errors?.current_password)),
 );
 
 const {
@@ -148,6 +149,7 @@ const canRestoreBackup = computed(() =>
             v-bind="ProfileController.update.form()"
             class="space-y-6"
             @success="identityConfirmed = false"
+            @error="identityConfirmed = false"
             v-slot="{ errors, processing }"
         >
             <div class="grid gap-2">
@@ -177,6 +179,14 @@ const canRestoreBackup = computed(() =>
                     placeholder="Endereço de email"
                 />
                 <InputError class="mt-2" :message="errors.email" />
+                <p
+                    v-if="emailChanged"
+                    class="text-sm text-muted-foreground"
+                    data-test="email-change-verification-hint"
+                >
+                    Vamos enviar uma ligação para o novo endereço. Até a
+                    confirmar, só o perfil fica disponível no Lapispro.
+                </p>
             </div>
 
             <div
@@ -212,7 +222,14 @@ const canRestoreBackup = computed(() =>
                     >
                     <InputError :message="passkeyError ?? undefined" />
                 </div>
-                <InputError class="mt-2" :message="errors.current_password" />
+                <InputError
+                    class="mt-2"
+                    :message="
+                        emailChanged && !identityConfirmed
+                            ? errors.current_password
+                            : undefined
+                    "
+                />
             </div>
 
             <p
@@ -253,27 +270,50 @@ const canRestoreBackup = computed(() =>
 
         <div class="grid gap-3 sm:grid-cols-2">
             <div class="rounded-lg border border-border p-4 text-sm">
+                <span
+                    v-if="supportSession"
+                    class="font-medium text-muted-foreground"
+                    aria-disabled="true"
+                    data-test="data-export-disabled"
+                    >Exportar os meus dados</span
+                >
                 <Link
+                    v-else
                     href="/data-exports"
                     class="font-medium text-primary hover:underline"
                     >Exportar os meus dados</Link
                 >
                 <p class="mt-1 text-muted-foreground">
-                    Uma cópia dos dados a que a sua conta tem acesso.
+                    {{
+                        supportSession
+                            ? readOnlySentence
+                            : 'Uma cópia dos dados a que a sua conta tem acesso.'
+                    }}
                 </p>
             </div>
             <div
                 v-if="canRestoreBackup"
                 class="rounded-lg border border-border p-4 text-sm"
             >
+                <span
+                    v-if="supportSession"
+                    class="font-medium text-muted-foreground"
+                    aria-disabled="true"
+                    data-test="data-import-disabled"
+                    >Importar dados</span
+                >
                 <Link
+                    v-else
                     href="/data-imports/create"
                     class="font-medium text-primary hover:underline"
                     >Importar dados</Link
                 >
                 <p class="mt-1 text-muted-foreground">
-                    Restaure dados a partir de uma exportação criada pelo
-                    Lapispro.
+                    {{
+                        supportSession
+                            ? readOnlySentence
+                            : 'Restaure dados a partir de uma exportação criada pelo Lapispro.'
+                    }}
                 </p>
             </div>
         </div>

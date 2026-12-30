@@ -6,6 +6,7 @@ import Profile from './Profile.vue';
 const state = vi.hoisted(() => ({
     props: {} as Record<string, unknown>,
     passkeySuccess: null as null | (() => void),
+    formErrors: {} as Record<string, string>,
     verify: vi.fn(),
 }));
 
@@ -46,7 +47,10 @@ vi.mock('@inertiajs/vue3', () => ({
                 h(
                     'form',
                     { 'data-test': 'profile-form' },
-                    slots.default?.({ errors: {}, processing: false }),
+                    slots.default?.({
+                        errors: state.formErrors,
+                        processing: false,
+                    }),
                 ),
     }),
     usePage: () => ({ url: '/settings/profile', props: state.props }),
@@ -99,6 +103,7 @@ describe('Configurações › Perfil', () => {
             errors: {},
         };
         state.verify.mockReset();
+        state.formErrors = {};
         state.passkeySuccess = null;
     });
 
@@ -194,6 +199,55 @@ describe('Configurações › Perfil', () => {
 
         expect(page.find('[data-test="email-change-password"]').exists()).toBe(
             false,
+        );
+    });
+
+    it('ao escrever outro email, diz que a ligação vai para o novo endereço', async () => {
+        const page = mountProfile();
+        const hint = '[data-test="email-change-verification-hint"]';
+
+        expect(page.find(hint).exists()).toBe(false);
+        await page.get('#email').setValue('outro@example.test');
+        expect(page.get(hint).text()).toContain(
+            'Vamos enviar uma ligação para o novo endereço.',
+        );
+    });
+
+    it('o erro da palavra-passe não convive com a identidade confirmada, e voltar ao email original tira o campo', async () => {
+        state.props.hasPasskeys = true;
+        state.props.errors = {
+            current_password: 'A palavra-passe está incorreta.',
+        };
+        state.formErrors = {
+            current_password: 'A palavra-passe está incorreta.',
+        };
+        const page = mountProfile();
+
+        await page.get('#email').setValue('outro@example.test');
+        expect(page.text()).toContain('A palavra-passe está incorreta.');
+
+        state.passkeySuccess?.();
+        await page.vm.$nextTick();
+        expect(page.text()).not.toContain('A palavra-passe está incorreta.');
+        expect(page.find('[data-test="email-change-confirmed"]').exists()).toBe(
+            true,
+        );
+
+        await page.get('#email').setValue('professora@example.test');
+        expect(page.find('[data-test="email-change-password"]').exists()).toBe(
+            false,
+        );
+        expect(page.text()).not.toContain('A palavra-passe está incorreta.');
+    });
+
+    it('em acesso técnico, exportar os dados aparece desativado com a frase', () => {
+        state.props.impersonating = { name: 'Professora Fictícia' };
+        const page = mountProfile();
+
+        const card = page.get('[data-test="data-export-disabled"]');
+        expect(card.attributes('aria-disabled')).toBe('true');
+        expect(page.text()).toContain(
+            'Em acesso técnico só se pode consultar.',
         );
     });
 });
