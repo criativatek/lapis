@@ -123,6 +123,42 @@ class ProfileEmailChangeTest extends TestCase
     }
 
     #[Test]
+    public function when_the_mail_server_fails_the_message_says_the_link_was_not_sent(): void
+    {
+        // Um servidor SMTP que recusa a ligação: nenhum email sai.
+        config([
+            'mail.default' => 'smtp',
+            'mail.mailers.smtp.host' => '127.0.0.1',
+            'mail.mailers.smtp.port' => 1,
+            'mail.mailers.smtp.timeout' => 2,
+        ]);
+        $teacher = $this->teacher();
+
+        $this->actingAs($teacher)
+            ->withSession(['verification_send_failed' => false])
+            ->patch('/settings/profile', ['name' => 'Professora', 'email' => 'novo@example.test', 'current_password' => 'password'])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('inertia.flash_data', fn (array $flash): bool => $flash['toast']['type'] === 'warning'
+                && $flash['toast']['message'] === 'Perfil atualizado. Não foi possível enviar a ligação de confirmação agora; use «Enviar novamente».');
+
+        // A alteração fica feita, e a página de verificação diz o mesmo.
+        $this->assertSame('novo@example.test', $teacher->refresh()->email);
+        $this->assertTrue(session('verification_send_failed'));
+    }
+
+    #[Test]
+    public function an_earlier_failure_does_not_colour_a_later_successful_send(): void
+    {
+        Notification::fake();
+        $teacher = $this->teacher();
+
+        $this->actingAs($teacher)
+            ->withSession(['verification_send_failed' => true])
+            ->patch('/settings/profile', ['name' => 'Professora', 'email' => 'novo@example.test', 'current_password' => 'password'])
+            ->assertSessionHas('inertia.flash_data', fn (array $flash): bool => $flash['toast']['message'] === 'Perfil atualizado. Enviámos uma ligação para confirmar o novo endereço.');
+    }
+
+    #[Test]
     public function changing_only_the_name_sends_no_verification_link(): void
     {
         Notification::fake();

@@ -112,13 +112,19 @@ class ProfileController extends Controller
 
         // A ligação para confirmar o endereço NOVO. Uma falha de entrega fica no registo técnico e
         // é dita na página de verificação, de onde se pode reenviar (User::sendEmailVerificationNotification).
+        $verificationSent = false;
+
         if ($emailChanged) {
+            $request->session()->forget('verification_send_failed');
             $user->sendEmailVerificationNotification();
+            $verificationSent = ! $request->session()->get('verification_send_failed', false);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $emailChanged
-            ? __('Perfil atualizado. Enviámos uma ligação para confirmar o novo endereço.')
-            : __('Perfil atualizado.')]);
+        Inertia::flash('toast', match (true) {
+            ! $emailChanged => ['type' => 'success', 'message' => __('Perfil atualizado.')],
+            $verificationSent => ['type' => 'success', 'message' => __('Perfil atualizado. Enviámos uma ligação para confirmar o novo endereço.')],
+            default => ['type' => 'warning', 'message' => __('Perfil atualizado. Não foi possível enviar a ligação de confirmação agora; use «Enviar novamente».')],
+        });
 
         return to_route('profile.edit');
     }

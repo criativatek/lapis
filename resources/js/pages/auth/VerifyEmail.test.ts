@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import VerifyEmail from './VerifyEmail.vue';
 
-const { passthrough } = vi.hoisted(() => ({
+const { passthrough, pageProps } = vi.hoisted(() => ({
+    pageProps: { value: {} as Record<string, unknown> },
     passthrough: (tag: string) =>
         defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h(tag, attrs, slots.default?.({ processing: false })) }),
 }));
@@ -13,7 +14,7 @@ vi.mock('@inertiajs/vue3', () => ({
     Link: passthrough('button'),
     Form: passthrough('form'),
     router: { flushAll: vi.fn(), post: vi.fn() },
-    usePage: () => ({ props: {} }),
+    usePage: () => ({ props: pageProps.value }),
 }));
 
 vi.mock('@/components/TextLink.vue', () => ({ default: passthrough('button') }));
@@ -51,5 +52,24 @@ describe('auth/VerifyEmail — depois de mudar o email', () => {
 
         expect(text).toContain('da sua conta');
         expect(text).not.toContain('no registo');
+    });
+});
+
+describe('auth/VerifyEmail — o endereço e o acesso técnico', () => {
+    it('mostra para onde foi a ligação', () => {
+        pageProps.value = { auth: { user: { email: 'nova@example.test' } } };
+
+        const line = mount(VerifyEmail).get('[data-test="verify-email-address"]');
+
+        expect(line.text()).toBe('Enviámos a ligação para nova@example.test.');
+    });
+
+    it('em acesso técnico não oferece «Enviar novamente» e diz porquê', () => {
+        pageProps.value = { auth: { user: { email: 'nova@example.test' } }, impersonating: { name: 'Professora Fictícia' } };
+
+        const page = mount(VerifyEmail);
+
+        expect(page.text()).not.toContain('Enviar novamente');
+        expect(page.get('[data-test="verify-email-support-session"]').text()).toBe('Em acesso técnico só se pode consultar.');
     });
 });

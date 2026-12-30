@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useSupportSession } from '@/composables/useSupportSession';
 import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
 import { logout } from '@/routes';
 import { edit as editProfile } from '@/routes/profile';
@@ -20,6 +22,13 @@ defineProps<{
     status?: string;
     sendFailed?: boolean;
 }>();
+
+// O endereço para onde a ligação foi: quem se enganou a escrevê-lo percebe que o deve corrigir.
+const page = usePage();
+const email = computed(() => String(page.props.auth?.user?.email ?? ''));
+
+// Em acesso técnico não se reenvia nada (o servidor recusa).
+const { supportSession, readOnlySentence } = useSupportSession();
 </script>
 
 <template>
@@ -39,13 +48,29 @@ defineProps<{
         Foi enviada uma nova ligação de verificação para o endereço de e-mail da
         sua conta.
     </div>
+    <p
+        v-if="!sendFailed && email"
+        class="mb-4 text-center text-sm text-muted-foreground"
+        data-test="verify-email-address"
+    >
+        Enviámos a ligação para
+        <strong class="text-foreground">{{ email }}</strong
+        >.
+    </p>
 
     <Form
         v-bind="send.form()"
         class="space-y-6 text-center"
         v-slot="{ processing }"
     >
-        <Button :disabled="processing" variant="secondary">
+        <p
+            v-if="supportSession"
+            class="text-sm text-muted-foreground"
+            data-test="verify-email-support-session"
+        >
+            {{ readOnlySentence }}
+        </p>
+        <Button v-else :disabled="processing" variant="secondary">
             <Spinner v-if="processing" />
             Enviar novamente
         </Button>
