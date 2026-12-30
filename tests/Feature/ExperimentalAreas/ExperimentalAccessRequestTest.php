@@ -999,11 +999,44 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->travelTo(Carbon::parse('2027-07-01 00:00:00', 'Europe/Lisbon'));
 
         $this->actingAs($this->admin)->post('/admin/experimental-access/'.$pending->ulid.'/approve')
-            ->assertSessionHasErrors(['area' => 'A experimentação desta área não está aberta: este pedido já não pode ser aprovado. Pode encerrá-lo sem decisão.']);
+            ->assertSessionHasErrors(['area' => 'A experimentação desta área terminou: este pedido já não pode ser aprovado. Pode encerrá-lo sem decisão.']);
         $this->assertSame(0, $this->grants($this->organization));
 
         $this->actingAs($this->admin)->post('/admin/experimental-access/'.$pending->ulid.'/cancel')->assertSessionHasNoErrors();
         $this->assertSame(ExperimentalAccessRequestStatus::Cancelled, $pending->fresh()?->status);
+    }
+
+    #[Test]
+    public function with_the_requests_closed_for_now_the_backoffice_says_the_request_waits(): void
+    {
+        $this->open();
+        $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
+        $pending = $this->pendingOf($this->organization);
+
+        // Desligada (ou sem data) é de momento, não definitivo: o pedido fica pendente.
+        foreach ([[ExperimentalArea::OFF, self::UNTIL], [ExperimentalArea::REQUEST, null]] as [$activation, $until]) {
+            $this->open($activation, $until);
+            $this->actingAs($this->admin)->post('/admin/experimental-access/'.$pending->ulid.'/approve')
+                ->assertSessionHasErrors(['area' => 'Os pedidos desta área estão fechados de momento: o pedido fica pendente e pode ser aprovado quando a área reabrir.']);
+            $this->assertSame(ExperimentalAccessRequestStatus::Pending, $pending->fresh()?->status);
+        }
+    }
+
+    #[Test]
+    public function the_session_mark_of_the_open_screen_does_not_travel_to_another_organization(): void
+    {
+        $head = $this->newTeacher('Diretora Fictícia');
+        $institution = Organization::factory()->institutional()->create(['owner_id' => $head->id]);
+        $institution->members()->attach($head->id, ['joined_at' => now()]);
+        $this->subscribeOrganizationTo($institution, 'institutional');
+
+        $this->open();
+        $this->actAs($head, $institution)->get(self::REQUEST_URL)->assertOk();
+        $this->open(ExperimentalArea::OFF);
+
+        // Na organização onde viu o ecrã aberto, continua a vê-lo; noutra, não.
+        $this->actAs($head, $institution)->get(self::REQUEST_URL)->assertOk();
+        $this->actAs($head, $head->personalOrganization())->get(self::REQUEST_URL)->assertNotFound();
     }
 
     #[Test]

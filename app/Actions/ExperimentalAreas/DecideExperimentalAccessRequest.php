@@ -48,10 +48,15 @@ class DecideExperimentalAccessRequest
                 throw ValidationException::withMessages(['request' => __('Não pode aprovar o pedido da sua própria conta: peça a outra pessoa da plataforma.')]);
             }
 
-            // Com a área fechada (desligada ou depois do fim) não há o que aceitar de novo: diz-se o
-            // que fazer ao pedido, em vez de pedir ao professor uma confirmação que já não pode dar.
+            // Com a área fechada não há o que aceitar de novo: diz-se o que fazer ao pedido, em vez de
+            // pedir ao professor uma confirmação que não pode dar. Depois do fim é definitivo; desligada
+            // ou sem data é de momento, e o pedido continua pendente até a área reabrir.
+            if ($area->hasEnded($organization->timezone)) {
+                throw ValidationException::withMessages(['area' => __('A experimentação desta área terminou: este pedido já não pode ser aprovado. Pode encerrá-lo sem decisão.')]);
+            }
+
             if (! $area->isOpen($organization->timezone)) {
-                throw ValidationException::withMessages(['area' => __('A experimentação desta área não está aberta: este pedido já não pode ser aprovado. Pode encerrá-lo sem decisão.')]);
+                throw ValidationException::withMessages(['area' => __('Os pedidos desta área estão fechados de momento: o pedido fica pendente e pode ser aprovado quando a área reabrir.')]);
             }
 
             // Só se aprova o que foi aceite: a versão e a data de fim das condições em vigor.

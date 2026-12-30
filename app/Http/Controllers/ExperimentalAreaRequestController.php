@@ -30,7 +30,7 @@ class ExperimentalAreaRequestController extends Controller
 {
     use RefusesDuringImpersonation;
 
-    /** A marca, na sessão, de quem (o id da pessoa) viu o ecrã com os pedidos abertos, por área. */
+    /** A marca, na sessão, de quem (a pessoa nesta organização) viu o ecrã com os pedidos abertos, por área. */
     private const SEEN = 'experimental_areas.request_seen';
 
     public function __construct(private CurrentOrganization $currentOrganization) {}
@@ -43,7 +43,7 @@ class ExperimentalAreaRequestController extends Controller
         // Quem viu o ecrã com os pedidos abertos continua a vê-lo nesta sessão, mesmo que entretanto
         // fechem: recarregar diz que fecharam, em vez de «Página não encontrada».
         if ($experimentalArea->activation() === ExperimentalArea::REQUEST) {
-            $request->session()->put(self::SEEN.'.'.$experimentalArea->key(), $this->actor($request)->getKey());
+            $request->session()->put(self::SEEN.'.'.$experimentalArea->key(), $this->seenMark($request));
         }
 
         $organization = $this->currentOrganization->get();
@@ -100,8 +100,14 @@ class ExperimentalAreaRequestController extends Controller
     private function mayView(Request $request, ExperimentalArea $area): bool
     {
         return $area->activation() === ExperimentalArea::REQUEST
-            || $request->session()->get(self::SEEN.'.'.$area->key()) === $this->actor($request)->getKey()
+            || $request->session()->get(self::SEEN.'.'.$area->key()) === $this->seenMark($request)
             || ExperimentalAreaRequestState::hasHistory($this->currentOrganization->get(), $this->actor($request), $area);
+    }
+
+    /** A pessoa E a organização em que viu o ecrã: mudar de organização não leva a marca consigo. */
+    private function seenMark(Request $request): string
+    {
+        return $this->actor($request)->getKey().':'.$this->currentOrganization->get()->getKey();
     }
 
     private function actor(Request $request): User

@@ -490,10 +490,12 @@ nem versões de plano.
    - **Quatro olhos:** quem administra a plataforma não aprova o pedido da própria conta.
    - Se as condições (versão, data de fim ou texto) mudaram desde o pedido, a aprovação é recusada
      até o professor confirmar a versão atual, no mesmo pedido pendente.
-   - **Recusar** e **Encerrar sem decisão** só fecham o pedido, e o professor pode voltar a pedir.
-     A diferença vê-se dos dois lados:
-     - **Recusar** é uma decisão: o professor vê «não foi aprovado», com «Pedir novamente» e
-       «Falar connosco»;
+   - **Recusar** e **Encerrar sem decisão** só fecham o pedido. O professor vê sempre a resposta,
+     também com os pedidos fechados ou depois do fim («Os pedidos de acesso estão fechados. O
+     pedido de … não foi aprovado»; no Plano, «Pedido recusado · pedidos fechados»). Só pode voltar
+     a pedir enquanto os pedidos estiverem abertos. A diferença vê-se dos dois lados:
+     - **Recusar** é uma decisão: o professor vê «não foi aprovado», com «Falar connosco» e, com
+       os pedidos abertos, «Pedir novamente»;
      - **Encerrar sem decisão** (estado `cancelled`) é para um engano, um pedido repetido ou um que
        deixou de fazer sentido, por exemplo depois do fim. O professor vê «encerrado sem decisão».
        Não se chama «Anular», porque esse é o rótulo do padrão de desfazer (`docs/usabilidade.md`
@@ -518,7 +520,7 @@ nem versões de plano.
    - **Envio com os pedidos fechados entretanto** (o formulário ficou aberto): volta ao ecrã do
      pedido, sem pedido nem aceitação, com «Os pedidos de acesso fecharam entretanto» ou «A
      experimentação terminou». Não dá um 404. Quem viu o ecrã aberto continua a vê-lo nessa sessão
-     (marca na sessão, pela pessoa), por isso recarregar diz que fechou. Para quem nunca o viu nem
+     (marca na sessão, pela pessoa e pela organização), por isso recarregar diz que fechou. Para quem nunca o viu nem
      tem história, com a área desligada, o endereço continua a dar 404.
    - Um pedido decidido não volta a ser decidido; pedidos e aceitações nunca se apagam.
    - O professor vê o estado (pendente, aprovado, recusado, encerrado sem decisão) no ecrã do
@@ -558,7 +560,12 @@ nem versões de plano.
       pendentes» (que também funciona em `self_service`) ou «Encerrar sem decisão» os que não
       devam seguir. Para fechar: `off` (os pedidos e aceitações ficam; quem tem história continua a
       ver o estado e o texto que aceitou, com «Aceite em <data>»). Depois do fim, os pendentes que
-      restem fecham-se com «Encerrar sem decisão»: já não podem ser aprovados.
+      restem fecham-se com «Encerrar sem decisão»: já não podem ser aprovados (a aprovação di-lo).
+      Com `off`, ou sem data, a aprovação diz que os pedidos estão fechados **de momento**: o pedido
+      fica pendente e pode ser aprovado quando a área reabrir.
+      **Condição da PR-5:** em `self_service` não há formulário de pedido, por isso um pendente cujas
+      condições mudaram não pode ser confirmado pelo professor nem aprovado. A ativação pelo próprio
+      tem de resolver esse caso antes de se ligar `self_service`.
 
    **Procedimento — alterar a data de fim ou o texto das condições.**
    1. `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL` e o texto de `config/experimental_area_conditions.php`

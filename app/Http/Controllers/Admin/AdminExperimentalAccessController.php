@@ -97,7 +97,7 @@ class AdminExperimentalAccessController extends Controller
     {
         $this->refuseDuringImpersonation($request);
         $this->decide->cancel($this->find($accessRequest), $this->user($request));
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Pedido encerrado sem decisão. O professor pode voltar a pedir.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Pedido encerrado sem decisão. O professor vê-o no ecrã do pedido e só pode voltar a pedir enquanto os pedidos estiverem abertos.')]);
 
         return back();
     }

@@ -83,7 +83,7 @@ function decide(row: Row, action: 'approve' | 'decline' | 'cancel'): void {
     const questions = {
         approve: `Aprovar o pedido de ${row.organizationName ?? 'esta conta'}? A área fica disponível até ao fim da experimentação.`,
         decline: `Recusar o pedido de ${row.organizationName ?? 'esta conta'}? O professor vê que o pedido não foi aprovado e pode perguntar porquê.`,
-        cancel: `Encerrar sem decisão o pedido de ${row.organizationName ?? 'esta conta'}? Serve para um engano, um pedido repetido ou um que deixou de fazer sentido. O professor vê «encerrado sem decisão» e pode voltar a pedir.`,
+        cancel: `Encerrar sem decisão o pedido de ${row.organizationName ?? 'esta conta'}? Serve para um engano, um pedido repetido ou um que deixou de fazer sentido. O professor vê «encerrado sem decisão» e só pode voltar a pedir enquanto os pedidos estiverem abertos.`,
     };
 
     if (!confirm(questions[action])) {
@@ -214,7 +214,8 @@ function decodeLabel(label: string): string {
                 <dt class="font-medium">Recusar</dt>
                 <dd class="text-muted-foreground">
                     Uma decisão: o professor vê «não foi aprovado» e pode
-                    perguntar porquê ou voltar a pedir.
+                    perguntar porquê. Volta a poder pedir só enquanto os pedidos
+                    estiverem abertos.
                 </dd>
             </div>
             <div>
@@ -222,7 +223,8 @@ function decodeLabel(label: string): string {
                 <dd class="text-muted-foreground">
                     Para um engano, um pedido repetido ou um que deixou de fazer
                     sentido (por exemplo, depois do fim). O professor vê
-                    «encerrado sem decisão» e pode voltar a pedir.
+                    «encerrado sem decisão». Volta a poder pedir só enquanto os
+                    pedidos estiverem abertos.
                 </dd>
             </div>
         </dl>

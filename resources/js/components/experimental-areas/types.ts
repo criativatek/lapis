@@ -114,6 +114,16 @@ function closedMessage(state: ExperimentalAreaState): string {
             : `${opening} O pedido de ${state.request.createdAt} continua registado; se for decidido, a resposta aparece no ecrã do pedido e em Configurações › Plano.`;
     }
 
+    // A resposta a um pedido diz-se sempre, também com os pedidos fechados — é a resposta que o
+    // ecrã prometeu. «Pode voltar a pedir» só com os pedidos abertos, por isso aqui não se diz.
+    if (state.request?.status === 'declined') {
+        return `${opening} O pedido de ${state.request.createdAt} não foi aprovado. Se precisar de esclarecimentos, fale connosco.`;
+    }
+
+    if (state.request?.status === 'cancelled') {
+        return `${opening} O pedido de ${state.request.createdAt} foi encerrado sem decisão.`;
+    }
+
     if (state.otherAccess) {
         return `${opening} Continua a ter acesso a esta área por outra via.`;
     }
@@ -135,15 +145,13 @@ export function experimentalAreaStatusLabel(
             : 'Disponível';
     }
 
-    if (state.otherAccess) {
-        return 'Já tem acesso';
-    }
-
-    if (state.requestWindow === 'ended') {
-        return 'A experimentação terminou';
-    }
-
+    // A mesma ordem da frase (experimentalAreaStatusMessage): o pedido pendente vem antes do
+    // acesso por outra via, para o rótulo e o botão («Confirmar as condições atuais») dizerem o mesmo.
     if (state.request?.status === 'pending') {
+        if (state.requestWindow === 'ended') {
+            return 'A experimentação terminou';
+        }
+
         if (state.requestWindow === 'closed') {
             return 'Pedido pendente · pedidos fechados';
         }
@@ -153,8 +161,32 @@ export function experimentalAreaStatusLabel(
             : 'Pedido pendente';
     }
 
-    if (state.requestWindow === 'closed') {
-        return 'Pedidos de acesso fechados';
+    if (state.requestWindow !== 'open') {
+        const closing =
+            state.requestWindow === 'ended'
+                ? 'a experimentação terminou'
+                : 'pedidos fechados';
+
+        // A resposta a um pedido mantém-se à vista, com o fecho ao lado.
+        if (state.request?.status === 'declined') {
+            return `Pedido recusado · ${closing}`;
+        }
+
+        if (state.request?.status === 'cancelled') {
+            return `Pedido encerrado sem decisão · ${closing}`;
+        }
+
+        if (state.otherAccess) {
+            return 'Já tem acesso';
+        }
+
+        return state.requestWindow === 'ended'
+            ? 'A experimentação terminou'
+            : 'Pedidos de acesso fechados';
+    }
+
+    if (state.otherAccess) {
+        return 'Já tem acesso';
     }
 
     if (state.status === 'institution') {
