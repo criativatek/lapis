@@ -64,6 +64,9 @@ class InstrumentRequest extends FormRequest
             'submission_intent' => ['required', Rule::in(['save', 'prepare'])],
             // R7: o impacto que o professor viu e confirmou (InstrumentChangeImpact).
             'impact_fingerprint' => ['nullable', 'string', 'size:64'],
+            // A partilha de um colega de onde veio a estrutura (MaterialShare, pela ulid), só ao criar.
+            // Resolve-se no controlador entre as partilhas recebidas pelo próprio, nunca por `exists:`.
+            'shared_source' => ['nullable', 'string', 'size:26'],
             'title' => ['required', 'string', 'max:200'],
             'academic_period_id' => ['required', new BelongsToCurrentOrganization(AcademicPeriod::class)],
             // Instrument types may be system-wide (organization_id NULL); the rule
