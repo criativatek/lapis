@@ -1538,6 +1538,25 @@ class CrossAccountShareTest extends TestCase
     }
 
     #[Test]
+    public function a_share_accepted_and_then_revoked_allows_sharing_again_at_once(): void
+    {
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $first = $this->lastShare();
+        $this->accept($this->recipient, $this->recipientOrg, $first);
+
+        // Aceite: para enviar uma versão nova, retira-se a anterior.
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasErrors(['email']);
+
+        app(CrossAccountShares::class)->revoke($first, $this->author);
+        $this->flushSession();
+
+        // Retirada depois de aceite: não conta para a repetição, e a nova partilha segue logo.
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
+        $this->assertSame(2, CrossAccountShare::query()->count());
+        $this->assertSame(CollaborationInvitationStatus::Pending, $this->lastShare()->status);
+    }
+
+    #[Test]
     public function during_an_account_closure_the_recipient_declines_and_the_sender_revokes_but_nobody_accepts(): void
     {
         $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
