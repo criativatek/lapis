@@ -25,6 +25,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.18] — 2026-12-30
+
+> **Um só nome para as exceções à aplicação de adaptações.** Sem migrações. A partilha de elementos de avaliação entre contas continua desligada; os seus textos legais, ainda sem data, ficam fiéis ao que a aplicação faz.
+
+### Alterado
+- Ao remover um aluno da turma, o que se apaga passa a ser nomeado como no ecrã do elemento de avaliação: «exceções à aplicação de adaptações». O mesmo termo passa a ser usado no Centro de Ajuda.
+
+### Interno
+- Sessões de suporte técnico: na página da turma, quando a remoção de um aluno apagaria observações ou exceções à aplicação de adaptações, o botão «Remover» fica desativado e uma linha à vista explica porquê; no diálogo «Já existe um aluno parecido», o texto deixa de sugerir usar um aluno que a sessão não deixa usar.
+- Administração da plataforma › Áreas experimentais: o estado de cada área segue a abertura real (sem data de fim, terminada ou sem a versão legal em vigor) e «Aprovar» só aparece com a área aberta. O ecrã do pedido de acesso deixa de enviar o resumo das condições quando os pedidos estão fechados.
+- Partilha de elementos de avaliação entre contas, desligada: os avisos da pré-visualização passam ao formato «Possível referência a um aluno: a palavra «…», no enunciado da questão…, pode identificar um aluno da sua turma.», com «Reveja o conteúdo antes de o partilhar.» uma só vez; o foco depois de retirar a única partilha e na pré-visualização; «e-mail» nos textos; a mensagem depois de enviar diz onde a partilha aparece, igual para qualquer endereço. Os textos legais da partilha, ainda sem data, descrevem o encerramento de conta como a aplicação o faz (enviadas e recebidas aceites; pendentes nos prazos normais; período de recuperação; cópias independentes), «um elemento de avaliação» e a preferência de receber convites.
+- As denúncias de convites e de pedidos de colaboração passam a ter um contador de limite próprio, com os mesmos números.
+
 ## [0.335.17] — 2026-12-30
 
 > **A experimentação da Educação Especial e Inclusão só abre com os seus textos legais em vigor.** Sem migrações. Nada muda para os professores: a área continua fechada e a partilha de elementos entre contas continua desligada.
