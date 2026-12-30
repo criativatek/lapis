@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { UserPlus } from '@lucide/vue';
+import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -20,7 +21,7 @@ import { describeOrigins } from '@/lib/possibleStudents';
  * oferece para usar; e `canUse` falso esconde «usar» a todos — numa sessão de suporte técnico, em
  * que o servidor recusaria a inscrição. «É outro aluno: criar novo» fica sempre.
  */
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
     open: boolean;
     candidates: PossibleStudent[];
     busy?: boolean;
@@ -39,6 +40,10 @@ const emit = defineEmits<{
     use: [student: PossibleStudent];
     'create-new': [];
 }>();
+
+// Todos os parecidos já estão nesta turma: não há nada a acrescentar, nem por quem dá suporte nem
+// pelo professor, e o texto não o sugere.
+const allAlreadyInClass = computed(() => props.candidates.length > 0 && props.candidates.every((student) => student.already_in_class));
 </script>
 
 <template>
@@ -53,8 +58,13 @@ const emit = defineEmits<{
                 <!-- Sem «Usar este aluno» (sessão de suporte técnico): o texto não manda fazer o que
                      o ecrã não oferece. -->
                 <DialogDescription v-else data-test="possible-students-cannot-use">
-                    Compare o código, o processo e as turmas que aparecem. Um nome parecido não basta para concluir que é a mesma pessoa. Numa sessão de suporte técnico não é possível
-                    usar o aluno que já existe: se for o mesmo, não crie outro, porque só o professor o pode acrescentar a esta turma. Se é outro aluno, crie um novo.
+                    Compare o código, o processo e as turmas que aparecem. Um nome parecido não basta para concluir que é a mesma pessoa.
+                    <template v-if="allAlreadyInClass">Se for o mesmo, já está nesta turma: não crie outro.</template>
+                    <template v-else>
+                        Numa sessão de suporte técnico não é possível usar o aluno que já existe: se for o mesmo, não crie outro; se ainda não estiver nesta turma, só o professor o pode
+                        acrescentar.
+                    </template>
+                    Se é outro aluno, crie um novo.
                 </DialogDescription>
             </DialogHeader>
 
