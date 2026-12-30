@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Archive, ArchiveRestore, ClipboardList, Ellipsis, FileUp, Footprints, Pencil, Trash2, TriangleAlert, UserPlus } from '@lucide/vue';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, useId } from 'vue';
 import ClassGroupsSection from '@/components/classes/ClassGroupsSection.vue';
 import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
 import ClassRightNow from '@/components/classes/ClassRightNow.vue';
@@ -729,6 +729,16 @@ function capitalised(text: string): string {
 function removalBlockedBySupportSession(student: Student): boolean {
     return impersonating.value && student.can_be_removed && student.removal_discards.length > 0;
 }
+
+/**
+ * A razão dita UMA vez, à vista, junto à tabela: o `title` de um botão
+ * desativado não aparece (sem eventos do ponteiro) nem num ecrã tátil. Os
+ * botões desativados por esta razão apontam-lhe com `aria-describedby`.
+ */
+const supportRemovalNoticeId = useId();
+const hasRemovalBlockedBySupportSession = computed(
+    () => canManageRoster.value && props.students.some((student) => removalBlockedBySupportSession(student)),
+);
 
 function removeButtonLabel(student: Student): string {
     if (!student.can_be_removed) {
@@ -1631,6 +1641,14 @@ const shortcutGroups = computed(() =>
             </div>
         </details>
 
+        <p
+            v-if="students.length && hasRemovalBlockedBySupportSession"
+            :id="supportRemovalNoticeId"
+            class="text-sm text-muted-foreground"
+            data-test="support-removal-notice"
+        >
+            Numa sessão de suporte técnico não é possível remover alunos com observações ou exceções à aplicação de adaptações registadas.
+        </p>
         <section
             v-if="students.length"
             class="overflow-hidden rounded-lg border border-border"
@@ -1794,6 +1812,7 @@ const shortcutGroups = computed(() =>
                                         removing.has(student.ulid)
                                     "
                                     :aria-label="removeButtonLabel(student)"
+                                    :aria-describedby="removalBlockedBySupportSession(student) ? supportRemovalNoticeId : undefined"
                                     :title="removeButtonTitle(student)"
                                     @click="remove(student)"
                                 >
