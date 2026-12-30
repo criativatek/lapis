@@ -104,6 +104,10 @@ describe('SynthesisPrepareForm', () => {
 
         expect(form.selection).toBeNull();
         expect(form.exception_notes).toBe(false);
+        // O mesmo termo do ecrã do elemento de avaliação («Exceção à aplicação»).
+        const exceptionLabel = wrapper.get('[data-testid="synthesis-exception-notes"]').element.closest('label')?.textContent ?? '';
+        expect(exceptionLabel).toContain('Incluir as notas das exceções à aplicação');
+        expect(exceptionLabel).not.toContain('de adaptações');
         expect(fetchMock).not.toHaveBeenCalled();
 
         await wrapper.get('[data-testid="synthesis-choose"]').trigger('click');

@@ -96,6 +96,22 @@ describe('reports/Create.vue — client', () => {
         });
     });
 
+    it('names the adaptation exceptions as the assessment element screen does', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+            new Response(JSON.stringify(contextPayload()), { status: 200 }),
+        );
+
+        const wrapper = mount(Create, { props: baseProps() });
+        wrappers.push(wrapper);
+        const [form] = created.forms as unknown as { sections: string[] }[];
+        form.sections = [...form.sections, 'student_measures'];
+        await vi.waitFor(() => expect(wrapper.find('[data-testid="report-exception-notes"]').exists()).toBe(true));
+
+        const label = wrapper.get('[data-testid="report-exception-notes"]').text();
+        expect(label).toContain('Incluir as notas das exceções à aplicação');
+        expect(label).not.toContain('de adaptações');
+    });
+
     it('reloads the context and resets período/aluno when the class changes', async () => {
         const fetchSpy = vi
             .spyOn(globalThis, 'fetch')

@@ -780,7 +780,7 @@ function submit() {
                 <label v-if="form.sections.includes('student_measures')" class="block rounded-lg border border-border p-3 text-sm" data-testid="report-exception-notes">
                     <span class="flex items-center gap-2 font-medium">
                         <input v-model="form.exception_notes" type="checkbox" class="size-4" />
-                        Incluir as notas das exceções à aplicação de adaptações
+                        Incluir as notas das exceções à aplicação
                     </span>
                     <span class="mt-1 block text-xs text-muted-foreground">
                         Sem isto, entra só o facto: o elemento de avaliação, a data e o que aconteceu.

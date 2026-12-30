@@ -213,7 +213,7 @@ function submit(): void {
             <label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
                 <input v-model="form.exception_notes" type="checkbox" class="size-4 shrink-0" data-testid="synthesis-exception-notes" />
                 <span>
-                    Incluir as notas das exceções à aplicação de adaptações
+                    Incluir as notas das exceções à aplicação
                     <span class="block text-xs text-muted-foreground">Sem isto, entra só o facto: o elemento, a data e o que aconteceu.</span>
                 </span>
             </label>
