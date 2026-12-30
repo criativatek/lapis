@@ -1054,6 +1054,7 @@ class InstrumentController extends Controller
      */
     public function updateItemNotes(UpdateInstrumentItemNotesRequest $request, Instrument $instrument): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         // A autorização (`assess`) e os limites (10 000 caracteres, cabe na coluna) estão no Form Request.
         $this->ensureNotCancelled($instrument);
 

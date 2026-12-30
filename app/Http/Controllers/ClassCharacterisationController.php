@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Interventions\CreateIntervention;
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\CharacterisationRevision;
 use App\Models\ClassCharacterisation;
 use App\Models\Enrollment;
@@ -53,9 +54,15 @@ use Inertia\Response;
  * A characterisation is not a thing you can hold a permission to independently
  * of the class it describes, and inventing a second policy would have created
  * a way for the two to disagree.
+ *
+ * Numa sessão de suporte técnico (`impersonator_id` na sessão) as escritas —
+ * caracterização da turma, do aluno e medidas registadas a partir dela —
+ * recusam com 403 (RefusesDuringImpersonation). Ler continua permitido.
  */
 class ClassCharacterisationController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     /**
      * How many revisions travel with the page. The panel is closed by default
      * and a teacher opening it wants the recent few, not an archive.
@@ -289,6 +296,7 @@ class ClassCharacterisationController extends Controller
      */
     public function update(Request $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('update', $class);
 
         $data = $request->validate([
@@ -328,6 +336,7 @@ class ClassCharacterisationController extends Controller
      */
     public function updateStudent(Request $request, SchoolClass $class, Enrollment $enrollment, UsageRecorder $usage): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('update', $class);
 
         // The enrolment must belong to THIS class. A ULID from another class in
@@ -389,6 +398,7 @@ class ClassCharacterisationController extends Controller
      */
     public function storeMeasure(Request $request, SchoolClass $class, Enrollment $enrollment): RedirectResponse
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('update', $class);
 
         // Same ADR-0002 note as updateStudent(): an enrolment from another

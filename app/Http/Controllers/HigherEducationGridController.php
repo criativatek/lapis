@@ -8,6 +8,7 @@ use App\Actions\HigherEducation\Grid\DeleteGrid;
 use App\Actions\HigherEducation\Grid\SaveGridCells;
 use App\Actions\HigherEducation\Grid\SaveGridComment;
 use App\Actions\HigherEducation\Grid\SaveGridStructure;
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Http\Requests\HigherEducation\SaveGridCellsRequest;
 use App\Http\Requests\HigherEducation\SaveGridCommentRequest;
 use App\Http\Requests\HigherEducation\SaveGridStructureRequest;
@@ -35,6 +36,8 @@ use Inertia\Response;
  */
 class HigherEducationGridController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     public function store(StoreGridRequest $request, SchoolClass $class, CreateGrid $create): RedirectResponse
     {
         $this->authorizeClass($class, 'manageAssessmentMoments');
@@ -79,6 +82,7 @@ class HigherEducationGridController extends Controller
 
     public function updateComment(SaveGridCommentRequest $request, HigherEducationGrid $grid, SaveGridComment $save): JsonResponse
     {
+        $this->refuseDuringImpersonation($request);
         $this->authorizeClass($grid->schoolClass, 'manageAssessmentMoments');
         abort_unless($this->commentsEnabled(), 404);
 
