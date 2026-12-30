@@ -65,6 +65,14 @@ const sidebarNavItems = computed<NavItem[]>(() => {
 });
 
 const { isCurrentOrParentUrl } = useCurrentUrl();
+
+// Em acesso técnico, «Segurança» não abre (o servidor recusa): diz-se porquê em vez de um erro.
+const supportSession = computed(() => Boolean(page.props.impersonating));
+const securityUrl = toUrl(editSecurity());
+
+function unavailableInSupportSession(item: NavItem): boolean {
+    return supportSession.value && toUrl(item.href) === securityUrl;
+}
 </script>
 
 <template>
@@ -80,21 +88,36 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
                     class="flex flex-col space-y-1 space-x-0"
                     aria-label="Configurações"
                 >
-                    <Button
+                    <template
                         v-for="item in sidebarNavItems"
                         :key="toUrl(item.href)"
-                        variant="ghost"
-                        :class="[
-                            'w-full justify-start',
-                            { 'bg-muted': isCurrentOrParentUrl(item.href) },
-                        ]"
-                        as-child
                     >
-                        <Link :href="item.href">
-                            <component :is="item.icon" class="h-4 w-4" />
+                        <div
+                            v-if="unavailableInSupportSession(item)"
+                            class="px-4 py-2 text-sm text-muted-foreground"
+                            aria-disabled="true"
+                            data-test="settings-nav-unavailable"
+                        >
                             {{ item.title }}
-                        </Link>
-                    </Button>
+                            <span class="block text-xs"
+                                >Indisponível em acesso técnico</span
+                            >
+                        </div>
+                        <Button
+                            v-else
+                            variant="ghost"
+                            :class="[
+                                'w-full justify-start',
+                                { 'bg-muted': isCurrentOrParentUrl(item.href) },
+                            ]"
+                            as-child
+                        >
+                            <Link :href="item.href">
+                                <component :is="item.icon" class="h-4 w-4" />
+                                {{ item.title }}
+                            </Link>
+                        </Button>
+                    </template>
                 </nav>
             </aside>
 

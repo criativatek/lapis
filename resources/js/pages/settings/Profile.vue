@@ -28,6 +28,10 @@ defineOptions({
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 
+// Em acesso técnico só se consulta: o nome, o email e o encerramento da conta não se alteram
+// (o servidor recusa-o na mesma).
+const supportSession = computed(() => Boolean(page.props.impersonating));
+
 // Exporting is every plan's (Matriz §7/§20: portability, not a paid feature).
 // Restoring a complete backup is Pro and Institucional, and the route now says
 // so — this only stops offering a card that could only answer 403.
@@ -46,7 +50,29 @@ const canRestoreBackup = computed(() => page.props.modules.includes('data_backup
             description="Alterar o seu nome e endereço de email"
         />
 
+        <div
+            v-if="supportSession"
+            class="space-y-3 text-sm"
+            data-test="profile-support-session"
+        >
+            <p class="rounded-md border border-dashed p-3 text-muted-foreground">
+                Em acesso técnico só se pode consultar: o nome, o email e a
+                segurança da conta não se alteram.
+            </p>
+            <dl class="grid gap-2">
+                <div>
+                    <dt class="font-medium">Nome</dt>
+                    <dd class="text-muted-foreground">{{ user.name }}</dd>
+                </div>
+                <div>
+                    <dt class="font-medium">Endereço de email</dt>
+                    <dd class="text-muted-foreground">{{ user.email }}</dd>
+                </div>
+            </dl>
+        </div>
+
         <Form
+            v-else
             v-bind="ProfileController.update.form()"
             class="space-y-6"
             v-slot="{ errors, processing }"
@@ -123,5 +149,5 @@ const canRestoreBackup = computed(() => page.props.modules.includes('data_backup
 
     <UsageMetricsPreference />
 
-    <AccountClosure />
+    <AccountClosure v-if="!supportSession" />
 </template>
