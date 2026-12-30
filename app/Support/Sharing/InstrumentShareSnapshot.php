@@ -94,10 +94,11 @@ final class InstrumentShareSnapshot
      * Avisos NÃO BLOQUEANTES para quem envia, antes de confirmar: o texto parece referir um aluno
      * desta turma, ter um nome próprio, um contacto, um termo de categoria especial, o nome da turma
      * de origem ou o nome da escola (organização). Lidos no
-     * tenant de quem envia, onde a turma e os alunos são dele. Dizem onde olhar; o aviso de aluno diz
-     * também a palavra que o disparou, TAL COMO ESTÁ NO TEXTO de quem envia (é texto dele), nunca o
-     * nome tirado da turma. Os outros avisos não repetem o nome nem o termo. Não entram na auditoria
-     * nem na fotografia.
+     * tenant de quem envia, onde a turma e os alunos são dele. Cada aviso começa pelo que pode ter
+     * sido encontrado («Possível …»), diz onde olhar e termina com «Reveja o conteúdo antes de o
+     * partilhar.»; o aviso de aluno diz também a palavra que o disparou, TAL COMO ESTÁ NO TEXTO de
+     * quem envia (é texto dele), nunca o nome tirado da turma. Os outros avisos não repetem o nome nem
+     * o termo. Não entram na auditoria, na fotografia nem no que o destinatário lê.
      *
      * @param  array<string, mixed>  $snapshot
      * @return list<string>
@@ -108,16 +109,17 @@ final class InstrumentShareSnapshot
         $contextNames = $this->contextNamesOf($instrument);
         $warnings = [];
 
-        $texts = [(string) __('o título') => (string) ($snapshot['title'] ?? '')];
+        // Onde está, já com a preposição («no», «na»): é assim que entra em cada aviso.
+        $texts = [(string) __('no título') => (string) ($snapshot['title'] ?? '')];
 
         foreach ((array) ($snapshot['items'] ?? []) as $item) {
             $code = (string) ($item['code'] ?? '');
-            $texts[(string) __('o enunciado da questão :code', ['code' => $code])] = (string) ($item['label'] ?? '');
-            $texts[(string) __('o critério de correção da questão :code', ['code' => $code])] = (string) ($item['criterion_note'] ?? '');
+            $texts[(string) __('no enunciado da questão :code', ['code' => $code])] = (string) ($item['label'] ?? '');
+            $texts[(string) __('no critério de correção da questão :code', ['code' => $code])] = (string) ($item['criterion_note'] ?? '');
         }
 
         if ($message !== null && trim($message) !== '') {
-            $texts[(string) __('a mensagem')] = $message;
+            $texts[(string) __('na mensagem')] = $message;
         }
 
         foreach ($texts as $where => $text) {
@@ -130,21 +132,21 @@ final class InstrumentShareSnapshot
             $mention = $this->studentMention($text, $studentNames);
 
             if ($mention !== null) {
-                $warnings[] = (string) __('Reveja :where: parece referir um aluno desta turma («:word»).', ['where' => $where, 'word' => $mention]);
+                $warnings[] = (string) __('Possível referência a um aluno: a palavra «:word», :where, pode identificar um aluno da sua turma. Reveja o conteúdo antes de o partilhar.', ['where' => $where, 'word' => $mention]);
             } elseif ($this->guard->givenNamesIn($text) !== []) {
-                $warnings[] = (string) __('Reveja :where: parece ter o nome de uma pessoa.', ['where' => $where]);
+                $warnings[] = (string) __('Possível nome de uma pessoa :where. Reveja o conteúdo antes de o partilhar.', ['where' => $where]);
             }
 
             if ($this->mentionsPhrase($text, $contextNames)) {
-                $warnings[] = (string) __('Reveja :where: parece referir a turma ou a escola de origem.', ['where' => $where]);
+                $warnings[] = (string) __('Possível referência à turma ou à escola de origem :where. Reveja o conteúdo antes de o partilhar.', ['where' => $where]);
             }
 
             if (ContactDetails::in($text)) {
-                $warnings[] = (string) __('Reveja :where: parece ter um contacto (email, telefone ou ligação).', ['where' => $where]);
+                $warnings[] = (string) __('Possível contacto (e-mail, telefone ou ligação) :where. Reveja o conteúdo antes de o partilhar.', ['where' => $where]);
             }
 
             if ($this->guard->firstSensitiveTerm($text) !== null) {
-                $warnings[] = (string) __('Reveja :where: parece referir dados de saúde ou outra informação sensível.', ['where' => $where]);
+                $warnings[] = (string) __('Possível referência a dados de saúde ou a outra informação sensível :where. Reveja o conteúdo antes de o partilhar.', ['where' => $where]);
             }
         }
 

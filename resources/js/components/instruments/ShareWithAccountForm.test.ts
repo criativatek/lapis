@@ -41,7 +41,7 @@ const preview = {
         ],
     },
     warnings: [
-        'Reveja o critério de correção da questão Q1: parece referir um aluno desta turma.',
+        'Possível referência a um aluno: a palavra «Fictícia», no critério de correção da questão Q1, pode identificar um aluno da sua turma. Reveja o conteúdo antes de o partilhar.',
     ],
     snapshot_hash: 'a'.repeat(64),
 };
@@ -115,7 +115,7 @@ describe('ShareWithAccountForm', () => {
         ).toContain('Critério fictício');
         expect(
             wrapper.get('[data-testid="account-share-warnings"]').text(),
-        ).toContain('parece referir um aluno');
+        ).toContain('Possível referência a um aluno');
         expect(
             wrapper.get('[data-testid="account-share-confirm-notice"]').text(),
         ).toBe(

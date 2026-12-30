@@ -1019,8 +1019,8 @@ class CrossAccountShareTest extends TestCase
         $this->assertSame('Ficha de leitura fictícia', $preview['content']['title']);
         $warnings = implode(' | ', $preview['warnings']);
         // O aviso diz onde olhar e a palavra que o disparou, tal como está no texto de quem envia.
-        $this->assertStringContainsString('critério de correção da questão Q2: parece referir um aluno desta turma («'.self::STUDENT_NAME.'»)', $warnings);
-        $this->assertStringContainsString('contacto', $warnings);
+        $this->assertStringContainsString('Possível referência a um aluno: a palavra «'.self::STUDENT_NAME.'», no critério de correção da questão Q2, pode identificar um aluno da sua turma. Reveja o conteúdo antes de o partilhar.', $warnings);
+        $this->assertStringContainsString('Possível contacto (e-mail, telefone ou ligação) no critério de correção da questão Q2. Reveja o conteúdo antes de o partilhar.', $warnings);
 
         $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')->assertSessionHasNoErrors();
         $share = $this->lastShare();
@@ -1030,8 +1030,14 @@ class CrossAccountShareTest extends TestCase
         $events = AuditEvent::withoutGlobalScope('organization')->where('event', 'like', 'cross_account_share.%')->orderBy('id')->get();
         $this->assertSame(['cross_account_share.created', 'cross_account_share.created', 'cross_account_share.accepted', 'cross_account_share.revoked'], $events->pluck('event')->all());
         $json = (string) json_encode($events->map(fn (AuditEvent $event) => [$event->summary, $event->properties])->all(), JSON_UNESCAPED_UNICODE);
-        foreach (['destinataria@example.test', 'Ficha de leitura', self::STUDENT_NAME, '912345678', self::AUTHOR_SCHOOL, 'Destinatária Fictícia'] as $text) {
+        foreach (['destinataria@example.test', 'Ficha de leitura', self::STUDENT_NAME, '912345678', self::AUTHOR_SCHOOL, 'Destinatária Fictícia', 'Possível', 'Reveja o conteúdo'] as $text) {
             $this->assertStringNotContainsString($text, $json);
+        }
+
+        // Nada da deteção viaja: nem a fotografia guardada nem nenhuma linha da partilha trazem um aviso.
+        $stored = (string) json_encode(CrossAccountShare::query()->get()->map(fn (CrossAccountShare $row) => $row->getAttributes())->all(), JSON_UNESCAPED_UNICODE);
+        foreach (['Possível', 'Reveja o conteúdo', 'pode identificar um aluno'] as $text) {
+            $this->assertStringNotContainsString($text, $stored);
         }
     }
 
@@ -1436,13 +1442,20 @@ class CrossAccountShareTest extends TestCase
         $this->actAs($this->author, $this->authorOrg)->getJson("/instruments/{$this->instrument->ulid}/partilhas-externas/pre-visualizacao")->assertStatus(405);
 
         $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, 'Usei-a com a '.self::STUDENT_NAME.' e liguem para 912345678.')->assertOk()->json('warnings'));
-        $this->assertStringContainsString('Reveja a mensagem: parece referir um aluno desta turma («'.self::STUDENT_NAME.'»).', $warnings);
-        $this->assertStringContainsString('Reveja a mensagem: parece ter um contacto', $warnings);
+        $this->assertStringContainsString('Possível referência a um aluno: a palavra «'.self::STUDENT_NAME.'», na mensagem, pode identificar um aluno da sua turma. Reveja o conteúdo antes de o partilhar.', $warnings);
+        $this->assertStringContainsString('Possível contacto (e-mail, telefone ou ligação) na mensagem.', $warnings);
 
         // Só uma palavra do nome, escrita à maneira de quem envia: é essa que o aviso repete, não a da turma.
         $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, 'Pedido da MARCADORA.')->assertOk()->json('warnings'));
-        $this->assertStringContainsString('Reveja a mensagem: parece referir um aluno desta turma («MARCADORA»).', $warnings);
+        $this->assertStringContainsString('Possível referência a um aluno: a palavra «MARCADORA», na mensagem, pode identificar um aluno da sua turma.', $warnings);
         $this->assertStringNotContainsString('Aluna', $warnings);
+
+        // Os outros avisos têm o mesmo formato, dizem onde olhar e não repetem o nome nem o termo.
+        $warnings = $this->preview($this->author, $this->authorOrg, $this->instrument, 'Fala com a Ana, que tem dislexia.')->assertOk()->json('warnings');
+        $this->assertContains('Possível nome de uma pessoa na mensagem. Reveja o conteúdo antes de o partilhar.', $warnings);
+        $this->assertContains('Possível referência a dados de saúde ou a outra informação sensível na mensagem. Reveja o conteúdo antes de o partilhar.', $warnings);
+        $this->assertStringNotContainsString('Ana', implode(' | ', $warnings));
+        $this->assertStringNotContainsString('dislexia', implode(' | ', $warnings));
     }
 
     #[Test]
@@ -1451,7 +1464,7 @@ class CrossAccountShareTest extends TestCase
         $this->inTenant($this->authorOrg, fn () => $this->instrument->items()->where('code', 'Q2')->update(['criterion_note' => 'Como combinado com a turma 7.º A da '.self::AUTHOR_SCHOOL.'.']));
 
         $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument)->assertOk()->json('warnings'));
-        $this->assertStringContainsString('Reveja o critério de correção da questão Q2: parece referir a turma ou a escola de origem.', $warnings);
+        $this->assertStringContainsString('Possível referência à turma ou à escola de origem no critério de correção da questão Q2. Reveja o conteúdo antes de o partilhar.', $warnings);
     }
 
     #[Test]
@@ -1859,12 +1872,12 @@ class CrossAccountShareTest extends TestCase
         // E um nome colado a outra palavra por um espaço de largura zero (U+200B) também.
         foreach (["Pedido da Ficti\u{0301}cia.", "Pedido da Mar\u{00AD}cadora.", 'Pedido da Fictícia.', "Pedido da Ana\u{200B}Marcadora."] as $message) {
             $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, $message)->assertOk()->json('warnings'));
-            $this->assertStringContainsString('Reveja a mensagem: parece referir um aluno desta turma («', $warnings, json_encode($message, JSON_UNESCAPED_UNICODE) ?: '');
+            $this->assertMatchesRegularExpression('/Possível referência a um aluno: a palavra «[^»]+», na mensagem, pode identificar um aluno da sua turma\./u', $warnings, json_encode($message, JSON_UNESCAPED_UNICODE) ?: '');
         }
 
         // Uma frase sem nomes não avisa.
         $warnings = implode(' | ', $this->preview($this->author, $this->authorOrg, $this->instrument, 'Responde com clareza.')->assertOk()->json('warnings'));
-        $this->assertStringNotContainsString('Reveja a mensagem: parece referir um aluno', $warnings);
+        $this->assertStringNotContainsString('», na mensagem, pode identificar um aluno', $warnings);
     }
 
     #[Test]
