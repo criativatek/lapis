@@ -38,6 +38,7 @@ type PrivacyNoticeAuth = {
         | 'founder_renewal'
         | 'material_sharing'
         | 'material_sharing_invitations'
+        | 'special_education'
         | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: {
@@ -69,6 +70,8 @@ type PrivacyNoticeAuth = {
     privacy_notice_material_sharing?: boolean;
     /** A versão que acrescenta os convites de partilha a quem não tem conta, ainda por ler (idem). */
     privacy_notice_material_sharing_invitations?: boolean;
+    /** A versão que descreve a área «Educação Especial e Inclusão», ainda por ler (idem). */
+    privacy_notice_special_education?: boolean;
 };
 
 const auth = computed(() => page.props.auth as PrivacyNoticeAuth | undefined);
@@ -134,6 +137,10 @@ const materialSharing = computed(
 const materialSharingInvitations = computed(
     () => auth.value?.privacy_notice_material_sharing_invitations === true,
 );
+// E a área «Educação Especial e Inclusão», que muda a Política e o Acordo.
+const specialEducation = computed(
+    () => auth.value?.privacy_notice_special_education === true,
+);
 const aboutIndependentVersions = computed(
     () =>
         aboutAiVersions.value ||
@@ -142,7 +149,8 @@ const aboutIndependentVersions = computed(
         auth.value?.privacy_notice_topic === 'self_assessment_access' ||
         auth.value?.privacy_notice_topic === 'founder_renewal' ||
         auth.value?.privacy_notice_topic === 'material_sharing' ||
-        auth.value?.privacy_notice_topic === 'material_sharing_invitations',
+        auth.value?.privacy_notice_topic === 'material_sharing_invitations' ||
+        auth.value?.privacy_notice_topic === 'special_education',
 );
 
 // A versão das condições comerciais (subscrição, pagamento, faturação) acrescenta os Termos de Utilização ao aviso.
@@ -193,6 +201,7 @@ const onlyUpcoming = computed(
         !founderRenewal.value &&
         !materialSharing.value &&
         !materialSharingInvitations.value &&
+        !specialEducation.value &&
         (higherEducation.value?.in_force === false ||
             lessonServiceUpcoming.value !== null ||
             (aiSecondProviderUpcoming.value &&
@@ -380,6 +389,14 @@ function dismiss(): void {
             descrevem agora os convites de partilha de materiais a quem ainda
             não tem conta no Lapispro.
         </span>
+        <span
+            v-if="specialEducation"
+            data-test="privacy-notice-special-education"
+        >
+            Atualizámos a Política de Privacidade e o Acordo de Tratamento de
+            Dados: descrevem agora a área Educação Especial e Inclusão — o que
+            regista, quem lhe acede e como é protegida.
+        </span>
         <span v-if="founderRenewal" data-test="privacy-notice-founder-renewal">
             Atualizámos os Termos de Utilização: descrevem agora as condições de
             renovação dos Membros Fundadores.
@@ -394,7 +411,8 @@ function dismiss(): void {
             v-if="
                 !onlyUpcoming &&
                 (auth?.privacy_notice_topic !== 'founder_renewal' ||
-                    higherEducation !== null)
+                    higherEducation !== null ||
+                    specialEducation)
             "
             href="/privacidade"
             class="font-medium underline"
