@@ -184,7 +184,7 @@ class HigherEducationEntryCardTest extends TestCase
         config(['lapis.higher_education.conclusion_days' => 7]);
         // A concessão é imutável pelo modelo: o fim do acesso escreve-se direto, como nos ensaios da conclusão.
         CapabilityGrant::query()->withoutGlobalScope('organization')->toBase()
-            ->where('organization_id', $this->organization->id)->update(['expires_at' => now()->subDay()]);
+            ->where('organization_id', $this->organization->id)->update(['starts_at' => now()->subDays(2), 'expires_at' => now()->subDay()]);
         app(Entitlements::class)->flush();
         $this->assertSame(AccessState::Concluding, app(Entitlements::class)->accessStateFor($this->organization, 'higher_education'));
         $this->actAs($this->teacher, $this->organization)->get(route('dashboard'))->assertOk()

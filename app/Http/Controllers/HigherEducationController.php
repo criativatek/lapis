@@ -41,6 +41,7 @@ use App\Support\HigherEducation\InstitutionKey;
 use App\Support\Navigation\HigherEducationContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -68,7 +69,7 @@ class HigherEducationController extends Controller
             'subjects' => Subject::query()->orderBy('name')->get(['ulid', 'name', 'code']),
             'canCreate' => CreationRights::for($request->user()),
             // Os valores com que abre «Novo ano letivo»: só sugestões, que a docente confirma ou muda.
-            'yearSuggestion' => $this->yearSuggestion(),
+            'yearSuggestion' => $this->yearSuggestion($context->years($request)),
             // O painel (`/superior`) e as duas vistas do menu: «Unidades curriculares» e «Anos letivos».
             'view' => match ($request->query('vista')) {
                 'unidades' => 'unidades',
@@ -85,19 +86,21 @@ class HigherEducationController extends Controller
      * unicidade é designação + instituição); noutro caso não há sugestão, nunca um ano que não é o
      * em curso.
      *
+     * Deriva dos anos do superior já lidos neste pedido (`HigherEducationContext::years()`, memorizados
+     * e do mais recente para o mais antigo): nenhuma leitura nova de `academic_years` (M8).
+     *
+     * @param  Collection<int, AcademicYear>  $years
      * @return array{label: string, starts_on: string, ends_on: string, institution_name: string|null}|null
      */
-    private function yearSuggestion(): ?array
+    private function yearSuggestion(Collection $years): ?array
     {
         $today = now();
         $startYear = $today->month >= 7 ? $today->year : $today->year - 1;
         $label = $startYear.'/'.($startYear + 1);
-        $institution = AcademicYear::query()->forHigherEducation()->orderByDesc('starts_on')->orderByDesc('id')->value('institution_name');
+        $institution = $years->first()?->institution_name;
+        $institutionKey = InstitutionKey::forYear(EducationLevel::Higher, $institution);
 
-        $exists = AcademicYear::query()->forHigherEducation()
-            ->where('label', $label)
-            ->where('institution_key', InstitutionKey::from($institution))
-            ->exists();
+        $exists = $years->contains(fn (AcademicYear $year): bool => $year->label === $label && $year->institution_key === $institutionKey);
 
         return $exists ? null : [
             'label' => $label,
