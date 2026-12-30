@@ -86,7 +86,7 @@ class AcademicYearController extends Controller
         // O passo seguinte, dito uma vez e só enquanto fizer falta: sem disciplinas
         // não há turma. Um aviso (Inertia::flash, a sessão não chega à página) com
         // um botão para as disciplinas; desaparece sozinho assim que existirem.
-        if (Gate::allows('create', Subject::class) && ! Subject::query()->exists()) {
+        if (Gate::allows('create', Subject::class) && ! Subject::query()->forSchool()->exists()) {
             Inertia::flash('toast', [
                 'type' => 'success',
                 'message' => "Ano letivo {$year->label} guardado.",
