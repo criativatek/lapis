@@ -529,6 +529,7 @@ describe('repor com a lista colada aberta', () => {
                     .element as HTMLTextAreaElement
             ).value,
         ).toContain('Outro Estudante');
+        wrapper.unmount();
         window.history.replaceState({}, '', '/');
     });
 });
@@ -620,6 +621,86 @@ describe('anular uma tentativa que mudou noutra janela', () => {
         form.clearErrors.mockClear();
         await wrapper.get('[data-test="annul-exam-a1"]').trigger('click');
         expect(form.clearErrors).toHaveBeenCalled();
+        wrapper.unmount();
         window.history.replaceState({}, '', '/');
+    });
+});
+
+describe('sair da página com o foco ainda por pôr', () => {
+    it('cancela as tentativas pendentes e não agenda novas', async () => {
+        vi.useFakeTimers();
+        window.history.replaceState({}, '', '/?separador=classificacoes');
+        const attempt = {
+            ulid: 'a1',
+            season: 'normal' as const,
+            taken_on: null,
+            score: '15.00',
+            status: 'recorded' as const,
+        };
+        const passthrough = defineComponent({
+            setup:
+                (_, { slots }) =>
+                () =>
+                    h('div', slots.default?.()),
+        });
+        const selector = '[data-test="exam-status-error"]';
+        const querySelector = vi.spyOn(document, 'querySelector');
+
+        try {
+            // Sem attachTo: o alvo nunca aparece no documento e as tentativas continuariam ~1 s.
+            const wrapper = mount(Unit, {
+                props: { ...base, exams: { e1: [attempt] } } as Props,
+                global: {
+                    stubs: {
+                        Dialog: passthrough,
+                        DialogContent: passthrough,
+                        DialogDescription: passthrough,
+                        DialogFooter: passthrough,
+                        DialogHeader: passthrough,
+                        DialogTitle: passthrough,
+                    },
+                },
+            });
+
+            await wrapper.get('[data-test="annul-exam-a1"]').trigger('click');
+            await wrapper
+                .get('[data-test="confirm-annul-exam"]')
+                .trigger('click');
+            const form = [...forms]
+                .reverse()
+                .find((candidate) =>
+                    candidate.post.mock.calls.some((args: unknown[]) =>
+                        String(args[0]).endsWith('a1/anular'),
+                    ),
+                )!;
+            const options = form.post.mock.calls.at(-1)![1] as {
+                onError: () => void;
+            };
+            const lookups = () =>
+                querySelector.mock.calls.filter(
+                    ([argument]) => argument === selector,
+                ).length;
+
+            options.onError();
+            await vi.advanceTimersByTimeAsync(120);
+            expect(lookups()).toBe(2);
+
+            wrapper.unmount();
+            const afterUnmount = lookups();
+            await vi.advanceTimersByTimeAsync(2000);
+
+            expect(lookups()).toBe(afterUnmount);
+
+            // Uma resposta que chega depois de sair também não agenda nada.
+            options.onError();
+            await vi.advanceTimersByTimeAsync(2000);
+
+            expect(lookups()).toBe(afterUnmount);
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            querySelector.mockRestore();
+            vi.useRealTimers();
+            window.history.replaceState({}, '', '/');
+        }
     });
 });
