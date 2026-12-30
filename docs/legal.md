@@ -201,7 +201,7 @@ Cada afirmação foi verificada no código antes de ser escrita:
 | Índice cego para pesquisa exata | `display_name_index` (HMAC), `App\Support\Privacy\BlindIndex` |
 | Sessões guardam IP e navegador | migração `sessions`: `ip_address`, `user_agent` |
 | Registo de atividade **não** guarda IP nem navegador | migração `audit_events` — só causer, evento, subject, summary, properties |
-| **Sem campos de saúde, NEE ou categorias especiais** | `docs/domain-model.md` §11.3; `enrollments.import_note` documenta a exclusão deliberada |
+| **Sem campos de saúde, NEE ou categorias especiais** (até à versão da Educação Especial e Inclusão; com ela, a Política diz que nenhum campo pede saúde ou diagnósticos, mas que a caracterização, as medidas e o acompanhamento podem revelar necessidades específicas — ver a secção própria) | `docs/domain-model.md` §11.3; `enrollments.import_note` documenta a exclusão deliberada; `EnrollmentCharacterisation` (`needs`, `barriers`) |
 | Medidas de suporte descrevem a ação, não o estatuto | `App\Models\SupportMeasureLevel` — docblock explícito |
 | Só cookies necessários e funcionais | `config/session.php`, `HandleAppearance` (`appearance`), `HandleInertiaRequests` (`sidebar_state`) |
 | Armazenamento local: tema e rascunhos de grelha | `useAppearance.ts`, `useGridDraft.ts` |
@@ -932,24 +932,33 @@ pelo portão quando algum deles tem inscrições no superior.
 **Porquê.** A área já trata dados por concessão a organizações selecionadas, e três frases da versão anterior da
 Política deixam de ser verdadeiras com ela ativa: «O Lapispro não foi concebido para tratar categorias especiais de
 dados», «O modelo de dados do aluno não tem campos de saúde nem de necessidades educativas especiais» e «[as medidas]
-Não afirmam nem inferem o estatuto formal do aluno». O Acordo também não nomeava as categorias nem os titulares da
-área (art. 28.º, n.º 3, do RGPD). A versão corrige isso (exatidão e transparência, arts. 5.º, n.º 1, alínea a), 12.º e
-13.º) sem afirmar base jurídica nenhuma: o fundamento — incluindo a condição do art. 9.º, n.º 2 — é do responsável pelo
-tratamento, e o texto diz isso mesmo.
+Não afirmam nem inferem o estatuto formal do aluno». A caracterização pedagógica — que existe em **todas** as
+organizações, e não só nas que têm a área — também já guarda necessidades e barreiras à aprendizagem. O Acordo não
+nomeava estas categorias nem os titulares da área (art. 28.º, n.º 3, do RGPD). A versão corrige isso (exatidão e
+transparência, arts. 5.º, n.º 1, alínea a), 12.º e 13.º) sem afirmar base jurídica nenhuma: o fundamento — incluindo a
+condição do art. 9.º, n.º 2 — é do responsável pelo tratamento, e o texto diz isso mesmo.
 
 **Mecanismo.** `lapis.legal.special_education_effective_from` (`LAPIS_LEGAL_SPECIAL_EDUCATION_DATE`), **vazia por
-omissão**. Sem data (ou com uma data futura ou inválida) os documentos são byte a byte os de antes
-(`SpecialEducationLegalVersionTest`). A partir da data:
+omissão**. Sem data, com uma data futura ou inválida, ou com uma data **anterior a
+`PrivacyVersion::SPECIAL_EDUCATION_FIRST_DATE` (2026-12-31)**, os documentos são byte a byte os de antes
+(`SpecialEducationLegalVersionTest`). Uma data anterior a essa só pode ser retroativa — mudaria o texto de versões já
+publicadas sem mudar a sua data, sem faixa e sem nova aceitação no Ensino Superior —, e por isso é ignorada, com um
+aviso no registo (`warning`, uma vez por pedido ou job). A partir da data:
 
 - a **Política** ganha a secção «Educação Especial e Inclusão» (a seguir a «Dados de menores»), reescreve
-  «Categorias especiais de dados» e acrescenta uma frase a «Dados dos alunos» e a «Durante quanto tempo»;
-- o **Acordo** acrescenta, em «Objeto, duração e natureza do tratamento», a natureza do tratamento na área e um
-  parágrafo de titulares e categorias de dados (com a caracterização pedagógica, que o Acordo ainda não nomeava), e uma
-  frase em «As suas instruções» (sem IA), em «Confidencialidade» (acesso técnico só de leitura) e em «Apoio ao
-  responsável pelo tratamento» (informação para a avaliação de impacto);
+  «Categorias especiais de dados» (nomeando a caracterização pedagógica de todas as organizações) e acrescenta uma
+  frase a «Dados dos alunos» e a «Durante quanto tempo»;
+- o **Acordo** acrescenta, em «Objeto, duração e natureza do tratamento», a natureza do tratamento na área, um
+  parágrafo para **todas as organizações** (caracterização pedagógica e medidas da turma, que podem revelar categoria
+  especial) e um parágrafo de titulares e categorias da área («quando disponível»), e uma frase em «As suas
+  instruções» (sem IA), em «Confidencialidade» (acesso técnico só de leitura) e em «Apoio ao responsável pelo
+  tratamento» (informação para a avaliação de impacto);
 - os **Termos não mudam** (nem a sua versão);
-- a **faixa** aparece uma vez (`privacy_notice_topic = special_education`, e o aviso próprio
-  `privacy_notice_special_education`, que nenhuma outra versão cala).
+- a **faixa** aparece com o aviso próprio (`privacy_notice_topic = special_education`,
+  `privacy_notice_special_education`), que nenhuma outra versão cala. No dia seguinte à data, o instante do aviso passa
+  para o início desse dia (`PrivacyVersion::specialEducationNoticeAt`): quem fechou a faixa no próprio dia — por
+  exemplo a de outro aviso, antes de a data estar aplicada no servidor — volta a vê-la uma vez. A versão dos documentos
+  continua a ser a da data.
 
 **Sem anúncio prévio**, pela razão da versão que identifica o fornecedor de IA: não introduz tratamento novo, corrige
 a descrição de um que já existe. Adiar sete dias um texto verdadeiro para mostrar entretanto um que não o é seria o
@@ -958,42 +967,65 @@ contrário do que o aviso serve.
 **Reaceitação do Ensino Superior.** A data muda `privacy_version` e `processing_version` em
 `LegalDocuments::documentVersions()`, que `Conditions::currentAcceptance` compara: quem aceitou as condições do
 Ensino Superior volta a ter de as aceitar (`HigherEducationConditionsTest::test_the_special_education_version_asks_for_the_acceptance_again`).
-Por isso a data deve, sempre que possível, coincidir com outra mudança já prevista dos documentos. As condições
-específicas da experimentação da área (`config/experimental_area_conditions.php`) **não** voltam a pedir adesão com
-esta mudança: só contam a sua própria versão.
+Por isso a data deve, sempre que possível, coincidir com outra mudança já prevista dos documentos. Condições
+específicas próprias da experimentação da área, quando existirem, valem pela sua própria versão e não dependem desta
+data.
 
-**Prova de que nada muda sem a data.** Além do teste (hash dos documentos com e sem datas que não publicam), o hash
-SHA-256 dos documentos completos — Termos, Política, Acordo, lista de subcontratantes, as pré-visualizações e as
-versões —, com a configuração do teste e sem a data, foi calculado sobre a `main` e sobre este ramo, e é igual (ver a
-PR). A secção «Categorias especiais de dados» sem a data é afirmada palavra por palavra no teste.
+### Ordem de integração e procedimento de publicação
+
+1. **Esta versão só se integra depois da correção que recusa a sessão de suporte técnico também na caracterização
+   pedagógica, na importação da caracterização e nas medidas da turma** (ramo `fix/caracterizacao-sessao-suporte`).
+   `SupportSessionWriteGuardArchitectureTest` lista essas rotas em `AWAITING_GUARD`; quando a correção entrar, o teste
+   falha até a lista ser esvaziada. **A data não pode ser definida enquanto a lista não estiver vazia** e essa correção
+   não estiver em produção: a afirmação do acesso técnico só de leitura depende dela.
+2. **Aviso às organizações afetadas** antes de definir a data, a cargo do responsável pelo produto: as que usam a área
+   e as que aderiram às condições do Ensino Superior (vão ter de as aceitar de novo).
+3. **A data define-se antes de chegar**, para um dia futuro, e a configuração aplica-se **fora do horário letivo** e
+   fora da janela das cópias de segurança. O código recusa uma data anterior a 2026-12-31, mas não consegue ver uma
+   data posterior a essa que já tenha passado no momento em que é definida — essa verificação é humana: antes de
+   definir, confirmar que a data é posterior a `privacy_version` e a `processing_version` em vigor
+   (`LegalDocuments::documentVersions()`).
+4. O mecanismo não muda com este procedimento: é a mesma data, lida da configuração.
+
+**Prova de que nada muda sem a data.** Além do teste (hash dos documentos com e sem datas que não publicam, incluindo
+datas retroativas), o hash SHA-256 dos documentos completos — Termos, Política, Acordo, lista de subcontratantes, as
+pré-visualizações e as versões —, com a configuração do teste e sem a data, foi calculado sobre a `main` e sobre este
+ramo, e é igual (ver a PR). A secção «Categorias especiais de dados» sem a data é afirmada palavra por palavra no
+teste.
 
 | Afirmação | Origem no código |
 |---|---|
 | A área só existe onde foi ativada | `routes/web.php`, grupo `module:accompaniment`; concessão por `organization_module_overrides` |
-| O que a área regista (acompanhamento, objetivos e áreas, apoios e diário, perfil, caderneta, sínteses, medidas ancoradas, adaptação curricular) | `Accompaniment`, `StudentGoal` (+ `GoalArea`), `StudentGoalObservation`, `StudentGoalReview`, `TimetableActivitySession`, `TimetableActivitySessionParticipant`, `SessionAppraisal`, `StudentPedagogicalProfile`, `StudentExternalActivity`, `StudentNotebookEntry`, `Report` tipo `accompaniment_synthesis`, `Intervention` com `accompaniment_id` e campos `curricular_*` |
-| Caracterização pedagógica com potencialidades, interesses, necessidades, barreiras e participação | `EnrollmentCharacterisation` (`summary`, `strengths`, `interests`, `needs`, `barriers`, `participation`) |
+| O que a área regista (acompanhamento, objetivos e áreas, apoios e diário com presença e apreciação, perfil, caderneta, sínteses, medidas ancoradas, adaptação curricular) | `Accompaniment`, `StudentGoal` (+ `GoalArea`), `StudentGoalObservation`, `StudentGoalReview`, `TimetableActivitySession`, `TimetableActivitySessionParticipant` (+ `SessionPresence`), `SessionAppraisal`, `StudentPedagogicalProfile`, `StudentExternalActivity`, `StudentNotebookEntry`, `Report` tipo `accompaniment_synthesis`, `Intervention` com `accompaniment_id` e campos `curricular_*` |
+| Caracterização pedagógica, em todas as organizações, com potencialidades, interesses, necessidades, barreiras e participação | `EnrollmentCharacterisation` (`summary`, `strengths`, `interests`, `needs`, `barriers`, `participation`); rotas `classes.characterisation.*` fora de `module:accompaniment` |
+| Medidas seletivas e adicionais registadas na turma, em todas as organizações | `Intervention` (`support_measure_code`, `SupportMeasureLevel`), rotas `interventions.*` (`module:interventions`) |
 | Campos estruturados sem diagnóstico, relatório clínico nem saúde; sem anexos sobre o aluno | esquema das tabelas da área (nenhuma coluna clínica nem de ficheiro); `docs/educacao-especial-arquitetura.md` §6 «Minimização» |
+| Minimização: registar o funcionamento, as necessidades e as estratégias, não diagnósticos | regra de utilização (não há verificação técnica); a mesma regra nas condições de adesão |
 | Pseudónimo, iniciais ou nome; o nome nunca é obrigatório | `CreateAccompaniment`, `UpdateStudentIdentification` (D4) |
 | Só profissionais com relação em vigor; o acesso cai no pedido seguinte | `StudentAccess` (sem cache; `Accompaniment::scopeCurrent`) |
+| Quem escreveu continua a ler as suas sessões do diário e os seus registos da caderneta | `StudentReadingTable` (`SUPPORT_OWN_SESSIONS`, `STUDENT_NOTEBOOK_OWN`) |
 | Pertencer ou administrar a organização não dá acesso ao conteúdo; quem atribui vê a lista | `StudentAccess` (docblock «O que NÃO é uma relação»), `AccompanimentPolicy`, `AccompanimentTermsTest` |
-| Quem acompanha não lê classificações, registos nem caracterização da turma | `StudentReadingTable` (`CLASSIFICATIONS`, `RECORDS`, `CHARACTERISATION`: `accompanying => false`) |
-| A turma sabe quem acompanha e com que responsabilidade, vê os apoios planeados, as medidas aplicáveis, as adaptações e o que for partilhado item a item; o perfil pedagógico é comum; não vê diário nem observações não partilhadas; privado nunca | `StudentReadingTable` (`OTHER_ASSIGNMENTS`, `SUPPORTS_PLANNED`, `ANCHORED_MEASURES`, `CURRICULAR_ADAPTATION`, `GOALS_SHARED`, `SHARED_NOTES`, `SUPPORT_SHARED_NOTES`, `PEDAGOGICAL_PROFILE`, `SUPPORT_UNSHARED_AND_OTHERS`, `DIARY_APPRAISAL`, `STUDENT_NOTEBOOK_*`) |
+| Quem acompanha não lê classificações, registos nem caracterização da turma, salvo o perfil e a caderneta partilhada com os professores do aluno | `StudentReadingTable` (`CLASSIFICATIONS`, `RECORDS`, `CHARACTERISATION`: `accompanying => false`; `PEDAGOGICAL_PROFILE`, `STUDENT_NOTEBOOK_STUDENT_TEACHERS`: `accompanying => true`) |
+| A turma sabe quem acompanha e com que responsabilidade, vê os apoios planeados, as medidas aplicáveis, as adaptações e o que for partilhado item a item; o perfil pedagógico é comum; não vê o diário nem as observações e os próximos passos não marcados para partilha; privado nunca | `StudentReadingTable` (`OTHER_ASSIGNMENTS`, `SUPPORTS_PLANNED`, `ANCHORED_MEASURES`, `CURRICULAR_ADAPTATION`, `GOALS_SHARED`, `SHARED_NOTES`, `SUPPORT_SHARED_NOTES`, `PEDAGOGICAL_PROFILE`, `SUPPORT_UNSHARED_AND_OTHERS`, `DIARY_APPRAISAL`, `STUDENT_NOTEBOOK_*`) |
 | Numa instituição, a história fica com a autoria e o novo profissional lê o permitido, nunca o privado | `docs/data-lifecycle.md` «Acompanhamentos» (D8), `StudentAccess::mayReadAccompanimentHistory`, `CONTINUITY_NEVER_TRANSFERRED` |
-| Textos cifrados em repouso | casts `encrypted` de `Accompaniment` (`purpose`, `shared_note`), `StudentGoal`, `StudentGoalObservation`, `StudentGoalReview`, `TimetableActivitySession` (`next_steps`; `summary` com participantes por `ProtectedSessionSummary`), `TimetableActivitySessionParticipant`, `StudentPedagogicalProfile`, `StudentExternalActivity`, `StudentNotebookEntry`, `Intervention`, `InterventionReview`, `AssessmentAdaptationException`, `EnrollmentCharacterisation`, `CharacterisationRevision`; `Report`/`ReportSection` por `ProtectedReportContent` |
-| A informação estruturada não é cifrada | mesmos modelos: códigos e níveis de medida, `GoalArea`, datas, `SessionPresence` sem cast de cifra |
+| Textos livres cifrados em repouso | casts `encrypted` de `Accompaniment` (`purpose`, `shared_note`), `StudentGoal`, `StudentGoalObservation`, `StudentGoalReview`, `TimetableActivitySession` (`next_steps`; `summary` com participantes por `ProtectedSessionSummary`), `TimetableActivitySessionParticipant` (`observation`), `StudentPedagogicalProfile`, `StudentExternalActivity`, `StudentNotebookEntry`, `Intervention`, `InterventionReview`, `AssessmentAdaptationException`, `EnrollmentCharacterisation`, `CharacterisationRevision`; `Report`/`ReportSection` por `ProtectedReportContent` |
+| Não cifrados: designação e local dos apoios, etiquetas do diário, dados estruturados | `TimetableActivity` (título e local sem cast de cifra), `DiaryTag` (`label`, `default_sentence`), códigos e níveis de medida, `GoalArea`, datas, `SessionPresence`, `SessionAppraisal`; também `EnrollmentCharacterisationSourceMeasure` (`raw_token`, `unresolved_annotations`), que é texto importado e não escrito pelo professor |
 | Nenhuma funcionalidade de IA recebe dados da área; das medidas seletivas e adicionais nem a existência | `AccompanimentAiExclusionTest`, `AiSensitiveInformationArchitectureTest` (inclui `Characteris*` e `App\Services\Characterisation`), `MeasureDisclosure` (seletivas, adicionais e adaptações à avaliação: `null`) |
-| Sessão de suporte técnico: vê, não altera | `RefusesDuringImpersonation` nos controladores da área (acompanhamentos, objetivos, apoios e diário via `TimetableActivityController`/`ActivitySessionController`, medidas, perfil, caderneta, sínteses, continuidade, etiquetas, recursos, identificação); `AccompanimentWritesDuringSupportSessionTest` |
+| O Acordo: nenhum dado da área transmitido a um subcontratante de IA | as mesmas três origens |
+| Sessão de suporte técnico: vê, não altera — **depende da correção `fix/caracterizacao-sessao-suporte`** para a caracterização e as medidas da turma | `RefusesDuringImpersonation` nos controladores (acompanhamentos, objetivos, apoios e diário via `TimetableActivityController`/`ActivitySessionController`, medidas, perfil, caderneta, sínteses, continuidade, etiquetas, recursos, identificação); `SupportSessionWriteGuardArchitectureTest` (todas as rotas de escrita de `accompaniment.*`, da caracterização e de `module:interventions`; as que esperam a correção estão em `AWAITING_GUARD`); `AccompanimentWritesDuringSupportSessionTest` |
 | Um acompanhamento não se apaga: termina | `docs/data-lifecycle.md` «Acompanhamentos» (chaves `restrict`, `ended_at`/`ended_by`) |
-| Exportação só do que o próprio registou | `GenerateDataExport`; `docs/backup-schema.md` (v33, v34, v36, v38–v41, v43, v50) |
+| Exportação: os acompanhamentos de que o profissional é titular, com as medidas ancoradas e todas as suas revisões; do resto da área, só o que ele registou | `GenerateDataExport` (acompanhamentos do exportador com `measures.reviews`; objetivos, etiquetas, sínteses, perfil e caderneta pelos respetivos `*BackupRows`); `docs/backup-schema.md` (v33–v41, v43, v50) |
 | Encerramento de conta pessoal: textos e identificação dos alunos sem turma eliminados | `AnonymiseClosedAccount` (`accompaniment_texts`, `goal_texts`, `support_texts`, `pedagogical_profiles`, `student_notebook_entries`, `accompaniment_synthesis_texts`, `enrollment_characterisation_texts`, `student_identities`) |
 | Saída de um membro de uma instituição termina os acompanhamentos; a história fica | `LeaveOrganization`, `CloseMemberSupports`; `docs/data-lifecycle.md` |
+| «Durante quanto tempo»: sem prazo próprio; os acompanhamentos terminam e ficam | ausência de rotina de eliminação para a área; `docs/data-lifecycle.md` |
 | Papéis: professor ou escola responsável, Horizonlevel subcontratante; fundamento do art. 9.º, n.º 2, do responsável | os mesmos documentos («Quem é quem» do Acordo, «Dados de menores» da Política); nenhuma base afirmada |
+| Direitos dos titulares perante o responsável, com a assistência do Lapispro | Acordo, «Apoio ao responsável pelo tratamento» |
+| Assistência à avaliação de impacto | compromisso do Acordo; não é um mecanismo da aplicação |
+| A data só vale se não for retroativa | `PrivacyVersion::SPECIAL_EDUCATION_FIRST_DATE`, `PrivacyVersion::specialEducationAt` |
 
 **O que o texto deliberadamente não afirma.** Uma base do art. 9.º, n.º 2 (é do responsável); que a área é
 «experimental» ou «por concessão» (é estado comercial, não informação sobre o tratamento); prazos de conservação
-próprios (não há rotina que os aplique); que a caracterização pedagógica recusa escritas numa sessão de suporte (a
-caracterização vive na turma, e o seu controlador não as recusa — por isso a frase do acesso técnico só enumera os
-registos da área).
+próprios (não há rotina que os aplique).
 
 ## Pontos que continuam a exigir validação jurídica
 

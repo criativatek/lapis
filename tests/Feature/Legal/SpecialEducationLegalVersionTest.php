@@ -7,6 +7,7 @@ use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -30,7 +31,7 @@ class SpecialEducationLegalVersionTest extends TestCase
     private const SPECIAL_CATEGORIES = 'Categorias especiais de dados';
 
     /** Um parágrafo acrescentado por esta versão: nomeia a área, ou é o que diz o que os seus dados podem revelar. */
-    private const NEW_PARAGRAPH = '/Educação Especial e Inclusão|^Estes dados não incluem diagnósticos/u';
+    private const NEW_PARAGRAPH = '/Educação Especial e Inclusão|^Em todas as organizações, a caracterização pedagógica|^A aplicação não pede, em nenhum destes dados/u';
 
     /** As três frases da versão anterior que deixam de ser verdadeiras com a área ativa. */
     private const UNTRUE_WITH_THE_AREA = [
@@ -42,7 +43,7 @@ class SpecialEducationLegalVersionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->travelTo(CarbonImmutable::parse('2026-12-29 10:00:00', (string) config('app.timezone')));
+        $this->travelTo(CarbonImmutable::parse('2027-01-11 10:00:00', (string) config('app.timezone')));
         // As outras datas fixas, para que só esta varie: as de IA como em produção, a colaboração por definir, e a do
         // acesso do aluno à autoavaliação (em vigor por omissão) desligada.
         config([
@@ -112,7 +113,11 @@ class SpecialEducationLegalVersionTest extends TestCase
         return [
             'sem data' => [null],
             'data vazia' => [''],
-            'data futura' => ['2026-12-30'],
+            'data futura' => ['2027-01-12'],
+            // Já chegaram, mas não são posteriores à última versão publicada antes destes textos: mudariam
+            // retroativamente o texto de versões já publicadas (PrivacyVersion::SPECIAL_EDUCATION_FIRST_DATE).
+            'data passada, retroativa' => ['2026-12-01'],
+            'véspera da primeira data válida' => ['2026-12-30'],
             'data inválida' => ['2026-13-45'],
             'dia inexistente' => ['2026-02-30'],
             'texto qualquer' => ['amanhã'],
@@ -157,10 +162,10 @@ class SpecialEducationLegalVersionTest extends TestCase
     #[Test]
     public function with_the_date_the_policy_describes_the_area(): void
     {
-        $this->date('2026-12-29');
+        $this->date('2027-01-11');
 
         $this->assertTrue(PrivacyVersion::describesSpecialEducation());
-        $this->assertSame('2026-12-29', LegalDocuments::privacy()['effective_from']);
+        $this->assertSame('2027-01-11', LegalDocuments::privacy()['effective_from']);
 
         $text = $this->section('privacy', self::HEADING);
 
@@ -184,17 +189,22 @@ class SpecialEducationLegalVersionTest extends TestCase
             'As anotações privadas nunca são partilhadas.',
             'sabem que ele é acompanhado, por quem e com que responsabilidade, e veem os apoios planeados',
             'O perfil pedagógico é um registo comum a quem trabalha hoje com o aluno',
-            'Os professores das turmas não veem o diário, as observações individuais nem o que não foi partilhado.',
+            'Os professores das turmas não veem o diário nem as observações individuais e os próximos passos que não tenham sido marcados para partilha.',
+            'quem escreveu continua a poder ler as suas próprias sessões do diário e os seus registos da caderneta',
+            'salvo o perfil pedagógico e os registos da caderneta que partilhem com os professores do aluno',
+            'em todas as organizações, e não só nas que têm esta área',
             // Cifra, IA, acesso técnico.
             'são guardados cifrados na base de dados',
-            'não é cifrada',
+            'os textos livres que o professor escreve sobre o aluno',
+            'A designação e o local dos apoios, as etiquetas do diário e os dados estruturados',
+            'não são cifrados',
             'nenhuma funcionalidade de inteligência artificial recebe os dados desta área',
             'das quais não é comunicada sequer a existência',
             'a aplicação recusa criar, alterar ou eliminar',
             // Conservação, exportação e apagamento — remetidas para as secções existentes.
             '«Durante quanto tempo» e em «Os seus direitos»',
             'Um acompanhamento não se apaga',
-            'A exportação dos seus dados inclui apenas o que o próprio profissional registou nesta área.',
+            'A exportação dos seus dados inclui os acompanhamentos de que o próprio profissional é titular, com as medidas neles ancoradas e todas as revisões dessas medidas, e, do resto da área, apenas o que ele próprio registou.',
             // Papéis: os de sempre, e o fundamento é do responsável — sem o inventar.
             'trata-os como subcontratante, por conta dele',
             'artigo 9.º, n.º 2, do Regulamento',
@@ -214,7 +224,7 @@ class SpecialEducationLegalVersionTest extends TestCase
     #[Test]
     public function with_the_date_the_sentences_that_would_be_untrue_are_corrected(): void
     {
-        $this->date('2026-12-29');
+        $this->date('2027-01-11');
         $categories = $this->section('privacy', self::SPECIAL_CATEGORIES);
 
         foreach (self::UNTRUE_WITH_THE_AREA as $untrue) {
@@ -224,6 +234,8 @@ class SpecialEducationLegalVersionTest extends TestCase
         $this->assertStringContainsString('O Lapispro não pede categorias especiais de dados', $categories);
         $this->assertStringContainsString('Nenhum campo da aplicação pede um diagnóstico, um relatório clínico ou outra informação de saúde', $categories);
         $this->assertStringContainsString('podem, por isso, constituir categorias especiais de dados', $categories);
+        $this->assertStringContainsString('Em todas as organizações, a caracterização pedagógica do aluno, feita na turma, inclui as suas necessidades e as barreiras à aprendizagem', $categories);
+        $this->assertStringContainsString('nos termos e com os limites aí indicados', $categories);
         $this->assertStringContainsString('A aplicação não determina o estatuto formal do aluno nem o deduz por si', $categories);
         $this->assertStringContainsString('pode, por si só, revelar que o aluno dela beneficia', $categories);
         // O que continua verdadeiro fica.
@@ -234,16 +246,21 @@ class SpecialEducationLegalVersionTest extends TestCase
     #[Test]
     public function with_the_date_the_agreement_names_the_categories_and_the_data_subjects(): void
     {
-        $this->date('2026-12-29');
+        $this->date('2027-01-11');
 
-        $this->assertSame('2026-12-29', LegalDocuments::processing()['effective_from']);
+        $this->assertSame('2027-01-11', LegalDocuments::processing()['effective_from']);
 
         $object = $this->section('processing', 'Objeto, duração e natureza do tratamento');
         $this->assertStringContainsString('titulares dos dados: os alunos acompanhados, na sua maioria menores, incluindo os que não estão inscritos numa turma de quem os acompanha', $object);
         $this->assertStringContainsString('Categorias de dados: a identificação do aluno acompanhado (pseudónimo, iniciais ou nome)', $object);
-        $this->assertStringContainsString('a caracterização pedagógica do aluno (potencialidades, interesses, necessidades, barreiras e participação)', $object);
-        $this->assertStringContainsString('constituir por isso categorias especiais de dados (artigo 9.º do Regulamento)', $object);
-        $this->assertStringContainsString('O fundamento para os tratar é assegurado pelo responsável pelo tratamento.', $object);
+        // A caracterização existe em todas as organizações: fica fora da condição «quando disponível».
+        $categories = collect(LegalDocuments::processing()['sections'])->firstWhere('heading', 'Objeto, duração e natureza do tratamento')['body'];
+        $everywhere = collect($categories)->first(fn (string $paragraph): bool => str_starts_with($paragraph, 'Em todas as organizações'));
+        $this->assertNotNull($everywhere);
+        $this->assertStringContainsString('a caracterização pedagógica do aluno feita na turma (potencialidades, interesses, necessidades, barreiras à aprendizagem e participação)', $everywhere);
+        $this->assertStringContainsString('constituir por isso categorias especiais de dados (artigo 9.º do Regulamento)', $everywhere);
+        $this->assertStringNotContainsString('quando disponível', $everywhere);
+        $this->assertStringContainsString('O fundamento para tratar uns e outros é assegurado pelo responsável pelo tratamento.', $object);
         $this->assertStringContainsString('Nenhum desses dados é transmitido a um subcontratante de inteligência artificial.', $object);
 
         $this->assertStringContainsString('nunca são transmitidos a um subcontratante de inteligência artificial', $this->section('processing', 'As suas instruções'));
@@ -258,7 +275,7 @@ class SpecialEducationLegalVersionTest extends TestCase
         $terms = $this->encoded(LegalDocuments::terms());
         $version = LegalDocuments::termsVersion();
 
-        $this->date('2026-12-29');
+        $this->date('2027-01-11');
 
         $this->assertSame($terms, $this->encoded(LegalDocuments::terms()));
         $this->assertSame($version, LegalDocuments::termsVersion());
@@ -275,7 +292,7 @@ class SpecialEducationLegalVersionTest extends TestCase
         $this->date(null);
         $before = ['privacy' => LegalDocuments::privacy(), 'processing' => LegalDocuments::processing()];
 
-        $this->date('2026-12-29');
+        $this->date('2027-01-11');
         $after = ['privacy' => LegalDocuments::privacy(), 'processing' => LegalDocuments::processing()];
 
         $expectedNew = ['privacy' => [self::HEADING], 'processing' => []];
@@ -319,7 +336,7 @@ class SpecialEducationLegalVersionTest extends TestCase
     {
         $this->date(null);
         $before = $this->encoded([LegalDocuments::terms(), LegalDocuments::privacy(), LegalDocuments::processing()]);
-        $this->date('2026-12-29');
+        $this->date('2027-01-11');
         $all = $this->encoded([LegalDocuments::terms(), LegalDocuments::privacy(), LegalDocuments::processing()]);
 
         foreach (['por confirmar', 'validação jurídica', 'experimental', 'campanha', 'concessão', 'Anthropic', 'Google', 'LAPIS_', 'TODO', 'consentimento dos pais', 'interesse público', 'alínea g)', 'alínea h)'] as $forbidden) {
@@ -331,12 +348,12 @@ class SpecialEducationLegalVersionTest extends TestCase
     #[Test]
     public function it_is_independent_of_the_other_dates(): void
     {
-        $this->date('2026-12-28');
-        config(['lapis.legal.personal_collaboration_effective_from' => '2026-12-29']);
+        $this->date('2027-01-10');
+        config(['lapis.legal.personal_collaboration_effective_from' => '2027-01-11']);
 
         $this->assertTrue(PrivacyVersion::describesSpecialEducation());
         $this->assertSame('personal_collaboration', PrivacyVersion::latestChange());
-        $this->assertSame('2026-12-29', LegalDocuments::privacy()['effective_from']);
+        $this->assertSame('2027-01-11', LegalDocuments::privacy()['effective_from']);
         $this->assertStringContainsString('apenas os profissionais autorizados', $this->section('privacy', self::HEADING));
         $this->assertTrue(PrivacyVersion::pendingSpecialEducationNotice(null));
         $this->assertTrue(PrivacyVersion::pendingPersonalCollaborationNotice(null));
@@ -346,7 +363,7 @@ class SpecialEducationLegalVersionTest extends TestCase
         config([
             'lapis.legal.self_assessment_access_effective_from' => '2026-12-17',
             'lapis.legal.commercial_effective_from' => '2026-12-01',
-            'lapis.legal.colleague_search_effective_from' => '2026-12-29',
+            'lapis.legal.colleague_search_effective_from' => '2027-01-11',
         ]);
 
         $this->assertFalse(PrivacyVersion::describesSpecialEducation());
@@ -365,12 +382,12 @@ class SpecialEducationLegalVersionTest extends TestCase
         $this->date(null);
         $none = LegalDocuments::documentVersions();
 
-        $this->date('2026-12-29');
+        $this->date('2027-01-11');
         $published = LegalDocuments::documentVersions();
 
         $this->assertSame($none['terms_version'], $published['terms_version']);
-        $this->assertSame('2026-12-29', $published['processing_version']);
-        $this->assertSame('2026-12-29', $published['privacy_version']);
+        $this->assertSame('2027-01-11', $published['processing_version']);
+        $this->assertSame('2027-01-11', $published['privacy_version']);
         $this->assertNotSame($none, $published);
         // A lista de subcontratantes segue a data da Política, como sempre.
         $this->assertSame(LegalDocuments::privacy()['effective_from'], LegalDocuments::subprocessors()['effective_from']);
@@ -379,10 +396,10 @@ class SpecialEducationLegalVersionTest extends TestCase
     #[Test]
     public function the_notice_appears_from_its_date_and_is_dismissed_like_the_others(): void
     {
-        $this->date('2026-12-29');
+        $this->date('2027-01-11');
         $never = User::factory()->create(['privacy_notice_dismissed_at' => null]);
-        $before = User::factory()->create(['privacy_notice_dismissed_at' => '2026-12-28 18:00:00']);
-        $after = User::factory()->create(['privacy_notice_dismissed_at' => '2026-12-29 09:00:00']);
+        $before = User::factory()->create(['privacy_notice_dismissed_at' => '2027-01-10 18:00:00']);
+        $after = User::factory()->create(['privacy_notice_dismissed_at' => '2027-01-11 09:00:00']);
 
         foreach ([$never, $before] as $user) {
             $this->actingAs($user)->get('/dashboard')->assertInertia(fn ($page) => $page
@@ -399,6 +416,59 @@ class SpecialEducationLegalVersionTest extends TestCase
         $this->actingAs($before->fresh())->get('/dashboard')->assertInertia(fn ($page) => $page
             ->where('auth.should_see_privacy_notice', false)
             ->missing('auth.privacy_notice_special_education'));
+    }
+
+    /**
+     * Quem fechou a faixa no próprio dia da data — por exemplo a de outro aviso, antes de a data ter sido aplicada no
+     * servidor — volta a vê-la uma vez no dia seguinte, com o aviso da Educação Especial. A versão dos documentos não
+     * muda por isso: continua a ser a da data.
+     */
+    #[Test]
+    public function whoever_closed_the_notice_on_the_same_day_sees_it_again_the_next_day(): void
+    {
+        $this->date('2027-01-11');
+        $sameDay = User::factory()->create(['privacy_notice_dismissed_at' => '2027-01-11 01:30:00']);
+
+        $this->actingAs($sameDay)->get('/dashboard')->assertInertia(fn ($page) => $page
+            ->where('auth.should_see_privacy_notice', false));
+
+        $this->travelTo(CarbonImmutable::parse('2027-01-12 08:00:00', (string) config('app.timezone')));
+
+        $this->assertSame('2027-01-11', LegalDocuments::privacy()['effective_from']);
+        $this->assertSame('2027-01-11', LegalDocuments::documentVersions()['privacy_version']);
+        $this->actingAs($sameDay)->get('/dashboard')->assertInertia(fn ($page) => $page
+            ->where('auth.should_see_privacy_notice', true)
+            ->where('auth.privacy_notice_topic', 'special_education')
+            ->where('auth.privacy_notice_special_education', true));
+
+        // Uma vez: fechada no dia seguinte, não volta.
+        $this->actingAs($sameDay)->post('/avisos/privacidade')->assertRedirect();
+        $this->actingAs($sameDay->fresh())->get('/dashboard')->assertInertia(fn ($page) => $page
+            ->where('auth.should_see_privacy_notice', false)
+            ->missing('auth.privacy_notice_special_education'));
+    }
+
+    /** Uma data retroativa não muda nada e fica no registo — uma vez por pedido, não por cada leitura. */
+    #[Test]
+    public function a_retroactive_date_is_ignored_and_logged(): void
+    {
+        Log::spy();
+        $this->date('2026-12-01');
+
+        LegalDocuments::privacy();
+        LegalDocuments::processing();
+
+        $this->assertFalse(PrivacyVersion::describesSpecialEducation());
+        Log::shouldHaveReceived('warning')->once();
+    }
+
+    #[Test]
+    public function the_first_valid_date_publishes(): void
+    {
+        $this->date(PrivacyVersion::SPECIAL_EDUCATION_FIRST_DATE);
+
+        $this->assertTrue(PrivacyVersion::describesSpecialEducation());
+        $this->assertContains(self::HEADING, $this->headings('privacy'));
     }
 
     #[Test]
