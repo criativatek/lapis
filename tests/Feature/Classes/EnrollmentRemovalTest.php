@@ -3,15 +3,24 @@
 namespace Tests\Feature\Classes;
 
 use App\Models\AcademicYear;
+use App\Models\AdaptationExceptionOutcome;
+use App\Models\AssessmentAdaptationException;
 use App\Models\AuditEvent;
 use App\Models\ClassGroup;
 use App\Models\ClassGroupMembership;
 use App\Models\Enrollment;
+use App\Models\EvaluationAdaptationCode;
 use App\Models\EvidenceKind;
 use App\Models\EvidenceRecord;
 use App\Models\Instrument;
 use App\Models\InstrumentItem;
 use App\Models\InstrumentStudentComment;
+use App\Models\Intervention;
+use App\Models\InterventionDescriptionSource;
+use App\Models\InterventionDomainRelation;
+use App\Models\InterventionStatus;
+use App\Models\InterventionTargetType;
+use App\Models\InterventionType;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Models\Subject;
@@ -653,5 +662,93 @@ class EnrollmentRemovalTest extends TestCase
                 ->where('students.2.can_be_removed', false)
                 ->where('students.2.removal_discards', [])
                 ->etc());
+    }
+
+    // ------------------------------------------------- sessão de suporte técnico
+
+    /**
+     * Uma exceção à aplicação de uma adaptação, numa medida que não aponta para a inscrição
+     * (uma medida da turma, como uma ancorada no aluno): não prende o aluno, só sai com
+     * confirmação.
+     */
+    protected function adaptationExceptionFor(SchoolClass $class, Enrollment $enrollment): AssessmentAdaptationException
+    {
+        return app(CurrentOrganization::class)->runFor(
+            $this->user->personalOrganization(),
+            function () use ($class, $enrollment): AssessmentAdaptationException {
+                $instrument = Instrument::factory()
+                    ->recycle($this->user->personalOrganization())
+                    ->for($class, 'schoolClass')
+                    ->create();
+
+                $measure = new Intervention;
+                $measure->forceFill([
+                    'class_id' => $class->id, 'enrollment_id' => null, 'target_type' => InterventionTargetType::SchoolClass,
+                    'intervention_type' => InterventionType::ExtraTime, 'domain_relation' => InterventionDomainRelation::None, 'title' => 'Medida',
+                    'description_source' => InterventionDescriptionSource::Manual, 'status' => InterventionStatus::InProgress,
+                    'started_on' => '2026-11-01', 'evaluation_adaptation_code' => EvaluationAdaptationCode::ExtraTime, 'created_by' => $this->user->id,
+                ])->save();
+
+                return AssessmentAdaptationException::create([
+                    'instrument_id' => $instrument->id,
+                    'enrollment_id' => $enrollment->id,
+                    'intervention_id' => $measure->id,
+                    'adaptation_code' => 'extra_time',
+                    'outcome' => AdaptationExceptionOutcome::NotApplied,
+                    'note' => 'Nota fictícia',
+                    'lock_version' => 1,
+                    'created_by' => $this->user->id,
+                ]);
+            },
+        );
+    }
+
+    #[Test]
+    public function a_support_session_cannot_discard_the_teachers_history_by_removing_a_student(): void
+    {
+        $class = $this->createClass();
+        $enrollment = $this->enroll($class, 'Aluna Fictícia Suporte');
+        $this->adaptationExceptionFor($class, $enrollment);
+        $this->commentFor($class, $enrollment);
+
+        foreach ([['confirm_discard' => true], []] as $data) {
+            $this->actingAs($this->user)
+                ->withSession(['impersonator_id' => $this->user->id + 1000])
+                ->delete("/classes/{$class->ulid}/students/{$enrollment->ulid}", $data)
+                ->assertForbidden();
+        }
+
+        $this->assertNotNull(Enrollment::withoutGlobalScopes()->find($enrollment->id));
+        $this->assertSame(1, DB::table('assessment_adaptation_exceptions')->count());
+        $this->assertSame(1, DB::table('instrument_student_comments')->count());
+    }
+
+    #[Test]
+    public function a_support_session_still_removes_a_student_added_by_mistake(): void
+    {
+        $class = $this->createClass();
+        $enrollment = $this->enroll($class, 'Joao Enganado');
+
+        $this->actingAs($this->user)
+            ->withSession(['impersonator_id' => $this->user->id + 1000])
+            ->delete("/classes/{$class->ulid}/students/{$enrollment->ulid}")
+            ->assertRedirect();
+
+        $this->assertNull(Enrollment::withoutGlobalScopes()->find($enrollment->id));
+    }
+
+    #[Test]
+    public function outside_a_support_session_confirming_discards_the_adaptation_exceptions_too(): void
+    {
+        $class = $this->createClass();
+        $enrollment = $this->enroll($class, 'Aluna Fictícia Confirmada');
+        $this->adaptationExceptionFor($class, $enrollment);
+
+        $this->actingAs($this->user)
+            ->delete("/classes/{$class->ulid}/students/{$enrollment->ulid}", ['confirm_discard' => true])
+            ->assertRedirect();
+
+        $this->assertNull(Enrollment::withoutGlobalScopes()->find($enrollment->id));
+        $this->assertSame(0, DB::table('assessment_adaptation_exceptions')->count());
     }
 }
