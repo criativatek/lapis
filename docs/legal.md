@@ -963,7 +963,7 @@ mudar a `version`.
 - **Diferente do Superior, de propósito:** a validade da aceitação depende só da versão das
   condições da área. Uma mudança dos Termos, do Acordo ou da Política não volta a pedir a adesão.
 - O texto remete para a Política de Privacidade e o Acordo de Tratamento de Dados em vigor; não os
-  altera. A revisão desses documentos para a área é uma decisão à parte.
+  altera. A revisão desses documentos para a área está na secção seguinte, atrás de data própria.
 
 ## Educação Especial e Inclusão (área `accompaniment`)
 
