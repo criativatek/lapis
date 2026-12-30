@@ -3,6 +3,7 @@
 namespace App\Actions\Organizations;
 
 use App\Actions\Accompaniments\EndAccompaniment;
+use App\Actions\Sharing\CrossAccountShares;
 use App\Actions\Timetable\CloseMemberSupports;
 use App\Models\ClassTeachingEndReason;
 use App\Models\Organization;
@@ -26,6 +27,7 @@ class RemoveOrganizationMember
         protected CloseMemberSupports $closeSupports,
         protected ClassTeachingHistory $teachingHistory,
         protected InstrumentSharing $sharing,
+        protected CrossAccountShares $accountShares,
     ) {}
 
     public function remove(Organization $organization, User $actingOwner, User $target): void
@@ -63,6 +65,10 @@ class RemoveOrganizationMember
                 // As partilhas de elementos feitas e recebidas por este membro ficam retiradas de vez:
                 // voltar a entrar não as reativa (InstrumentSharing).
                 $this->sharing->revokeForDepartingMember($target, $actingOwner);
+
+                // As partilhas com outras contas, À ESPERA DE RESPOSTA, de elementos desta instituição
+                // terminam; as aceites ficam (as cópias são independentes).
+                $this->accountShares->endPendingFromDepartingMember($target, (int) $lockedOrganization->getKey(), $actingOwner);
 
                 $lockedOrganization->members()->detach($target);
 

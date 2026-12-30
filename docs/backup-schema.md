@@ -423,6 +423,10 @@ plataforma — esta fatia também nunca escreve:
   [domain-model.md §10.27](domain-model.md)): são relações entre membros de uma
   organização, como os convites. Não são exportadas nem importadas, e não mudaram a
   versão do esquema; a cópia que um colega fez é um elemento como os outros.
+- As partilhas de materiais com outros utilizadores do Lapispro (`cross_account_shares`) e a origem das cópias
+  (`instrument_origins`), [partilha-de-materiais-entre-contas.md](partilha-de-materiais-entre-contas.md): o
+  envelope vive fora de qualquer organização e a origem é só um ponteiro. Não são exportadas nem importadas, e não
+  mudaram a versão do esquema; a cópia que a pessoa fez é um elemento como os outros e viaja como tal.
 - O histórico da responsabilidade pelas turmas (`class_teaching_periods`,
   [domain-model.md §2.2](domain-model.md)) — é registo da organização, não dado
   pedagógico do professor: não é exportado nem importado, e não mudou a versão

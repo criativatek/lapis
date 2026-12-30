@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Accompaniments\Requests\CreateCollaborationRequest;
 use App\Actions\Accompaniments\Requests\TransitionCollaborationRequest;
 use App\Actions\Collaboration\DirectCollaborationRequests;
+use App\Actions\Sharing\CrossAccountShares;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
@@ -29,6 +30,7 @@ use App\Support\Accompaniment\CollaborationMoment;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Privacy\MeasureDisclosure;
+use App\Support\Sharing\MaterialSharing;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -108,6 +110,8 @@ class CollaborationRequestController extends Controller
             'canCreate' => $this->access->mayCreateRequests(),
             'area' => $this->area($user),
             ...($direct ? ['direct' => ['canInitiate' => $collaboration->mayInitiate($user)]] : []),
+            // A partilha de materiais entre contas: o separador «Materiais». Só com a funcionalidade ligada.
+            ...(app(MaterialSharing::class)->participates($user) ? ['materialSharing' => ['awaiting' => app(CrossAccountShares::class)->awaitingCount($user)]] : []),
         ]);
     }
 

@@ -18,6 +18,7 @@ import {
     useSidebar,
 } from '@/components/ui/sidebar';
 import { useNavActive } from '@/composables/useNavActive';
+import { collaborationAwaiting } from '@/lib/collaborationAwaiting';
 import { isSetupSection } from '@/lib/navZones';
 import { dashboard } from '@/routes';
 
@@ -94,12 +95,28 @@ const footerSection = computed(() => ({
 // Só uma CONTAGEM por entrada (E14: os pedidos de colaboração à espera de uma ação de quem
 // lê), na entrada «Colaboração» desde a 0.242.0. A chave só vem do servidor com essa
 // capacidade; sem ela, nada muda.
-const badges = computed<Record<string, number>>(() => ({
-    // + a colaboração direta entre contas pessoais (só com a chave ligada; senão, a chave não vem).
-    collaboration:
+// + a colaboração direta entre contas pessoais e as partilhas de materiais (só com as chaves ligadas;
+// senão, as chaves não vêm). Só partilhas: a entrada leva aos convites e diz «partilha».
+const awaiting = computed(() =>
+    collaborationAwaiting(
         Number(page.props.collaborationRequestsAwaiting ?? 0) +
-        Number(page.props.personalCollaborationAwaiting ?? 0),
+            Number(page.props.personalCollaborationAwaiting ?? 0),
+        Number(page.props.materialSharesAwaiting ?? 0),
+    ),
+);
+const badges = computed<Record<string, number>>(() => ({
+    collaboration: awaiting.value.count,
 }));
+const badgeLabels = computed((): Record<string, string> => {
+    const label = awaiting.value.label;
+
+    return label === null ? {} : { collaboration: label };
+});
+const hrefs = computed((): Record<string, string> => {
+    const href = awaiting.value.href;
+
+    return href === null ? {} : { collaboration: href };
+});
 </script>
 
 <template>
@@ -154,6 +171,8 @@ const badges = computed<Record<string, number>>(() => ({
                 :key="index"
                 :section="section"
                 :badges="badges"
+                :badge-labels="badgeLabels"
+                :hrefs="hrefs"
             />
             <template v-if="iconRail">
                 <NavProfessor
@@ -161,6 +180,8 @@ const badges = computed<Record<string, number>>(() => ({
                     :key="`setup-${index}`"
                     :section="section"
                     :badges="badges"
+                    :badge-labels="badgeLabels"
+                    :hrefs="hrefs"
                 />
             </template>
             <div
@@ -172,6 +193,8 @@ const badges = computed<Record<string, number>>(() => ({
                     v-model:open="setupOpen"
                     :sections="setupSections"
                     :badges="badges"
+                    :badge-labels="badgeLabels"
+                    :hrefs="hrefs"
                 />
             </div>
         </SidebarContent>

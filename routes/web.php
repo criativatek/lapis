@@ -88,6 +88,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InovarExportController;
 use App\Http\Controllers\InstitutionAdminController;
 use App\Http\Controllers\InstitutionAiController;
+use App\Http\Controllers\InstrumentAccountShareController;
 use App\Http\Controllers\InstrumentAdaptationsController;
 use App\Http\Controllers\InstrumentCommentsController;
 use App\Http\Controllers\InstrumentController;
@@ -114,6 +115,7 @@ use App\Http\Controllers\LessonSequenceController;
 use App\Http\Controllers\LessonServiceReportController;
 use App\Http\Controllers\LessonWeekController;
 use App\Http\Controllers\MarketingController;
+use App\Http\Controllers\MaterialSharingController;
 use App\Http\Controllers\MeasureMonitoringController;
 use App\Http\Controllers\MeasuresReferenceController;
 use App\Http\Controllers\NationalHolidaySuggestionController;
@@ -887,6 +889,29 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::middleware('throttle:6,1')->post('diretos/{directRequest}/denunciar', [PersonalCollaborationController::class, 'reportRequest'])->name('requests.report');
     });
 
+    // Partilha de materiais pedagógicos entre contas (docs/partilha-de-materiais-entre-contas.md):
+    // o que outros utilizadores do Lapispro partilharam comigo e o que eu partilhei. DESLIGADA POR
+    // CHAVE (`material-sharing`: 404 com a chave desligada e numa sessão de suporte). Receber,
+    // aceitar, copiar e retirar o que se partilhou: `collaboration` (todos os planos). Só as duas
+    // partes leem uma partilha; nenhuma rota leva um aluno, uma turma ou um elemento do outro.
+    Route::middleware(['material-sharing'])->prefix('colaboracao/materiais')->name('material-sharing.')->group(function () {
+        // A lista, a página de uma partilha e a resposta: com `collaboration` (todos os planos) — e, para
+        // quem já tem partilhas, também sem a funcionalidade, sem plano ou só de consulta (recusar,
+        // bloquear e retirar nunca ficam presos; RequireMaterialSharing).
+        Route::get('/', [MaterialSharingController::class, 'index'])->name('index');
+        Route::get('{share}', [MaterialSharingController::class, 'show'])->name('show');
+        Route::post('{share}/resposta', [MaterialSharingController::class, 'respond'])->name('respond');
+        Route::middleware('module:collaboration')->group(function () {
+            Route::post('{share}/remover', [MaterialSharingController::class, 'dismiss'])->name('dismiss');
+            // A denúncia tem o seu próprio contador (sem prefixo, partilharia o do utilizador com as
+            // pesquisas de aulas e de alunos e podia dar 429 ao denunciar).
+            Route::middleware('throttle:6,1,material-share-report')->post('{share}/denunciar', [MaterialSharingController::class, 'report'])->name('report');
+        });
+    });
+    // Retirar o que se partilhou: em qualquer plano e estado da conta, também com a funcionalidade
+    // desligada — só quem enviou (404 a qualquer outra pessoa; 403 numa sessão de suporte).
+    Route::post('colaboracao/materiais/{share}/retirar', [MaterialSharingController::class, 'revoke'])->name('material-sharing.revoke');
+
     // Os endereços antigos dos pedidos (0.238.0–0.241.0, dentro de `/acompanhamento`): não se
     // partem. Cada um reencaminha para o seu equivalente em `/colaboracao`, com os mesmos
     // parâmetros; um POST reencaminha com 307, que mantém o método e o corpo. Não levam
@@ -1268,6 +1293,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // As notas de um elemento PARTILHADO por um colega (MaterialShare), pela ulid da partilha: só
         // enquanto a partilha estiver ativa e só para quem a recebeu.
         Route::get('classes/{class}/instruments/create/shared/{share}/notes', [InstrumentController::class, 'sharedSourceNotes'])->name('instruments.create.shared-notes');
+        // As notas da FOTOGRAFIA de um elemento partilhado por outro utilizador do Lapispro
+        // (CrossAccountShare aceite): só quem a aceitou, e 404 com a chave desligada.
+        Route::middleware(['material-sharing', 'module:collaboration'])->get('classes/{class}/instruments/create/partilhas-externas/{share}/notes', [InstrumentController::class, 'accountSharedSourceNotes'])->name('instruments.create.account-shared-notes');
         Route::post('classes/{class}/instruments', [InstrumentController::class, 'store'])->name('instruments.store');
         // As adaptações à avaliação ao preparar (EE06/EE07): a leitura para a data escolhida no
         // formulário, antes de gravar (JSON), e a folha de preparação, pedida de propósito.
@@ -1317,7 +1345,23 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // tira-o da lista do colega, e as cópias já feitas ficam (InstrumentShareController).
         Route::post('instruments/{instrument}/partilhas', [InstrumentShareController::class, 'store'])->name('instruments.shares.store');
         Route::delete('instruments/{instrument}/partilhas/{share}', [InstrumentShareController::class, 'destroy'])->name('instruments.shares.destroy');
+        // «Com outro utilizador do Lapispro»: a fotografia do envio, por email, a contas de qualquer
+        // escola (InstrumentAccountShareController). Desligada por chave (`material-sharing`); enviar
+        // exige `collaboration_initiate` na organização atual.
+        Route::middleware(['material-sharing', 'module:collaboration_initiate'])->group(function () {
+            // POST: a mensagem que se pré-visualiza não vai no URL nem nos registos. Cada limite tem o
+            // seu prefixo: sem ele, os `throttle` do mesmo utilizador partilham um contador.
+            Route::middleware('throttle:60,1,material-share-preview')->post('instruments/{instrument}/partilhas-externas/pre-visualizacao', [InstrumentAccountShareController::class, 'preview'])->name('instruments.account-shares.preview');
+            Route::middleware('throttle:20,1,material-share-send')->post('instruments/{instrument}/partilhas-externas', [InstrumentAccountShareController::class, 'store'])->name('instruments.account-shares.store');
+        });
     });
+
+    // Retirar a partir do diálogo do elemento: o mesmo que `material-sharing.revoke` (só quem enviou;
+    // QUALQUER PLANO e estado da conta, também com a subscrição suspensa e a chave desligada — os
+    // textos legais prometem retirar sem depender do plano), mas debaixo de `/instruments/{instrument}/`,
+    // para a guarda de saída da grelha o deixar passar. Por isso fica FORA de `module:instruments`;
+    // mantém `school-class` (a guarda do regime, que SchoolOnlyGuardArchitectureTest exige).
+    Route::middleware('school-class')->post('instruments/{instrument}/partilhas-externas/{share}/retirar', [InstrumentAccountShareController::class, 'revoke'])->name('instruments.account-shares.revoke');
 
     // Avaliações — a read-only view of instruments-as-applications. Creating
     // and correcting hand off to the existing instruments routes above;

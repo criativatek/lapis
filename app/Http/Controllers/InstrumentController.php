@@ -3,14 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Actions\AssessmentProfiles\DescribeProfileRequirement;
+use App\Actions\Sharing\CrossAccountShares;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Http\Requests\Assessment\UpdateInstrumentItemNotesRequest;
 use App\Http\Requests\InstrumentRequest;
 use App\Models\AcademicPeriod;
+use App\Models\CrossAccountShare;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentGroup;
 use App\Models\InstrumentItem;
+use App\Models\InstrumentOrigin;
+use App\Models\InstrumentOriginType;
 use App\Models\InstrumentStatus;
 use App\Models\InstrumentStudentComment;
 use App\Models\InstrumentType;
@@ -41,7 +45,9 @@ use App\Support\Assessment\InstrumentValidationException;
 use App\Support\Assessment\ScoreExceedsMaximumException;
 use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
+use App\Support\Sharing\CrossAccountSharePresenter;
 use App\Support\Sharing\InstrumentSharing;
+use App\Support\Sharing\MaterialSharing;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
@@ -137,6 +143,9 @@ class InstrumentController extends Controller
             // estrutura para esta turma. Os que já estão na lista acima não se repetem. A chave só
             // existe quando há algo a mostrar: sem partilhas, a página fica exatamente como era.
             ...($shared === [] ? [] : ['sharedInstruments' => $shared]),
+            // «Copiar para uma turma» a partir de «Partilhados comigo» (`?partilha=<ulid>`): a partilha
+            // já vem escolhida na caixa de importação. Só se estiver na lista acima.
+            ...($this->preselectedShare($request, $shared) === null ? [] : ['preselectedShare' => $this->preselectedShare($request, $shared)]),
             'defaultAcademicPeriodId' => $defaultAcademicPeriodId,
             // bc-10: o período que contém hoje, enquanto o elemento não tem data.
             'today' => now()->toDateString(),
@@ -195,11 +204,18 @@ class InstrumentController extends Controller
         // guardar — o trabalho no ecrã nunca se perde — e a cópia fica registada com esse estado.
         // Uma ulid que não é de uma partilha recebida pelo próprio é ignorada, sem dizer porquê.
         $share = null;
+        $accountShare = null;
         $sharedSource = $request->validated('shared_source');
 
         if (is_string($sharedSource) && $sharedSource !== '') {
             $this->refuseDuringImpersonation($request);
             $share = $this->sharing->receivedShare($this->user(), $sharedSource, includeInactive: true);
+
+            // Ou a fotografia de um elemento partilhado por outro utilizador do Lapispro (aceite).
+            // Os ULID das duas tabelas não colidem.
+            if ($share === null && MaterialSharing::enabled()) {
+                $accountShare = app(CrossAccountShares::class)->receivedForCopy($this->user(), $sharedSource);
+            }
         }
 
         try {
@@ -219,11 +235,24 @@ class InstrumentController extends Controller
             $this->user(),
             "Elemento de avaliação «{$instrument->title}» criado — {$class->label}.",
             ['class_id' => $class->id, 'instrument_id' => $instrument->id]
-                + ($share === null ? [] : ['source_share_id' => $share->id]),
+                + ($share === null ? [] : ['source_share_id' => $share->id])
+                + ($accountShare === null ? [] : ['source_cross_account_share_id' => $accountShare->id]),
         );
 
         if ($share !== null) {
             $this->sharing->recordCopy($this->user(), $share, $instrument);
+
+            $origin = new InstrumentOrigin;
+            $origin->forceFill([
+                'instrument_id' => $instrument->getKey(),
+                'origin_type' => InstrumentOriginType::MaterialShare,
+                'origin_id' => $share->getKey(),
+                'created_at' => now(),
+            ])->save();
+        }
+
+        if ($accountShare !== null) {
+            app(CrossAccountShares::class)->recordCopy($this->user(), $accountShare, $instrument);
         }
 
         $usage->action(UsageEventType::InstrumentCreated, $instrument);
@@ -1364,9 +1393,23 @@ class InstrumentController extends Controller
      */
     protected function sharedInstrumentsFor(Request $request, SchoolClass $class, array $ownUlids): array
     {
-        if ($request->session()->has('impersonator_id') || app(CurrentOrganization::class)->get()->isPersonal()) {
+        if ($request->session()->has('impersonator_id')) {
             return [];
         }
+
+        $school = app(CurrentOrganization::class)->get()->isPersonal() ? [] : $this->schoolSharedInstrumentsFor($class, $ownUlids);
+
+        return [...$school, ...$this->accountSharedInstrumentsFor($class)];
+    }
+
+    /**
+     * Os partilhados por colegas da MESMA escola (MaterialShare), na versão atual do elemento.
+     *
+     * @param  list<string>  $ownUlids
+     * @return array<int, array<string, mixed>>
+     */
+    private function schoolSharedInstrumentsFor(SchoolClass $class, array $ownUlids): array
+    {
 
         $validDomainIds = $this->builder->domainsFor($class)->pluck('id')->all();
 
@@ -1400,6 +1443,50 @@ class InstrumentController extends Controller
     }
 
     /**
+     * Os partilhados por OUTROS UTILIZADORES do Lapispro, de qualquer escola (CrossAccountShare
+     * aceite): a FOTOGRAFIA do envio, na mesma forma das outras fontes, com os domínios
+     * correspondidos aos desta turma por código e nome; os que não correspondem vêm em
+     * `unmatched_domains`. Nenhuma leitura da organização de quem enviou. Vazio com a chave
+     * desligada.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function accountSharedInstrumentsFor(SchoolClass $class): array
+    {
+        if (! app(MaterialSharing::class)->participates($this->user())) {
+            return [];
+        }
+
+        $shares = app(CrossAccountShares::class)->acceptedFor($this->user())
+            ->with('sender:id,name')
+            ->orderByDesc('responded_at')
+            ->limit(InstrumentSharing::RECEIVED_LIMIT)
+            ->get();
+
+        if ($shares->isEmpty()) {
+            return [];
+        }
+
+        $domains = $this->builder->domainsFor($class);
+        $presenter = app(CrossAccountSharePresenter::class);
+
+        return $shares->map(fn (CrossAccountShare $share): ?array => $presenter->forImport($share, $domains))
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $shared
+     */
+    private function preselectedShare(Request $request, array $shared): ?string
+    {
+        $requested = $request->query('partilha');
+
+        return is_string($requested) && in_array($requested, array_column($shared, 'share_ulid'), true) ? $requested : null;
+    }
+
+    /**
      * Na renderização normal só vai a contagem (`sharingSummary`); a lista de colegas e de
      * partilhas (`sharing`) só se lê quando o diálogo a pede (`only: ['sharing']`).
      *
@@ -1412,13 +1499,46 @@ class InstrumentController extends Controller
         $impersonating = request()->session()->has('impersonator_id');
         $summary = $this->sharing->summaryFor($user, $instrument, $organization, $impersonating);
 
-        if ($summary === null) {
+        return [
+            ...($summary === null ? [] : [
+                'sharingSummary' => $summary,
+                'sharing' => Inertia::optional(fn () => $this->sharing->panelFor($user, $instrument, $organization, $impersonating)),
+            ]),
+            ...$this->accountSharingProp($instrument),
+        ];
+    }
+
+    /**
+     * «Com outro utilizador do Lapispro»: as chaves só existem com a chave ligada, com
+     * `collaboration_initiate` e competência para partilhar a estrutura — senão a página fica como
+     * era. Na renderização normal vai só a contagem; a lista das partilhas deste elemento lê-se ao
+     * abrir o diálogo (`only: ['accountSharing']`).
+     *
+     * @return array<string, mixed>
+     */
+    private function accountSharingProp(Instrument $instrument): array
+    {
+        $user = $this->user();
+
+        if (! app(MaterialSharing::class)->mayInitiate($user) || ! Gate::allows('shareStructure', $instrument->schoolClass)) {
             return [];
         }
 
+        $shares = app(CrossAccountShares::class);
+        $presenter = app(CrossAccountSharePresenter::class);
+
         return [
-            'sharingSummary' => $summary,
-            'sharing' => Inertia::optional(fn () => $this->sharing->panelFor($user, $instrument, $organization, $impersonating)),
+            'accountSharingSummary' => ['count' => $shares->sentOf($user, $instrument)->count()],
+            'accountSharing' => Inertia::optional(fn (): array => [
+                'shares' => $shares->sentOf($user, $instrument)
+                    ->with('recipient:id,name')
+                    ->orderBy('created_at')
+                    ->get()
+                    ->map(fn (CrossAccountShare $share): array => $presenter->forSenderList($share))
+                    ->values()
+                    ->all(),
+                'message_max' => MaterialSharing::limits()['message_max'],
+            ]),
         ];
     }
 
@@ -1534,6 +1654,25 @@ class InstrumentController extends Controller
         abort_if($source === null, 404);
 
         return $this->criterionNotesResponse($source);
+    }
+
+    /**
+     * As notas de critério da FOTOGRAFIA de um elemento partilhado por outro utilizador do
+     * Lapispro, lidas ao copiar: só quem a aceitou, enquanto está na sua lista, e só com `assess` na
+     * turma de destino. Qualquer outro caso dá 404, sem distinguir. Nada da organização de quem
+     * enviou é lido.
+     */
+    public function accountSharedSourceNotes(Request $request, SchoolClass $class, string $share): JsonResponse
+    {
+        Gate::authorize('assess', $class);
+        $this->refuseDuringImpersonation($request);
+
+        $record = app(CrossAccountShares::class)->acceptedFor($this->user())->where('ulid', $share)->first();
+
+        abort_if($record === null, 404);
+
+        return response()->json(['notes' => (object) app(CrossAccountSharePresenter::class)->notes($record)])
+            ->header('Cache-Control', 'no-store, private');
     }
 
     /**

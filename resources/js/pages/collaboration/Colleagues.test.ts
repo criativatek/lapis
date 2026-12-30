@@ -98,6 +98,20 @@ describe('collaboration/Colleagues', () => {
         vi.spyOn(window, 'confirm').mockReturnValue(true);
     });
 
+    it('the invitations preference says it also covers material shares, only when that exists', () => {
+        const without = mount(Colleagues, { props: props() });
+        expect(without.get('[data-testid="settings"]').text()).not.toContain(
+            'partilhas de materiais',
+        );
+
+        const withSharing = mount(Colleagues, {
+            props: props({ materialSharing: { awaiting: 0 } }),
+        });
+        expect(withSharing.get('[data-testid="settings"]').text()).toContain(
+            'Receber convites de colaboração e partilhas de materiais.',
+        );
+    });
+
     it('keeps the title generic and marks the «Colegas» section', () => {
         const wrapper = mount(Colleagues, { props: props() });
 
@@ -246,7 +260,11 @@ describe('collaboration/Colleagues', () => {
             invitation.find('[data-testid="abuse-report-open"]').exists(),
         ).toBe(true);
         // Sem caixa de confirmação nova: convidar continua a ser um só gesto.
-        expect(wrapper.find('[data-testid="invite"] input[type="checkbox"]').exists()).toBe(false);
+        expect(
+            wrapper
+                .find('[data-testid="invite"] input[type="checkbox"]')
+                .exists(),
+        ).toBe(false);
     });
 
     it('keeps the help text for an account that cannot invite', () => {
@@ -259,9 +277,9 @@ describe('collaboration/Colleagues', () => {
                 .get('[data-testid="personal-collaboration-data-notice"]')
                 .text(),
         ).toBe(NOTICE);
-        expect(wrapper.find('[data-testid="invite-data-notice"]').exists()).toBe(
-            false,
-        );
+        expect(
+            wrapper.find('[data-testid="invite-data-notice"]').exists(),
+        ).toBe(false);
     });
 
     describe('search by name', () => {
@@ -280,9 +298,9 @@ describe('collaboration/Colleagues', () => {
             const wrapper = mount(Colleagues, { props: props() });
 
             for (const part of ['name-search', 'discovery', 'discovery-hint']) {
-                expect(
-                    wrapper.find(`[data-testid="${part}"]`).exists(),
-                ).toBe(false);
+                expect(wrapper.find(`[data-testid="${part}"]`).exists()).toBe(
+                    false,
+                );
             }
 
             expect(wrapper.get('[data-testid="invite"] h2').text()).toBe(

@@ -90,7 +90,7 @@ Assim, a próxima revisão não tenta «simplificar» o que tem razão de ser.
 
 | Complexidade | Razão | Como fica fora do caminho de quem não precisa |
 |---|---|---|
-| *(a preencher)* | | |
+| Confirmação em vez de «Anular» na partilha entre contas («Retirar» e «Recusar») | Retirar apaga de imediato por requisito legal (não há o que repor), e retirar ou recusar uma partilha ainda não aceite conta na regra de repetição. A confirmação diz a consequência e a data antes do clique (`ConsequenceConfirmDialog`). | Só aparece a quem retira ou recusa; a partilha na mesma escola continua sem confirmação, porque se volta a partilhar com um gesto. |
 
 ## 8. Padrões de referência
 
