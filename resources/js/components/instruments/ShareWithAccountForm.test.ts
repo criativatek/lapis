@@ -567,4 +567,97 @@ describe('ShareWithAccountForm, review fixes', () => {
             wrapper.get('[data-testid="account-share-email"]').element,
         );
     });
+
+    it('when the reloaded list arrives, it does not take the focus from someone who already moved on', async () => {
+        const row = {
+            ulid: 'S1',
+            title: 'Ficha',
+            status: 'pending' as const,
+            status_label: 'À espera de resposta',
+            recipient: 'colega@example.test',
+            sent_on: '2026-10-15',
+            can_revoke: true,
+        };
+        const wrapper = mount(ShareWithAccountForm, {
+            props: {
+                instrumentUlid: 'INS',
+                accountSharing: {
+                    message_max: 500,
+                    shares: [
+                        row,
+                        { ...row, ulid: 'S2', recipient: 'outra@example.test' },
+                    ],
+                },
+            },
+            attachTo: document.body,
+        });
+        inertia.post.mockImplementation(
+            (
+                _url: string,
+                _data: unknown,
+                options: { onSuccess?: () => void; onFinish?: () => void },
+            ) => {
+                options.onSuccess?.();
+                options.onFinish?.();
+            },
+        );
+
+        await wrapper
+            .get('[data-testid="account-share-revoke"]')
+            .trigger('click');
+        await flushPromises();
+        (
+            document.body.querySelector(
+                '[data-testid="account-share-revoke-confirm-confirm"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flushPromises();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        await flushPromises();
+
+        expect(document.activeElement).toBe(
+            wrapper.get('[data-testid="account-share-list-heading"]').element,
+        );
+
+        // Antes de a lista chegar, a pessoa passa à mensagem.
+        const messageField = wrapper.get(
+            '[data-testid="account-share-message"]',
+        ).element as HTMLTextAreaElement;
+        messageField.focus();
+
+        await wrapper.setProps({
+            accountSharing: { message_max: 500, shares: [row] },
+        });
+        await flushPromises();
+
+        expect(document.activeElement).toBe(messageField);
+        inertia.post.mockReset();
+    });
+
+    it('the preview heading points at the warnings above it and keeps a visible focus', async () => {
+        mockFetch();
+        const wrapper = mount(ShareWithAccountForm, {
+            props: { instrumentUlid: 'INS' },
+            attachTo: document.body,
+        });
+
+        await wrapper
+            .get('[data-testid="account-share-email"]')
+            .setValue('colega@example.test');
+        await wrapper
+            .get('[data-testid="account-share-preview"]')
+            .trigger('click');
+        await flushPromises();
+
+        const heading = wrapper.get(
+            '[data-testid="account-share-preview-heading"]',
+        );
+        const warnings = wrapper.get('[data-testid="account-share-warnings"]');
+
+        expect(warnings.attributes('id')).toBeTruthy();
+        expect(heading.attributes('aria-describedby')).toBe(
+            warnings.attributes('id'),
+        );
+        expect(heading.classes()).not.toContain('outline-none');
+    });
 });

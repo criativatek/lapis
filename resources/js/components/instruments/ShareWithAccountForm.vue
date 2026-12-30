@@ -88,6 +88,9 @@ let revokeFocus: RevokeFocus | null = null;
 let focusAfterRevoke = false;
 // Retirada feita, recarga da lista por chegar: volta a aplicar o destino quando ela chegar.
 let focusAfterReload = false;
+// Onde o foco foi posto depois de retirar: a recarga só o repõe se ele ainda lá estiver (ou se caiu
+// no corpo da página), para não o roubar a quem já passou, por exemplo, à mensagem.
+let revokeFocusTarget: Element | null = null;
 
 function focusEmail(): void {
     const field = emailInput.value?.$el;
@@ -110,11 +113,11 @@ function focusPrimary(): void {
 function focusAfterRevoking(): void {
     if (revokeFocus === 'list' && listHeading.value) {
         listHeading.value.focus();
-
-        return;
+    } else {
+        focusPrimary();
     }
 
-    focusPrimary();
+    revokeFocusTarget = document.activeElement;
 }
 
 function askRevoke(item: AccountShareRow): void {
@@ -134,6 +137,7 @@ function onRevokeDialogClosed(event: Event): void {
 const emailId = useId();
 const messageId = useId();
 const emailErrorId = useId();
+const warningsId = useId();
 
 const messageMax = computed(() => props.accountSharing?.message_max ?? 500);
 const shares = computed(() => props.accountSharing?.shares ?? []);
@@ -145,7 +149,18 @@ watch(shares, () => {
     }
 
     focusAfterReload = false;
-    void nextTick(focusAfterRevoking);
+    void nextTick(() => {
+        const active = document.activeElement;
+
+        if (
+            active === null ||
+            active === document.body ||
+            active === revokeFocusTarget ||
+            !active.isConnected
+        ) {
+            focusAfterRevoking();
+        }
+    });
 });
 
 // Ao mudar de passo, o botão carregado deixa de existir: o foco segue para o passo novo.
@@ -419,6 +434,7 @@ function revoke(shareUlid: string): void {
         <template v-else-if="preview">
             <ul
                 v-if="preview.warnings.length"
+                :id="warningsId"
                 class="space-y-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
                 role="status"
                 data-testid="account-share-warnings"
@@ -432,10 +448,14 @@ function revoke(shareUlid: string): void {
                 class="space-y-2 rounded-lg border border-dashed border-border p-3"
                 data-testid="account-share-preview-content"
             >
+                <!-- Os avisos vêm antes do título: o título, que recebe o foco, aponta-lhes. -->
                 <h3
                     ref="previewHeading"
                     tabindex="-1"
-                    class="text-sm font-medium outline-none"
+                    class="text-sm font-medium"
+                    :aria-describedby="
+                        preview.warnings.length ? warningsId : undefined
+                    "
                     data-testid="account-share-preview-heading"
                 >
                     O que a pessoa vai receber
