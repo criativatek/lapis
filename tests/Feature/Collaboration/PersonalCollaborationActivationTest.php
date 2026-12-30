@@ -13,6 +13,8 @@ use App\Support\Collaboration\PersonalCollaboration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
@@ -146,6 +148,31 @@ class PersonalCollaborationActivationTest extends TestCase
         $this->assertSame('invitation', json_decode((string) $audit->properties, true)['subject']);
         $this->assertStringNotContainsString($support->reference, (string) $audit->properties.$audit->summary);
         $this->assertStringNotContainsString('APRESENTACAO', (string) $audit->properties.$audit->summary);
+    }
+
+    #[Test]
+    public function the_reports_have_their_own_throttle_counter_with_the_same_numbers(): void
+    {
+        // Os números do suporte (6 por minuto), com prefixo próprio: falha se faltar.
+        foreach (['personal-collaboration.invitations.report', 'personal-collaboration.requests.report'] as $name) {
+            $this->assertContains('throttle:6,1,collaboration-report', Route::getRoutes()->getByName($name)?->gatherMiddleware() ?? [], $name);
+        }
+
+        $relationship = $this->relate($this->pro, $this->base);
+        $request = $this->directRequest($this->pro, $relationship);
+        $other = $this->proAccount('Outra Professora Fictícia', 'outra-ficticia@example.test');
+        $this->asPersonal($other)->post('/colaboracao/colegas/convites', ['email' => $this->base->email])->assertRedirect('/colaboracao/colegas');
+        $invitation = CollaborationInvitation::query()->where('inviter_id', $other->id)->latest('id')->firstOrFail();
+
+        // Com o contador SEM prefixo do utilizador esgotado (o de `support.store`), denunciar continua a passar.
+        for ($hit = 0; $hit < 100; $hit++) {
+            RateLimiter::hit(sha1((string) $this->base->getAuthIdentifier()), 60);
+        }
+        $this->asPersonal($this->base)->post('/support', [])->assertStatus(429);
+
+        $this->asPersonal($this->base)->post("/colaboracao/colegas/convites/{$invitation->ulid}/denunciar", ['note' => ''])->assertRedirect();
+        $this->asPersonal($this->base)->post("/colaboracao/diretos/{$request->ulid}/denunciar", ['note' => ''])->assertRedirect();
+        $this->assertSame(2, SupportRequest::query()->count());
     }
 
     #[Test]

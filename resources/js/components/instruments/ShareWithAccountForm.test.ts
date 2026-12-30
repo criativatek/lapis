@@ -41,7 +41,8 @@ const preview = {
         ],
     },
     warnings: [
-        'Reveja o critério de correção da questão Q1: parece referir um aluno desta turma.',
+        'Possível referência a um aluno: a palavra «Fictícia», no critério de correção da questão Q1, pode identificar um aluno da sua turma.',
+        'Possível contacto (e-mail, telefone ou ligação) na mensagem.',
     ],
     snapshot_hash: 'a'.repeat(64),
 };
@@ -113,9 +114,21 @@ describe('ShareWithAccountForm', () => {
         expect(
             wrapper.get('[data-testid="account-share-preview-content"]').text(),
         ).toContain('Critério fictício');
+        const warningsBox = wrapper.get(
+            '[data-testid="account-share-warnings"]',
+        );
+        expect(warningsBox.findAll('li').map((item) => item.text())).toEqual(
+            preview.warnings,
+        );
+        // «Reveja…» uma só vez, no fim da caixa, e não em cada aviso.
         expect(
-            wrapper.get('[data-testid="account-share-warnings"]').text(),
-        ).toContain('parece referir um aluno');
+            warningsBox
+                .get('[data-testid="account-share-warnings-review"]')
+                .text(),
+        ).toBe('Reveja o conteúdo antes de o partilhar.');
+        expect(
+            warningsBox.text().split('Reveja o conteúdo antes de o partilhar.'),
+        ).toHaveLength(2);
         expect(
             wrapper.get('[data-testid="account-share-confirm-notice"]').text(),
         ).toBe(
@@ -553,9 +566,15 @@ describe('ShareWithAccountForm, review fixes', () => {
             .trigger('click');
         await flushPromises();
 
-        expect(document.activeElement).toBe(
-            wrapper.get('[data-testid="account-share-preview-heading"]')
-                .element,
+        const heading = wrapper.get(
+            '[data-testid="account-share-preview-heading"]',
+        );
+        expect(document.activeElement).toBe(heading.element);
+        // O título com o foco anuncia os avisos que ficam acima dele.
+        expect(heading.attributes('aria-describedby')).toBe(
+            wrapper
+                .get('[data-testid="account-share-warnings"]')
+                .attributes('id'),
         );
 
         await wrapper
