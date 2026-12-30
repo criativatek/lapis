@@ -190,7 +190,7 @@ class SpecialEducationLegalVersionTest extends TestCase
             'sabem que ele é acompanhado, por quem e com que responsabilidade, e veem os apoios planeados',
             'O perfil pedagógico é um registo comum a quem trabalha hoje com o aluno',
             'Os professores das turmas não veem o diário nem as observações individuais e os próximos passos que não tenham sido marcados para partilha.',
-            'quem escreveu continua a poder ler as suas próprias sessões do diário e os seus registos da caderneta',
+            'quem escreveu continua a poder ler as suas próprias sessões do diário e os seus registos da caderneta enquanto pertencer à organização.',
             'salvo o perfil pedagógico e os registos da caderneta que partilhem com os professores do aluno',
             'em todas as organizações, e não só nas que têm esta área',
             // Cifra, IA, acesso técnico.
