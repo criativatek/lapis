@@ -70,6 +70,8 @@ describe('Configurações › Perfil', () => {
             modules: [],
             mustVerifyEmail: true,
             impersonating: null,
+            emailChangeNeedsPassword: true,
+            hasPasskeys: false,
         };
     });
 
@@ -94,5 +96,43 @@ describe('Configurações › Perfil', () => {
         expect(notice.text()).toContain('professora@example.test');
         expect(page.find('[data-test="profile-form"]').exists()).toBe(false);
         expect(page.find('[data-test="closure"]').exists()).toBe(false);
+    });
+
+    it('só pede a palavra-passe atual quando o email escrito é outro', async () => {
+        const page = mountProfile();
+        const password = '[data-test="email-change-password"]';
+
+        expect(page.find(password).exists()).toBe(false);
+
+        await page.get('#email').setValue('outro@example.test');
+        expect(page.find(password).exists()).toBe(true);
+        expect(page.find('[data-test="email-change-passkey"]').exists()).toBe(
+            false,
+        );
+
+        await page.get('#email').setValue('professora@example.test');
+        expect(page.find(password).exists()).toBe(false);
+    });
+
+    it('com chave de acesso, oferece confirmar com ela', async () => {
+        state.props.hasPasskeys = true;
+        const page = mountProfile();
+
+        await page.get('#email').setValue('outro@example.test');
+
+        expect(page.find('[data-test="email-change-passkey"]').exists()).toBe(
+            true,
+        );
+    });
+
+    it('com uma confirmação recente, não volta a pedir a palavra-passe', async () => {
+        state.props.emailChangeNeedsPassword = false;
+        const page = mountProfile();
+
+        await page.get('#email').setValue('outro@example.test');
+
+        expect(page.find('[data-test="email-change-password"]').exists()).toBe(
+            false,
+        );
     });
 });
