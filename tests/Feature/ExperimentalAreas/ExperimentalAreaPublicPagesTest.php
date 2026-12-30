@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\ExperimentalAreas\PublicExperimentalAreas;
 use App\Support\Help\HelpCenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
@@ -48,11 +49,32 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         ]);
     }
 
-    /** O ecrã do pedido de acesso, simulado só pelo nome e pelo endereço da rota. */
+    /**
+     * O ecrã do pedido de acesso, simulado só pelo nome e pelo endereço da rota. Retira primeiro
+     * qualquer rota com esse nome (a real, quando estiver na árvore): com duas, a pesquisa pelo nome
+     * ficaria com a primeira e o teste dependeria da `main`.
+     */
     public static function registerRequestScreen(): void
     {
+        self::withoutRequestScreen();
         Route::middleware('web')->get('pedido-de-acesso/{area}', fn () => 'pedido')->name(PublicExperimentalAreas::REQUEST_SCREEN_ROUTE);
         Route::getRoutes()->refreshNameLookups();
+    }
+
+    /** A coleção de rotas da aplicação, menos a do ecrã do pedido de acesso. */
+    public static function withoutRequestScreen(): void
+    {
+        $routes = new RouteCollection;
+
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            if ($route->getName() !== PublicExperimentalAreas::REQUEST_SCREEN_ROUTE) {
+                $routes->add($route);
+            }
+        }
+
+        Route::setRoutes($routes);
+        Route::getRoutes()->refreshNameLookups();
+        Route::getRoutes()->refreshActionLookups();
     }
 
     private function configureArea(string $activation, ?string $until): void
@@ -218,6 +240,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
 
         $this->actingAs(User::factory()->create())
             ->get('/experimentar/educacao-especial-e-inclusao')
+            ->assertRedirect(route(PublicExperimentalAreas::REQUEST_SCREEN_ROUTE, ['area' => 'educacao-especial'], false))
             ->assertRedirect('/pedido-de-acesso/educacao-especial');
     }
 

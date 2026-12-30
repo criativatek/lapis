@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Support\ExperimentalAreas\PublicExperimentalAreas;
 use App\Support\Help\HelpCenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -33,29 +32,13 @@ class ExperimentalAreaNeedsRequestScreenTest extends TestCase
         parent::setUp();
 
         $this->travelTo(Carbon::parse('2030-11-20 10:00:00', 'Europe/Lisbon'));
-        self::withoutRequestScreen();
+        ExperimentalAreaPublicPagesTest::withoutRequestScreen();
         config([
             'lapis.experimental_areas.accompaniment.activation' => 'request',
             'lapis.experimental_areas.accompaniment.until' => '2031-03-07',
             'lapis.higher_education.self_service_enabled' => false,
             'lapis.higher_education.experimental_until' => null,
         ]);
-    }
-
-    /** A coleção de rotas da aplicação, menos a do ecrã do pedido de acesso. */
-    private static function withoutRequestScreen(): void
-    {
-        $routes = new RouteCollection;
-
-        foreach (Route::getRoutes()->getRoutes() as $route) {
-            if ($route->getName() !== PublicExperimentalAreas::REQUEST_SCREEN_ROUTE) {
-                $routes->add($route);
-            }
-        }
-
-        Route::setRoutes($routes);
-        Route::getRoutes()->refreshNameLookups();
-        Route::getRoutes()->refreshActionLookups();
     }
 
     #[Test]
