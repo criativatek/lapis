@@ -226,6 +226,8 @@ direto, «Denunciar utilização abusiva» abre um formulário curto com um come
    endereço da outra parte. Quem denuncia segue para o pedido de suporte e acompanha-o aí.
 2. Só quem recebeu o convite (dirigido ao seu endereço, ou aceite por si) ou é parte do pedido pode denunciar: 404
    a todos os outros, e 404 com a chave desligada. Durante uma sessão de suporte numa conta, a denúncia não se faz.
+   Limite: 6 por minuto, com contador próprio (`throttle:6,1,collaboration-report`, comum às duas denúncias), para
+   não partilhar o do utilizador com o suporte e as pesquisas.
 3. A auditoria regista `collaboration.reported` com o tipo, o id do convite ou do pedido e se há comentário — sem a
    referência do pedido de suporte, que a retenção do suporte anonimiza aos 24 meses (ADR-0011 §10).
 4. **O suporte não ganha leitura do pedido.** Para saber que contas estão envolvidas, o operador corre
