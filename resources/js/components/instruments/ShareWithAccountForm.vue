@@ -107,7 +107,7 @@ function focusPrimary(): void {
     if (step.value === 'preview' && previewHeading.value) {
         if (warningsBox.value) {
             previewHeading.value.focus({ preventScroll: true });
-            warningsBox.value.scrollIntoView?.({ block: 'nearest' });
+            warningsBox.value.scrollIntoView?.({ block: 'start' });
 
             return;
         }

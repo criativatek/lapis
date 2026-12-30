@@ -123,7 +123,7 @@ class InstrumentAccountShareController extends Controller
      */
     public static function sentMessage(): string
     {
-        return (string) __('Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado e a pessoa aceitar convites, vê a partilha em «Convites», onde a pode aceitar.');
+        return (string) __('Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado e a pessoa receber convites, vê a partilha em «Colaboração › Materiais», no separador «Convites».');
     }
 
     private function authorizeSharing(Request $request, Instrument $instrument): void

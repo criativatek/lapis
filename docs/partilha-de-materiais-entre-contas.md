@@ -45,7 +45,7 @@ funcionalidade).
 | Retirar | Quem enviou, em qualquer plano e estado da conta — também só de consulta e com a chave desligada, para o que já partilhou | À espera de resposta: deixa de estar visível. Aceite: sai de «Partilhados comigo» e a leitura das notas fecha. A fotografia, o endereço e a mensagem apagam-se. **As cópias nunca se tocam.** Pede confirmação com a consequência: à espera de resposta, a data a partir da qual se pode voltar a partilhar com o mesmo endereço (docs/usabilidade.md §7). |
 
 **Sem enumeração.** A resposta a «enviar» é sempre a mesma («Enviado. Se o endereço for de uma conta do Lapispro
-com o e-mail confirmado e a pessoa aceitar convites, vê a partilha em «Convites», onde a pode aceitar.»), exista ou
+com o e-mail confirmado e a pessoa receber convites, vê a partilha em «Colaboração › Materiais», no separador «Convites».»), exista ou
 não a conta, esteja ou não confirmada, receba ou não convites, tenha ou não bloqueado quem envia
 (`the_sent_message_is_the_same_whatever_the_address`). A procura da conta e o aviso correm depois da resposta. Nesta versão,
 **nada é enviado a um endereço sem conta** (os convites a quem não tem conta são uma fase seguinte, com data legal
@@ -92,7 +92,8 @@ contas (`lapis.personal_collaboration.invitation_days` e `purge_after_days`), qu
   organização.
 - **Encerramento em curso:** recusar, bloquear e retirar continuam possíveis (`EnsureAccountIsOperational`);
   aceitar, não. As partilhas que a conta enviou deixam logo de aparecer a quem as recebeu (`fromActiveSenders`
-  exclui quem tem `closure_requested_at`) e voltam se o encerramento for cancelado.
+  exclui quem tem `closure_requested_at`) e voltam se o encerramento for cancelado, exceto as que entretanto expiraram
+  (o `sweep` continua a correr) ou foram retiradas.
 - **Saída ou remoção de uma instituição:** as partilhas **à espera de resposta** de elementos dessa instituição
   terminam; as aceites ficam (as cópias são independentes). O envio volta a confirmar, dentro da transação e com a
   linha da organização bloqueada, que quem envia ainda é membro: um envio simultâneo à saída nunca fica pendente.

@@ -1819,7 +1819,7 @@ class CrossAccountShareTest extends TestCase
     #[Test]
     public function the_sent_message_is_the_same_whatever_the_address(): void
     {
-        $expected = 'Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado e a pessoa aceitar convites, vê a partilha em «Convites», onde a pode aceitar.';
+        $expected = 'Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado e a pessoa receber convites, vê a partilha em «Colaboração › Materiais», no separador «Convites».';
         $this->assertSame($expected, InstrumentAccountShareController::sentMessage());
 
         $refusing = User::factory()->create(['email' => 'nao-recebe@example.test']);
