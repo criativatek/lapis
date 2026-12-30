@@ -969,7 +969,8 @@ return [
     | fechada em todas as superfícies, mesmo em request ou self_service.
     | As condições específicas (`config/experimental_area_conditions.php`) e a
     | sua página pública só existem com a área aberta em request ou
-    | self_service; os pedidos de acesso só com request.
+    | self_service; os pedidos de acesso só com request, e a ativação pelo
+    | próprio (aceitar e ativar num só passo) só com self_service.
     |
     */
 

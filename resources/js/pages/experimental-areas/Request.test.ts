@@ -32,6 +32,7 @@ function area(
     return {
         key: 'accompaniment',
         name: 'Educação Especial e Inclusão',
+        activation: 'request',
         requestUrl: '/areas-experimentais/educacao-especial',
         conditionsUrl: '/condicoes-educacao-especial',
         conditionsAvailable: true,
@@ -521,5 +522,32 @@ describe('experimental-areas/Request', () => {
                 .find('[data-test="experimental-area-two-factor"]')
                 .exists(),
         ).toBe(false);
+    });
+
+    it('em ativação pelo próprio, aceitar e ativar segue para /ativar', async () => {
+        post.mockClear();
+        const wrapper = mount(Request, {
+            props: {
+                area: area({ activation: 'self_service' }),
+                conditions,
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
+        });
+        const button = wrapper.get('[data-test="submit-experimental-request"]');
+
+        expect(button.text()).toBe('Ativar o acesso experimental');
+        expect(wrapper.text()).toContain(
+            'Leia as condições e ative o acesso. A área fica disponível de imediato.',
+        );
+
+        await wrapper
+            .get('[data-test="accept-experimental-conditions"]')
+            .setValue(true);
+        await wrapper.get('form').trigger('submit');
+        expect(post).toHaveBeenCalledWith(
+            '/areas-experimentais/educacao-especial/ativar',
+            expect.anything(),
+        );
     });
 });

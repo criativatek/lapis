@@ -12,17 +12,19 @@ use Carbon\CarbonInterface;
 
 /**
  * O que o professor vê sobre o acesso experimental a uma área, no ecrã do pedido e no ecrã de área
- * indisponível: se pode pedir, o estado do último pedido e até quando vai a experimentação. Só ids e
- * estados — nada de texto livre.
+ * indisponível: se pode aderir (pedir, em `request`; ativar, em `self_service`), o estado do último
+ * pedido e até quando vai a experimentação. Só ids e estados — nada de texto livre.
  */
 final class ExperimentalAreaRequestState
 {
-    /** Os pedidos estão abertos: a área está em `request` e o fim ainda não chegou. */
+    /**
+     * A adesão está aberta: a área está em `request` (pede-se) ou em `self_service` (ativa-se), com o
+     * fim por chegar e o texto legal em vigor.
+     */
     public const OPEN = 'open';
 
     /**
-     * Os pedidos estão fechados (área desligada, sem data, sem o texto legal que a descreve em vigor
-     * ou, por agora, em `self_service`).
+     * A adesão está fechada (área desligada, sem data ou sem o texto legal que a descreve em vigor).
      */
     public const CLOSED = 'closed';
 
@@ -53,9 +55,8 @@ final class ExperimentalAreaRequestState
      * terminou pela data (`ended`). Um só estado «fechado» para o ecrã do pedido, o ecrã de área
      * indisponível e Configurações › Plano: nenhum pede uma ação que já não é possível.
      *
-     * Em `self_service` os pedidos estão fechados: até existir a ativação pelo próprio professor, o
-     * ecrã não oferece nenhuma ação nova (os pendentes continuam a poder ser decididos). Também estão
-     * fechados enquanto o texto legal que descreve a área não estiver em vigor (`isOpen()`).
+     * Abre em `request` (o professor pede) e em `self_service` (o professor ativa), e só com a área
+     * aberta (`isOpen()`: a data de fim no futuro e o texto legal que a descreve em vigor).
      */
     public static function window(ExperimentalArea $area, string $timezone): string
     {
@@ -63,7 +64,9 @@ final class ExperimentalAreaRequestState
             return self::ENDED;
         }
 
-        return $area->activation() === ExperimentalArea::REQUEST && $area->isOpen($timezone) ? self::OPEN : self::CLOSED;
+        return in_array($area->activation(), [ExperimentalArea::REQUEST, ExperimentalArea::SELF_SERVICE], true) && $area->isOpen($timezone)
+            ? self::OPEN
+            : self::CLOSED;
     }
 
     /**
@@ -76,7 +79,7 @@ final class ExperimentalAreaRequestState
     }
 
     /**
-     * @return array{key: string, name: string, requestUrl: string, conditionsUrl: string, conditionsAvailable: bool, areaUrl: string, status: string, requestWindow: string, endedOn: string|null, canRequest: bool, canWithdraw: bool, needsNewAcceptance: bool, otherAccess: bool, until: string|null, untilLabel: string|null, endsSoon: bool, accessUntil: string|null, request: array{status: string, statusLabel: string, createdAt: string, decidedAt: string|null}|null}
+     * @return array{key: string, name: string, activation: string, requestUrl: string, conditionsUrl: string, conditionsAvailable: bool, areaUrl: string, status: string, requestWindow: string, endedOn: string|null, canRequest: bool, canWithdraw: bool, needsNewAcceptance: bool, otherAccess: bool, until: string|null, untilLabel: string|null, endsSoon: bool, accessUntil: string|null, request: array{status: string, statusLabel: string, createdAt: string, decidedAt: string|null}|null}
      */
     public function for(Organization $organization, User $user, ExperimentalArea $area): array
     {
@@ -91,11 +94,13 @@ final class ExperimentalAreaRequestState
         $timezone = $organization->timezone;
         $pending = $latest?->status === ExperimentalAccessRequestStatus::Pending;
         $window = self::window($area, $timezone);
+        $selfService = $area->activation() === ExperimentalArea::SELF_SERVICE;
         $endsAt = $area->endsAt($timezone);
         $configuredEnd = $area->configuredEnd($timezone);
         // As condições mudaram depois do pedido: pede-se nova aceitação no mesmo pedido — só com os
         // pedidos abertos. Fechados (ou depois do fim) não há formulário, e não se pede o impossível.
-        $needsNewAcceptance = $pending && $window === self::OPEN
+        // Em `self_service` não: a ativação grava sempre a aceitação nova e fecha o pendente.
+        $needsNewAcceptance = $pending && $window === self::OPEN && ! $selfService
             && ! ExperimentalAreaConditions::isCurrent($organization, $latest->acceptance_id, $area);
 
         // Com a área ativa, a data que conta é a da concessão (a última em vigor), não a da configuração.
@@ -113,6 +118,8 @@ final class ExperimentalAreaRequestState
         return [
             'key' => $area->key(),
             'name' => ExperimentalAreaPages::name($area),
+            // Como se adere: `request` (pedir) ou `self_service` (ativar); `off` com a área desligada.
+            'activation' => $area->activation(),
             'requestUrl' => ExperimentalAreaPages::requestUrl($area),
             'conditionsUrl' => ExperimentalAreaPages::conditionsUrl($area),
             'conditionsAvailable' => ExperimentalAreaConditions::published($area) || ExperimentalAreaConditions::everAccepted($organization, $user, $area),
@@ -120,7 +127,9 @@ final class ExperimentalAreaRequestState
             'status' => $status,
             'requestWindow' => $window,
             'endedOn' => $window === self::ENDED && $configuredEnd !== null ? self::date($configuredEnd, $timezone) : null,
-            'canRequest' => $window === self::OPEN && $status === ExperimentalAreaActivation::AVAILABLE && (! $pending || $needsNewAcceptance),
+            // Pode aderir agora: pedir (sem pendente, ou com as condições mudadas) ou, em
+            // `self_service`, ativar — também com um pendente do modo anterior, que a ativação fecha.
+            'canRequest' => $window === self::OPEN && $status === ExperimentalAreaActivation::AVAILABLE && (! $pending || $needsNewAcceptance || $selfService),
             // Só quem fez o pedido o retira, e só enquanto está pendente — em qualquer modo e momento.
             'canWithdraw' => $pending && $latest->user_id === $user->getKey(),
             'needsNewAcceptance' => $needsNewAcceptance,
@@ -129,7 +138,8 @@ final class ExperimentalAreaRequestState
             // é o mesmo dia, para ler (hoje no mesmo formato DD/MM/AAAA).
             'until' => ExperimentalAreaConditions::until($area, $timezone),
             'untilLabel' => $endsAt === null ? null : self::date($endsAt, $timezone),
-            'endsSoon' => $window === self::OPEN && $endsAt !== null && $endsAt->lessThanOrEqualTo(now()->addDays(self::ENDS_SOON_DAYS)),
+            // O aviso de que um pedido pode não ser decidido a tempo: só faz sentido quando se pede.
+            'endsSoon' => $window === self::OPEN && ! $selfService && $endsAt !== null && $endsAt->lessThanOrEqualTo(now()->addDays(self::ENDS_SOON_DAYS)),
             'accessUntil' => $accessUntil,
             'request' => $latest === null ? null : [
                 'status' => $latest->status->value,

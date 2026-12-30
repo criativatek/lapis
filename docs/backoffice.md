@@ -526,8 +526,8 @@ nem versões de plano.
      o bloqueio da organização basta, e um `FOR UPDATE` sobre um pendente inexistente bloquearia
      em MySQL o intervalo do índice, e com ele os pedidos de outras organizações.
    - **Um só estado «fechado»** (`requestWindow` em `ExperimentalAreaRequestState`): `open` (em
-     `request`, antes do fim e com a data legal alcançada), `closed` (desligada, sem data, sem a
-     data legal `LAPIS_LEGAL_SPECIAL_EDUCATION_DATE` alcançada ou em `self_service`) ou `ended` (a
+     `request` ou `self_service`, antes do fim e com a data legal alcançada), `closed` (desligada,
+     sem data ou sem a data legal `LAPIS_LEGAL_SPECIAL_EDUCATION_DATE` alcançada) ou `ended` (a
      data de fim já passou, seja qual for o modo). Fechado, nenhum ecrã pede uma ação impossível:
      - o ecrã do pedido, o de área indisponível e Configurações › Plano dizem «Os pedidos de
        acesso estão fechados» ou «A experimentação terminou em 31/08/2027», no formato DD/MM/AAAA
@@ -552,14 +552,26 @@ nem versões de plano.
      atuais», «Ver o pedido», «Ver os detalhes» ou, com a área ativa, «Abrir a área». Aparece com
      os pedidos abertos ou quando o professor tem pedido, aceitação ou concessão; depois do fim,
      só para quem tem história. O ecrã do pedido continua a abrir para esse professor mesmo com a
-     área desligada (sem pedir). Em `self_service` a entrada e o ecrã só existem para quem tem
-     história, e dizem que os pedidos estão fechados.
+     área desligada (sem pedir). Em `self_service` a entrada e o ecrã existem para todos, com
+     «Ativar o acesso experimental».
      Com a área ativa mostra a data da concessão do professor; quem já tem o módulo por outra via
      (atribuição manual, exceção, plano) vê «Já tem acesso».
    - A exportação pessoal leva `configuracao/areas-experimentais.csv` (pedidos e aceitações da
      pessoa, só metadados) quando existirem.
-   - Auditoria só com ids: `experimental_area.requested` e `experimental_area.request_withdrawn` (na
-     organização),
+   - **Ativação pelo próprio** (`self_service`, `POST /areas-experimentais/{área}/ativar`,
+     `ActivateExperimentalArea`): o dono da conta pessoal lê o resumo, marca a caixa e escolhe
+     «Ativar o acesso experimental»; a aceitação versionada (versão, data de fim e texto, provados
+     pelo formulário) e a concessão gravam-se na MESMA transação, e segue para
+     `/acompanhamento/novo` (o primeiro aluno, sem turma). Idempotente (duplo clique: a mesma
+     concessão, sem nova aceitação); sessão de suporte recusada; limite de ritmo próprio
+     (`experimental-area-activate`). `GrantExperimentalAreaAccess` só concede ao dono com a
+     aceitação em vigor já gravada. Um pendente do modo `request` (mesmo com as condições
+     mudadas) fecha-se como aprovado, ligado à concessão e à aceitação nova
+     (`experimental_area.request_self_activated`). O site, a Ajuda, o Plano, o ecrã de área
+     indisponível e a página das condições dizem «Ativar o acesso experimental».
+   - Auditoria só com ids: `experimental_area.requested`, `experimental_area.request_withdrawn`,
+     `experimental_area.conditions_accepted`, `experimental_area.activated` e
+     `experimental_area.request_self_activated` (na organização),
      `experimental_area.request_approved`, `…request_declined`, `…request_cancelled` e
      `…requests_approved_in_bulk` (plataforma).
 
@@ -576,18 +588,16 @@ nem versões de plano.
    3. `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION=request`, `php artisan config:cache`, e
       verificação: `/condicoes-educacao-especial` abre, o ecrã do pedido abre, a fila do Backoffice
       está vazia.
-   4. Só depois, se decidido, `self_service`, e **só quando a ativação pelo próprio professor
-      (PR-5) estiver em produção**. Até lá, `self_service` não oferece ação nenhuma: o ecrã diz
-      que os pedidos estão fechados. Antes de mudar, decidir os pendentes: «Aprovar todos os
-      pendentes» (que também funciona em `self_service`) ou «Encerrar sem decisão» os que não
-      devam seguir. Para fechar: `off` (os pedidos e aceitações ficam; quem tem história continua a
+   4. Só depois, se decidido, `self_service` (a ativação pelo próprio professor tem de estar em
+      produção). Os pendentes podem ficar: o professor ativa e o pendente fecha-se como aprovado;
+      ou decidem-se antes, com «Aprovar todos os pendentes» (que também funciona em
+      `self_service`) ou «Encerrar sem decisão» os que não devam seguir. Para fechar: `off` (os pedidos e aceitações ficam; quem tem história continua a
       ver o estado e o texto que aceitou, com «Aceite em <data>»). Depois do fim, os pendentes que
       restem fecham-se com «Encerrar sem decisão»: já não podem ser aprovados (a aprovação di-lo).
       Com `off`, sem data ou sem a data legal alcançada, a aprovação diz que os pedidos estão
       fechados **de momento**: o pedido fica pendente e pode ser aprovado quando a área reabrir.
-      **Condição da PR-5:** em `self_service` não há formulário de pedido, por isso um pendente cujas
-      condições mudaram não pode ser confirmado pelo professor nem aprovado. A ativação pelo próprio
-      tem de resolver esse caso antes de se ligar `self_service`.
+      Em `self_service`, um pendente cujas condições mudaram não se aprova pela plataforma, mas o
+      professor ativa (gravando a aceitação nova) e o pendente fecha-se como aprovado.
 
    **Procedimento — alterar a data de fim ou o texto das condições.**
    1. `LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL` e o texto de `config/experimental_area_conditions.php`

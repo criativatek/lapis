@@ -10,12 +10,11 @@ use Illuminate\Support\Facades\Route;
 /**
  * O que o SITE PÚBLICO diz das áreas experimentais: a página inicial, /funcionalidades e /planos.
  *
- * NADA APARECE COM A ÁREA FECHADA. A Educação Especial e Inclusão só se anuncia no modo `request`,
- * com uma data de fim no futuro, com a versão da Política que a descreve já em vigor
+ * NADA APARECE COM A ÁREA FECHADA. A Educação Especial e Inclusão só se anuncia nos modos `request`
+ * (pede-se) e `self_service` (ativa-se), com uma data de fim no futuro, com a versão da Política que a descreve já em vigor
  * (`ExperimentalArea::legalTextInForce()`) e com o ecrã do pedido de acesso registado. Com `off`, sem
  * a data legal alcançada, sem data,
- * com a data passada, sem esse ecrã — e também com `self_service`, enquanto a ativação autónoma não
- * existir — `props()` devolve um array vazio e as páginas recebem exatamente as props de antes, nem
+ * com a data passada ou sem esse ecrã, `props()` devolve um array vazio e as páginas recebem exatamente as props de antes, nem
  * uma chave a mais. O texto aprovado promete uma data, e não se inventa uma.
  *
  * A DATA NUNCA SE ESCREVE NO CÓDIGO. Vem de `lapis.experimental_areas.accompaniment.until`, conta
@@ -38,7 +37,7 @@ final class PublicExperimentalAreas
     /**
      * As props a juntar a uma página pública. Vazio com a área fechada.
      *
-     * @return array{}|array{experimentalAreas: array{accompaniment: array{activation: 'request', until: string, href: string}, higherEducation: array{until: string, href: string}|null, jointUntil: string|null}}
+     * @return array{}|array{experimentalAreas: array{accompaniment: array{activation: string, until: string, href: string}, higherEducation: array{until: string, href: string}|null, jointUntil: string|null}}
      */
     public static function props(): array
     {
@@ -48,7 +47,7 @@ final class PublicExperimentalAreas
     }
 
     /**
-     * @return array{accompaniment: array{activation: 'request', until: string, href: string}, higherEducation: array{until: string, href: string}|null, jointUntil: string|null}|null
+     * @return array{accompaniment: array{activation: string, until: string, href: string}, higherEducation: array{until: string, href: string}|null, jointUntil: string|null}|null
      */
     public static function payload(): ?array
     {
@@ -64,7 +63,8 @@ final class PublicExperimentalAreas
 
         return [
             'accompaniment' => [
-                'activation' => ExperimentalArea::REQUEST,
+                // Como se adere: `request` (pedir) ou `self_service` (ativar) — o botão diz qual.
+                'activation' => $area->activation(),
                 'until' => $until,
                 'href' => route('experimental-areas.start', absolute: false),
             ],
@@ -78,8 +78,8 @@ final class PublicExperimentalAreas
     }
 
     /**
-     * O nome da rota do ecrã do pedido de acesso. Sem ela, o botão «Pedir acesso experimental» não
-     * teria onde levar quem já tem sessão: a área conta como fechada.
+     * O nome da rota do ecrã do pedido de acesso (que é também o da ativação). Sem ela, o botão do
+     * site não teria onde levar quem já tem sessão: a área conta como fechada.
      */
     public const REQUEST_SCREEN_ROUTE = 'experimental-areas.request.show';
 
@@ -98,16 +98,15 @@ final class PublicExperimentalAreas
     }
 
     /**
-     * Se a área está aberta ao público agora: o modo `request`, uma data de fim no futuro, o texto
-     * legal que a descreve em vigor (dentro de `isOpen()`) E o ecrã do pedido de acesso registado. O modo `self_service` conta como fechado enquanto a ativação
-     * autónoma não existir, e sem o ecrã do pedido também: o site não promete um botão que não leva
-     * a lado nenhum.
+     * Se a área está aberta ao público agora: o modo `request` ou `self_service`, uma data de fim no
+     * futuro, o texto legal que a descreve em vigor (dentro de `isOpen()`) E o ecrã do pedido de
+     * acesso registado — sem ele, o site não promete um botão que não leva a lado nenhum.
      */
     public static function accompanimentIsOpen(): bool
     {
         $area = ExperimentalAreas::for(ExperimentalAreas::ACCOMPANIMENT);
 
-        return $area->activation() === ExperimentalArea::REQUEST
+        return in_array($area->activation(), [ExperimentalArea::REQUEST, ExperimentalArea::SELF_SERVICE], true)
             && $area->isOpen(self::TIMEZONE)
             && Route::has(self::REQUEST_SCREEN_ROUTE);
     }

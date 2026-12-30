@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ExperimentalAreas\ActivateExperimentalArea;
 use App\Actions\ExperimentalAreas\RequestExperimentalAreaAccess;
 use App\Actions\ExperimentalAreas\WithdrawExperimentalAccessRequest;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
@@ -18,11 +19,13 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * O pedido de acesso a uma área experimental, do lado do professor: um ecrã com o resumo das
- * condições, a caixa de aceitação (nunca pré-selecionada) e o estado do pedido.
+ * A adesão a uma área experimental, do lado do professor: um ecrã com o resumo das condições, a
+ * caixa de aceitação (nunca pré-selecionada) e o estado. Em `request` o professor PEDE (a plataforma
+ * decide); em `self_service` ATIVA, e a área fica disponível de imediato.
  *
- * O ecrã existe com a área em `request`, ou para quem já tem história com ela (pedido, aceitação,
- * concessão) ou o viu aberto nesta sessão, mesmo desligada; pedir só com os pedidos abertos. Com
+ * O ecrã existe com a área em `request` ou `self_service`, ou para quem já tem história com ela
+ * (pedido, aceitação, concessão) ou o viu aberto nesta sessão, mesmo desligada; aderir só com a
+ * adesão aberta. Com
  * os pedidos fechados ou depois do fim, o envio volta ao ecrã, que o diz. Para os outros responde
  * 404. Fora do portão `module:` — é por aqui que se chega à área. Numa sessão de suporte técnico
  * ninguém pede nem aceita condições em nome do professor.
@@ -43,7 +46,7 @@ class ExperimentalAreaRequestController extends Controller
 
         // Quem viu o ecrã com os pedidos abertos continua a vê-lo nesta sessão, mesmo que entretanto
         // fechem: recarregar diz que fecharam, em vez de «Página não encontrada».
-        if ($experimentalArea->activation() === ExperimentalArea::REQUEST) {
+        if (self::joinable($experimentalArea)) {
             $request->session()->put(self::SEEN.'.'.$experimentalArea->key(), $this->seenMark($request));
         }
 
@@ -84,22 +87,72 @@ class ExperimentalAreaRequestController extends Controller
             return redirect()->route('experimental-areas.request.show', $area);
         }
 
-        $request->validate(['accept' => ['accepted'], 'version' => ['nullable', 'string', 'max:100'], 'until' => ['nullable', 'string', 'max:10']], [
-            'accept.accepted' => __('Para pedir o acesso, é preciso aceitar as condições da experimentação.'),
-        ]);
+        // Passou à ativação pelo próprio com o ecrã aberto: volta ao ecrã, que já oferece «Ativar».
+        if ($experimentalArea->activation() !== ExperimentalArea::REQUEST) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => __('Já pode ativar a área sem esperar por um pedido. Leia as condições e ative.')]);
 
-        // Regista-se a versão (e a data de fim) que a pessoa teve à vista: se entretanto mudou, mostra-se a nova.
-        $until = ExperimentalAreaConditions::until($experimentalArea, $organization->timezone);
-
-        if ($request->string('version')->value() !== ExperimentalAreaConditions::version($experimentalArea)
-            || ($request->filled('until') ? $request->string('until')->value() : null) !== $until) {
-            throw ValidationException::withMessages(['accept' => __('As condições mudaram entretanto. Leia a versão atual.')]);
+            return redirect()->route('experimental-areas.request.show', $area);
         }
+
+        $this->validateSeenConditions($request, $experimentalArea, __('Para pedir o acesso, é preciso aceitar as condições da experimentação.'));
 
         $requestAccess->handle($organization, $this->actor($request), $experimentalArea);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Pedido enviado. A resposta aparece nesta página e em Configurações › Plano.')]);
 
         return redirect()->route('experimental-areas.request.show', $area);
+    }
+
+    /**
+     * A ativação autónoma (área em `self_service`): aceitar as condições e ativar, num só passo e numa
+     * só transação (`ActivateExperimentalArea`). Idempotente: um duplo clique leva ao mesmo sítio. Com
+     * a adesão fechada entretanto, ou de volta ao modo `request`, volta ao ecrã, que o diz. Numa
+     * sessão de suporte técnico ninguém ativa nem aceita condições em nome do professor.
+     */
+    public function activate(Request $request, string $area, ActivateExperimentalArea $activate): RedirectResponse
+    {
+        $this->refuseDuringImpersonation($request);
+        $experimentalArea = ExperimentalAreaPages::forSlug($area);
+        abort_if($experimentalArea === null || ! $this->mayView($request, $experimentalArea), 404);
+
+        $organization = $this->currentOrganization->get();
+        $window = ExperimentalAreaRequestState::window($experimentalArea, $organization->timezone);
+
+        if ($window !== ExperimentalAreaRequestState::OPEN || $experimentalArea->activation() !== ExperimentalArea::SELF_SERVICE) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => match (true) {
+                $window === ExperimentalAreaRequestState::ENDED => __('A experimentação terminou. A área não foi ativada.'),
+                $window === ExperimentalAreaRequestState::OPEN => __('A ativação deu lugar ao pedido de acesso. Leia as condições e peça o acesso.'),
+                default => __('A adesão a esta área fechou entretanto. A área não foi ativada.'),
+            }]);
+
+            return redirect()->route('experimental-areas.request.show', $area);
+        }
+
+        $this->validateSeenConditions($request, $experimentalArea, __('Para ativar, é preciso aceitar as condições da experimentação.'));
+
+        $grant = $activate->handle($organization, $this->actor($request), $experimentalArea);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('A área está ativa até :until. Pode começar pelo primeiro aluno.', [
+            'until' => ExperimentalAreaRequestState::date($grant->expires_at, $organization->timezone),
+        ])]);
+
+        return redirect()->to(ExperimentalAreaPages::startUrl($experimentalArea));
+    }
+
+    /**
+     * A caixa marcada e a versão (e a data de fim) que a pessoa teve à vista: se entretanto mudou,
+     * mostra-se a nova em vez de registar uma aceitação de um texto que não leu.
+     */
+    private function validateSeenConditions(Request $request, ExperimentalArea $area, string $acceptMessage): void
+    {
+        $request->validate(['accept' => ['accepted'], 'version' => ['nullable', 'string', 'max:100'], 'until' => ['nullable', 'string', 'max:10']], [
+            'accept.accepted' => $acceptMessage,
+        ]);
+
+        $until = ExperimentalAreaConditions::until($area, $this->currentOrganization->get()->timezone);
+
+        if ($request->string('version')->value() !== ExperimentalAreaConditions::version($area)
+            || ($request->filled('until') ? $request->string('until')->value() : null) !== $until) {
+            throw ValidationException::withMessages(['accept' => __('As condições mudaram entretanto. Leia a versão atual.')]);
+        }
     }
 
     /**
@@ -123,14 +176,20 @@ class ExperimentalAreaRequestController extends Controller
         return back(fallback: route('experimental-areas.request.show', $area));
     }
 
+    /** Se a área aceita adesões neste modo: pedir (`request`) ou ativar (`self_service`). */
+    private static function joinable(ExperimentalArea $area): bool
+    {
+        return in_array($area->activation(), [ExperimentalArea::REQUEST, ExperimentalArea::SELF_SERVICE], true);
+    }
+
     /**
-     * Quem vê o ecrã: com a área em `request`, todos; noutro modo (desligada ou, por agora,
-     * `self_service`), só quem tem história com ela (pedido, aceitação, concessão), para ver em que
+     * Quem vê o ecrã: com a área em `request` ou `self_service`, todos; desligada, só quem tem
+     * história com ela (pedido, aceitação, concessão), para ver em que
      * ponto ficou, ou quem o viu aberto nesta sessão. Para os outros a área não existe (404).
      */
     private function mayView(Request $request, ExperimentalArea $area): bool
     {
-        return $area->activation() === ExperimentalArea::REQUEST
+        return self::joinable($area)
             || $request->session()->get(self::SEEN.'.'.$area->key()) === $this->seenMark($request)
             || ExperimentalAreaRequestState::hasHistory($this->currentOrganization->get(), $this->actor($request), $area);
     }

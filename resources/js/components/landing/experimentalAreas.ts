@@ -20,10 +20,10 @@
 export type PublicExperimentalAreas = {
     accompaniment: {
         /**
-         * Como se adere. Só `request` chega aqui: enquanto a ativação autónoma
-         * não existir, `self_service` conta como fechada no servidor.
+         * Como se adere: `request` (o professor pede e a plataforma ativa) ou
+         * `self_service` (o próprio professor ativa). O botão diz qual.
          */
-        activation: 'request';
+        activation: 'request' | 'self_service';
         /** O último dia, já escrito pelo servidor em DD/MM/AAAA. */
         until: string;
         href: string;
@@ -51,8 +51,20 @@ export const SPECIAL_EDUCATION = {
         'Sem cartão de crédito. Sem compromisso de subscrição. Sem cobrança automática.',
     afterwards:
         'Após a fase experimental, as funcionalidades especializadas continuarão disponíveis nos planos Pro e Institucional, sem suplemento.',
+    /** O botão com a área em `request`. */
     cta: 'Pedir acesso experimental',
+    /** O botão com a área em `self_service`. */
+    ctaActivate: 'Ativar o acesso experimental',
 } as const;
+
+/** O botão da área, conforme o modo de adesão. */
+export function specialEducationCta(
+    activation: PublicExperimentalAreas['accompaniment']['activation'],
+): string {
+    return activation === 'self_service'
+        ? SPECIAL_EDUCATION.ctaActivate
+        : SPECIAL_EDUCATION.cta;
+}
 
 export function specialEducationFreeUntil(until: string): string {
     return `Experimentação gratuita até ${until}.`;
@@ -111,8 +123,11 @@ export const SPECIAL_EDUCATION_ONLY_NOTE =
  * área aberta: a forma de acesso de hoje em vez de «caso a caso… fale
  * connosco». Fechada, fica a resposta de sempre (em LandingFaq).
  */
-export function specialEducationFaqAnswer(until: string): string {
-    return `Ainda não vem incluída automaticamente em nenhum plano: está em experimentação gratuita até ${until}, sem cartão de crédito e sem cobrança automática. Para ter acesso, escolha «${SPECIAL_EDUCATION.cta}» na página inicial ou nas funcionalidades. ${SPECIAL_EDUCATION.afterwards} As medidas, estratégias e registos das suas turmas fazem parte dos planos.`;
+export function specialEducationFaqAnswer(
+    until: string,
+    activation: PublicExperimentalAreas['accompaniment']['activation'] = 'request',
+): string {
+    return `Ainda não vem incluída automaticamente em nenhum plano: está em experimentação gratuita até ${until}, sem cartão de crédito e sem cobrança automática. Para ter acesso, escolha «${specialEducationCta(activation)}» na página inicial ou nas funcionalidades. ${SPECIAL_EDUCATION.afterwards} As medidas, estratégias e registos das suas turmas fazem parte dos planos.`;
 }
 
 /** A nota de acesso da página da área (/funcionalidades/…), com ela aberta. */

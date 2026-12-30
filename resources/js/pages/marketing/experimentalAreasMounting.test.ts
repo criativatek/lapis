@@ -223,6 +223,18 @@ describe('a página da área', () => {
         expect(note.find('a').exists()).toBe(false);
     });
 
+    it('em ativação pelo próprio, o botão principal diz «Ativar o acesso experimental»', () => {
+        const button = feature('educacao-especial-e-inclusao', {
+            ...areas,
+            accompaniment: {
+                ...areas.accompaniment,
+                activation: 'self_service',
+            },
+        }).get('[data-test="feature-access-request"]');
+
+        expect(button.text()).toBe('Ativar o acesso experimental');
+    });
+
     it('aberta, pedir acesso é o botão principal (44 px) e entrar na aplicação o secundário', () => {
         const actions = feature('educacao-especial-e-inclusao', areas).get(
             '[data-test="hero-actions"]',

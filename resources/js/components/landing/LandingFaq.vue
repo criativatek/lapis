@@ -104,6 +104,7 @@ const questions = computed(() => [
         answer: props.experimentalAreas
             ? specialEducationFaqAnswer(
                   props.experimentalAreas.accompaniment.until,
+                  props.experimentalAreas.accompaniment.activation,
               )
             : 'Ainda não vem incluída automaticamente em nenhum plano: está em fase experimental e o acesso é ativado caso a caso. Para saber como ter acesso, fale connosco. As medidas, estratégias e registos das suas turmas fazem parte dos planos.',
     },

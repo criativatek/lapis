@@ -486,6 +486,7 @@ describe('settings/Plan — áreas experimentais', () => {
     const area: ExperimentalAreaState = {
         key: 'accompaniment',
         name: 'Educação Especial e Inclusão',
+        activation: 'request',
         requestUrl: '/areas-experimentais/educacao-especial',
         conditionsUrl: '/condicoes-educacao-especial',
         conditionsAvailable: true,

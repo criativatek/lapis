@@ -64,6 +64,7 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
     const base = {
         key: 'accompaniment',
         name: 'Educação Especial e Inclusão',
+        activation: 'request' as const,
         requestUrl: '/areas-experimentais/educacao-especial',
         conditionsUrl: '/condicoes-educacao-especial',
         conditionsAvailable: true,
@@ -240,5 +241,20 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
             'Retirou o pedido de 15/10/2026. Pode voltar a pedir quando quiser.',
         );
         expect(wrapper.text()).toContain('Pedir novamente');
+    });
+
+    it('em ativação pelo próprio, convida a ativar num só passo', () => {
+        const wrapper = mount(ModuleUnavailable, {
+            props: {
+                canManagePlan: true,
+                experimental: true,
+                experimentalArea: { ...base, activation: 'self_service' },
+            },
+        });
+
+        expect(wrapper.text()).toContain(
+            'Pode ativar o acesso experimental gratuito até 30/06/2027. Leia as condições e ative num só passo: a área fica disponível de imediato.',
+        );
+        expect(wrapper.text()).toContain('Ativar o acesso experimental');
     });
 });

@@ -173,20 +173,29 @@ class ExperimentalAccessRequestTest extends TestCase
     }
 
     #[Test]
-    public function with_self_service_there_are_conditions_but_no_requests(): void
+    public function with_self_service_there_are_conditions_and_activation_but_no_new_requests(): void
     {
         $this->open(ExperimentalArea::SELF_SERVICE);
 
         $this->get('/condicoes-educacao-especial')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('legal/Document')
-                ->where('requestAccess', null)
+                ->where('requestAccess', ['area' => 'accompaniment', 'label' => 'Ativar o acesso experimental'])
                 ->where('document.version', ExperimentalAreaConditions::version($this->area())));
 
-        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertNotFound();
-        $this->requestAs($this->teacher, $this->organization)->assertNotFound();
+        $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('area.activation', ExperimentalArea::SELF_SERVICE)
+                ->where('area.requestWindow', 'open')
+                ->where('area.canRequest', true)
+                ->where('area.endsSoon', false)
+                ->whereNot('conditions', null));
+        // Um envio para o pedido (um ecrã antigo) volta ao ecrã, sem pedido nem aceitação.
+        $this->requestAs($this->teacher, $this->organization)->assertRedirect(self::REQUEST_URL)->assertSessionHasNoErrors();
         $this->actAs($this->teacher, $this->organization)->get('/acompanhamento')->assertForbidden()
-            ->assertInertia(fn (AssertableInertia $page) => $page->component('ModuleUnavailable')->missing('experimentalArea'));
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('ModuleUnavailable')
+                ->where('experimentalArea.activation', ExperimentalArea::SELF_SERVICE)
+                ->where('experimentalArea.canRequest', true));
         $this->assertSame(0, $this->requests());
+        $this->assertSame(0, $this->acceptances());
     }
 
     // ================================================================= condições
@@ -948,7 +957,7 @@ class ExperimentalAccessRequestTest extends TestCase
     }
 
     #[Test]
-    public function self_service_shows_the_screen_only_with_history_and_takes_no_new_requests(): void
+    public function in_self_service_a_pending_request_can_still_be_approved_or_is_closed_by_activating(): void
     {
         $this->open();
         $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
@@ -956,20 +965,20 @@ class ExperimentalAccessRequestTest extends TestCase
 
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('experimental-areas/Request')
-                ->where('area.requestWindow', 'closed')
+                ->where('area.requestWindow', 'open')
                 ->where('area.status', ExperimentalAreaActivation::AVAILABLE)
                 ->where('area.request.status', 'pending')
                 ->where('area.needsNewAcceptance', false)
-                ->where('area.canRequest', false));
+                ->where('area.canRequest', true)
+                ->where('area.canWithdraw', true));
 
-        // Enviar volta ao ecrã sem nova aceitação nem novo pedido.
+        // Enviar para o pedido volta ao ecrã sem nova aceitação nem novo pedido.
         $this->requestAs($this->teacher, $this->organization)->assertRedirect(self::REQUEST_URL)->assertSessionHasNoErrors();
         $this->assertSame(1, $this->requests());
         $this->assertSame(1, $this->acceptances());
 
-        // A entrada em Configurações › Plano mantém-se para quem tem história.
         $this->actAs($this->teacher, $this->organization)->get('/settings/plan')->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('experimentalAreas.0.requestWindow', 'closed')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('experimentalAreas.0.requestWindow', 'open')
                 ->where('experimentalAreas.0.request.status', 'pending'));
 
         // O pendente continua a poder ser aprovado pela plataforma (passagem à Fase 2).
@@ -1186,10 +1195,11 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->actAs($other, $other->personalOrganization())->get('/settings/plan')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->missing('experimentalAreas'));
 
-        // Em `self_service` (sem pedido), sem história não há entrada nem ecrã do pedido.
+        // Em `self_service` a adesão está aberta: a entrada aparece também sem história, para ativar.
         $this->open(ExperimentalArea::SELF_SERVICE);
         $this->actAs($other, $other->personalOrganization())->get('/settings/plan')->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->missing('experimentalAreas'));
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('experimentalAreas.0.activation', ExperimentalArea::SELF_SERVICE)
+                ->where('experimentalAreas.0.canRequest', true));
     }
 
     #[Test]

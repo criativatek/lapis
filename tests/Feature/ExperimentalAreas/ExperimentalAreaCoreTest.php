@@ -5,6 +5,7 @@ namespace Tests\Feature\ExperimentalAreas;
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
 use App\Actions\Entitlements\RenewCapabilityGrant;
 use App\Actions\Entitlements\RevokeCapabilityGrant;
+use App\Actions\ExperimentalAreas\AcceptExperimentalAreaConditions;
 use App\Actions\ExperimentalAreas\GrantExperimentalAreaAccess;
 use App\Models\Accompaniment;
 use App\Models\AuditEvent;
@@ -103,9 +104,22 @@ class ExperimentalAreaCoreTest extends TestCase
         return app(ExperimentalAreaActivation::class)->status($organization ?? $this->organization, $user ?? $this->teacher, $this->area());
     }
 
+    /**
+     * A concessão por quem a pede. Pelo próprio, como na ativação autónoma, a aceitação das condições
+     * em vigor grava-se antes (`GrantExperimentalAreaAccess` exige-a) — só com a área aberta em
+     * `self_service`, como no percurso real.
+     */
     private function grantFor(?Organization $organization = null, ?User $by = null): CapabilityGrant
     {
-        return app(GrantExperimentalAreaAccess::class)->handle($organization ?? $this->organization, $this->area(), $by ?? $this->teacher);
+        $organization ??= $this->organization;
+        $by ??= $this->teacher;
+
+        // Só onde a ativação autónoma o permitiria: com a área fechada não se aceita nada.
+        if (! $by->is_platform_admin && $this->area()->activation() === ExperimentalArea::SELF_SERVICE && $this->area()->isOpen($organization->timezone)) {
+            app(AcceptExperimentalAreaConditions::class)->handle($organization, $by, $this->area());
+        }
+
+        return app(GrantExperimentalAreaAccess::class)->handle($organization, $this->area(), $by);
     }
 
     private function grantsOf(Organization $organization): int

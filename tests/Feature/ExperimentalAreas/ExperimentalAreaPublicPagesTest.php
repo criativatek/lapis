@@ -141,20 +141,31 @@ class ExperimentalAreaPublicPagesTest extends TestCase
     }
 
     /**
-     * Enquanto a ativação autónoma não existir, `self_service` conta como fechada: nenhum bloco,
-     * nenhuma linha, botão 404, artigo fora da lista — o site não promete um botão sem destino.
+     * Em `self_service` a área está aberta ao público como em `request`, com o modo na prop: o botão
+     * diz «Ativar o acesso experimental», o artigo da Ajuda explica a ativação (sem «o acesso é ativado
+     * pela plataforma depois do pedido») e o botão do site leva ao mesmo ecrã.
      */
     #[Test]
     #[DataProvider('publicPages')]
-    public function self_service_behaves_as_closed_until_self_activation_exists(string $path, string $component): void
+    public function self_service_opens_the_area_to_the_public_with_its_mode(string $path, string $component): void
     {
         $this->configureArea('self_service', '2031-08-31');
 
         $this->get($path)
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component($component)->missing('experimentalAreas'));
-        $this->get('/experimentar/educacao-especial-e-inclusao')->assertNotFound();
-        $this->assertNull((new HelpCenter)->find(self::ARTICLE));
+            ->assertInertia(fn (Assert $page) => $page->component($component)
+                ->where('experimentalAreas.accompaniment.activation', 'self_service')
+                ->where('experimentalAreas.accompaniment.until', '31/08/2031'));
+        $this->get('/experimentar/educacao-especial-e-inclusao')->assertRedirect(route('register'));
+
+        $article = (new HelpCenter)->find(self::ARTICLE);
+        $this->assertNotNull($article);
+        $text = implode("\n", $article->content);
+        $this->assertStringContainsString('COMO ATIVAR. Escolha «Ativar o acesso experimental»', $text);
+        $this->assertStringContainsString('a área fica disponível de imediato', $text);
+        $this->assertStringNotContainsString('O acesso é ativado pela plataforma depois do pedido', $text);
+        $this->assertSame('Ativar o acesso experimental', $article->action['label'] ?? null);
+        $this->assertStringContainsString('escolha «Ativar o acesso experimental»', implode("\n", (new HelpCenter)->find('account.plans')->content ?? []));
     }
 
     #[Test]
@@ -341,7 +352,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
     #[Test]
     public function the_help_article_follows_the_same_opening_rule_as_the_site(): void
     {
-        foreach ([['request', null], ['request', '2030-11-19'], ['self_service', '2031-03-07'], ['off', '2031-03-07']] as [$activation, $until]) {
+        foreach ([['request', null], ['request', '2030-11-19'], ['self_service', null], ['off', '2031-03-07']] as [$activation, $until]) {
             $this->configureArea($activation, $until);
 
             $this->assertNull((new HelpCenter)->find(self::ARTICLE), "{$activation} / ".($until ?? 'sem data'));

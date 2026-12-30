@@ -75,7 +75,8 @@ class LegalController extends Controller
     /**
      * As condições específicas da experimentação da Educação Especial e Inclusão: públicas, para se
      * lerem antes de pedir o acesso. Só existem com a área ligada (`request` ou `self_service`); com
-     * `off` respondem 404. O botão do pedido só aparece com a área em `request`.
+     * `off` respondem 404. O botão de adesão diz «Pedir acesso experimental» em `request` e «Ativar o
+     * acesso experimental» em `self_service`.
      */
     public function experimentalAccompaniment(Request $request): Response
     {
@@ -87,9 +88,11 @@ class LegalController extends Controller
         return Inertia::render('legal/Document', [
             'document' => $document,
             'controller' => LegalDocuments::controller(),
-            'requestAccess' => ! $document['accepted_copy'] && $area->activation() === ExperimentalArea::REQUEST
-                ? ['area' => $area->key(), 'label' => __('Pedir acesso experimental')]
-                : null,
+            'requestAccess' => $document['accepted_copy'] ? null : match ($area->activation()) {
+                ExperimentalArea::REQUEST => ['area' => $area->key(), 'label' => __('Pedir acesso experimental')],
+                ExperimentalArea::SELF_SERVICE => ['area' => $area->key(), 'label' => __('Ativar o acesso experimental')],
+                default => null,
+            },
         ]);
     }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ExperimentalAreaState } from './types';
 import {
     experimentalAreaAction,
+    experimentalAreaJoinLabel,
     experimentalAreaStatusLabel,
     experimentalAreaStatusMessage,
 } from './types';
@@ -13,6 +14,7 @@ function state(
     return {
         key: 'accompaniment',
         name: 'Educação Especial e Inclusão',
+        activation: 'request',
         requestUrl: '/areas-experimentais/educacao-especial',
         conditionsUrl: '/condicoes-educacao-especial',
         conditionsAvailable: true,
@@ -165,9 +167,7 @@ describe('um pedido retirado pelo próprio professor', () => {
             'Retirou o pedido de 15/10/2026. Pode voltar a pedir quando quiser.',
         );
         expect(experimentalAreaStatusLabel(area)).toBe('Pedido retirado');
-        expect(experimentalAreaAction(area).label).toBe(
-            'Pedir acesso experimental',
-        );
+        expect(experimentalAreaAction(area).label).toBe('Pedir novamente');
     });
 
     it('com os pedidos fechados, diz só que o retirou', () => {
@@ -259,5 +259,64 @@ describe('a resposta a um pedido nunca se perde (combinações raras)', () => {
         expect(experimentalAreaStatusMessage(area)).toBe(
             'A experimentação terminou em 30/06/2027. O que registou não foi apagado: pode consultá-lo e exportá-lo.',
         );
+    });
+
+    describe('em ativação pelo próprio (`self_service`)', () => {
+        const selfService = { activation: 'self_service' as const };
+
+        it('convida a ativar, no rótulo e no botão', () => {
+            const area = state({
+                ...selfService,
+                status: 'available',
+                canRequest: true,
+            });
+
+            expect(experimentalAreaStatusLabel(area)).toBe(
+                'Pode ativar o acesso experimental',
+            );
+            expect(experimentalAreaAction(area).label).toBe(
+                'Ativar o acesso experimental',
+            );
+            expect(experimentalAreaJoinLabel(area)).toBe(
+                'Ativar o acesso experimental',
+            );
+        });
+
+        it('com um pedido ainda pendente, diz que já não precisa de esperar', () => {
+            const area = state({
+                ...selfService,
+                status: 'available',
+                canRequest: true,
+                canWithdraw: true,
+                request: {
+                    ...decided('declined'),
+                    status: 'pending',
+                    decidedAt: null,
+                },
+            });
+
+            expect(experimentalAreaStatusMessage(area)).toBe(
+                'Já não precisa de esperar pela resposta ao pedido de 15/10/2026: pode ativar a área agora, aceitando as condições.',
+            );
+            expect(experimentalAreaStatusLabel(area)).toBe(
+                'Pedido pendente · pode ativar já',
+            );
+            expect(experimentalAreaAction(area).label).toBe(
+                'Ativar o acesso experimental',
+            );
+        });
+
+        it('depois de uma recusa, diz a resposta e que agora pode ativar', () => {
+            const area = state({
+                ...selfService,
+                status: 'available',
+                canRequest: true,
+                request: decided('declined'),
+            });
+
+            expect(experimentalAreaStatusMessage(area)).toBe(
+                'O pedido de 15/10/2026 não foi aprovado. Agora pode ativar a área, aceitando as condições; se precisar de esclarecimentos, fale connosco.',
+            );
+        });
     });
 });

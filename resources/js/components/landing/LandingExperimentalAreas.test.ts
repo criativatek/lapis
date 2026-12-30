@@ -132,6 +132,26 @@ describe('o bloco da Educação Especial e Inclusão', () => {
         expect(cta.attributes('href')).toBe(HREF);
     });
 
+    it('em ativação pelo próprio, o botão diz «Ativar o acesso experimental»', () => {
+        const cta = mount(LandingExperimentalAreas, {
+            props: {
+                areas: {
+                    ...areas(),
+                    accompaniment: {
+                        ...areas().accompaniment,
+                        activation: 'self_service',
+                    },
+                },
+            },
+        }).get('[data-test="special-education-cta"]');
+
+        expect(cta.text()).toBe('Ativar o acesso experimental');
+        expect(cta.attributes('href')).toBe(HREF);
+        expect(
+            specialEducationFaqAnswer('07/03/2031', 'self_service'),
+        ).toContain('«Ativar o acesso experimental»');
+    });
+
     it('não anuncia o que a área não tem', () => {
         const text = mount(LandingExperimentalAreas, {
             props: { areas: areas() },

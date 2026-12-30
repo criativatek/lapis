@@ -2,6 +2,11 @@
 export type ExperimentalAreaState = {
     key: string;
     name: string;
+    /**
+     * Como se adere: `request` (o professor pede e a plataforma decide) ou `self_service` (o próprio
+     * professor ativa, aceitando as condições); `off` com a área desligada.
+     */
+    activation: 'off' | 'request' | 'self_service';
     requestUrl: string;
     conditionsUrl: string;
     /** Se a página das condições abre para esta pessoa (área aberta, ou já as aceitou). */
@@ -10,13 +15,14 @@ export type ExperimentalAreaState = {
     /** active | available | institution | unavailable | ended (ExperimentalAreaActivation). */
     status: 'active' | 'available' | 'institution' | 'unavailable' | 'ended';
     /**
-     * Se a área aceita pedidos agora (`open`), se estão fechados (`closed`: desligada, sem data, sem
-     * a versão legal que a descreve em vigor ou, por agora, em ativação pelo próprio) ou se a
+     * Se a área aceita adesões agora (`open`: pedir em `request`, ativar em `self_service`), se estão
+     * fechadas (`closed`: desligada, sem data ou sem a versão legal que a descreve em vigor) ou se a
      * experimentação terminou pela data (`ended`). Só abre com o modo, a data de fim E a data legal.
      */
     requestWindow: 'open' | 'closed' | 'ended';
     /** Com `ended`: o último dia da experimentação, em DD/MM/AAAA («31/08/2027»). */
     endedOn: string | null;
+    /** Pode aderir agora: pedir (`request`) ou ativar (`self_service`). */
     canRequest: boolean;
     /** Há um pedido pendente feito por esta pessoa: pode retirá-lo (confirmação simples). */
     canWithdraw: boolean;
@@ -58,19 +64,25 @@ export type ExperimentalAreaState = {
  */
 function requestResponse(state: ExperimentalAreaState): string | null {
     const request = state.request;
+    // Em ativação pelo próprio já não se pede: diz-se que pode ativar.
+    const selfService = state.canRequest && state.activation === 'self_service';
 
     if (request?.status === 'declined') {
+        if (selfService) {
+            return `O pedido de ${request.createdAt} não foi aprovado. Agora pode ativar a área, aceitando as condições; se precisar de esclarecimentos, fale connosco.`;
+        }
+
         return state.canRequest
             ? `O pedido de ${request.createdAt} não foi aprovado. Pode voltar a pedir; se precisar de esclarecimentos, fale connosco.`
             : `O pedido de ${request.createdAt} não foi aprovado. Se precisar de esclarecimentos, fale connosco.`;
     }
 
     if (request?.status === 'cancelled') {
-        return `O pedido de ${request.createdAt} foi encerrado sem decisão.${state.canRequest ? ' Pode voltar a pedir.' : ''}`;
+        return `O pedido de ${request.createdAt} foi encerrado sem decisão.${selfService ? ' Agora pode ativar a área, aceitando as condições.' : state.canRequest ? ' Pode voltar a pedir.' : ''}`;
     }
 
     if (request?.status === 'withdrawn') {
-        return `Retirou o pedido de ${request.createdAt}.${state.canRequest ? ' Pode voltar a pedir quando quiser.' : ''}`;
+        return `Retirou o pedido de ${request.createdAt}.${selfService ? ' Agora pode ativar a área, aceitando as condições.' : state.canRequest ? ' Pode voltar a pedir quando quiser.' : ''}`;
     }
 
     return null;
@@ -108,6 +120,16 @@ export function experimentalAreaStatusMessage(
         return closedMessage(state);
     }
 
+    // Ativação pelo próprio com um pedido ainda pendente: não precisa de esperar.
+    if (
+        state.request?.status === 'pending' &&
+        state.activation === 'self_service'
+    ) {
+        return state.canRequest
+            ? `Já não precisa de esperar pela resposta ao pedido de ${state.request.createdAt}: pode ativar a área agora, aceitando as condições.`
+            : `Pedido enviado em ${state.request.createdAt}.`;
+    }
+
     if (state.request?.status === 'pending' && state.needsNewAcceptance) {
         return 'As condições mudaram desde o seu pedido. Leia a versão atual e confirme para o pedido seguir.';
     }
@@ -126,9 +148,13 @@ export function experimentalAreaStatusMessage(
     }
 
     if (state.otherAccess) {
-        return state.canRequest && state.untilLabel
-            ? `Já tem acesso a esta área. Se pedir a experimentação, o acesso fica garantido até ${state.untilLabel}.`
-            : 'Já tem acesso a esta área.';
+        if (state.canRequest && state.untilLabel) {
+            return state.activation === 'self_service'
+                ? `Já tem acesso a esta área. Se ativar a experimentação, o acesso fica garantido até ${state.untilLabel}.`
+                : `Já tem acesso a esta área. Se pedir a experimentação, o acesso fica garantido até ${state.untilLabel}.`;
+        }
+
+        return 'Já tem acesso a esta área.';
     }
 
     if (state.status === 'institution') {
@@ -210,6 +236,10 @@ export function experimentalAreaStatusLabel(
             return 'Pedido pendente · pedidos fechados';
         }
 
+        if (state.activation === 'self_service' && state.canRequest) {
+            return 'Pedido pendente · pode ativar já';
+        }
+
         return state.needsNewAcceptance
             ? 'Confirmação das condições necessária'
             : 'Pedido pendente';
@@ -250,7 +280,36 @@ export function experimentalAreaStatusLabel(
         return 'Decide a administração da instituição';
     }
 
-    return state.canRequest ? 'Pode pedir acesso experimental' : 'Indisponível';
+    if (state.canRequest) {
+        return state.activation === 'self_service'
+            ? 'Pode ativar o acesso experimental'
+            : 'Pode pedir acesso experimental';
+    }
+
+    return 'Indisponível';
+}
+
+/**
+ * O botão de adesão, o mesmo em todos os ecrãs: «Ativar o acesso experimental» em ativação pelo
+ * próprio; no pedido, «Confirmar as condições atuais» (condições mudadas desde o pedido), «Pedir
+ * novamente» (depois de uma resposta) ou «Pedir acesso experimental».
+ */
+export function experimentalAreaJoinLabel(
+    state: ExperimentalAreaState,
+): string {
+    if (state.activation === 'self_service') {
+        return 'Ativar o acesso experimental';
+    }
+
+    if (state.needsNewAcceptance) {
+        return 'Confirmar as condições atuais';
+    }
+
+    return state.request?.status === 'declined' ||
+        state.request?.status === 'cancelled' ||
+        state.request?.status === 'withdrawn'
+        ? 'Pedir novamente'
+        : 'Pedir acesso experimental';
 }
 
 /**
@@ -267,9 +326,7 @@ export function experimentalAreaAction(state: ExperimentalAreaState): {
 
     if (state.canRequest) {
         return {
-            label: state.needsNewAcceptance
-                ? 'Confirmar as condições atuais'
-                : 'Pedir acesso experimental',
+            label: experimentalAreaJoinLabel(state),
             href: state.requestUrl,
         };
     }

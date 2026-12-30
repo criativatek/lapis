@@ -3,7 +3,10 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import { FlaskConical } from '@lucide/vue';
 import { computed, watch } from 'vue';
 import type { ExperimentalAreaState } from '@/components/experimental-areas/types';
-import { experimentalAreaStatusMessage } from '@/components/experimental-areas/types';
+import {
+    experimentalAreaJoinLabel,
+    experimentalAreaStatusMessage,
+} from '@/components/experimental-areas/types';
 import WithdrawRequestButton from '@/components/experimental-areas/WithdrawRequestButton.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -72,20 +75,15 @@ const title = computed(() => {
     return `${name} — experimentação gratuita`;
 });
 
-const submitLabel = computed(() => {
-    if (props.area.needsNewAcceptance) {
-        return 'Confirmar as condições atuais';
-    }
+const selfService = computed(() => props.area.activation === 'self_service');
+const submitLabel = computed(() => experimentalAreaJoinLabel(props.area));
 
-    return props.area.request?.status === 'declined' ||
-        props.area.request?.status === 'cancelled' ||
-        props.area.request?.status === 'withdrawn'
-        ? 'Pedir novamente'
-        : 'Pedir acesso experimental';
-});
-
+// Em ativação pelo próprio, aceitar e ativar num só passo; no pedido, enviar o pedido.
 function submit(): void {
-    form.post(`${props.area.requestUrl}/pedido`, { preserveScroll: true });
+    form.post(
+        `${props.area.requestUrl}/${selfService.value ? 'ativar' : 'pedido'}`,
+        { preserveScroll: true },
+    );
 }
 </script>
 
@@ -97,7 +95,9 @@ function submit(): void {
             :title="title"
             :description="
                 area.canRequest
-                    ? 'Leia as condições e peça o acesso. A resposta aparece nesta página e em Configurações › Plano.'
+                    ? selfService
+                        ? 'Leia as condições e ative o acesso. A área fica disponível de imediato.'
+                        : 'Leia as condições e peça o acesso. A resposta aparece nesta página e em Configurações › Plano.'
                     : 'O estado do seu acesso a esta área.'
             "
         />
@@ -211,7 +211,8 @@ function submit(): void {
                 class="text-sm text-muted-foreground"
                 role="note"
             >
-                Numa sessão de suporte não é possível pedir o acesso em nome do
+                Numa sessão de suporte não é possível
+                {{ selfService ? 'ativar' : 'pedir' }} o acesso em nome do
                 professor.
             </p>
 
