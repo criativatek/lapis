@@ -111,9 +111,7 @@ describe('o bloco da Educação Especial e Inclusão', () => {
             'Colaboração entre profissionais autorizados',
             'Preparação de sínteses e relatórios pedagógicos',
         ]);
-        expect(text).toContain(
-            'Experimentação gratuita até 07/03/2031.',
-        );
+        expect(text).toContain('Experimentação gratuita até 07/03/2031.');
         expect(text).toContain(
             'Sem cartão de crédito. Sem compromisso de subscrição. Sem cobrança automática.',
         );
