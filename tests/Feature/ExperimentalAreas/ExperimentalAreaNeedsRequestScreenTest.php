@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\ExperimentalAreas\PublicExperimentalAreas;
 use App\Support\Help\HelpCenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -19,6 +20,9 @@ use Tests\TestCase;
  * `experimental-areas.request.show`, o botão «Pedir acesso experimental» não teria onde levar quem
  * já tem sessão. Nenhuma chave nova nas páginas públicas, o botão responde 404 e a ajuda fica a de
  * sempre. Numa classe à parte porque a outra regista essa rota em todos os casos. Datas fictícias.
+ *
+ * NÃO DEPENDE DE A ROTA EXISTIR OU NÃO NA ÁRVORE: o `setUp` reconstrói a coleção de rotas sem ela,
+ * para o teste continuar a provar o mesmo depois de o ecrã do pedido ser integrado.
  */
 class ExperimentalAreaNeedsRequestScreenTest extends TestCase
 {
@@ -29,12 +33,29 @@ class ExperimentalAreaNeedsRequestScreenTest extends TestCase
         parent::setUp();
 
         $this->travelTo(Carbon::parse('2030-11-20 10:00:00', 'Europe/Lisbon'));
+        self::withoutRequestScreen();
         config([
             'lapis.experimental_areas.accompaniment.activation' => 'request',
             'lapis.experimental_areas.accompaniment.until' => '2031-03-07',
             'lapis.higher_education.self_service_enabled' => false,
             'lapis.higher_education.experimental_until' => null,
         ]);
+    }
+
+    /** A coleção de rotas da aplicação, menos a do ecrã do pedido de acesso. */
+    private static function withoutRequestScreen(): void
+    {
+        $routes = new RouteCollection;
+
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            if ($route->getName() !== PublicExperimentalAreas::REQUEST_SCREEN_ROUTE) {
+                $routes->add($route);
+            }
+        }
+
+        Route::setRoutes($routes);
+        Route::getRoutes()->refreshNameLookups();
+        Route::getRoutes()->refreshActionLookups();
     }
 
     #[Test]

@@ -337,7 +337,11 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         config(['lapis.higher_education.experimental_until' => '2031-08-31']);
         $this->get('/planos')->assertInertia(fn (Assert $page) => $page->missing('higherEducation'));
 
-        config(['lapis.higher_education.self_service_enabled' => true]);
+        // Ativação autónoma ligada mas sem data de fim: fechado, a pergunta fica a de sempre.
+        config(['lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_until' => null]);
+        $this->get('/planos')->assertInertia(fn (Assert $page) => $page->missing('higherEducation'));
+
+        config(['lapis.higher_education.experimental_until' => '2031-08-31']);
         $this->get('/planos')->assertInertia(fn (Assert $page) => $page
             ->where('higherEducation', ['open' => true, 'until' => '31 de agosto de 2031']));
     }

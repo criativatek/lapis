@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Support\ExperimentalAreas\PublicExperimentalAreas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
 
 /**
  * O destino do botão «Pedir acesso experimental» da Educação Especial e Inclusão no site público.
@@ -35,16 +34,11 @@ class ExperimentalAreaStartController extends Controller
     }
 
     /**
-     * O ecrã do pedido de acesso. Sem ele a área conta como fechada
-     * (`PublicExperimentalAreas::accompanimentIsOpen`) e este controlador já respondeu 404; a área
-     * fica só como recurso, caso a rota deixe de existir entre a verificação e aqui.
+     * O ecrã do pedido de acesso. Existe sempre que se chega aqui: sem ele a área conta como fechada
+     * (`PublicExperimentalAreas::accompanimentIsOpen`) e este controlador já respondeu 404.
      */
     private static function destination(): string
     {
-        if (Route::has(PublicExperimentalAreas::REQUEST_SCREEN_ROUTE)) {
-            return route(PublicExperimentalAreas::REQUEST_SCREEN_ROUTE, ['area' => self::REQUEST_SLUG], false);
-        }
-
-        return route('accompaniment.index', [], false);
+        return route(PublicExperimentalAreas::REQUEST_SCREEN_ROUTE, ['area' => self::REQUEST_SLUG], false);
     }
 }
