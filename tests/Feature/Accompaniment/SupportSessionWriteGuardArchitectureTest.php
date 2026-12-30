@@ -18,7 +18,7 @@ use Tests\TestCase;
  * `lapis.legal.special_education_effective_from`) e o Acordo afirmam que o acesso técnico é só de leitura nesta área.
  * Esta afirmação tem de ser verdadeira para TODAS as rotas de escrita, incluindo as que se acrescentem depois. O teste
  * lê as rotas registadas e falha quando uma rota de escrita de `accompaniment.*`, da caracterização pedagógica (e da
- * sua importação) ou das medidas da turma (`module:interventions`) não recusa a sessão de suporte — por
+ * sua importação), das medidas da turma (`module:interventions`) ou de `ALSO_IN_AREA` não recusa a sessão de suporte — por
  * `RefusesDuringImpersonation`, por um `abort_if` sobre `impersonator_id` no próprio método, ou no `authorize()` do
  * Form Request que o método recebe.
  *
@@ -44,9 +44,18 @@ class SupportSessionWriteGuardArchitectureTest extends TestCase
     ];
 
     /**
-     * Rotas de escrita que a pesquisa TEM de encontrar: as principais de `accompaniment.*` e as doze da
+     * Rotas de escrita fora destes nomes a que a área chega pelos seus próprios ecrãs: inscrever numa turma um aluno
+     * que já existe, a partir da ficha do aluno acompanhado («Adicionar a uma turma»). Está também em `ALSO_COVERED`
+     * da matriz `SupportSessionWriteRouteMatrixTest` (PR #542).
+     */
+    private const ALSO_IN_AREA = [
+        'classes.existing-students.store',
+    ];
+
+    /**
+     * Rotas de escrita que a pesquisa TEM de encontrar: as principais de `accompaniment.*`, as doze da
      * caracterização pedagógica, da sua importação e das medidas da turma que estiveram à espera da guarda até à
-     * correção `fix/caracterizacao-sessao-suporte` (PR #542).
+     * correção `fix/caracterizacao-sessao-suporte` (PR #542), e as de `ALSO_IN_AREA`, guardadas na mesma correção.
      */
     private const KNOWN_WRITE_ROUTES = [
         'accompaniment.store',
@@ -67,6 +76,7 @@ class SupportSessionWriteGuardArchitectureTest extends TestCase
         'interventions.destroy',
         'interventions.batch.destroy',
         'interventions.reviews.store',
+        'classes.existing-students.store',
     ];
 
     /** @return array<string, Route> as rotas de escrita abrangidas, pelo nome */
@@ -82,6 +92,7 @@ class SupportSessionWriteGuardArchitectureTest extends TestCase
             $name = (string) $route->getName();
             $controller = $route->getControllerClass() ?? '';
             $covered = str_starts_with($name, 'accompaniment.')
+                || in_array($name, self::ALSO_IN_AREA, true)
                 || str_starts_with($name, 'classes.characterisation')
                 || in_array('module:interventions', $route->gatherMiddleware(), true)
                 || str_contains($controller, 'Characterisation')
