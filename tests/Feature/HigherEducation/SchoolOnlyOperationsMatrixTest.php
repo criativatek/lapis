@@ -64,8 +64,9 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
     {
         parent::setUp();
         $this->freezeToday();
-        // A partilha de materiais entre contas ligada e com os textos legais em vigor: sem a chave, as
-        // rotas `partilhas-externas` responderiam 404 antes da guarda, e a matriz não provaria nada nelas.
+        // A partilha de materiais entre contas ligada e com os textos legais em vigor. Na unidade do
+        // superior a recusa já vem da guarda `school-class`; a chave só é precisa para a passagem na turma
+        // da escola, onde sem ela as rotas `partilhas-externas` responderiam 404 e teriam de ficar de fora.
         config([
             'lapis.personal_collaboration_enabled' => true,
             'lapis.material_sharing_enabled' => true,

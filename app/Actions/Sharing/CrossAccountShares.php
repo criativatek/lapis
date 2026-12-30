@@ -74,15 +74,23 @@ class CrossAccountShares
         $notify = true;
 
         $share = DB::transaction(function () use ($sender, $instrument, $email, $message, $hash, $previewedHash, &$notify): CrossAccountShare {
-            // Quem envia ainda pertence à organização do elemento? A saída de uma instituição bloqueia a
-            // linha da organização (LeaveOrganization, RemoveOrganizationMember) antes de terminar as
-            // pendentes: com o bloqueio partilhado, ou este envio espera pela saída e é recusado, ou a
-            // saída espera por ele e termina-o. Antes do bloqueio da conta, pela mesma ordem da saída.
+            // ORDEM DOS BLOQUEIOS — nenhuma leitura SEM bloqueio pode preceder o bloqueio da conta. Em
+            // REPEATABLE READ (MySQL), a primeira leitura sem bloqueio fixa o instantâneo da transação: se
+            // viesse antes do bloqueio da conta, um segundo envio que esperou por ele contaria os limites e
+            // procuraria repetições num instantâneo anterior ao commit do primeiro, e os dois passariam.
+            // CrossAccountShareTest::the_send_takes_the_account_lock_before_any_plain_read garante-o.
+            //
+            // 1. A organização, em modo partilhado. A saída de uma instituição bloqueia esta linha em
+            //    escrita (LeaveOrganization, RemoveOrganizationMember) antes de terminar as pendentes: ou
+            //    este envio espera pela saída e é recusado, ou a saída espera por ele e termina-o. Vem antes
+            //    da conta, pela mesma ordem da saída.
             $organization = Organization::query()->whereKey($instrument->organization_id)->sharedLock()->first();
-            abort_if($organization === null || ! $organization->members()->whereKey($sender->getKey())->exists(), 403);
 
-            // Bloqueia a conta de quem envia: dois envios ao mesmo tempo não passam os limites.
+            // 2. A conta de quem envia: dois envios ao mesmo tempo não passam os limites.
             User::query()->whereKey($sender->getKey())->lockForUpdate()->first();
+
+            // 3. Só agora as leituras simples: quem envia ainda é membro da organização do elemento?
+            abort_if($organization === null || ! $organization->members()->whereKey($sender->getKey())->exists(), 403);
 
             $this->ensureWithinLimits($sender);
             $this->ensureMayRepeat($sender, $instrument, $hash);

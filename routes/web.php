@@ -889,7 +889,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('{share}/resposta', [MaterialSharingController::class, 'respond'])->name('respond');
         Route::middleware('module:collaboration')->group(function () {
             Route::post('{share}/remover', [MaterialSharingController::class, 'dismiss'])->name('dismiss');
-            Route::middleware('throttle:6,1')->post('{share}/denunciar', [MaterialSharingController::class, 'report'])->name('report');
+            // A denúncia tem o seu próprio contador (sem prefixo, partilharia o do utilizador com as
+            // pesquisas de aulas e de alunos e podia dar 429 ao denunciar).
+            Route::middleware('throttle:6,1,material-share-report')->post('{share}/denunciar', [MaterialSharingController::class, 'report'])->name('report');
         });
     });
     // Retirar o que se partilhou: em qualquer plano e estado da conta, também com a funcionalidade

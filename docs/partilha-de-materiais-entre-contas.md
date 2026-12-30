@@ -74,7 +74,7 @@ contas (`lapis.personal_collaboration.invitation_days` e `purge_after_days`), qu
 | O mesmo elemento para o mesmo endereço | Recusado enquanto houver uma à espera ou aceite; depois de uma que terminou sem aceitação (expirada, recusada ou retirada antes de aceite), só 30 dias depois do fim da validade (a data nunca revela uma recusa) |
 | Pré-visualização | `throttle:60,1,material-share-preview` (contador próprio) |
 | Envio | `throttle:20,1,material-share-send` (contador próprio: esgotar as pré-visualizações não bloqueia o envio) |
-| Denúncia | `throttle:6,1`; o suporte vê as contas envolvidas com `collaboration:report-lookup material-partilha:<ULID>`, nunca o conteúdo |
+| Denúncia | `throttle:6,1,material-share-report` (contador próprio); o suporte vê as contas envolvidas com `collaboration:report-lookup material-partilha:<ULID>`, nunca o conteúdo |
 
 ## 4. Fim de vida
 

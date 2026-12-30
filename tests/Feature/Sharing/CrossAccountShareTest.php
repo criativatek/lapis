@@ -36,9 +36,12 @@ use App\Services\StudentEnrollmentService;
 use App\Support\Collaboration\PersonalCollaborationNotice;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Sharing\InstrumentShareSnapshot;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\PendingCommand;
 use Illuminate\Testing\TestResponse;
@@ -1489,6 +1492,89 @@ class CrossAccountShareTest extends TestCase
             ->post("/instruments/{$this->instrument->ulid}/partilhas-externas", ['email' => 'destinataria@example.test', 'message' => null, 'snapshot_hash' => $hash])
             ->assertRedirect("/instruments/{$this->instrument->ulid}")
             ->assertSessionHasNoErrors();
+        $this->assertSame(1, CrossAccountShare::query()->count());
+    }
+
+    #[Test]
+    public function every_material_sharing_limit_has_its_own_counter(): void
+    {
+        // Cada rota com o seu prefixo: falha se faltar qualquer um deles.
+        foreach ([
+            'instruments.account-shares.preview' => 'throttle:60,1,material-share-preview',
+            'instruments.account-shares.store' => 'throttle:20,1,material-share-send',
+            'material-sharing.report' => 'throttle:6,1,material-share-report',
+        ] as $name => $throttle) {
+            $this->assertContains($throttle, Route::getRoutes()->getByName($name)?->gatherMiddleware() ?? [], $name);
+        }
+
+        // E no comportamento: com o contador SEM prefixo do utilizador esgotado (o que as pesquisas de
+        // aulas e de alunos e o suporte partilham), pré-visualizar, enviar e denunciar continuam a passar.
+        $exhaust = function (User $user): void {
+            for ($hit = 0; $hit < 100; $hit++) {
+                RateLimiter::hit(sha1((string) $user->getAuthIdentifier()), 60);
+            }
+        };
+
+        $exhaust($this->author);
+        // A prova de que o contador sem prefixo está mesmo esgotado: uma rota `throttle:6,1` sem prefixo.
+        $this->actAs($this->author, $this->authorOrg)->post('/support', [])->assertStatus(429);
+
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test')
+            ->assertRedirect("/instruments/{$this->instrument->ulid}")
+            ->assertSessionHasNoErrors();
+        $share = $this->lastShare();
+
+        $exhaust($this->recipient);
+        $this->actAs($this->recipient, $this->recipientOrg)->post('/support', [])->assertStatus(429);
+        $this->actAs($this->recipient, $this->recipientOrg)->post("/colaboracao/materiais/{$share->ulid}/denunciar", ['note' => ''])->assertRedirect();
+    }
+
+    #[Test]
+    public function the_send_takes_the_account_lock_before_any_plain_read(): void
+    {
+        $hash = (string) $this->preview($this->author, $this->authorOrg, $this->instrument)->assertOk()->json('snapshot_hash');
+
+        // Em REPEATABLE READ (MySQL), a primeira leitura SEM bloqueio fixa o instantâneo da transação: se
+        // viesse antes do bloqueio da conta, dois envios simultâneos contariam os limites e as repetições
+        // num instantâneo anterior ao outro e passariam os dois. O SQLite não o mostra; a ordem das
+        // consultas sim. Dentro da transação, a primeira leitura simples tem de vir depois do
+        // `for update` sobre `users`.
+        $statements = [];
+        DB::listen(function (QueryExecuted $query) use (&$statements): void {
+            if (DB::connection($query->connectionName)->transactionLevel() > 0) {
+                $statements[] = strtolower($query->sql);
+            }
+        });
+
+        $this->inTenant($this->authorOrg, fn () => app(CrossAccountShares::class)->send($this->author, $this->instrument, 'destinataria@example.test', null, $hash));
+
+        $reads = array_values(array_map(
+            fn (string $sql): string => str_replace(['`', '"'], '', $sql),
+            array_filter($statements, fn (string $sql): bool => str_starts_with(ltrim($sql), 'select')),
+        ));
+        $mysql = DB::connection()->getDriverName() === 'mysql';
+
+        // O bloqueio da conta: a leitura da linha de quem envia pela chave (o SQLite ignora `for update`).
+        $accountLock = null;
+        foreach ($reads as $position => $sql) {
+            if (str_starts_with($sql, 'select * from users where users.id = ?')) {
+                $accountLock = $position;
+
+                break;
+            }
+        }
+        $this->assertNotNull($accountLock, 'O envio bloqueia a conta de quem envia.');
+        if ($mysql) {
+            $this->assertStringContainsString('for update', $reads[$accountLock]);
+        }
+
+        // Antes dele, só o bloqueio partilhado da organização.
+        foreach (array_slice($reads, 0, $accountLock) as $sql) {
+            $this->assertStringStartsWith('select * from organizations where organizations.id = ?', $sql, 'Uma leitura sem bloqueio antes do bloqueio da conta fixaria o instantâneo: '.$sql);
+            if ($mysql) {
+                $this->assertTrue(str_contains($sql, 'lock in share mode') || str_contains($sql, 'for share'), $sql);
+            }
+        }
         $this->assertSame(1, CrossAccountShare::query()->count());
     }
 
