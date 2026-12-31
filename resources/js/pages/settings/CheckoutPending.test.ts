@@ -66,6 +66,7 @@ describe('settings/CheckoutPending — prazo de validade do pedido', () => {
         expect(text).not.toContain('Estes dados são válidos até');
         // A referência fica (para quem já transferiu); os dados bancários não.
         expect(text).toContain('LPRO-ABCDEF');
+        expect(text).not.toContain('escreva-a na descrição');
         expect(text).not.toContain('PT50000000000000000000000');
         expect(text).not.toContain('Transfira o valor abaixo');
         expect(text).not.toContain('Enviámos estes dados também por email');

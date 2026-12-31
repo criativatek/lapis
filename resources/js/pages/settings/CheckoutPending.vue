@@ -77,7 +77,11 @@ const isInternalTest = computed(() => props.payment.status === 'internal_test');
                     <dt
                         class="text-xs tracking-wide text-muted-foreground uppercase"
                     >
-                        Referência — escreva-a na descrição
+                        {{
+                            isPending
+                                ? 'Referência — escreva-a na descrição'
+                                : 'Referência'
+                        }}
                     </dt>
                     <dd
                         class="mt-1 text-2xl font-semibold tracking-[0.08em] tabular-nums"
