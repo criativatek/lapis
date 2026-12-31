@@ -472,7 +472,7 @@ class CorrectionImportHttpTest extends TestCase
 
         foreach ([$foreign->id => null, $own->id => $own->id] as $chosen => $expected) {
             $mapping = ['mode' => ImportMapping::MODE_ASSOCIATE, 'instrument_id' => $chosen] + $this->completeMapping();
-            $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $mapping);
+            $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $mapping)->assertSessionHasNoErrors();
 
             app(CurrentOrganization::class)->runFor($this->organization, function () use ($import, $expected): void {
                 $this->assertSame($expected, $import->fresh()->mapping_snapshot['instrument_id']);

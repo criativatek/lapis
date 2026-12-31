@@ -18,6 +18,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Fixtures\Import\TimetablePdfBuilder;
 use Tests\TestCase;
@@ -221,6 +222,11 @@ class TimetableImportTest extends TestCase
             $this->assertNotContains($observed->id, $offered);
             $this->assertNotContains($this->eighthA->id, $offered);
             $this->assertSame([$this->seventhC->id], $this->sortedInts($offered));
+
+            // The archived turma's own blocks are still recognised — never pinned to another turma — and shown apart.
+            $props = $page->toArray()['props'];
+            $this->assertNotContains($this->eighthA->id, array_column($props['groups'], 'class_id'));
+            $this->assertContains('not_writable', array_column($props['unassociated'], 'reason'));
         });
     }
 
@@ -397,6 +403,45 @@ class TimetableImportTest extends TestCase
 
         $this->confirm($payload)->assertForbidden();
 
+        $this->assertDatabaseCount('recurring_lesson_slots', 0);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function nonCanonicalClassIds(): array
+    {
+        return [
+            'turma de um colega, com sinal' => ['colleague', '+%d'],
+            'turma de um colega, com espaço' => ['colleague', ' %d'],
+            'turma só observada, com sinal' => ['observed', '+%d'],
+            'turma arquivada, com sinal' => ['archived', '+%d'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('nonCanonicalClassIds')]
+    public function a_turma_named_in_any_spelling_of_its_id_is_authorised_before_anything_is_written(string $case, string $spelling): void
+    {
+        $colleague = User::factory()->create();
+        $this->organization->members()->attach($colleague, ['joined_at' => now()]);
+        $target = match ($case) {
+            'colleague', 'observed' => $this->schoolClassFor($colleague, '9.º B'),
+            default => $this->eighthA,
+        };
+
+        if ($case === 'observed') {
+            $this->inTenant($this->organization, fn () => $target->teachers()->attach($this->teacher, ['role' => 'observer']));
+        }
+
+        if ($case === 'archived') {
+            $this->inTenant($this->organization, fn () => $target->forceFill(['archived_at' => now()])->save());
+        }
+
+        $payload = $this->payload();
+        $payload['rows'][0]['class_id'] = sprintf($spelling, $target->id);
+
+        $this->confirm($payload)->assertForbidden();
         $this->assertDatabaseCount('recurring_lesson_slots', 0);
     }
 

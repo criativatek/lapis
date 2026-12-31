@@ -108,9 +108,14 @@ class TimetableImportController extends Controller implements HasMiddleware
         }
 
         $classes = $this->teacherClasses($request, $academicYear);
+        // A slot is only written to a turma the teacher writes (not as an observer) and that is not archived — the
+        // confirmation refuses the whole batch otherwise. The others still take part in the match, so a block is
+        // never pinned to the wrong turma, and are shown apart with the reason.
+        $writableIds = array_fill_keys(SchoolClass::query()->whereKey($classes->modelKeys())
+            ->writtenBy($this->user($request))->notArchived()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(), true);
 
         return Inertia::render('timetable-imports/Preview', [
-            ...$this->previewBuilder->build($timetable, $classes),
+            ...$this->previewBuilder->build($timetable, $classes, $writableIds),
             'academicYear' => $academicYear->label,
             'fileAcademicYear' => $timetable->academicYearLabel,
             // Never blocks the import — a teacher may legitimately be setting up
@@ -164,6 +169,11 @@ class TimetableImportController extends Controller implements HasMiddleware
                     if ($schoolClass === null) {
                         continue;
                     }
+
+                    // The class written to is authorised here as well, not only in the request: whatever the
+                    // payload looked like, no slot lands in a class this teacher may not schedule (and the whole
+                    // batch is rolled back, like a refusal in the request).
+                    Gate::authorize('create', [RecurringLessonSlot::class, $schoolClass]);
 
                     $existingByClass[$classId] = $schoolClass->recurringLessonSlots()->get();
                 }
@@ -272,7 +282,7 @@ class TimetableImportController extends Controller implements HasMiddleware
 
     /**
      * The turmas this import may ever touch: the current organization's (the
-     * model's own global scope), written by this teacher (not as an observer) and not archived, in the
+     * model's own global scope), taught by this teacher (class_teachers), in the
      * year currently selected. Nothing else is loaded, so nothing else can be
      * matched, offered in a dropdown, or written to.
      *
@@ -280,12 +290,9 @@ class TimetableImportController extends Controller implements HasMiddleware
      */
     protected function teacherClasses(Request $request, AcademicYear $academicYear): Collection
     {
-        // Only the turmas the teacher writes (not as an observer) and that are not archived: the confirmation refuses
-        // the whole batch for any other, so offering one would only block the teacher's own timetable.
         return SchoolClass::query()->inSchool()
             ->where('academic_year_id', $academicYear->getKey())
-            ->writtenBy($this->user($request))
-            ->notArchived()
+            ->taughtBy($this->user($request))
             ->with(['subject', 'recurringLessonSlots'])
             ->orderBy('label')
             ->get();
