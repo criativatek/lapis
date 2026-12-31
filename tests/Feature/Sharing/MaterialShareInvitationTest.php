@@ -980,6 +980,26 @@ class MaterialShareInvitationTest extends TestCase
     }
 
     #[Test]
+    public function an_error_looking_up_the_address_after_the_answer_logs_only_ids_and_the_class(): void
+    {
+        Log::spy();
+        // A procura da conta, já depois da resposta (no `defer` do envio), falha: a resposta a quem enviou
+        // é a de sempre, nada sai, e o registo não leva o endereço.
+        DB::listen(function ($query): void {
+            if (str_contains($query->sql, 'LOWER(email)')) {
+                throw new RuntimeException('Falha com '.self::INVITED);
+            }
+        });
+
+        $response = $this->send(self::INVITED)->assertSessionHasNoErrors();
+
+        $this->assertSame(InstrumentAccountShareController::sentMessage(), $this->toast($response)['message']);
+        Mail::assertNothingSent();
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => str_contains($message, 'erro ao procurar a conta')
+            && $context === ['share_id' => $this->lastShare()->getKey(), 'exception' => RuntimeException::class])->once();
+    }
+
+    #[Test]
     public function with_two_invitations_open_each_page_declines_only_its_own(): void
     {
         [$first, $firstToken] = $this->invitedShareOf('primeira@example.test');

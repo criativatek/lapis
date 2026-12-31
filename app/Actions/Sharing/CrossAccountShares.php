@@ -23,7 +23,9 @@ use App\Support\Sharing\MaterialSharing;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 use function Illuminate\Support\defer;
 
@@ -168,7 +170,16 @@ class CrossAccountShares
         $senderId = (int) $sender->getKey();
         $shareId = (int) $share->getKey();
         defer(function () use ($senderId, $shareId, $email, $notify): void {
-            if (MaterialSharing::invitationsEnabled() && ! MaterialShareInvitations::addressHasAccount($email)) {
+            try {
+                $invite = MaterialSharing::invitationsEnabled() && ! MaterialShareInvitations::addressHasAccount($email);
+            } catch (Throwable $exception) {
+                // Só ids e a classe: a mensagem de um erro da base de dados pode trazer o endereço.
+                Log::warning('Partilha sem aviso nem convite: erro ao procurar a conta do endereço.', ['share_id' => $shareId, 'exception' => $exception::class]);
+
+                return;
+            }
+
+            if ($invite) {
                 // A regra de não repetir é a do próprio convite: conta os convites que SAÍRAM, e não um
                 // envio anterior cujo convite foi retido (MaterialShareInvitations::withheldReason).
                 $this->invitations->deliver($shareId, $senderId, $email);
