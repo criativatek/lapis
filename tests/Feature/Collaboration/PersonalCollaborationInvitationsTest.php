@@ -231,7 +231,7 @@ class PersonalCollaborationInvitationsTest extends TestCase
     public function the_introduction_is_short_and_without_links(): void
     {
         $this->invite($this->pro, 'x@example.test', ['introduction' => str_repeat('a', 141)])->assertSessionHasErrors('introduction');
-        $this->invite($this->pro, 'x@example.test', ['introduction' => 'Veja https://exemplo.test'])->assertSessionHasErrors(['introduction' => 'A apresentação não pode ter ligações.']);
+        $this->invite($this->pro, 'x@example.test', ['introduction' => 'Veja https://exemplo.test'])->assertSessionHasErrors(['introduction' => 'A apresentação não pode ter ligações. Se é uma abreviatura ou o fim de uma frase, deixe um espaço depois do ponto.']);
         $this->invite($this->pro, 'x@example.test', ['introduction' => 'Veja exemplo.pt'])->assertSessionHasErrors('introduction');
         $this->assertSame(0, CollaborationInvitation::query()->count());
     }
