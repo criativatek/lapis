@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Actions\Commercial\ConfirmBankTransferRequest;
 use App\Actions\Commercial\CorrectSubscriptionPayment;
+use App\Actions\Commercial\RedeemVoucher;
 use App\Models\AuditEvent;
+use App\Models\CommercialCondition;
 use App\Models\DataExport;
 use App\Models\Organization;
 use App\Models\OrganizationSubscription;
@@ -13,6 +16,8 @@ use App\Models\Plan;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
+use App\Models\Voucher;
+use App\Models\VoucherBenefitType;
 use App\Support\Commercial\FounderSeats;
 use App\Support\Commercial\InternalTestAudit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -107,6 +112,53 @@ class InternalTestAuthorVisibilityTest extends TestCase
             ->get('/activity/organization')->viewData('page')['props']['events']);
 
         $this->assertSame(self::ADMIN_NAME, $events->firstWhere('event', 'commercial.payment_voided')['causer']);
+    }
+
+    #[Test]
+    public function the_voucher_reservation_released_by_the_mark_also_reads_lapispro(): void
+    {
+        [$organization, $owner] = $this->institutionalOrganization();
+        $admin = $this->admin();
+        $request = $this->pendingRequestWithVoucher($organization, $owner);
+
+        app(CorrectSubscriptionPayment::class)->markInternalTest($request, $organization, $admin, 'Ensaio da equipa.');
+
+        $response = $this->actingAs($owner)->withSession(['organization_id' => $organization->id])->get('/activity/organization');
+        $released = collect($response->viewData('page')['props']['events'])->firstWhere('event', 'commercial.voucher_reservation_released');
+
+        $this->assertNotNull($released);
+        $this->assertSame(InternalTestAudit::PLATFORM_AUTHOR, $released['causer']);
+        $this->assertStringNotContainsString(self::ADMIN_NAME, $response->getContent());
+
+        $event = AuditEvent::query()->withoutGlobalScope('organization')->where('event', 'commercial.voucher_reservation_released')->sole();
+        $this->assertSame($request->ulid, $event->properties[InternalTestAudit::CONTEXT_KEY]);
+        $this->assertSame($admin->getKey(), $event->causer_id);
+
+        // E no Backoffice, a mesma libertação com o autor real.
+        $this->actingAs($admin)->get('/admin/commercial/'.$organization->ulid)
+            ->assertInertia(fn (Assert $page) => $page->where('audit', fn ($events): bool => collect($events)->contains(
+                fn (array $entry): bool => $entry['event'] === 'commercial.voucher_reservation_released' && $entry['causer'] === self::ADMIN_NAME,
+            )));
+    }
+
+    #[Test]
+    public function a_seat_released_for_another_reason_keeps_its_author(): void
+    {
+        [$organization, $owner] = $this->institutionalOrganization();
+        $admin = $this->admin();
+        $request = $this->pendingRequestWithSeat($organization);
+
+        // Um primeiro ano de Fundador pago e depois reembolsado: o lugar é libertado
+        // por outra razão, e essa libertação não é um ato de teste interno.
+        $paid = app(ConfirmBankTransferRequest::class)->confirm($request, $organization, $admin, 2990, Carbon::now());
+        app(CorrectSubscriptionPayment::class)->refund($paid, $organization, $admin, 'Livre resolução.');
+
+        $events = collect($this->actingAs($owner)->withSession(['organization_id' => $organization->id])
+            ->get('/activity/organization')->viewData('page')['props']['events']);
+        $released = $events->firstWhere('event', 'commercial.founder_seat_released');
+
+        $this->assertNotNull($released);
+        $this->assertSame(self::ADMIN_NAME, $released['causer']);
     }
 
     #[Test]
@@ -213,11 +265,48 @@ class InternalTestAuthorVisibilityTest extends TestCase
             'method' => PaymentMethod::BankTransfer,
             'provider' => 'bank_transfer',
             'provider_reference' => 'LPRO-'.strtoupper(Str::random(6)),
+            'commercial_condition' => CommercialCondition::Founder,
             'expires_at' => Carbon::now()->addDays(15)->endOfDay(),
             'metadata' => ['plan_key' => 'pro'],
         ]);
 
         $this->assertNotNull(app(FounderSeats::class)->claim($organization, $payment));
+
+        return $payment;
+    }
+
+    /** Um pedido de transferência pendente que segura uma reserva de voucher. */
+    private function pendingRequestWithVoucher(Organization $organization, User $buyer): SubscriptionPayment
+    {
+        $voucher = Voucher::create([
+            'code' => 'EXEMPLO-AUTOR-50',
+            'label' => 'Código fictício',
+            'benefit_type' => VoucherBenefitType::PercentDiscount,
+            'benefit_percent' => 50,
+        ]);
+        $redemption = app(RedeemVoucher::class)->reserve(
+            $voucher,
+            $organization,
+            $buyer,
+            Plan::where('key', 'pro')->firstOrFail(),
+            4990,
+            Carbon::now()->addDays(15)->endOfDay(),
+        );
+
+        $payment = SubscriptionPayment::withoutGlobalScope('organization')->create([
+            'organization_id' => $organization->getKey(),
+            'amount_cents' => (int) $redemption->result_price_cents,
+            'currency' => 'EUR',
+            'status' => PaymentStatus::Pending,
+            'method' => PaymentMethod::BankTransfer,
+            'provider' => 'bank_transfer',
+            'provider_reference' => 'LPRO-'.strtoupper(Str::random(6)),
+            'commercial_condition' => CommercialCondition::Voucher,
+            'voucher_code' => $voucher->code,
+            'expires_at' => Carbon::now()->addDays(15)->endOfDay(),
+            'metadata' => ['plan_key' => 'pro'],
+        ]);
+        $redemption->forceFill(['subscription_payment_id' => $payment->getKey()])->save();
 
         return $payment;
     }

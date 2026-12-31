@@ -68,7 +68,8 @@ Regras (`CorrectSubscriptionPayment::markInternalTest()`):
 - **o autor também é só do Backoffice.** Fora dele (auditoria da organização, Atividade) a marca e as libertações que ela
   origina aparecem «por Lapispro» (`InternalTestAudit`); o nome, o email e o id do administrador não saem. As libertações
   levam `properties.internal_test_payment_ulid`. A exportação dos dados não inclui o autor de nenhum evento. O autor real
-  continua em `causer_id` e no Backoffice. Os outros eventos comerciais (anular, reembolsar, registar pagamento, condição
+  continua em `causer_id` e no Backoffice (alterações comerciais da ficha da conta, incluindo a libertação da reserva de
+  voucher). Os outros eventos comerciais (anular, reembolsar, registar pagamento, condição
   comercial, plano) mantêm o nome de quem os fez;
 - o lugar de Membro Fundador ainda por confirmar reservado **por este pedido** e a reserva de voucher que ele segurava são
   libertados, com a mesma indicação neutra (eventos próprios);
