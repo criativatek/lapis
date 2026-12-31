@@ -444,6 +444,7 @@ const eventLabels: Record<string, string> = {
     'commercial.founder_seat_claimed': 'Lugar de Fundador reservado',
     'commercial.founder_seat_confirmed': 'Lugar de Fundador confirmado',
     'commercial.founder_seat_released': 'Lugar de Fundador libertado',
+    'commercial.voucher_reservation_released': 'Reserva de voucher libertada',
     'admin.plan_changed': 'Plano alterado',
     'admin.subscription_suspended': 'Subscrição suspensa',
     'admin.subscription_reactivated': 'Subscrição reativada',

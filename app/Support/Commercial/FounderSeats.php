@@ -244,9 +244,12 @@ class FounderSeats
      * fundador não gasta um dos 250, e os números continuam densos — que é o que
      * torna «restam N» aritmética simples em vez de uma consulta com buracos.
      */
-    public function release(Organization $organization, string $reason, ?User $actor = null): bool
+    /**
+     * @param  array<string, mixed>  $context  o que quem liberta acrescenta ao trilho (ex.: o pedido de teste interno que a originou)
+     */
+    public function release(Organization $organization, string $reason, ?User $actor = null, array $context = []): bool
     {
-        return DB::transaction(function () use ($organization, $reason, $actor): bool {
+        return DB::transaction(function () use ($organization, $reason, $actor, $context): bool {
             $seat = $this->seatOf($organization);
 
             if ($seat === null) {
@@ -265,7 +268,7 @@ class FounderSeats
                 'seat_number' => $number,
                 'reason' => $reason,
                 'was_confirmed' => $wasConfirmed,
-            ]);
+            ] + $context);
 
             return true;
         });

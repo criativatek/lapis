@@ -658,6 +658,9 @@ class AdminCommercialController extends Controller
         'commercial.founder_seat_claimed',
         'commercial.founder_seat_confirmed',
         'commercial.founder_seat_released',
+        // A reserva de voucher libertada (por exemplo, pela marca de um teste
+        // interno): o autor real vê-se aqui, no Backoffice.
+        'commercial.voucher_reservation_released',
         'admin.plan_changed',
         'admin.subscription_suspended',
         'admin.subscription_reactivated',
