@@ -33,6 +33,9 @@ final class ContactDetails
     /** As terminações dos encurtadores: antes delas, uma etiqueta de uma só letra ainda é um endereço. */
     private const SHORT_LABEL_TLDS = 'com|co|io|ly|me|gl|gg|tv|fm|app|xyz|link';
 
+    /** Terminações que também são palavras escolares: com maiúscula, depois de uma palavra com maiúscula, são texto. */
+    private const SCHOOL_WORD_TLDS = ['Global', 'Social', 'Digital', 'Online', 'Info', 'Site', 'App'];
+
     /** Extensões de ficheiros que não são terminações de domínio. */
     private const FILE_EXTENSIONS = 'pdf|docx?|xlsx?|pptx?|odt|ods|odp|txt|rtf|csv|jpe?g|png|gif|svg|webp|heic|js|html?|css|php|json|xml';
 
@@ -169,11 +172,11 @@ final class ContactDetails
             return $withPath[0];
         }
 
-        // Uma palavra com maiúscula, um ponto e outra palavra com maiúscula («Agrupamento.Digital»,
-        // «Projeto.Global») é texto, não um endereço.
+        // Uma palavra com maiúscula, um ponto e uma palavra escolar com maiúscula («Agrupamento.Digital»,
+        // «Projeto.Global») é texto, não um endereço. Só estas palavras: «Premio.Xyz» é um endereço.
         if (preg_match_all('~'.$boundary.'('.$label.')'.$subdomains.'\.('.self::KNOWN_TLDS.')'.$end.'~iu', $prepared, $matches, PREG_SET_ORDER) > 0) {
             foreach ($matches as $match) {
-                $words = preg_match('/^\p{Lu}/u', $match[1]) === 1 && preg_match('/^\p{Lu}\p{Ll}{2,}$/u', $match[2]) === 1;
+                $words = preg_match('/^\p{Lu}/u', $match[1]) === 1 && in_array($match[2], self::SCHOOL_WORD_TLDS, true);
 
                 if (! $words) {
                     return $match[0];

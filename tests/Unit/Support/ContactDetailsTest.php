@@ -56,6 +56,10 @@ class ContactDetailsTest extends TestCase
             'www depois de algarismo' => ['1www.premio'],
             ':// no início' => ['://premio'],
             ':// solto' => ['abra ://exemplo'],
+            'maiúsculas, terminação que não é palavra escolar' => ['Premio.Xyz'],
+            'maiúsculas, outra terminação longa' => ['Premio.Shop'],
+            'palavra escolar em maiúsculas inteiras' => ['Escola.ONLINE'],
+            'palavra escolar depois de minúscula' => ['escola.Digital'],
         ];
     }
 
@@ -122,6 +126,10 @@ class ContactDetailsTest extends TestCase
             'Agrupamento.Digital' => ['Agrupamento.Digital'],
             'Projeto.Global' => ['Projeto.Global de leitura'],
             'Escola.Online' => ['Escola.Online e presencial'],
+            'Escola.Social' => ['Ação Escola.Social'],
+            'Turma.Info' => ['Turma.Info para pais'],
+            'Projeto.Site' => ['Projeto.Site da escola'],
+            'Escola.App' => ['Escola.App de leitura'],
         ];
     }
 
