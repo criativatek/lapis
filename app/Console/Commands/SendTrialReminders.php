@@ -126,8 +126,6 @@ class SendTrialReminders extends Command
                     'exception' => $exception::class,
                     'file' => $exception->getFile(),
                     'line' => $exception->getLine(),
-                    'file' => $exception->getFile(),
-                    'line' => $exception->getLine(),
                 ]);
             }
         }
@@ -242,6 +240,8 @@ class SendTrialReminders extends Command
                 'organization_id' => $reminder->organization_id,
                 'stage' => $stage->value,
                 'exception' => $exception::class,
+                'file' => $exception->getFile(),
+                'line' => $exception->getLine(),
             ]);
 
             return 'failed';
