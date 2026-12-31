@@ -44,9 +44,10 @@ class SwitchOrganizationAi
     /**
      * As chaves de módulo que dão acesso a um motor de IA, hoje: as seis
      * capacidades e a histórica `ai_assistance`. Derivadas do catálogo
-     * (`AiCapability::metered()`), para que uma capacidade nova não fique aberta
-     * numa organização que pediu para desligar: essa organização passa a
-     * aparecer como «parcial» no Backoffice, e «Desligar» fecha a chave nova.
+     * (`AiCapability::metered()`). ATENÇÃO a uma capacidade nova: nas organizações
+     * já desligadas, a chave nova fica ABERTA até se clicar outra vez em «Desligar»
+     * (o Backoffice mostra-as como «parcial»). Quem acrescentar uma capacidade
+     * acrescenta também uma migração que a feche nessas organizações.
      *
      * @return list<string>
      */
@@ -115,10 +116,16 @@ class SwitchOrganizationAi
             $inherited = $this->previousOverrides($organization);
             $previous = [];
 
-            foreach ($existing as $override) {
-                if ($this->isOurs($override)) {
-                    if (isset($inherited[$override->module->key])) {
-                        $previous[] = $inherited[$override->module->key];
+            $byKey = $existing->keyBy(fn (OrganizationModuleOverride $override): string => $override->module->key);
+
+            foreach ($modules as $module) {
+                $override = $byKey->get($module->key);
+
+                // Nossa, ou sem linha (apagada à mão depois de um desligar): herda o
+                // que o desligar anterior guardou, se ainda não houve um ligar.
+                if ($override === null || $this->isOurs($override)) {
+                    if (isset($inherited[$module->key])) {
+                        $previous[] = $inherited[$module->key];
                     }
 
                     continue;
@@ -177,6 +184,24 @@ class SwitchOrganizationAi
 
             $previous = $this->previousOverrides($organization);
             $restored = [];
+            $present = $this->overridesOf($organization, $modules)->map(fn (OrganizationModuleOverride $override): string => $override->module->key)->all();
+
+            // Uma exceção guardada cuja linha alguém apagou à mão entretanto: volta.
+            foreach ($modules as $module) {
+                $snapshot = $previous[$module->key] ?? null;
+
+                if ($snapshot !== null && ! in_array($module->key, $present, true)) {
+                    OrganizationModuleOverride::query()->withoutGlobalScope('organization')->create([
+                        'organization_id' => $organization->getKey(),
+                        'module_id' => $module->getKey(),
+                        'enabled' => (bool) $snapshot['enabled'],
+                        'reason' => $snapshot['reason'],
+                        'starts_at' => $snapshot['starts_at'],
+                        'ends_at' => $snapshot['ends_at'],
+                    ]);
+                    $restored[] = $module->key;
+                }
+            }
 
             foreach ($ours as $override) {
                 $snapshot = $previous[$override->module->key] ?? null;
@@ -309,7 +334,17 @@ class SwitchOrganizationAi
      */
     protected function previousOverrides(Organization $organization): array
     {
-        $snapshots = $this->lastSwitchOff($organization)?->properties['previous_overrides'] ?? [];
+        // Só enquanto o último acontecimento for um desligar: depois de um ligar, o
+        // que estava guardado já foi reposto.
+        $last = AuditEvent::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->whereIn('event', self::AUDIT_EVENTS)
+            ->latest('created_at')
+            ->latest('id')
+            ->first();
+
+        $snapshots = $last?->event === self::SWITCHED_OFF_EVENT ? ($last->properties['previous_overrides'] ?? []) : [];
         $byKey = [];
 
         foreach (is_array($snapshots) ? $snapshots : [] as $snapshot) {

@@ -195,7 +195,7 @@ const labels: Record<string, string> = {
     'commercial.voucher_redeemed': 'Código promocional usado',
     'commercial.payment_requested': 'Pagamento por transferência pedido',
     'ai.organization_switched_off': 'IA desligada nesta organização, a pedido',
-    'ai.organization_switched_on': 'IA disponível outra vez nesta organização',
+    'ai.organization_switched_on': 'Pedido de desligar a IA retirado',
     'commercial.payment_marked_internal_test': 'Pedido de teste interno',
     'commercial.expired_request_confirmed':
         'Pagamento confirmado depois do prazo do pedido',

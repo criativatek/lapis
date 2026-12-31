@@ -3,6 +3,7 @@
 namespace Tests\Feature\Ai;
 
 use App\Actions\Ai\SwitchOrganizationAi;
+use App\Http\Controllers\HelpAssistantController;
 use App\Models\AiUsageEvent;
 use App\Models\AuditEvent;
 use App\Models\CapabilityGrant;
@@ -383,6 +384,52 @@ class OrganizationAiSwitchTest extends TestCase
         $this->actingAs($exempt);
         $this->enter($exemptOrganization);
         $this->assertSame(AiUnavailable::ORGANIZATION_OFF, app(AiGateway::class)->unavailableReasonFor(AiUseCase::AssessmentAnalysis, new SchoolClass));
+    }
+
+    #[Test]
+    public function a_grant_whose_covering_row_was_deleted_by_hand_comes_back(): void
+    {
+        [, $organization] = $this->teacherOn('base');
+        $switch = app(SwitchOrganizationAi::class);
+        $assessment = Module::where('key', 'ai_assessment')->firstOrFail();
+
+        OrganizationModuleOverride::withoutGlobalScope('organization')->create([
+            'organization_id' => $organization->getKey(),
+            'module_id' => $assessment->getKey(),
+            'enabled' => true,
+            'reason' => 'Concessão fictícia.',
+        ]);
+
+        $switch->off($organization, $this->admin(), self::REASON);
+
+        // Apagada à mão precisamente a linha que tapava a concessão.
+        OrganizationModuleOverride::withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('module_id', $assessment->getKey())
+            ->delete();
+        app(Entitlements::class)->flush();
+
+        // Ligar repõe a concessão, mesmo sem a linha.
+        $this->assertTrue($switch->on($organization, $this->admin(), 'Ligar.'));
+        $left = $this->overridesOf($organization);
+        $this->assertCount(1, $left);
+        $this->assertSame('Concessão fictícia.', $left->sole()->reason);
+        $this->assertTrue($left->sole()->enabled);
+
+        // E depois de um ligar, um desligar novo guarda o que está agora, sem herdar.
+        $switch->off($organization, $this->admin(), 'Outra vez.');
+        $switch->on($organization, $this->admin(), 'E ligar.');
+        $this->assertSame('Concessão fictícia.', $this->overridesOf($organization)->sole()->reason);
+    }
+
+    #[Test]
+    public function the_help_assistant_still_points_to_the_articles(): void
+    {
+        $this->assertSame(
+            'A IA está desligada nesta organização, a pedido. Os artigos do Centro de Ajuda continuam disponíveis.',
+            HelpAssistantController::unavailableMessage(AiUnavailable::ORGANIZATION_OFF),
+        );
+        $this->assertSame('A IA está desligada nesta organização, a pedido.', AiUnavailable::personalSentence(AiUnavailable::ORGANIZATION_OFF));
     }
 
     // ------------------------------------------------------------ fixtures

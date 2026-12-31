@@ -466,7 +466,7 @@ function submitAiSwitch(direction: 'off' | 'on'): void {
 
 const eventLabels: Record<string, string> = {
     'ai.organization_switched_off': 'IA desligada a pedido da organização',
-    'ai.organization_switched_on': 'IA ligada outra vez',
+    'ai.organization_switched_on': 'Pedido de desligar a IA retirado',
     'commercial.condition_set': 'Condição comercial',
     'commercial.payment_requested': 'Pagamento pedido',
     'commercial.payment_recorded': 'Pagamento registado',
@@ -1648,14 +1648,18 @@ const hasUnknownCondition = computed(
                         {{ aiSwitch.total }} chaves.</span
                     >
                     <span class="text-muted-foreground">
-                        <template v-if="aiSwitch.ours > 0">
-                            Este botão fechou {{ aiSwitch.ours }}; as restantes
-                            seguem outras exceções de módulo.
-                        </template>
-                        <template v-else>
-                            Por exceções de módulo que não foram escritas por
-                            este botão (ver «Exceções de módulo»).
-                        </template>
+                        <template v-if="aiSwitch.ours > 0"
+                            >Este botão fechou {{ aiSwitch.ours }}.</template
+                        >
+                        <template v-if="aiSwitch.blocked > aiSwitch.ours">
+                            Outras exceções de módulo fecham
+                            {{ aiSwitch.blocked - aiSwitch.ours }} (ver
+                            «Exceções de módulo»).</template
+                        >
+                        <template v-if="aiSwitch.total > aiSwitch.blocked">
+                            {{ aiSwitch.total - aiSwitch.blocked }} continua(m)
+                            aberta(s).</template
+                        >
                     </span>
                 </p>
                 <p v-else class="text-muted-foreground">

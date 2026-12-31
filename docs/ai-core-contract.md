@@ -942,7 +942,8 @@ vez de «não está incluída no plano».
 - **O que havia antes volta.** Há uma exceção por módulo e organização; se já existia uma numa destas chaves (uma
   concessão, uma exceção desligada à mão), o seu estado fica no evento de desligar e é reposto ao ligar; desligar outra
   vez herda o que o desligar anterior guardou. As exceções que só existiam por esta ação são retiradas. As chaves derivam
-  do catálogo (`AiCapability::metered()`): uma capacidade nova faz aparecer a organização como «parcial», e desligar fecha-a.
+  do catálogo (`AiCapability::metered()`). Uma capacidade nova fica aberta nas organizações já desligadas (que aparecem
+  como «parcial») até se desligar outra vez: quem a acrescentar escreve também uma migração que a feche nelas.
 - **Estado no Backoffice**, derivado do que está aplicado: desligada por este botão (`off`), parcial (alguma chave fechada
   por esta ação ou por outra exceção) ou a seguir o plano. Se, ao ligar, outras exceções continuarem a fechar alguma chave,
   o aviso diz quantas e o trilho regista «Pedido de desligar a IA retirado», e não «IA disponível outra vez».

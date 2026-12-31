@@ -137,6 +137,9 @@ describe('admin/CommercialAccount — IA desligada a pedido da organização', (
         );
 
         expect(section.text()).toContain('A IA está fechada em 6 de 7 chaves.');
+        expect(section.text()).toContain('Este botão fechou 6.');
+        expect(section.text()).toContain('1 continua(m) aberta(s).');
+        expect(section.text()).not.toContain('Outras exceções de módulo');
         expect(section.text()).toContain('Desligar a IA nesta organização');
         expect(section.text()).toContain('Voltar a ligar a IA');
     });
