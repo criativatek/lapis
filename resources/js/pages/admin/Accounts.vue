@@ -15,6 +15,8 @@ type Row = {
     plan: string | null;
     status: string | null;
     created_at: string | null;
+    /** A conta de demonstração interna (dados fictícios). */
+    is_internal_demo: boolean;
     /** O período experimental Pro, em resumo (o detalhe está em Comercial). */
     trial: { ends_at: string; days_left: number | null; outcome_label: string; next: { label: string; at: string } | null } | null;
 };
@@ -84,7 +86,10 @@ const statusClasses: Record<string, string> = {
                     <tr v-for="org in organizations.data" :key="org.ulid" class="hover:bg-muted/20">
                         <td class="px-3 py-2">
                             <Link :href="`/admin/accounts/${org.ulid}`" class="font-medium text-primary hover:underline">{{ org.name }}</Link>
-                            <div class="text-xs text-muted-foreground">{{ org.type === 'institutional' ? 'Institucional' : 'Pessoal' }}</div>
+                            <div class="text-xs text-muted-foreground">
+                                {{ org.type === 'institutional' ? 'Institucional' : 'Pessoal' }}
+                                <template v-if="org.is_internal_demo"> · demonstração interna</template>
+                            </div>
                         </td>
                         <td class="px-3 py-2">
                             <div>{{ org.owner ?? '—' }}</div>

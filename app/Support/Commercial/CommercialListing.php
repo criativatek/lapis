@@ -6,6 +6,7 @@ use App\Models\CommercialCondition;
 use App\Models\OrganizationSubscription;
 use App\Models\PaymentStatus;
 use App\Models\SubscriptionStatus;
+use App\Support\InternalDemo\InternalDemo;
 use App\Support\Trial\TrialBackoffice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -56,6 +57,9 @@ final class CommercialListing
         return OrganizationSubscription::query()
             ->withoutGlobalScope('organization')
             ->whereKey($currentIds)
+            // A conta de demonstração interna não é carteira (`InternalDemo`): fica fora
+            // da listagem e, por ser a mesma consulta, do CSV.
+            ->whereNotIn('organization_id', InternalDemo::organizationIds())
             ->with(['plan', 'organization.owner'])
             ->when($filters->planKey !== null, fn (Builder $query) => $query
                 ->whereHas('plan', fn (Builder $plan) => $plan->where('key', $filters->planKey)))

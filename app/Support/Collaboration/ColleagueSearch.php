@@ -9,6 +9,7 @@ use App\Models\OrganizationType;
 use App\Models\PersonalCollaborationSetting;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Support\InternalDemo\InternalDemo;
 use App\Support\Legal\PrivacyVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -222,6 +223,9 @@ final class ColleagueSearch
                 ->whereColumn('organizations.owner_id', 'users.id')
                 ->where('organizations.is_test_account', false)
                 ->whereNull('organizations.closure_requested_at'))
+            // A conta de demonstração interna nunca é encontrada nem encontra ninguém (`InternalDemo`).
+            ->whereNotIn('id', InternalDemo::memberIds())
+            ->when(InternalDemo::involvesUser($searcher), fn (Builder $none) => $none->whereRaw('1 = 0'))
             ->whereNotIn('id', CollaborationBlock::query()->where('blocked_id', $searcher->getKey())->select('blocker_id'))
             ->whereNotIn('id', CollaborationBlock::query()->where('blocker_id', $searcher->getKey())->select('blocked_id'));
     }
