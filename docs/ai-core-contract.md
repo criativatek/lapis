@@ -838,7 +838,8 @@ Nenhuma deve ser tomada em código sem falar com o responsável do produto
 2. **Consentimento por organização.** Dívida herdada do ADR-0006 §2: configurar
    o motor é decisão do operador da instalação. Uma organização pode hoje ficar
    sem IA, a pedido, por uma exceção de módulo (`organization_module_overrides`,
-   `enabled = false`) em todas as chaves de cada capacidade
+   `enabled = false`, escrita pela nossa equipa: não há ecrã nem comando para
+   isso) em todas as chaves de cada capacidade
    (`AiCapability::moduleKeys()`); `AiGateway::isEntitled` respeita-a também para
    as contas sem plano. O que continua por fazer é a escola poder fazê-lo sozinha,
    num interruptor seu.

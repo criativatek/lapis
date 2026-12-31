@@ -324,9 +324,8 @@ O que é factual e relevante para essa análise futura:
   não nessa alínea depende de uma leitura que não é nossa — mas os três factos
   acima são o que a análise vai precisar, e estão verificados no código.
 - Antes de ativar um fornecedor real, esta análise tem de estar feita. Foi
-  feita internamente em dezembro de 2026, funcionalidade a funcionalidade, e não
-  se publica: o texto público continua sem qualquer classificação (o teste
-  acima). Ver também «Versão que identifica o fornecedor de IA».
+  feita em dezembro de 2026, funcionalidade a funcionalidade; o texto público
+  continua sem qualquer classificação (o teste acima). Ver também «Versão que identifica o fornecedor de IA».
 
 ### Corrigido na fatia AI-complete — descrição factual, **redação por validar**
 
