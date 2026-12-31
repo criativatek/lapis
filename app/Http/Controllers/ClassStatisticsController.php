@@ -6,6 +6,7 @@ use App\Models\AcademicPeriod;
 use App\Models\CohortUniverse;
 use App\Models\InterimAssessment;
 use App\Models\SchoolClass;
+use App\Services\Assessment\Ai\ClassAnalysisContext;
 use App\Services\Assessment\Ai\ClassAnalyst;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Services\Assessment\CaptureInterimAssessment;
@@ -185,6 +186,7 @@ class ClassStatisticsController extends Controller
                 'has_enough_evidence' => $aiAvailable && $this->analyst->hasEnoughEvidence(
                     $universe === CohortUniverse::AttendingOnly ? $statistics : $this->statistics->for($class, $period, $cutoff),
                 ),
+                'minimum_students' => ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT,
             ],
             'aiAnalysis' => $request->session()->get('aiAnalysis'),
             'aiAnalysisError' => $request->session()->get('aiAnalysisError'),

@@ -51,6 +51,8 @@ const props = withDefaults(
             available: boolean;
             reason: string | null;
             has_enough_evidence?: boolean;
+            /** The floor the server applies (only aggregated values are sent). */
+            minimum_students?: number;
         };
         classUlid: string;
         /** The period the page is showing, so the reading is of what is on screen. */
@@ -198,7 +200,7 @@ function run(): void {
             data-test="ai-too-little-evidence"
         >
             Ainda não há resultados suficientes neste período para uma análise —
-            são necessários pelo menos 3 alunos com resultado.
+            são necessários pelo menos {{ ai.minimum_students ?? 5 }} alunos com resultado.
         </p>
 
         <div aria-live="polite" :aria-busy="analysing">
@@ -304,7 +306,7 @@ function run(): void {
                     </ul>
                 </div>
 
-                <AiDisclosure pseudonymised />
+                <AiDisclosure aggregated />
             </div>
         </div>
     </section>
