@@ -936,7 +936,9 @@ class MaterialShareInvitationTest extends TestCase
         $this->asGuest();
         $this->assertSame(['state' => 'reopen'], array_intersect_key($this->props($this->get('/partilhas/convite?partilha='.$ulid)), ['state' => true, 'optedOut' => true]));
         $this->post('/partilhas/convite/recusar', ['share' => $ulid])->assertRedirect('/partilhas/convite?partilha='.$ulid);
-        $this->assertSame('reopen', $this->props($this->get('/partilhas/convite?partilha='.$ulid))['state']);
+        $afterDecline = $this->props($this->get('/partilhas/convite?partilha='.$ulid));
+        $this->assertSame('reopen', $afterDecline['state']);
+        $this->assertTrue($afterDecline['nothingDeclined']);
         $this->assertSame(CollaborationInvitationStatus::Pending, $share->refresh()->status);
     }
 
@@ -953,6 +955,28 @@ class MaterialShareInvitationTest extends TestCase
                 && $context === ['share_id' => $this->lastShare()->getKey(), 'exception' => RuntimeException::class];
         })->once();
         Log::shouldNotHaveReceived('error');
+    }
+
+    #[Test]
+    public function an_error_looking_up_the_address_logs_only_ids_and_the_exception_class(): void
+    {
+        $this->send(self::INVITED)->assertSessionHasNoErrors();
+        Mail::fake();
+        $share = $this->lastShare();
+        $share->forceFill(['token_hash' => null, 'invited_at' => null])->save();
+        Log::spy();
+        // A procura da conta falha (por exemplo, a base de dados): o registo não leva o endereço.
+        DB::listen(function ($query): void {
+            if (str_contains($query->sql, 'LOWER(email)')) {
+                throw new RuntimeException('Falha com '.self::INVITED);
+            }
+        });
+
+        app(MaterialShareInvitations::class)->deliver($share->id, $this->author->id, self::INVITED);
+
+        Mail::assertNothingSent();
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => str_contains($message, 'erro ao preparar')
+            && $context === ['share_id' => $share->id, 'exception' => RuntimeException::class])->once();
     }
 
     #[Test]

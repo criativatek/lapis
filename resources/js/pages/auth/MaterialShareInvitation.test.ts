@@ -282,6 +282,16 @@ describe('auth/MaterialShareInvitation', () => {
         expect(wrapper.find('form').exists()).toBe(false);
     });
 
+    it('after «Recusar» without the invitation in the session, says nothing was declined', () => {
+        const wrapper = mount(MaterialShareInvitation, {
+            props: { state: 'reopen', nothingDeclined: true },
+        });
+
+        expect(
+            wrapper.get('[data-testid="invitation-nothing-declined"]').text(),
+        ).toBe('Nada foi recusado.');
+    });
+
     it('a token that no longer serves gets one page for every case, accepted included', () => {
         const wrapper = mount(MaterialShareInvitation, {
             props: { state: 'invalid' },

@@ -71,18 +71,27 @@ final class MaterialShareInvitations
     {
         $email = mb_strtolower(trim($email));
 
-        if (! MaterialSharing::invitationsEnabled() || self::addressHasAccount($email)) {
+        if (! MaterialSharing::invitationsEnabled()) {
             return;
         }
 
         $addressHash = MaterialSharing::invitationAddressHash($email);
 
         try {
+            if (self::addressHasAccount($email)) {
+                return;
+            }
+
             /** @var array{token: string, sender_name: string, expires_at: CarbonInterface}|null $delivery */
             $delivery = Cache::lock('material-share-invitation:'.$addressHash, 30)
                 ->block(10, fn (): ?array => DB::transaction(fn (): ?array => $this->reserve($shareId, $senderId, $email, $addressHash)));
         } catch (LockTimeoutException $exception) {
             Log::warning('Convite de partilha não entregue: bloqueio do endereço ocupado.', ['share_id' => $shareId, 'exception' => $exception::class]);
+
+            return;
+        } catch (Throwable $exception) {
+            // Só ids e a classe: a mensagem de um erro da base de dados pode trazer o endereço.
+            Log::warning('Convite de partilha não entregue: erro ao preparar o convite.', ['share_id' => $shareId, 'exception' => $exception::class]);
 
             return;
         }

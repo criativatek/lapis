@@ -33,6 +33,8 @@ const props = defineProps<{
     optedOut?: boolean;
     canOptOut?: boolean;
     verificationSent?: boolean;
+    // `reopen` depois de carregar em «Recusar»: diz que nada foi recusado.
+    nothingDeclined?: boolean;
 }>();
 
 defineOptions({
@@ -110,6 +112,14 @@ onMounted(() => {
         <p class="text-sm text-muted-foreground">
             Esta página já não tem o convite aberto. Abra de novo a ligação do
             convite que recebeu por e-mail.
+        </p>
+        <p
+            v-if="nothingDeclined"
+            class="text-sm font-medium text-foreground"
+            role="status"
+            data-testid="invitation-nothing-declined"
+        >
+            Nada foi recusado.
         </p>
     </div>
 

@@ -49,6 +49,9 @@ class MaterialShareInvitationController extends Controller
     /** Os convites (pelo ulid) cuja oposição acabou de ficar registada (o token deixou de servir). */
     private const OPTED_OUT = 'material_share_invitation_opted_out';
 
+    /** Uma recusa chegou sem o convite na sessão: nada foi recusado. */
+    private const NOTHING_DECLINED = 'material_share_invitation_nothing_declined';
+
     /** Quantos convites a sessão lembra ao mesmo tempo. */
     private const REMEMBERED = 5;
 
@@ -98,7 +101,7 @@ class MaterialShareInvitationController extends Controller
             // A sessão já não tem este convite (expirou, ou outro navegador): abre-se de novo pela ligação
             // do email. Não se diz que foi recusado, retirado ou aceite.
             if ($ulid !== '' && ! array_key_exists($ulid, $this->remembered($request))) {
-                return $this->render($request, ['state' => 'reopen']);
+                return $this->render($request, ['state' => 'reopen', 'nothingDeclined' => $request->session()->get(self::NOTHING_DECLINED) === true]);
             }
 
             return $this->render($request, ['state' => 'invalid']);
@@ -162,6 +165,7 @@ class MaterialShareInvitationController extends Controller
 
         if ($hash === null) {
             abort_unless(MaterialSharing::invitationsEnabled() || $this->remembered($request) !== [], 404);
+            $request->session()->flash(self::NOTHING_DECLINED, true);
 
             return redirect()->route('material-sharing.invitation.current', $ulid === '' ? [] : ['partilha' => $ulid], 303);
         }
