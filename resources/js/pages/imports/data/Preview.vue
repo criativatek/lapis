@@ -632,9 +632,12 @@ const props = defineProps<{
     };
     destination: { name: string; type: string };
     plan: Plan | null;
+    /** Áreas que o plano da conta não abre e que este restauro grava na mesma. */
+    areaNotices?: string[];
 }>();
 
 const blocking = computed(() => props.plan?.blocking ?? []);
+const areaNotices = computed(() => props.areaNotices ?? []);
 
 /**
  * Only groups that actually have something to show for this backup — a
@@ -1697,8 +1700,9 @@ const headingDescription = computed(() => {
                 lê. O resto dos dados restaura-se normalmente.
             </p>
 
-            <!-- Números de lição que colidem com aulas que o destino já tem:
-                 o restauro inteiro fica por fazer até serem corrigidos. -->
+            <!-- Números de lição que colidem com aulas que o destino já tem, ou
+                 turmas e alunos ativos acima do limite do plano: o restauro
+                 inteiro fica por fazer até serem resolvidos. -->
             <div
                 v-if="blocking.length > 0"
                 role="alert"
@@ -1706,7 +1710,7 @@ const headingDescription = computed(() => {
                 data-test="restore-blocking"
             >
                 <h2 class="font-medium text-destructive">
-                    Numeração das lições em conflito com o destino
+                    Antes de restaurar, resolva isto
                 </h2>
                 <p class="text-foreground">
                     Enquanto isto não for resolvido, o restauro não é feito e
@@ -1715,6 +1719,23 @@ const headingDescription = computed(() => {
                 <ul class="list-inside list-disc space-y-1 text-foreground">
                     <li v-for="message in blocking" :key="message">
                         {{ message }}
+                    </li>
+                </ul>
+            </div>
+
+            <div
+                v-if="areaNotices.length > 0"
+                class="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950"
+                data-test="area-notices"
+            >
+                <h2 class="font-medium text-blue-900 dark:text-blue-200">
+                    Fica guardado, mas o seu plano não o mostra
+                </h2>
+                <ul
+                    class="list-inside list-disc space-y-1 text-blue-900 dark:text-blue-200"
+                >
+                    <li v-for="notice in areaNotices" :key="notice">
+                        {{ notice }}
                     </li>
                 </ul>
             </div>
@@ -1811,7 +1832,7 @@ const headingDescription = computed(() => {
                                 canSubmit
                                     ? 'Importar dados'
                                     : blocking.length > 0
-                                      ? 'Resolva a numeração das lições'
+                                      ? 'Resolva os pontos assinalados'
                                       : 'Nada novo para importar'
                             }}
                         </Button>

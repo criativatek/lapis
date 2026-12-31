@@ -140,7 +140,7 @@ class StudentGoalPortabilityTest extends TestCase
 
     private function upload(Organization $organization, User $actor, UploadedFile $file): DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 
@@ -524,7 +524,7 @@ class StudentGoalPortabilityTest extends TestCase
             return $json;
         });
 
-        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_history')) {
             $this->subscribeOrganizationTo($destination, 'pro');
         }
         $this->actAs($actor, $destination)->post('/data-imports', ['file' => $newer]);

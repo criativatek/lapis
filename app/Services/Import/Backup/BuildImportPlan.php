@@ -120,6 +120,7 @@ class BuildImportPlan
         private readonly BuildStudentContextPlan $studentContextPlan,
         private readonly BuildPersonalPlanningPlan $personalPlanningPlan,
         private readonly BuildHigherEducationPlan $higherEducationPlan,
+        private readonly RestoreLimits $restoreLimits,
     ) {}
 
     /**
@@ -576,13 +577,17 @@ class BuildImportPlan
             $counts[$domain] = $tally;
         }
 
+        // Os números de lição que colidem e, desde que o restauro existe no Base, os limites do
+        // plano (turmas e alunos ativos): o que já se sabe que os ultrapassa não se confirma.
+        $blocking = [...$lessons['blocking'], ...$this->restoreLimits->blocking($canonical, $rows, $destination)];
+
         return [
             'rows' => $rows,
             'counts' => $counts,
             // `blocking`: motivos que impedem o restauro INTEIRO (nada é gravado a
             // meio). Hoje, números de lição que colidem com aulas do destino.
-            'blocking' => $lessons['blocking'],
-            'can_confirm' => ($hasNew || $hasRecover) && $lessons['blocking'] === [],
+            'blocking' => $blocking,
+            'can_confirm' => ($hasNew || $hasRecover) && $blocking === [],
             'fingerprint' => $fingerprint,
         ];
     }

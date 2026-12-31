@@ -13,6 +13,7 @@ use App\Support\Entitlements\Entitlements;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\Concerns\PublishesPlanVersions;
@@ -212,6 +213,48 @@ class RestoreInEveryPlanTest extends TestCase
         foreach (['lessons', 'advanced_analytics', 'calendar_import', 'ai_strategies', 'inovar_export'] as $key) {
             $this->assertFalse(app(Entitlements::class)->allowsFor($organizations['base'], $key), "O Base não ganha «{$key}».");
         }
+    }
+
+    /** Quem tinha o histórico por uma exceção ou por uma concessão temporária mantém-no. */
+    #[Test]
+    public function overrides_and_temporary_grants_of_the_restore_carry_the_history_over(): void
+    {
+        $this->asInProductionBeforeTheRelease();
+        $restore = (int) DB::table('modules')->where('key', 'data_backup_restore')->value('id');
+
+        $byOverride = User::factory()->create()->personalOrganization();
+        DB::table('organization_module_overrides')->insert([
+            'organization_id' => $byOverride->id, 'module_id' => $restore, 'enabled' => true, 'reason' => 'Ensaio',
+            'starts_at' => null, 'ends_at' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $locked = $this->organizationOn('pro');
+        DB::table('organization_module_overrides')->insert([
+            'organization_id' => $locked->id, 'module_id' => $restore, 'enabled' => false, 'reason' => null,
+            'starts_at' => null, 'ends_at' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $byGrant = User::factory()->create()->personalOrganization();
+        $grantId = DB::table('capability_grants')->insertGetId([
+            'ulid' => (string) Str::ulid(), 'organization_id' => $byGrant->id, 'source' => 'direct',
+            'starts_at' => now()->subDay(), 'expires_at' => now()->addMonth(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('capability_grant_module')->insert(['capability_grant_id' => $grantId, 'module_id' => $restore]);
+
+        app(Entitlements::class)->flush();
+        $this->assertTrue(app(Entitlements::class)->allowsFor($byOverride, 'data_backup_restore'));
+
+        $this->migration()->up();
+        $this->migration()->up();
+        app(Entitlements::class)->flush();
+
+        $this->assertTrue(app(Entitlements::class)->allowsFor($byOverride, 'data_backup_history'));
+        $this->assertTrue(app(Entitlements::class)->allowsFor($byGrant, 'data_backup_history'));
+        $this->assertSame(AccessState::Locked, $this->states($locked)['data_backup_history'], 'Um bloqueio continua a ser um bloqueio.');
+        $this->assertSame(2, DB::table('organization_module_overrides')->where('module_id', DB::table('modules')->where('key', 'data_backup_history')->value('id'))->count(), 'Idempotente: sem exceções repetidas.');
+
+        // A reversão leva também o que a chave nova ganhou.
+        $this->migration()->down();
+        $this->assertSame(2, DB::table('organization_module_overrides')->count());
+        $this->assertSame(1, DB::table('capability_grant_module')->count());
     }
 
     #[Test]

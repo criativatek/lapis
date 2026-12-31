@@ -367,8 +367,8 @@ Nenhuma destas ideias está especificada nem aprovada.
 - **Regresso do titular:** o que lhe é mostrado do período de ausência. O
   substituto não mantém acesso depois do fim (2.7).
 - **Transmissão entre contas pessoais:** a exportação pessoal é por professor e
-  não por turma, e o restauro é aditivo, exige plano Pro e não atribui autoria a
-  quem importa. Uma transmissão por turma é um pacote novo, uma variante da
+  não por turma, e o restauro é aditivo, existe em todos os planos e não atribui
+  autoria a quem importa. Uma transmissão por turma é um pacote novo, uma variante da
   exportação existente, ou só documentação? *Decidido por fases:* só documentação
   desde a 0.244.0 (2.8); o pacote «turma» entre contas está **adiado**
   (2026-12-12).

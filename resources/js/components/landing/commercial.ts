@@ -112,7 +112,7 @@ export const PLAN_COPY: Record<string, PlanCommercial> = {
             'Ligações para os alunos fazerem a autoavaliação',
             'Preenchimento da grelha do INOVAR',
             'Convidar colegas, iniciar pedidos diretos e partilhar a configuração de avaliação',
-            'Histórico das cópias de segurança',
+            'Registo das cópias de segurança anteriores',
         ],
         aiFeatures: [
             'IA pedagógica: sugere estratégias e ajuda a aperfeiçoar relatórios',
@@ -339,7 +339,7 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
         modules: ['data_backup_restore'],
     },
     {
-        label: 'Histórico de cópias de segurança',
+        label: 'Registo das cópias de segurança anteriores',
         modules: ['data_backup_history'],
     },
     { label: 'Gestão de vários professores', modules: ['institution_admin'] },

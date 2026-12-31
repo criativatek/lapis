@@ -136,7 +136,7 @@ class PedagogicalResourcePortabilityTest extends TestCase
 
     private function upload(Organization $organization, User $actor, UploadedFile $file): DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 

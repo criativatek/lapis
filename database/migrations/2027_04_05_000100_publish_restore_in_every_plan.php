@@ -25,6 +25,12 @@ use Illuminate\Support\Facades\Schema;
  *     inclua as chaves que lhe cabem, publica a VERSÃO SEGUINTE: os mesmos limites, a mesma
  *     composição e mais essas chaves (Base: `data_backup_restore`; Pro e Institucional:
  *     `data_backup_history`).
+ *  3. Quem tinha o histórico por uma exceção da organização ou por uma concessão temporária
+ *     (e não pelo plano) mantém-no: cada exceção de `data_backup_restore` ganha uma igual de
+ *     `data_backup_history` (o mesmo sentido, o mesmo motivo, as mesmas datas), e cada
+ *     concessão, voucher ou modelo de concessão que nomeia `data_backup_restore` passa a
+ *     nomear também `data_backup_history`. Sem isto, separar o histórico tirá-lo-ia a quem o
+ *     tinha por essas vias.
  *
  * O QUE NÃO FAZ. Não altera nenhuma versão publicada (ADR-0008), não move nenhuma
  * subscrição, não toca em preços, limites, concessões nem exceções por organização. Quem
@@ -47,6 +53,13 @@ return new class extends Migration
         'base' => ['data_backup_restore'],
         'pro' => ['data_backup_history'],
         'institutional' => ['data_backup_history'],
+    ];
+
+    /** @var array<string, string> tabela de ligação => coluna do dono */
+    private const GRANT_PIVOTS = [
+        'capability_grant_module' => 'capability_grant_id',
+        'capability_voucher_module' => 'capability_voucher_id',
+        'capability_grant_preset_module' => 'capability_grant_preset_id',
     ];
 
     private const NOTE = 'Restauro em todos os planos: composição anterior, o restauro no Base e o histórico das cópias numa chave própria.';
@@ -115,13 +128,62 @@ return new class extends Migration
 
             DB::table('module_plan_version')->insert($rows);
         }
+
+        $this->carryOverridesAndGrants();
+    }
+
+    /**
+     * Ponto 3: as exceções e as concessões que davam o histórico por `data_backup_restore`
+     * passam a dá-lo também pela chave nova. Só acrescenta, e só o que ainda não existe.
+     */
+    private function carryOverridesAndGrants(): void
+    {
+        $restore = DB::table('modules')->where('key', 'data_backup_restore')->value('id');
+        $history = DB::table('modules')->where('key', 'data_backup_history')->value('id');
+
+        if ($restore === null || $history === null) {
+            return;
+        }
+
+        $alreadyOverridden = DB::table('organization_module_overrides')->where('module_id', $history)->pluck('organization_id')->all();
+
+        foreach (DB::table('organization_module_overrides')->where('module_id', $restore)->whereNotIn('organization_id', $alreadyOverridden)->get() as $override) {
+            DB::table('organization_module_overrides')->insert([
+                'organization_id' => $override->organization_id,
+                'module_id' => $history,
+                'enabled' => $override->enabled,
+                'reason' => $override->reason,
+                'starts_at' => $override->starts_at,
+                'ends_at' => $override->ends_at,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        foreach (self::GRANT_PIVOTS as $table => $owner) {
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+
+            $already = DB::table($table)->where('module_id', $history)->pluck($owner)->all();
+            $rows = DB::table($table)->where('module_id', $restore)->whereNotIn($owner, $already)->pluck($owner)
+                ->map(fn (mixed $id): array => [$owner => $id, 'module_id' => $history])
+                ->all();
+
+            if ($rows !== []) {
+                DB::table($table)->insert($rows);
+            }
+        }
     }
 
     /**
      * Desfaz o que `up()` publicou, enquanto ninguém o contratou: retira as versões que esta
-     * migração criou (reconhecidas pela nota) e, se nada mais a referir, a chave nova do
-     * catálogo. RECUSA-SE se alguma subscrição já estiver numa dessas versões — a versão é
-     * então a prova do que foi contratado, e o rollback é só de código.
+     * migração criou (reconhecidas pela nota), as exceções e as ligações de concessões que a
+     * chave nova ganhou, e a chave nova do catálogo. RECUSA-SE se alguma subscrição já estiver
+     * numa dessas versões — a versão é então a prova do que foi contratado, e o rollback é só
+     * de código (nesse caso, o código anterior volta a ler o histórico por
+     * `data_backup_restore`, pelo que um Base na versão nova veria também a lista das
+     * exportações anteriores até à reposição desta versão).
      */
     public function down(): void
     {
@@ -137,6 +199,16 @@ return new class extends Migration
         DB::table('plan_versions')->whereIn('id', $versionIds)->delete();
 
         $moduleIds = DB::table('modules')->whereIn('key', array_keys(self::MODULES))->pluck('id')->all();
+
+        // A chave nova só existe por esta migração: as exceções e as ligações que tem vieram
+        // do ponto 3 (ou de quem a atribuiu depois, o que a reversão de uma chave desfaz).
+        DB::table('organization_module_overrides')->whereIn('module_id', $moduleIds)->delete();
+
+        foreach (array_keys(self::GRANT_PIVOTS) as $table) {
+            if (Schema::hasTable($table)) {
+                DB::table($table)->whereIn('module_id', $moduleIds)->delete();
+            }
+        }
 
         $referenced = DB::table('module_plan_version')->whereIn('module_id', $moduleIds)->exists()
             || DB::table('organization_module_overrides')->whereIn('module_id', $moduleIds)->exists()

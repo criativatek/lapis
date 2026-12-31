@@ -361,7 +361,7 @@ describe('imports/data/Preview — numeração das lições em conflito com o de
         expect(alert.attributes('role')).toBe('alert');
         expect(alert.text()).toContain(message);
         expect(alert.text()).toContain('nada é gravado');
-        expect(wrapper.text()).toContain('Resolva a numeração das lições');
+        expect(wrapper.text()).toContain('Resolva os pontos assinalados');
         expect(wrapper.find('button[disabled]').exists()).toBe(true);
     });
 

@@ -314,8 +314,8 @@ const hasPlanned = () =>
                             A exportação dos seus próprios dados existe em todos
                             os planos e não tem linha nesta tabela porque não
                             depende do plano. Repor uma cópia de segurança
-                            também existe em todos os planos; o histórico das
-                            cópias é do Pro.
+                            também existe em todos os planos; o registo das
+                            cópias anteriores é do Pro.
                         </p>
                         <p>
                             O plano Base inclui até

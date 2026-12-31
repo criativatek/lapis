@@ -231,7 +231,7 @@ trait BuildsCompleteBackupScenario
 
     protected function uploadBackup(UploadedFile $file, Organization $destination, User $user): DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_history')) {
             $this->subscribeOrganizationTo($destination, 'pro');
         }
 
