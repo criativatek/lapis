@@ -220,6 +220,7 @@ class AiUsageSummary
         return match ($reason) {
             'not_entitled' => 'Plano não inclui a funcionalidade',
             'provider_unavailable' => 'Motor de IA não configurado',
+            'provider_not_listed' => 'Fornecedor ainda fora da lista de subcontratantes',
             'switched_off' => 'IA desativada nesta instalação',
             'no_engine' => 'Nenhum motor de IA em vigor',
             'excluded' => 'Conteúdo excluído da IA',

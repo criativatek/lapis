@@ -14,6 +14,7 @@ use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiAsk;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiUseCase;
+use App\Services\Ai\Gateway\AiUsageSummary;
 use App\Services\Ai\Providers\AnthropicProvider;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Legal\AiProviderListing;
@@ -340,6 +341,12 @@ class AiProviderListingTest extends TestCase
         $this->assertSame(25, PlatformSetting::current()->ai_timeout_seconds);
         $this->assertSame('provider_not_listed', app(AiTextProviders::class)->unavailableReason());
         Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function the_usage_screens_say_the_refusal_in_words(): void
+    {
+        $this->assertSame('Fornecedor ainda fora da lista de subcontratantes', AiUsageSummary::blockedLabel('provider_not_listed'));
     }
 
     // ----------------------------------------------------------------- helpers

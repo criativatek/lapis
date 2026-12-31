@@ -86,6 +86,12 @@ class AiHelpArticlesTest extends TestCase
             'a conta deu erro' => ['a minha conta deu erro', ['classifications.rectify', 'reports.meeting-without-internet']],
             'erro na importação' => ['erro na importação', ['classifications.rectify', 'classes.characterisation.measures', 'students.import']],
             'corrigir um erro numa classificação' => ['corrigir um erro numa classificação', ['classifications.rectify', 'results.record']],
+            'rever uma classificação' => ['como rever uma classificação', ['results.record', 'assessment.continuity', 'classifications.rectify']],
+            'rever classificações' => ['rever classificações', ['results.record', 'assessment.continuity', 'classifications.rectify']],
+            'rever as notas' => ['como rever as notas', ['results.record', 'assessment.continuity', 'classifications.rectify']],
+            'como propõe a classificação' => ['como propõe a classificação', ['results.record', 'assessment.continuity', 'classifications.rectify']],
+            'o que é o Lapispro' => ['o que é o Lapispro', ['getting-started', 'ai.assistant']],
+            'o que faz o Lapispro' => ['o que faz o Lapispro', ['getting-started', 'ai.assistant']],
         ];
     }
 

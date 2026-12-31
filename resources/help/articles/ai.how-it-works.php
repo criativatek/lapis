@@ -2,7 +2,7 @@
 
 // resources/help/articles/ai.how-it-works.php
 //
-// «A IA no Lapispro» — o artigo de literacia em IA: o que um
+// «A inteligência artificial: porque pode errar» — o artigo de literacia em IA: o que um
 // modelo de linguagem faz e não faz, porque erra, como se confere o que ele
 // devolve e o que nunca se lhe deve escrever. É o texto geral; os artigos de
 // cada funcionalidade (ai.assessment, ai.strategies, ai.reports, ai.assistant)
@@ -15,7 +15,8 @@
 // de nada ser gravado sem o professor aceitar. Não nomeia o fornecedor: esse está
 // na lista de subcontratantes, que é o único sítio onde é identificado.
 //
-// AS KEYWORDS SÃO SÓ AS DA LITERACIA, e o título não diz «confirmar» nem «erro».
+// AS KEYWORDS SÃO SÓ AS DA LITERACIA, e o título não diz «confirmar», «rever», «erro»
+// nem «o que faz».
 // Palavras gerais («erro», «confirmar», «limite», «privacidade», «aparece») levavam
 // este artigo para o primeiro lugar de perguntas que não são sobre a IA («erro na
 // importação», «como confirmar o meu email») e, como o assistente lê os três
@@ -23,7 +24,7 @@
 // essas perguntas nos artigos que lhes respondem.
 
 return [
-    'title' => 'A IA no Lapispro: o que faz, porque pode errar e como rever o que propõe',
+    'title' => 'A inteligência artificial: porque pode errar',
     'summary' => 'O que a inteligência artificial faz e não faz no Lapispro, porque pode enganar-se, como rever o que propõe e o que nunca deve escrever nos campos de IA.',
     'category' => 'Avaliação',
     'order' => 43,
@@ -39,7 +40,7 @@ return [
         'QUANDO NÃO RECORRER À IA. Não peça à IA que decida uma classificação, que fundamente sozinha uma medida nem que escreva sobre um aluno o que não verificou. Trate o que ela devolve como um primeiro rascunho ou como uma segunda leitura, e mantenha o seu próprio juízo sobre o que sabe da turma.',
         'O que sai da aplicação em cada pedido, o que fica registado e durante quanto tempo está explicado no artigo sobre os dados nas funcionalidades de IA e na Política de Privacidade. Se encontrar uma resposta errada ou estranha, pode reportá-la ao suporte sem copiar dados de alunos: basta indicar a funcionalidade e o momento.',
     ],
-    'keywords' => ['literacia', 'modelo de linguagem', 'inteligência artificial', 'ia errar', 'engana'],
+    'keywords' => ['literacia', 'inteligência artificial', 'ia errar', 'engana'],
     'related' => ['ai.privacy', 'ai.limits', 'ai.assessment', 'ai.strategies', 'ai.reports', 'ai.assistant'],
     'contexts' => [],
 ];
