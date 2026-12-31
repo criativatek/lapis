@@ -16,6 +16,7 @@ use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
 use App\Support\HigherEducation\Conditions;
 use App\Support\Import\Backup\BackupValidationException;
+use App\Support\Import\Backup\ImportNoLongerConfirmableException;
 use App\Support\Import\Backup\RestoreBlockedException;
 use App\Support\Import\DataImportTempStorage;
 use App\Support\Retention\RetentionPolicy;
@@ -26,6 +27,7 @@ use App\Support\Usage\UsageFeature;
 use App\Support\Usage\UsageRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -250,6 +252,10 @@ class DataImportController extends Controller
             // The mode was switched on between the check above and the write:
             // the same refusal, and still not a failure.
             return back()->withErrors(['import' => $exception->getMessage()]);
+        } catch (ImportNoLongerConfirmableException) {
+            // Another confirmation of the same import got the lock first and applied it (or it was cancelled
+            // meanwhile). This request wrote nothing, and it is not a failure: what the import is now stays.
+            return $this->alreadySettled($dataImport);
         } catch (RestoreBlockedException $exception) {
             // Lesson numbers that collide with lessons the destination already
             // has: nothing was written (the executor refuses before its first
@@ -263,7 +269,8 @@ class DataImportController extends Controller
             // bookkeeping outside it, not a retry of it. The technical detail
             // stays in the log (§91: never a stack trace in the UI); the row
             // records only that it failed and who was told.
-            Log::error('data_import.confirm failed', ['data_import_id' => $dataImport->getKey(), 'exception' => $exception->getMessage()]);
+            // The class and the code only: a database error's message can carry values from the file (names).
+            Log::error('data_import.confirm failed', ['data_import_id' => $dataImport->getKey(), 'exception' => $exception::class, 'code' => $exception->getCode()]);
 
             // `Failed` is terminal (DataImportStatus::isFinal), and its own
             // docblock says the upload has no reason to exist past this
@@ -275,17 +282,42 @@ class DataImportController extends Controller
             // The snapshot goes with the state: a failed session is never confirmed
             // again (only a fresh upload moves forward), so the parsed backup it held
             // has no use left. Unlike the file, erasing it cannot half-fail.
-            $attributes = [
-                'status' => DataImportStatus::Failed->value,
-                'failure_reason' => __('A importação falhou. Tente novamente ou contacte o suporte.'),
-                'canonical_snapshot' => null,
-            ];
+            // ATOMIC: only an import that is still open becomes «falhada». Read again under the row lock — the
+            // confirmation that got the lock first may have applied it meanwhile — and an applied import is never
+            // overwritten, nor its analysis erased.
+            try {
+                $markedFailed = DB::transaction(function () use ($dataImport): bool {
+                    $locked = DataImport::query()->whereKey($dataImport->getKey())->lockForUpdate()->first();
 
-            if ($this->storage->delete($dataImport->stored_path)->pointerMayBeCleared()) {
-                $attributes['stored_path'] = null;
+                    if ($locked === null || ! $locked->status->canBeConfirmed()) {
+                        return false;
+                    }
+
+                    $attributes = [
+                        'status' => DataImportStatus::Failed->value,
+                        'failure_reason' => __('A importação falhou. Tente novamente ou contacte o suporte.'),
+                        'canonical_snapshot' => null,
+                    ];
+
+                    if ($this->storage->delete($locked->stored_path)->pointerMayBeCleared()) {
+                        $attributes['stored_path'] = null;
+                    }
+
+                    $locked->forceFill($attributes)->save();
+
+                    return true;
+                });
+            } catch (Throwable) {
+                // The lock is still held by the confirmation that is applying it (a long restore): the state is
+                // not touched, and the page will say what it became.
+                Inertia::flash('toast', ['type' => 'info', 'message' => __('A importação ainda está a decorrer; volte a esta página dentro de momentos.')]);
+
+                return to_route('data-imports.edit', $dataImport);
             }
 
-            $dataImport->forceFill($attributes)->save();
+            if (! $markedFailed) {
+                return $this->alreadySettled($dataImport);
+            }
 
             $this->audit->record(
                 'data_import.failed',
@@ -342,13 +374,33 @@ class DataImportController extends Controller
         Gate::authorize('cancel', $dataImport);
         $this->refuseDuringImpersonation($request);
 
-        $attributes = ['status' => DataImportStatus::Cancelled->value, 'canonical_snapshot' => null];
+        // ATOMIC, like the confirmation: re-read under the row lock — a confirmation of the same import may have
+        // applied it meanwhile — and only an import that is still open is cancelled. An applied one stays applied.
+        $cancelled = DB::transaction(function () use ($dataImport): bool {
+            $locked = DataImport::query()->whereKey($dataImport->getKey())->lockForUpdate()->first();
 
-        if ($this->storage->delete($dataImport->stored_path)->pointerMayBeCleared()) {
-            $attributes['stored_path'] = null;
+            if ($locked === null || ! $locked->status->isOpen()) {
+                return false;
+            }
+
+            $attributes = ['status' => DataImportStatus::Cancelled->value, 'canonical_snapshot' => null];
+
+            if ($this->storage->delete($locked->stored_path)->pointerMayBeCleared()) {
+                $attributes['stored_path'] = null;
+            }
+
+            $locked->forceFill($attributes)->save();
+
+            return true;
+        });
+
+        if (! $cancelled) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => $dataImport->fresh()?->status === DataImportStatus::Imported
+                ? __('Esta importação já tinha sido concluída; não foi cancelada.')
+                : __('Esta importação já não estava em curso.')]);
+
+            return to_route('data-imports.edit', $dataImport);
         }
-
-        $dataImport->forceFill($attributes)->save();
 
         $this->audit->record(
             'data_import.cancelled',
@@ -360,6 +412,19 @@ class DataImportController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Importação cancelada.')]);
 
         return to_route('data-imports.create');
+    }
+
+    /**
+     * Another request settled this import first (applied, cancelled or failed): this one wrote nothing and says
+     * what the import is now, on its own page.
+     */
+    protected function alreadySettled(DataImport $dataImport): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'info', 'message' => $dataImport->fresh()?->status === DataImportStatus::Imported
+            ? __('Esta importação já tinha sido concluída.')
+            : __('Esta importação já não pode ser confirmada.')]);
+
+        return to_route('data-imports.edit', $dataImport);
     }
 
     /**
