@@ -298,21 +298,17 @@ class SwitchOrganizationAi
      */
     public function closesCapability(Organization $organization, AiCapability $capability): bool
     {
-        $keys = $capability->moduleKeys();
+        // Pela memória do `Entitlements`: uma consulta por organização e pedido,
+        // por muitas capacidades que um ecrã pergunte.
+        $switchedOff = $this->entitlements->switchedOffReasonsFor($organization);
 
-        $ours = OrganizationModuleOverride::query()
-            ->withoutGlobalScope('organization')
-            ->where('organization_id', $organization->getKey())
-            ->where('enabled', false)
-            ->where('reason', self::OVERRIDE_REASON)
-            ->whereHas('module', fn ($query) => $query->whereIn('key', $keys))
-            ->with('module')
-            ->get()
-            ->filter(fn (OrganizationModuleOverride $override): bool => $override->isInForce())
-            ->map(fn (OrganizationModuleOverride $override): string => $override->module->key)
-            ->unique();
+        foreach ($capability->moduleKeys() as $key) {
+            if (($switchedOff[$key] ?? null) !== self::OVERRIDE_REASON) {
+                return false;
+            }
+        }
 
-        return $ours->count() === count($keys);
+        return true;
     }
 
     /** O último evento de desligar desta organização, se houver. */

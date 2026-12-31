@@ -47,6 +47,14 @@ class Entitlements
     /** @var array<string, bool> Se cada área experimental tem alguma concessão (em qualquer organização), memorizado como `$resolved`. */
     protected array $experimentalAreaHasGrants = [];
 
+    /**
+     * Por organização: as chaves com uma exceção desligada em vigor, e o motivo
+     * dessa exceção. Uma consulta por organização e pedido (`switchedOffReasonsFor()`).
+     *
+     * @var array<int, array<string, string|null>>
+     */
+    protected array $switchedOffReasons = [];
+
     public function __construct(protected CurrentOrganization $currentOrganization) {}
 
     public function allows(string $moduleKey): bool
@@ -90,6 +98,25 @@ class Entitlements
             ->whereHas('module', fn ($query) => $query->where('key', $moduleKey))
             ->get()
             ->contains(fn (OrganizationModuleOverride $override): bool => $override->isInForce());
+    }
+
+    /**
+     * As chaves com uma exceção desligada em vigor nesta organização, e o motivo
+     * de cada uma — calculado uma vez por pedido (até ao próximo `flush()`).
+     *
+     * @return array<string, string|null>
+     */
+    public function switchedOffReasonsFor(Organization $organization): array
+    {
+        return $this->switchedOffReasons[$organization->getKey()] ??= OrganizationModuleOverride::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('enabled', false)
+            ->with('module')
+            ->get()
+            ->filter(fn (OrganizationModuleOverride $override): bool => $override->isInForce())
+            ->mapWithKeys(fn (OrganizationModuleOverride $override): array => [$override->module->key => $override->reason])
+            ->all();
     }
 
     /**
@@ -213,6 +240,7 @@ class Entitlements
         $this->resolved = [];
         $this->subscriptions = [];
         $this->experimentalAreaHasGrants = [];
+        $this->switchedOffReasons = [];
     }
 
     /**
