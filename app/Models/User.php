@@ -209,6 +209,24 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Se o encerramento definitivo desta conta está PENDENTE: a janela terminou, uma tentativa de
+     * o concluir deixou ficheiros por eliminar e a falha ainda não se resolveu
+     * (`AccountClosureIncident`, estado `pending`). Enquanto assim for, a conta não entra
+     * (`EnsureUserIsActive`). Só consulta a base de dados para quem pediu o encerramento.
+     */
+    public function isClosurePending(): bool
+    {
+        if ($this->closure_requested_at === null || $this->anonymized_at !== null) {
+            return false;
+        }
+
+        return AccountClosureIncident::query()
+            ->where('user_id', $this->getKey())
+            ->pending()
+            ->exists();
+    }
+
+    /**
      * Whether this teacher dismissed the "Primeiros passos" onboarding card
      * (A1a, Onboarding & Help). The only thing this ever gates is whether the
      * card is shown — the progress it displays is computed live elsewhere

@@ -19,6 +19,8 @@ use App\Models\StudentIdentity;
 use App\Models\User;
 use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Audit\AuditLog;
+use App\Support\Accounts\ClosureFileFailure;
+use App\Support\Accounts\ClosureFileFailureReason;
 use App\Support\Export\EvaluationSheetExportStorage;
 use App\Support\Hashing\CanonicalPayload;
 use App\Support\Reporting\SealedReportContent;
@@ -33,6 +35,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\UnableToDeleteFile;
 
 /**
  * Carries out an account closure whose recovery window has run out.
@@ -235,7 +238,7 @@ class AnonymiseClosedAccount
             // antes de qualquer escrita, deixa a conta devida: a passagem seguinte volta a
             // tentar, e os ficheiros que já saíram não contam como falha da segunda vez.
             if ($photos['failed'] > 0 || $sheetFiles['failed'] > 0) {
-                throw new ClosureFilesRemain($photos['failed'], $sheetFiles['failed']);
+                throw new ClosureFilesRemain($photos['failed'], $sheetFiles['failed'], [...$photos['failures'], ...$sheetFiles['failures']]);
             }
         }
 
@@ -1422,7 +1425,7 @@ class AnonymiseClosedAccount
      * `execute()` then stops this account before the transaction, so the path
      * is not forgotten and the next run tries again.
      *
-     * @return array{deleted: int, failed: int}
+     * @return array{deleted: int, failed: int, failures: list<ClosureFileFailure>}
      */
     protected function deleteStudentPhotos(Organization $personal): array
     {
@@ -1434,25 +1437,28 @@ class AnonymiseClosedAccount
 
         $deleted = 0;
         $failed = 0;
+        $failures = [];
 
         foreach ($photos as $photo) {
-            $error = $this->deleteFile(self::PHOTO_DISK, (string) $photo->photo_path);
+            $failure = $this->deleteFile(self::PHOTO_DISK, (string) $photo->photo_path);
 
-            if ($error === null) {
+            if ($failure === null) {
                 $deleted++;
 
                 continue;
             }
 
             $failed++;
+            $failures[] = new ClosureFileFailure(ClosureFileFailure::KIND_STUDENT_PHOTO, (int) $photo->getKey(), self::PHOTO_DISK, $failure['reason'], $failure['error_class']);
             Log::warning('Foto de aluno não pôde ser removida no encerramento da conta.', [
                 'student_identity_id' => (int) $photo->getKey(),
                 'organization_id' => $personal->getKey(),
-                'error' => $error,
+                'error' => $failure['error'],
+                'reason' => $failure['reason']->value,
             ]);
         }
 
-        return ['deleted' => $deleted, 'failed' => $failed];
+        return ['deleted' => $deleted, 'failed' => $failed, 'failures' => $failures];
     }
 
     /**
@@ -1463,7 +1469,7 @@ class AnonymiseClosedAccount
      * ausente não é falha; um que recusa sair fica registado (só ids) e trava esta conta
      * nesta passagem (`execute()`).
      *
-     * @return array{gone: list<int>, failed: int}
+     * @return array{gone: list<int>, failed: int, failures: list<ClosureFileFailure>}
      */
     protected function deleteEvaluationSheetFiles(Organization $personal): array
     {
@@ -1475,42 +1481,157 @@ class AnonymiseClosedAccount
 
         $gone = [];
         $failed = 0;
+        $failures = [];
 
         foreach ($files as $file) {
-            $error = $this->deleteFile((string) ($file->file_disk ?: EvaluationSheetExportStorage::DISK), (string) $file->file_path);
+            $disk = (string) ($file->file_disk ?: EvaluationSheetExportStorage::DISK);
+            $failure = $this->deleteFile($disk, (string) $file->file_path);
 
-            if ($error === null) {
+            if ($failure === null) {
                 $gone[] = (int) $file->id;
 
                 continue;
             }
 
             $failed++;
+            $failures[] = new ClosureFileFailure(ClosureFileFailure::KIND_EVALUATION_SHEET_FILE, (int) $file->id, $disk, $failure['reason'], $failure['error_class']);
             Log::warning('Ficheiro de pauta exportada não pôde ser removido no encerramento da conta.', [
                 'evaluation_sheet_export_id' => (int) $file->id,
                 'organization_id' => $personal->getKey(),
-                'error' => $error,
+                'error' => $failure['error'],
+                'reason' => $failure['reason']->value,
             ]);
         }
 
-        return ['gone' => $gone, 'failed' => $failed];
+        return ['gone' => $gone, 'failed' => $failed, 'failures' => $failures];
     }
 
     /**
-     * Remove um ficheiro e devolve null se o disco aceitou; senão, o que correu mal, para o
-     * registo: a classe da exceção, ou `refused` quando o disco respondeu `false`. Nunca a
-     * mensagem nem o caminho — podem dizer mais do que um id.
+     * Remove um ficheiro e devolve null se o disco aceitou; senão, o que correu mal: para o
+     * registo, `error` (a classe da exceção, ou `refused` quando o disco respondeu `false`); para
+     * o Backoffice, o motivo em vocabulário fechado (`ClosureFileFailureReason`) e o nome curto da
+     * classe. Nunca a mensagem nem o caminho — podem dizer mais do que um id.
      *
      * A resposta do disco é a que conta: no disco local, `delete` responde com sucesso também
      * quando o ficheiro já não existia, e a ausência não se volta a verificar depois.
+     *
+     * @return array{error: string, reason: ClosureFileFailureReason, error_class: string|null}|null
      */
-    protected function deleteFile(string $disk, string $path): ?string
+    protected function deleteFile(string $disk, string $path): ?array
     {
         try {
-            return Storage::disk($disk)->delete($path) ? null : 'refused';
+            if (Storage::disk($disk)->delete($path)) {
+                // No disco local, um ficheiro numa pasta que o processo não consegue atravessar
+                // parece ausente (`file_exists` responde que não) e o `delete` responde que sim:
+                // o ficheiro ficaria no disco com a conta dada como encerrada.
+                if ($this->hiddenBehindUntraversableFolder($disk, $path)) {
+                    return [
+                        'error' => 'untraversable',
+                        'reason' => ClosureFileFailureReason::PermissionDenied,
+                        'error_class' => null,
+                    ];
+                }
+
+                return null;
+            }
+
+            return [
+                'error' => 'refused',
+                'reason' => $this->refusalReason($disk, $path),
+                'error_class' => null,
+            ];
         } catch (\Throwable $exception) {
-            return $exception::class;
+            return [
+                'error' => $exception::class,
+                'reason' => $this->exceptionReason($exception),
+                'error_class' => class_basename($exception),
+            ];
         }
+    }
+
+    /**
+     * Um disco que respondeu `false` não diz porquê (o disco local engole a exceção, e com o
+     * tratamento de erros do Laravel nem `error_get_last()` a guarda). No disco local, a causa
+     * habitual é a pasta não permitir escrita ao utilizador do processo (o agendamento corre com
+     * outro utilizador do sistema que não o do servidor web), ou, no Windows, o ficheiro só de
+     * leitura: olha-se para a pasta e para as permissões do ficheiro, nunca para o conteúdo.
+     */
+    protected function refusalReason(string $disk, string $path): ClosureFileFailureReason
+    {
+        try {
+            $absolute = Storage::disk($disk)->path($path);
+            $directory = dirname($absolute);
+
+            if ((is_dir($directory) && ! $this->pathIsWritable($directory))
+                || (is_file($absolute) && ! $this->pathIsWritable($absolute))) {
+                return ClosureFileFailureReason::PermissionDenied;
+            }
+        } catch (\Throwable) {
+            // Um disco sem caminho local (remoto): fica a recusa, sem mais.
+        }
+
+        return ClosureFileFailureReason::Refused;
+    }
+
+    /** Separado para os testes: as permissões reais dependem do sistema e do utilizador. */
+    protected function pathIsWritable(string $path): bool
+    {
+        return is_writable($path);
+    }
+
+    /**
+     * Se o caminho fica atrás de uma pasta que existe mas que o processo não pode atravessar,
+     * desde a raiz do disco até à pasta do ficheiro. Só no disco local (um disco sem caminho
+     * local responde que não); uma pasta que não existe não é falha.
+     */
+    protected function hiddenBehindUntraversableFolder(string $disk, string $path): bool
+    {
+        try {
+            $root = rtrim(str_replace('\\', '/', Storage::disk($disk)->path('')), '/');
+            $absolute = str_replace('\\', '/', Storage::disk($disk)->path($path));
+        } catch (\Throwable) {
+            return false;
+        }
+
+        if ($root === '' || ! str_starts_with($absolute, $root.'/') || ! is_dir($root)) {
+            return false;
+        }
+
+        $directory = $root;
+
+        foreach (array_slice(explode('/', substr($absolute, strlen($root) + 1)), 0, -1) as $segment) {
+            if (! $this->directoryIsTraversable($directory)) {
+                return true;
+            }
+
+            $directory .= '/'.$segment;
+
+            if (! is_dir($directory)) {
+                return false;
+            }
+        }
+
+        return ! $this->directoryIsTraversable($directory);
+    }
+
+    /** Separado para os testes: no Windows, as pastas atravessam-se sempre. */
+    protected function directoryIsTraversable(string $directory): bool
+    {
+        return DIRECTORY_SEPARATOR === '\\' || is_executable($directory);
+    }
+
+    /**
+     * O motivo de uma exceção do disco. A mensagem lê-se só para reconhecer a falta de permissão e
+     * não se guarda em lado nenhum.
+     */
+    protected function exceptionReason(\Throwable $exception): ClosureFileFailureReason
+    {
+        $detail = $exception instanceof UnableToDeleteFile ? $exception->reason() : '';
+        $detail .= ' '.($exception->getPrevious()?->getMessage() ?? '').' '.$exception->getMessage();
+
+        return str_contains(strtolower($detail), 'permission denied') || str_contains(strtolower($detail), 'operation not permitted')
+            ? ClosureFileFailureReason::PermissionDenied
+            : ClosureFileFailureReason::DiskError;
     }
 
     /**
@@ -1518,13 +1639,15 @@ class AnonymiseClosedAccount
      */
     protected function recordExecution(User $user, ?Organization $personal, array $removed): void
     {
-        $write = fn () => $this->audit->record(
+        // No causer: nobody did this, a schedule did. Attributing it to the
+        // person being anonymised would be both false and a way of keeping
+        // their id in one more place. `recordWithoutCauser`, never `record` with
+        // a null causer: from the Backoffice («Tentar novamente agora») `record`
+        // would fall back to the signed-in operator, whose own act is already
+        // recorded on the platform (`account.closure_retry_started`).
+        $write = fn () => $this->audit->recordWithoutCauser(
             event: 'account.closure_executed',
             subject: $user,
-            // No causer: nobody did this, a schedule did. Attributing it to the
-            // person being anonymised would be both false and a way of keeping
-            // their id in one more place.
-            causer: null,
             summary: __('Encerramento executado: identidade removida e credenciais revogadas.'),
             properties: $removed,
         );

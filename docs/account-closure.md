@@ -37,6 +37,10 @@ Nenhuma tabela de estado nova, nenhuma enum de lifecycle. A leitura é direta:
 | Recuperada/cancelada | `null` (limpo) | `null` (limpo) |
 | Elegível para eliminação | preenchido | `<= now()` |
 
+A exceção é a execução que não conclui por um ficheiro que não sai: essa tem
+estado próprio, persistido (`account_closure_incidents` — ver «Encerramento
+pendente», em «Execução do encerramento»).
+
 `scheduled_deletion_at` é calculado **uma vez**, no momento do pedido, como
 `closure_requested_at + N dias`, lendo `RetentionPolicy` nesse instante — e
 fica assim independentemente de a configuração mudar depois. Isto é
@@ -337,27 +341,84 @@ não reporte `DONE` por cima de um encerramento que não aconteceu. Como a
 operação é idempotente, a execução seguinte volta a tentar.
 
 Uma fotografia ou o ficheiro de uma pauta exportada que se recuse a ser
-apagado é registado (só ids) e **adia essa conta**: a conta conta como falha
-(código de saída diferente de zero), fica devida e é tentada na passagem
-seguinte. O resumo do comando diz quantos ficheiros ficaram
+apagado é registado (só ids) e **deixa o encerramento definitivo dessa conta
+pendente**: a conta conta como falha (código de saída diferente de zero), fica
+devida e é tentada na passagem seguinte. O resumo do comando diz quantos ficheiros ficaram
 (`evaluation_sheet_files_failed`, `student_photos_failed`); o registo tem os
 ids e a classe da exceção (`error`), nunca a mensagem nem o caminho. Avançar com
 o encerramento esqueceria o caminho e deixaria o ficheiro no disco sem nada que
 apontasse para ele.
+
+#### Encerramento pendente — estado persistido e conta bloqueada
+
+A pendência tem estado próprio, persistido, em `account_closure_incidents`
+(`App\Models\AccountClosureIncident`, uma linha por conta). Tudo passa por
+`App\Actions\Accounts\AttemptAccountClosure`, a porta comum ao agendamento e ao
+Backoffice:
+
+| Estado | O que quer dizer | A conta |
+|---|---|---|
+| `pending` | Uma tentativa deixou ficheiros por eliminar; o encerramento definitivo **não** está concluído | Por anonimizar e **bloqueada**: `EnsureUserIsActive` termina a sessão e recusa a entrada («O encerramento desta conta, que pediu, está a ser concluído e já não é possível iniciar sessão. Se tiver alguma dúvida, contacte o suporte do Lapispro.») |
+| `resolved` | Uma tentativa seguinte eliminou tudo e concluiu o encerramento | Anonimizada, como qualquer encerramento |
+| `confirmed` | Alguém da plataforma confirmou a resolução no Backoffice (quem e quando ficam registados) | Anonimizada |
+
+Só se avança (`pending` → `resolved` → `confirmed`); a linha nunca se apaga. A
+linha guarda as **tentativas**, a **primeira** e a **última falha**, a última
+tentativa, as contagens da última falha e, em `failures`, até 50
+**referências técnicas controladas**: o tipo de ficheiro, a tabela e o id do
+registo que aponta para ele, o disco e o motivo em vocabulário fechado
+(`App\Support\Accounts\ClosureFileFailureReason`): `permission_denied`
+(«permissão negada» — a pasta não permite escrita ao processo, ou o disco disse
+«Permission denied»), `refused` (o disco respondeu que não eliminou) e
+`disk_error` (outra exceção do disco, com o nome curto da classe). No disco local,
+um `delete` que responde sucesso não chega: se o ficheiro estiver atrás de uma
+pasta que o processo não consegue atravessar (parece ausente, mas continua lá),
+conta como `permission_denied`. **Nunca o
+caminho, o nome do ficheiro nem a mensagem do disco.**
+
+Regras:
+
+- **Nunca se dá como encerrada uma conta com ficheiros por eliminar** — a regra
+  de sempre (`ClosureFilesRemain` antes de qualquer escrita); a pendência só a
+  torna visível e acompanhada.
+- **Não apaga nada a mais.** A tentativa é a de `AnonymiseClosedAccount::execute()`.
+- **Sem trabalho duplicado.** Um trinco por conta (`Cache::lock`,
+  `account-closure:attempt:<id>`, 15 minutos) impede o agendamento e o Backoffice
+  de trabalharem a mesma conta ao mesmo tempo; quem chega em segundo não faz
+  nada (o comando escreve «já há uma tentativa em curso» e não conta como falha).
+  Se a cache não responder, o agendamento continua (corre com
+  `withoutOverlapping()`); o Backoffice recusa.
+- **Pendências órfãs.** No início de cada execução (fora do `--dry-run`), o
+  comando dá como resolvidas as pendências abertas cuja conta já está encerrada
+  (uma falha entre a conclusão e o registo, ou uma reversão de código).
+- **Acesso técnico.** Não se inicia um acesso técnico a uma conta com o
+  encerramento pendente.
+- **Sem emails nem avisos a ninguém.** A pessoa já pediu o encerramento; o que
+  falta é trabalho da plataforma, e o alerta é no Backoffice.
+- **Dentro da janela nada muda**: a leitura continua possível e só as escritas
+  ficam bloqueadas (`EnsureAccountIsOperational`). O bloqueio total é só para o
+  encerramento pendente.
 
 Uma conta cuja passagem falhou (por ficheiros ou por outra razão) vai para o fim
 da fila durante 48 horas (`ExecuteAccountClosures::RECENT_FAILURE_HOURS`, numa
 chave de cache): continua a ser tentada sempre que houver lugar no `--limit`, mas
 não ocupa o lugar das contas que vêm a seguir — mesmo com `--limit=1`. A marca é
 opcional: se a cache falhar, o lote continua e a falha da cache não conta como
-falha de encerramento; perde-se só a ordenação.
+falha de encerramento. Um encerramento pendente que falhou nas últimas 48 horas
+também vai para o fim da fila pela data persistida (`last_failed_at`), mesmo
+sem a marca da cache.
 
 `retention:status` mostra os **encerramentos em atraso**: contas devidas há
 mais de 1 dia e ainda por executar (`DeletionEligibility::overduePersonalClosures`),
 com a contagem, o id e a data desde a qual são devidas. Como `retention:execute`
 corre todos os dias, uma conta nessa lista foi adiada.
 
-#### Desbloquear um encerramento adiado
+#### Desbloquear um encerramento pendente
+
+O ponto de partida é o Backoffice, **Admin > Encerramentos** (`/admin/closures`,
+ver [backoffice.md](backoffice.md)): a lista diz a causa técnica, as tentativas
+e as datas, e a entrada da navegação mostra quantos pedem atenção. Os passos
+abaixo continuam válidos para quem trabalha no servidor.
 
 1. `php artisan retention:status` — anotar os ids em atraso.
 2. No log da aplicação, procurar para esse `user_id` / `organization_id`
@@ -372,9 +433,11 @@ corre todos os dias, uma conta nessa lista foi adiada.
    e `student-photos/`): as permissões das pastas e o **dono** dos ficheiros têm de
    permitir a remoção ao utilizador que corre o agendamento; um ficheiro criado
    por outro utilizador, ou numa pasta sem permissão de escrita, recusa sair.
-4. Corrigidas as permissões, esperar pela passagem diária agendada (03:40). Os
-   ficheiros que já tinham saído não contam como falha; a conta conclui e sai da
-   lista de atraso. Correr `retention:execute` à mão só com autorização
+4. Corrigidas as permissões, esperar pela passagem diária agendada (03:40), ou
+   usar «Tentar novamente agora» no Backoffice (corre com o utilizador do
+   servidor web, não com o do agendamento). Os ficheiros que já tinham saído não
+   contam como falha; a conta conclui, sai da lista de atraso e a pendência passa
+   a `resolved`. Falta então «Confirmar resolução» no Backoffice. Correr `retention:execute` à mão só com autorização
    explícita, depois de `php artisan retention:execute --dry-run`, e com o mesmo
    utilizador do sistema que corre o agendamento (senão os ficheiros podem
    continuar a recusar sair) — ver «Nunca correr à mão contra contas reais»,
@@ -385,6 +448,18 @@ corre todos os dias, uma conta nessa lista foi adiada.
 As cópias dos motivos (de uma mudança de perfil ou de uma reassociação de
 domínios) que ficaram em `audit_events.properties` não são alteradas pelo
 encerramento: a auditoria segue as suas próprias regras.
+
+A pendência tem quatro eventos próprios, **da plataforma** (`organization_id`
+a null, como os outros atos do Backoffice), com o ulid da pendência, o id da
+conta, o número da tentativa e a origem (`scheduler` ou `backoffice`) — só ids,
+contagens e vocabulário fechado:
+
+| Evento | Quando | `causer` |
+|---|---|---|
+| `account.closure_files_failed` | Cada tentativa que deixa ficheiros por eliminar (com as contagens e os motivos) | null |
+| `account.closure_retry_started` | Cada nova tentativa sobre uma pendência aberta | null no agendamento; o operador no Backoffice |
+| `account.closure_incident_resolved` | A tentativa que conclui o encerramento | null |
+| `account.closure_incident_confirmed` | A confirmação no Backoffice | o operador |
 
 Um evento `account.closure_executed` por encerramento, com `subject` a conta
 e **`causer` a null** — ninguém fez isto, foi um agendamento; atribuí-lo à
@@ -403,6 +478,12 @@ Visibilidade equivalente, só de leitura, no backoffice
 (`AdminAccountController::show`, `admin/AccountShow.vue`): o estado de
 encerramento do dono e da própria organização, sem qualquer botão novo —
 "eliminar já" está deliberadamente fora do âmbito desta fatia (§19).
+
+A única ação do Backoffice sobre um encerramento é **«Tentar novamente agora»
+num encerramento pendente** (Admin > Encerramentos): uma conta cuja janela já
+terminou e cujo encerramento já foi tentado. Não antecipa nenhuma janela, pede
+confirmação, tem limite de pedidos e passa pela mesma porta e pelo mesmo trinco
+do agendamento.
 
 ## Sobre a eliminação imediata (`profile.destroy`)
 
