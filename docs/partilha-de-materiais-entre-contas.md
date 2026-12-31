@@ -47,9 +47,9 @@ funcionalidade).
 **Sem enumeração.** A resposta a «enviar» é sempre a mesma («Enviado. Se o endereço for de uma conta do Lapispro
 com o e-mail confirmado e a pessoa receber convites, vê a partilha em «Colaboração › Materiais», no separador «Convites».»), exista ou
 não a conta, esteja ou não confirmada, receba ou não convites, tenha ou não bloqueado quem envia
-(`the_sent_message_is_the_same_whatever_the_address`). A procura da conta e o aviso correm depois da resposta. Nesta versão,
-**nada é enviado a um endereço sem conta** (os convites a quem não tem conta são uma fase seguinte, com data legal
-própria).
+(`the_sent_message_is_the_same_whatever_the_address`). A procura da conta e o aviso correm depois da resposta. Sem a
+data legal dos convites, **nada é enviado a um endereço sem conta**; com ela, sai **um convite** por partilha (§7), e a
+frase acrescenta, igual para todos, «Se ainda não tiver conta, pode receber um convite por e-mail para a criar.».
 
 **A recusa nunca é comunicada:** para quem enviou, a partilha fica «À espera de resposta» até expirar. Só a
 aceitação se vê, com o nome da conta que aceitou. Quem enviou não sabe se a outra pessoa copiou, nem quantas vezes.
@@ -84,7 +84,8 @@ contas (`lapis.personal_collaboration.invitation_days` e `purge_after_days`), qu
   aceites** (expiradas, recusadas, retiradas antes de aceites) eliminam-se 30 dias depois. O registo de uma partilha
   aceite — mesmo retirada depois — **conserva-se** enquanto existirem as contas, já sem conteúdo.
 - **Conta criada depois do envio:** uma partilha dirigida a um endereço ainda sem conta fica visível a quem criar e
-  confirmar a conta com esse endereço dentro da validade (pelo índice cego). Nada é enviado a esse endereço.
+  confirmar a conta com esse endereço dentro da validade (pelo índice cego). Sem a data dos convites, nada é enviado a
+  esse endereço; com ela, sai o convite do §7.
 - **Encerramento de conta** (`AnonymiseClosedAccount`): as partilhas **enviadas** terminam e perdem a fotografia,
   o endereço, o índice cego e a mensagem; nas **recebidas e aceites** sai o mesmo (o registo fica anonimizado). As que
   ainda esperam a resposta da conta encerrada **não se tocam** — a rotina trata-as —, para não revelar a quem enviou
@@ -122,3 +123,55 @@ a PR dos textos legais; depois de integradas as duas, esta leitura passa a deleg
 - `POST instruments/{instrument}/partilhas-externas/pre-visualizacao` (JSON), `POST instruments/{instrument}/partilhas-externas`
   (`module:collaboration_initiate`)
 - `GET classes/{class}/instruments/create/partilhas-externas/{share}/notes`
+- `GET partilhas/convite/{token}`, `POST partilhas/convite/{token}/recusar` — públicas, só com convites (§7)
+
+## 7. Convites a quem não tem conta
+
+Atrás da **segunda data legal**, `lapis.legal.material_sharing_invitations_effective_from`
+(`LAPIS_LEGAL_MATERIAL_SHARING_INVITATIONS_DATE`), que só vale com a da partilha também em vigor
+(`PrivacyVersion::describesMaterialSharingInvitations`). Não há outra chave: a data é o interruptor
+(`MaterialSharing::invitationsEnabled`). **Sem ela nada muda**: nada sai para um endereço sem conta, as rotas públicas
+respondem 404, a resposta ao envio, o diálogo «Partilhar» e as props da página do elemento ficam byte a byte como eram
+(`MaterialShareInvitationTest::without_the_invitations_date_nothing_is_sent_and_the_public_routes_do_not_exist`).
+
+**O envio é o mesmo** (§2). Depois da resposta (`defer`), se o endereço **não for de nenhuma conta** (confirmada ou
+não), `MaterialShareInvitations::deliver` envia **um único** email transacional por partilha
+(`MaterialShareInvitationMail`, síncrono, sem `ShouldQueue`). Um endereço que já é de uma conta não recebe convite:
+recebe o aviso do §2 se estiver confirmado, e nada se não estiver. Um segundo envio de quem já partilhou com o mesmo
+endereço, sem resposta e dentro do intervalo de repetição, não manda outro convite.
+
+| O quê | Como |
+|---|---|
+| O endereço | O mesmo da partilha: cifrado, com o índice cego `material-share:<email>`, só enquanto é preciso. Apagado ao aceitar e ao retirar e, nos restantes casos (recusa, expiração), no fim da validade (`sweep`) — a recusa não se comunica, e o endereço é o que quem enviou lê na sua lista |
+| O token | 40 carateres aleatórios; só o `sha256` fica em `cross_account_shares.token_hash`. Vale com a partilha à espera de resposta, dentro da validade e com a conta de quem enviou ativa. De uso único: aceitar, recusar (na aplicação ou pelo convite), retirar, expirar, a saída da instituição e o encerramento de quem enviou apagam-no |
+| `invited_at` | Quando o convite saiu. Só para os limites; nunca sai para quem enviou (`$hidden`), que não pode saber se o endereço tinha conta |
+| O email | Texto fixo: o nome da conta de quem partilha (um nome com contactos ou ligações passa a «Um utilizador do Lapispro»), que partilhou um material, porque recebe a mensagem e de onde veio o endereço, que é a única sobre essa partilha, a validade, «Ver o convite», como recusar, num parágrafo próprio a oposição («não quero receber mais convites») e o contacto de privacidade, o responsável pelo tratamento e a ligação à Política. **Nunca** a mensagem, o título, o conteúdo, a escola ou conteúdo comercial. As ligações vêm de `config('app.url')`, nunca do `Host` do pedido |
+| A página do convite | `GET partilhas/convite/{token}` (`throttle:60,1,material-share-invitation`), pública, sem cache (`no-store`) e com `Referrer-Policy: no-referrer`. Mostra quem convida e a validade — nunca o título, a mensagem ou o endereço —, «Criar conta» (no plano Base, gratuito, sem período experimental) e «Entrar», e a secção «Recusar o convite» (`#recusar`, que recebe o foco quando se chega pela ligação do email). Sem sessão, deixa o endereço escrito no registo (`invitation_email`, que se pode mudar — então não se vê o convite) e o destino em «Colaboração › Materiais», separador «Convites» (`url.intended`, que o registo e a confirmação do email seguem). Com sessão na conta do endereço, já confirmado, vai diretamente à partilha. Com sessão noutra conta, explica que o material só aparece na conta desse endereço, depois de confirmado. Um token desconhecido, usado, recusado, retirado ou expirado dá **uma só página**, «Este convite já não está disponível» |
+| Recusar | `POST partilhas/convite/{token}/recusar` (`throttle:6,1,material-share-invitation-decline`), sem conta: a partilha passa a recusada (para quem enviou, continua «À espera de resposta» até ao fim da validade). Com «Não quero receber mais convites», o índice cego entra em `material_share_opt_outs` (só ele, sem prazo automático, como a Política diz) e nenhum convite de partilha volta a sair para esse endereço, de ninguém. Também com sessão iniciada e com a conta em encerramento (`EnsureAccountIsOperational`) |
+| Aceitar | **O token não aceita nada.** A partilha só aparece na conta criada **e confirmada** com o mesmo endereço (o índice cego do email verificado), em «Convites», e aceita-se aí como qualquer outra (§2). Não há verificação automática do email. Quem se regista com outro endereço não a vê |
+| A conta | O registo normal: plano Base (`CreatePersonalOrganization`), sem ensaio do Pro (que só se pede de propósito) e sem nenhum email além da confirmação do endereço |
+| Sessão de suporte | As duas rotas recusam (403, a recusa comum das sessões de suporte; `SupportSessionWriteRouteMatrixTest` cobre a recusa) |
+| Encerramento e saída da instituição | Como as partilhas do §4: as pendentes terminam, e o token vai com elas. Durante o período de recuperação de quem enviou, o convite deixa de servir (e volta se o encerramento for cancelado) |
+
+**Limites** (`config('lapis.material_sharing.invitations')`). **Nenhum muda a resposta a quem envia**: quando um
+trava, o convite não sai, e fica só `cross_account_share.invitation_withheld` com o código na auditoria da plataforma.
+
+| Regra | Valor |
+|---|---|
+| Convites enviados por conta e por dia (meia-noite de Lisboa) | 10 |
+| Convites à espera de resposta, em simultâneo | 20 |
+| Convites que um mesmo endereço recebe, de todas as contas, em 30 dias | 3 |
+| Suspensão: com 5 convites recusados (também com pedido para não receber) ou sem resposta até ao fim da validade nos últimos 30 dias, a conta deixa de convidar quem não tem conta enquanto lá estiverem. Continua a partilhar com contas existentes | 5 em 30 dias |
+| Endereço que pediu para não receber | Nunca |
+
+**Auditoria** (só ids e códigos, nunca o endereço nem o token): `cross_account_share.invited`,
+`cross_account_share.invitation_withheld` (`opted_out`, `per_day`, `pending`, `per_address`, `suspended`) e
+`cross_account_share.declined` com `via: invitation` e `opted_out`.
+
+**Migrações** (aditivas; a reversão recusa-se com dados): `create_material_share_opt_outs_table` (`email_hash`
+único, `created_at`) e `add_invited_at_to_cross_account_shares` (`invited_at` nulo e dois índices).
+
+**Ligar:** com a partilha já ligada e a sua data em vigor, definir `LAPIS_LEGAL_MATERIAL_SHARING_INVITATIONS_DATE`
+(AAAA-MM-DD) e `config:cache`. Vale no próprio dia, sem anúncio prévio, e muda as versões dos documentos (quem usa o
+Ensino Superior volta a aceitar as condições, `docs/legal.md`). Antes, confirmar o `MAIL_MAILER` de produção e o
+endereço de envio (`MAIL_FROM_ADDRESS`), que este convite usa como os outros emails transacionais.

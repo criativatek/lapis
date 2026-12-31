@@ -843,6 +843,14 @@ data, cada linha da tabela correspondente tem de estar cumprida e testada na imp
 | Pedido para não voltar a receber convites de partilha: fica só o índice cego, sem prazo automático | convites | tabela de opt-out com o índice cego; nenhuma rotina a elimina |
 | Convite abusivo sem conta: pelo contacto de privacidade | convites | sem formulário de denúncia sem conta |
 
+**Convites: onde está cumprido.** As linhas «convites» estão implementadas e testadas em
+`MaterialShareInvitations`, `MaterialShareInvitationMail` e `MaterialShareInvitationController`
+(`MaterialShareInvitationTest`; detalhe em [partilha-de-materiais-entre-contas.md](partilha-de-materiais-entre-contas.md)
+§7). Uma precisão a apreciar antes de definir a data: quando o nome da conta de quem partilha tem contactos ou
+ligações, o convite diz «Um utilizador do Lapispro» em vez do nome (para o email não servir de canal a um contacto
+escolhido por terceiros). O texto da Política diz «o nome da conta de quem partilha»; a divergência fica assinalada,
+não resolvida.
+
 **Requer a validação jurídica que os outros textos destes documentos pedem.**
 
 ## Acesso do aluno à autoavaliação (0.285.0)
