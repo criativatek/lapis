@@ -2,12 +2,15 @@
 
 namespace App\Actions\Fortify;
 
+use App\Actions\Legal\RecordLegalAcceptance;
 use App\Actions\Organizations\CreatePersonalOrganization;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Models\LegalAcceptance;
 use App\Models\User;
 use App\Support\HigherEducation\FirstAccess;
 use App\Support\Legal\LegalDocuments;
+use App\Support\Legal\TransversalAcceptance;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
@@ -16,7 +19,7 @@ class CreateNewUser implements CreatesNewUsers
 {
     use PasswordValidationRules, ProfileValidationRules;
 
-    public function __construct(protected CreatePersonalOrganization $createPersonalOrganization) {}
+    public function __construct(protected CreatePersonalOrganization $createPersonalOrganization, protected RecordLegalAcceptance $recordLegalAcceptance) {}
 
     /**
      * Validate and create a newly registered user.
@@ -34,16 +37,24 @@ class CreateNewUser implements CreatesNewUsers
      * NÃO SE GUARDA IP NEM NAVEGADOR. Ver a migração
      * `add_terms_acceptance_to_users` para a razão.
      *
+     * COM A DECLARAÇÃO DE RESPONSABILIDADE DO UTILIZADOR EM VIGOR (`TransversalAcceptance::required`) há UMA caixa
+     * obrigatória e o hash do texto que o formulário apresentou: sem a caixa não há conta, e se os documentos mudaram
+     * entretanto o formulário volta com a versão nova. A aceitação fica também em `legal_acceptances`, com as versões
+     * dos quatro documentos e o texto. Sem a data, tudo como antes.
+     *
      * @param  array<string, string>  $input
      */
     public function create(array $input): User
     {
+        $acceptance = TransversalAcceptance::required();
+
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
-        ])->validate();
+            ...($acceptance ? TransversalAcceptance::rules() : []),
+        ], $acceptance ? TransversalAcceptance::messages() : [])->validate();
 
-        return DB::transaction(function () use ($input): User {
+        return DB::transaction(function () use ($input, $acceptance): User {
             $user = User::create([
                 'name' => $input['name'],
                 'email' => $input['email'],
@@ -61,8 +72,12 @@ class CreateNewUser implements CreatesNewUsers
                 'privacy_notice_dismissed_at' => $acceptedAt,
             ])->save();
 
-            $this->createPersonalOrganization->create($user);
+            $organization = $this->createPersonalOrganization->create($user);
             FirstAccess::markNewAccount($user);
+
+            if ($acceptance) {
+                $this->recordLegalAcceptance->handle($user, LegalAcceptance::CONTEXT_REGISTRATION, $organization, (string) $input['conditions_text_hash']);
+            }
 
             return $user;
         });
