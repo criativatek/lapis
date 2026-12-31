@@ -4,6 +4,7 @@ namespace Tests\Feature\TeachingLevels;
 
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
 use App\Actions\Fortify\CreateNewUser;
+use App\Actions\HigherEducation\ActivateExperimentalAccess;
 use App\Models\CapabilityGrant;
 use App\Models\Organization;
 use App\Models\TeachingLevels;
@@ -168,8 +169,9 @@ class SelfActivationLegalDateTest extends TestCase
     }
 
     /**
-     * SURFACE BY SURFACE, before the date: everything the key opens behaves as with the key off
-     * (the expectations are those of the «key off» cases of the preference, first access and entry tests).
+     * SUPERFÍCIE A SUPERFÍCIE, antes da data: tudo o que a chave abre comporta-se como com a chave
+     * desligada (as expectativas são as dos casos «chave desligada» dos testes da preferência, do
+     * primeiro acesso e da entrada).
      */
     #[Test]
     public function before_the_legal_date_every_surface_behaves_as_with_the_key_off(): void
@@ -190,7 +192,9 @@ class SelfActivationLegalDateTest extends TestCase
         $this->assertFalse((bool) $created->refresh()->teaching_levels_prompt);
         $this->actingAs($created)->get('/primeiro-acesso/niveis')->assertRedirect(route('dashboard'));
 
-        // A entrada no contexto do superior: com acesso e preferência «superior», o Painel é o da escola.
+        // A entrada no contexto do superior: com acesso e preferência «ambos» — a que guarda o último
+        // contexto e pergunta por onde começar —, o Painel é o da escola e nada fica guardado.
+        $this->teacher->forceFill(['teaching_levels' => TeachingLevels::Both])->save();
         $admin = User::factory()->create();
         $admin->forceFill(['is_platform_admin' => true])->save();
         app(GrantCapabilitiesDirectly::class)->handle($this->organization, $admin, ['higher_education'], 240, 'Concessão de ensaio');
@@ -203,6 +207,10 @@ class SelfActivationLegalDateTest extends TestCase
     #[Test]
     public function before_the_legal_date_the_extension_command_extends_nothing_and_says_why(): void
     {
+        // Uma ativação autónoma que acaba antes do fim oficial: depois da data, o comando prolongá-la-ia.
+        app(ActivateExperimentalAccess::class)->grant($this->organization, $this->teacher, Carbon::parse('2027-02-01 00:00:00', 'Europe/Lisbon'), 'higher_education.self_activated', 'Ensaio');
+        $this->assertSame(1, $this->grants());
+
         $this->artisan('lapis:higher-education-extend')
             ->expectsOutputToContain('ainda não está em vigor')
             ->assertSuccessful();
@@ -211,6 +219,12 @@ class SelfActivationLegalDateTest extends TestCase
         $this->artisan('lapis:higher-education-extend')
             ->doesntExpectOutputToContain('ainda não está em vigor')
             ->assertSuccessful();
-        $this->assertSame(0, $this->grants());
+        $this->assertSame(1, $this->grants(), 'Antes da data nada foi prolongado.');
+
+        // E o mesmo comando, na data, prolonga-a: a contagem acima prova alguma coisa.
+        config(['lapis.higher_education.self_service_enabled' => true]);
+        $this->travelTo(Carbon::parse('2027-01-05 09:00:00', 'Europe/Lisbon'));
+        $this->artisan('lapis:higher-education-extend')->assertSuccessful();
+        $this->assertSame(2, $this->grants());
     }
 }

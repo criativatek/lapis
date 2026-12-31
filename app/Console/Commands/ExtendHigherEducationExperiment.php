@@ -10,6 +10,7 @@ use App\Support\HigherEducation\ExperimentalPeriod;
 use App\Support\HigherEducation\SelfService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * A revisão central do fim da experimentação: quando a data oficial avança, quem se ativou
@@ -28,7 +29,10 @@ class ExtendHigherEducationExperiment extends Command
             // A chave ligada antes de os textos do ensino superior estarem em vigor: nada se
             // prolonga, e diz-se porquê em vez de sair calado.
             if (SelfService::switchedOn()) {
-                $this->warn('A chave da ativação autónoma está ligada, mas a versão dos documentos que descreve o ensino superior ainda não está em vigor: nada foi prolongado.');
+                $message = 'A chave da ativação autónoma está ligada, mas a versão dos documentos que descreve o ensino superior ainda não está em vigor: nada foi prolongado.';
+                // Também no registo: a execução agendada não guarda a saída da consola.
+                Log::warning($message);
+                $this->warn($message);
             }
 
             return self::SUCCESS;
