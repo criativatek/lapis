@@ -32,6 +32,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\FirstAccess;
 use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Tenancy\CurrentOrganization;
+use App\Support\Trial\TrialBackoffice;
 use App\Support\Usage\UsageClassification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -86,6 +87,8 @@ class AdminAccountController extends Controller
             ->withQueryString();
 
         $current = $this->currentSubscriptions(collect($organizations->items())->pluck('id'));
+        // O período experimental Pro de quem o teve, em resumo; o detalhe está em Comercial.
+        $trials = app(TrialBackoffice::class)->rows(collect($organizations->items()));
 
         $organizations->through(fn (Organization $organization) => [
             'ulid' => $organization->ulid,
@@ -101,6 +104,12 @@ class AdminAccountController extends Controller
             'plan' => $current->get($organization->id)?->plan?->name,
             'status' => $current->get($organization->id)?->status?->value,
             'created_at' => $organization->created_at?->toDateString(),
+            'trial' => isset($trials[$organization->id]) ? [
+                'ends_at' => $trials[$organization->id]['ends_at'],
+                'days_left' => $trials[$organization->id]['days_left'],
+                'outcome_label' => $trials[$organization->id]['outcome_label'],
+                'next' => $trials[$organization->id]['next'],
+            ] : null,
         ]);
 
         return Inertia::render('admin/Accounts', [

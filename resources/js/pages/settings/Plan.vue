@@ -10,6 +10,9 @@ import WithdrawRequestButton from '@/components/experimental-areas/WithdrawReque
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import type { Offer } from '@/components/landing/offer';
+import PlanSubscribeOffer from '@/components/settings/PlanSubscribeOffer.vue';
+import type { SubscribeOffer } from '@/components/settings/PlanSubscribeOffer.vue';
+import TrialNoticeCard from '@/components/trial/TrialNoticeCard.vue';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -35,17 +38,11 @@ type Trial = {
     starts_at: string;
     ends_at: string;
     days_remaining: number;
+    /** DD/MM/AAAA no fuso da organização (a mesma data do aviso de fim). */
+    starts_on?: string;
+    ends_on?: string;
 };
 
-type SubscribeOffer = {
-    price: string;
-    standardPrice: string;
-    isFounder: boolean;
-    isRenewal: boolean;
-    seatsRemaining: number;
-    pendingUlid: string | null;
-    pendingReference: string | null;
-};
 
 type FounderMembership = {
     discountActive: boolean;
@@ -86,6 +83,8 @@ defineProps<{
 
 // O erro de retirar um pedido (`errors.request`) mostra-se na entrada das áreas, fora do botão.
 const page = usePage();
+// O aviso de fim do período experimental (partilhado pelo servidor); null sem aviso em vigor.
+const trialNotice = computed(() => page.props.trialNotice ?? null);
 const experimentalAreaError = computed(
     () => (page.props.errors as Record<string, string> | undefined)?.request,
 );
@@ -197,6 +196,31 @@ function formatDate(iso: string): string {
             </p>
         </div>
 
+        <!-- O aviso de fim do período experimental Pro: aqui mostra-se sempre, mesmo dispensado. -->
+        <TrialNoticeCard
+            v-if="trialNotice"
+            :notice="trialNotice"
+            variant="plan"
+        >
+            <p
+                v-if="trial"
+                class="mt-2 text-sm text-foreground"
+                data-test="plan-trial-dates"
+            >
+                Iniciado em {{ trial.starts_on ?? formatDate(trial.starts_at) }}.
+                Termina em {{ trial.ends_on ?? formatDate(trial.ends_at) }}. Não
+                é renovado automaticamente.
+            </p>
+            <PlanSubscribeOffer
+                v-if="subscribe"
+                :subscribe="subscribe"
+                :state="state"
+                :offer="offer"
+                embedded
+                hide-seats
+            />
+        </TrialNoticeCard>
+
         <!-- eligible: the offer. -->
         <div
             v-if="state === 'eligible'"
@@ -221,13 +245,13 @@ function formatDate(iso: string): string {
 
         <!-- trial_active: no activation control — there is nothing left to offer. -->
         <div
-            v-else-if="state === 'trial_active' && trial"
+            v-else-if="state === 'trial_active' && trial && !trialNotice"
             class="space-y-2 rounded-lg border border-border p-4"
         >
             <h3 class="text-sm font-medium">Período experimental Pro ativo</h3>
             <p class="text-sm text-muted-foreground">
-                Iniciado em {{ formatDate(trial.starts_at) }}. Termina em
-                {{ formatDate(trial.ends_at) }} —
+                Iniciado em {{ trial.starts_on ?? formatDate(trial.starts_at) }}.
+                Termina em {{ trial.ends_on ?? formatDate(trial.ends_at) }} —
                 {{ trial.days_remaining }} dia(s) restante(s).
             </p>
             <p class="text-sm text-muted-foreground">
@@ -239,7 +263,7 @@ function formatDate(iso: string): string {
 
         <!-- trial_expired: already used, no activation control. -->
         <div
-            v-else-if="state === 'trial_expired'"
+            v-else-if="state === 'trial_expired' && !trialNotice"
             class="space-y-2 rounded-lg border border-border p-4"
         >
             <h3 class="text-sm font-medium">
@@ -331,75 +355,14 @@ function formatDate(iso: string): string {
         <!-- Subscrever, em bloco próprio e não dentro de um dos estados acima:
              a oferta é a mesma quer se venha de um período experimental a
              terminar, de um já usado, ou de nada. Quando não há oferta, o
-             servidor manda `null` e isto não existe. -->
-        <div
-            v-if="subscribe"
-            class="space-y-3 rounded-lg border border-border p-4"
-        >
-            <div class="space-y-1">
-                <h3 class="text-sm font-medium">
-                    {{
-                        subscribe.isRenewal || state === 'pro_active'
-                            ? 'Renovar o plano Pro'
-                            : 'Subscrever o plano Pro'
-                    }}
-                </h3>
-                <p class="text-sm text-muted-foreground">
-                    <strong>{{ subscribe.price }}</strong> por 12 meses, preço
-                    final, por transferência bancária.
-                    <template v-if="subscribe.isFounder">
-                        Condição Membro Fundador nos primeiros 12 meses, em vez
-                        de
-                        <span class="line-through">{{
-                            subscribe.standardPrice
-                        }}</span>
-                        — restam {{ subscribe.seatsRemaining }} lugares.
-                    </template>
-                    <template v-else-if="subscribe.isRenewal">
-                        Renovação Membro Fundador, em vez de
-                        <span class="line-through">{{
-                            subscribe.standardPrice
-                        }}</span
-                        >.
-                    </template>
-                </p>
-                <p class="text-sm text-muted-foreground">
-                    Depois de preenchidos os dados de faturação, recebe o IBAN e
-                    uma referência. O plano é ativado depois de confirmarmos a
-                    entrada do pagamento.
-                </p>
-                <p class="text-sm font-medium" data-test="ai-unavailable">
-                    {{ offer.aiNotice }}
-                </p>
-            </div>
-
-            <p
-                v-if="subscribe.pendingReference"
-                class="text-sm text-muted-foreground"
-            >
-                Já tem um pedido em curso com a referência
-                <strong>{{ subscribe.pendingReference }}</strong
-                >.
-            </p>
-
-            <Button as-child>
-                <a
-                    :href="
-                        subscribe.pendingUlid
-                            ? `/settings/plan/checkout/${subscribe.pendingUlid}`
-                            : '/settings/plan/checkout'
-                    "
-                >
-                    {{
-                        subscribe.pendingReference
-                            ? 'Ver os dados para pagamento'
-                            : state === 'pro_active'
-                              ? 'Pedir a renovação'
-                              : 'Subscrever o Pro'
-                    }}
-                </a>
-            </Button>
-        </div>
+             servidor manda `null` e isto não existe. Com o aviso de fim do
+             período experimental à vista, vai dentro dele (um só bloco). -->
+        <PlanSubscribeOffer
+            v-if="subscribe && !trialNotice"
+            :subscribe="subscribe"
+            :state="state"
+            :offer="offer"
+        />
 
         <!-- O único campo "Tem um código?". O servidor resolve por
              existência para que universo (voucher comercial ou código de

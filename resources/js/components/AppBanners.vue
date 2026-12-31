@@ -6,6 +6,7 @@ import ClosureBanners from '@/components/ClosureBanners.vue';
 import OrganizationSwitchGuard from '@/components/OrganizationSwitchGuard.vue';
 import PrivacyNotice from '@/components/PrivacyNotice.vue';
 import SupportReplyBanner from '@/components/SupportReplyBanner.vue';
+import TrialNoticeStrip from '@/components/trial/TrialNoticeStrip.vue';
 import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
 import { whenExitStarts } from '@/lib/whenExitStarts';
 
@@ -22,8 +23,10 @@ import { whenExitStarts } from '@/lib/whenExitStarts';
  *
  * Ordem deliberada: acesso técnico (âmbar, o mais grave — alguém está dentro
  * da conta) → privacidade → encerramento (vermelho) → resposta do suporte
- * (azul, informativa) → tarefa em espera do perfil (azul, só no separador
- * onde o professor saiu de uma tarefa para tratar do perfil).
+ * (azul, informativa) → fim do período experimental Pro (azul-céu, uma linha,
+ * dispensável; nunca no Painel nem no Plano, onde o aviso já é a página) →
+ * tarefa em espera do perfil (azul, só no separador onde o professor saiu de
+ * uma tarefa para tratar do perfil).
  */
 const impersonating = computed(() => usePage().props.impersonating as { name?: string } | null);
 
@@ -46,6 +49,7 @@ function stopImpersonating(): void {
     <PrivacyNotice />
     <ClosureBanners />
     <SupportReplyBanner />
+    <TrialNoticeStrip />
     <!-- Tarefa em espera enquanto se trata do perfil de avaliação (F1). -->
     <ProfileReturnBanner />
     <OrganizationSwitchGuard />

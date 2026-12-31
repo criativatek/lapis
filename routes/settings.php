@@ -9,6 +9,7 @@ use App\Http\Controllers\Settings\PresentToSchoolController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SchoolIdentityController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\TrialNoticeController;
 use App\Http\Controllers\Settings\UsageMetricsController;
 use App\Http\Middleware\EnsureEducationLevelsPage;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -58,6 +59,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // never one resolved from the URL.
     Route::get('settings/plan', [PlanController::class, 'edit'])->name('settings.plan.edit');
     Route::post('settings/plan/trial', [PlanController::class, 'activateTrial'])->name('settings.plan.activate-trial');
+    // «Dispensar» um aviso de fim do período experimental: só a etapa em vigor, sempre a da
+    // organização em curso. O aviso continua em Configurações › Plano.
+    Route::post('settings/plan/trial-notice/{stage}/dismissal', [TrialNoticeController::class, 'dismiss'])
+        ->whereIn('stage', ['seven_days', 'three_days', 'one_day', 'ended'])
+        ->middleware('throttle:20,1,trial-notice')
+        ->name('settings.plan.trial-notice.dismiss');
 
     // Resgatar um voucher `free_until` — o único tipo sem quantia, e por isso
     // sem checkout. O plano-alvo vem do corpo, explícito e validado; o código

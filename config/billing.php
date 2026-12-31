@@ -32,6 +32,14 @@ return [
     ],
 
     /*
+    | Quantos meses cobre um preço do Pro — o regular e o de Membro Fundador
+    | («primeiros 12 meses»). Os avisos do período experimental leem-no daqui
+    | em vez de escreverem o número no texto.
+    */
+
+    'period_months' => 12,
+
+    /*
     | A condição Membro Fundador: até 31 de março de 2027 (fim do dia, Lisboa,
     | inclusive) ou até 250 adesões elegíveis, o que ocorrer primeiro. O preço é
     | o dos primeiros 12 meses; nas renovações anuais consecutivas há um desconto

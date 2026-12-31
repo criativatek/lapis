@@ -28,6 +28,7 @@ use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Sharing\MaterialSharing;
 use App\Support\Tenancy\CurrentOrganization;
+use App\Support\Trial\TrialNotices;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -187,6 +188,21 @@ class HandleInertiaRequests extends Middleware
             ...($user === null || ! $hasOrganization || ! LapisCharacterContext::enabled()
                 ? []
                 : ['lapisCharacter' => fn (): array => app(LapisCharacterContext::class)->props($request)]),
+            // O aviso de fim do período experimental Pro (faixa, Painel e Plano): a chave só existe
+            // para o responsável de uma conta pessoal, fora do backoffice e de uma sessão de suporte
+            // técnico, com os avisos ligados. Preguiçosa, e sem consultas próprias para quem não tem
+            // período experimental: lê as subscrições que a resolução dos direitos já leu.
+            ...($user === null || ! $hasOrganization || $request->routeIs('admin.*') || ! TrialNotices::enabled()
+                || ($request->hasSession() && $request->session()->has('impersonator_id'))
+                || ! $currentOrganization->get()->isPersonal() || ! $user->owns($currentOrganization->get())
+                ? []
+                : ['trialNotice' => fn (): ?array => app(TrialNotices::class)->safelyForViewer(
+                    $currentOrganization->get(),
+                    $user,
+                    // O aviso inteiro (pedido em validação, oferta, botões) só no Painel e no Plano;
+                    // nas outras páginas a faixa só precisa da linha e da dispensa.
+                    $request->routeIs('dashboard', 'settings.plan.edit'),
+                )]),
             // A turma de demonstração: só a chave, e só ligada (`lapis.demo_class_enabled`).
             // Desligada, as props partilhadas ficam byte a byte como eram.
             ...(! RequireDemoClass::enabled() ? [] : ['demoClassEnabled' => true]),
