@@ -919,12 +919,13 @@ function print(): void {
                     <!-- No checkbox where there is nothing to turn on, and no
                          blank where the checkbox would have been. -->
                     <!-- Sem identidade configurada, o cabeçalho leva o nome da conta: diz-se
-                         antes de finalizar, e não só no documento já fixado. -->
+                         aqui, junto das escolhas do documento, e não só na pré-visualização
+                         e no documento já fixado. Quem a preenche é quem gere a conta. -->
                     <p v-else-if="!identity.is_configured" class="text-xs text-muted-foreground" data-testid="identity-missing-draft">
                         <span class="font-medium text-foreground">Cabeçalho do documento.</span>
                         A identidade da escola ainda não foi configurada, por isso o cabeçalho leva o nome da conta.
-                        O nome, os contactos e o logótipo da escola preenchem-se em Configurações → Identidade da escola,
-                        antes de finalizar.
+                        O nome, os contactos e o logótipo da escola preenchem-se em Configurações → Identidade da escola
+                        (por quem gere a conta), antes de finalizar.
                     </p>
                     <p v-else class="text-xs text-muted-foreground">
                         <span class="font-medium text-foreground">Logótipo da instituição.</span>
@@ -1480,7 +1481,7 @@ function print(): void {
                     </div>
 
                     <div class="mt-8 space-y-7">
-                        <section v-for="section in printable" :key="section.ulid" class="space-y-2.5">
+                        <section v-for="section in printable" :key="section.key" class="space-y-2.5">
                             <h2 class="text-[0.95rem] font-semibold leading-snug">{{ section.heading }}</h2>
                             <!-- The blocks the exported file is built from, in
                                  the order the document has them: a paragraph is
