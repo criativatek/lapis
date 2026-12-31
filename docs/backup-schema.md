@@ -425,6 +425,19 @@ leciona) e, para o que é pessoal, só o que é do próprio exportador.
 | `lesson_sequences` | `ulid`, `author_email`, `subject_ulid`, `academic_year_ulid`, `grade_level` (≤16), `name` (≤160), `items[]` (`ulid`, `summary`, `private_notes`, `resources`, `homework`, ≤16000 cada; a ordem é a do ficheiro) | **Só para a mesma conta**. A disciplina e o ano têm de resolver (viajam no ficheiro). A mesma sequência (ano, disciplina, nome) desta conta é `existing`. |
 | `student_distinctions` | `student_ulids` (o par) | A marca «são alunos diferentes» entre dois alunos que o ficheiro leva. Sem `ulid`: o par é a identidade. |
 | `students[].birth_date` | `AAAA-MM-DD` ou `null` | Escrita só num aluno criado pelo restauro; um aluno que já existe não muda. Uma data impossível ou futura lê-se como «sem data». |
+| `accompaniments[].student.birth_date`, `timetable_activities[].participants[].student.birth_date`, `timetable_activity_occurrences[].participants[].student.birth_date` | `AAAA-MM-DD` ou `null` | A data de nascimento de um aluno **sem turma** (só acompanhado ou só no apoio), com a mesma regra do nome: só viaja quando o nome viaja. Escrita só no aluno que o restauro cria. |
+| `classes[].grade_level` | texto (≤16) ou `null` | O ano de escolaridade da turma («7.º»…). Escrito só na turma que o restauro cria; numa turma que já existe não entra na comparação. Ausente num ficheiro anterior ⇒ sem ano, como antes. |
+| `interventions[].include_in_report` | booleano | «Destacar no relatório» de uma estratégia ou medida da turma (os relatórios só citam as destacadas). Ausente num ficheiro anterior ⇒ não destacada, como esse código a restaurava. |
+
+**Verificação da recuperação integral** (`tests/Feature/Backup/FullTeacherRecoveryTest.php`): o trabalho de um ano
+de uma professora fictícia, restaurado numa conta e numa organização vazias, compara-se tabela a tabela e campo a
+campo (regra em `tests/Concerns/ComparesOrganizationsTableByTable.php`) e pelos valores calculados. Encontrou e
+corrigiu, ainda dentro da v62 (por publicar), as três últimas linhas da tabela — a data de nascimento do aluno sem
+turma, o ano de escolaridade da turma e o destaque das estratégias nos relatórios — e ainda: a marca de entrada tardia (`enrollments.is_late_entry`), que não viaja e passa a derivar-se da data no
+restauro, pela regra da aplicação (inscrição posterior ao início do ano da turma); e a ligação de uma grelha do
+Ensino Superior à linha do histórico que a sua confirmação escreveu (`higher_education_grid_students.transferred_event_id`),
+que se perdia quando o restauro regenerava o ulid dessa linha. O que continua a não viajar está no teste, campo a
+campo, com o motivo.
 
 **O papel na turma conta também para o que já existe.** Uma inscrição ou uma turma que já existe no destino só
 recebe estas linhas se quem restaura puder escrever nela: a mesma recusa das turmas do ficheiro (arquivada, só

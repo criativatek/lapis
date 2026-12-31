@@ -178,7 +178,7 @@ class SupportPortabilityTest extends TestCase
         $this->assertSame('Sala 12', $activity['location']);
         $this->assertCount(2, $activity['participants']);
         $this->assertSame(['student', 'starts_on', 'ends_on'], array_keys($activity['participants'][0]));
-        $this->assertSame(['ulid', 'pseudonym_code', 'display_name'], array_keys($activity['participants'][0]['student']));
+        $this->assertSame(['ulid', 'pseudonym_code', 'display_name', 'birth_date'], array_keys($activity['participants'][0]['student']));
 
         $done = collect($backup['timetable_activity_occurrences'])->firstWhere('occurs_on', '2026-10-13');
         $this->assertSame(30, $done['duration_minutes']);

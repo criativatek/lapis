@@ -2078,6 +2078,8 @@ class GenerateDataExport
             // Novo na v8. Sem ele uma turma de apoio restaurada voltava
             // silenciosamente a ser uma turma normal.
             'is_support_class' => $class->is_support_class,
+            // Schema v62 — o ano de escolaridade da turma (7.º, 10.º…); sem ele a turma restaurada perdia-o.
+            'grade_level' => $class->grade_level,
             'status' => $class->status->value,
             'academic_year' => $class->academicYear->label,
             'academic_year_ulid' => $class->academicYear->ulid,
@@ -2264,7 +2266,7 @@ class GenerateDataExport
      * Schema v34 — a support student as it travels in the file: ulid, pseudonym
      * and (while the exporter may still read it) the identification they chose.
      *
-     * @return array{ulid: string, pseudonym_code: string, display_name: string|null}
+     * @return array{ulid: string, pseudonym_code: string, display_name: string|null, birth_date: string|null}
      */
     protected function supportStudentBlock(Student $student): array
     {
@@ -2272,6 +2274,8 @@ class GenerateDataExport
             'ulid' => $student->ulid,
             'pseudonym_code' => $student->pseudonym_code,
             'display_name' => isset($this->readableSupportStudents[$student->getKey()]) ? $student->identity?->display_name : null,
+            // Schema v62 — the date of birth, under the same rule as the name.
+            'birth_date' => isset($this->readableSupportStudents[$student->getKey()]) ? $student->identity?->birth_date?->toDateString() : null,
         ];
     }
 
@@ -2311,6 +2315,8 @@ class GenerateDataExport
                     'ulid' => $student->ulid,
                     'pseudonym_code' => $student->pseudonym_code,
                     'display_name' => $identifiable ? $student->identity?->display_name : null,
+                    // Schema v62 — the date of birth, under the same rule as the name.
+                    'birth_date' => $identifiable ? $student->identity?->birth_date?->toDateString() : null,
                 ],
                 // The principal one (the first of the list) — kept for readers of a backup ≤44.
                 'responsibility' => $accompaniment->responsibility->value,
@@ -2759,6 +2765,8 @@ class GenerateDataExport
             'concluded_on' => $intervention->concluded_on?->toDateString(),
             'review_on' => $intervention->review_on?->toDateString(),
             'available_for_reports' => $intervention->available_for_reports,
+            // Schema v62 — «destacar no relatório»: sem ele a estratégia restaurada deixava de ser citada nos relatórios.
+            'include_in_report' => $intervention->include_in_report,
             'support_measure_level' => $intervention->support_measure_level,
             'support_measure_code' => $intervention->support_measure_code,
             'evaluation_adaptation_code' => $intervention->evaluation_adaptation_code,

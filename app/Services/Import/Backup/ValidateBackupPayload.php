@@ -188,7 +188,7 @@ class ValidateBackupPayload
                 return $this->validProfileVersionPeriodRow($row, $rowIssues);
             }),
 
-            'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'status', 'academic_year', 'academic_year_ulid', 'subject', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
+            'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'grade_level', 'status', 'academic_year', 'academic_year_ulid', 'subject', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validClassRow($row, $rowIssues);
             }),
             'students' => $this->whitelistRows($decoded, 'students', ['ulid', 'pseudonym_code', 'display_name', 'school_number', 'birth_date'], function (array $row) use (&$rowIssues): ?array {
@@ -254,7 +254,7 @@ class ValidateBackupPayload
                 'ulid', 'class_ulid', 'enrollment_ulid', 'participant_enrollment_ulids', 'academic_period_ulid', 'domain_ulid',
                 'target_type', 'intervention_type', 'motive_code', 'motive_label', 'strategy_code', 'strategy_label',
                 'objective', 'domain_relation', 'title', 'description', 'description_source', 'status', 'started_on',
-                'expected_end_on', 'concluded_on', 'review_on', 'available_for_reports', 'support_measure_level',
+                'expected_end_on', 'concluded_on', 'review_on', 'available_for_reports', 'include_in_report', 'support_measure_level',
                 'support_measure_code', 'evaluation_adaptation_code', 'legal_mapping_source', 'legal_framework_code', 'created_batch_ulid', 'support_measures', 'created_by_email',
                 // v50 (EE06) — the content of a curricular adaptation.
                 'curricular_changes', 'curricular_expectations', 'curricular_assessment',
@@ -880,6 +880,8 @@ class ValidateBackupPayload
             // definição, uma turma normal. Qualquer valor que não seja o
             // booleano true também o é.
             'is_support_class' => ($row['is_support_class'] ?? false) === true,
+            // Schema v62 — o ano de escolaridade (≤16, como no formulário da turma); ausente ou inválido ⇒ sem ano.
+            'grade_level' => is_string($row['grade_level'] ?? null) && trim($row['grade_level']) !== '' && mb_strlen($row['grade_level']) <= 16 ? $row['grade_level'] : null,
             'status' => $row['status'],
             'academic_year' => $row['academic_year'],
             // Schema v56 — a referência estável do ano; ausente num ficheiro ≤55 (resolve-se pela designação).
@@ -927,12 +929,22 @@ class ValidateBackupPayload
         // Schema v62 — the date of birth. Absent (≤61) ⇒ no key, so an older file plans exactly as before. A value
         // that is not a real date in the past is read as «not recorded», never a refused student.
         if (array_key_exists('birth_date', $row) && $row['birth_date'] !== null) {
-            $birthDate = $this->nullableDate($row['birth_date']);
-            $student['birth_date'] = $birthDate !== null && checkdate((int) substr($birthDate, 5, 2), (int) substr($birthDate, 8, 2), (int) substr($birthDate, 0, 4))
-                && $birthDate >= '1900-01-01' && $birthDate <= now()->toDateString() ? $birthDate : null;
+            $student['birth_date'] = $this->pastBirthDate($row['birth_date']);
         }
 
         return $student;
+    }
+
+    /**
+     * A date of birth as the restore accepts it: a real date, from 1900 to today. Anything else is «not
+     * recorded» — never a refused student.
+     */
+    private function pastBirthDate(mixed $raw): ?string
+    {
+        $birthDate = $this->nullableDate($raw);
+
+        return $birthDate !== null && checkdate((int) substr($birthDate, 5, 2), (int) substr($birthDate, 8, 2), (int) substr($birthDate, 0, 4))
+            && $birthDate >= '1900-01-01' && $birthDate <= now()->toDateString() ? $birthDate : null;
     }
 
     /**
@@ -1865,6 +1877,8 @@ class ValidateBackupPayload
             'concluded_on' => $this->nullableDate($row['concluded_on'] ?? null),
             'review_on' => $this->nullableDate($row['review_on'] ?? null),
             'available_for_reports' => $this->nullableBool($row['available_for_reports'] ?? null) ?? true,
+            // Schema v62 — ausente num ficheiro anterior ⇒ como esse código o restaurava (não destacada).
+            'include_in_report' => $this->nullableBool($row['include_in_report'] ?? null) ?? false,
             'support_measure_level' => $this->nullableString($row['support_measure_level'] ?? null),
             'support_measure_code' => $this->nullableString($row['support_measure_code'] ?? null),
             'evaluation_adaptation_code' => $this->nullableString($row['evaluation_adaptation_code'] ?? null),
@@ -3048,6 +3062,11 @@ class ValidateBackupPayload
 
             $block = ['ulid' => $student['ulid'], 'pseudonym_code' => $code, 'display_name' => $name === '' ? null : $name];
 
+            // Schema v62 — the date of birth of a student identified in the file (absent ⇒ none).
+            if (($student['birth_date'] ?? null) !== null && $block['display_name'] !== null) {
+                $block['birth_date'] = $this->pastBirthDate($student['birth_date']);
+            }
+
             if ($sessionRows) {
                 $presence = is_string($entry['presence'] ?? null) ? SessionPresence::tryFrom($entry['presence']) : null;
                 $observation = $entry['observation'] ?? null;
@@ -3188,6 +3207,8 @@ class ValidateBackupPayload
                 'ulid' => $student['ulid'],
                 'pseudonym_code' => $code,
                 'display_name' => $name === '' ? null : $name,
+                // Schema v62 — the date of birth of a student identified in the file (absent ⇒ none).
+                'birth_date' => $name === null || $name === '' ? null : $this->pastBirthDate($student['birth_date'] ?? null),
             ],
             'responsibility' => $responsibility->value,
             'responsibilities' => $responsibilities,

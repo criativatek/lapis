@@ -23,7 +23,9 @@ use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
 use App\Support\Import\Backup\RestoreBlockedException;
 use App\Support\Tenancy\CurrentOrganization;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -676,6 +678,8 @@ class ExecuteDataImport
                     'subject_id' => $row['subject_id'] ?? $this->resolveId($row['subject_ulid'] ?? null, $subjectsByUlid),
                     'label' => $row['label'],
                     'is_support_class' => ($row['is_support_class'] ?? false) === true,
+                    // Schema v62 — ausente num ficheiro anterior ⇒ sem ano de escolaridade, como antes.
+                    'grade_level' => $row['grade_level'] ?? null,
                     'status' => $row['status'],
                     'assessment_profile_version_id' => $profileVersionId,
                 ]);
@@ -760,6 +764,8 @@ class ExecuteDataImport
     {
         $byUlid = [];
         $created = 0;
+        /** @var array<int, CarbonInterface|null> $yearStarts */
+        $yearStarts = [];
 
         foreach ($rows as $row) {
             // `history_anchor` (issue #189): an enrolment whose state changed since the
@@ -781,6 +787,10 @@ class ExecuteDataImport
                 continue;
             }
 
+            // A marca de entrada tardia não viaja: deriva-se da data, pela regra da aplicação
+            // (`StudentEnrollmentService`: inscrição posterior ao início do ano da turma).
+            $yearStarts[$classId] ??= SchoolClass::query()->with('academicYear')->find($classId)?->academicYear?->starts_on;
+
             $enrollment = new Enrollment;
             $enrollment->forceFill([
                 'ulid' => $this->writableUlid($row),
@@ -791,6 +801,7 @@ class ExecuteDataImport
                 'enrolled_on' => $row['enrolled_on'],
                 'left_on' => $row['left_on'],
                 'class_number' => $row['class_number'],
+                'is_late_entry' => $yearStarts[$classId] !== null && Carbon::parse((string) $row['enrolled_on'])->greaterThan($yearStarts[$classId]),
             ]);
             $enrollment->save();
             $byUlid[$row['ulid']] = $enrollment->getKey();

@@ -1247,6 +1247,7 @@ class BuildImportPlan
                 'subject_ulid' => $subject['ulid'] ?? null,
                 'subject_id' => $subjectId,
                 'is_support_class' => $row['is_support_class'] ?? false,
+                'grade_level' => $row['grade_level'] ?? null,
                 'status' => $row['status'],
                 'assessment_profile_version_ulid' => $profileVersionId === null ? $profileVersionUlid : null,
                 'assessment_profile_version_id' => $profileVersionId,

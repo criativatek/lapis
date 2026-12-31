@@ -193,11 +193,13 @@ class WriteHigherEducation
             ];
         }
 
-        $counts['higher_education_score_events_created'] = $this->writeEvents($rows['higher_education_score_events'] ?? [], $canonical, $organization, $classesByUlid, $enrollmentsByUlid, $componentIds, $attemptIds);
+        /** @var array<string, int> $eventIds the events this restore wrote, by the file's ulid */
+        $eventIds = [];
+        $counts['higher_education_score_events_created'] = $this->writeEvents($rows['higher_education_score_events'] ?? [], $canonical, $organization, $classesByUlid, $enrollmentsByUlid, $componentIds, $attemptIds, $eventIds);
 
         $counts['higher_education_corrections_created'] = $this->writeCorrections($rows['higher_education_corrections'] ?? [], $canonical, $organization, $classesByUlid, $enrollmentsByUlid);
 
-        $counts['higher_education_grids_created'] = $this->writeGrids($rows['higher_education_grids'] ?? [], $organization, $classesByUlid, $enrollmentsByUlid, $componentIds, $attemptIds);
+        $counts['higher_education_grids_created'] = $this->writeGrids($rows['higher_education_grids'] ?? [], $organization, $classesByUlid, $enrollmentsByUlid, $componentIds, $attemptIds, $eventIds);
 
         if ($needsOrigin) {
             $counts['higher_education_score_events_created'] += $this->writeOrigins($cells, $importedFrom, $organization, $actor);
@@ -245,7 +247,8 @@ class WriteHigherEducation
 
     /**
      * Schema v59 — cada grelha `new` entra inteira: questões, células e estados. A ligação à linha do
-     * histórico que a confirmação escreveu só se refaz quando essa linha manteve o ulid; sem ela a
+     * histórico que a confirmação escreveu refaz-se pela linha que esta restauração escreveu (mesmo com o
+     * ulid regenerado) ou, se essa linha já estava no destino, pelo ulid; só sem nenhuma das duas a
      * classificação passa a contar como lançada à mão, e substituí-la volta a pedir confirmação.
      *
      * @param  array<int, array<string, mixed>>  $gridRows
@@ -253,8 +256,9 @@ class WriteHigherEducation
      * @param  array<string, int>  $enrollmentsByUlid
      * @param  array<string, int>  $componentIds
      * @param  array<string, int>  $attemptIds
+     * @param  array<string, int>  $eventIds  the score events this restore wrote, by the file's ulid
      */
-    private function writeGrids(array $gridRows, Organization $organization, array $classesByUlid, array $enrollmentsByUlid, array $componentIds, array $attemptIds): int
+    private function writeGrids(array $gridRows, Organization $organization, array $classesByUlid, array $enrollmentsByUlid, array $componentIds, array $attemptIds, array $eventIds = []): int
     {
         $organizationId = (int) $organization->getKey();
         $written = 0;
@@ -307,8 +311,11 @@ class WriteHigherEducation
                     'enrollment_id' => $this->resolveRequiredId($student['enrollment_ulid'], $enrollmentsByUlid, 'inscrição da grelha de correção'),
                     'status' => $student['status'], 'version' => $student['version'], 'updated_by' => $student['updated_by'],
                     'comment' => $student['comment'], 'comment_version' => $student['comment_version'],
+                    // O evento que esta mesma restauração escreveu (o ulid do ficheiro pode ter sido regenerado,
+                    // se já existia noutra conta) ou, se já estava no destino, o desta unidade com esse ulid.
                     'transferred_event_id' => $student['transferred_event_ulid'] === null ? null
-                        : HigherEducationScoreEvent::query()->where('class_id', $classId)->where('ulid', $student['transferred_event_ulid'])->value('id'),
+                        : ($eventIds[(string) $student['transferred_event_ulid']]
+                            ?? HigherEducationScoreEvent::query()->where('class_id', $classId)->where('ulid', $student['transferred_event_ulid'])->value('id')),
                     'transferred_attempt_id' => $student['transferred_attempt_ulid'] === null ? null : ($attemptIds[(string) $student['transferred_attempt_ulid']] ?? null),
                 ])->save();
             }
@@ -342,8 +349,9 @@ class WriteHigherEducation
      * @param  array<string, int>  $enrollmentsByUlid
      * @param  array<string, int>  $componentIds
      * @param  array<string, int>  $attemptIds
+     * @param  array<string, int>  $eventIds  filled with the events written, by the file's ulid
      */
-    private function writeEvents(array $eventRows, array $canonical, Organization $organization, array $classesByUlid, array $enrollmentsByUlid, array $componentIds, array $attemptIds): int
+    private function writeEvents(array $eventRows, array $canonical, Organization $organization, array $classesByUlid, array $enrollmentsByUlid, array $componentIds, array $attemptIds, array &$eventIds = []): int
     {
         $texts = [];
 
@@ -374,6 +382,7 @@ class WriteHigherEducation
                 'operation_ulid' => $row['operation_ulid'], 'recorded_by' => $row['recorded_by'],
                 'created_at' => Carbon::parse((string) $row['created_at'])->setTimezone((string) config('app.timezone'))->format('Y-m-d H:i:s'),
             ])->save();
+            $eventIds[(string) $row['ulid']] = (int) $event->getKey();
             $written++;
         }
 

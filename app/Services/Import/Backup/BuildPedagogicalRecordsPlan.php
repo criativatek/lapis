@@ -333,7 +333,7 @@ class BuildPedagogicalRecordsPlan
                 'objective' => $row['objective'], 'domain_relation' => $row['domain_relation'], 'title' => $row['title'],
                 'description' => $row['description'], 'description_source' => $row['description_source'], 'status' => $row['status'],
                 'started_on' => $row['started_on'], 'expected_end_on' => $row['expected_end_on'], 'concluded_on' => $row['concluded_on'],
-                'review_on' => $row['review_on'], 'available_for_reports' => $row['available_for_reports'],
+                'review_on' => $row['review_on'], 'available_for_reports' => $row['available_for_reports'], 'include_in_report' => $row['include_in_report'] ?? false,
                 'support_measure_level' => $row['support_measure_level'], 'support_measure_code' => $row['support_measure_code'],
                 'evaluation_adaptation_code' => $row['evaluation_adaptation_code'], 'legal_mapping_source' => $row['legal_mapping_source'],
                 // Carried through the plan or the write never sees it: the
