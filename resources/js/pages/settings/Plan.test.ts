@@ -12,6 +12,7 @@ type MockForm = Record<string, unknown> & {
 };
 
 const mocks = vi.hoisted(() => ({
+    pageProps: { impersonating: null } as Record<string, unknown>,
     forms: [] as MockForm[],
     withdraw: vi.fn(),
 }));
@@ -42,7 +43,7 @@ vi.mock('@inertiajs/vue3', () => ({
 
         return form;
     },
-    usePage: () => ({ props: { impersonating: null } }),
+    usePage: () => ({ props: mocks.pageProps }),
     router: { delete: mocks.withdraw },
 }));
 
@@ -123,6 +124,7 @@ function trialForm(): MockForm {
 }
 
 afterEach(() => {
+    mocks.pageProps = { impersonating: null };
     mocks.forms.length = 0;
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
 });
@@ -646,5 +648,91 @@ describe('settings/Plan — áreas experimentais', () => {
                 .get('[data-test="withdraw-request"]')
                 .attributes('data-variant'),
         ).toBe('link');
+    });
+});
+
+/*
+ * Com o aviso de fim do período experimental, a página tem UM bloco sobre o
+ * período: o aviso, com as datas e a oferta de subscrição lá dentro, sem o
+ * bloco antigo nem a oferta repetida, e o pedido em validação dito uma vez.
+ */
+describe('settings/Plan — com o aviso de fim do período experimental', () => {
+    it('junta o aviso, as datas e a oferta num só bloco', () => {
+        mocks.pageProps = {
+            impersonating: null,
+            trialNotice: {
+                stage: 'seven_days',
+                title: 'Ainda tem 7 dias para explorar o Lapispro Pro',
+                paragraphs: ['O seu período experimental termina em 04/02/2027.'],
+                strip: 'O seu período experimental Pro termina em 04/02/2027.',
+                endsAt: '04/02/2027',
+                daysLeft: 7,
+                dismissed: false,
+                stripDismissed: false,
+                pending: { message: 'O seu pedido de adesão está em validação.', label: 'Ver os dados para pagamento', href: '/settings/plan/checkout/01X' },
+                offer: null,
+                actions: [{ label: 'Conhecer as vantagens do Pro', href: '/planos#comparar', primary: false, id: 'advantages' }],
+                dismissUrl: '/settings/plan/trial-notice/seven_days/dismissal',
+            },
+        };
+
+        const wrapper = mountPage({
+            state: 'trial_active',
+            trial: { starts_at: '2027-01-05T10:00:00+00:00', ends_at: '2027-02-04T10:00:00+00:00', days_remaining: 7 },
+            subscribe: { price: '29,90 €', standardPrice: '49,90 €', isFounder: true, isRenewal: false, seatsRemaining: 200, pendingUlid: '01X', pendingReference: 'LPRO-ABC' },
+        });
+
+        const card = wrapper.find('[data-test="trial-notice-plan"]');
+        expect(card.find('[data-test="plan-trial-dates"]').text()).toMatch(/^Iniciado em .+\. Termina em .+\. Não é renovado automaticamente\.$/);
+        expect(card.find('[data-test="plan-trial-dates"]').text()).not.toContain('restante');
+        // Dentro do aviso, sem a contagem de lugares.
+        expect(card.text()).not.toContain('restam');
+        expect(card.find('[data-test="plan-subscribe"]').exists()).toBe(true);
+        expect(wrapper.findAll('[data-test="plan-subscribe"]')).toHaveLength(1);
+        expect(wrapper.text()).not.toContain('Período experimental Pro ativo');
+        // O pedido em validação aparece uma só vez (no bloco da subscrição).
+        expect(wrapper.text().match(/LPRO-ABC/g)).toHaveLength(1);
+        expect(wrapper.find('[data-test="trial-notice-pending"]').exists()).toBe(false);
+    });
+
+    function notice(stage: string, title: string) {
+        return {
+            stage,
+            title,
+            paragraphs: ['Texto.'],
+            strip: 'Linha.',
+            endsAt: '04/02/2027',
+            daysLeft: 3,
+            dismissed: false,
+            stripDismissed: false,
+            pending: null,
+            offer: null,
+            actions: [],
+            dismissUrl: `/settings/plan/trial-notice/${stage}/dismissal`,
+        };
+    }
+
+    it('na etapa dos 3 dias diz o início e o fim, sem contagem de dias', () => {
+        mocks.pageProps = { impersonating: null, trialNotice: notice('three_days', 'Faltam 3 dias para terminar o seu período experimental') };
+
+        const wrapper = mountPage({
+            state: 'trial_active',
+            trial: { starts_at: '2027-01-05T10:00:00+00:00', ends_at: '2027-02-04T10:00:00+00:00', days_remaining: 3 },
+        });
+
+        const dates = wrapper.find('[data-test="plan-trial-dates"]').text();
+        expect(dates).toContain('Termina em 04/02/2027');
+        expect(dates).toContain('Não é renovado automaticamente.');
+        expect(dates).not.toMatch(/dia\(s\)|restante/);
+    });
+
+    it('depois do fim mostra só o aviso, sem o bloco antigo do plano', () => {
+        mocks.pageProps = { impersonating: null, trialNotice: notice('ended', 'O seu período experimental terminou') };
+
+        const wrapper = mountPage({ state: 'trial_expired', currentPlanName: 'Base', trial: null });
+
+        expect(wrapper.find('[data-test="trial-notice-plan"]').text()).toContain('O seu período experimental terminou');
+        expect(wrapper.find('[data-test="plan-trial-dates"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('O período experimental Pro já foi utilizado.');
     });
 });
