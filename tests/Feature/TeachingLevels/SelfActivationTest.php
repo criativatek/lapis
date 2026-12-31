@@ -34,7 +34,7 @@ class SelfActivationTest extends TestCase
     private function account(bool $enabled = true, ?string $until = '2027-08-31'): void
     {
         config([
-            'lapis.higher_education.self_service_enabled' => $enabled,
+            'lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => $enabled,
             'lapis.higher_education.experimental_until' => $until,
         ]);
         $this->seed(EntitlementsSeeder::class);
@@ -190,7 +190,7 @@ class SelfActivationTest extends TestCase
 
     public function test_higher_students_have_their_own_experimental_limit(): void
     {
-        config(['lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_student_limit' => 2]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_student_limit' => 2]);
         $this->higherUnit(2);
         $this->asSelfActivated();
         $third = fn () => $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/estudantes", ['name' => 'Estudante Fictício 3', 'number' => 'F03']);
@@ -198,7 +198,7 @@ class SelfActivationTest extends TestCase
         $third()->assertSessionHasErrors('limit');
 
         // O limite anda com a exclusão do limite do plano: desligar a chave não o retira.
-        config(['lapis.higher_education.self_service_enabled' => false]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => false]);
         $third()->assertSessionHasErrors('limit');
 
         config(['lapis.higher_education.experimental_student_limit' => 0]);
@@ -270,7 +270,7 @@ class SelfActivationTest extends TestCase
     {
         $this->account(until: now()->addDays(10)->toDateString());
         $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')]);
-        config(['lapis.higher_education.self_service_enabled' => false]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => false]);
 
         $this->get('/superior')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->where('higherExperiment.syntheticDataOnly', true)
@@ -280,7 +280,7 @@ class SelfActivationTest extends TestCase
         config(['lapis.higher_education.real_data_enabled' => true]);
         $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page->where('higherExperiment.syntheticDataOnly', true));
 
-        config(['lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_until' => '2020-01-01']);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_until' => '2020-01-01']);
         $this->travel(20)->days();
         app(Entitlements::class)->flush();
         $this->get('/settings/education-levels')->assertInertia(fn (AssertableInertia $page) => $page->where('higherAccess', 'ended'));

@@ -26,7 +26,7 @@ class FirstAccessTest extends TestCase
 
     private function selfService(bool $enabled): void
     {
-        config(['lapis.higher_education.self_service_enabled' => $enabled]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => $enabled]);
     }
 
     private function register(string $email = 'nova@example.test'): User

@@ -30,7 +30,7 @@ class TeachingLevelPreferenceTest extends TestCase
 
     public function test_with_the_key_off_the_page_and_the_shared_props_are_as_before(): void
     {
-        config(['lapis.higher_education.self_service_enabled' => false]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => false]);
         $teacher = $this->teacher();
 
         $this->actingAs($teacher)->get('/settings/education-levels')->assertForbidden();
@@ -42,7 +42,7 @@ class TeachingLevelPreferenceTest extends TestCase
 
     public function test_with_the_key_on_everybody_reaches_the_page_and_may_change_the_choice(): void
     {
-        config(['lapis.higher_education.self_service_enabled' => true]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => true]);
         $teacher = $this->teacher();
 
         $this->actingAs($teacher)->get('/settings/education-levels')->assertOk()
@@ -59,7 +59,7 @@ class TeachingLevelPreferenceTest extends TestCase
 
     public function test_only_the_three_values_are_accepted_and_nobody_elses_account_changes(): void
     {
-        config(['lapis.higher_education.self_service_enabled' => true]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => true]);
         $teacher = $this->teacher();
         $other = $this->teacher();
 
@@ -74,7 +74,7 @@ class TeachingLevelPreferenceTest extends TestCase
 
     public function test_the_preference_does_not_travel_with_the_authenticated_user(): void
     {
-        config(['lapis.higher_education.self_service_enabled' => false]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => false]);
         $teacher = $this->teacher();
         $teacher->forceFill(['teaching_levels' => TeachingLevels::Both])->save();
 
@@ -84,7 +84,7 @@ class TeachingLevelPreferenceTest extends TestCase
 
     public function test_during_technical_access_the_page_is_read_only(): void
     {
-        config(['lapis.higher_education.self_service_enabled' => true]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => true]);
         $teacher = $this->teacher();
         $session = ['impersonator_id' => $this->teacher()->id];
 
