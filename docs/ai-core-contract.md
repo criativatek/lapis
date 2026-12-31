@@ -716,7 +716,7 @@ Um ecrã pergunta `isAvailableFor($useCase, $class)`, não `isAvailable($capabil
 os outros dão `provider_not_approved` e não se podem escolher no backoffice. Um fornecedor aprovado só recebe
 pedidos a partir da data da versão da lista de subcontratantes que o identifica (`AiProviderListing`, as mesmas
 condições que `LegalDocuments::subprocessors()`, sem a pré-visualização): antes dela, ou sem data, dá
-`provider_not_listed` (também na credencial de administração) e o backoffice recusa ativá-lo. O motor simulado
+`provider_not_listed` (também na credencial de administração, no catálogo de modelos e na experiência de outro motor), a recusa fica registada com esse motivo, e o backoffice recusa ligar a IA ou mudar para esse fornecedor. O motor simulado
 não é um fornecedor. As exclusões acima não dependem
 do fornecedor, do modelo nem da configuração. O conteúdo clínico é recusado por `FreeTextGuard` e as medidas
 reservadas ficam fora dos contextos (`MeasureDisclosure`), antes de qualquer fornecedor.

@@ -2,14 +2,25 @@
 
 namespace Tests\Feature\Ai;
 
+use App\Models\AiUsageEvent;
+use App\Models\Module;
+use App\Models\OrganizationModuleOverride;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Services\Ai\AiModelCatalog;
 use App\Services\Ai\AiModelList;
 use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\AiUnavailable;
+use App\Services\Ai\Gateway\AiAsk;
+use App\Services\Ai\Gateway\AiGateway;
+use App\Services\Ai\Gateway\AiUseCase;
+use App\Services\Ai\Providers\AnthropicProvider;
+use App\Support\Entitlements\Entitlements;
 use App\Support\Legal\AiProviderListing;
 use App\Support\Legal\LegalDocuments;
+use App\Support\Privacy\AiPayloadSanitizer;
+use App\Support\Tenancy\CurrentOrganization;
+use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -218,7 +229,160 @@ class AiProviderListingTest extends TestCase
         $this->assertTrue((bool) PlatformSetting::current()->ai_enabled);
     }
 
+    // ------------------------------------------------------------- a porta
+
+    #[Test]
+    public function a_request_through_the_gateway_before_the_date_sends_nothing_and_records_why(): void
+    {
+        $this->setDates('2026-12-07', null);
+        $this->forbidBuildingTheAnthropicAdapter();
+        $exempt = $this->exemptAccount();
+
+        try {
+            $this->askAs($exempt);
+            $this->fail('A request left before the date of the list.');
+        } catch (AiUnavailable $exception) {
+            $this->assertSame('provider_not_listed', $exception->reason());
+        }
+
+        $this->assertTrue(AiUsageEvent::query()->where('status', 'blocked')->where('error_category', 'provider_not_listed')->exists());
+        $this->assertFalse(AiUsageEvent::query()->where('error_category', 'provider_unavailable')->exists());
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function a_regular_account_is_refused_the_same_way(): void
+    {
+        $this->setDates(null, null);
+        $this->forbidBuildingTheAnthropicAdapter();
+        $teacher = User::factory()->create();
+        $this->seed(EntitlementsSeeder::class);
+        OrganizationModuleOverride::withoutGlobalScope('organization')->create([
+            'organization_id' => $teacher->personalOrganization()->getKey(),
+            'module_id' => Module::where('key', 'help_assistant')->firstOrFail()->getKey(),
+            'enabled' => true,
+        ]);
+        app(Entitlements::class)->flush();
+
+        try {
+            $this->askAs($teacher);
+            $this->fail('A request left before the date of the list.');
+        } catch (AiUnavailable $exception) {
+            $this->assertSame('provider_not_listed', $exception->reason());
+        }
+
+        $this->assertTrue(AiUsageEvent::query()->where('user_id', $teacher->getKey())->where('error_category', 'provider_not_listed')->exists());
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function the_administration_test_before_the_date_is_not_blamed_on_the_credential(): void
+    {
+        $this->setDates('2026-12-07', null);
+        $this->forbidBuildingTheAnthropicAdapter();
+        $exempt = $this->exemptAccount();
+
+        try {
+            app(AiGateway::class)->testAdministrationCredential($this->platformAsk(), $exempt);
+            $this->fail('The administration test left before the date of the list.');
+        } catch (AiUnavailable $exception) {
+            $this->assertSame('provider_not_listed', $exception->reason());
+        }
+
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function trying_a_candidate_vendor_before_its_date_sends_nothing(): void
+    {
+        $this->setDates(null, null);
+        config(['lapis.ai.driver' => 'fake']);
+        $this->forbidBuildingTheAnthropicAdapter();
+
+        try {
+            app(AiGateway::class)->askCandidate($this->platformAsk(), [
+                'lapis.ai.driver' => 'anthropic',
+                'lapis.ai.model' => 'claude-sonnet-5-5',
+            ]);
+            $this->fail('A candidate vendor was asked before the date of its list.');
+        } catch (AiUnavailable $exception) {
+            $this->assertSame('provider_not_listed', $exception->reason());
+        }
+
+        $this->assertSame('fake', config('lapis.ai.driver'), 'The candidate configuration must not stay in force.');
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function the_model_catalogue_of_a_vendor_outside_the_list_is_not_asked(): void
+    {
+        $this->setDates('2026-12-07', null);
+
+        $list = app(AiModelCatalog::class)->enabling(fn () => app(AiModelCatalog::class)->for('anthropic', refresh: true));
+
+        $this->assertSame(AiModelList::UNSUPPORTED, $list->status);
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function with_the_ai_already_on_the_other_settings_can_still_be_saved(): void
+    {
+        $this->setDates(null, null);
+        PlatformSetting::current()->forceFill(['ai_enabled' => true, 'ai_provider' => 'anthropic', 'ai_model' => 'claude-sonnet-5-5'])->save();
+
+        $this->actingAs($this->admin())->put('/admin/ai', [
+            'ai_enabled' => true,
+            'ai_provider' => 'anthropic',
+            'ai_model' => 'claude-sonnet-5-5',
+            'ai_timeout_seconds' => 25,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(25, PlatformSetting::current()->ai_timeout_seconds);
+        $this->assertSame('provider_not_listed', app(AiTextProviders::class)->unavailableReason());
+        Http::assertNothingSent();
+    }
+
     // ----------------------------------------------------------------- helpers
+
+    private function forbidBuildingTheAnthropicAdapter(): void
+    {
+        $this->app->bind(AnthropicProvider::class, function (): never {
+            $this->fail('The Anthropic adapter was built for a vendor outside the list.');
+        });
+    }
+
+    private function exemptAccount(): User
+    {
+        $user = User::factory()->create();
+        config([
+            'lapis.ai.budget.exempt_user_ids' => (string) $user->getKey(),
+            'lapis.ai.admin_key' => 'CHAVE-ADMINISTRACAO-FICTICIA-0000',
+        ]);
+
+        return $user;
+    }
+
+    private function askAs(User $user): void
+    {
+        app(CurrentOrganization::class)->set($user->personalOrganization());
+
+        app(AiGateway::class)->ask(new AiAsk(
+            useCase: AiUseCase::HelpAnswer,
+            instruction: 'Responde OK.',
+            content: app(AiPayloadSanitizer::class)->sanitise('Teste.'),
+            promptVersion: 'teste/1',
+        ), $user);
+    }
+
+    private function platformAsk(): AiAsk
+    {
+        return new AiAsk(
+            useCase: AiUseCase::AdminConnectionTest,
+            instruction: 'Responde exclusivamente com a palavra OK.',
+            content: app(AiPayloadSanitizer::class)->sanitise('Teste de ligação.'),
+            promptVersion: 'lapis-connection-test/1',
+        );
+    }
 
     private function setDates(?string $first, ?string $second): void
     {

@@ -130,10 +130,15 @@ class UpdateAiSettingsRequest extends FormRequest
             $model = (string) ($modelInput ?? config('lapis.ai.environment_model', config('lapis.ai.model')));
             $enabled = $this->boolean('ai_enabled');
 
-            // NENHUM FORNECEDOR ANTES DA DATA DA LISTA. Ligar, ou manter ligado, um fornecedor
+            // NENHUM FORNECEDOR ANTES DA DATA DA LISTA. LIGAR a IA, ou mudar para um fornecedor,
             // que a lista de subcontratantes em vigor ainda não identifica é recusado antes de
-            // qualquer consulta ao fornecedor. Desligar continua sempre aceite.
-            if ($enabled && is_string($provider) && ! app(AiTextProviders::class)->isListed($provider)) {
+            // qualquer consulta ao fornecedor. Gravar o resto com a IA já ligada continua aceite
+            // (o motor fica indisponível na mesma, com o motivo `provider_not_listed`), e
+            // desligar também.
+            $switchingOn = $settings?->ai_enabled !== true;
+            $changingProvider = $providerInput !== $storedProvider;
+
+            if ($enabled && ($switchingOn || $changingProvider) && is_string($provider) && ! app(AiTextProviders::class)->isListed($provider)) {
                 $validator->errors()->add('ai_provider', 'O fornecedor escolhido ainda não consta da lista de subcontratantes em vigor e não pode ser ativado antes da data dessa lista.');
 
                 return;

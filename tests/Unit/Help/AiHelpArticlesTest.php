@@ -46,7 +46,8 @@ class AiHelpArticlesTest extends TestCase
             'privacidade da IA' => ['privacidade da IA', 'ai.privacy'],
             'pseudonimização' => ['pseudonimização', 'ai.privacy'],
             'a IA pode errar' => ['a IA pode errar', 'ai.how-it-works'],
-            'confirmar o que a IA escreve' => ['confirmar o que a IA escreve', 'ai.how-it-works'],
+            'literacia em IA' => ['literacia em IA', 'ai.how-it-works'],
+            'a IA engana-se' => ['a IA engana-se', 'ai.how-it-works'],
         ];
     }
 
@@ -67,6 +68,39 @@ class AiHelpArticlesTest extends TestCase
                 $results->first()->id,
             ),
         );
+    }
+
+    /**
+     * Perguntas que NÃO são sobre a IA e que um artigo de literacia com palavras
+     * gerais («erro», «confirmar») roubava: nem o pesquisador nem o assistente, que
+     * lê os três primeiros artigos da pesquisa, podem passar a receber
+     * `ai.how-it-works` no lugar do artigo que lhes responde.
+     *
+     * @return array<string, array{0: string, 1: list<string>}>
+     */
+    public static function questionsThatAreNotAboutAi(): array
+    {
+        return [
+            'confirmar uma classificação' => ['como confirmar uma classificação', ['results.record', 'assessment.continuity', 'classifications.rectify']],
+            'confirmar o email' => ['como confirmar o meu email', ['account.activity']],
+            'a conta deu erro' => ['a minha conta deu erro', ['classifications.rectify', 'reports.meeting-without-internet']],
+            'erro na importação' => ['erro na importação', ['classifications.rectify', 'classes.characterisation.measures', 'students.import']],
+            'corrigir um erro numa classificação' => ['corrigir um erro numa classificação', ['classifications.rectify', 'results.record']],
+        ];
+    }
+
+    /** @param list<string> $kept */
+    #[DataProvider('questionsThatAreNotAboutAi')]
+    #[Test]
+    public function the_ai_literacy_article_does_not_take_a_question_that_is_not_about_ai(string $query, array $kept): void
+    {
+        $top = (new HelpCenter)->search($query)->take(3)->map(fn (HelpArticle $article): string => $article->id)->all();
+
+        $this->assertNotContains('ai.how-it-works', $top, "«{$query}» reached the AI literacy article: ".implode(', ', $top));
+
+        foreach ($kept as $id) {
+            $this->assertContains($id, $top, "«{$query}» no longer reaches {$id} in the first three: ".implode(', ', $top));
+        }
     }
 
     /**

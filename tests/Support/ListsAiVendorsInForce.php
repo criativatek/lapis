@@ -16,6 +16,8 @@ trait ListsAiVendorsInForce
         config([
             'lapis.legal.ai_provider_effective_from' => '2026-01-01',
             'lapis.legal.ai_second_provider_effective_from' => '2026-01-01',
+            // Sem a versão do ensino superior, que retiraria a Google da lista.
+            'lapis.legal.higher_education_effective_from' => null,
         ]);
     }
 }
