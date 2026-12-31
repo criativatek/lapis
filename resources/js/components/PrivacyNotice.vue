@@ -411,6 +411,10 @@ function dismiss(): void {
             Atualizámos a Política de Privacidade e o Acordo de Tratamento de
             Dados: descrevem agora a área Educação Especial e Inclusão — o que
             regista, quem lhe acede e como é protegida.
+            <span data-test="privacy-notice-special-education-support">
+                Durante um acesso técnico da nossa equipa, o conteúdo da área
+                não é mostrado, exportado, impresso nem descarregado.
+            </span>
         </span>
         <span
             v-if="termsResponsibility && !termsResponsibility.in_force"
