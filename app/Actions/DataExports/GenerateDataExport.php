@@ -516,6 +516,12 @@ class GenerateDataExport
             ->merge($profiles->pluck('subject_id'))->merge($domains->pluck('subject_id'))
             // Schema v62 — the subject of a lesson sequence.
             ->merge($completeness['references']['subject_ids'])->filter()->unique())->get();
+
+        // Schema v62 — numa conta pessoal, todas as disciplinas são do professor: também as que ainda não têm
+        // turma, perfil nem sequência. Numa instituição as disciplinas são da escola e só viajam as que a cópia usa.
+        if ($organization->isPersonal()) {
+            $subjects = $subjects->merge(Subject::query()->whereNotIn('id', $subjects->modelKeys())->get())->values();
+        }
         // Schema v62 — the exceptions to the school calendar of the years this file carries.
         $calendarExceptionRows = app(CompletenessBackupRows::class)->calendarExceptions($academicYears);
 
@@ -2081,6 +2087,8 @@ class GenerateDataExport
             // Schema v62 — o ano de escolaridade da turma (7.º, 10.º…); sem ele a turma restaurada perdia-o.
             'grade_level' => $class->grade_level,
             'status' => $class->status->value,
+            // Schema v62 — a data de arquivo: sem ela, uma turma arquivada voltava como ativa.
+            'archived_at' => $class->archived_at?->toIso8601String(),
             'academic_year' => $class->academicYear->label,
             'academic_year_ulid' => $class->academicYear->ulid,
             'subject' => $class->subject?->name,
@@ -2110,6 +2118,14 @@ class GenerateDataExport
             'scale' => $this->scaleRefById($instrument->scale_id, $refs),
             'weight' => $instrument->weight,
             'allow_bonus' => $instrument->allow_bonus,
+            // Schema v62 — as notas internas, a anulação (motivo, data e o estado a que a reversão volta) e a
+            // data da correção concluída. Sem o estado anterior, reverter a anulação de um elemento restaurado
+            // deixava-o sem estado.
+            'internal_notes' => $instrument->internal_notes,
+            'cancellation_reason' => $instrument->cancellation_reason,
+            'cancelled_at' => $instrument->cancelled_at?->toIso8601String(),
+            'status_before_cancellation' => $instrument->status_before_cancellation,
+            'completed_at' => $instrument->completed_at?->toIso8601String(),
         ];
     }
 
@@ -2767,6 +2783,12 @@ class GenerateDataExport
             'available_for_reports' => $intervention->available_for_reports,
             // Schema v62 — «destacar no relatório»: sem ele a estratégia restaurada deixava de ser citada nos relatórios.
             'include_in_report' => $intervention->include_in_report,
+            // Schema v62 — o que o formulário da estratégia regista e as medidas ancoradas já levavam.
+            'intervention_type_label' => $intervention->intervention_type_label,
+            'purpose' => $intervention->purpose?->value,
+            'frequency' => $intervention->frequency,
+            'tracking_indicator' => $intervention->tracking_indicator,
+            'origin' => $intervention->origin?->value,
             'support_measure_level' => $intervention->support_measure_level,
             'support_measure_code' => $intervention->support_measure_code,
             'evaluation_adaptation_code' => $intervention->evaluation_adaptation_code,

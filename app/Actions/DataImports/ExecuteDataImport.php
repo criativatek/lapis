@@ -681,6 +681,7 @@ class ExecuteDataImport
                     // Schema v62 — ausente num ficheiro anterior ⇒ sem ano de escolaridade, como antes.
                     'grade_level' => $row['grade_level'] ?? null,
                     'status' => $row['status'],
+                    'archived_at' => isset($row['archived_at']) ? Carbon::parse((string) $row['archived_at'])->setTimezone((string) config('app.timezone')) : null,
                     'assessment_profile_version_id' => $profileVersionId,
                 ]);
                 $class->save();

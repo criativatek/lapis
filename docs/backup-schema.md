@@ -428,16 +428,25 @@ leciona) e, para o que é pessoal, só o que é do próprio exportador.
 | `accompaniments[].student.birth_date`, `timetable_activities[].participants[].student.birth_date`, `timetable_activity_occurrences[].participants[].student.birth_date` | `AAAA-MM-DD` ou `null` | A data de nascimento de um aluno **sem turma** (só acompanhado ou só no apoio), com a mesma regra do nome: só viaja quando o nome viaja. Escrita só no aluno que o restauro cria. |
 | `classes[].grade_level` | texto (≤16) ou `null` | O ano de escolaridade da turma («7.º»…). Escrito só na turma que o restauro cria; numa turma que já existe não entra na comparação. Ausente num ficheiro anterior ⇒ sem ano, como antes. |
 | `interventions[].include_in_report` | booleano | «Destacar no relatório» de uma estratégia ou medida da turma (os relatórios só citam as destacadas). Ausente num ficheiro anterior ⇒ não destacada, como esse código a restaurava. |
+| `interventions[]`: `intervention_type_label`, `purpose`, `frequency`, `tracking_indicator`, `origin` | texto (≤255, ≤200, ≤300) ou valor do vocabulário | O que o formulário da estratégia regista (as medidas ancoradas já os levavam). Um valor inválido ou ausente ⇒ sem valor; nunca recusa a linha. |
+| `subjects[]` (âmbito) | a mesma forma | Numa conta **pessoal** viajam todas as disciplinas da conta, também as que ainda não têm turma, perfil nem sequência (antes perdiam-se). Numa instituição as disciplinas são da escola e só viajam as que a cópia usa. |
+| `classes[].archived_at` | instante ISO 8601 ou `null` | Uma turma arquivada volta arquivada (antes voltava ativa). Uma data futura ou inválida ⇒ não arquivada. |
+| `instruments[]`: `internal_notes` (≤20000), `cancellation_reason` (≤255), `cancelled_at`, `status_before_cancellation`, `completed_at` | texto, instante ISO 8601 ou estado | As notas internas, a anulação e a data da correção concluída. Quem anulou e quem concluiu não viajam. Um elemento anulado de um ficheiro sem `status_before_cancellation` restaura-se com «concluído» como estado a que a reversão volta: antes ficava sem estado, e reverter a anulação falhava. |
 
 **Verificação da recuperação integral** (`tests/Feature/Backup/FullTeacherRecoveryTest.php`): o trabalho de um ano
 de uma professora fictícia, restaurado numa conta e numa organização vazias, compara-se tabela a tabela e campo a
 campo (regra em `tests/Concerns/ComparesOrganizationsTableByTable.php`) e pelos valores calculados. Encontrou e
-corrigiu, ainda dentro da v62 (por publicar), as três últimas linhas da tabela — a data de nascimento do aluno sem
-turma, o ano de escolaridade da turma e o destaque das estratégias nos relatórios — e ainda: a marca de entrada tardia (`enrollments.is_late_entry`), que não viaja e passa a derivar-se da data no
+corrigiu, ainda dentro da v62 (por publicar), as linhas da tabela a partir de `accompaniments[].student.birth_date`
+(data de nascimento do aluno sem turma, disciplinas sem turma, ano de escolaridade e arquivo da turma, destaque e campos das estratégias,
+notas e anulação dos elementos) e ainda: a marca de entrada tardia (`enrollments.is_late_entry`), que não viaja e passa a derivar-se da data no
 restauro, pela regra da aplicação (inscrição posterior ao início do ano da turma); e a ligação de uma grelha do
 Ensino Superior à linha do histórico que a sua confirmação escreveu (`higher_education_grid_students.transferred_event_id`),
-que se perdia quando o restauro regenerava o ulid dessa linha. O que continua a não viajar está no teste, campo a
-campo, com o motivo.
+que se perdia quando o restauro regenerava o ulid dessa linha (agora só se liga a um evento da mesma unidade e da
+mesma inscrição). A marca de entrada tardia deriva-se também num ficheiro anterior: um ficheiro v60/v61 restaura
+agora essa marca, que antes ficava sempre desligada. O que o ensaio viu não voltar tal como estava está declarado
+no teste, com o motivo; o que o cenário não preenche (aulas e sumários, presenças, planos, lembretes, horário,
+materiais, etiquetas do diário, seguimentos de registos, âncoras de leitura, exceções de adaptação, correções do
+superior) tem os seus próprios testes de ida e volta, mas não foi comparado campo a campo neste ensaio.
 
 **O papel na turma conta também para o que já existe.** Uma inscrição ou uma turma que já existe no destino só
 recebe estas linhas se quem restaura puder escrever nela: a mesma recusa das turmas do ficheiro (arquivada, só

@@ -65,6 +65,7 @@ use App\Models\StudentNotebookEntry;
 use App\Models\StudentPedagogicalProfile;
 use App\Models\Subject;
 use App\Models\SubjectParticipation;
+use App\Models\TimetableActivity;
 use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
 use App\Services\Assessment\BuildClassStatistics;
@@ -99,6 +100,7 @@ use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationGrids;
 use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\TestCase;
 use UnitEnum;
+use ZipArchive;
 
 /**
  * RECUPERAÇÃO INTEGRAL do trabalho de uma professora a partir da sua cópia de segurança pessoal.
@@ -134,8 +136,8 @@ class FullTeacherRecoveryTest extends TestCase
 
     /**
      * Tabelas que a origem tem e que o restauro, de propósito, não repõe tal como estavam — com o motivo.
-     * O mesmo inventário (e os mesmos motivos) de `BackupTableCoverageTest::EXCLUDED` e de
-     * `docs/backup-schema.md`, «O que nunca é importado».
+     * Os motivos são os de `BackupTableCoverageTest::EXCLUDED` e de `docs/backup-schema.md`, «O que nunca é
+     * importado» (que lista também `class_teaching_periods`, uma tabela sem `organization_id`).
      */
     private const array NOT_RECOVERED = [
         'audit_events' => 'Auditoria: a de cada conta é a dela; o restauro escreve o seu próprio evento.',
@@ -173,6 +175,10 @@ class FullTeacherRecoveryTest extends TestCase
         'student_distinctions' => [
             'created_by' => 'A cópia leva só o par de alunos; quem os marcou como diferentes não viaja.',
         ],
+        'instruments' => [
+            'cancelled_by' => 'Quem anulou não viaja (o motivo, a data e o estado anterior viajam).',
+            'completed_by' => 'Quem concluiu a correção não viaja (a data viaja).',
+        ],
         'report_library_entries' => [
             'shared_at' => 'Por desenho (P8.2): os descritores restauram-se privados; a partilha é uma relação com os colegas de uma organização.',
             'archived_at' => 'A cópia leva só «arquivado»; a data do arquivo passa a ser a do restauro.',
@@ -182,11 +188,11 @@ class FullTeacherRecoveryTest extends TestCase
     /**
      * Linhas inteiras que, por desenho documentado, existem só de um dos lados.
      *
-     * @var array<string, array{side: string, field: string, value: string, reason: string}>
+     * @var array<string, array{side: string, field: string, value: string, count: int, reason: string}>
      */
     private const array KNOWN_ROWS = [
-        'reports' => ['side' => 'origem', 'field' => 'status', 'value' => 'draft', 'reason' => 'Só os relatórios finalizados viajam (docs/backup-schema.md, «Documentos»): o rascunho regenera-se a partir dos dados. O texto que o professor escreveu no rascunho perde-se.'],
-        'assessment_moments' => ['side' => 'destino', 'field' => 'origin', 'value' => 'legacy_conversion', 'reason' => 'Depois do restauro a aplicação integra as intercalares e as Pautas soltas num momento «Histórico anterior à consolidação» (docs/backup-schema.md, schema v29).'],
+        'reports' => ['side' => 'origem', 'field' => 'status', 'value' => 'draft', 'count' => 1, 'reason' => 'Só os relatórios finalizados viajam (docs/backup-schema.md, «Documentos»): o rascunho regenera-se a partir dos dados. O texto que o professor escreveu no rascunho perde-se.'],
+        'assessment_moments' => ['side' => 'destino', 'field' => 'origin', 'value' => 'legacy_conversion', 'count' => 1, 'reason' => 'Depois do restauro a aplicação integra as intercalares e as Pautas soltas num momento «Histórico anterior à consolidação» (docs/backup-schema.md, schema v29).'],
     ];
 
     /** Os domínios que o pedido de verificação enumera, pela tabela onde vivem: todos têm de ter dados na origem. */
@@ -279,6 +285,9 @@ class FullTeacherRecoveryTest extends TestCase
             $this->assertTrue((bool) Intervention::query()->get()->firstWhere('title', 'Treino orientado')?->include_in_report, 'A estratégia volta a ser destacada nos relatórios.');
             $this->assertSame(3, DB::table('higher_education_grid_students')->where('organization_id', $class->organization_id)->whereNotNull('transferred_event_id')->count(), 'A grelha volta a saber o que transferiu.');
             $this->assertSame('2013-05-02', StudentIdentity::query()->get()->firstWhere('display_name', 'Gonçalo Fictício')?->birth_date?->toDateString(), 'A data de nascimento de um aluno sem turma volta.');
+            $this->assertNotNull(SchoolClass::query()->where('label', '7.º B (projeto)')->sole()->archived_at, 'A turma arquivada volta arquivada.');
+            $strategy = Intervention::query()->get()->firstWhere('title', 'Treino orientado');
+            $this->assertSame(['Duas vezes por semana', 'Problemas resolvidos sem ajuda'], [$strategy?->frequency, $strategy?->tracking_indicator], 'Os campos da estratégia voltam.');
         });
 
         // 3. Uma segunda restauração do mesmo ficheiro não tem nada de novo e não mexe em nada.
@@ -287,7 +296,84 @@ class FullTeacherRecoveryTest extends TestCase
         $this->assertFalse($plan['can_confirm'], 'Uma segunda restauração não tem nada de novo.');
         $this->assertSame(array_diff_key($destinationTables, self::NOT_RECOVERED), array_diff_key($this->organizationSnapshot($destination), self::NOT_RECOVERED));
 
+        // 4. Um elemento anulado restaurado volta a poder ser reativado: volta ao estado que tinha.
+        $cancelled = $this->inTenant($destination, fn (): Instrument => Instrument::query()->where('status', 'cancelled')->sole());
+        $this->assertSame('Enunciado com uma gralha.', $cancelled->cancellation_reason);
+        $this->actAs($newAccount, $destination)->post("/instruments/{$cancelled->ulid}/revert-cancellation")->assertSessionHasNoErrors();
+        $this->assertSame('completed', $this->inTenant($destination, fn (): string => $cancelled->fresh()->status->value));
+
         $this->recordEvidence($sourceTables, $destinationTables, $sourceEngine);
+    }
+
+    #[Test]
+    public function what_a_file_does_not_say_never_becomes_an_identified_date_of_birth_or_a_cancelled_element_without_a_way_back(): void
+    {
+        $this->buildTeacherWork();
+        $teacher = $this->heTeacher;
+        $source = $this->heOrganization;
+        $this->teacherEmail = (string) $teacher->email;
+
+        // Um aluno só do apoio, que a professora não acompanha nem tem numa turma: viaja só pelo pseudónimo.
+        $hidden = $this->unenrolled($source, 'Rui Fictício', ['birth_date' => '2012-02-03']);
+        $support = $this->inTenant($source, fn (): TimetableActivity => TimetableActivity::query()->sole());
+        $this->join($source, $support, $hidden);
+
+        $file = $this->exportBackup($teacher, $source);
+        $json = $this->zipJson($file);
+        $blocks = collect($json['timetable_activities'])->flatMap(fn (array $activity): array => $activity['participants'])->pluck('student')->keyBy('ulid');
+        $this->assertSame([null, null], [$blocks[$hidden->ulid]['display_name'], $blocks[$hidden->ulid]['birth_date']], 'Sem o nome, a data de nascimento também não viaja.');
+        $this->assertNotNull($blocks->first(fn (array $block): bool => $block['display_name'] === 'Gonçalo Fictício')['birth_date'] ?? null);
+
+        // Um ficheiro adulterado (a data sem o nome) e um elemento anulado como uma versão anterior o escrevia (sem o estado anterior).
+        foreach ($json['timetable_activities'] as $index => $activity) {
+            foreach ($activity['participants'] as $position => $participant) {
+                if ($participant['student']['ulid'] === $hidden->ulid) {
+                    $json['timetable_activities'][$index]['participants'][$position]['student']['birth_date'] = '2012-02-03';
+                }
+            }
+        }
+        foreach ($json['instruments'] as $index => $instrument) {
+            if ($instrument['status'] === 'cancelled') {
+                unset($json['instruments'][$index]['status_before_cancellation'], $json['instruments'][$index]['cancelled_at'], $json['instruments'][$index]['cancellation_reason']);
+            }
+        }
+
+        $teacher->forceFill(['email' => 'anonimizada-'.Str::lower(Str::random(8)).'@exemplo.invalid'])->save();
+        [$newAccount, $destination] = $this->emptyAccountWithTheSameEmail();
+        $import = $this->upload($this->withJson($file, $json), $newAccount, $destination);
+        $this->confirmRestore($import, $newAccount, $destination);
+
+        $this->inTenant($destination, function () use ($hidden): void {
+            $this->assertNull(Student::query()->where('pseudonym_code', $hidden->pseudonym_code)->sole()->identity, 'O aluno volta só com o pseudónimo.');
+            $this->assertFalse(StudentIdentity::query()->get()->contains(fn (StudentIdentity $identity): bool => $identity->birth_date?->toDateString() === '2012-02-03'));
+            $this->assertSame('completed', Instrument::query()->where('status', 'cancelled')->sole()->status_before_cancellation, 'Sem o estado anterior, a reversão leva a «concluído».');
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function zipJson(UploadedFile $file): array
+    {
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($file->getPathname()));
+        $json = json_decode((string) $zip->getFromName('backup-lapis.json'), true);
+        $zip->close();
+
+        return is_array($json) ? $json : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $json
+     */
+    private function withJson(UploadedFile $file, array $json): UploadedFile
+    {
+        $copy = tempnam(sys_get_temp_dir(), 'lapis-recuperacao-').'.zip';
+        copy($file->getPathname(), $copy);
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($copy));
+        $zip->addFromString('backup-lapis.json', (string) json_encode($json));
+        $zip->close();
+
+        return new UploadedFile($copy, 'backup.zip', 'application/zip', null, true);
     }
 
     // ------------------------------------------------------------------ o trabalho de um ano
@@ -374,6 +460,8 @@ class FullTeacherRecoveryTest extends TestCase
                 ['3.º Período', 3, '2027-04-12', '2027-06-30', 'draft'],
             ])->map(fn (array $row): AcademicPeriod => $year->periods()->create(['label' => $row[0], 'kind' => 'trimester', 'sequence' => $row[1], 'starts_on' => $row[2], 'ends_on' => $row[3], 'status' => $row[4]]));
             $subject = Subject::create(['name' => 'Matemática', 'code' => 'MAT7']);
+            // Uma disciplina criada para o ano seguinte, ainda sem turma nem perfil.
+            Subject::create(['name' => 'Estudo Acompanhado', 'code' => 'EA']);
             $scale = Scale::where('name', 'Escala 1 a 5')->firstOrFail();
 
             // Perfil: a versão 1 ativa-se; a professora muda as ponderações (versão 2) e ativa-a.
@@ -447,6 +535,25 @@ class FullTeacherRecoveryTest extends TestCase
                 'Ana' => ['T1' => 11, 'T2' => 7], 'Bruno' => ['T1' => 7, 'T2' => 5], 'Carla' => ['T1' => 9, 'T2' => 6],
                 'Diogo' => ['T1' => 8, 'T2' => 6], 'Eva' => ['T1' => 10, 'T2' => 7], 'Filipe' => ['T1' => 6, 'T2' => 5],
             ]);
+
+            // Notas internas no teste e um mini-teste anulado (com o motivo).
+            $firstTest->forceFill(['internal_notes' => 'Versão B para os alunos com adaptação.'])->save();
+            $cancelled = app(InstrumentBuilder::class)->create($class, [
+                'academic_period_id' => $periods[1]->id, 'instrument_type_id' => $worksheet->id, 'title' => 'Mini-teste anulado',
+                'applied_on' => '2027-01-20', 'status' => 'completed', 'counts_toward_classification' => true, 'purpose' => 'summative', 'total_points' => 10,
+            ], [
+                ['code' => 'M1', 'label' => 'Cálculo', 'points_possible' => 10, 'domains' => [['domain_id' => $domains['Conhecimentos']->id, 'allocation_percent' => 100]]],
+            ]);
+            $cancelled->forceFill([
+                'status_before_cancellation' => 'completed', 'status' => 'cancelled', 'cancelled_at' => '2027-01-21 09:00:00',
+                'cancelled_by' => $teacher->id, 'cancellation_reason' => 'Enunciado com uma gralha.',
+            ])->save();
+
+            // Uma turma do ano anterior já arquivada.
+            $archived = SchoolClass::create(['academic_year_id' => $year->id, 'subject_id' => $subject->id, 'label' => '7.º B (projeto)', 'grade_level' => '7.º', 'status' => 'archived']);
+            $archived->forceFill(['archived_at' => '2026-12-20 17:00:00'])->save();
+            $archived->teachers()->attach($teacher, ['role' => 'owner']);
+            app(StudentEnrollmentService::class)->enrollNew($archived, ['name' => 'Joana Fictícia', 'class_number' => 1, 'enrolled_on' => '2026-09-14']);
 
             // Uma ficha formativa que não conta para a classificação.
             $formative = app(InstrumentBuilder::class)->create($class, [
@@ -556,6 +663,8 @@ class FullTeacherRecoveryTest extends TestCase
                 'target_type' => InterventionTargetType::Student, 'domain_relation' => InterventionDomainRelation::Specific, 'title' => 'Treino orientado',
                 'description' => 'Resolver dois problemas por semana com guião.', 'description_source' => InterventionDescriptionSource::Manual,
                 'status' => InterventionStatus::InProgress, 'started_on' => '2026-10-22', 'include_in_report' => true, 'available_for_reports' => true, 'created_by' => $teacher->id,
+                'intervention_type_label' => 'Tutoria entre pares', 'purpose' => 'recovery', 'frequency' => 'Duas vezes por semana',
+                'tracking_indicator' => 'Problemas resolvidos sem ajuda', 'origin' => 'manual',
             ]);
             $strategy->participants()->attach($enrollments['Bruno']->id);
             InterventionReview::create(['intervention_id' => $strategy->id, 'reviewed_on' => '2026-11-30', 'effectiveness' => InterventionEffectiveness::Effective, 'notes' => 'Mais autonomia.', 'reviewed_by' => $teacher->id]);
@@ -682,7 +791,7 @@ class FullTeacherRecoveryTest extends TestCase
 
         app(RecordScores::class)->save($instrument, $cells, $teacher);
         // A correção fica concluída, como a professora a deixa.
-        $instrument->forceFill(['status' => 'completed'])->save();
+        $instrument->forceFill(['status' => 'completed', 'completed_at' => '2026-12-17 18:00:00', 'completed_by' => $teacher->id])->save();
     }
 
     /**
@@ -900,7 +1009,9 @@ class FullTeacherRecoveryTest extends TestCase
                 continue;
             }
 
-            $snapshot[$table] = array_values(array_filter($snapshot[$table], fn (string $row): bool => (json_decode($row, true)[$rule['field']] ?? null) !== $rule['value']));
+            $kept = array_values(array_filter($snapshot[$table], fn (string $row): bool => (json_decode($row, true)[$rule['field']] ?? null) !== $rule['value']));
+            $this->assertSame($rule['count'], count($snapshot[$table]) - count($kept), "Linhas declaradas em KNOWN_ROWS para {$table} ({$side}).");
+            $snapshot[$table] = $kept;
         }
 
         return $snapshot;

@@ -16,16 +16,20 @@ use Illuminate\Support\Facades\Schema;
  * A regra (é a mesma para todas as tabelas, sem exceções por tabela):
  *
  *  1. Ficam de fora só os campos que identificam a linha na base de dados e não o que o professor
- *     registou: `id`, `ulid` e qualquer `*_ulid` (os ULID regenerados no restauro), `organization_id`
- *     (as duas organizações são, por definição, diferentes) e os carimbos de criação e de alteração
- *     da linha (`created_at`, `updated_at`), que dizem quando a linha foi escrita nesta base e não
- *     quando o facto aconteceu.
+ *     registou: `id` e `ulid` (os ULID regenerados no restauro), `organization_id` (as duas organizações
+ *     são, por definição, diferentes) e os carimbos de criação e de alteração da linha (`created_at`,
+ *     `updated_at`). Um `*_ulid` (lote, operação) compara-se só por estar ou não preenchido.
+ *     Limitação: em algumas tabelas (histórico do superior, caderno, observações, retificações) o
+ *     `created_at` é a data do facto e o restauro repõe-na; este comparador não a vê.
  *  2. Uma chave estrangeira não se compara pelo número: substitui-se pela linha para onde aponta,
- *     descrita pelos seus próprios campos (pela mesma regra) e, até três níveis, pelas linhas para
- *     onde essa aponta. Uma chave para `users` substitui-se pelo email da conta; para `students`,
- *     pelo nome do aluno (que vive cifrado em `student_identities`).
- *  3. O texto cifrado em repouso (a cifra do Laravel e a forma `lapis-enc:v1:`) compara-se decifrado:
- *     a cifra tem um vetor aleatório, por isso o mesmo texto nunca dá os mesmos bytes duas vezes.
+ *     descrita pelos seus próprios campos (pela mesma regra), pela organização a que pertence
+ *     (`própria`, `sistema` ou `OUTRA` — uma ligação a uma linha de outra organização nunca passa por
+ *     igual) e, até três níveis, pelas linhas para onde essa aponta. Uma chave para `users`
+ *     substitui-se pelo email da conta; para `students`, pelo nome do aluno (que vive cifrado em
+ *     `student_identities`) e pelo seu código.
+ *  3. O texto cifrado em repouso (a cifra do Laravel e a forma `lapis-enc:v1:`) compara-se decifrado,
+ *     marcado como cifrado: a cifra tem um vetor aleatório (o mesmo texto nunca dá os mesmos bytes), e
+ *     um texto que o restauro gravasse em claro não passa por igual.
  *  4. Datas e horas comparam-se normalizadas (`AAAA-MM-DD HH:MM:SS`, no fuso da aplicação; uma hora
  *     do dia sem os segundos a zero), e os decimais sem os zeros à direita (a escala da coluna); um JSON
  *     compara-se descodificado.
@@ -50,6 +54,8 @@ trait ComparesOrganizationsTableByTable
     /** @var array<string, mixed> */
     private array $referenceCache = [];
 
+    private int $snapshotOrganizationId = 0;
+
     private const int REFERENCE_DEPTH = 3;
 
     /** Tabelas que não são dados de nenhuma organização (plataforma, sessões, filas, referência). */
@@ -68,6 +74,7 @@ trait ComparesOrganizationsTableByTable
     {
         $this->emailsAtSnapshot = User::query()->withoutGlobalScopes()->pluck('email', 'id')->map(fn ($email): string => (string) $email)->all();
         $this->referenceCache = [];
+        $this->snapshotOrganizationId = (int) $organization->id;
         $snapshot = [];
 
         foreach ($this->rowsByTable($organization) as $table => $rows) {
@@ -236,7 +243,7 @@ trait ComparesOrganizationsTableByTable
 
     private function isIdentityColumn(string $column): bool
     {
-        return in_array($column, ['id', 'ulid', 'organization_id', 'created_at', 'updated_at'], true) || str_ends_with($column, '_ulid');
+        return in_array($column, ['id', 'ulid', 'organization_id', 'created_at', 'updated_at'], true);
     }
 
     /**
@@ -251,6 +258,12 @@ trait ComparesOrganizationsTableByTable
 
         foreach ($row as $column => $value) {
             if ($this->isIdentityColumn($column) || isset($known[$column])) {
+                continue;
+            }
+
+            if (str_ends_with($column, '_ulid')) {
+                $normalized[$column] = $value === null ? null : '(ulid)';
+
                 continue;
             }
 
@@ -292,18 +305,31 @@ trait ComparesOrganizationsTableByTable
 
         if ($table === 'students') {
             $raw = DB::table('student_identities')->where('student_id', $value)->value('display_name');
+            $student = DB::table('students')->where('id', $value)->first(['pseudonym_code', 'organization_id']);
 
-            return 'aluno:'.($raw === null ? '(sem identidade)' : $this->normalizedValue($raw));
+            $name = $raw === null ? '(sem identidade)' : $this->normalizedValue($raw);
+
+            return 'aluno:'.(is_array($name) ? 'cifrado:'.json_encode($name['cifrado'] ?? $name, JSON_UNESCAPED_UNICODE) : (string) $name).':'.($student->pseudonym_code ?? '?').':'.$this->ownership($student?->organization_id);
         }
 
         $key = $table.'#'.$value.'#'.$depth;
 
         if (! array_key_exists($key, $this->referenceCache)) {
             $row = DB::table($table)->where('id', $value)->first();
-            $this->referenceCache[$key] = $row === null ? $table.':(desaparecida)' : [$table => $this->normalizedRow($table, (array) $row, max($depth, 0))];
+            $this->referenceCache[$key] = $row === null ? $table.':(desaparecida)' : [$table => $this->normalizedRow($table, (array) $row, max($depth, 0))
+                + ($this->tableSchema($table)['tenant'] ? ['@organização' => $this->ownership($row->organization_id ?? null)] : [])];
         }
 
         return $this->referenceCache[$key];
+    }
+
+    private function ownership(mixed $organizationId): string
+    {
+        return match (true) {
+            $organizationId === null => 'sistema',
+            (int) $organizationId === $this->snapshotOrganizationId => 'própria',
+            default => 'OUTRA',
+        };
     }
 
     private function normalizedValue(mixed $value): mixed
@@ -320,7 +346,7 @@ trait ComparesOrganizationsTableByTable
 
         if (is_string($value) && str_starts_with($value, 'eyJpdiI6')) {
             try {
-                $value = Crypt::decryptString($value);
+                return ['cifrado' => $this->normalizedValue(Crypt::decryptString($value))];
             } catch (DecryptException) {
                 // Não era texto cifrado: compara-se como está.
             }

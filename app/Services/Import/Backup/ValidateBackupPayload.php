@@ -27,6 +27,7 @@ use App\Models\InterventionAdequacy;
 use App\Models\InterventionDecision;
 use App\Models\InterventionEffectiveness;
 use App\Models\InterventionImplementation;
+use App\Models\InterventionOrigin;
 use App\Models\InterventionPurpose;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
@@ -188,7 +189,7 @@ class ValidateBackupPayload
                 return $this->validProfileVersionPeriodRow($row, $rowIssues);
             }),
 
-            'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'grade_level', 'status', 'academic_year', 'academic_year_ulid', 'subject', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
+            'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'grade_level', 'status', 'archived_at', 'academic_year', 'academic_year_ulid', 'subject', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validClassRow($row, $rowIssues);
             }),
             'students' => $this->whitelistRows($decoded, 'students', ['ulid', 'pseudonym_code', 'display_name', 'school_number', 'birth_date'], function (array $row) use (&$rowIssues): ?array {
@@ -198,7 +199,7 @@ class ValidateBackupPayload
                 return $this->validEnrollmentRow($row, $rowIssues);
             }),
 
-            'instruments' => $this->whitelistRows($decoded, 'instruments', ['ulid', 'class_ulid', 'title', 'status', 'applied_on', 'academic_period_ulid', 'instrument_type', 'purpose', 'counts_toward_classification', 'total_points', 'scale', 'weight', 'allow_bonus'], function (array $row) use (&$rowIssues): ?array {
+            'instruments' => $this->whitelistRows($decoded, 'instruments', ['ulid', 'class_ulid', 'title', 'status', 'applied_on', 'academic_period_ulid', 'instrument_type', 'purpose', 'counts_toward_classification', 'total_points', 'scale', 'weight', 'allow_bonus', 'internal_notes', 'cancellation_reason', 'cancelled_at', 'status_before_cancellation', 'completed_at'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validInstrumentRow($row, $rowIssues);
             }),
             'instrument_groups' => $this->whitelistRows($decoded, 'instrument_groups', ['ulid', 'instrument_ulid', 'label', 'sequence'], function (array $row) use (&$rowIssues): ?array {
@@ -254,7 +255,7 @@ class ValidateBackupPayload
                 'ulid', 'class_ulid', 'enrollment_ulid', 'participant_enrollment_ulids', 'academic_period_ulid', 'domain_ulid',
                 'target_type', 'intervention_type', 'motive_code', 'motive_label', 'strategy_code', 'strategy_label',
                 'objective', 'domain_relation', 'title', 'description', 'description_source', 'status', 'started_on',
-                'expected_end_on', 'concluded_on', 'review_on', 'available_for_reports', 'include_in_report', 'support_measure_level',
+                'expected_end_on', 'concluded_on', 'review_on', 'available_for_reports', 'include_in_report', 'intervention_type_label', 'purpose', 'frequency', 'tracking_indicator', 'origin', 'support_measure_level',
                 'support_measure_code', 'evaluation_adaptation_code', 'legal_mapping_source', 'legal_framework_code', 'created_batch_ulid', 'support_measures', 'created_by_email',
                 // v50 (EE06) — the content of a curricular adaptation.
                 'curricular_changes', 'curricular_expectations', 'curricular_assessment',
@@ -883,6 +884,8 @@ class ValidateBackupPayload
             // Schema v62 — o ano de escolaridade (≤16, como no formulário da turma); ausente ou inválido ⇒ sem ano.
             'grade_level' => is_string($row['grade_level'] ?? null) && trim($row['grade_level']) !== '' && mb_strlen($row['grade_level']) <= 16 ? $row['grade_level'] : null,
             'status' => $row['status'],
+            // Schema v62 — a data de arquivo; ausente ou inválida ⇒ não arquivada, como antes.
+            'archived_at' => $this->pastInstant($row['archived_at'] ?? null),
             'academic_year' => $row['academic_year'],
             // Schema v56 — a referência estável do ano; ausente num ficheiro ≤55 (resolve-se pela designação).
             'academic_year_ulid' => $this->nullableUlid($row['academic_year_ulid'] ?? null),
@@ -1395,7 +1398,26 @@ class ValidateBackupPayload
             'scale' => $this->validScaleRef($row['scale'] ?? null),
             'weight' => $this->nullableNumeric($row['weight'] ?? null),
             'allow_bonus' => $this->nullableBool($row['allow_bonus'] ?? null) ?? false,
+            // Schema v62 — ausentes num ficheiro anterior; um valor inválido lê-se como «sem valor», nunca recusa o elemento.
+            'internal_notes' => is_string($row['internal_notes'] ?? null) && $row['internal_notes'] !== '' && mb_strlen($row['internal_notes']) <= 20000 ? $row['internal_notes'] : null,
+            'cancellation_reason' => is_string($row['cancellation_reason'] ?? null) && trim($row['cancellation_reason']) !== '' && mb_strlen($row['cancellation_reason']) <= 255 ? $row['cancellation_reason'] : null,
+            'cancelled_at' => $this->pastInstant($row['cancelled_at'] ?? null),
+            'status_before_cancellation' => is_string($row['status_before_cancellation'] ?? null)
+                && ! in_array(InstrumentStatus::tryFrom($row['status_before_cancellation']), [null, InstrumentStatus::Cancelled], true) ? $row['status_before_cancellation'] : null,
+            'completed_at' => $this->pastInstant($row['completed_at'] ?? null),
         ];
+    }
+
+    /**
+     * An instant (ISO 8601) that is a real moment, not after now; anything else is «none».
+     */
+    private function pastInstant(mixed $value): ?string
+    {
+        if (! is_string($value) || $value === '' || strtotime($value) === false) {
+            return null;
+        }
+
+        return strtotime($value) <= now()->getTimestamp() ? $value : null;
     }
 
     /**
@@ -1879,6 +1901,12 @@ class ValidateBackupPayload
             'available_for_reports' => $this->nullableBool($row['available_for_reports'] ?? null) ?? true,
             // Schema v62 — ausente num ficheiro anterior ⇒ como esse código o restaurava (não destacada).
             'include_in_report' => $this->nullableBool($row['include_in_report'] ?? null) ?? false,
+            // Schema v62 — os campos do formulário da estratégia; inválidos ou ausentes ⇒ sem valor (nunca recusam a linha).
+            'intervention_type_label' => is_string($row['intervention_type_label'] ?? null) && $row['intervention_type_label'] !== '' && mb_strlen($row['intervention_type_label']) <= 255 ? $row['intervention_type_label'] : null,
+            'purpose' => is_string($row['purpose'] ?? null) && InterventionPurpose::tryFrom($row['purpose']) !== null ? $row['purpose'] : null,
+            'frequency' => is_string($row['frequency'] ?? null) && $row['frequency'] !== '' && mb_strlen($row['frequency']) <= 200 ? $row['frequency'] : null,
+            'tracking_indicator' => is_string($row['tracking_indicator'] ?? null) && $row['tracking_indicator'] !== '' && mb_strlen($row['tracking_indicator']) <= 300 ? $row['tracking_indicator'] : null,
+            'origin' => is_string($row['origin'] ?? null) && InterventionOrigin::tryFrom($row['origin']) !== null ? $row['origin'] : null,
             'support_measure_level' => $this->nullableString($row['support_measure_level'] ?? null),
             'support_measure_code' => $this->nullableString($row['support_measure_code'] ?? null),
             'evaluation_adaptation_code' => $this->nullableString($row['evaluation_adaptation_code'] ?? null),
