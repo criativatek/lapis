@@ -316,10 +316,9 @@ class LegalVersionsByDateTest extends TestCase
      * expressão dos guiões de publicação (LEGAL_PHP) e, por documento, a data da versão e o sha256 do documento sem a
      * navegação. O de 31/12 (`84597808…`) é o verificado em produção. Os de 01/01 e 04/01 são calculados a partir do
      * código com as datas de produção, não verificados em produção: valem enquanto a data da declaração não estiver
-     * definida. Com ela (ver DECLARATION) o hash do conjunto em vigor muda a partir de 01/01 — os documentos ganham o
-     * anúncio da declaração —, mas o texto de cada documento a 01/01 e a 04/01 é o mesmo (os sha256 por documento são
-     * iguais nos dois casos). Uma edição que mude uma versão já publicada ou já definida faz falhar este teste. Cada
-     * versão nova acrescenta-se aqui quando a sua data é definida. Nunca se atualiza um valor.
+     * definida. Com ela (ver DECLARATION) o hash do conjunto em vigor muda já a 31/12, pelo anúncio, e a partir de 01/01 os
+     * Termos e a Política mudam de texto. Uma edição que mude uma versão já publicada ou já definida faz falhar este
+     * teste. Cada versão nova acrescenta-se aqui quando a sua data é definida. Nunca se atualiza um valor.
      *
      * @var array<string, array{legal_php: string, documents: array<key-of<LegalVersions::PATHS>, string>}>
      */
@@ -354,30 +353,37 @@ class LegalVersionsByDateTest extends TestCase
     ];
 
     /**
-     * AS MESMAS VERSÕES COM A DATA DA DECLARAÇÃO (`LAPIS_LEGAL_TERMS_RESPONSIBILITY_DATE=2027-01-08`), e a versão que ela
-     * cria a 08/01. Fixada antes de entrar em vigor: uma edição antes de 08/01 não pode mudar em silêncio o texto que o
-     * anúncio dá a ler. A partir do momento em que a data estiver escrita em produção, o hash do conjunto em vigor em
-     * produção a 01/01 é `650d83e1…` (e não `a2718dae…`, de PUBLISHED); nenhum destes três está ainda verificado em
-     * produção. O Acordo não muda a 08/01 (continua a versão de 04/01).
+     * AS MESMAS VERSÕES COM A DATA DA DECLARAÇÃO (`LAPIS_LEGAL_TERMS_RESPONSIBILITY_DATE=2027-01-01`, a primeira data
+     * admissível), e as versões que ela cria. Fixadas antes de entrarem em vigor: uma edição não pode mudar em silêncio o
+     * texto que o anúncio dá a ler. A declaração entra no mesmo dia que as versões de 01/01 sem ela, por isso não cria um
+     * dia novo: muda o texto dos Termos e da Política a 01/01 e a 04/01. O Acordo e a lista de subcontratantes ficam iguais
+     * aos de PUBLISHED. A 31/12 os documentos em vigor são os de PUBLISHED; o hash do conjunto muda (`3c0b8e35…`, e não
+     * `84597808…`) só pelo anúncio. A partir do momento em que a data estiver escrita em produção, o hash do conjunto em
+     * vigor a 01/01 é `74467d8a…` (e não `a2718dae…`, de PUBLISHED); nenhum destes três está ainda verificado em produção.
      *
      * @var array<string, array{legal_php: string, documents: array<key-of<LegalVersions::PATHS>, string>}>
      */
     private const DECLARATION = [
+        '2026-12-31 12:00:00' => [
+            'legal_php' => '3c0b8e35fdf4120654dab12e58121c5c9a9bea845ae0bbd5173c15729c924415 87090',
+            'documents' => self::PUBLISHED['2026-12-31 12:00:00']['documents'],
+        ],
         '2027-01-01 12:00:00' => [
-            'legal_php' => '650d83e1be47d1a4f1f1044514fcdcc0cb7d348d63de5686505d235aa0942f58 108464',
-            'documents' => self::PUBLISHED['2027-01-01 12:00:00']['documents'],
+            'legal_php' => '74467d8a1f1383295efc1fe17dcc590afc9591e9b8635046e89e97c22c9cf9f0 113502',
+            'documents' => [
+                'terms' => '2027-01-01 71efe030db430f4b8c250ccb80077dabfbcb49c693af306d6d71396a2fae2b3b',
+                'privacy' => '2027-01-01 66114b42976b7d1daeb44f4b1d9777e22621d20710c0b40b73c33c4f7b4a26a4',
+                'processing' => '2027-01-01 271478f3e596542a191bf6a24661331d728042633d219dee85ee626b72a579f3',
+                'subprocessors' => '2027-01-01 43362dce20d31754fe066936fa8e700cb342c5cb69a10761afa9a1b67173eb69',
+            ],
         ],
         '2027-01-04 12:00:00' => [
-            'legal_php' => 'c2f771c533b6700c3827560245c06b70a3985b5651796c21c6aeaf99271dda6d 117238',
-            'documents' => self::PUBLISHED['2027-01-04 12:00:00']['documents'],
-        ],
-        '2027-01-08 12:00:00' => [
-            'legal_php' => '13f8a458e3e7aeefec17541661a1579fc94297abeaa83915b5fc933dc5855bf1 121811',
+            'legal_php' => 'aac1c637e85ff8e45e8f3b5ab6a435afedb1246e22213c0b8f49298d1ff083b7 121862',
             'documents' => [
-                'terms' => '2027-01-08 4c83e7b7e852362237ca858f69dfb3a27e719a108309c3638459b37f8e34a13f',
-                'privacy' => '2027-01-08 b264d13ef08213c89549a83822820a2c39aa254edb7078859a9ca2754cdfc29e',
+                'terms' => '2027-01-04 4cb29bbb78e33f1f61dfef444d2a5f51dc3ba5b14f216df4ad401df2ece3eb00',
+                'privacy' => '2027-01-04 23baa9e05f3184bd7a912b7dcce67835fc460b6a2b2de87968ba3d0193206720',
                 'processing' => '2027-01-04 cda5c53d856d007b4f377e17c3c3e692c6d2be010c595df911a3e195334af56c',
-                'subprocessors' => '2027-01-08 de033e14c116123277dcb41dc39e199fe8aaf11e59582157a274716e9b6a47a4',
+                'subprocessors' => '2027-01-04 d431d2434ab2285aec7e2ae936e648f3a51bc8e11fda52bad9db9e7335b95228',
             ],
         ],
     ];
@@ -393,7 +399,7 @@ class LegalVersionsByDateTest extends TestCase
     public function the_versions_of_the_declaration_date_are_fixed_before_they_enter_into_force(): void
     {
         $this->production();
-        config(['lapis.legal.terms_responsibility_effective_from' => '2027-01-08']);
+        config(['lapis.legal.terms_responsibility_effective_from' => '2027-01-01']);
         $this->assertPublished(self::DECLARATION, ['2026-12-31 18:00:00', '2027-01-02 09:00:00', '2027-01-05 09:00:00', '2027-01-20 10:00:00']);
     }
 
