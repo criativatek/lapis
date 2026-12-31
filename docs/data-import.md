@@ -92,7 +92,16 @@ encontra `canBeConfirmed() === false` sob o mesmo bloqueio e recusa.
   entrada; máximo 50 MB descomprimidos no total. Os limites são lidos do
   `stat` de cada entrada — nunca é preciso descomprimir para os aplicar.
 - Ficheiro corrompido, ou ZIP sem `backup-lapis.json` lá dentro: rejeitado
-  com uma mensagem em português, nunca um erro técnico.
+  com uma mensagem em português, nunca um erro técnico. Isto inclui uma
+  entrada cujos bytes já não batem certo com a soma de verificação do ZIP
+  (ficheiro alterado ou danificado depois da exportação): o aviso que o
+  `ZipArchive` levanta é tratado como «O backup está danificado.» (v62; antes
+  saía uma página de erro).
+- Os limites contam **todas** as entradas do ZIP — a folha de cálculo, os PDF
+  dos relatórios finalizados e os blocos das pautas, não só o
+  `backup-lapis.json`. É por isso que a exportação omite as pautas e os
+  momentos, inteiros, quando não cabem, e que as fotografias dos alunos não
+  viajam (ver [backup-schema.md](backup-schema.md#o-que-nunca-é-importado)).
 
 Depois disto, `App\Support\Import\Backup\SecretScanner` percorre o JSON
 descodificado **antes** de qualquer whitelisting, à procura de qualquer
@@ -132,7 +141,11 @@ decide quem lê um registo privado; ver a exceção em
 caso teve e as declarações «Registado no Inovar», ligadas aos registos por
 ULID e nunca por id; um restauro não cria alertas nem notificações, e uma
 declaração cujos registos não voltam entra como incompleta e diz-se assim
-(ver [docs/backup-schema.md](backup-schema.md#acompanhamento-dos-registos-schema-v15)). A referência coleção a coleção — o que cada uma
+(ver [docs/backup-schema.md](backup-schema.md#acompanhamento-dos-registos-schema-v15)). Desde a v62, também a
+caracterização do aluno e da turma, as decisões do professor por domínio, os períodos sem frequência de uma
+disciplina (que entram no cálculo), os resultados externos, os acontecimentos do calendário e as sequências de aulas
+do próprio, as exceções do calendário escolar, as marcas «são alunos diferentes» e a data de nascimento (ver
+[docs/backup-schema.md](backup-schema.md#cópia-completa-schema-v62)). A referência coleção a coleção — o que cada uma
 transporta e as regras de correspondência — está em
 [docs/backup-schema.md](backup-schema.md); este documento mantém-se ao
 nível do mecanismo.
@@ -425,7 +438,14 @@ Deliberadamente fora do âmbito desta fatia (ver §101 do briefing original):
 - Restauro de membros, convites, ou do dono da organização
 - Criação automática de contas de utilizador
 - Importação de backups de terceiros fora do formato do Lapispro
-- Assinatura criptográfica do backup
+- Assinatura criptográfica do backup (o ZIP só tem a soma de verificação de
+  cada entrada: deteta um ficheiro danificado, não uma alteração feita à mão
+  que mantenha o JSON válido)
+- Cifra do ficheiro da cópia (hoje leva texto sobre alunos em claro)
+- Restauro com substituição: o restauro é só de inserção, não repõe um valor
+  alterado ou apagado por engano depois da cópia
+- Restauro fora do plano Pro (`module:data_backup_restore`): a exportação
+  existe em todos os planos, o restauro não
 
 Dívida futura específica do esquema pedagógico (`ReportTemplate`,
 `calculation_snapshot_id` histórico, `enrollment_instrument_applicability`)

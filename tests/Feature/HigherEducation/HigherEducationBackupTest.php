@@ -305,8 +305,8 @@ class HigherEducationBackupTest extends TestCase
         $file = $this->backupUpload($this->teacher, $this->organization);
         $backup = $this->backupJson($file);
 
-        $this->assertSame(61, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(61, $backup['schema_version']);
+        $this->assertSame(62, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(62, $backup['schema_version']);
         foreach (self::TABLES as $table) {
             $this->assertContains($table, $backup['capabilities']);
         }
