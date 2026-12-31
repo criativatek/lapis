@@ -21,6 +21,7 @@ use App\Services\Ai\Personal\PersonalConnections;
 use App\Services\Ai\Personal\PersonalProviderFactory;
 use App\Services\Ai\Personal\UnapprovedDestination;
 use App\Support\Entitlements\Entitlements;
+use App\Support\InternalDemo\InternalDemoSession;
 use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
 use Closure;
@@ -291,6 +292,10 @@ class AiGateway
             : null;
 
         $this->refuseSupportSession($ask, $organization, $user);
+
+        // Numa sessão de demonstração (conta interna, dados fictícios), cada pedido fica no rasto,
+        // sem conteúdo. Não muda nada do que se segue: o caminho é o de um professor.
+        app(InternalDemoSession::class)->recordAiRequest($ask, $organization, $user);
 
         if ($organization === null || ! $this->isEntitled($organization, $capability, $user)) {
             $this->usage->blocked($ask, $organization, $user, 'not_entitled');

@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\AdminCapabilityGrantController;
 use App\Http\Controllers\Admin\AdminCapabilityPresetController;
 use App\Http\Controllers\Admin\AdminCapabilityVoucherController;
 use App\Http\Controllers\Admin\AdminCommercialController;
+use App\Http\Controllers\Admin\AdminDemoSessionController;
 use App\Http\Controllers\Admin\AdminExperimentalAccessController;
 use App\Http\Controllers\Admin\AdminImpersonateController;
 use App\Http\Controllers\Admin\AdminLegalAcceptanceController;
@@ -229,6 +230,10 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
             Route::post('accounts/{organization}/usage-classification', [AdminUsageClassificationController::class, 'update'])->name('accounts.usage-classification');
         });
 
+        // A sessão de demonstração (só a conta de demonstração interna; não é um acesso técnico).
+        Route::post('accounts/{organization}/demo-session', [AdminDemoSessionController::class, 'start'])
+            ->name('accounts.demo-session');
+
         // Start impersonating the org's owner (support).
         Route::post('accounts/{organization}/impersonate', [AdminImpersonateController::class, 'start'])
             ->middleware('support-technician')
@@ -238,3 +243,7 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
 // Stop impersonation — reached AS the impersonated teacher, so it is only `auth`,
 // not `platform-admin`.
 Route::middleware('auth')->post('impersonate/stop', [AdminImpersonateController::class, 'stop'])->name('impersonate.stop');
+
+// Terminar a sessão de demonstração — chega-se como a conta de demonstração, por isso só `auth`.
+// Quem a fecha, com rasto, é o EnforceInternalDemoSession.
+Route::middleware('auth')->post('demo-session/stop', [AdminDemoSessionController::class, 'stop'])->name('demo-session.stop');

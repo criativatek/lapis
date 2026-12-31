@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EndDueClassSubstitutions;
+use App\Http\Middleware\EnforceInternalDemoSession;
 use App\Http\Middleware\EnforceSupportSessionAccountBoundaries;
 use App\Http\Middleware\EnforceSupportSessionReservedAreas;
 use App\Http\Middleware\EnsureAccountIsOperational;
@@ -60,6 +61,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Antes de qualquer leitura de `class_teachers`: uma substituição cujo fim efetivo
             // já passou perde a ligação aqui, mesmo que o agendador não tenha corrido.
             EndDueClassSubstitutions::class,
+            // A sessão de demonstração, conferida em cada pedido; fecha-se aqui se alguma condição falhar.
+            EnforceInternalDemoSession::class,
             ResolveOrganization::class,
             // After ResolveOrganization: needs the resolved tenant (if any) to
             // check whether IT is in closure, on top of the account itself.
@@ -102,6 +105,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // then ResolveOrganization, then bindings. RequireOrganization follows so
         // a missing tenant is a clean 403 rather than a binding-time surprise.
         $middleware->prependToPriorityList(SubstituteBindings::class, ResolveOrganization::class);
+        // A sessão de demonstração confere-se (e fecha-se) antes de qualquer resolução de inquilino ou de
+        // modelos: um 403 ou um 404 mais à frente não a deixa passar sem ser vista.
+        $middleware->prependToPriorityList(ResolveOrganization::class, EnforceInternalDemoSession::class);
         $middleware->appendToPriorityList(ResolveOrganization::class, RequireOrganization::class);
         // A recusa das rotas de segurança da conta numa sessão de suporte vem antes dos bindings.
         $middleware->prependToPriorityList(SubstituteBindings::class, EnforceSupportSessionAccountBoundaries::class);

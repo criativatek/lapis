@@ -3,6 +3,7 @@
 namespace App\Support\InternalDemo;
 
 use App\Models\Organization;
+use App\Models\StudentIdentity;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Query\Builder;
@@ -89,6 +90,55 @@ final class InternalDemo
             ->where('user_id', $user->getKey())
             ->whereIn('organization_id', self::organizationIds())
             ->exists();
+    }
+
+    /** O padrão dos nomes de alunos na conta de demonstração interna. */
+    public const FICTITIOUS_STUDENT = '/^Fict[ií]ci[oa] \d+$/u';
+
+    /**
+     * Na conta de demonstração interna só se grava um aluno fictício: nome «Fictícia N»/«Fictício N»,
+     * sem fotografia nem data de nascimento. É a escrita que recusa (criar, importar, restaurar,
+     * fotografar), para que nenhum dado real chegue a ser gravado; a sessão de demonstração só o
+     * confere depois.
+     *
+     * @throws ValidationException
+     */
+    public static function assertFictitiousStudent(StudentIdentity $identity): void
+    {
+        // `saving` corre antes do `creating` que carimba a organização: um registo novo ainda não a
+        // tem, e é a do inquilino corrente que vai receber.
+        $tenancy = app(CurrentOrganization::class);
+        $organizationId = (int) ($identity->organization_id ?? ($tenancy->isResolved() ? $tenancy->id() : 0));
+
+        if ($organizationId === 0 || ! self::isOrganizationId($organizationId)) {
+            return;
+        }
+
+        $message = (string) __('Na conta de demonstração, os alunos chamam-se «Fictícia N» ou «Fictício N» (N é um número) e não têm fotografia, data de nascimento nem número de processo.');
+        // A chave do campo que o ecrã mostra: o nome, a fotografia, a data ou o número.
+        $field = match (true) {
+            preg_match(self::FICTITIOUS_STUDENT, (string) $identity->display_name) !== 1 => 'name',
+            $identity->photo_path !== null => 'photo',
+            $identity->birth_date !== null => 'birth_date',
+            $identity->school_number !== null && $identity->school_number !== '' => 'school_number',
+            default => null,
+        };
+
+        if ($field !== null) {
+            throw ValidationException::withMessages([$field => $message]);
+        }
+    }
+
+    /** A organização com este id é a de demonstração interna (sem consulta se for a corrente). */
+    private static function isOrganizationId(int $organizationId): bool
+    {
+        $tenancy = app(CurrentOrganization::class);
+
+        if ($tenancy->isResolved() && (int) $tenancy->id() === $organizationId) {
+            return $tenancy->get()->isInternalDemo();
+        }
+
+        return DB::table('organizations')->where('id', $organizationId)->where('is_internal_demo', true)->exists();
     }
 
     /** O endereço é o de alguém de uma organização de demonstração interna (sem distinguir maiúsculas). */

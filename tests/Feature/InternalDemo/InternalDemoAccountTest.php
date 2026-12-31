@@ -55,6 +55,12 @@ class InternalDemoAccountTest extends TestCase
         return Organization::query()->where('is_internal_demo', true)->sole();
     }
 
+    /** A «7.º A», dentro do `runFor` da demonstração. */
+    private function seventhA(): SchoolClass
+    {
+        return SchoolClass::query()->with('academicYear')->where('label', ProvisionInternalDemoAccount::CLASS_LABEL)->sole();
+    }
+
     #[Test]
     public function without_apply_it_only_describes_and_writes_nothing(): void
     {
@@ -116,24 +122,27 @@ class InternalDemoAccountTest extends TestCase
         $this->assertSame('pro', app(EffectiveSubscriptions::class)->inForce([$organization->id])->get($organization->id)?->plan?->key);
 
         app(CurrentOrganization::class)->runFor($organization, function (): void {
-            $class = SchoolClass::query()->with('academicYear')->sole();
+            // A «7.º A» do guião da IA; o cenário alargado tem as suas turmas à parte (InternalDemoScenarioTest).
+            $class = $this->seventhA();
             $this->assertFalse((bool) $class->is_support_class);
             $this->assertFalse($class->academicYear->isHigherEducation());
             $this->assertSame('2026/2027', $class->academicYear->label);
+            $this->assertSame(6, $class->enrollments()->count());
 
+            // Todos os alunos da organização, e não só os da «7.º A».
             $names = StudentIdentity::query()->orderBy('display_name')->pluck('display_name')->all();
-            $this->assertCount(6, $names);
+            $this->assertGreaterThan(6, count($names));
             foreach ($names as $name) {
-                $this->assertMatchesRegularExpression('/^Fict[ií]ci[oa] \d$/u', $name);
+                $this->assertMatchesRegularExpression('/^Fict[ií]ci[oa] \d+$/u', $name);
             }
 
-            $this->assertSame(2, Instrument::query()->count());
+            $this->assertSame(2, $class->instruments()->count());
             // Nenhuma data no futuro.
             foreach (Instrument::query()->pluck('applied_on') as $appliedOn) {
                 $this->assertLessThanOrEqual('2026-12-31', Carbon::parse($appliedOn)->toDateString());
             }
 
-            $this->assertTrue(Report::query()->sole()->isDraft());
+            $this->assertTrue(Report::query()->where('class_id', $class->id)->sole()->isDraft());
         });
 
         // O rasto, em nome de quem correu.
@@ -199,8 +208,9 @@ class InternalDemoAccountTest extends TestCase
         $this->assertStringContainsString('passo_relatorio=criado', $output);
         $this->assertStringContainsString('passo_turma=existe', $output);
         app(CurrentOrganization::class)->runFor($organization, function (): void {
-            $this->assertSame(1, Report::query()->count());
-            $this->assertSame(6, Enrollment::query()->count());
+            $class = $this->seventhA();
+            $this->assertSame(1, Report::query()->where('class_id', $class->id)->count());
+            $this->assertSame(6, $class->enrollments()->count());
         });
     }
 
@@ -215,9 +225,10 @@ class InternalDemoAccountTest extends TestCase
         $this->assertSame(0, $code, $output);
         $this->assertStringContainsString('passo_elemento_periodo_em_curso=criado', $output);
         app(CurrentOrganization::class)->runFor($this->demo(), function (): void {
-            $second = Instrument::query()->whereHas('academicPeriod', fn ($period) => $period->where('sequence', 2))->sole();
+            $class = $this->seventhA();
+            $second = $class->instruments()->whereHas('academicPeriod', fn ($period) => $period->where('sequence', 2))->sole();
             $this->assertSame('2027-02-10', Carbon::parse($second->applied_on)->toDateString());
-            $this->assertSame(3, Instrument::query()->count());
+            $this->assertSame(3, $class->instruments()->count());
         });
     }
 
@@ -230,7 +241,7 @@ class InternalDemoAccountTest extends TestCase
 
         $this->assertSame(0, $code, $output);
         app(CurrentOrganization::class)->runFor($this->demo(), function (): void {
-            $this->assertSame('2025/2026', SchoolClass::query()->with('academicYear')->sole()->academicYear->label);
+            $this->assertSame('2025/2026', $this->seventhA()->academicYear->label);
             foreach (Instrument::query()->pluck('applied_on') as $appliedOn) {
                 $this->assertLessThanOrEqual('2026-09-05', Carbon::parse($appliedOn)->toDateString());
             }
