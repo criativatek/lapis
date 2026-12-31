@@ -269,6 +269,19 @@ describe('auth/MaterialShareInvitation', () => {
         ).toBe(false);
     });
 
+    it('without the invitation in the session, asks to open the email link again, never says it was declined', () => {
+        const wrapper = mount(MaterialShareInvitation, {
+            props: { state: 'reopen' },
+        });
+
+        const text = wrapper.get('[data-testid="invitation-reopen"]').text();
+        expect(text).toContain(
+            'Abra de novo a ligação do convite que recebeu por e-mail.',
+        );
+        expect(text).not.toContain('recusado');
+        expect(wrapper.find('form').exists()).toBe(false);
+    });
+
     it('a token that no longer serves gets one page for every case, accepted included', () => {
         const wrapper = mount(MaterialShareInvitation, {
             props: { state: 'invalid' },

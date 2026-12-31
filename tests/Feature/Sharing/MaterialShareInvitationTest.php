@@ -32,6 +32,7 @@ use App\Support\Sharing\MaterialSharing;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
@@ -902,6 +903,56 @@ class MaterialShareInvitationTest extends TestCase
 
         $this->send('terceira@example.test', null, null, $this->extraInstrument('Depois da saída'))->assertSessionHasNoErrors();
         $this->sentInvitation('terceira@example.test');
+    }
+
+    #[Test]
+    public function an_account_suspended_by_refusals_stays_suspended_after_leaving_the_institution(): void
+    {
+        config(['lapis.material_sharing.invitations.refusals' => 2]);
+        [$first] = $this->invitedShareOf('primeira@example.test');
+        [$second] = $this->invitedShareOf('segunda@example.test');
+
+        // Terminaram sem resposta (validade passada, ainda sem a rotina): já contam como recusas.
+        $this->travel(15)->days();
+        app(CrossAccountShares::class)->endPendingFromDepartingMember($this->author, $this->authorOrg->id);
+        $this->assertFalse($first->refresh()->ended_on_departure);
+        $this->assertFalse($second->refresh()->ended_on_departure);
+        $this->assertSame(CollaborationInvitationStatus::Revoked, $first->status);
+        Mail::fake();
+
+        $this->send('terceira@example.test', null, null, $this->extraInstrument('Depois da saída'))->assertSessionHasNoErrors();
+        Mail::assertNotSent(MaterialShareInvitationMail::class);
+        $this->assertSame('suspended', AuditEvent::withoutGlobalScope('organization')->where('event', 'cross_account_share.invitation_withheld')->sole()->properties['reason'] ?? null);
+    }
+
+    #[Test]
+    public function without_the_invitation_in_the_session_the_page_asks_to_open_the_link_again(): void
+    {
+        [$share, $token] = $this->invitedShare();
+        $this->openInvitation($token);
+        $ulid = $this->openedShare;
+
+        // A sessão expira: o mesmo endereço, e a recusa, pedem para abrir de novo a ligação do email.
+        $this->asGuest();
+        $this->assertSame(['state' => 'reopen'], array_intersect_key($this->props($this->get('/partilhas/convite?partilha='.$ulid)), ['state' => true, 'optedOut' => true]));
+        $this->post('/partilhas/convite/recusar', ['share' => $ulid])->assertRedirect('/partilhas/convite?partilha='.$ulid);
+        $this->assertSame('reopen', $this->props($this->get('/partilhas/convite?partilha='.$ulid))['state']);
+        $this->assertSame(CollaborationInvitationStatus::Pending, $share->refresh()->status);
+    }
+
+    #[Test]
+    public function a_failed_delivery_logs_only_ids_and_the_exception_class(): void
+    {
+        Mail::shouldReceive('to')->andThrow(new RuntimeException('Falha ao entregar a '.self::INVITED));
+        Log::spy();
+
+        $this->send(self::INVITED)->assertSessionHasNoErrors();
+
+        Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context): bool {
+            return str_contains($message, 'falha no envio')
+                && $context === ['share_id' => $this->lastShare()->getKey(), 'exception' => RuntimeException::class];
+        })->once();
+        Log::shouldNotHaveReceived('error');
     }
 
     #[Test]

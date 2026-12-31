@@ -17,12 +17,13 @@ import { send } from '@/routes/verification';
  *    conta ou por confirmar, porque não aparece e o que fazer —, e recusar, com o pedido para não voltar a
  *    receber convites. Nunca o título, a mensagem ou o conteúdo.
  *  - `declined`: recusado; até ao fim da validade ainda se pode pedir para não receber mais convites.
+ *  - `reopen`: esta sessão já não tem o convite (expirou): abre-se de novo pela ligação do email.
  *  - `invalid`: o convite já não serve (recusado, retirado, expirado, aceite ou desconhecido — a mesma frase).
  * A ligação «recuse o convite» do email abre em `#recusar` e «não quero receber mais convites» em
  * `#nao-receber`, que já deixa a caixa marcada. A secção recebe o foco.
  */
 const props = defineProps<{
-    state: 'open' | 'declined' | 'invalid';
+    state: 'open' | 'declined' | 'invalid' | 'reopen';
     // A partilha que esta página mostra: a recusa leva-a, e o servidor só responde a essa.
     share?: string;
     senderName?: string;
@@ -98,6 +99,18 @@ onMounted(() => {
         <TextLink :href="login()" class="text-sm underline underline-offset-4"
             >Entrar</TextLink
         >
+    </div>
+
+    <div
+        v-else-if="state === 'reopen'"
+        class="flex flex-col items-center gap-4 text-center"
+        data-testid="invitation-reopen"
+    >
+        <ShieldAlert class="size-8 text-muted-foreground" aria-hidden="true" />
+        <p class="text-sm text-muted-foreground">
+            Esta página já não tem o convite aberto. Abra de novo a ligação do
+            convite que recebeu por e-mail.
+        </p>
     </div>
 
     <div

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Throwable;
@@ -81,7 +82,7 @@ final class MaterialShareInvitations
             $delivery = Cache::lock('material-share-invitation:'.$addressHash, 30)
                 ->block(10, fn (): ?array => DB::transaction(fn (): ?array => $this->reserve($shareId, $senderId, $email, $addressHash)));
         } catch (LockTimeoutException $exception) {
-            report($exception);
+            Log::warning('Convite de partilha não entregue: bloqueio do endereço ocupado.', ['share_id' => $shareId, 'exception' => $exception::class]);
 
             return;
         }
@@ -93,7 +94,8 @@ final class MaterialShareInvitations
         try {
             Mail::to($email)->send(new MaterialShareInvitationMail($delivery['sender_name'], $delivery['token'], $delivery['expires_at']));
         } catch (Throwable $exception) {
-            report($exception);
+            // Só ids e a classe: a mensagem de um erro de envio pode trazer o endereço.
+            Log::warning('Convite de partilha não entregue: falha no envio do email.', ['share_id' => $shareId, 'exception' => $exception::class]);
         }
     }
 

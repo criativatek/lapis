@@ -95,6 +95,12 @@ class MaterialShareInvitationController extends Controller
 
             abort_unless(MaterialSharing::invitationsEnabled() || $this->remembered($request) !== [], 404);
 
+            // A sessão já não tem este convite (expirou, ou outro navegador): abre-se de novo pela ligação
+            // do email. Não se diz que foi recusado, retirado ou aceite.
+            if ($ulid !== '' && ! array_key_exists($ulid, $this->remembered($request))) {
+                return $this->render($request, ['state' => 'reopen']);
+            }
+
             return $this->render($request, ['state' => 'invalid']);
         }
 

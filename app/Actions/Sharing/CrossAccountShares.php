@@ -524,17 +524,23 @@ class CrossAccountShares
             return 0;
         }
 
-        CrossAccountShare::query()->whereKey($ids->all())->whereIn('status', $waiting)->update([
+        $ended = [
             'status' => CollaborationInvitationStatus::Revoked->value,
             'revoked_at' => now(),
             'email' => null,
             'message' => null,
             'snapshot' => null,
             'token_hash' => null,
-            // Não conta para a suspensão dos convites: não depende de quem envia.
-            'ended_on_departure' => true,
             'updated_at' => now(),
-        ]);
+        ];
+
+        // Ainda dentro da validade: terminam por causa da saída e não contam para a suspensão dos convites
+        // (não dependem de quem envia). As que já tinham terminado sem resposta (validade passada, à espera
+        // da rotina) já contavam, e continuam a contar.
+        CrossAccountShare::query()->whereKey($ids->all())->whereIn('status', $waiting)->where('expires_at', '>', now())
+            ->update($ended + ['ended_on_departure' => true]);
+        CrossAccountShare::query()->whereKey($ids->all())->whereIn('status', $waiting)->where('expires_at', '<=', now())
+            ->update($ended);
 
         $this->audit->record('cross_account_share.revoked_on_departure', null, $actor ?? $member, (string) __('Partilhas de elementos com outras contas, à espera de resposta, terminadas porque um membro deixou a escola.'), [
             'member_id' => (int) $member->getKey(),
