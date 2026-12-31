@@ -131,8 +131,16 @@ function mountFollowupPreview(summary: Record<string, unknown> | null = null) {
             plan: {
                 rows: {
                     record_followup_cases: [
-                        { classification: 'new', reason: null, label: 'Atrasos · 7.º Z · 1.º Período' },
-                        { classification: 'conflict', reason: 'No destino, este acompanhamento tem outra informação de alerta. O destino é mantido.', label: 'Faltas de material · 7.º Z · 1.º Período' },
+                        {
+                            classification: 'new',
+                            reason: null,
+                            label: 'Atrasos · 7.º Z · 1.º Período',
+                        },
+                        {
+                            classification: 'conflict',
+                            reason: 'No destino, este acompanhamento tem outra informação de alerta. O destino é mantido.',
+                            label: 'Faltas de material · 7.º Z · 1.º Período',
+                        },
                     ],
                     record_followup_confirmations: [
                         {
@@ -140,7 +148,8 @@ function mountFollowupPreview(summary: Record<string, unknown> | null = null) {
                             reason: null,
                             label: 'Atrasos · 7.º Z · 1.º Período',
                             notice: 'A autoria desta marcação fica por associar.',
-                            warning: 'Esta marcação abrange ocorrências cujos registos não existem neste restauro.',
+                            warning:
+                                'Esta marcação abrange ocorrências cujos registos não existem neste restauro.',
                         },
                     ],
                 },
@@ -159,7 +168,13 @@ function mountFollowupPreview(summary: Record<string, unknown> | null = null) {
 }
 
 describe('imports/data/Preview — retificações sem autor original', () => {
-    function mountRectifications(rows: { classification: 'new'; reason: null; rectifier_unidentified: boolean }[]) {
+    function mountRectifications(
+        rows: {
+            classification: 'new';
+            reason: null;
+            rectifier_unidentified: boolean;
+        }[],
+    ) {
         const wrapper = mount(Preview, {
             props: {
                 dataImport: {
@@ -189,9 +204,21 @@ describe('imports/data/Preview — retificações sem autor original', () => {
 
     it('diz quantas retificações ficam sem autor, sem nomear ninguém', () => {
         const text = mountRectifications([
-            { classification: 'new', reason: null, rectifier_unidentified: true },
-            { classification: 'new', reason: null, rectifier_unidentified: true },
-            { classification: 'new', reason: null, rectifier_unidentified: false },
+            {
+                classification: 'new',
+                reason: null,
+                rectifier_unidentified: true,
+            },
+            {
+                classification: 'new',
+                reason: null,
+                rectifier_unidentified: true,
+            },
+            {
+                classification: 'new',
+                reason: null,
+                rectifier_unidentified: false,
+            },
         ]).text();
 
         expect(text).toContain('2 retificações');
@@ -200,7 +227,13 @@ describe('imports/data/Preview — retificações sem autor original', () => {
     });
 
     it('sem retificações anónimas não mostra o aviso', () => {
-        const text = mountRectifications([{ classification: 'new', reason: null, rectifier_unidentified: false }]).text();
+        const text = mountRectifications([
+            {
+                classification: 'new',
+                reason: null,
+                rectifier_unidentified: false,
+            },
+        ]).text();
 
         expect(text).not.toContain('Autor original não identificado');
     });
@@ -231,7 +264,9 @@ describe('imports/data/Preview — acompanhamento dos registos (v15)', () => {
         }).text();
 
         expect(text).toContain('Casos de acompanhamento dos registos');
-        expect(text).toContain('Marcações restauradas sem todas as ocorrências');
+        expect(text).toContain(
+            'Marcações restauradas sem todas as ocorrências',
+        );
     });
 });
 
@@ -257,7 +292,8 @@ describe('imports/data/Preview — recusas de linhas filhas', () => {
     });
 
     it('diz porque é que a confirmação não importou — por exemplo, restauros suspensos durante a recuperação', () => {
-        const message = 'O restauro de cópias de segurança está temporariamente suspenso, enquanto a autoavaliação está só de leitura. Nada foi importado; a cópia carregada fica guardada e pode ser confirmada mais tarde.';
+        const message =
+            'O restauro de cópias de segurança está temporariamente suspenso, enquanto a autoavaliação está só de leitura. Nada foi importado; a cópia carregada fica guardada e pode ser confirmada mais tarde.';
         formErrors.import = message;
 
         const alert = mountPreview().get('[data-test="import-error"]');
@@ -267,12 +303,15 @@ describe('imports/data/Preview — recusas de linhas filhas', () => {
     });
 
     it('sem erro de confirmação, não mostra aviso', () => {
-        expect(mountPreview().find('[data-test="import-error"]').exists()).toBe(false);
+        expect(mountPreview().find('[data-test="import-error"]').exists()).toBe(
+            false,
+        );
     });
 });
 
 describe('imports/data/Preview — numeração das lições em conflito com o destino', () => {
-    const message = 'A aula de 22/10/2026 (8.º F) do ficheiro tem a Lição 12, que no destino já é da aula de 23/10/2026. Corrija o número no destino ou restaure noutra conta.';
+    const message =
+        'A aula de 22/10/2026 (8.º F) do ficheiro tem a Lição 12, que no destino já é da aula de 23/10/2026. Corrija o número no destino ou restaure noutra conta.';
 
     function mountBlocked(blocking: string[]) {
         const wrapper = mount(Preview, {
@@ -293,7 +332,13 @@ describe('imports/data/Preview — numeração das lições em conflito com o de
                 plan: {
                     rows: {},
                     counts: {
-                        lessons: { new: 3, existing: 0, conflict: 0, invalid: 0, unsupported: 0 },
+                        lessons: {
+                            new: 3,
+                            existing: 0,
+                            conflict: 0,
+                            invalid: 0,
+                            unsupported: 0,
+                        },
                     },
                     can_confirm: blocking.length === 0,
                     blocking,
@@ -320,7 +365,9 @@ describe('imports/data/Preview — numeração das lições em conflito com o de
     it('sem conflitos, não mostra o aviso e deixa importar', () => {
         const wrapper = mountBlocked([]);
 
-        expect(wrapper.find('[data-test="restore-blocking"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="restore-blocking"]').exists()).toBe(
+            false,
+        );
         expect(wrapper.text()).toContain('Importar dados');
     });
 });
@@ -342,7 +389,8 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
                 dataImport: {
                     ulid: '01J0000000000000000000000D',
                     status: summary === null ? 'pending' : 'imported',
-                    status_label: summary === null ? 'Por confirmar' : 'Importado',
+                    status_label:
+                        summary === null ? 'Por confirmar' : 'Importado',
                     original_filename: 'backup.zip',
                     source_schema_version: 22,
                     source_app_version: '0.204.0',
@@ -362,12 +410,37 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
 
     const deletedRows: Record<string, Row[]> = {
         evidence_records: [
-            { classification: 'deleted', reason: null, ulid: 'U1', recoverable: true, recovery_label: 'Registo A · 7.º Z' },
-            { classification: 'deleted', reason: null, ulid: 'U2', recoverable: false, recovery_label: 'Registo B', recovery_blocked_reason: 'Já existe um registo atual equivalente.' },
-            { classification: 'deleted', reason: 'filha', ulid: 'U3', inherited: true },
+            {
+                classification: 'deleted',
+                reason: null,
+                ulid: 'U1',
+                recoverable: true,
+                recovery_label: 'Registo A · 7.º Z',
+            },
+            {
+                classification: 'deleted',
+                reason: null,
+                ulid: 'U2',
+                recoverable: false,
+                recovery_label: 'Registo B',
+                recovery_blocked_reason:
+                    'Já existe um registo atual equivalente.',
+            },
+            {
+                classification: 'deleted',
+                reason: 'filha',
+                ulid: 'U3',
+                inherited: true,
+            },
         ],
         interventions: [
-            { classification: 'deleted', reason: null, ulid: 'U4', recoverable: true, recovery_label: 'Medida C' },
+            {
+                classification: 'deleted',
+                reason: null,
+                ulid: 'U4',
+                recoverable: true,
+                recovery_label: 'Medida C',
+            },
         ],
     };
     const deletedCounts = {
@@ -376,13 +449,18 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
     };
 
     function plan(extra: Record<string, unknown> = {}) {
-        return mountPlan(deletedRows, deletedCounts, { fingerprint: 'fp-1', ...extra });
+        return mountPlan(deletedRows, deletedCounts, {
+            fingerprint: 'fp-1',
+            ...extra,
+        });
     }
 
     it('um plano antigo, sem campos novos, renderiza como antes', () => {
         const wrapper = mountPreview();
 
-        expect(wrapper.find('[data-test="restore-deleted"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="restore-deleted"]').exists()).toBe(
+            false,
+        );
         expect(wrapper.text()).toContain('Pontos a rever');
         expect(wrapper.text()).toContain('Importar dados');
     });
@@ -390,31 +468,77 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
     it('distingue Alterados, Eliminados e Conflitos, subtraindo os alterados dos conflitos', () => {
         const wrapper = mountPlan(
             { classifications: [] },
-            { classifications: tally({ new: 2, existing: 4, conflict: 5, changed: 3, deleted: 2, recover: 1 }) },
+            {
+                classifications: tally({
+                    new: 2,
+                    existing: 4,
+                    conflict: 5,
+                    changed: 3,
+                    deleted: 2,
+                    recover: 1,
+                }),
+            },
         );
         const headers = wrapper.findAll('th').map((th) => th.text());
-        const cells = wrapper.findAll('tbody tr').find((tr) => tr.text().startsWith('Classificações'))!.findAll('td').map((td) => td.text());
+        const cells = wrapper
+            .findAll('tbody tr')
+            .find((tr) => tr.text().startsWith('Classificações'))!
+            .findAll('td')
+            .map((td) => td.text());
 
-        expect(headers).toEqual(['Tipo', 'Novos', 'Existentes', 'Alterados', 'Eliminados', 'Conflitos', 'Inválidos', 'Não suportados']);
-        expect(cells).toEqual(['Classificações', '2', '4', '3', '3', '2', '0', '0']);
-        expect(wrapper.get('[data-test="counts-legend"]').text()).toContain('mantém-se a versão atual');
+        expect(headers).toEqual([
+            'Tipo',
+            'Novos',
+            'Existentes',
+            'Alterados',
+            'Eliminados',
+            'Conflitos',
+            'Inválidos',
+            'Não suportados',
+        ]);
+        expect(cells).toEqual([
+            'Classificações',
+            '2',
+            '4',
+            '3',
+            '3',
+            '2',
+            '0',
+            '0',
+        ]);
+        expect(wrapper.get('[data-test="counts-legend"]').text()).toContain(
+            'mantém-se a versão atual',
+        );
     });
 
     it('um domínio só com eliminados aparece na tabela', () => {
-        const wrapper = mountPlan({ interventions: [] }, { interventions: tally({ deleted: 2 }) });
+        const wrapper = mountPlan(
+            { interventions: [] },
+            { interventions: tally({ deleted: 2 }) },
+        );
 
         expect(wrapper.text()).toContain('Estratégias e medidas');
     });
 
     it('sem linhas eliminadas não mostra a secção', () => {
-        expect(mountPlan({ lessons: [] }, { lessons: tally({ new: 1 }) }).find('[data-test="restore-deleted"]').exists()).toBe(false);
+        expect(
+            mountPlan({ lessons: [] }, { lessons: tally({ new: 1 }) })
+                .find('[data-test="restore-deleted"]')
+                .exists(),
+        ).toBe(false);
     });
 
     it('a opção de recuperar começa desmarcada e a lista escondida', () => {
         const wrapper = plan();
 
-        expect(wrapper.find('[data-test="restore-deleted"]').exists()).toBe(true);
-        expect(wrapper.get('[data-test="recover-opt-in"]').attributes('aria-checked')).toBe('false');
+        expect(wrapper.find('[data-test="restore-deleted"]').exists()).toBe(
+            true,
+        );
+        expect(
+            wrapper
+                .get('[data-test="recover-opt-in"]')
+                .attributes('aria-checked'),
+        ).toBe('false');
         expect(wrapper.findAll('[data-test="recover-row"]')).toHaveLength(0);
     });
 
@@ -426,10 +550,16 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
         const rows = wrapper.findAll('[data-test="recover-row"]');
         expect(rows).toHaveLength(3);
         expect(rows[0].text()).toContain('Registo A · 7.º Z');
-        expect(rows[0].get('[role="checkbox"]').attributes('aria-checked')).toBe('false');
-        expect(rows[1].text()).toContain('Já existe um registo atual equivalente.');
+        expect(
+            rows[0].get('[role="checkbox"]').attributes('aria-checked'),
+        ).toBe('false');
+        expect(rows[1].text()).toContain(
+            'Já existe um registo atual equivalente.',
+        );
         expect(rows[1].find('[role="checkbox"]').exists()).toBe(false);
-        expect(wrapper.get('[data-test="restore-deleted"]').text()).not.toContain('filha');
+        expect(
+            wrapper.get('[data-test="restore-deleted"]').text(),
+        ).not.toContain('filha');
     });
 
     it('os eliminados não entram em «Pontos a rever»', () => {
@@ -439,27 +569,43 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
     it('selecionar uma linha ativa o botão mesmo com can_confirm falso, e o POST leva a impressão digital e os ulids', async () => {
         const wrapper = plan();
 
-        expect(wrapper.get('button[disabled]').text()).toContain('Nada novo para importar');
+        expect(wrapper.get('button[disabled]').text()).toContain(
+            'Nada novo para importar',
+        );
 
         await wrapper.get('[data-test="recover-opt-in"]').trigger('click');
-        await wrapper.findAll('[data-test="recover-row"]')[0].get('[role="checkbox"]').trigger('click');
+        await wrapper
+            .findAll('[data-test="recover-row"]')[0]
+            .get('[role="checkbox"]')
+            .trigger('click');
 
         expect(wrapper.text()).toContain('Importar dados');
         expect(wrapper.text()).not.toContain('Nada novo para importar');
 
-        (wrapper.vm as unknown as { confirmImport: () => void }).confirmImport();
+        (
+            wrapper.vm as unknown as { confirmImport: () => void }
+        ).confirmImport();
 
         const form = forms.find((f) => 'recover' in f)!;
         expect(form.plan_fingerprint).toBe('fp-1');
-        expect(form.recover).toEqual({ evidence_records: ['U1'], interventions: [], instruments: [], assessment_profiles: [] });
-        expect(form.post).toHaveBeenCalledWith('/data-imports/01J0000000000000000000000D/confirm');
+        expect(form.recover).toEqual({
+            evidence_records: ['U1'],
+            interventions: [],
+            instruments: [],
+            assessment_profiles: [],
+        });
+        expect(form.post).toHaveBeenCalledWith(
+            '/data-imports/01J0000000000000000000000D/confirm',
+        );
     });
 
     it('«Selecionar todos» marca só as recuperáveis do grupo e desmarcar o opt-in limpa a seleção', async () => {
         const wrapper = plan();
 
         await wrapper.get('[data-test="recover-opt-in"]').trigger('click');
-        const selectAll = wrapper.findAll('button').filter((b) => b.text() === 'Selecionar todos');
+        const selectAll = wrapper
+            .findAll('button')
+            .filter((b) => b.text() === 'Selecionar todos');
         await selectAll[0].trigger('click');
 
         const vm = wrapper.vm as unknown as { confirmImport: () => void };
@@ -469,12 +615,26 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
 
         await wrapper.get('[data-test="recover-opt-in"]').trigger('click');
         vm.confirmImport();
-        expect(form.recover).toEqual({ evidence_records: [], interventions: [], instruments: [], assessment_profiles: [] });
+        expect(form.recover).toEqual({
+            evidence_records: [],
+            interventions: [],
+            instruments: [],
+            assessment_profiles: [],
+        });
     });
 
     it('uma linha alterada diz que fica a versão atual', () => {
         const wrapper = mountPlan(
-            { instruments: [{ classification: 'conflict', changed: true, reason: 'Os dados diferem.', label: 'Teste 1' }] },
+            {
+                instruments: [
+                    {
+                        classification: 'conflict',
+                        changed: true,
+                        reason: 'Os dados diferem.',
+                        label: 'Teste 1',
+                    },
+                ],
+            },
             { instruments: tally({ conflict: 1, changed: 1 }) },
         );
 
@@ -483,19 +643,42 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
     });
 
     it('uma inscrição que mudou de estado tem secção própria: o estado fica, o histórico volta, e não é um ponto a rever', () => {
-        const reason = 'O estado desta inscrição mudou desde a exportação (no backup: «Inscrito»; na conta: «Transferido»).';
+        const reason =
+            'O estado desta inscrição mudou desde a exportação (no backup: «Inscrito»; na conta: «Transferido»).';
         const wrapper = mountPlan(
             {
                 enrollments: [
-                    { classification: 'conflict', changed: true, history_anchor: true, reason, label: 'Aluno Fictício — 7.º Z', ulid: 'E1' },
+                    {
+                        classification: 'conflict',
+                        changed: true,
+                        history_anchor: true,
+                        reason,
+                        label: 'Aluno Fictício — 7.º Z',
+                        ulid: 'E1',
+                    },
                     { classification: 'existing', reason: null, ulid: 'E2' },
                 ],
                 student_item_scores: [
-                    { classification: 'new', reason: null, history_recovery: true },
-                    { classification: 'new', reason: null, history_recovery: true },
+                    {
+                        classification: 'new',
+                        reason: null,
+                        history_recovery: true,
+                    },
+                    {
+                        classification: 'new',
+                        reason: null,
+                        history_recovery: true,
+                    },
                     { classification: 'new', reason: null },
                 ],
-                classifications: [{ classification: 'new', reason: null, history_recovery: true, ulid: 'C1' }],
+                classifications: [
+                    {
+                        classification: 'new',
+                        reason: null,
+                        history_recovery: true,
+                        ulid: 'C1',
+                    },
+                ],
             },
             {
                 enrollments: tally({ conflict: 1, changed: 1, existing: 1 }),
@@ -506,13 +689,25 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
         );
 
         const section = wrapper.get('[data-test="history-recovery"]');
-        expect(section.get('[data-test="history-state"]').text()).toContain('conta: 1.');
-        expect(section.get('[data-test="history-state"]').text()).toContain('Nenhum aluno é reinscrito nem reativado');
-        expect(section.get('[data-test="history-records"]').text()).toContain('2 · Pontuações');
-        expect(section.get('[data-test="history-records"]').text()).toContain('1 · Classificações');
-        expect(section.findAll('[data-test="history-anchor-row"]')).toHaveLength(1);
+        expect(section.get('[data-test="history-state"]').text()).toContain(
+            'conta: 1.',
+        );
+        expect(section.get('[data-test="history-state"]').text()).toContain(
+            'Nenhum aluno é reinscrito nem reativado',
+        );
+        expect(section.get('[data-test="history-records"]').text()).toContain(
+            '2 · Pontuações',
+        );
+        expect(section.get('[data-test="history-records"]').text()).toContain(
+            '1 · Classificações',
+        );
+        expect(
+            section.findAll('[data-test="history-anchor-row"]'),
+        ).toHaveLength(1);
         expect(section.text()).toContain('Aluno Fictício — 7.º Z');
-        expect(section.text()).toContain('não permite, por si, lançar novas avaliações');
+        expect(section.text()).toContain(
+            'não permite, por si, lançar novas avaliações',
+        );
         expect(wrapper.text()).not.toContain('Pontos a rever');
     });
 
@@ -520,13 +715,39 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
         const wrapper = mountPlan(
             {
                 classes: [
-                    { classification: 'conflict', changed: true, history_anchor: true, reason: 'Esta turma mudou desde a exportação (a designação).', label: '7.º Z', ulid: 'K1' },
+                    {
+                        classification: 'conflict',
+                        changed: true,
+                        history_anchor: true,
+                        reason: 'Esta turma mudou desde a exportação (a designação).',
+                        label: '7.º Z',
+                        ulid: 'K1',
+                    },
                 ],
                 students: [
-                    { classification: 'conflict', changed: true, history_anchor: true, reason: 'Os dados deste aluno mudaram desde a exportação (o nome).', pseudonym_code: 'F01', ulid: 'S1' },
-                    { classification: 'conflict', reason: 'Já existe nesta conta outro aluno com o mesmo código.', pseudonym_code: 'F02', ulid: 'S2' },
+                    {
+                        classification: 'conflict',
+                        changed: true,
+                        history_anchor: true,
+                        reason: 'Os dados deste aluno mudaram desde a exportação (o nome).',
+                        pseudonym_code: 'F01',
+                        ulid: 'S1',
+                    },
+                    {
+                        classification: 'conflict',
+                        reason: 'Já existe nesta conta outro aluno com o mesmo código.',
+                        pseudonym_code: 'F02',
+                        ulid: 'S2',
+                    },
                 ],
-                enrollments: [{ classification: 'new', reason: null, history_recovery: true, ulid: 'E9' }],
+                enrollments: [
+                    {
+                        classification: 'new',
+                        reason: null,
+                        history_recovery: true,
+                        ulid: 'E9',
+                    },
+                ],
             },
             {
                 classes: tally({ conflict: 1, changed: 1 }),
@@ -537,22 +758,43 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
         );
 
         const section = wrapper.get('[data-test="history-recovery"]');
-        expect(section.text()).toContain('Turmas, alunos ou inscrições que mudaram depois da exportação');
-        expect(section.get('[data-test="history-state-classes"]').text()).toContain('conta: 1.');
-        expect(section.get('[data-test="history-state-classes"]').text()).toContain('Nenhuma turma é renomeada');
-        expect(section.get('[data-test="history-state-students"]').text()).toContain('Nenhum nome nem código é alterado');
-        expect(section.get('[data-test="history-records"]').text()).toContain('1 · Inscrições');
+        expect(section.text()).toContain(
+            'Turmas, alunos ou inscrições que mudaram depois da exportação',
+        );
+        expect(
+            section.get('[data-test="history-state-classes"]').text(),
+        ).toContain('conta: 1.');
+        expect(
+            section.get('[data-test="history-state-classes"]').text(),
+        ).toContain('Nenhuma turma é renomeada');
+        expect(
+            section.get('[data-test="history-state-students"]').text(),
+        ).toContain('Nenhum nome nem código é alterado');
+        expect(section.get('[data-test="history-records"]').text()).toContain(
+            '1 · Inscrições',
+        );
         const rows = section.findAll('[data-test="history-anchor-row"]');
         expect(rows).toHaveLength(2);
         expect(rows[0].text()).toContain('Turma 7.º Z');
         expect(rows[1].text()).toContain('Aluno F01');
         // A correspondência só pelo código é ambígua: continua a ser um ponto a rever.
         expect(wrapper.text()).toContain('Pontos a rever');
-        expect(wrapper.text()).toContain('Já existe nesta conta outro aluno com o mesmo código.');
+        expect(wrapper.text()).toContain(
+            'Já existe nesta conta outro aluno com o mesmo código.',
+        );
     });
 
     it('o resumo diz quantas turmas e alunos mantiveram os dados atuais', () => {
-        const text = mountPlan({}, {}, {}, { history_reference_classes: 1, history_reference_students: 3, history_records_recovered: 4 }).text();
+        const text = mountPlan(
+            {},
+            {},
+            {},
+            {
+                history_reference_classes: 1,
+                history_reference_students: 3,
+                history_records_recovered: 4,
+            },
+        ).text();
 
         expect(text).toContain('Turmas que mantiveram os dados atuais');
         expect(text).toContain('Alunos que mantiveram os dados atuais');
@@ -560,19 +802,37 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
     });
 
     it('sem inscrições que mudaram de estado, a secção não aparece', () => {
-        expect(plan().find('[data-test="history-recovery"]').exists()).toBe(false);
+        expect(plan().find('[data-test="history-recovery"]').exists()).toBe(
+            false,
+        );
     });
 
     it('o resumo diz quantas inscrições mantiveram o estado e quanto histórico voltou', () => {
-        const text = mountPlan({}, {}, {}, { history_reference_enrollments: 2, history_records_recovered: 9 }).text();
+        const text = mountPlan(
+            {},
+            {},
+            {},
+            { history_reference_enrollments: 2, history_records_recovered: 9 },
+        ).text();
 
-        expect(text).toContain('Histórico recuperado sem alterar os dados atuais');
+        expect(text).toContain(
+            'Histórico recuperado sem alterar os dados atuais',
+        );
         expect(text).toContain('2 sem alteração');
         expect(text).toContain('9 recuperados');
     });
 
     it('o resumo mostra o que foi recuperado', () => {
-        const text = mountPlan({}, {}, {}, { evidence_records_recovered: 2, interventions_recovered: 0, instruments_recovered: 1 }).text();
+        const text = mountPlan(
+            {},
+            {},
+            {},
+            {
+                evidence_records_recovered: 2,
+                interventions_recovered: 0,
+                instruments_recovered: 1,
+            },
+        ).text();
 
         expect(text).toContain('Informação eliminada recuperada');
         expect(text).toContain('2 recuperados');
@@ -609,12 +869,16 @@ describe('imports/data/Preview — pautas guardadas omitidas por tamanho (v25)',
     it('diz que o histórico das pautas não vinha no ficheiro, sem ser um erro', () => {
         const wrapper = mountOmitted(true);
 
-        expect(wrapper.find('[data-test="sheets-omitted"]').text()).toContain('não vinha neste ficheiro');
+        expect(wrapper.find('[data-test="sheets-omitted"]').text()).toContain(
+            'não vinha neste ficheiro',
+        );
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });
 
     it('sem a marca não diz nada', () => {
-        expect(mountOmitted(false).find('[data-test="sheets-omitted"]').exists()).toBe(false);
+        expect(
+            mountOmitted(false).find('[data-test="sheets-omitted"]').exists(),
+        ).toBe(false);
     });
 
     function mountImported(omitted: boolean) {
@@ -643,14 +907,22 @@ describe('imports/data/Preview — pautas guardadas omitidas por tamanho (v25)',
     }
 
     it('no ecrã de importação concluída repete que o ficheiro vinha sem o histórico das pautas', () => {
-        const note = mountImported(true).find('[data-test="sheets-omitted-done"]');
+        const note = mountImported(true).find(
+            '[data-test="sheets-omitted-done"]',
+        );
 
-        expect(note.text()).toContain('não trazia o histórico das pautas guardadas');
+        expect(note.text()).toContain(
+            'não trazia o histórico das pautas guardadas',
+        );
         expect(note.text()).toContain('não foram restaurados');
     });
 
     it('no ecrã de importação concluída, sem a marca, não diz nada', () => {
-        expect(mountImported(false).find('[data-test="sheets-omitted-done"]').exists()).toBe(false);
+        expect(
+            mountImported(false)
+                .find('[data-test="sheets-omitted-done"]')
+                .exists(),
+        ).toBe(false);
     });
 });
 
@@ -672,7 +944,15 @@ describe('imports/data/Preview — leituras que fundamentaram estratégias (v53)
                 },
                 destination: { name: 'Org fictícia', type: 'personal' },
                 plan: {
-                    rows: { intervention_reading_anchors: [{ classification: 'new', reason: null, label: 'Estratégia fictícia' }] },
+                    rows: {
+                        intervention_reading_anchors: [
+                            {
+                                classification: 'new',
+                                reason: null,
+                                label: 'Estratégia fictícia',
+                            },
+                        ],
+                    },
                     counts: { intervention_reading_anchors: tally({ new: 1 }) },
                     can_confirm: true,
                 },
@@ -680,10 +960,61 @@ describe('imports/data/Preview — leituras que fundamentaram estratégias (v53)
         });
         wrappers.push(pending);
 
-        expect(pending.text()).toContain('Leituras que fundamentaram estratégias');
+        expect(pending.text()).toContain(
+            'Leituras que fundamentaram estratégias',
+        );
 
-        const imported = mountFollowupPreview({ intervention_reading_anchors_created: 2 });
+        const imported = mountFollowupPreview({
+            intervention_reading_anchors_created: 2,
+        });
 
-        expect(imported.text()).toContain('Leituras que fundamentaram estratégias');
+        expect(imported.text()).toContain(
+            'Leituras que fundamentaram estratégias',
+        );
+    });
+});
+
+describe('imports/data/Preview — o que muda nos resultados (v62)', () => {
+    it('mostra o efeito nos resultados num painel próprio, longe da autoria', () => {
+        const wrapper = mount(Preview, {
+            props: {
+                dataImport: {
+                    ulid: '01J0000000000000000000000D',
+                    status: 'pending',
+                    status_label: 'Por confirmar',
+                    original_filename: 'backup.zip',
+                    source_schema_version: 62,
+                    source_app_version: '0.335.23',
+                    source_generated_at: null,
+                    source_organization: null,
+                    summary: null,
+                    failure_reason: null,
+                },
+                destination: { name: 'Org fictícia', type: 'personal' },
+                plan: {
+                    rows: {
+                        subject_participations: [
+                            {
+                                classification: 'new',
+                                reason: null,
+                                results_notice:
+                                    'Este aluno já está nesta conta: restaurar este período sem frequência retira-o dos resultados da turma nessas datas.',
+                            },
+                        ],
+                    },
+                    counts: { subject_participations: tally({ new: 1 }) },
+                    can_confirm: true,
+                },
+            },
+        });
+        wrappers.push(wrapper);
+
+        const panel = wrapper.find('[data-test="results-notices"]');
+        expect(panel.text()).toContain('O que muda nos resultados');
+        expect(panel.text()).toContain('1 registo(s)');
+        expect(wrapper.text()).not.toContain('Autoria original');
+        expect(wrapper.text()).toContain(
+            'Períodos sem frequência da disciplina',
+        );
     });
 });

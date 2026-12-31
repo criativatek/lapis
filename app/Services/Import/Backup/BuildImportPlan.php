@@ -117,6 +117,8 @@ class BuildImportPlan
         private readonly BuildCollaborationRequestsPlan $collaborationRequestsPlan,
         private readonly BuildPedagogicalResourcesPlan $resourcesPlan,
         private readonly BuildDescriptorsPlan $descriptorsPlan,
+        private readonly BuildStudentContextPlan $studentContextPlan,
+        private readonly BuildPersonalPlanningPlan $personalPlanningPlan,
         private readonly BuildHigherEducationPlan $higherEducationPlan,
     ) {}
 
@@ -447,6 +449,15 @@ class BuildImportPlan
         // Schema v61 (P8.2) — the exporter's own descriptors: for the same account, private, in any destination.
         $descriptors = $this->descriptorsPlan->build($canonical['descriptors'] ?? [], $destination, $actor);
 
+        // Schema v62 — what hangs from a student, an enrolment or a class (characterisations, decisions per
+        // domain, windows of non-attendance, external results, «different students» marks), after the
+        // enrolments and the structure; and the calendar and the lesson sequences, after the years and subjects.
+        $studentContext = $this->studentContextPlan->build(
+            $canonical, $destination, $actor, $classesByUlid, $enrollmentsByUlid, $studentsByUlid,
+            $structure['periodsByUlid'], $structure['domainsByUlid'], $structure['profileVersionsByUlid'], $structure['scaleResolution'],
+        );
+        $personalPlanning = $this->personalPlanningPlan->build($canonical, $destination, $actor, $classesByUlid, $academicYears['rows'], $subjects['rows']);
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -503,6 +514,8 @@ class BuildImportPlan
             $collaborationRequests['rows'],
             $resources['rows'],
             $descriptors['rows'],
+            $studentContext['rows'],
+            $personalPlanning['rows'],
             $recordFollowups['rows'],
         );
 
@@ -1329,7 +1342,9 @@ class BuildImportPlan
                 'preserve_ulid' => ! $elsewhere->has($row['ulid']),
                 'display_name' => $row['display_name'],
                 'school_number' => $row['school_number'] ?? null,
-            ];
+            ]
+                // Schema v62 — only when the file says it: a file ≤61 plans exactly as before.
+                + (array_key_exists('birth_date', $row) ? ['birth_date' => $row['birth_date']] : []);
         })->values()->all();
     }
 

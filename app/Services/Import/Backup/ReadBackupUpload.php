@@ -117,13 +117,30 @@ class ReadBackupUpload
             throw BackupValidationException::missingBackupEntry();
         }
 
-        $json = $zip->getFromName(self::BACKUP_ENTRY_NAME);
+        $json = $this->entry($zip, self::BACKUP_ENTRY_NAME);
 
         if ($json === false) {
             throw BackupValidationException::corruptZip();
         }
 
         return $this->withSheetPayloads($zip, $json);
+    }
+
+    /**
+     * The bytes of one entry, or false when they cannot be read. An entry whose data no longer matches its
+     * checksum (a file damaged or altered after the export) makes ZipArchive raise a warning, which the
+     * framework would turn into an exception and an error page; here it is the same «danificado» as any
+     * other unreadable entry.
+     */
+    protected function entry(ZipArchive $zip, string $name): string|false
+    {
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            return $zip->getFromName($name);
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**
@@ -159,7 +176,7 @@ class ReadBackupUpload
             }
 
             if (! array_key_exists($name, $blocks)) {
-                $raw = $zip->getFromName($name);
+                $raw = $this->entry($zip, $name);
                 $parsed = $raw === false ? null : json_decode($raw, true);
                 $blocks[$name] = is_array($parsed) ? $parsed : [];
             }
