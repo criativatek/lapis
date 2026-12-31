@@ -171,7 +171,8 @@ class InternalDemoSessionTest extends TestCase
 
         $event = AuditEvent::query()->withoutGlobalScopes()->where('event', 'admin.demo_session_ai_request')->latest('id')->firstOrFail();
         $this->assertSame($this->admin->id, (int) $event->causer_id);
-        $this->assertSame(['organization_id', 'user_id', 'demo_session_id', 'use_case', 'capability'], array_keys((array) $event->properties));
+        // O MySQL reordena as chaves do JSON: compara-se o conjunto.
+        $this->assertEqualsCanonicalizing(['organization_id', 'user_id', 'demo_session_id', 'use_case', 'capability'], array_keys((array) $event->properties));
         $this->assertStringNotContainsString('Teste.', json_encode($event->properties) ?: '');
     }
 

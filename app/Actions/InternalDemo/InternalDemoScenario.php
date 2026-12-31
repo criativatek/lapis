@@ -4,6 +4,7 @@ namespace App\Actions\InternalDemo;
 
 use App\Actions\Interventions\CreateIntervention;
 use App\Actions\SubjectParticipation\MarkNotAttendingSubject;
+use App\Domain\Assessment\ElementEligibility;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
@@ -519,8 +520,8 @@ class InternalDemoScenario
                 'items' => [
                     ['code' => 'C1', 'label' => 'Compreende o problema', 'points' => 4, 'domains' => ['Resolução de Problemas e Comunicação' => 100],
                         'note' => "4 – identifica sem ajuda os dados e o que é pedido.\n3 – identifica os dados com uma pista.\n2 – identifica parte dos dados.\n1 – precisa de apoio para começar."],
-                    ['code' => 'C2', 'label' => 'Escolhe uma estratégia', 'points' => 4, 'domains' => ['Resolução de Problemas e Comunicação' => 100],
-                        'note' => "4 – escolhe e justifica uma estratégia adequada.\n3 – escolhe uma estratégia adequada.\n2 – experimenta estratégias pouco organizadas.\n1 – não chega a uma estratégia."],
+                    ['code' => 'C2', 'label' => 'Escolha da estratégia', 'points' => 4, 'domains' => ['Resolução de Problemas e Comunicação' => 100],
+                        'note' => "4 – estratégia adequada e justificada.\n3 – estratégia adequada, sem justificação.\n2 – estratégias pouco organizadas, por tentativa.\n1 – sem estratégia definida."],
                     ['code' => 'C3', 'label' => 'Calcula com correção', 'points' => 4, 'domains' => ['Números e Operações' => 100],
                         'note' => "4 – sem erros de cálculo.\n3 – erros pontuais que não alteram a resposta.\n2 – erros que alteram a resposta.\n1 – cálculo por concluir."],
                     ['code' => 'C4', 'label' => 'Explica o raciocínio', 'points' => 4, 'domains' => ['Resolução de Problemas e Comunicação' => 100],
@@ -732,6 +733,7 @@ class InternalDemoScenario
     {
         $items = $instrument->items->keyBy('code');
         $appliedOn = CarbonImmutable::parse($instrument->applied_on)->toDateString();
+        $appliedAt = CarbonImmutable::parse($appliedOn);
         $cells = [];
 
         foreach ($class->enrollments()->orderBy('class_number')->get() as $enrollment) {
@@ -739,7 +741,8 @@ class InternalDemoScenario
             $position = (int) $enrollment->class_number;
 
             if (! array_key_exists($position, $marks)
-                || $enrollment->enrolled_on->toDateString() > $appliedOn
+                // A regra comum (`ElementEligibility`), e não outra cópia dela.
+                || ! ElementEligibility::appliesTo($enrollment->enrolled_on, $enrollment->left_on, [], $appliedAt)
                 || $this->notAttendingOn($enrollment, $appliedOn)) {
                 continue;
             }
@@ -1043,7 +1046,7 @@ class InternalDemoScenario
             ['dimension' => DescriptorDimension::Consolidated, 'text' => 'Resolve problemas com números racionais, explicando o raciocínio.'],
             ['dimension' => DescriptorDimension::Consolidated, 'text' => 'Identifica as ideias principais de um texto e justifica com elementos do texto.'],
             ['dimension' => DescriptorDimension::Difficulty, 'text' => 'Revela dificuldade em organizar os dados de um problema antes de o resolver.'],
-            ['dimension' => DescriptorDimension::Difficulty, 'text' => 'Usa pouco vocabulário científico nas respostas extensas.'],
+            ['dimension' => DescriptorDimension::Difficulty, 'text' => 'Recorre a pouco vocabulário científico nas respostas extensas.'],
             ['dimension' => DescriptorDimension::Guidance, 'text' => 'Deve rever as respostas, confirmando se respondem ao que é pedido.'],
             ['dimension' => DescriptorDimension::Guidance, 'text' => 'Deve registar as etapas da atividade laboratorial e as observações feitas.'],
         ];

@@ -437,8 +437,9 @@ class HandleInertiaRequests extends Middleware
             'impersonating' => $request->session()->has('impersonator_id')
                 ? ['name' => $request->user()?->name]
                 : null,
-            // A sessão de demonstração (conta interna, dados fictícios) — a faixa e o «Sair».
-            'demoSession' => InternalDemoSession::banner(),
+            // A sessão de demonstração (conta interna, dados fictícios) — a faixa e o «Sair». A chave só
+            // existe nessa sessão: as outras páginas ficam com as props exatamente como estavam.
+            ...(InternalDemoSession::isActive() ? ['demoSession' => InternalDemoSession::banner()] : []),
             // Fatia 5 (§13-§14): the recovery-window banners. Backend decides
             // recoverable/eligible — the client only ever displays what it is
             // told, never recomputes the boundary.
