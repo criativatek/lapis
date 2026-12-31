@@ -26,6 +26,8 @@ use LogicException;
  * @property int|null $capability_grant_id
  * @property int|null $decided_by
  * @property Carbon|null $decided_at
+ * @property Carbon|null $decline_lifted_at quando a plataforma levantou a recusa (só num recusado)
+ * @property int|null $decline_lifted_by
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -36,11 +38,22 @@ class ExperimentalAccessRequest extends Model
     protected static function booted(): void
     {
         static::updating(function (self $request): void {
-            if ($request->getOriginal('status') !== ExperimentalAccessRequestStatus::Pending) {
+            if ($request->getOriginal('status') !== ExperimentalAccessRequestStatus::Pending && ! self::isDeclineLift($request)) {
                 throw new LogicException('Um pedido já decidido não se altera.');
             }
         });
         static::deleting(fn (): never => throw new LogicException('Os pedidos de acesso não se apagam.'));
+    }
+
+    /**
+     * A única mudança num pedido já decidido: levantar UMA vez a recusa de um pedido recusado
+     * (`decline_lifted_at` e `decline_lifted_by`). O estado, quem fechou o pedido e quando ficam como estavam.
+     */
+    private static function isDeclineLift(self $request): bool
+    {
+        return $request->getOriginal('status') === ExperimentalAccessRequestStatus::Declined
+            && $request->getOriginal('decline_lifted_at') === null
+            && array_diff(array_keys($request->getDirty()), ['decline_lifted_at', 'decline_lifted_by', 'updated_at']) === [];
     }
 
     /** @return array<int, string> */
@@ -60,6 +73,7 @@ class ExperimentalAccessRequest extends Model
         return [
             'status' => ExperimentalAccessRequestStatus::class,
             'decided_at' => 'datetime',
+            'decline_lifted_at' => 'datetime',
         ];
     }
 
@@ -73,6 +87,12 @@ class ExperimentalAccessRequest extends Model
     public function decider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function declineLifter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'decline_lifted_by');
     }
 
     /** @return BelongsTo<CapabilityGrant, $this> */

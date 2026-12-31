@@ -79,7 +79,7 @@ final class ExperimentalAreaRequestState
     }
 
     /**
-     * @return array{key: string, name: string, activation: string, requestUrl: string, conditionsUrl: string, conditionsAvailable: bool, areaUrl: string, status: string, requestWindow: string, endedOn: string|null, canRequest: bool, canWithdraw: bool, needsNewAcceptance: bool, otherAccess: bool, until: string|null, untilLabel: string|null, endsSoon: bool, accessUntil: string|null, request: array{status: string, statusLabel: string, createdAt: string, decidedAt: string|null}|null}
+     * @return array{key: string, name: string, activation: string, requestUrl: string, conditionsUrl: string, conditionsAvailable: bool, areaUrl: string, status: string, restricted: bool, requestWindow: string, endedOn: string|null, canRequest: bool, canWithdraw: bool, needsNewAcceptance: bool, otherAccess: bool, until: string|null, untilLabel: string|null, endsSoon: bool, accessUntil: string|null, request: array{status: string, statusLabel: string, createdAt: string, decidedAt: string|null}|null}
      */
     public function for(Organization $organization, User $user, ExperimentalArea $area): array
     {
@@ -125,6 +125,11 @@ final class ExperimentalAreaRequestState
             'conditionsAvailable' => ExperimentalAreaConditions::published($area) || ExperimentalAreaConditions::everAccepted($organization, $user, $area),
             'areaUrl' => ExperimentalAreaPages::areaUrl($area),
             'status' => $status,
+            // Uma restrição da administração (conta suspensa ou a encerrar, área bloqueada, concessão
+            // revogada ou, em `self_service`, um pedido recusado) impede a adesão até ser levantada no
+            // Backoffice: o ecrã diz que contacte o suporte. Só ids e estados, nunca o motivo interno.
+            'restricted' => $status === ExperimentalAreaActivation::UNAVAILABLE && $user->owns($organization)
+                && ExperimentalAreaActivation::restriction($organization, $area) !== null,
             'requestWindow' => $window,
             'endedOn' => $window === self::ENDED && $configuredEnd !== null ? self::date($configuredEnd, $timezone) : null,
             // Pode aderir agora: pedir (sem pendente, ou com as condições mudadas) ou, em

@@ -569,20 +569,46 @@ nem versões de plano.
      mudadas) fecha-se como aprovado, ligado à concessão e à aceitação nova
      (`experimental_area.request_self_activated`). O site, a Ajuda, o Plano, o ecrã de área
      indisponível e a página das condições dizem «Ativar o acesso experimental».
-     **Uma recusa não impede ativar depois:** em `self_service`, quem teve um pedido recusado (ou
-     encerrado sem decisão, ou retirado) pode ativar a área como qualquer outra conta pessoal, e o
-     ecrã di-lo («Agora pode ativar a área…»). Para tirar a área a uma conta que já aderiu,
-     revoga-se a concessão na ficha comercial da conta (Admin › Comercial › conta › atribuições,
-     «Revogar»; `admin.accounts.capability-grants.revoke`): a área fecha e, com uma concessão do
-     módulo revogada, a conta deixa de poder pedir ou ativar (`ExperimentalAreaActivation`). Não há
-     na interface um bloqueio prévio de uma conta que ainda não aderiu. No
+     **Uma restrição da administração não se ultrapassa ativando**:
+     em `self_service`, a conta pessoal não ativa enquanto houver uma restrição por levantar
+     (`ExperimentalAreaActivation::restriction()`, lida dentro da transação, depois do bloqueio
+     da organização que a recusa, a aprovação e o levantar também tomam primeiro):
+     - **um pedido RECUSADO pela plataforma** sem nenhum pedido aprovado depois e sem a recusa
+       levantada. Um pedido retirado pelo professor ou encerrado sem decisão não é restrição; um
+       pedido novo depois da recusa (no modo `request`) também não a levanta.
+       **Levanta-se** em Admin › Áreas experimentais, no pedido recusado, com «Levantar a
+       recusa» (`POST /admin/experimental-access/{pedido}/lift-decline`,
+       `DecideExperimentalAccessRequest::liftDecline`): o pedido continua «Recusado» e ficam a
+       data e quem levantou (`decline_lifted_at`, `decline_lifted_by`;
+       `experimental_area.request_decline_lifted`, um por pedido). Com várias recusas por
+       levantar na mesma conta e área, a linha di-lo («Esta conta tem N recusas por levantar»)
+       e o botão levanta-as todas de uma vez. Nunca na conta do próprio operador e nunca numa
+       sessão de suporte. Aprovar um pedido posterior também a levanta (a recusa não impede a
+       plataforma de aprovar). Nada se concede ao levantar: o professor ativa, aceitando as
+       condições em vigor;
+     - **uma concessão do módulo revogada** — **não se levanta**: uma revogação fica para
+       sempre na história e a conta não volta a poder pedir nem ativar a área pelo próprio.
+       Para lhe dar de novo a área, só uma concessão manual na ficha comercial (Admin ›
+       Comercial › conta › atribuições), que não passa pela aceitação destas condições nem pela
+       declaração de responsabilidade — e que, quando expira, deixa a conta outra vez sem
+       ativação;
+     - **uma exceção que desliga o módulo** (`enabled=false`) — levanta-se retirando-a ou
+       pondo-a a `enabled=true` na mesma ficha;
+     - **a conta suspensa, a encerrar ou desativada** — levanta-se repondo a subscrição ou a
+       conta.
+     O professor vê, no ecrã do pedido, no Plano e no ecrã de área indisponível, «A ativação desta
+     área não está disponível para esta conta. Se pensa que é um engano, contacte o suporte.»,
+     com «Contactar o suporte» (`restricted` em `ExperimentalAreaRequestState`), sem o motivo.
+     No modo `request`, um pedido recusado continua a deixar pedir de novo. Para tirar a área a
+     uma conta que já aderiu, revoga-se a concessão na ficha comercial da conta
+     (`admin.accounts.capability-grants.revoke`). No
      Backoffice, um pedido fechado pela ativação aparece como «Aprovado · fechado pela ativação do
      professor».
    - Auditoria só com ids: `experimental_area.requested`, `experimental_area.request_withdrawn`,
      `experimental_area.conditions_accepted`, `experimental_area.activated` e
      `experimental_area.request_self_activated` (na organização),
-     `experimental_area.request_approved`, `…request_declined`, `…request_cancelled` e
-     `…requests_approved_in_bulk` (plataforma).
+     `experimental_area.request_approved`, `…request_declined`, `…request_cancelled`,
+     `…request_decline_lifted` e `…requests_approved_in_bulk` (plataforma).
 
    **Ordem de ativação** (cada passo só depois de o anterior estar em produção e verificado):
    0. **A versão da Política e do Acordo que descreve a área em vigor**
