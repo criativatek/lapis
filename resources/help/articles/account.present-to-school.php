@@ -1,0 +1,31 @@
+<?php
+
+// resources/help/articles/account.present-to-school.php
+//
+// «Apresentar o LÁPISPRO à minha escola». Um recurso
+// FACULTATIVO: o artigo diz onde está e como funciona, e nunca o apresenta como uma tarefa, uma
+// obrigação ou um passo da configuração.
+//
+// Cada afirmação corresponde ao código: a mensagem é montada, alterada e copiada no navegador
+// (resources/js/components/present-to-school/), em memória e sem pedido ao servidor; o PDF é um
+// ficheiro estático (SchoolPresentationPdf, public/documentos/); as duas rotas só mostram e não
+// têm `usage:` nem escrevem nada.
+
+return [
+    'title' => 'Apresentar o LÁPISPRO à minha escola',
+    'summary' => 'Uma sugestão de mensagem para a Direção, que pode adaptar e copiar, e uma apresentação institucional em PDF. De utilização facultativa.',
+    'category' => 'Conta e dados',
+    'order' => 50,
+    'content' => [
+        'Se pretender dar a conhecer o LÁPISPRO à Direção da sua escola, há dois materiais de apoio: uma sugestão de mensagem, que pode adaptar livremente, e uma apresentação institucional de uma página sobre as funcionalidades, a segurança e a proteção de dados da plataforma.',
+        'ONDE ESTÁ. Em Configurações › Apresentar à minha escola e, no site público, em Recursos e na página «Segurança e proteção de dados». A página pública abre-se sem conta, por isso pode partilhá-la com quem quiser. Está disponível em todos os planos.',
+        'A MENSAGEM. «Ver mensagem» mostra o assunto e o texto, que pode alterar à vontade. Nas Configurações, o seu nome já aparece na assinatura; pode alterá-lo. «Copiar mensagem» copia o texto completo, com os parágrafos, os acentos e as ligações, pronto a colar no seu email; «Copiar assunto» copia só o assunto. «Repor o texto original» desfaz as alterações.',
+        'AS ALTERAÇÕES NÃO SÃO GUARDADAS. O texto é montado e alterado apenas no seu navegador: não é enviado para o LÁPISPRO, não fica guardado na sua conta nem no dispositivo e desaparece ao recarregar ou sair da página.',
+        'A APRESENTAÇÃO INSTITUCIONAL. «Pré-visualizar» abre o PDF num novo separador; «Descarregar PDF» guarda-o no dispositivo, para juntar à mensagem ou imprimir. Tem uma página A4 e um código QR que leva à página «Segurança e proteção de dados».',
+        'A UTILIZAÇÃO É FACULTATIVA. Usar ou não estes materiais não muda nada na sua conta: a aplicação não regista quem os abriu, copiou ou descarregou, não há lembretes e nada depende deles. Qualquer comunicação com a Direção é realizada diretamente pelo professor, pelo canal que escolher, sem intervenção do LÁPISPRO.',
+    ],
+    'keywords' => ['escola', 'direção', 'diretor', 'agrupamento', 'apresentar', 'apresentação', 'mensagem', 'autorização', 'anuência', 'pdf', 'rgpd', 'proteção de dados'],
+    'related' => ['ai.privacy', 'account.plans'],
+    'contexts' => [],
+    'action' => ['label' => 'Abrir «Apresentar à minha escola»', 'href' => '/settings/apresentar-a-minha-escola'],
+];
