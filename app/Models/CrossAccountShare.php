@@ -40,6 +40,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $token_hash
  * @property Carbon|null $invited_at
  * @property string|null $invitation_address_hash
+ * @property bool $ended_on_departure
  * @property Carbon $expires_at
  * @property Carbon|null $responded_at
  * @property Carbon|null $revoked_at
@@ -57,7 +58,7 @@ class CrossAccountShare extends Model
      *
      * @var list<string>
      */
-    protected $hidden = ['email_hash', 'email', 'message', 'snapshot', 'source_organization_id', 'source_material_id', 'token_hash', 'invited_at', 'invitation_address_hash'];
+    protected $hidden = ['email_hash', 'email', 'message', 'snapshot', 'source_organization_id', 'source_material_id', 'token_hash', 'invited_at', 'invitation_address_hash', 'ended_on_departure'];
 
     /**
      * @return list<string>
@@ -83,6 +84,7 @@ class CrossAccountShare extends Model
             'snapshot' => 'encrypted:array',
             'snapshot_version' => 'integer',
             'invited_at' => 'datetime',
+            'ended_on_departure' => 'boolean',
             'expires_at' => 'datetime',
             'responded_at' => 'datetime',
             'revoked_at' => 'datetime',

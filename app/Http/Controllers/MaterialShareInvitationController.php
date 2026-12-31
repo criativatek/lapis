@@ -24,9 +24,10 @@ use Symfony\Component\HttpFoundation\Response;
  * aparece na conta criada e confirmada com o mesmo endereço.
  *
  * O TOKEN NÃO FICA NA SESSÃO NEM NA PÁGINA. A ligação do email (`partilhas/convite/{token}`) valida-o, guarda
- * na sessão só o HASH e redireciona para `partilhas/convite`, sem token (o fragmento — `#recusar`,
- * `#nao-receber` — acompanha o redirecionamento). O endereço anterior que a sessão guarda passa a ser esse.
- * A recusa (`POST partilhas/convite/recusar`) lê o hash da sessão.
+ * na sessão só o HASH, pelo ulid da partilha, e redireciona para `partilhas/convite?partilha=<ulid>`, sem
+ * token (o fragmento — `#recusar`, `#nao-receber` — acompanha o redirecionamento). O endereço anterior que
+ * a sessão guarda passa a ser esse. A recusa (`POST partilhas/convite/recusar`) traz o ulid da partilha
+ * que a página mostrou e responde só a essa: com dois convites abertos, nunca se recusa o errado.
  *
  *  - Token desconhecido, usado, expirado ou retirado: a mesma página, «já não está disponível».
  *  - Com os convites desligados (sem a data), um token que não serve dá 404, como se a rota não
@@ -39,11 +40,17 @@ class MaterialShareInvitationController extends Controller
 {
     use RefusesDuringImpersonation;
 
-    /** O hash do token do convite aberto nesta sessão (nunca o token). */
-    private const SESSION_KEY = 'material_share_invitation';
+    /**
+     * Os convites abertos nesta sessão, `ulid da partilha => hash do token` (nunca o token). Com dois
+     * convites abertos em separadores diferentes, cada página responde só ao seu.
+     */
+    private const SESSION_KEY = 'material_share_invitations';
 
-    /** O pedido para não receber convites acabou de ficar registado (o token deixou de servir). */
+    /** Os convites (pelo ulid) cuja oposição acabou de ficar registada (o token deixou de servir). */
     private const OPTED_OUT = 'material_share_invitation_opted_out';
+
+    /** Quantos convites a sessão lembra ao mesmo tempo. */
+    private const REMEMBERED = 5;
 
     public function __construct(
         private readonly MaterialShareInvitations $invitations,
@@ -55,32 +62,38 @@ class MaterialShareInvitationController extends Controller
     {
         $this->refuseDuringImpersonation($request);
 
-        $share = MaterialShareInvitations::validToken($token)
-            ? $this->invitations->forTokenHash(MaterialShareInvitations::tokenHash($token))
-            : null;
+        $hash = MaterialShareInvitations::validToken($token) ? MaterialShareInvitations::tokenHash($token) : null;
+        $share = $hash === null ? null : $this->invitations->forTokenHash($hash);
 
         if ($share === null) {
-            $request->session()->forget(self::SESSION_KEY);
             abort_unless(MaterialSharing::invitationsEnabled(), 404);
-        } else {
-            $request->session()->put(self::SESSION_KEY, MaterialShareInvitations::tokenHash($token));
+
+            return redirect()->route('material-sharing.invitation.current');
         }
 
-        return redirect()->route('material-sharing.invitation.current');
+        $remembered = array_filter($this->remembered($request), fn (string $value, string $ulid): bool => $ulid !== $share->ulid, ARRAY_FILTER_USE_BOTH);
+        $remembered[$share->ulid] = $hash;
+        $request->session()->put(self::SESSION_KEY, array_slice($remembered, -self::REMEMBERED, null, true));
+
+        return redirect()->route('material-sharing.invitation.current', ['partilha' => $share->ulid]);
     }
 
     public function show(Request $request): Response
     {
         $this->refuseDuringImpersonation($request);
 
-        $share = $this->current($request);
+        $ulid = $request->query('partilha');
+        $ulid = is_string($ulid) ? $ulid : '';
+        $share = $this->current($request, $ulid);
 
         if ($share === null) {
-            if ($request->session()->get(self::OPTED_OUT) === true) {
+            $optedOut = $request->session()->get(self::OPTED_OUT);
+
+            if (is_string($optedOut) && $optedOut !== '' && hash_equals($optedOut, $ulid)) {
                 return $this->render($request, ['state' => 'declined', 'optedOut' => true, 'canOptOut' => false]);
             }
 
-            abort_unless(MaterialSharing::invitationsEnabled() || $request->session()->has(self::SESSION_KEY), 404);
+            abort_unless(MaterialSharing::invitationsEnabled() || $this->remembered($request) !== [], 404);
 
             return $this->render($request, ['state' => 'invalid']);
         }
@@ -90,6 +103,7 @@ class MaterialShareInvitationController extends Controller
 
             return $this->render($request, [
                 'state' => 'declined',
+                'share' => $share->ulid,
                 'optedOut' => $optedOut,
                 'canOptOut' => ! $optedOut,
                 'expiresOn' => $share->expires_at->copy()->timezone('Europe/Lisbon')->format('d/m/Y'),
@@ -118,11 +132,14 @@ class MaterialShareInvitationController extends Controller
 
         return $this->render($request, [
             'state' => 'open',
+            'share' => $share->ulid,
             'senderName' => MaterialShareInvitations::displayName((string) $share->sender?->name),
             'expiresOn' => $share->expires_at->copy()->timezone('Europe/Lisbon')->format('d/m/Y'),
             // Criar conta e entrar só com os convites ligados; recusar e opor-se, sempre.
             'canJoin' => MaterialSharing::invitationsEnabled(),
             'viewer' => $viewer,
+            // «Reenviar a ligação de confirmação» acabou de enviar uma (Fortify volta aqui com este estado).
+            'verificationSent' => $viewer === 'unverified' && $request->session()->get('status') === 'verification-link-sent',
         ]);
     }
 
@@ -130,27 +147,42 @@ class MaterialShareInvitationController extends Controller
     {
         $this->refuseDuringImpersonation($request);
 
-        $validated = $request->validate(['opt_out' => ['nullable', 'boolean']]);
-        $hash = $request->session()->get(self::SESSION_KEY);
+        $validated = $request->validate([
+            'opt_out' => ['nullable', 'boolean'],
+            'share' => ['nullable', 'string', 'max:26'],
+        ]);
+        $ulid = (string) ($validated['share'] ?? '');
+        $hash = $this->remembered($request)[$ulid] ?? null;
 
-        if (! is_string($hash)) {
-            abort_unless(MaterialSharing::invitationsEnabled(), 404);
+        if ($hash === null) {
+            abort_unless(MaterialSharing::invitationsEnabled() || $this->remembered($request) !== [], 404);
 
-            return redirect()->route('material-sharing.invitation.current', [], 303);
+            return redirect()->route('material-sharing.invitation.current', $ulid === '' ? [] : ['partilha' => $ulid], 303);
         }
 
-        if ($this->invitations->respond($hash, (bool) ($validated['opt_out'] ?? false)) === 'opted_out') {
-            $request->session()->flash(self::OPTED_OUT, true);
+        if ($this->invitations->respond($hash, $ulid, (bool) ($validated['opt_out'] ?? false)) === 'opted_out') {
+            $request->session()->flash(self::OPTED_OUT, $ulid);
         }
 
-        return redirect()->route('material-sharing.invitation.current', [], 303);
+        return redirect()->route('material-sharing.invitation.current', ['partilha' => $ulid], 303);
     }
 
-    private function current(Request $request): ?CrossAccountShare
+    /** @return array<string, string> */
+    private function remembered(Request $request): array
     {
-        $hash = $request->session()->get(self::SESSION_KEY);
+        $remembered = $request->session()->get(self::SESSION_KEY);
 
-        return is_string($hash) ? $this->invitations->forTokenHash($hash) : null;
+        return is_array($remembered)
+            ? array_filter($remembered, fn (mixed $hash, mixed $ulid): bool => is_string($hash) && is_string($ulid), ARRAY_FILTER_USE_BOTH)
+            : [];
+    }
+
+    private function current(Request $request, string $ulid): ?CrossAccountShare
+    {
+        $hash = $this->remembered($request)[$ulid] ?? null;
+        $share = $hash === null ? null : $this->invitations->forTokenHash($hash);
+
+        return $share !== null && hash_equals($share->ulid, $ulid) ? $share : null;
     }
 
     /**

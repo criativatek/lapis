@@ -129,14 +129,17 @@ final class MaterialShareInvitations
     /**
      * Responder pelo convite, sem conta: recusar a partilha (se ainda espera resposta) e, com `$optOut`,
      * pedir para não voltar a receber convites (também depois de a ter recusado, até ao fim da validade).
-     * Para quem enviou nada muda até ao fim da validade, como numa recusa dentro da aplicação.
+     * Para quem enviou nada muda até ao fim da validade, como numa recusa dentro da aplicação. Só responde
+     * se o token for o da partilha que a página mostrou (`$shareUlid`).
      *
      * @return 'declined'|'opted_out'|'invalid'
      */
-    public function respond(string $tokenHash, bool $optOut): string
+    public function respond(string $tokenHash, string $shareUlid, bool $optOut): string
     {
-        return DB::transaction(function () use ($tokenHash, $optOut): string {
+        return DB::transaction(function () use ($tokenHash, $shareUlid, $optOut): string {
             $found = $this->forTokenHash($tokenHash);
+            // A partilha que a página mostrou: com dois convites abertos, nunca se responde ao outro.
+            $found = $found !== null && hash_equals($found->ulid, $shareUlid) ? $found : null;
             /** @var CrossAccountShare|null $share */
             $share = $found === null ? null : CrossAccountShare::query()->whereKey($found->getKey())->lockForUpdate()->first();
 
@@ -320,25 +323,29 @@ final class MaterialShareInvitations
             return 'per_day';
         }
 
-        if ($others()->where('status', CollaborationInvitationStatus::Pending->value)->where('expires_at', '>', now())->count() >= $limits['pending']) {
+        // À espera de resposta, como quem enviou as vê: as recusadas contam como pendentes até ao fim da
+        // validade (CrossAccountShares::ensureWithinLimits) — uma recusa nunca liberta uma vaga mais cedo.
+        if ($others()
+            ->whereIn('status', [CollaborationInvitationStatus::Pending->value, CollaborationInvitationStatus::Declined->value])
+            ->where('expires_at', '>', now())
+            ->count() >= $limits['pending']) {
             return 'pending';
         }
 
-        // Recusas na janela: recusadas (também com pedido para não receber), sem resposta até ao fim da
-        // validade, e retiradas por quem enviou antes de serem aceites (também depois de uma recusa, e as
-        // terminadas pela saída de uma instituição): retirar não apaga uma recusa nem liberta a conta.
+        // «Recusas» na janela, sem revelar uma recusa antes do tempo: as que terminaram sem aceitação no fim
+        // da validade (sem resposta ou recusadas: para quem enviou são iguais até lá) e as retiradas por quem
+        // enviou antes de serem aceites (retirar não apaga uma recusa nem liberta a conta). As terminadas
+        // pela saída de uma instituição não contam: não dependem de quem envia.
         $refusals = $others()
             ->where(fn (Builder $refused) => $refused
-                ->where(fn (Builder $declined) => $declined
-                    ->where('status', CollaborationInvitationStatus::Declined->value)
-                    ->where('responded_at', '>=', $window))
-                ->orWhere(fn (Builder $unanswered) => $unanswered
-                    ->whereIn('status', [CollaborationInvitationStatus::Pending->value, CollaborationInvitationStatus::Expired->value])
+                ->where(fn (Builder $unanswered) => $unanswered
+                    ->whereIn('status', [CollaborationInvitationStatus::Pending->value, CollaborationInvitationStatus::Declined->value, CollaborationInvitationStatus::Expired->value])
                     ->where('expires_at', '<=', now())
                     ->where('expires_at', '>=', $window))
                 ->orWhere(fn (Builder $withdrawn) => $withdrawn
                     ->where('status', CollaborationInvitationStatus::Revoked->value)
                     ->whereNull('recipient_id')
+                    ->where('ended_on_departure', false)
                     ->where('revoked_at', '>=', $window)))
             ->count();
 

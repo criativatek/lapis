@@ -68,6 +68,11 @@ class MaterialShareInvitationTest extends TestCase
 
     private User $author;
 
+    /** O ulid e o endereço da última página do convite aberta (openInvitation). */
+    private string $openedShare = '';
+
+    private string $openedUrl = '/partilhas/convite';
+
     private Organization $authorOrg;
 
     private Instrument $instrument;
@@ -262,7 +267,7 @@ class MaterialShareInvitationTest extends TestCase
 
         $this->assertCount(1, array_unique(array_map('serialize', $answers)), 'A resposta não pode dizer se o endereço tem conta.');
         $this->assertSame(InstrumentAccountShareController::sentMessage(), $answers[0][1]['message']);
-        $this->assertSame('Enviado. A pessoa vê a partilha na conta desse endereço; se não a tiver, pode receber um convite.', $answers[0][1]['message']);
+        $this->assertSame('Enviado. A pessoa pode ver a partilha na conta desse endereço; se não a tiver, pode receber um convite.', $answers[0][1]['message']);
 
         // Um convite, só para o endereço sem conta; o aviso habitual, só para a conta confirmada; nada à por confirmar.
         $mail = $this->sentInvitation();
@@ -374,9 +379,25 @@ class MaterialShareInvitationTest extends TestCase
      */
     private function openInvitation(string $token): TestResponse
     {
-        $this->get('/partilhas/convite/'.$token)->assertRedirect('/partilhas/convite');
+        $response = $this->get('/partilhas/convite/'.$token)->assertRedirect();
+        $location = (string) $response->headers->get('Location');
+        $this->assertStringNotContainsString($token, $location);
+        $query = (string) parse_url($location, PHP_URL_QUERY);
+        parse_str($query, $parameters);
+        $this->openedShare = is_string($parameters['partilha'] ?? null) ? $parameters['partilha'] : '';
+        $this->openedUrl = '/partilhas/convite'.($query === '' ? '' : '?'.$query);
 
-        return $this->get('/partilhas/convite');
+        return $this->get($this->openedUrl);
+    }
+
+    /**
+     * Recusa (e, com `$optOut`, opõe-se) na página aberta, como o formulário: com o ulid da partilha mostrada.
+     *
+     * @return TestResponse<Response>
+     */
+    private function declineOpened(bool $optOut = false, ?string $share = null): TestResponse
+    {
+        return $this->post('/partilhas/convite/recusar', ['opt_out' => $optOut ? '1' : '0', 'share' => $share ?? $this->openedShare]);
     }
 
     /** @return array<string, mixed> */
@@ -392,7 +413,7 @@ class MaterialShareInvitationTest extends TestCase
     /** @return array<string, mixed> */
     private function currentState(): array
     {
-        return array_intersect_key($this->props($this->get('/partilhas/convite')), ['state' => true, 'optedOut' => true, 'canOptOut' => true]);
+        return array_intersect_key($this->props($this->get($this->openedUrl)), ['state' => true, 'optedOut' => true, 'canOptOut' => true]);
     }
 
     #[Test]
@@ -425,10 +446,9 @@ class MaterialShareInvitationTest extends TestCase
     {
         [, $token] = $this->invitedShare();
 
-        $this->get('/partilhas/convite/'.$token)->assertRedirect('/partilhas/convite');
-        $this->get('/partilhas/convite')->assertOk();
+        $this->openInvitation($token)->assertOk();
 
-        $this->assertSame(hash('sha256', $token), session('material_share_invitation'));
+        $this->assertSame([$this->openedShare => hash('sha256', $token)], session('material_share_invitations'));
         $this->assertStringNotContainsString($token, (string) json_encode(session()->all()));
         $this->assertStringNotContainsString($token, (string) session('_previous.url'));
     }
@@ -460,8 +480,9 @@ class MaterialShareInvitationTest extends TestCase
         [, $token] = $this->invitedShare();
 
         $this->withSession(['impersonator_id' => $this->author->id])->get('/partilhas/convite/'.$token)->assertForbidden();
-        $this->withSession(['impersonator_id' => $this->author->id, 'material_share_invitation' => hash('sha256', $token)])->get('/partilhas/convite')->assertForbidden();
-        $this->withSession(['impersonator_id' => $this->author->id, 'material_share_invitation' => hash('sha256', $token)])->post('/partilhas/convite/recusar')->assertForbidden();
+        $map = [$this->lastShare()->ulid => hash('sha256', $token)];
+        $this->withSession(['impersonator_id' => $this->author->id, 'material_share_invitations' => $map])->get('/partilhas/convite?partilha='.$this->lastShare()->ulid)->assertForbidden();
+        $this->withSession(['impersonator_id' => $this->author->id, 'material_share_invitations' => $map])->post('/partilhas/convite/recusar', ['share' => $this->lastShare()->ulid])->assertForbidden();
         $this->assertSame(CollaborationInvitationStatus::Pending, $this->lastShare()->status);
     }
 
@@ -517,7 +538,9 @@ class MaterialShareInvitationTest extends TestCase
         // convite diz-lhe que confirme o endereço.
         $this->actAs($user, $organization)->get('/colaboracao/materiais?separador=convites')->assertRedirect(route('verification.notice'));
         $this->assertSame(0, app(CrossAccountShares::class)->pendingFor($user)->count());
-        $this->assertSame('unverified', $this->props($this->actAs($user, $organization)->get('/partilhas/convite'))['viewer']);
+        $this->assertSame('unverified', $this->props($this->actAs($user, $organization)->get($this->openedUrl))['viewer']);
+        $resent = $this->props($this->actAs($user, $organization)->withSession(['status' => 'verification-link-sent'])->get($this->openedUrl));
+        $this->assertTrue($resent['verificationSent']);
 
         // Confirmado o email (no mesmo navegador), volta à lista dos convites e vê a partilha.
         $verify = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1(self::INVITED)]);
@@ -553,8 +576,8 @@ class MaterialShareInvitationTest extends TestCase
         // A conta é criada depois do convite (por exemplo, sem passar pela ligação).
         $user = User::factory()->create(['email' => self::INVITED]);
 
-        $this->actAs($user, $user->personalOrganization())->get('/partilhas/convite/'.$token)->assertRedirect('/partilhas/convite');
-        $this->actAs($user, $user->personalOrganization())->get('/partilhas/convite')
+        $this->actAs($user, $user->personalOrganization())->get('/partilhas/convite/'.$token)->assertRedirect('/partilhas/convite?partilha='.$share->ulid);
+        $this->actAs($user, $user->personalOrganization())->get('/partilhas/convite?partilha='.$share->ulid)
             ->assertRedirect("/colaboracao/materiais/{$share->ulid}");
     }
 
@@ -592,7 +615,7 @@ class MaterialShareInvitationTest extends TestCase
         [$share, $token] = $this->invitedShare();
         $this->openInvitation($token);
 
-        $this->post('/partilhas/convite/recusar')->assertRedirect('/partilhas/convite')->assertStatus(303);
+        $this->declineOpened()->assertRedirect($this->openedUrl)->assertStatus(303);
         $this->assertSame(['state' => 'declined', 'optedOut' => false, 'canOptOut' => true], $this->currentState());
 
         $share->refresh();
@@ -604,7 +627,7 @@ class MaterialShareInvitationTest extends TestCase
 
         // A mesma ligação, depois: ainda permite opor-se (e só isso).
         $this->assertSame(['state' => 'declined', 'optedOut' => false, 'canOptOut' => true], $this->stateOf($token));
-        $this->post('/partilhas/convite/recusar', ['opt_out' => '1'])->assertRedirect('/partilhas/convite');
+        $this->declineOpened(true)->assertRedirect($this->openedUrl);
         $this->assertSame(['state' => 'declined', 'optedOut' => true, 'canOptOut' => false], $this->currentState());
         $this->assertNull($share->refresh()->token_hash);
         $this->assertSame(1, MaterialShareOptOut::query()->count());
@@ -619,7 +642,7 @@ class MaterialShareInvitationTest extends TestCase
     {
         [, $token] = $this->invitedShare();
         $this->openInvitation($token);
-        $this->post('/partilhas/convite/recusar');
+        $this->declineOpened();
 
         $this->travel(15)->days();
         $this->assertSame(['state' => 'invalid'], $this->stateOf($token));
@@ -633,7 +656,7 @@ class MaterialShareInvitationTest extends TestCase
         [, $token] = $this->invitedShare('ana.convidada+escola@gmail.com');
         $this->openInvitation($token);
 
-        $this->post('/partilhas/convite/recusar', ['opt_out' => '1'])->assertRedirect('/partilhas/convite');
+        $this->declineOpened(true)->assertRedirect($this->openedUrl);
         $this->assertSame(['state' => 'declined', 'optedOut' => true, 'canOptOut' => false], $this->currentState());
 
         $optOut = MaterialShareOptOut::query()->sole();
@@ -654,26 +677,47 @@ class MaterialShareInvitationTest extends TestCase
     }
 
     #[Test]
-    public function the_privacy_contact_records_and_withdraws_an_opt_out_without_printing_the_address(): void
+    public function the_privacy_contact_records_and_withdraws_an_opt_out_from_a_hidden_question(): void
     {
-        $this->artisan('lapis:material-share-opt-out', ['email' => 'Pessoa.Ficticia+x@Gmail.com'])
+        $question = 'Endereço de e-mail da pessoa (não é mostrado nem guardado)';
+
+        $this->artisan('lapis:material-share-opt-out')
+            ->expectsQuestion($question, 'Pessoa.Ficticia+x@Gmail.com')
             ->expectsOutput('Pedido registado: este endereço deixa de receber convites de partilha de materiais.')
             ->doesntExpectOutputToContain('ficticia')
             ->assertSuccessful();
         $this->assertSame(MaterialSharing::invitationAddressHash('pessoaficticia@gmail.com'), MaterialShareOptOut::query()->sole()->address_hash);
 
-        $this->artisan('lapis:material-share-opt-out', ['email' => 'pessoaficticia@gmail.com'])
+        $this->artisan('lapis:material-share-opt-out')->expectsQuestion($question, 'pessoaficticia@gmail.com')
             ->expectsOutput('O pedido já estava registado para este endereço. Nada foi alterado.')->assertSuccessful();
 
         // Nada sai para esse endereço.
         $this->send('pessoa.ficticia@gmail.com')->assertSessionHasNoErrors();
         Mail::assertNothingSent();
 
-        $this->artisan('lapis:material-share-opt-out', ['email' => 'pessoaficticia@gmail.com', '--retirar' => true])
+        $this->artisan('lapis:material-share-opt-out', ['--retirar' => true])->expectsQuestion($question, 'pessoaficticia@gmail.com')
             ->expectsOutput('Pedido retirado: este endereço pode voltar a receber convites de partilha.')->assertSuccessful();
         $this->assertSame(0, MaterialShareOptOut::query()->count());
 
-        $this->artisan('lapis:material-share-opt-out', ['email' => 'não-é-um-email'])->assertFailed();
+        // Os endereços que o envio aceita (`email:rfc`), também com acentos; não um texto qualquer.
+        $this->artisan('lapis:material-share-opt-out')->expectsQuestion($question, 'joão@escola.pt')->assertSuccessful();
+        $this->assertSame(MaterialSharing::invitationAddressHash('joão@escola.pt'), MaterialShareOptOut::query()->sole()->address_hash);
+        $this->artisan('lapis:material-share-opt-out')->expectsQuestion($question, 'não é um email')->assertFailed();
+    }
+
+    #[Test]
+    public function the_invitation_address_index_is_cleared_once_it_no_longer_serves(): void
+    {
+        [$share] = $this->invitedShare();
+        $this->assertNotNull($share->invitation_address_hash);
+
+        $this->travel(29)->days();
+        $this->sweep();
+        $this->assertNotNull(CrossAccountShare::query()->whereKey($share->getKey())->value('invitation_address_hash'));
+
+        $this->travel(2)->days();
+        $this->sweep();
+        $this->assertNull(CrossAccountShare::query()->whereKey($share->getKey())->value('invitation_address_hash'));
     }
 
     #[Test]
@@ -684,6 +728,11 @@ class MaterialShareInvitationTest extends TestCase
         // Fora do Gmail os pontos contam.
         $this->assertNotSame(MaterialSharing::invitationAddressHash('anasilva@escola.pt'), MaterialSharing::invitationAddressHash('ana.silva@escola.pt'));
         $this->assertNotSame(MaterialSharing::emailHash('ana@escola.pt'), MaterialSharing::invitationAddressHash('ana@escola.pt'));
+        // Um `+` no início da parte local não é um sufixo.
+        $this->assertNotSame(MaterialSharing::invitationAddressHash('ana@escola.pt'), MaterialSharing::invitationAddressHash('+ana@escola.pt'));
+        $this->assertSame(MaterialSharing::invitationAddressHash('+ana@escola.pt'), MaterialSharing::invitationAddressHash('+ana+x@escola.pt'));
+        $this->assertSame(64, strlen(MaterialSharing::invitationAddressHash('@escola.pt')));
+        $this->assertSame(64, strlen(MaterialSharing::invitationAddressHash('+@escola.pt')));
     }
 
     // ------------------------------------------------------------------ limites e suspensão
@@ -767,17 +816,24 @@ class MaterialShareInvitationTest extends TestCase
     }
 
     #[Test]
-    public function repeated_refusals_suspend_invitations_but_not_sharing_with_existing_accounts(): void
+    public function repeated_refusals_suspend_invitations_only_after_the_validity_and_not_sharing_with_existing_accounts(): void
     {
         config(['lapis.material_sharing.invitations.refusals' => 2]);
 
         foreach (['primeira@example.test', 'segunda@example.test'] as $email) {
             [, $token] = $this->invitedShareOf($email);
             $this->openInvitation($token);
-            $this->post('/partilhas/convite/recusar');
+            $this->declineOpened();
         }
         Mail::fake();
 
+        // Antes do fim da validade, uma recusa não se distingue de uma partilha à espera: não suspende.
+        $this->send('antes@example.test', null, null, $this->extraInstrument('Ainda na validade'))->assertSessionHasNoErrors();
+        $this->sentInvitation('antes@example.test');
+        Mail::fake();
+
+        // Passada a validade, as duas contam (como quaisquer partilhas que terminaram sem resposta).
+        $this->travel(15)->days();
         $instrument = $this->extraInstrument('Ficha depois das recusas');
         $this->send('terceira@example.test', null, null, $instrument)->assertSessionHasNoErrors();
         Mail::assertNotSent(MaterialShareInvitationMail::class);
@@ -797,14 +853,30 @@ class MaterialShareInvitationTest extends TestCase
     }
 
     #[Test]
+    public function a_declined_invitation_keeps_counting_as_waiting_until_the_end_of_the_validity(): void
+    {
+        config(['lapis.material_sharing.invitations.pending' => 1]);
+
+        [, $token] = $this->invitedShareOf('primeira@example.test');
+        $this->openInvitation($token);
+        $this->declineOpened();
+        Mail::fake();
+
+        // A recusa não liberta a vaga mais cedo: o convite seguinte é retido como se ainda esperasse resposta.
+        $this->send('segunda@example.test', null, null, $this->extraInstrument('Segunda'))->assertSessionHasNoErrors();
+        Mail::assertNotSent(MaterialShareInvitationMail::class);
+        $this->assertSame('pending', AuditEvent::withoutGlobalScope('organization')->where('event', 'cross_account_share.invitation_withheld')->sole()->properties['reason'] ?? null);
+    }
+
+    #[Test]
     public function withdrawing_does_not_erase_refusals_nor_free_the_account(): void
     {
         config(['lapis.material_sharing.invitations.refusals' => 2]);
 
-        // Uma recusada e depois retirada por quem enviou, e uma retirada sem resposta: contam as duas.
+        // Uma recusada e depois retirada por quem enviou, e uma retirada sem resposta: contam as duas, já.
         [$declined, $token] = $this->invitedShareOf('primeira@example.test');
         $this->openInvitation($token);
-        $this->post('/partilhas/convite/recusar');
+        $this->declineOpened();
         [$unanswered] = $this->invitedShareOf('segunda@example.test');
         foreach ([$declined, $unanswered] as $share) {
             $this->actAs($this->author, $this->authorOrg)->post("/colaboracao/materiais/{$share->ulid}/retirar")->assertSessionHasNoErrors();
@@ -818,17 +890,38 @@ class MaterialShareInvitationTest extends TestCase
     }
 
     #[Test]
-    public function the_pending_invitations_ended_by_leaving_an_institution_count_as_refusals(): void
+    public function the_invitations_ended_by_leaving_an_institution_do_not_count_as_refusals(): void
     {
         config(['lapis.material_sharing.invitations.refusals' => 2]);
-        $this->invitedShareOf('primeira@example.test');
+        [$first] = $this->invitedShareOf('primeira@example.test');
         $this->invitedShareOf('segunda@example.test');
 
         app(CrossAccountShares::class)->endPendingFromDepartingMember($this->author, $this->authorOrg->id);
+        $this->assertTrue($first->refresh()->ended_on_departure);
         Mail::fake();
 
         $this->send('terceira@example.test', null, null, $this->extraInstrument('Depois da saída'))->assertSessionHasNoErrors();
-        Mail::assertNotSent(MaterialShareInvitationMail::class);
+        $this->sentInvitation('terceira@example.test');
+    }
+
+    #[Test]
+    public function with_two_invitations_open_each_page_declines_only_its_own(): void
+    {
+        [$first, $firstToken] = $this->invitedShareOf('primeira@example.test');
+        [$second, $secondToken] = $this->invitedShareOf('segunda@example.test');
+
+        // O mesmo navegador abre as duas ligações; a primeira página continua aberta noutro separador.
+        $this->openInvitation($firstToken);
+        $firstUlid = $this->openedShare;
+        $this->openInvitation($secondToken);
+
+        $this->declineOpened(false, $firstUlid)->assertRedirect('/partilhas/convite?partilha='.$firstUlid);
+        $this->assertSame(CollaborationInvitationStatus::Declined, $first->refresh()->status);
+        $this->assertSame(CollaborationInvitationStatus::Pending, $second->refresh()->status);
+
+        // Um ulid que a sessão não abriu não faz nada.
+        $this->declineOpened(false, $this->lastShare()->ulid === $second->ulid ? str_repeat('0', 26) : $second->ulid);
+        $this->assertSame(CollaborationInvitationStatus::Pending, $second->refresh()->status);
     }
 
     /** @return array{CrossAccountShare, string} */
@@ -905,7 +998,7 @@ class MaterialShareInvitationTest extends TestCase
 
         [, $token] = $this->invitedShare();
         $this->openInvitation($token);
-        $this->post('/partilhas/convite/recusar', ['opt_out' => '1']);
+        $this->declineOpened(true);
 
         try {
             $invitedAt->down();

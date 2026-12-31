@@ -134,7 +134,8 @@ final class MaterialSharing
         if ($at !== false) {
             $local = mb_substr($email, 0, $at);
             $domain = mb_substr($email, $at + 1);
-            $plus = mb_strpos($local, '+');
+            // Um `+` no início da parte local não é um sufixo: fica.
+            $plus = mb_strlen($local) > 1 ? mb_strpos($local, '+', 1) : false;
             $local = $plus === false ? $local : mb_substr($local, 0, $plus);
 
             if (in_array($domain, ['gmail.com', 'googlemail.com'], true)) {

@@ -126,7 +126,7 @@ class InstrumentAccountShareController extends Controller
     public static function sentMessage(): string
     {
         if (MaterialSharing::invitationsEnabled()) {
-            return (string) __('Enviado. A pessoa vê a partilha na conta desse endereço; se não a tiver, pode receber um convite.');
+            return (string) __('Enviado. A pessoa pode ver a partilha na conta desse endereço; se não a tiver, pode receber um convite.');
         }
 
         return (string) __('Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado e a pessoa receber convites, vê a partilha em «Colaboração › Materiais», no separador «Convites».');

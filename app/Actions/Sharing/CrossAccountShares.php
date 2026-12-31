@@ -436,6 +436,14 @@ class CrossAccountShares
             ->where(fn (Builder $query) => $query->whereNotNull('email')->orWhereNotNull('snapshot')->orWhereNotNull('message')->orWhereNotNull('token_hash'))
             ->update(['email' => null, 'message' => null, 'snapshot' => null, 'token_hash' => null, 'updated_at' => now()]);
 
+        // O índice do endereço do convite só serve o limite por endereço e a regra de repetição: passado o
+        // mais longo dos dois prazos, apaga-se (minimização). O pedido para não receber fica noutra tabela.
+        $invitationLimits = MaterialSharing::invitationLimits();
+        CrossAccountShare::query()
+            ->whereNotNull('invitation_address_hash')
+            ->where('invited_at', '<=', now()->subDays(max($invitationLimits['window_days'], $limits['repeat_after_days'])))
+            ->update(['invitation_address_hash' => null, 'updated_at' => now()]);
+
         // Só as que NUNCA foram aceites (`recipient_id` nulo): o registo de uma partilha aceite — mesmo
         // retirada depois — conserva-se enquanto existirem as contas envolvidas, já sem conteúdo.
         $purged = CrossAccountShare::query()
@@ -523,6 +531,8 @@ class CrossAccountShares
             'message' => null,
             'snapshot' => null,
             'token_hash' => null,
+            // Não conta para a suspensão dos convites: não depende de quem envia.
+            'ended_on_departure' => true,
             'updated_at' => now(),
         ]);
 
