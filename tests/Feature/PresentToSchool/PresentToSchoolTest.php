@@ -197,9 +197,11 @@ class PresentToSchoolTest extends TestCase
     {
         $counts = [];
 
-        foreach (DB::getSchemaBuilder()->getTableListing() as $table) {
-            $name = str_contains($table, '.') ? substr($table, strrpos($table, '.') + 1) : $table;
+        // Só as tabelas da base de dados desta ligação: num servidor MySQL com outras bases, a listagem
+        // sem esquema traz também as delas.
+        $schema = DB::getSchemaBuilder();
 
+        foreach ($schema->getTableListing($schema->getCurrentSchemaName(), schemaQualified: false) as $name) {
             if (in_array($name, ['sessions', 'cache', 'cache_locks', 'jobs'], true)) {
                 continue;
             }

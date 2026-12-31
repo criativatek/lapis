@@ -5,6 +5,7 @@ namespace Tests\Feature\Legal;
 use App\Actions\Accounts\AnonymiseClosedAccount;
 use App\Actions\Accounts\RequestPersonalAccountClosure;
 use App\Actions\Organizations\CreateOrRenewOrganizationInvitation;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Mail\OrganizationInvitationMail;
 use App\Models\AuditEvent;
 use App\Models\LegalAcceptance;
@@ -278,11 +279,13 @@ class TransversalAcceptanceTest extends TestCase
     public function a_partial_reload_or_a_prefetch_of_an_open_page_is_not_redirected(): void
     {
         $this->actingAs(User::factory()->create());
+        // Com a versão dos recursos, como o navegador a envia: sem ela, um build presente dá 409.
+        $version = (string) app(HandleInertiaRequests::class)->version(request());
 
-        $this->get('/dashboard', ['X-Inertia' => 'true', 'X-Inertia-Partial-Data' => 'nav', 'X-Inertia-Partial-Component' => 'Dashboard'])->assertOk();
-        $this->flushHeaders()->get('/dashboard', ['Purpose' => 'prefetch', 'X-Inertia' => 'true'])->assertOk();
+        $this->get('/dashboard', ['X-Inertia' => 'true', 'X-Inertia-Version' => $version, 'X-Inertia-Partial-Data' => 'nav', 'X-Inertia-Partial-Component' => 'Dashboard'])->assertOk();
+        $this->flushHeaders()->get('/dashboard', ['Purpose' => 'prefetch', 'X-Inertia' => 'true', 'X-Inertia-Version' => $version])->assertOk();
         // Uma navegação Inertia completa leva ao ecrã.
-        $this->flushHeaders()->get('/dashboard', ['X-Inertia' => 'true'])->assertRedirect(route('legal-acceptance.show'));
+        $this->flushHeaders()->get('/dashboard', ['X-Inertia' => 'true', 'X-Inertia-Version' => $version])->assertRedirect(route('legal-acceptance.show'));
     }
 
     #[Test]
