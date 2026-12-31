@@ -5,6 +5,7 @@ namespace App\Support\Sharing;
 use App\Models\User;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Legal\PrivacyVersion;
 use App\Support\Privacy\BlindIndex;
 use Carbon\CarbonImmutable;
 use Throwable;
@@ -54,6 +55,36 @@ final class MaterialSharing
             'repeat_after_days' => $collaboration['repeat_after_days'],
             'purge_after_days' => $collaboration['purge_after_days'],
             'message_max' => (int) ($limits['message_max'] ?? 500),
+        ];
+    }
+
+    /**
+     * OS CONVITES A QUEM NÃO TEM CONTA estão ligados: a partilha está ligada e a versão dos textos legais
+     * que os descreve já vigora (`lapis.legal.material_sharing_invitations_effective_from`, que só vale
+     * com a da partilha também em vigor — PrivacyVersion). Não há outra chave: a data é o interruptor.
+     * Sem ela, a um endereço sem conta nada é enviado, e as páginas ficam como eram.
+     */
+    public static function invitationsEnabled(): bool
+    {
+        return self::enabled() && PrivacyVersion::describesMaterialSharingInvitations();
+    }
+
+    /**
+     * Os limites dos convites a quem não tem conta (`lapis.material_sharing.invitations`). Nenhum muda a
+     * resposta a quem envia: quando um trava, o convite não sai.
+     *
+     * @return array{per_day: int, pending: int, per_address: int, refusals: int, window_days: int}
+     */
+    public static function invitationLimits(): array
+    {
+        $limits = (array) config('lapis.material_sharing.invitations', []);
+
+        return [
+            'per_day' => (int) ($limits['per_day'] ?? 10),
+            'pending' => (int) ($limits['pending'] ?? 20),
+            'per_address' => (int) ($limits['per_address'] ?? 3),
+            'refusals' => (int) ($limits['refusals'] ?? 5),
+            'window_days' => (int) ($limits['window_days'] ?? 30),
         ];
     }
 

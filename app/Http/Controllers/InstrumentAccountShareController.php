@@ -119,10 +119,16 @@ class InstrumentAccountShareController extends Controller
     /**
      * A mesma frase para todos os endereços: com conta, sem conta, por confirmar, sem receber convites
      * ou bloqueados. Diz as condições em geral, nunca se este endereço as cumpre. A partilha aparece
-     * primeiro em «Convites»; só depois de aceite passa a «Partilhados comigo».
+     * primeiro em «Convites»; só depois de aceite passa a «Partilhados comigo». Com os convites a quem não
+     * tem conta ligados, a mesma frase acrescenta que essa pessoa PODE receber um convite — nunca se o
+     * recebe (pode ter pedido para não os receber, ou um limite travou).
      */
     public static function sentMessage(): string
     {
+        if (MaterialSharing::invitationsEnabled()) {
+            return (string) __('Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado e a pessoa receber convites, vê a partilha em «Colaboração › Materiais», no separador «Convites». Se ainda não tiver conta, pode receber um convite por e-mail para a criar.');
+        }
+
         return (string) __('Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado e a pessoa receber convites, vê a partilha em «Colaboração › Materiais», no separador «Convites».');
     }
 
