@@ -667,6 +667,7 @@ subcontratantes não muda de texto, mas a sua data segue a da Política (`Privac
 | Subscrição anual, pagamento por transferência, ativação depois de confirmada a entrada | `ConfirmBankTransferRequest` (período de um ano), a ativação do plano é um ato à parte |
 | Dados de faturação: nome, NIF, morada, email | `BillingProfile` |
 | Registo de pedidos e pagamentos | `SubscriptionPayment` |
+| Os dados de pagamento têm um prazo de validade, indicado no pedido | `subscription_payments.expires_at` (15 dias, `billing.bank_transfer.window_days`), mostrado em `settings/CheckoutPending` e em `BankTransferInstructionsMail`; os pedidos anteriores à coluna guardam-no em `metadata.expires_at` (`SubscriptionPayment::transferExpiresAt()`) |
 | Não há renovação automática nem cobranças recorrentes | não existe gateway nem comando agendado de cobrança |
 | Faturação como obrigação legal | já constava de «Com que fundamento…» |
 

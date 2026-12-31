@@ -2,6 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
 import { Button } from '@/components/ui/button';
+import { formatDate } from '@/lib/usageFormat';
 
 /**
  * Admin > Comercial.
@@ -69,6 +70,18 @@ type Paginator = {
     to: number | null;
 };
 
+/** Um pedido de transferência por confirmar (os testes internos nunca chegam aqui). */
+type TransferRequest = {
+    ulid: string;
+    reference: string | null;
+    amount: string;
+    account: string;
+    accountUlid: string | null;
+    requestedAt: string | null;
+    waitingDays: number;
+    expiresAt: string | null;
+};
+
 const props = defineProps<{
     metrics: {
         accounts: {
@@ -101,15 +114,11 @@ const props = defineProps<{
         to: string | null;
     };
     subscriptions: Paginator;
-    awaitingConfirmation: {
-        ulid: string;
-        reference: string | null;
-        amount: string;
-        account: string;
-        accountUlid: string | null;
-        requestedAt: string | null;
-        waitingDays: number;
-    }[];
+    awaitingConfirmation: TransferRequest[];
+    /** Pedidos com o prazo passado, ainda confirmáveis (pagamento tardio). */
+    expiredRequests: TransferRequest[];
+    /** Quantos há ao todo (a lista traz só os vinte mais recentes). */
+    expiredRequestsTotal: number;
     filters: Record<string, string>;
     options: {
         plans: Option[];
@@ -256,9 +265,12 @@ const conditionClasses: Record<string, string> = {
                     <span class="font-medium">{{ pedido.account }}</span>
                     <span class="tabular-nums">{{ pedido.amount }}</span>
                     <span class="text-xs text-muted-foreground">
-                        pedido a {{ pedido.requestedAt }}
+                        pedido a {{ formatDate(pedido.requestedAt) }}
                         <template v-if="pedido.waitingDays > 0">
                             · há {{ pedido.waitingDays }} dia(s)
+                        </template>
+                        <template v-if="pedido.expiresAt">
+                            · válido até {{ formatDate(pedido.expiresAt) }}
                         </template>
                     </span>
                     <Button
@@ -275,6 +287,59 @@ const conditionClasses: Record<string, string> = {
                 </li>
             </ul>
         </section>
+
+        <!--
+            OS EXPIRADOS NÃO SÃO ALERTA, mas também não desaparecem. Os dados que o
+            comprador recebeu já não valem; se a transferência chegar tarde, é
+            aqui que se encontra a referência, e a confirmação faz-se na ficha da
+            conta, com aviso. Recolhido por omissão: quem não precisa não o vê.
+        -->
+        <details
+            v-if="expiredRequests.length"
+            class="rounded-lg border border-border p-4 text-sm"
+        >
+            <summary class="cursor-pointer font-medium">
+                {{ expiredRequestsTotal }} pedido(s) com o prazo passado, sem
+                pagamento confirmado
+                <template v-if="expiredRequestsTotal > expiredRequests.length">
+                    (os {{ expiredRequests.length }} mais recentes)
+                </template>
+            </summary>
+            <p class="mt-2 text-xs text-muted-foreground">
+                Já não contam como transferências por confirmar. Se uma delas
+                chegar ao extrato, abra a conta e confirme o pagamento tardio.
+            </p>
+            <ul class="mt-3 space-y-2">
+                <li
+                    v-for="pedido in expiredRequests"
+                    :key="pedido.ulid"
+                    class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border px-3 py-2"
+                >
+                    <span class="font-mono text-xs tracking-wide">{{
+                        pedido.reference
+                    }}</span>
+                    <span class="font-medium">{{ pedido.account }}</span>
+                    <span class="tabular-nums">{{ pedido.amount }}</span>
+                    <span class="text-xs text-muted-foreground">
+                        pedido a {{ formatDate(pedido.requestedAt) }}
+                        <template v-if="pedido.expiresAt">
+                            · expirou a {{ formatDate(pedido.expiresAt) }}
+                        </template>
+                    </span>
+                    <Button
+                        v-if="pedido.accountUlid"
+                        as-child
+                        size="sm"
+                        variant="ghost"
+                        class="ml-auto"
+                    >
+                        <Link :href="`/admin/commercial/${pedido.accountUlid}`"
+                            >Abrir conta</Link
+                        >
+                    </Button>
+                </li>
+            </ul>
+        </details>
 
         <!-- Receita -->
         <section aria-labelledby="revenue-title" class="space-y-3">

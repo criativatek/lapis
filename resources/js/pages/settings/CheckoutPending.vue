@@ -3,6 +3,7 @@ import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
+import { formatDate } from '@/lib/usageFormat';
 
 /**
  * Os dados para transferir, e o que acontece a seguir.
@@ -24,6 +25,8 @@ const props = defineProps<{
         status: string;
         statusLabel: string;
         expiresAt: string | null;
+        /** Pendente e com o prazo passado: os dados já não valem para transferir. */
+        expired: boolean;
         requestedAt: string | null;
     };
     planName: string;
@@ -43,11 +46,13 @@ defineOptions({
     },
 });
 
-const isPending = computed(() => props.payment.status === 'pending');
-
-function formatDate(value: string | null): string | null {
-    return value === null ? null : new Date(value).toLocaleDateString('pt-PT');
-}
+const isPending = computed(
+    () => props.payment.status === 'pending' && !props.payment.expired,
+);
+const isExpired = computed(
+    () => props.payment.status === 'pending' && props.payment.expired,
+);
+const isInternalTest = computed(() => props.payment.status === 'internal_test');
 </script>
 
 <template>
@@ -59,7 +64,11 @@ function formatDate(value: string | null): string | null {
         <Heading
             variant="small"
             title="Dados para pagamento"
-            description="Transfira o valor abaixo e escreva a referência na descrição."
+            :description="
+                isPending
+                    ? 'Transfira o valor abaixo e escreva a referência na descrição.'
+                    : 'O estado deste pedido e a referência que o identifica.'
+            "
         />
 
         <div class="rounded-lg border border-border p-4">
@@ -68,7 +77,11 @@ function formatDate(value: string | null): string | null {
                     <dt
                         class="text-xs tracking-wide text-muted-foreground uppercase"
                     >
-                        Referência — escreva-a na descrição
+                        {{
+                            isPending
+                                ? 'Referência — escreva-a na descrição'
+                                : 'Referência'
+                        }}
                     </dt>
                     <dd
                         class="mt-1 text-2xl font-semibold tracking-[0.08em] tabular-nums"
@@ -88,7 +101,10 @@ function formatDate(value: string | null): string | null {
                     </dd>
                 </div>
 
-                <div v-if="bank.beneficiary">
+                <!-- Os dados bancários só enquanto o pedido os pede: num pedido
+                     expirado ou de teste, um IBAN à vista seria um convite a
+                     transferir para uma referência que já não vale. -->
+                <div v-if="isPending && bank.beneficiary">
                     <dt
                         class="text-xs tracking-wide text-muted-foreground uppercase"
                     >
@@ -97,7 +113,7 @@ function formatDate(value: string | null): string | null {
                     <dd class="mt-1">{{ bank.beneficiary }}</dd>
                 </div>
 
-                <div>
+                <div v-if="isPending">
                     <dt
                         class="text-xs tracking-wide text-muted-foreground uppercase"
                     >
@@ -108,7 +124,7 @@ function formatDate(value: string | null): string | null {
                     </dd>
                 </div>
 
-                <div v-if="bank.bic">
+                <div v-if="isPending && bank.bic">
                     <dt
                         class="text-xs tracking-wide text-muted-foreground uppercase"
                     >
@@ -134,6 +150,34 @@ function formatDate(value: string | null): string | null {
             </p>
         </div>
 
+        <!-- O PRAZO PASSOU: os dados já não valem para uma transferência nova.
+             Quem já transferiu não perde nada — o pagamento ainda se confirma —,
+             e quem não transferiu sabe onde pedir dados novos. -->
+        <div
+            v-else-if="isExpired"
+            class="rounded-lg border border-amber-400/60 bg-amber-50 p-4 text-sm dark:border-amber-700/60 dark:bg-amber-950/30"
+        >
+            <p class="font-medium">
+                Estes dados expiraram a {{ formatDate(payment.expiresAt) }}.
+            </p>
+            <p class="mt-1 text-muted-foreground">
+                Se já transferiu, não precisa de fazer nada: confirmamos o
+                pagamento quando o virmos no extrato. Se ainda não transferiu,
+                peça dados novos no plano.
+            </p>
+        </div>
+
+        <div
+            v-else-if="isInternalTest"
+            class="rounded-lg border border-border p-4 text-sm"
+        >
+            <p class="font-medium">Pedido de teste interno</p>
+            <p class="mt-1 text-muted-foreground">
+                Não transfira para esta referência. Para subscrever, volte ao
+                plano.
+            </p>
+        </div>
+
         <div v-else class="rounded-lg border border-border p-4 text-sm">
             <p class="font-medium">
                 Este pedido está {{ payment.statusLabel.toLowerCase() }}.
@@ -144,12 +188,22 @@ function formatDate(value: string | null): string | null {
             </p>
         </div>
 
-        <p class="text-sm text-muted-foreground">
+        <p v-if="isPending" class="text-sm text-muted-foreground">
             Enviámos estes dados também por email, para os ter à mão quando
             abrir o homebanking.
         </p>
 
-        <Button as-child variant="outline">
+        <!-- Expirado: um só clique até aos dados novos (o checkout reemite a
+             referência). Dito a quem é, porque quem já transferiu não precisa. -->
+        <div v-if="isExpired" class="flex flex-wrap items-center gap-3">
+            <Button as-child>
+                <a href="/settings/plan/checkout">Pedir dados novos</a>
+            </Button>
+            <span class="text-sm text-muted-foreground"
+                >Só se ainda não transferiu.</span
+            >
+        </div>
+        <Button v-else as-child variant="outline">
             <a href="/settings/plan">Voltar ao plano</a>
         </Button>
     </div>

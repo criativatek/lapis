@@ -111,6 +111,7 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         Route::post('commercial/payments/{payment}/confirm', [AdminCommercialController::class, 'confirmTransfer'])->name('commercial.payments.confirm');
         Route::post('commercial/payments/{payment}/refund', [AdminCommercialController::class, 'refundPayment'])->name('commercial.payments.refund');
         Route::post('commercial/payments/{payment}/void', [AdminCommercialController::class, 'voidPayment'])->name('commercial.payments.void');
+        Route::post('commercial/payments/{payment}/internal-test', [AdminCommercialController::class, 'markInternalTest'])->name('commercial.payments.internal-test');
         Route::get('commercial/{organization}', [AdminCommercialController::class, 'show'])->name('commercial.show');
         Route::post('commercial/{organization}/condition', [AdminCommercialController::class, 'setCommercialCondition'])->name('commercial.condition');
         Route::post('commercial/{organization}/payments', [AdminCommercialController::class, 'storePayment'])->name('commercial.payments.store');

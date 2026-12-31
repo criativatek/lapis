@@ -10,6 +10,7 @@ use App\Actions\Commercial\SetCommercialCondition;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConfirmTransferRequest;
 use App\Http\Requests\Admin\CorrectPaymentRequest;
+use App\Http\Requests\Admin\MarkInternalTestRequest;
 use App\Http\Requests\Admin\RecordPaymentRequest;
 use App\Http\Requests\Admin\SetCommercialConditionRequest;
 use App\Mail\BankTransferConfirmedMail;
@@ -36,16 +37,20 @@ use App\Support\Commercial\EffectiveSubscriptions;
 use App\Support\Commercial\FounderAvailability;
 use App\Support\Commercial\FounderSeats;
 use App\Support\Commercial\PaymentCorrectionException;
+use App\Support\Commercial\PendingTransferRequests;
 use App\Support\Commercial\SubscriptionCondition;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\ExperimentalCapabilities;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Trial\TrialBackoffice;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -92,6 +97,7 @@ class AdminCommercialController extends Controller
         protected FounderSeats $founderSeats,
         protected FounderAvailability $founderAvailability,
         protected TrialBackoffice $trialBackoffice,
+        protected PendingTransferRequests $pendingTransfers,
     ) {}
 
     public function index(Request $request): Response
@@ -111,6 +117,8 @@ class AdminCommercialController extends Controller
             'trial' => $trials[$subscription->organization_id] ?? null,
         ]);
 
+        $expired = $this->pendingTransfers->expired();
+
         return Inertia::render('admin/Commercial', [
             'metrics' => $this->metrics->snapshot($filters->from, $filters->to),
             // Os períodos experimentais Pro: os ativos agora, e os terminados no intervalo.
@@ -122,7 +130,16 @@ class AdminCommercialController extends Controller
             // fazer, não um recorte da carteira. Um pedido por confirmar tem de
             // aparecer a quem abre este ecrã mesmo que o filtro escolhido não o
             // apanhasse — senão é preciso saber que ele existe para o encontrar.
-            'awaitingConfirmation' => $this->awaitingConfirmation(),
+            'awaitingConfirmation' => $this->transferRequestRows($this->pendingTransfers->awaiting()),
+            // Os pedidos cujo prazo passou sem confirmação. Não são alerta — os
+            // dados que o comprador tem já não valem —, mas um pagamento que
+            // chegue tarde ainda se confirma, e é aqui que se encontra a
+            // referência. Os testes internos não estão em nenhuma das listas.
+            // Os mais recentes primeiro, e só os últimos vinte: um pedido com meses é
+            // um carrinho abandonado, e continua na ficha da conta. O total vai à
+            // parte, para o título não dizer «20» quando são mais.
+            'expiredRequests' => $this->transferRequestRows($expired->take(20)),
+            'expiredRequestsTotal' => $expired->count(),
         ]);
     }
 
@@ -143,37 +160,39 @@ class AdminCommercialController extends Controller
      * conta que já se soubesse ter pago. Quem chega a este ecrã tem de ver o
      * que está à espera dele sem ter de o adivinhar.
      *
+     * Serve as duas listas: as transferências por confirmar e os pedidos com o
+     * prazo passado (`PendingTransferRequests`). Nenhuma inclui testes internos.
+     *
+     * @param  EloquentCollection<int, SubscriptionPayment>  $payments
      * @return list<array<string, mixed>>
      */
-    protected function awaitingConfirmation(): array
+    protected function transferRequestRows(EloquentCollection $payments): array
     {
-        $pedidos = SubscriptionPayment::query()
-            ->withoutGlobalScope('organization')
-            ->where('status', PaymentStatus::Pending)
-            ->where('provider', RequestBankTransferPayment::PROVIDER)
-            ->orderBy('created_at')
+        // As contas numa consulta só. `restrictOnDelete` na chave estrangeira:
+        // a organização existe sempre, e um pagamento órfão seria um problema de
+        // integridade — falhar alto é melhor do que mostrar um travessão onde
+        // devia estar uma conta.
+        $organizations = Organization::withoutGlobalScopes()
+            ->whereIn('id', $payments->pluck('organization_id')->unique()->all())
             ->get()
-            ->map(function (SubscriptionPayment $payment): array {
-                // `findOrFail`: a chave estrangeira é `restrictOnDelete`, por
-                // isso a organização existe sempre. Um pagamento órfão seria um
-                // problema de integridade, e falhar alto é melhor do que
-                // mostrar um travessão onde devia estar uma conta.
-                $organization = Organization::withoutGlobalScopes()->findOrFail($payment->organization_id);
+            ->keyBy('id');
 
-                return [
-                    'ulid' => $payment->ulid,
-                    'reference' => $payment->provider_reference,
-                    'amount' => number_format($payment->amount_cents / 100, 2, ',', ' ').' '
-                        .($payment->currency === 'EUR' ? '€' : $payment->currency),
-                    'account' => $organization->name,
-                    'accountUlid' => $organization->ulid,
-                    'requestedAt' => $payment->created_at?->toDateString(),
-                    'waitingDays' => (int) ($payment->created_at?->diffInDays(now()) ?? 0),
-                ];
-            })
-            ->all();
+        return array_values($payments->map(function (SubscriptionPayment $payment) use ($organizations): array {
+            $organization = $organizations->get($payment->organization_id)
+                ?? throw (new ModelNotFoundException)->setModel(Organization::class, [$payment->organization_id]);
 
-        return array_values($pedidos);
+            return [
+                'ulid' => $payment->ulid,
+                'reference' => $payment->provider_reference,
+                'amount' => number_format($payment->amount_cents / 100, 2, ',', ' ').' '
+                    .($payment->currency === 'EUR' ? '€' : $payment->currency),
+                'account' => $organization->name,
+                'accountUlid' => $organization->ulid,
+                'requestedAt' => $payment->created_at?->toDateString(),
+                'waitingDays' => (int) ($payment->created_at?->diffInDays(now()) ?? 0),
+                'expiresAt' => $payment->transferExpiresAt()?->toDateString(),
+            ];
+        })->all());
     }
 
     public function export(Request $request): StreamedResponse
@@ -339,6 +358,10 @@ class AdminCommercialController extends Controller
                 'condition_label' => $payment->commercial_condition?->label(),
                 'voucher_code' => $payment->voucher_code,
                 'paid_at' => $payment->paid_at?->toDateString(),
+                // O prazo do pedido (só os pedidos de transferência o têm) e se já
+                // passou: um pedido expirado continua confirmável, com aviso.
+                'expires_at' => $payment->transferExpiresAt()?->toDateString(),
+                'expired' => $payment->status === PaymentStatus::Pending && $payment->transferWindowExpired(),
                 'period_starts_at' => $payment->period_starts_at?->toDateString(),
                 'period_ends_at' => $payment->period_ends_at?->toDateString(),
                 'recorded_by' => $payment->recordedBy?->name,
@@ -354,6 +377,9 @@ class AdminCommercialController extends Controller
                 // operador não tem referência que ligue a nada.
                 'confirmable' => $payment->status === PaymentStatus::Pending
                     && $payment->provider === RequestBankTransferPayment::PROVIDER,
+                // Um pedido que nunca recebeu dinheiro e que foi um ensaio da
+                // equipa. A mesma pergunta que a ação faz sobre a linha bloqueada.
+                'markable_as_test' => CorrectSubscriptionPayment::markableAsInternalTest($payment),
             ])->values(),
             'totals' => [
                 'paid_cents' => $payments->filter->countsAsRevenue()->sum('amount_cents'),
@@ -377,6 +403,12 @@ class AdminCommercialController extends Controller
                 ->map(fn (AuditEvent $event): array => [
                     'event' => $event->event,
                     'summary' => $event->summary,
+                    // O motivo de uma marca como teste interno: o resumo é neutro (é
+                    // o que o dono da conta lê na Atividade), e o motivo só se mostra
+                    // aqui, no Backoffice, a partir do trilho.
+                    'detail' => $event->event === 'commercial.payment_marked_internal_test' && is_string($event->properties['reason'] ?? null)
+                        ? $event->properties['reason']
+                        : null,
                     'causer' => $event->causer?->name,
                     'created_at' => $event->created_at->toDateTimeString(),
                 ])->values(),
@@ -476,8 +508,11 @@ class AdminCommercialController extends Controller
                 $this->user(),
                 $request->amountCents(),
                 Carbon::parse((string) $request->validated('paid_at')),
+                $request->acknowledgesExpired(),
             );
-        } catch (CheckoutUnavailable $exception) {
+        } catch (CheckoutUnavailable|PaymentCorrectionException $exception) {
+            // A segunda: outro operador anulou ou marcou o pedido entre a
+            // leitura do ecrã e este clique.
             return back()->withErrors(['amount' => $exception->getMessage()]);
         }
 
@@ -509,6 +544,40 @@ class AdminCommercialController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(
             'Pagamento registado e cliente avisado por email. Falta ATIVAR O PLANO na ficha da conta — registar dinheiro não muda o plano.',
+        )]);
+
+        return back();
+    }
+
+    /**
+     * Um pedido de transferência que foi um teste interno da equipa.
+     *
+     * Sai dos alertas e dos indicadores, nunca se confirma, e o histórico fica
+     * todo: a linha, o valor, a referência e o trilho anterior. O lugar de
+     * Membro Fundador e a reserva de voucher que o pedido segurava são
+     * libertados com a indicação neutra «Pedido de teste interno», que é também o
+     * que o titular vê; o motivo fica só aqui e no trilho. Ver
+     * `CorrectSubscriptionPayment::markInternalTest()`.
+     */
+    public function markInternalTest(MarkInternalTestRequest $request, string $payment): RedirectResponse
+    {
+        $pedido = SubscriptionPayment::query()
+            ->withoutGlobalScope('organization')
+            ->where('ulid', $payment)
+            ->firstOrFail();
+
+        Gate::authorize('markInternalTest', $pedido);
+
+        $organization = Organization::findOrFail($pedido->organization_id);
+
+        try {
+            $this->correctPayment->markInternalTest($pedido, $organization, $this->user(), (string) $request->validated('reason'));
+        } catch (PaymentCorrectionException $exception) {
+            return back()->withErrors(['reason' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(
+            'Pedido marcado como teste interno. Saiu dos alertas e dos indicadores; o histórico mantém-se.',
         )]);
 
         return back();
@@ -577,6 +646,11 @@ class AdminCommercialController extends Controller
         'commercial.payment_recorded',
         'commercial.payment_refunded',
         'commercial.payment_voided',
+        // Um pedido que foi um ensaio da equipa, e a confirmação de um pedido
+        // depois do prazo: os dois mudam o que os números dizem, e ficam no
+        // trilho comercial da conta.
+        'commercial.payment_marked_internal_test',
+        'commercial.expired_request_confirmed',
         // Os três da condição Fundador. A atribuição de uma condição especial
         // tem de ser auditável (§19 do enunciado), e um lugar dos 250 é a mais
         // especial que este produto tem: o trilho diz o número, o preço
