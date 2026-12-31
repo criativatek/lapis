@@ -26,6 +26,7 @@ class RetentionStatus extends Command
     public function handle(DeletionEligibility $eligibility): int
     {
         $personalAccounts = $eligibility->personalAccounts();
+        $overdueClosures = $eligibility->overduePersonalClosures();
         $institutionalOrganizations = $eligibility->institutionalOrganizations();
         $expiredDataExports = $eligibility->expiredDataExports();
         $academicYears = $eligibility->academicYears();
@@ -38,6 +39,10 @@ class RetentionStatus extends Command
                     'email' => $row['user']->email,
                     'days_remaining' => $row['days_remaining'],
                     'eligible' => $row['eligible'],
+                ])->all(),
+                'overdue_personal_closures' => $overdueClosures->map(fn (array $row): array => [
+                    'user_id' => $row['user_id'],
+                    'due_since' => $row['due_since']->toIso8601String(),
                 ])->all(),
                 'institutional_organizations' => $institutionalOrganizations->map(fn (array $row): array => [
                     'ulid' => $row['organization']->ulid,
@@ -68,6 +73,16 @@ class RetentionStatus extends Command
             $this->components->twoColumnDetail(
                 $user->email,
                 $row['eligible'] ? '<fg=red>elegível para eliminação</>' : "{$row['days_remaining']} dia(s) restantes",
+            );
+        }
+
+        // Só ids e datas: quem lê isto está a desbloquear um encerramento, não a procurar uma pessoa.
+        $this->newLine();
+        $this->components->twoColumnDetail('<fg=default;options=bold>Encerramentos em atraso (devidos há mais de 1 dia)</>', (string) $overdueClosures->count());
+        foreach ($overdueClosures as $row) {
+            $this->components->twoColumnDetail(
+                "utilizador #{$row['user_id']}",
+                '<fg=red>devido desde '.$row['due_since']->toDateString().'</>',
             );
         }
 
