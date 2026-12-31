@@ -16,11 +16,13 @@ use Illuminate\Support\Facades\DB;
  * lecionada (product-direction §9.1 e §9.2). Mas o que se escreve nessa turma chega também por outras vias: uma
  * inscrição, um elemento de avaliação, um item ou uma aula que já existem no destino pela sua identidade.
  *
- * Esta classe corre DEPOIS de todos os planos, sobre as linhas finais. Para cada linha que seria escrita (`new`
- * ou `recover`) num domínio escolar, descobre a turma do destino onde ela cairia — pela própria identidade, se
+ * Esta classe corre DEPOIS de todos os planos, sobre as linhas finais. Para cada linha que seria escrita (`new`)
+ * num domínio escolar, descobre a turma do destino onde ela cairia — pela própria identidade, se
  * o registo já existe, ou pelas referências que leva (turma, inscrição, elemento, item, aula, medida…) — e, se
- * essa turma não pode ser escrita, a linha passa a `invalid` com o motivo da turma. Uma pontuação cujo item e
- * cuja inscrição são de turmas diferentes também não se escreve.
+ * essa turma não pode ser escrita, a linha passa a `invalid` com o motivo da turma; o que dela dependa no mesmo
+ * ficheiro também. Uma pontuação cujo item e cuja inscrição são de turmas diferentes não se escreve. Uma linha já
+ * `invalid` que caísse numa dessas turmas passa a dizer o motivo da turma. (A recuperação de registos eliminados
+ * tem a sua própria regra, DeletedRecordRecovery.)
  *
  * O que já existe continua `existing`: restaurar a própria cópia com turmas arquivadas não enche a
  * pré-visualização de linhas recusadas sobre dados que não mudam. Um ficheiro que não escreve em nenhuma turma
@@ -35,8 +37,9 @@ class WritableClasses
     private const array CLASS_BOUND = [
         'instruments', 'instrument_groups', 'instrument_items', 'item_domain_allocations', 'student_item_scores',
         'classifications', 'self_assessment_templates', 'self_assessment_questions', 'self_assessments', 'self_assessment_responses',
-        'interim_assessments', 'evidence_records', 'evidence_record_consequences', 'interventions', 'intervention_reviews', 'intervention_reading_anchors',
-        'reports', 'evaluation_sheet_exports', 'assessment_moments',
+        // Parents before what hangs from them: a refusal travels down this list.
+        'interim_assessments', 'evidence_records', 'evidence_record_consequences', 'interventions', 'intervention_reviews',
+        'evaluation_sheet_exports', 'assessment_moments', 'intervention_reading_anchors', 'reports',
         'class_groups', 'class_group_memberships', 'recurring_lesson_slots', 'cancelled_lesson_occurrences',
         'lessons', 'lesson_summaries', 'lesson_plans', 'lesson_attendances', 'lesson_outcome_rectifications', 'lesson_reminders',
         'results_analysis_notes', 'instrument_student_comments', 'assessment_adaptation_exceptions',
@@ -87,13 +90,26 @@ class WritableClasses
         'case_ulid' => 'record_followup_cases',
         'consequence_ulid' => 'evidence_records',
         'fact_ulid' => 'evidence_records',
+        'measure_ulid' => 'interventions',
+        'moment_ulid' => 'assessment_moments',
+        // Only to carry a refusal down the chain (a row whose parent was refused is refused too).
+        'regime_ulid' => 'higher_education_regimes',
+        'component_ulid' => 'higher_education_components',
+        'exam_attempt_ulid' => 'higher_education_exam_attempts',
+        'grid_ulid' => 'higher_education_grids',
     ];
+
+    /** The lists inside a row whose items point at enrolments (a grid's cells and students, an anchor's values). */
+    private const array NESTED = ['cells', 'students', 'student_values'];
 
     /** @var array<int, string> the destination classes the actor may not write, with the reason */
     private array $refused = [];
 
     /** @var array<string, array<string, int|null>> collection → file ulid → destination class id (null: unknown) */
     private array $classOf = [];
+
+    /** @var array<string, array<string, string>> collection → file ulid → the reason it was refused in this pass */
+    private array $refusedRows = [];
 
     public function __construct(private readonly Organization $destination, User $actor)
     {
@@ -146,13 +162,14 @@ class WritableClasses
             foreach ($rows[$domain] as $index => $row) {
                 $classification = $row['classification'] ?? null;
 
-                if (! in_array($classification, ['new', 'recover', 'invalid'], true)) {
+                if (! in_array($classification, ['new', 'invalid'], true)) {
                     continue;
                 }
 
                 $source = is_string($row['ulid'] ?? null) ? ($fileByUlid->get($row['ulid']) ?? []) : ($byPosition ? ($fileRows[$index] ?? []) : []);
                 $classIds = $this->classesOf($domain, $row, $source);
-                $reason = null;
+                // A row that hangs from a row refused above is refused too, with the same reason.
+                $reason = $this->inheritedRefusal($row, $source);
 
                 foreach ($classIds as $classId) {
                     $reason ??= $this->refused[$classId] ?? null;
@@ -163,6 +180,10 @@ class WritableClasses
                 }
 
                 if ($reason !== null) {
+                    if (is_string($row['ulid'] ?? null)) {
+                        $this->refusedRows[$domain][$row['ulid']] = $reason;
+                    }
+
                     $rows[$domain][$index] = array_filter([
                         'ulid' => $row['ulid'] ?? null,
                         'label' => $row['label'] ?? null,
@@ -202,6 +223,17 @@ class WritableClasses
                     $ids[] = $classId;
                 }
 
+                if (in_array($field, self::NESTED, true) && is_array($value)) {
+                    foreach ($value as $item) {
+                        $ulid = is_array($item) ? ($item['enrollment_ulid'] ?? null) : null;
+                        $classId = is_string($ulid) ? $this->classOfReference('enrollments', $ulid) : null;
+
+                        if ($classId !== null) {
+                            $ids[] = $classId;
+                        }
+                    }
+                }
+
                 if ($field === 'participant_enrollment_ulids' && is_array($value)) {
                     foreach ($value as $ulid) {
                         if (is_string($ulid) && isset($this->classOf['enrollments'][$ulid])) {
@@ -213,6 +245,25 @@ class WritableClasses
         }
 
         return array_values(array_unique($ids));
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, mixed>  $source
+     */
+    private function inheritedRefusal(array $row, array $source): ?string
+    {
+        foreach ([$row, $source] as $fields) {
+            foreach ($fields as $field => $value) {
+                $collection = self::REFERENCES[$field] ?? null;
+
+                if ($collection !== null && is_string($value) && isset($this->refusedRows[$collection][$value])) {
+                    return $this->refusedRows[$collection][$value];
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
