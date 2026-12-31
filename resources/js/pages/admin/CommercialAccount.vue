@@ -77,6 +77,10 @@ type Payment = {
     condition_label: string | null;
     voucher_code: string | null;
     paid_at: string | null;
+    /** O prazo de um pedido de transferência (os outros pagamentos não têm). */
+    expires_at: string | null;
+    /** Pendente e com o prazo passado: ainda se confirma, com aviso. */
+    expired: boolean;
     period_starts_at: string | null;
     period_ends_at: string | null;
     recorded_by: string | null;
@@ -87,6 +91,8 @@ type Payment = {
     correctable: boolean;
     refundable: boolean;
     confirmable: boolean;
+    /** Um pedido pendente sem dinheiro nem subscrição, que pode ser marcado como teste interno. */
+    markable_as_test: boolean;
 };
 type CapabilityModule = { key: string; name: string };
 type CapabilityGrant = {
@@ -339,10 +345,17 @@ function savePayment(): void {
  * em que alguém abre este ecrã.
  */
 const confirming = ref<string | null>(null);
-const confirmForm = useForm({ amount: '', paid_at: '' });
+// `acknowledge_expired`: um pedido cujo prazo já passou só se confirma com
+// esta caixa assinalada — o servidor recusa sem ela, com a data à vista.
+const confirmForm = useForm({
+    amount: '',
+    paid_at: '',
+    acknowledge_expired: false,
+});
 
 function startConfirmation(payment: Payment): void {
     confirmForm.reset();
+    confirmForm.clearErrors();
     confirmForm.amount = (payment.amount_cents / 100).toFixed(2);
     confirmForm.paid_at = new Date().toISOString().slice(0, 10);
     confirming.value = payment.ulid;
@@ -365,10 +378,19 @@ function submitConfirmation(): void {
  * One form object per payment being corrected, created on demand. A single
  * shared form would carry one payment's reason onto the next one.
  */
-const correcting = ref<{ ulid: string; mode: 'refund' | 'void' } | null>(null);
-const correctionForm = useForm({ reason: '' });
+// `internal-test`: marcar um pedido como teste interno. O mesmo formulário (um
+// motivo obrigatório), mais a confirmação de que nenhum dinheiro entrou.
+type CorrectionMode = 'refund' | 'void' | 'internal-test';
+const correcting = ref<{ ulid: string; mode: CorrectionMode } | null>(null);
+const correctionForm = useForm({ reason: '', confirm_no_payment: false });
 
-function startCorrection(payment: Payment, mode: 'refund' | 'void'): void {
+const correctionReasonLabel: Record<CorrectionMode, string> = {
+    refund: 'Motivo do reembolso',
+    void: 'Motivo da anulação',
+    'internal-test': 'Porque é que este pedido foi um teste interno',
+};
+
+function startCorrection(payment: Payment, mode: CorrectionMode): void {
     correctionForm.reset();
     correctionForm.clearErrors();
     correcting.value = { ulid: payment.ulid, mode };
@@ -394,6 +416,9 @@ const statusClasses: Record<string, string> = {
     failed: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
     refunded: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
     cancelled: 'bg-muted text-muted-foreground',
+    // Neutro e tracejado: não é dinheiro nem falta dele, é um ensaio.
+    internal_test:
+        'border border-dashed border-border bg-background text-muted-foreground',
 };
 
 const eventLabels: Record<string, string> = {
@@ -402,6 +427,10 @@ const eventLabels: Record<string, string> = {
     'commercial.payment_recorded': 'Pagamento registado',
     'commercial.payment_refunded': 'Pagamento reembolsado',
     'commercial.payment_voided': 'Pagamento anulado',
+    'commercial.payment_marked_internal_test':
+        'Pedido marcado como teste interno',
+    'commercial.expired_request_confirmed':
+        'Pagamento confirmado depois do prazo',
     'commercial.founder_seat_claimed': 'Lugar de Fundador reservado',
     'commercial.founder_seat_confirmed': 'Lugar de Fundador confirmado',
     'commercial.founder_seat_released': 'Lugar de Fundador libertado',
@@ -1104,6 +1133,27 @@ const hasUnknownCondition = computed(
                                     >
                                         {{ payment.status_label }}
                                     </span>
+                                    <!-- O prazo de um pedido pendente, à vista de quem
+                                         confirma: dentro dele é um alerta; passado, ainda
+                                         se confirma, mas com aviso. -->
+                                    <span
+                                        v-if="
+                                            payment.status === 'pending' &&
+                                            payment.expires_at
+                                        "
+                                        class="mt-0.5 block text-xs"
+                                        :class="
+                                            payment.expired
+                                                ? 'text-amber-700 dark:text-amber-400'
+                                                : 'text-muted-foreground'
+                                        "
+                                    >
+                                        {{
+                                            payment.expired
+                                                ? `Expirou a ${formatDate(payment.expires_at)}`
+                                                : `Válido até ${formatDate(payment.expires_at)}`
+                                        }}
+                                    </span>
                                 </td>
                                 <td class="px-3 py-2 text-muted-foreground">
                                     {{ payment.method ?? '—' }}
@@ -1183,6 +1233,20 @@ const hasUnknownCondition = computed(
                                     >
                                         Anular
                                     </Button>
+                                    <Button
+                                        v-if="payment.markable_as_test"
+                                        type="button"
+                                        size="sm"
+                                        variant="ghost"
+                                        @click="
+                                            startCorrection(
+                                                payment,
+                                                'internal-test',
+                                            )
+                                        "
+                                    >
+                                        Marcar como teste
+                                    </Button>
                                 </td>
                             </tr>
 
@@ -1236,10 +1300,51 @@ const hasUnknownCondition = computed(
                                                 }}</span
                                             >
                                         </label>
+                                        <div
+                                            v-if="payment.expired"
+                                            class="w-full rounded-md border border-amber-400/60 bg-amber-50 p-3 text-xs dark:border-amber-700/60 dark:bg-amber-950/30"
+                                        >
+                                            <p class="font-medium">
+                                                Este pedido expirou a
+                                                {{
+                                                    formatDate(
+                                                        payment.expires_at,
+                                                    )
+                                                }}.
+                                            </p>
+                                            <p
+                                                class="mt-1 text-muted-foreground"
+                                            >
+                                                Confirme só se a transferência
+                                                com esta referência entrou mesmo
+                                                no extrato. Fica registado como
+                                                pagamento depois do prazo.
+                                            </p>
+                                            <label
+                                                class="mt-2 flex items-start gap-2"
+                                            >
+                                                <input
+                                                    v-model="
+                                                        confirmForm.acknowledge_expired
+                                                    "
+                                                    type="checkbox"
+                                                    class="mt-0.5"
+                                                />
+                                                <span
+                                                    >Confirmo um pagamento
+                                                    recebido depois do prazo do
+                                                    pedido.</span
+                                                >
+                                            </label>
+                                        </div>
                                         <Button
                                             type="submit"
                                             size="sm"
-                                            :disabled="confirmForm.processing"
+                                            :disabled="
+                                                confirmForm.processing ||
+                                                (payment.expired &&
+                                                    !confirmForm.acknowledge_expired)
+                                            "
                                         >
                                             Registar pagamento
                                         </Button>
@@ -1295,12 +1400,12 @@ const hasUnknownCondition = computed(
                                             <span
                                                 class="text-xs text-muted-foreground"
                                             >
-                                                Motivo
                                                 {{
-                                                    correcting?.mode ===
-                                                    'refund'
-                                                        ? 'do reembolso'
-                                                        : 'da anulação'
+                                                    correcting
+                                                        ? correctionReasonLabel[
+                                                              correcting.mode
+                                                          ]
+                                                        : ''
                                                 }}
                                             </span>
                                             <input
@@ -1325,6 +1430,38 @@ const hasUnknownCondition = computed(
                                             @click="correcting = null"
                                             >Cancelar</Button
                                         >
+                                        <label
+                                            v-if="
+                                                correcting?.mode ===
+                                                'internal-test'
+                                            "
+                                            class="flex w-full items-start gap-2 text-sm"
+                                        >
+                                            <input
+                                                v-model="
+                                                    correctionForm.confirm_no_payment
+                                                "
+                                                type="checkbox"
+                                                class="mt-1"
+                                            />
+                                            <span
+                                                >Confirmo que nenhum pagamento
+                                                foi recebido por este
+                                                pedido.</span
+                                            >
+                                        </label>
+                                        <p
+                                            v-if="
+                                                correctionForm.errors
+                                                    .confirm_no_payment
+                                            "
+                                            class="w-full text-sm text-red-600"
+                                        >
+                                            {{
+                                                correctionForm.errors
+                                                    .confirm_no_payment
+                                            }}
+                                        </p>
                                         <p
                                             v-if="correctionForm.errors.reason"
                                             class="w-full text-sm text-red-600"
@@ -1334,9 +1471,25 @@ const hasUnknownCondition = computed(
                                         <p
                                             class="w-full text-xs text-muted-foreground"
                                         >
-                                            O valor e a data originais
-                                            mantêm-se. Só o estado muda, com
-                                            motivo e autoria.
+                                            <template
+                                                v-if="
+                                                    correcting?.mode ===
+                                                    'internal-test'
+                                                "
+                                            >
+                                                O pedido sai dos alertas e dos
+                                                indicadores e nunca poderá ser
+                                                confirmado como pago. O valor, a
+                                                referência e o histórico
+                                                mantêm-se; o lugar de Membro
+                                                Fundador ou o voucher que o
+                                                pedido reservava são libertados.
+                                            </template>
+                                            <template v-else>
+                                                O valor e a data originais
+                                                mantêm-se. Só o estado muda, com
+                                                motivo e autoria.
+                                            </template>
                                         </p>
                                     </form>
                                 </td>

@@ -3,6 +3,7 @@ import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
+import { formatDate } from '@/lib/usageFormat';
 
 /**
  * Os dados para transferir, e o que acontece a seguir.
@@ -24,6 +25,8 @@ const props = defineProps<{
         status: string;
         statusLabel: string;
         expiresAt: string | null;
+        /** Pendente e com o prazo passado: os dados já não valem para transferir. */
+        expired: boolean;
         requestedAt: string | null;
     };
     planName: string;
@@ -43,11 +46,13 @@ defineOptions({
     },
 });
 
-const isPending = computed(() => props.payment.status === 'pending');
-
-function formatDate(value: string | null): string | null {
-    return value === null ? null : new Date(value).toLocaleDateString('pt-PT');
-}
+const isPending = computed(
+    () => props.payment.status === 'pending' && !props.payment.expired,
+);
+const isExpired = computed(
+    () => props.payment.status === 'pending' && props.payment.expired,
+);
+const isInternalTest = computed(() => props.payment.status === 'internal_test');
 </script>
 
 <template>
@@ -131,6 +136,36 @@ function formatDate(value: string | null): string | null {
             </p>
             <p v-if="payment.expiresAt" class="mt-2 text-muted-foreground">
                 Estes dados são válidos até {{ formatDate(payment.expiresAt) }}.
+            </p>
+        </div>
+
+        <!-- O PRAZO PASSOU: os dados já não valem para uma transferência nova.
+             Quem já transferiu não perde nada — o pagamento ainda se confirma —,
+             e quem não transferiu sabe onde pedir dados novos. -->
+        <div
+            v-else-if="isExpired"
+            class="rounded-lg border border-amber-400/60 bg-amber-50 p-4 text-sm dark:border-amber-700/60 dark:bg-amber-950/30"
+        >
+            <p class="font-medium">
+                Estes dados expiraram a {{ formatDate(payment.expiresAt) }}.
+            </p>
+            <p class="mt-1 text-muted-foreground">
+                Se já transferiu, não precisa de fazer nada: confirmamos o
+                pagamento quando o virmos no extrato. Se ainda não transferiu,
+                volte ao plano para receber dados novos.
+            </p>
+        </div>
+
+        <div
+            v-else-if="isInternalTest"
+            class="rounded-lg border border-border p-4 text-sm"
+        >
+            <p class="font-medium">
+                Este pedido foi registado como teste e não está ativo.
+            </p>
+            <p class="mt-1 text-muted-foreground">
+                Não transfira para esta referência. Para subscrever, volte ao
+                plano.
             </p>
         </div>
 

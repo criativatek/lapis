@@ -165,6 +165,12 @@ class RequestBankTransferPayment
             //  - ganha o preço mais baixo; NO EMPATE ganha a oferta normal, que
             //    não consome o código — o cliente paga o mesmo e fica com o
             //    voucher na mão.
+            // O PRAZO DESTE PEDIDO, calculado uma vez: o mesmo instante na coluna,
+            // em `metadata.expires_at` (que os leitores antigos conhecem) e na
+            // reserva do voucher. O lugar de fundador conta a sua reserva pela
+            // mesma janela (`FounderSeats::reservationDays()`).
+            $expiresAt = Carbon::now()->addDays((int) config('billing.bank_transfer.window_days'));
+
             $quote = $this->offer->quoteFor($organization);
             $voucherPrice = $voucher === null ? null : $this->vouchers->resultPriceFor($voucher, $listPrice);
             $useVoucher = $voucherPrice !== null && $voucherPrice < $quote->cents;
@@ -205,7 +211,7 @@ class RequestBankTransferPayment
                     $buyer,
                     $plan,
                     $listPrice,
-                    Carbon::now()->addDays((int) config('billing.bank_transfer.window_days')),
+                    $expiresAt->copy(),
                 );
             }
 
@@ -248,12 +254,15 @@ class RequestBankTransferPayment
                 // agora com um resgate do motor por trás, que é o que o
                 // backoffice distingue de um texto avulso.
                 'voucher_code' => $redemption?->voucher()->value('code'),
+                // Até quando valem os dados que o comprador recebe — mostrado no
+                // ecrã do pedido e no email. Imutável, como o valor.
+                'expires_at' => $expiresAt,
                 'recorded_by' => null,
                 'metadata' => [
                     'plan_key' => $plan->key,
                     'requested_by_user_id' => $buyer->getKey(),
                     'billing_profile_id' => $profile->getKey(),
-                    'expires_at' => Carbon::now()->addDays((int) config('billing.bank_transfer.window_days'))->toDateTimeString(),
+                    'expires_at' => $expiresAt->toDateTimeString(),
                     // O ordinal prometido, guardado com o pedido que o tomou.
                     'founder_seat_number' => $seat?->seat_number,
                     'voucher_redemption_ulid' => $redemption?->ulid,
@@ -396,12 +405,13 @@ class RequestBankTransferPayment
      * há dois meses reaparecia no ecrã como se fosse de ontem. Um pedido sem
      * data continua válido — é anterior a este campo, e inventar-lhe um prazo
      * retroactivo seria pior do que o não ter.
+     *
+     * O prazo lê-se do pedido (`SubscriptionPayment::transferExpiresAt()`): a
+     * coluna para os pedidos novos, `metadata.expires_at` para os anteriores.
      */
     protected function withinTransferWindow(SubscriptionPayment $payment): bool
     {
-        $expiresAt = $payment->metadata['expires_at'] ?? null;
-
-        return ! is_string($expiresAt) || Carbon::parse($expiresAt)->isFuture();
+        return ! $payment->transferWindowExpired();
     }
 
     /**

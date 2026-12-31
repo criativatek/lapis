@@ -28,6 +28,17 @@ enum PaymentStatus: string
     case Cancelled = 'cancelled';
 
     /**
+     * Um pedido de transferência que foi um ensaio da própria equipa, e não uma
+     * compra. Nunca é receita, nunca se confirma e nunca volta atrás: é um
+     * estado final, como o anulado, mas com outro significado — fica fora dos
+     * indicadores comerciais e dos alertas de pagamentos por confirmar.
+     *
+     * Só um pedido PENDENTE chega aqui (`CorrectSubscriptionPayment::markInternalTest()`),
+     * e a base de dados recusa-o numa linha com data de pagamento.
+     */
+    case InternalTest = 'internal_test';
+
+    /**
      * THE revenue rule. Only money that arrived and stayed.
      *
      * `Refunded` is false because this slice supports total refunds only: the
@@ -40,7 +51,7 @@ enum PaymentStatus: string
     {
         return match ($this) {
             self::Paid => true,
-            self::Pending, self::Failed, self::Refunded, self::Cancelled => false,
+            self::Pending, self::Failed, self::Refunded, self::Cancelled, self::InternalTest => false,
         };
     }
 
@@ -52,7 +63,7 @@ enum PaymentStatus: string
     public function isTerminal(): bool
     {
         return match ($this) {
-            self::Refunded, self::Cancelled => true,
+            self::Refunded, self::Cancelled, self::InternalTest => true,
             self::Pending, self::Paid, self::Failed => false,
         };
     }
@@ -65,6 +76,7 @@ enum PaymentStatus: string
             self::Failed => __('Falhado'),
             self::Refunded => __('Reembolsado'),
             self::Cancelled => __('Anulado'),
+            self::InternalTest => __('Teste interno'),
         };
     }
 

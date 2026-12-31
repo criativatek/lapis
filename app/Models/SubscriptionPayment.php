@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Date;
 use LogicException;
 
 /**
@@ -41,6 +43,7 @@ use LogicException;
  * @property Carbon|null $period_starts_at
  * @property Carbon|null $period_ends_at
  * @property Carbon|null $paid_at
+ * @property Carbon|null $expires_at
  * @property int|null $recorded_by
  * @property Carbon|null $status_changed_at
  * @property string|null $status_reason
@@ -50,7 +53,7 @@ use LogicException;
 #[Fillable([
     'organization_id', 'organization_subscription_id', 'amount_cents', 'currency', 'status',
     'method', 'provider', 'provider_reference', 'commercial_condition', 'voucher_code',
-    'period_starts_at', 'period_ends_at', 'paid_at', 'recorded_by', 'metadata',
+    'period_starts_at', 'period_ends_at', 'paid_at', 'expires_at', 'recorded_by', 'metadata',
 ])]
 class SubscriptionPayment extends Model
 {
@@ -79,7 +82,42 @@ class SubscriptionPayment extends Model
                     .implode(', ', $forbidden).'. Correct it with a refund or a void instead.'
                 );
             }
+
+            // Um teste interno é um estado final: nem uma correção o tira de lá.
+            // `isTerminal()` já o recusa no fluxo normal; isto é a rede para um
+            // caminho futuro que escreva o estado sem passar por lá.
+            if ($payment->isDirty('status') && $payment->getOriginal('status') === PaymentStatus::InternalTest) {
+                throw new LogicException('A payment request marked as an internal test never changes status again.');
+            }
         });
+    }
+
+    /**
+     * Até quando valem os dados de transferência deste pedido.
+     *
+     * A coluna é a fonte; os pedidos anteriores a ela guardavam o prazo só em
+     * `metadata.expires_at`, e é esse que se lê para eles — o prazo que lhes foi
+     * comunicado, sem reescrever a linha. Null para um registo sem prazo (um
+     * pagamento escrito à mão, ou um pedido muito antigo): nesse caso não
+     * expira.
+     */
+    public function transferExpiresAt(): ?CarbonInterface
+    {
+        if ($this->expires_at !== null) {
+            return $this->expires_at;
+        }
+
+        $legacy = $this->metadata['expires_at'] ?? null;
+
+        return is_string($legacy) && $legacy !== '' ? Date::parse($legacy) : null;
+    }
+
+    /** O prazo do pedido já passou (no instante dado, ou agora). Sem prazo, nunca. */
+    public function transferWindowExpired(?CarbonInterface $at = null): bool
+    {
+        $expiresAt = $this->transferExpiresAt();
+
+        return $expiresAt !== null && ! $expiresAt->isAfter($at ?? Carbon::now());
     }
 
     /**
@@ -105,6 +143,7 @@ class SubscriptionPayment extends Model
             'period_starts_at' => 'datetime',
             'period_ends_at' => 'datetime',
             'paid_at' => 'datetime',
+            'expires_at' => 'datetime',
             'status_changed_at' => 'datetime',
             'metadata' => 'array',
         ];

@@ -141,9 +141,13 @@ return [
         'iban' => env('BILLING_BANK_IBAN'),
         'bic' => env('BILLING_BANK_BIC'),
 
-        // Quantos dias o pedido fica de pé. Não cobra nada por si — deixa de
-        // aparecer como pendente a quem confirma.
-        'window_days' => (int) env('BILLING_BANK_WINDOW_DAYS', 14),
+        // Quantos dias o pedido fica de pé (15). Não cobra nada por si — deixa de
+        // aparecer nos alertas de pedidos por confirmar, e um pagamento que chegue
+        // depois continua a poder ser confirmado no Backoffice, com aviso. A data
+        // fica guardada no pedido (`subscription_payments.expires_at`) e é a que
+        // o comprador vê no ecrã do pedido e no email. A reserva do lugar de
+        // Membro Fundador e a do voucher usam a mesma janela.
+        'window_days' => (int) env('BILLING_BANK_WINDOW_DAYS', 15),
     ],
 
     /*

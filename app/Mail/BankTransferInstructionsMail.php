@@ -10,7 +10,6 @@ use App\Support\Commercial\FounderStanding;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Carbon;
 
 /**
  * As instruções de pagamento, por email.
@@ -34,7 +33,8 @@ class BankTransferInstructionsMail extends Mailable
 
     public function build(): self
     {
-        $expira = $this->payment->metadata['expires_at'] ?? null;
+        // O prazo do pedido: a coluna nos pedidos novos, `metadata.expires_at` nos anteriores.
+        $expira = $this->payment->transferExpiresAt();
 
         return $this->subject(__('Dados para pagamento — :plan', ['plan' => $this->planName]))
             ->view('emails.bank-transfer-instructions', [
@@ -45,7 +45,7 @@ class BankTransferInstructionsMail extends Mailable
                 'beneficiary' => config('billing.bank_transfer.beneficiary'),
                 'iban' => config('billing.bank_transfer.iban'),
                 'bic' => config('billing.bank_transfer.bic'),
-                'expiresAt' => $expira === null ? null : Carbon::parse((string) $expira),
+                'expiresAt' => $expira,
                 'founderTerms' => $this->founderTerms(),
             ]);
     }
