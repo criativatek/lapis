@@ -304,13 +304,17 @@ O que é factual e relevante para essa análise futura:
 - A IA **não** atribui, altera nem decide qualquer classificação. Todos os
   motores de cálculo são determinísticos (`ScaleProposalResolver` e
   companhia); o modelo nunca lhes toca.
-- São **seis** funcionalidades desde a 0.86.0, e a distinção entre elas é
-  relevante para esta análise. Uma não vê dados pedagógicos de todo (o
-  assistente do Centro de Ajuda). Três **interpretam** resultados que o motor
-  determinístico já produziu e devolvem texto (estatística da turma, resultados
-  do período, síntese de acompanhamento). Uma **propõe** estratégias que só o
-  professor pode criar. Uma **reescreve** texto que o Lapispro já compôs, e aí
-  o `RewriteGuard` recusa o retorno se um valor tiver sido alterado.
+- São **seis** funcionalidades desde a 0.86.0 (sete com a reescrita da
+  descrição de ocorrências), e a distinção entre elas é relevante para esta
+  análise. Uma não vê dados pedagógicos de todo (o assistente do Centro de
+  Ajuda). Três **interpretam** resultados que o motor determinístico já produziu
+  e devolvem texto (estatística da turma, resultados do período, síntese de
+  acompanhamento). Uma **propõe** estratégias que só o professor pode criar. Uma
+  **reescreve** texto que o Lapispro já compôs, e aí o `RewriteGuard` recusa o
+  retorno se um valor tiver sido alterado. Desde a ativação por funcionalidade,
+  a síntese de acompanhamento e a reescrita de ocorrências estão **fechadas no
+  código** (`AiUseCase::exclusion()`), e cada uma das restantes tem o seu
+  interruptor, desligado por omissão (`AiFeatureSwitches`).
 - Nenhuma delas escreve. `AiNonWriteTest` tira um checksum de todas as tabelas
   pedagógicas antes e depois de cada uma e falha se um byte mudar.
 - Não há decisões automatizadas com efeitos jurídicos ou significativos: nada do
@@ -319,9 +323,10 @@ O que é factual e relevante para essa análise futura:
   aprendizagem** e para **determinar acesso ou admissão**. Que o produto caia ou
   não nessa alínea depende de uma leitura que não é nossa — mas os três factos
   acima são o que a análise vai precisar, e estão verificados no código.
-- Antes de ativar um fornecedor real, esta análise tem de estar feita.
-  **Não foi, e o fornecedor está em utilização**: ver a atualização em «Versão
-  que identifica o fornecedor de IA».
+- Antes de ativar um fornecedor real, esta análise tem de estar feita. Foi
+  feita internamente em dezembro de 2026, funcionalidade a funcionalidade, e não
+  se publica: o texto público continua sem qualquer classificação (o teste
+  acima). Ver também «Versão que identifica o fornecedor de IA».
 
 ### Corrigido na fatia AI-complete — descrição factual, **redação por validar**
 
