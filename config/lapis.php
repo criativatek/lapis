@@ -934,6 +934,14 @@ return [
     'demo_class_enabled' => (bool) env('LAPIS_DEMO_CLASS_ENABLED', false),
 
     /*
+    | A conta de demonstração interna (docs/conta-demonstracao-interna.md): quanto dura, no máximo, uma
+    | sessão de demonstração aberta no Backoffice (entre 5 e 240 minutos).
+    */
+    'internal_demo' => [
+        'session_minutes' => (int) env('LAPIS_INTERNAL_DEMO_SESSION_MINUTES', 60),
+    ],
+
+    /*
     |--------------------------------------------------------------------------
     | Ensino Superior disponibilizado pelo próprio professor
     |--------------------------------------------------------------------------

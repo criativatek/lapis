@@ -47,7 +47,7 @@ Os testes de regressão estão em `tests/Feature/InternalDemo/`, quase sempre co
 | | `SupportNotifier` | um aviso do suporte para ela não é enviado, nem fica registado como entregue ou por entregar |
 | Backoffice | `AdminAccountController` | sem repor nem gerar palavra-passe, sem alterar nome ou endereço, sem a tornar administradora |
 
-O que **não** muda: plano, módulos, acesso e IA. A conta segue o caminho de um professor, e é para isso que existe. Não está na lista das contas excecionadas da IA (`lapis.ai.budget.exempt_user_ids`). A turma é uma turma escolar comum: não é de apoio nem do Superior.
+O que **não** muda: plano, módulos, acesso e IA. A conta segue o caminho de um professor, e é para isso que existe. Não está na lista das contas excecionadas da IA (`lapis.ai.budget.exempt_user_ids`). A turma usada pelos guiões da IA («7.º A») é uma turma escolar comum: não é de apoio nem do Superior.
 
 O consumo de IA desta conta entra no livro do orçamento (`ai_budget_*`) e aparece no painel de consumo de IA por utilizador, porque é dinheiro gasto de facto.
 
@@ -82,6 +82,24 @@ php artisan lapis:demo-account:verify                                # só lê: 
 - Dois elementos de avaliação, com datas nunca posteriores a hoje: o primeiro no 1.º semestre, o segundo no período em curso (o que Resultados abre sem escolha). Incluem uma ausência e uma pergunta por corrigir, porque «vazio não é zero» também se vê aqui.
 - Um relatório de turma em rascunho.
 
+E, para experimentar a sério (`InternalDemoScenario`), sempre com alunos «Fictícia N»/«Fictício N» e pelos serviços da própria aplicação:
+
+| Turma | Nível e disciplina | Perfil | Alunos | O que tem |
+|---|---|---|---|---|
+| 5.º B | 2.º ciclo, Matemática | escala 1–5, quatro domínios com ponderações diferentes | 8 | questão-aula formativa (não conta), teste com um item em dois domínios, uma falta e um item por avaliar, trabalho de grupo com um «não aplicável», grelha de observação no período em curso com os descritores dos níveis na nota de cada critério, uma entrada tardia, desempenhos de excelente a com dificuldades |
+| 10.º A | secundário, Biologia e Geologia | escala 0–20, três domínios | 7 | diagnóstico (nunca conta), teste de 200 pontos com uma falta justificada e meio ponto, relatório laboratorial, uma entrada tardia |
+| 7.º B | 3.º ciclo, Português (o perfil da 7.º A) | — | 4 | turma pequena (3 alunos com resultado: a análise agregada, com o mínimo de 5, recusa e diz porquê) e um aluno em PLNM (disciplina alternativa) |
+| Apoio a Matemática – 5.º | turma de apoio | — | 3 (do 5.º B) | a IA trata-a como Educação Especial e recusa |
+
+Também: caracterizações de turma e de aluno (textos genéricos), medidas de suporte (DL 54/2018), descritores, um relatório em rascunho por turma escolar e um relatório de aluno.
+
+**Não cria**, e porquê:
+- **Educação Especial:** a área só abre com uma concessão à organização e a aceitação das condições pela titular, e ninguém aceita em nome desta conta;
+- **Ensino Superior:** exige uma concessão administrativa e a aceitação das condições do Superior;
+- **rubricas por níveis:** o modo de cotação por níveis existe no esquema, mas o cenário e o motor usam pontos.
+
+Além disso, a IA exclui a Educação Especial e o Superior.
+
 Completar a conta mais tarde (correr `--apply` de novo) acrescenta só o que falta:
 - noutro período, um elemento nesse período, para a análise dos resultados ter sempre dados onde o professor os vê;
 - se o relatório tiver sido finalizado num ensaio, um rascunho novo (até lá, o `verify` dá `NAO_CONFORME`);
@@ -95,14 +113,37 @@ Completar a conta mais tarde (correr `--apply` de novo) acrescenta só o que fal
 - O Backoffice recusa repor ou gerar palavra-passe para esta conta, e esconde os dois botões.
 - Um link de reposição iria para um domínio que não entrega, e o ouvinte de email cancela-o antes disso.
 
-Há duas formas de entrar:
+Há três formas de entrar:
 
-- **No browser:** Backoffice › a conta › **acesso técnico**. Fica auditado, como qualquer acesso técnico. Serve para **ver** os ecrãs, por exemplo os avisos antes dos botões da IA. Tem dois limites, que vêm das salvaguardas do acesso técnico e não desta conta:
-  - **a IA não responde em acesso técnico** (`AiGateway::refuseSupportSession`), em nenhuma conta;
-  - nada se aceita em nome da conta: se houver uma versão das condições por aceitar, navega-se em modo de consulta.
-- **Sem browser:** os comandos e o `tinker`, por exemplo os guiões de ensaio da IA, que correm o caminho do professor sem sessão. **É por aqui que se ensaia a IA.**
+- **Sessão de demonstração** (Backoffice › a conta › «Entrar na conta de demonstração»). É **a forma de experimentar no browser como um professor, IA incluída**. Não é um acesso técnico:
+  - só a abre um administrador da plataforma, e só nesta organização, com as invariantes cumpridas (`InternalDemoInvariants`): a marca única, um só membro (o dono), que não é da equipa nem pertence a outra organização, todos os alunos fictícios e o isolamento ativo;
+  - entra-se como a conta de demonstração, numa sessão nova, marcada (`demo_session_by`) e sem `impersonator_id`;
+  - dura no máximo `lapis.internal_demo.session_minutes` (60 minutos por omissão), e nunca mais do que a própria sessão do Laravel;
+  - mostra sempre a faixa «Sessão de demonstração — dados fictícios», com a hora do fim, um aviso nos últimos 5 minutos e «Sair da demonstração»;
+  - **só «Sair da demonstração» volta ao administrador**, na ficha da conta. «Terminar sessão», o fim do tempo e qualquer falha fecham a sessão sem deixar ninguém autenticado. Numa gravação, a resposta é um 303, para o navegador não repetir o pedido; num pedido JSON, um 401. Uma sessão terminada que um pedido paralelo volte a gravar é fechada à chegada (`terminada`);
+  - em **cada pedido** (`EnforceInternalDemoSession`) confere-se que não expirou, que quem a abriu continua a ser administrador, que a conta autenticada é a da demonstração e que as invariantes se mantêm. Se alguma coisa falhar, fecha sozinha, com o motivo no rasto, e volta ao Backoffice. É uma falha fechada: um erro a verificar fecha a sessão;
+  - nunca chega a outra conta: a conta de demonstração só pertence à sua organização, e o Backoffice e o acesso técnico ficam fora;
+  - recusa tudo o que o acesso técnico recusa na conta de um professor (`EnforceSupportSessionAccountBoundaries::refuses()`): palavra-passe, dois fatores, chaves de acesso, perfil, encerramento, apagar a conta e aceitar condições;
+  - a exportação e o restauro ficam permitidos, porque só há dados fictícios e é para os experimentar;
+  - recusa também ativar o Superior ou as áreas experimentais, comprar, resgatar códigos, contactar o suporte, ligar uma conta pessoal de IA e o Backoffice. Um teste confere a lista contra todas as rotas;
+  - o Backoffice limpa o histórico cifrado do Inertia à entrada e à saída, para «Atrás» não voltar a mostrar o que estava antes;
+  - fica auditada:
+    - à entrada (`admin.demo_session_started`);
+    - à saída (`admin.demo_session_ended`, com o motivo: `saida`, `terminar_sessao`, `expirada`, `invariantes`, `terminada`, …);
+    - em cada pedido de IA (`admin.demo_session_ai_request`: a funcionalidade, quem e quando, nunca o conteúdo). Se o rasto não se escrever, o pedido de IA não segue;
+    - em cada ação feita durante a sessão: o evento leva `demo_session_id`.
+  - Limite: se o navegador for simplesmente fechado, a saída só fica registada no pedido seguinte, ou não fica, se ele nunca chegar. O tempo máximo continua a valer.
+- **Alunos sempre fictícios, na escrita.** Na organização de demonstração, gravar um aluno com outro nome, com fotografia ou com data de nascimento é recusado com uma mensagem, venha de onde vier: criar, importar, restaurar ou fotografar (`StudentIdentity` → `InternalDemo::assertFictitiousStudent`). Nenhum dado real chega a ser gravado. A sessão também o confere depois.
+- **Acesso técnico** (Backoffice › a conta › acesso técnico). Fica exatamente como em qualquer outra conta: auditado, e **sem IA** (`AiGateway::refuseSupportSession`). Nenhuma regra das sessões de suporte mudou.
+- **Sem browser:** os comandos e o `tinker`, por exemplo os guiões de ensaio da IA, que correm o caminho do professor sem sessão.
 
-Ensaiar a IA no browser, como um professor, pediria uma de duas coisas, e nenhuma está feita: uma exceção ao acesso técnico só para esta organização, ou outra forma de entrar sem credenciais. Ambas mexem numa salvaguarda e ficam para decisão.
+### As condições de utilização
+
+A conta de demonstração não é de ninguém: não há titular que aceite as condições, e **ninguém aceita por ela**.
+- Nada é registado em `legal_acceptances`, e a conta continua «por aceitar».
+- Na sessão de demonstração, o portão da aceitação transversal (`RequireCurrentLegalAcceptance`) não se aplica: a sessão já foi conferida nesse pedido e só tem dados fictícios.
+- A faixa da sessão diz o que é. A faixa «Tem as condições por aceitar» não aparece, porque não há a quem a dirigir.
+- Num acesso técnico, nesta conta ou noutra, o portão funciona como sempre.
 
 ## Remover
 

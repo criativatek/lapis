@@ -22,6 +22,7 @@ use App\Support\Ai\AuditedAiBudgetAlerts;
 use App\Support\Characterisation\DecreeLaw54CodeResolver;
 use App\Support\Characterisation\LegalCodeResolver;
 use App\Support\Entitlements\Entitlements;
+use App\Support\InternalDemo\InternalDemoSession;
 use App\Support\Legal\PrivacyVersionMemo;
 use App\Support\Limits\Limits;
 use App\Support\Release\BuildsSsrBundle;
@@ -55,6 +56,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(CurrentOrganization::class);
+        // Por pedido: lembra-se dos pedidos de IA já auditados na sessão de demonstração.
+        $this->app->scoped(InternalDemoSession::class);
         $this->app->singleton(Entitlements::class);
         $this->app->singleton(Limits::class);
         // `scoped`, não `singleton`: o recorder memoriza o estado da recolha, e

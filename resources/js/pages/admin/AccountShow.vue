@@ -159,6 +159,11 @@ const userForm = useForm({
 
 const memberForm = useForm({ email: '' });
 const resetPasswordForm = useForm({});
+const demoSessionForm = useForm({});
+
+function startDemoSession(): void {
+    demoSessionForm.post(`${base.value}/demo-session`);
+}
 const temporaryPasswordForm = useForm({});
 const supportAccessForm = useForm({
     category: '',
@@ -289,11 +294,15 @@ function destroy(): void {
                     demonstração interna
                 </span>
             </p>
-            <p v-if="account.is_internal_demo" class="mt-2 max-w-3xl text-sm text-muted-foreground" data-test="internal-demo-note">
-                Conta de demonstração interna: só dados fictícios, fora dos indicadores e das métricas, sem emails e sem colaboração com
-                outras contas. Não tem palavra-passe e os dados não se alteram aqui. O acesso técnico serve para ver os ecrãs; a IA não
-                responde em acesso técnico, por isso os ensaios da IA correm pelos guiões.
-            </p>
+            <div v-if="account.is_internal_demo" class="mt-2 max-w-3xl space-y-2" data-test="internal-demo-note">
+                <p class="text-sm text-muted-foreground">
+                    Conta de demonstração interna, só com dados fictícios. Para a usar como um professor, IA incluída, entre na sessão de
+                    demonstração: fica registada e termina sozinha.
+                </p>
+                <Button type="button" size="sm" :disabled="demoSessionForm.processing" data-test="demo-session-start" @click="startDemoSession">
+                    Entrar na conta de demonstração
+                </Button>
+            </div>
         </div>
 
         <p

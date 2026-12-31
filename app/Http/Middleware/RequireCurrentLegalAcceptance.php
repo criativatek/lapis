@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Http\Middleware\Concerns\ChecksSafeHttpMethod;
 use App\Models\PersonalCollaborationSetting;
 use App\Models\User;
+use App\Support\InternalDemo\InternalDemoSession;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\TransversalAcceptance;
 use Closure;
@@ -143,6 +144,15 @@ class RequireCurrentLegalAcceptance
     public function handle(Request $request, Closure $next): Response
     {
         if (! TransversalAcceptance::required()) {
+            return $next($request);
+        }
+
+        // A SESSÃO DE DEMONSTRAÇÃO não passa por aqui. A conta de demonstração interna não é de
+        // ninguém: não há titular que aceite, e ninguém aceita por ela — nada é registado em
+        // `legal_acceptances`. A sessão já foi conferida neste pedido (`EnforceInternalDemoSession`,
+        // antes deste middleware), e é só sobre dados fictícios. Num acesso técnico, nesta conta
+        // ou noutra, nada muda.
+        if ($request->hasSession() && InternalDemoSession::isActive($request->session())) {
             return $next($request);
         }
 

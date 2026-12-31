@@ -62,7 +62,10 @@ use Illuminate\Support\Str;
  * UMA CONTA DE PROFESSOR, NÃO UMA EXCEÇÃO. Plano Pro (para as capacidades da IA
  * pedagógica), sem condição comercial — não foi vendido —, e nunca na lista das
  * contas excecionadas da IA: os pedidos seguem o caminho de um professor. A
- * turma é uma turma escolar comum (não de apoio, não do Superior).
+ * «7.º A» é uma turma escolar comum (não de apoio, não do Superior), e é a ela
+ * que os identificadores impressos se referem. As outras turmas e situações
+ * (outros níveis, turma pequena, PLNM, turma de apoio…) são do cenário alargado,
+ * `InternalDemoScenario`, criado depois dela e sem lhe tocar.
  *
  * As marcas comercial (`is_test_account`) e de utilização («Teste e
  * demonstração») são escritas pelos seus escritores próprios, com rasto, e
@@ -106,6 +109,7 @@ class ProvisionInternalDemoAccount
         protected CurrentOrganization $currentOrganization,
         protected Entitlements $entitlements,
         protected AuditLog $audit,
+        protected InternalDemoScenario $scenario,
     ) {}
 
     /**
@@ -142,7 +146,7 @@ class ProvisionInternalDemoAccount
 
         $scenario = $organization === null ? [] : $this->currentOrganization->runFor($organization, fn (): array => $this->scenarioState());
 
-        foreach (['ano_letivo', 'perfil', 'turma', 'alunos', 'primeiro_elemento', 'elemento_periodo_em_curso', 'relatorio'] as $step) {
+        foreach (['ano_letivo', 'perfil', 'turma', 'alunos', 'primeiro_elemento', 'elemento_periodo_em_curso', 'relatorio', ...InternalDemoScenario::STEPS] as $step) {
             $steps[$step] = ($scenario[$step] ?? false) ? 'existe' : 'criar';
         }
 
@@ -290,6 +294,8 @@ class ProvisionInternalDemoAccount
             'primeiro_elemento' => $class !== null && $class->instruments()->where('title', self::FIRST_INSTRUMENT)->exists(),
             'elemento_periodo_em_curso' => $year !== null && $class !== null && $this->hasSecondInstrument($class, $this->currentPeriod($year)),
             'relatorio' => $class !== null && $this->draftReport($class) !== null,
+            // O cenário alargado (outras turmas, níveis e situações), depois do que a «7.º A» já tem.
+            ...$this->scenario->state($year, $this->currentOrganization->get()->owner),
         ];
     }
 
@@ -309,6 +315,9 @@ class ProvisionInternalDemoAccount
         if ($this->draftReport($class) === null) {
             app(CreateReport::class)->forClass(class: $class, author: $teacher, period: $period, title: self::REPORT_TITLE);
         }
+
+        // Depois de tudo o que a «7.º A» já tinha, e sem lhe tocar (o guião da IA depende dela).
+        $this->scenario->build($year, $teacher);
     }
 
     /**
