@@ -5,6 +5,7 @@ namespace App\Services\Ai\Budget;
 use App\Models\AiBudgetMonth;
 use App\Models\AiBudgetOperation;
 use App\Models\AiUsageEvent;
+use App\Support\InternalDemo\InternalDemo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -46,12 +47,28 @@ class AiBudgetReport
 
         /** @var Collection<int, AiBudgetOperation> $all */
         $all = AiBudgetOperation::query()->where('month', $month)->get([
-            'day', 'provider', 'capability', 'user_id', 'status', 'reserved_micros', 'settled_micros', 'funding_source',
+            'day', 'provider', 'capability', 'organization_id', 'user_id', 'status', 'reserved_micros', 'settled_micros', 'funding_source',
         ]);
         // The breakdowns of the budget leave the exempt accounts out of it.
         [$exemptOperations, $operations] = $all->partition(
             fn (AiBudgetOperation $operation): bool => $operation->funding_source === AiFundingSource::Exempt->value,
         );
+
+        // THE INTERNAL DEMONSTRATION ACCOUNT, told apart and NOT taken out: a view
+        // of rows that stay in the regular users' figures, the balance and the
+        // total. Taken from the REGULAR operations only, so the line is always a
+        // part of the regular line it sits under; an exempt operation of the
+        // account (which should not exist) is counted apart and flagged.
+        $demoOrganizations = InternalDemo::organizationIds()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+        $isDemo = fn (AiBudgetOperation $operation): bool => in_array((int) $operation->organization_id, $demoOrganizations, true);
+        $demoOperations = $operations->filter($isDemo);
+        // Like `$carried` above: reservations of earlier months still open count in this month's «Reservado».
+        $demoCarried = $demoOrganizations === [] ? 0 : (int) AiBudgetOperation::query()
+            ->where('funding_source', AiFundingSource::Platform->value)
+            ->where('status', AiBudgetOperation::RESERVED)
+            ->where('month', '<', $month)
+            ->whereIn('organization_id', $demoOrganizations)
+            ->sum('reserved_micros');
 
         $pendingBefore = now()->subMinutes($this->settings->pendingAfterMinutes());
 
@@ -74,6 +91,16 @@ class AiBudgetReport
                 'alerted_cents' => $row === null || $row->exempt_alerted_micros === 0 ? null : $this->cents($row->exempt_alerted_micros),
                 'by_capability' => $this->grouped($exemptOperations, 'capability'),
                 'by_provider' => $this->grouped($exemptOperations, 'provider'),
+            ],
+            'internal_demo' => [
+                'organizations' => count($demoOrganizations),
+                'calls' => $demoOperations->count(),
+                // Should stay 0: the demonstration account is a regular teacher, never an
+                // exempt one. These are NOT in the line: they count with the administration.
+                'exempt_calls' => $exemptOperations->filter($isDemo)->count(),
+                'consumed_cents' => $this->cents((int) $demoOperations->where('status', AiBudgetOperation::SETTLED)->sum('settled_micros')),
+                'reserved_cents' => $this->cents((int) $demoOperations->where('status', AiBudgetOperation::RESERVED)->sum('reserved_micros') + $demoCarried),
+                'by_capability' => $this->grouped($demoOperations, 'capability'),
             ],
             // What the platform actually uses: both together.
             'total' => [

@@ -49,7 +49,7 @@ Os testes de regressão estão em `tests/Feature/InternalDemo/`, quase sempre co
 
 O que **não** muda: plano, módulos, acesso e IA. A conta segue o caminho de um professor, e é para isso que existe. Não está na lista das contas excecionadas da IA (`lapis.ai.budget.exempt_user_ids`). A turma usada pelos guiões da IA («7.º A») é uma turma escolar comum: não é de apoio nem do Superior.
 
-O consumo de IA desta conta entra no livro do orçamento (`ai_budget_*`) e aparece no painel de consumo de IA por utilizador, porque é dinheiro gasto de facto.
+O consumo de IA desta conta entra no livro do orçamento (`ai_budget_*`) e aparece no painel de consumo de IA por utilizador, porque é dinheiro gasto de facto. No Backoffice › Inteligência Artificial, o orçamento mostra-o também à parte, na linha «dos quais, conta de demonstração interna» e na tabela «Conta de demonstração interna, por funcionalidade» (`AiBudgetReport`, chave `internal_demo`). É só uma vista das operações regulares da conta (incluindo as reservas ainda abertas de meses anteriores): continuam nos utilizadores regulares, no saldo e no total da plataforma. Uma operação feita como conta excecionada (`exempt_calls`) não entra nesta linha, conta nas contas de administração e o painel avisa — não devia acontecer, porque a conta de demonstração não é excecionada.
 
 ## O comando
 

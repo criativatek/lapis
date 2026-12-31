@@ -196,4 +196,88 @@ describe('Orçamento global da IA', () => {
         ).toContain('Nada é');
         expect(wrapper.text()).toContain('Administração, por fornecedor');
     });
+    it('identifica a conta de demonstração interna dentro dos utilizadores regulares, sem a tirar do total', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: {
+                capabilities: [{ value: 'ai_assessment', label: 'Resultados' }],
+                budget: {
+                    ...empty,
+                    configured: true,
+                    consumed_cents: 100,
+                    exempt: { ...empty.exempt, consumed_cents: 250 },
+                    internal_demo: {
+                        organizations: 1,
+                        calls: 3,
+                        exempt_calls: 0,
+                        consumed_cents: 40,
+                        reserved_cents: 0,
+                        by_capability: [
+                            { key: 'ai_assessment', calls: 3, cents: 40 },
+                        ],
+                    },
+                    total: { consumed_cents: 350, reserved_cents: 0 },
+                },
+            },
+        });
+
+        const rows = wrapper.findAll('[data-test="budget-split"] tbody tr');
+        const labels = rows.map((row) => row.find('th').text());
+        // The demonstration line sits right under the regular users, as a part of them.
+        expect(labels.indexOf('dos quais, conta de demonstração interna')).toBe(
+            labels.indexOf('Utilizadores regulares') + 1,
+        );
+        expect(
+            wrapper.find('[data-test="budget-internal-demo"]').text(),
+        ).toContain('0,40');
+        // The total is the platform's, not reduced by the demonstration line.
+        const total = rows.find((row) =>
+            row.text().includes('Total da plataforma'),
+        );
+        expect(total?.text()).toContain('3,50');
+        expect(
+            wrapper.find('[data-test="budget-internal-demo-note"]').text(),
+        ).toContain('já incluídas nos utilizadores regulares');
+        expect(wrapper.text()).toContain(
+            'Conta de demonstração interna, por funcionalidade',
+        );
+        expect(
+            wrapper.find('[data-test="budget-internal-demo-exempt"]').exists(),
+        ).toBe(false);
+    });
+
+    it('avisa quando uma operação da conta de demonstração foi feita como conta de administração', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: {
+                capabilities: [],
+                budget: {
+                    ...empty,
+                    internal_demo: {
+                        organizations: 1,
+                        calls: 0,
+                        exempt_calls: 1,
+                        consumed_cents: 0,
+                        reserved_cents: 0,
+                        by_capability: [],
+                    },
+                },
+            },
+        });
+
+        expect(
+            wrapper.find('[data-test="budget-internal-demo-exempt"]').text(),
+        ).toContain('não está nesta linha e conta nas contas de administração');
+    });
+
+    it('sem conta de demonstração interna, nenhuma linha a mais', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: { budget: empty, capabilities: [] },
+        });
+
+        expect(
+            wrapper.find('[data-test="budget-internal-demo"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-test="budget-internal-demo-note"]').exists(),
+        ).toBe(false);
+    });
 });
