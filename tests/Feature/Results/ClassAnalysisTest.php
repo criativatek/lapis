@@ -249,10 +249,12 @@ class ClassAnalysisTest extends TestCase
 
         // 4. THE PEDAGOGICAL SUBSTANCE ARRIVES — the whole reason for asking.
         // The figures the page computed, and the criteria they belong to.
-        $this->assertStringContainsString('Média da turma: '.$statistics['summary']['primary_average'], $content);
+        // Rounded to the unit: a figure on the 0–100 scale (aggregated mode, rule 4).
+        $this->assertStringContainsString('Média da turma: '.(int) round((float) $statistics['summary']['primary_average']), $content);
         $this->assertStringContainsString('Distribuição pela escala:', $content);
         $this->assertStringContainsString('Por domínio:', $content);
-        $this->assertStringContainsString('Com sucesso (alunos)', $content);
+        // The success travels, or — with a small count anywhere in it — is collapsed.
+        $this->assertMatchesRegularExpression('/Com sucesso \(alunos\)|Sucesso: não mostrada/u', $content);
 
         foreach ($statistics['domain_statistics'] as $domain) {
             $this->assertStringContainsString((string) $domain['label'], $content);

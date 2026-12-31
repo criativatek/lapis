@@ -57,6 +57,13 @@ describe('ClassAnalysisPanel — availability', () => {
         expect(wrapper.findAll('button').some((b) => b.text().includes('Analisar com IA'))).toBe(true);
     });
 
+    it('says before any request that only aggregated values are sent', () => {
+        const wrapper = mountPanel({ ai: { available: true, reason: null, has_enough_evidence: true } });
+
+        expect(wrapper.find('[data-test="ai-aggregated-notice"]').text()).toBe('São enviados apenas valores agregados da turma.');
+        expect(post).not.toHaveBeenCalled();
+    });
+
     it('says the floor the server sends', () => {
         const wrapper = mountPanel({ ai: { available: true, reason: null, has_enough_evidence: false, minimum_students: 7 } });
 

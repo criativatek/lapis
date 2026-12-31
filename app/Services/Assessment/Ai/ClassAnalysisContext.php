@@ -18,41 +18,43 @@ use App\Support\Privacy\SubjectLabels;
  *   1. NO STUDENT ROW. Nothing in `BuildClassStatistics::students()` is read:
  *      no value below is about one person. This removes singling out.
  *   2. FLOORS. The reading needs `MINIMUM_STUDENTS_WITH_RESULT` students with a
- *      result (`ClassAnalyst::hasEnoughEvidence`); a domain or the evolution is
- *      shown only with `MINIMUM_RESULTS_PER_FIGURE` results behind it. With
- *      fewer, an average is close to one child's result.
- *   3. SMALL CELLS ARE SUPPRESSED. A count of 1 or 2 travels as «menos de 3»,
- *      without its percentage. When exactly one cell of a group is suppressed,
- *      the smallest other non-zero cell of that group is withheld as well
- *      (secondary suppression): otherwise the suppressed one would come back by
- *      subtraction from the others.
- *   4. PERCENTAGES TO THE UNIT. No individual minimum or maximum is sent: an
- *      extreme is a person.
- *   5. GENERIC LABELS ONLY. Subject by `SubjectLabels`, domain by
- *      `DomainLabels` («Domínio N» unless a standard designation), period by its
- *      number, scale by its kind and size, levels by a standard mention or
- *      «Nível N». No class label, school, teacher or date.
+ *      result (`ClassAnalyst::hasEnoughEvidence`); every average below — of the
+ *      class, of a domain, of the evolution — is shown only with
+ *      `MINIMUM_RESULTS_PER_FIGURE` students behind IT, counted for that figure.
+ *   3. SMALL CELLS COLLAPSE THEIR GROUP. A count of 1 or 2 — or a count whose
+ *      complement in its group is 1 or 2 — would let the request say something
+ *      about one or two children. Suppressing that cell alone is not enough: the
+ *      other cells and the total give it back by subtraction. So when any cell of
+ *      a group (the distribution and the success, which describe the same
+ *      students; the evolution; a domain's success) is small, NO NUMBER of that
+ *      group travels — only «não mostrada (há contagens pequenas)».
+ *   4. PERCENTAGES TO THE UNIT. Every figure is on the 0–100 scale the read model
+ *      normalises to, and travels rounded to the unit. No individual minimum or
+ *      maximum is sent: an extreme is a person.
+ *   5. GENERIC LABELS ONLY. Subject by `SubjectLabels`, domain by `DomainLabels`
+ *      («Domínio N» unless a standard designation), period by its number, scale
+ *      by its kind and size, levels by a standard mention or «Nível N», school
+ *      year only as a year. No class label, school, teacher or date.
  *   6. NO PERSISTENT IDENTIFIER. No id, ulid or key of any kind; nothing that
  *      lets two requests be linked to each other or to a class.
  *
  * NOTHING IS CALCULATED that a screen does not show. Every figure was decided by
- * `BuildClassStatistics`; this class selects, generalises, suppresses and
- * rounds percentages — the last is a disclosure rule, not a second opinion.
+ * `BuildClassStatistics`; this class selects, generalises, withholds and rounds —
+ * disclosure rules, not a second opinion. The only arithmetic is the one the
+ * withholding needs (a complement), and its result never travels.
  */
 final class ClassAnalysisContext
 {
     /** Students with a result the reading needs at all (rule 2). */
     public const MINIMUM_STUDENTS_WITH_RESULT = 5;
 
-    /** Results behind a domain or behind the evolution for it to be shown (rule 2). */
+    /** Students behind an average for it to be shown (rule 2). */
     public const MINIMUM_RESULTS_PER_FIGURE = 5;
 
-    /** A count below this, and above zero, is suppressed (rule 3). */
+    /** A count below this, and above zero, is small (rule 3). */
     public const SMALL_CELL = 3;
 
-    public const SUPPRESSED = 'menos de 3';
-
-    public const WITHHELD = 'omitido (protege uma contagem pequena)';
+    public const COLLAPSED = 'não mostrada (há contagens pequenas)';
 
     /**
      * Qualitative mentions common to Portuguese schools. A level labelled with one
@@ -70,9 +72,10 @@ final class ClassAnalysisContext
     public static function build(array $statistics, string $subject, ?string $gradeLevel): AiContext
     {
         // NO PSEUDONYM MAP, ON PURPOSE. No value below is about a student, and every
-        // free label (subject, domain, level, period, scale) is generalised before
-        // it goes in. A map would only let an «Aluno A» the model invented come back
-        // to the teacher as the name of a real student. `students` is not read.
+        // free label (subject, domain, level, period, scale, year) is generalised
+        // before it goes in. A map would only let an «Aluno A» the model invented
+        // come back to the teacher as the name of a real student. The student rows
+        // of the read model are not read at all.
         $context = AiContext::about(Pseudonyms::none());
 
         /** @var array<string, mixed> $summary */
@@ -83,95 +86,85 @@ final class ClassAnalysisContext
         $scale = is_array($statistics['scale'] ?? null) ? $statistics['scale'] : null;
         /** @var array<string, mixed> $primary */
         $primary = is_array($statistics['primary'] ?? null) ? $statistics['primary'] : [];
+        /** @var list<array<string, mixed>> $bands */
         $bands = is_array($statistics['distribution'] ?? null) ? array_values(array_filter($statistics['distribution'], 'is_array')) : [];
+        /** @var array<string, mixed> $success */
+        $success = is_array($summary['success'] ?? null) ? $summary['success'] : [];
         $levels = self::levelLabels($scale, $bands);
+        $withResult = self::intOrNull($summary['students_with_result'] ?? null);
+
+        // The distribution and the success count the same students: a small cell in
+        // either collapses both, or one would give the other back.
+        $bandCounts = array_map(fn (array $band): ?int => self::intOrNull($band['count'] ?? null), $bands);
+        $successCounts = [self::intOrNull($success['succeeded'] ?? null), self::intOrNull($success['failed'] ?? null)];
+        $placedCollapsed = self::hasSmall($bandCounts, $withResult) || self::hasSmall($successCounts, null);
 
         $context
             ->add('Dados enviados', 'apenas valores agregados da turma, sem nenhuma linha por aluno')
             ->add('Disciplina', SubjectLabels::forAi($subject))
-            ->add('Ano de escolaridade', $gradeLevel)
+            ->add('Ano de escolaridade', self::schoolYear($gradeLevel))
             ->add('Período em análise', self::periodLabel($period))
             ->add('Escala', self::scaleLabel($scale))
             ->add('Leitura principal', self::nullableScalar($primary['label'] ?? null));
 
-        self::addSummary($context, $summary, $bands, $levels);
-        self::addDistribution($context, $bands, $levels);
-        self::addEvolution($context, is_array($statistics['evolution'] ?? null) ? $statistics['evolution'] : []);
+        self::addSummary($context, $summary, $success, $bands, $levels, $withResult, $placedCollapsed);
+        self::addDistribution($context, $bands, $levels, $placedCollapsed);
+        self::addEvolution($context, is_array($statistics['evolution'] ?? null) ? $statistics['evolution'] : [], $withResult);
         self::addDomains($context, $statistics['domain_statistics'] ?? []);
 
         return $context;
     }
 
     /**
-     * Rule 3 for one group of counts that partition something: 0 stays 0, 1–2
-     * becomes «menos de 3», and — when exactly one cell was suppressed — the
-     * smallest other non-zero cell is withheld too, so no subtraction gives the
-     * suppressed one back.
+     * Whether any count of a group is small, or leaves a small complement in the
+     * total it partitions (rule 3). A zero is not small: it says nothing about a
+     * child. An unknown count is treated as small — the safe reading.
      *
-     * @param  array<string, mixed>  $counts
-     * @return array<string, array{text: string, exact: bool}>
+     * @param  array<array-key, int|null>  $counts
      */
-    public static function cells(array $counts): array
+    public static function hasSmall(array $counts, ?int $total): bool
     {
-        $cells = [];
-        $suppressed = 0;
+        $sum = 0;
 
-        foreach ($counts as $key => $count) {
-            $value = is_numeric($count) ? (int) $count : null;
-
-            if ($value === null) {
-                continue;
+        foreach ($counts as $count) {
+            if ($count === null) {
+                return true;
             }
 
-            if ($value > 0 && $value < self::SMALL_CELL) {
-                $cells[$key] = ['text' => self::SUPPRESSED, 'exact' => false, 'value' => $value];
-                $suppressed++;
-            } else {
-                $cells[$key] = ['text' => (string) $value, 'exact' => true, 'value' => $value];
+            if (self::isSmall($count)) {
+                return true;
             }
+
+            $sum += $count;
         }
 
-        if ($suppressed === 1) {
-            $smallest = null;
+        return $total !== null && self::isSmall($total - $sum);
+    }
 
-            foreach ($cells as $key => $cell) {
-                if ($cell['exact'] && $cell['value'] > 0 && ($smallest === null || $cell['value'] < $cells[$smallest]['value'])) {
-                    $smallest = $key;
-                }
-            }
-
-            if ($smallest !== null) {
-                $cells[$smallest] = ['text' => self::WITHHELD, 'exact' => false, 'value' => $cells[$smallest]['value']];
-            }
-        }
-
-        return array_map(fn (array $cell): array => ['text' => $cell['text'], 'exact' => $cell['exact']], $cells);
+    public static function isSmall(int $count): bool
+    {
+        return $count > 0 && $count < self::SMALL_CELL;
     }
 
     /**
      * @param  array<string, mixed>  $summary
+     * @param  array<string, mixed>  $success
      * @param  list<array<string, mixed>>  $bands
      * @param  array<string, string>  $levels
      */
-    private static function addSummary(AiContext $context, array $summary, array $bands, array $levels): void
+    private static function addSummary(AiContext $context, array $summary, array $success, array $bands, array $levels, ?int $withResult, bool $placedCollapsed): void
     {
         /** @var array<string, mixed>|null $band */
         $band = is_array($summary['most_common_band'] ?? null) ? $summary['most_common_band'] : null;
-        /** @var array<string, mixed> $success */
-        $success = is_array($summary['success'] ?? null) ? $summary['success'] : [];
+        $without = self::intOrNull($summary['students_without_result'] ?? null);
+        $partial = self::intOrNull($summary['partial_coverage_count'] ?? null);
 
         // The total of the class is NOT sent: with the students with a result it
-        // would give back the students without one, which may be a small cell. So
-        // each of the two is its own group, with no secondary suppression between them.
-        $results = [
-            ...self::cells(['with' => $summary['students_with_result'] ?? null]),
-            ...self::cells(['without' => $summary['students_without_result'] ?? null]),
-        ];
-
+        // would give back the students without one.
         $context
-            ->add('Alunos com resultado', $results['with']['text'] ?? null)
-            ->add('Alunos sem resultado', $results['without']['text'] ?? null)
-            ->add('Média da turma', self::nullableScalar($summary['primary_average'] ?? null));
+            ->add('Alunos com resultado', $withResult === null ? null : (string) $withResult)
+            ->add('Alunos sem resultado', self::count($without, null))
+            ->add('Média da turma', $withResult !== null && $withResult >= self::MINIMUM_RESULTS_PER_FIGURE ? self::rounded($summary['primary_average'] ?? null) : null);
 
         // The most frequent level only when it is not itself a small cell.
         if ($band !== null) {
@@ -182,81 +175,86 @@ final class ClassAnalysisContext
             }
         }
 
-        $succeeded = self::intOrNull($success['succeeded'] ?? null);
-        $failed = self::intOrNull($success['failed'] ?? null);
-
-        if ($succeeded !== null && $failed !== null) {
-            $pair = self::cells(['succeeded' => $succeeded, 'failed' => $failed]);
-
+        if ($placedCollapsed) {
+            $context->add('Sucesso', self::COLLAPSED);
+        } elseif (isset($success['succeeded'], $success['failed'])) {
             $context
-                ->add('Com sucesso (alunos)', $pair['succeeded']['text'])
-                ->add('Sem sucesso (alunos)', $pair['failed']['text'])
-                ->add('Taxa de sucesso (%)', $pair['succeeded']['exact'] && $pair['failed']['exact'] ? self::percentage($success['rate'] ?? null) : null);
+                ->add('Com sucesso (alunos)', (string) (int) $success['succeeded'])
+                ->add('Sem sucesso (alunos)', (string) (int) $success['failed'])
+                ->add('Taxa de sucesso (%)', self::rounded($success['rate'] ?? null));
         }
 
-        $partial = self::cells(['partial' => $summary['partial_coverage_count'] ?? null]);
-        $context->add('Resultados com cobertura parcial', $partial['partial']['text'] ?? null);
+        $context->add('Resultados com cobertura parcial', self::count($partial, $withResult));
     }
 
     /**
      * @param  list<array<string, mixed>>  $bands
      * @param  array<string, string>  $levels
      */
-    private static function addDistribution(AiContext $context, array $bands, array $levels): void
+    private static function addDistribution(AiContext $context, array $bands, array $levels, bool $collapsed): void
     {
         if ($bands === []) {
             return;
         }
 
-        $cells = self::cells(array_map(fn (array $band): mixed => $band['count'] ?? null, $bands));
-        $lines = [];
+        if ($collapsed) {
+            $context->add('Distribuição pela escala', self::COLLAPSED);
 
-        foreach ($bands as $index => $band) {
-            if (! isset($cells[$index])) {
-                continue;
-            }
-
-            $cell = $cells[$index];
-            $percentage = $cell['exact'] ? self::percentage($band['percentage'] ?? null) : null;
-
-            $lines[] = ($levels[(string) ($band['label'] ?? '')] ?? 'Nível')
-                .': '.$cell['text'].' aluno(s)'
-                .($percentage === null ? '' : ', '.$percentage.'%')
-                .(($band['is_negative'] ?? false) === true ? ' (nível negativo)' : '');
+            return;
         }
 
-        $context->addList('Distribuição pela escala', $lines);
+        $context->addList('Distribuição pela escala', array_map(
+            fn (array $band): string => ($levels[(string) ($band['label'] ?? '')] ?? 'Nível')
+                .': '.(int) ($band['count'] ?? 0).' aluno(s)'
+                .(($percentage = self::rounded($band['percentage'] ?? null)) === null ? '' : ', '.$percentage.'%')
+                .(($band['is_negative'] ?? false) === true ? ' (nível negativo)' : ''),
+            $bands,
+        ));
     }
 
     /**
      * @param  array<string, mixed>  $evolution
      */
-    private static function addEvolution(AiContext $context, array $evolution): void
+    private static function addEvolution(AiContext $context, array $evolution, ?int $withResult): void
     {
         if (! array_key_exists('comparable', $evolution) || $evolution['comparable'] === null) {
             return;
         }
 
-        if ((int) $evolution['comparable'] < self::MINIMUM_RESULTS_PER_FIGURE) {
+        $comparable = (int) $evolution['comparable'];
+
+        if ($comparable === 0) {
+            $context->add('Evolução', 'sem comparação com o período anterior');
+
+            return;
+        }
+
+        if ($comparable < self::MINIMUM_RESULTS_PER_FIGURE) {
             $context->add('Evolução', 'não mostrada (menos de '.self::MINIMUM_RESULTS_PER_FIGURE.' alunos comparáveis)');
 
             return;
         }
 
-        $cells = self::cells([
-            'progressed' => $evolution['progressed'] ?? null,
-            'stable' => $evolution['stable'] ?? null,
-            'regressed' => $evolution['regressed'] ?? null,
-        ]);
+        $counts = [
+            self::intOrNull($evolution['progressed'] ?? null),
+            self::intOrNull($evolution['stable'] ?? null),
+            self::intOrNull($evolution['regressed'] ?? null),
+        ];
+        // The comparable students, and the ones without a comparison: both a partition.
+        $collapsed = self::hasSmall($counts, null) || self::hasSmall([$comparable], $withResult);
+
+        if ($collapsed) {
+            $context->add('Evolução', self::COLLAPSED);
+
+            return;
+        }
 
         $context
-            // The sum of the three below. With one of them suppressed and another
-            // withheld, it gives back only the sum of those two, never either.
-            ->add('Evolução: alunos comparáveis', self::nullableScalar($evolution['comparable']))
-            ->add('Evolução: variação média (pontos percentuais)', self::nullableScalar($evolution['average_change'] ?? null))
-            ->add('Evolução: progrediram (alunos)', $cells['progressed']['text'] ?? null)
-            ->add('Evolução: mantiveram (alunos)', $cells['stable']['text'] ?? null)
-            ->add('Evolução: regrediram (alunos)', $cells['regressed']['text'] ?? null);
+            ->add('Evolução: alunos comparáveis', (string) $comparable)
+            ->add('Evolução: variação média (pontos percentuais)', self::rounded($evolution['average_change'] ?? null))
+            ->add('Evolução: progrediram (alunos)', (string) $counts[0])
+            ->add('Evolução: mantiveram (alunos)', (string) $counts[1])
+            ->add('Evolução: regrediram (alunos)', (string) $counts[2]);
     }
 
     /**
@@ -282,31 +280,66 @@ final class ClassAnalysisContext
                 continue;
             }
 
+            // Each figure needs its own students behind it (rule 2), counted for it.
+            $accumulated = self::intOrNull($domain['accumulated_students_with_result'] ?? null) ?? 0;
+            $comparable = self::intOrNull($domain['evolution_comparable_count'] ?? null) ?? 0;
             $succeeded = self::intOrNull($domain['succeeded'] ?? null);
             $placed = self::intOrNull($domain['placed'] ?? null);
-            $success = null;
-
-            if ($succeeded !== null && $placed !== null) {
-                $pair = self::cells(['succeeded' => $succeeded, 'failed' => max(0, $placed - $succeeded)]);
-                $success = $pair['succeeded']['exact'] && $pair['failed']['exact']
-                    ? self::percentage($domain['success_rate'] ?? null)
-                    : null;
-            }
-
-            $without = self::cells(['without' => $domain['students_without_result'] ?? null]);
+            $without = self::intOrNull($domain['students_without_result'] ?? null);
+            $success = $succeeded !== null && $placed !== null && $placed >= self::MINIMUM_RESULTS_PER_FIGURE
+                && ! self::hasSmall([$succeeded], $placed)
+                ? self::rounded($domain['success_rate'] ?? null)
+                : null;
 
             $lines[] = $label
-                .': média '.self::scalar($domain['period_average'] ?? null)
-                .', acumulada '.self::scalar($domain['accumulated_average'] ?? null)
-                .', evolução '.self::scalar($domain['evolution_average'] ?? null)
+                .': média '.(self::rounded($domain['period_average'] ?? null) ?? 'não disponível')
+                .', acumulada '.($accumulated >= self::MINIMUM_RESULTS_PER_FIGURE ? (self::rounded($domain['accumulated_average'] ?? null) ?? 'não disponível') : 'não mostrada')
+                .', evolução '.($comparable >= self::MINIMUM_RESULTS_PER_FIGURE ? (self::rounded($domain['evolution_average'] ?? null) ?? 'não disponível') : 'não mostrada')
                 .', sucesso '.($success === null ? 'não mostrado' : $success.'%')
-                .', sem resultado '.($without['without']['text'] ?? 'não disponível');
+                .', sem resultado '.(self::count($without, null) ?? 'não disponível');
         }
 
         $context->addList('Por domínio', $lines);
     }
 
-    /** «Período N», by its position in the year — never the label a school typed. */
+    /**
+     * A count that is small travels as «menos de 3», and one whose complement in
+     * `$total` is small is not sent at all (its complement would be the small one).
+     */
+    private static function count(?int $count, ?int $total): ?string
+    {
+        if ($count === null) {
+            return null;
+        }
+
+        if (self::isSmall($count)) {
+            return 'menos de '.self::SMALL_CELL;
+        }
+
+        if ($total !== null && self::isSmall($total - $count)) {
+            return null;
+        }
+
+        return (string) $count;
+    }
+
+    /** The school year only as a year («7.º ano»); anything else a school typed does not travel. */
+    private static function schoolYear(?string $gradeLevel): ?string
+    {
+        if ($gradeLevel === null || preg_match('/^\s*(\d{1,2})\s*(?:\.?\s*[ºo°])?\s*(?:ano)?\s*$/iu', $gradeLevel, $match) !== 1) {
+            return null;
+        }
+
+        $year = (int) $match[1];
+
+        return $year >= 1 && $year <= 12 ? $year.'.º ano' : null;
+    }
+
+    /**
+     * «Período N», by its position in the year — never the label a school typed.
+     *
+     * @param  array<string, mixed>|null  $period
+     */
     private static function periodLabel(?array $period): ?string
     {
         $sequence = self::intOrNull($period['sequence'] ?? null);
@@ -314,7 +347,11 @@ final class ClassAnalysisContext
         return $sequence === null ? null : 'Período '.$sequence;
     }
 
-    /** The kind and size of the scale — never its name, which a school may have typed. */
+    /**
+     * The kind and size of the scale — never its name, which a school may have typed.
+     *
+     * @param  array<string, mixed>|null  $scale
+     */
     private static function scaleLabel(?array $scale): ?string
     {
         if ($scale === null) {
@@ -335,16 +372,17 @@ final class ClassAnalysisContext
      * Each level label as it may travel: a plain number or a standard mention as
      * it is, anything else as «Nível N» by its sequence.
      *
+     * @param  array<string, mixed>|null  $scale
      * @param  list<array<string, mixed>>  $bands
      * @return array<string, string>
      */
     private static function levelLabels(?array $scale, array $bands): array
     {
         $levels = [];
-        $sources = [...$bands, ...(is_array($scale['bands'] ?? null) ? array_filter($scale['bands'], 'is_array') : [])];
+        $scaleBands = is_array($scale['bands'] ?? null) ? array_values(array_filter($scale['bands'], 'is_array')) : [];
 
-        foreach ($sources as $band) {
-            $label = trim((string) ($band['label'] ?? ''));
+        foreach ([...$bands, ...$scaleBands] as $band) {
+            $label = trim((string) self::nullableScalar($band['label'] ?? null));
 
             if ($label === '' || isset($levels[$label])) {
                 continue;
@@ -363,7 +401,8 @@ final class ClassAnalysisContext
             return true;
         }
 
-        $plain = strtolower(strtr($label, ['ã' => 'a', 'á' => 'a', 'à' => 'a', 'â' => 'a', 'é' => 'e', 'ê' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ú' => 'u', 'ç' => 'c', 'Ã' => 'a', 'Á' => 'a', 'É' => 'e', 'Í' => 'i', 'Ó' => 'o', 'Ú' => 'u', 'Ç' => 'c']));
+        $plain = mb_strtolower($label);
+        $plain = strtr($plain, ['ã' => 'a', 'á' => 'a', 'à' => 'a', 'â' => 'a', 'é' => 'e', 'ê' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ú' => 'u', 'ç' => 'c']);
         $plain = (string) preg_replace('/\s+/', ' ', $plain);
 
         return in_array($plain, self::STANDARD_LEVELS, true);
@@ -375,7 +414,7 @@ final class ClassAnalysisContext
      */
     private static function countOfBand(array $bands, array $band): ?int
     {
-        if (isset($band['count']) && is_numeric($band['count'])) {
+        if (is_numeric($band['count'] ?? null)) {
             return (int) $band['count'];
         }
 
@@ -388,8 +427,8 @@ final class ClassAnalysisContext
         return null;
     }
 
-    /** A percentage to the unit (rule 4). Null when there is none. */
-    private static function percentage(mixed $value): ?string
+    /** A figure on the 0–100 scale, to the unit (rule 4). Null when there is none. */
+    private static function rounded(mixed $value): ?string
     {
         $plain = self::nullableScalar($value);
 
@@ -399,12 +438,6 @@ final class ClassAnalysisContext
     private static function intOrNull(mixed $value): ?int
     {
         return is_numeric($value) ? (int) $value : null;
-    }
-
-    /** For display inside a composed line: a missing figure says so. */
-    private static function scalar(mixed $value): string
-    {
-        return self::nullableScalar($value) ?? 'não disponível';
     }
 
     private static function nullableScalar(mixed $value): ?string

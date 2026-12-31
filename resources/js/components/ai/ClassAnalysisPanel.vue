@@ -186,6 +186,10 @@ function run(): void {
         </div>
 
         <AiNotice v-if="ai.available" class="mt-2" />
+        <!-- Antes de pedir, e não só depois: diz o que vai sair. -->
+        <p v-if="ai.available" class="mt-1 text-xs text-muted-foreground" data-test="ai-aggregated-notice">
+            São enviados apenas valores agregados da turma.
+        </p>
 
         <p
             v-if="!ai.available"

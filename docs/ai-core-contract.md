@@ -279,12 +279,12 @@ religiosa — não segue, e o contexto fica sem a linha «Disciplina», igual pa
 qualquer nome excluído. Na reescrita de relatórios, um nome de disciplina fora da
 lista segue como marcador.
 
-**Mínimo de evidência das análises de turma.** As duas análises de turma
-(Estatística e Resultados) exigem o mesmo mínimo — três alunos com resultado no
-período (`ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT`) —, verificado no serviço
-(`ClassAnalyst::hasEnoughEvidence`, `ResultsAnalyst::hasEnoughEvidence`). Abaixo
-dele nada é enviado: com um ou dois alunos, a média da turma é o resultado de um
-aluno.
+**Mínimo de evidência das análises de turma.** A análise dos Resultados exige três
+alunos com resultado no período (`ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT`); a da
+Estatística, que só envia valores agregados, exige cinco
+(`ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT`), e cada média dela só segue com
+cinco alunos por trás. Ambos verificados no serviço (`ClassAnalyst::hasEnoughEvidence`,
+`ResultsAnalyst::hasEnoughEvidence`). Abaixo do mínimo nada é enviado.
 
 **Secção «Comportamento e atitude» no relatório individual.** É um juízo sobre a
 conduta de um aluno concreto, com a observação livre do professor: não é
