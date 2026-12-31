@@ -755,16 +755,18 @@ final class PrivacyVersion
     }
 
     /**
-     * A primeira data que a versão dos textos da inteligência artificial pode ter. Estes textos foram escritos a
-     * 2027-01-01 e só podem ser publicados depois de integrados: uma data anterior só pode ser uma data retroativa, que
-     * mudaria o texto de versões já publicadas sem mudar a sua data. Por isso é ignorada, com um aviso no registo.
+     * A primeira data que a versão dos textos da inteligência artificial pode ter: o dia seguinte ao da versão geral do
+     * ensino superior (2027-01-04), que estes textos completam (a Google em prestadores anteriores, o mecanismo das
+     * transferências na Política). Uma data anterior mudaria versões já publicadas ou anunciadas sem mudar a sua data, ou
+     * juntaria textos que se contradizem. Por isso é ignorada, com um aviso no registo.
      */
-    public const AI_TEXTS_FIRST_DATE = '2027-01-02';
+    public const AI_TEXTS_FIRST_DATE = '2027-01-05';
 
     /**
      * A VERSÃO QUE ACERTA OS TEXTOS DA INTELIGÊNCIA ARTIFICIAL JÁ ESTÁ EM VIGOR: há uma data
-     * (`lapis.legal.ai_texts_effective_from`), não anterior a AI_TEXTS_FIRST_DATE, que já chegou, e a versão que
-     * identifica o fornecedor de IA também está em vigor — esta corrige a secção que aquela escreveu. A partir dela a
+     * (`lapis.legal.ai_texts_effective_from`), não anterior a AI_TEXTS_FIRST_DATE, que já chegou, e as versões que
+     * identificam o fornecedor de IA e que descrevem o ensino superior também estão em vigor — esta corrige a secção que
+     * a primeira escreveu e parte do que a segunda mudou. Vale a mais tardia das datas, como os convites de partilha. A partir dela a
      * Política descreve só as funcionalidades que podem ser ligadas e o que fica de fora, o Acordo diz que se ativam uma
      * a uma e como se pede que fiquem desligadas numa organização, os Termos dizem que a IA tem limites de utilização, e
      * a lista de subcontratantes completa a entrada da Anthropic. Independente das outras datas.
@@ -781,7 +783,7 @@ final class PrivacyVersion
     /** O instante em que a versão dos textos da inteligência artificial entra em vigor, ou nulo enquanto não vale. */
     public static function aiTextsAt(): ?CarbonImmutable
     {
-        if (! self::describesAiProvider()) {
+        if (! self::describesAiProvider() || ! self::describesHigherEducation()) {
             return null;
         }
 
@@ -806,7 +808,10 @@ final class PrivacyVersion
             return null;
         }
 
-        return $at;
+        // Uma data anterior à do ensino superior não antecipa nada: estes textos valem com essa versão.
+        $higherEducation = self::higherEducationAt();
+
+        return $higherEducation !== null && $higherEducation->greaterThan($at) ? $higherEducation : $at;
     }
 
     /** Como pendingPersonalCollaborationNotice(): aviso próprio, para que nenhum cale o outro. */

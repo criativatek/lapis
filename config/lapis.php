@@ -240,8 +240,8 @@ return [
         // funcionalidade: a Política descreve só as funcionalidades que podem ser ligadas, diz o que fica de fora e o
         // que sai exatamente (domínios, famílias genéricas das estratégias, medidas que nunca saem); o Acordo diz que as
         // funcionalidades se ativam uma a uma e como se pede que fiquem desligadas numa organização; os Termos dizem
-        // que a IA tem limites de utilização; a lista de subcontratantes completa a entrada da Anthropic. Só com a
-        // versão que identifica o fornecedor de IA em vigor. Vazia por defeito: sem data (ou com uma data futura,
+        // que a IA tem limites de utilização; a lista de subcontratantes completa a entrada da Anthropic. Só com as
+        // versões que identificam o fornecedor de IA e que descrevem o ensino superior em vigor. Vazia por defeito: sem data (ou com uma data futura,
         // inválida ou anterior a `PrivacyVersion::AI_TEXTS_FIRST_DATE`) os documentos em vigor ficam byte a byte como
         // estavam (uma data futura válida já se lê por data). Vale no próprio dia, sem anúncio prévio, com a faixa
         // uma vez; não pede nova aceitação. Define-se só depois de aprovado o texto (docs/legal.md).

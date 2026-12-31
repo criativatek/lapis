@@ -1261,7 +1261,8 @@ do que a secção «Inteligência artificial» da Política descrevia: a reescri
 acompanhamento estão fechadas no código (`AiUseCase::exclusion()`), e o que sai sobre domínios e estratégias é mais
 restrito (`DomainLabels`, `MeasureDisclosure`). Esta versão acerta o texto com o código, sem descrever nenhum tratamento
 novo. Data própria: `lapis.legal.ai_texts_effective_from` (`LAPIS_LEGAL_AI_TEXTS_DATE`), **vazia por defeito**; só vale
-com a versão que identifica o fornecedor também em vigor (`PrivacyVersion::aiTextsAt`).
+com as versões que identificam o fornecedor e que descrevem o ensino superior também em vigor (`PrivacyVersion::aiTextsAt`):
+estes textos completam a segunda (a Google em prestadores anteriores, o mecanismo das transferências na Política).
 
 | Documento | O que muda | De onde vem cada frase |
 |---|---|---|
@@ -1269,7 +1270,7 @@ com a versão que identifica o fornecedor também em vigor (`PrivacyVersion::aiT
 | idem | Parágrafo novo: cada funcionalidade é ativada separadamente; a IA não é usada com dados do ensino superior nem de turmas de apoio, nem na síntese de acompanhamento, nem para reescrever ocorrências | `AiFeatureSwitches` (tudo desligado por omissão); `AiExclusions::reasonFor` (`higher_education`, `special_education`, `use_case`) |
 | idem, «A) No contexto…» | Domínios pelo nome só quando é uma designação curricular habitual, e «Domínio N» nos restantes; família genérica das estratégias já aplicadas; as medidas que revelam uma necessidade específica não são enviadas nem contadas. Saem «critérios», «contagens de registos por tipo» e «pela designação do catálogo», que só a síntese (fechada) enviava | `DomainLabels::STANDARD`; `InterventionStrategySuggester` (`MeasureDisclosure::onlyVocabulary`); `MeasureDisclosure` (itens retidos sem linha, contagem nem total); `ResultsAnalysisContext` (autoavaliação estruturada) |
 | idem, «Também não é incluído…» | Só a sugestão de estratégias, que recebe a família genérica | `InterventionStrategySuggester::context` |
-| idem, «B) No texto…» e o parágrafo do aperfeiçoamento da redação | Sem o rascunho da ocorrência; a reescrita é só de uma secção de relatório | `EvidenceDescriptionRewrite` fechado; `ReportSectionRewrite`, `RewriteGuard` |
+| idem, «B) No texto…» e o parágrafo do aperfeiçoamento da redação | Sem o rascunho da ocorrência; a reescrita é só de uma secção de relatório. O aviso para não escrever nomes existe na pergunta ao assistente e no objetivo da estratégia; numa secção de relatório não se pede, e os nomes conhecidos são substituídos | `EvidenceDescriptionRewrite` fechado; `ReportSectionRewrite`, `RewriteGuard`; `HelpAssistantPanel.vue` (placeholder), `student-progress/Show.vue` (`AiTextPrivacyNotice`), `reports/Show.vue` (guarda sem nomes, `PseudonymMap`) |
 | Acordo, «Objeto, duração e natureza» | As funcionalidades são ativadas uma a uma pelo operador, desligadas por omissão, e não tratam dados do ensino superior nem de turmas de apoio | `AiFeatureSwitches`; `AiExclusions` |
 | Acordo, «Outros subcontratantes» | Quem se opuser a um prestador de IA pode pedir que as funcionalidades de IA fiquem desligadas na sua organização | Exceção de módulo por organização (`organization_module_overrides`, `enabled = false`) para todas as chaves da capacidade (`AiCapability::moduleKeys()`); `AiGateway::isEntitled` respeita-a também para as contas sem plano |
 | Termos, «Dados pedagógicos e decisões» | As funcionalidades de IA estão sujeitas a limites de utilização e à disponibilidade do serviço; atingido um limite, a funcionalidade fica temporariamente indisponível e o resto continua a funcionar | `AiQuota`, `AiMonthlyAllowance`, orçamento global (`AiBudgetLedger`, falha fechada). Sem valores: nenhum montante é publicado |
@@ -1283,8 +1284,9 @@ com a versão que identifica o fornecedor também em vigor (`PrivacyVersion::aiT
   Política), mas nenhuma chave `*_acceptance_required_from` é definida: com a declaração em vigor, a aceitação
   transversal e a adesão às condições do Ensino Superior continuam válidas (`AiTextsLegalVersionTest`,
   `HigherEducationConditionsTest`).
-- A primeira data admissível é **2027-01-02** (`PrivacyVersion::AI_TEXTS_FIRST_DATE`); uma anterior é ignorada, com um
-  aviso no registo.
+- A primeira data admissível é **2027-01-05** (`PrivacyVersion::AI_TEXTS_FIRST_DATE`), o dia seguinte ao da versão geral
+  do ensino superior, já anunciada: uma data anterior mudaria essa versão durante o anúncio ou juntaria textos que se
+  contradizem (transferências «em curso», dois prestadores). É ignorada, com um aviso no registo.
 - **Definir a data com antecedência** (pelo menos na véspera), e não no próprio dia: a faixa conta desde as 00:00 da
   data, e quem a fechar nesse dia antes de a data estar no servidor não a volta a ver.
 - Na véspera, confirmar no registo oficial do Data Privacy Framework que a Anthropic continua sem certificação (se a
@@ -1293,7 +1295,7 @@ com a versão que identifica o fornecedor também em vigor (`PrivacyVersion::aiT
   definida e passá-lo ao vigia.
 
 **O que não entra nesta versão.** A frase sobre o modo só agregado da análise da estatística da turma («são enviados
-apenas valores agregados da turma…») só se escreve quando esse modo existir no código; até lá a análise da estatística
+apenas valores agregados da turma…») só se escreve quando esse modo estiver integrado; até lá a análise da estatística
 da turma não se liga. Se o modo agregado for integrado antes de a data desta versão ser definida, a frase pode juntar-se
 a ela; depois, entra na versão seguinte que houver.
 

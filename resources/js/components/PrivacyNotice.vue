@@ -440,9 +440,10 @@ function dismiss(): void {
         </span>
         <span v-if="aiTexts" data-test="privacy-notice-ai-texts">
             Atualizámos a Política de Privacidade, o Acordo de Tratamento de
-            Dados e os Termos de Utilização sobre a inteligência artificial:
-            dizem com mais exatidão o que é enviado, que cada funcionalidade é
-            ativada à parte e que a sua utilização tem limites.
+            Dados, os Termos de Utilização e a lista de subcontratantes sobre a
+            inteligência artificial: dizem com mais exatidão o que é enviado,
+            que cada funcionalidade é ativada à parte e que a sua utilização tem
+            limites.
         </span>
         <span v-if="founderRenewal" data-test="privacy-notice-founder-renewal">
             Atualizámos os Termos de Utilização: descrevem agora as condições de

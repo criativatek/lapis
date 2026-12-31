@@ -399,7 +399,7 @@ describe('PrivacyNotice', () => {
         });
 
         expect(wrapper.find('[data-test="privacy-notice-ai-texts"]').text()).toBe(
-            'Atualizámos a Política de Privacidade, o Acordo de Tratamento de Dados e os Termos de Utilização sobre a inteligência artificial: dizem com mais exatidão o que é enviado, que cada funcionalidade é ativada à parte e que a sua utilização tem limites.',
+            'Atualizámos a Política de Privacidade, o Acordo de Tratamento de Dados, os Termos de Utilização e a lista de subcontratantes sobre a inteligência artificial: dizem com mais exatidão o que é enviado, que cada funcionalidade é ativada à parte e que a sua utilização tem limites.',
         );
         expect(wrapper.text()).not.toContain('canais de contacto');
         expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);

@@ -48,7 +48,7 @@ class AiTextsLegalVersionTest extends TestCase
                     'TAMBÉM NÃO É INCLUÍDO NESSE CONTEXTO o texto livre que o professor escreveu sobre um aluno em registos já guardados: a descrição de um registo de acompanhamento, o título, o objetivo e a descrição de uma estratégia ou intervenção, e observações equivalentes. É nesses campos que, na prática, pode aparecer informação sensível — saúde, acompanhamento clínico, necessidades específicas, contexto familiar ou social — e por isso a sugestão de estratégias recebe em vez disso apenas a família genérica das estratégias já aplicadas. É uma limitação deliberada desta funcionalidade.',
                 ],
                 'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — por exemplo, a pergunta ao assistente, o objetivo de uma sugestão de estratégia, o corpo de uma secção de relatório ou o rascunho da descrição de uma ocorrência — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Nesses campos mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos.' => [
-                    'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — por exemplo, a pergunta ao assistente, o objetivo de uma sugestão de estratégia ou o corpo de uma secção de relatório — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Nesses campos mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos.',
+                    'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — por exemplo, a pergunta ao assistente, o objetivo de uma sugestão de estratégia ou o corpo de uma secção de relatório — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Na pergunta ao assistente e no objetivo de uma estratégia mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos. Numa secção de relatório, que fala de alunos pelo nome, não lhe pedimos que os retire: os nomes que a aplicação conhece são substituídos antes do envio, como se descreve a seguir.',
                 ],
                 'O aperfeiçoamento da redação — de uma secção de relatório ou da descrição de uma ocorrência — tem, além do descrito acima, uma proteção própria e mais restritiva, porque aí a IA não precisa de saber número nenhum: o que sai é apenas o texto que está a ser reescrito, com os números, as datas e as horas desse texto substituídos por marcadores, e sem os restantes dados do relatório ou do registo. O que volta é comparado com o que saiu e é recusado se algum valor tiver sido alterado. No caso de uma ocorrência, o que é enviado é o rascunho que está a escrever, antes de ser guardado; as descrições de registos já guardados não são enviadas. Esta proteção é destas funcionalidades e não descreve as restantes.' => [
                     'O aperfeiçoamento da redação de uma secção de relatório tem, além do descrito acima, uma proteção própria e mais restritiva, porque aí a IA não precisa de saber número nenhum: o que sai é apenas o texto da secção que está a ser reescrita, com os números, as datas e as horas desse texto substituídos por marcadores, e sem os restantes dados do relatório. O que volta é comparado com o que saiu e é recusado se algum valor tiver sido alterado. Esta proteção é desta funcionalidade e não descreve as restantes.',
@@ -162,8 +162,11 @@ class AiTextsLegalVersionTest extends TestCase
             'sem data' => [null],
             'data vazia' => [''],
             'data futura' => ['2027-01-13'],
-            // Já chegaram, mas são anteriores à primeira data admissível: mudariam retroativamente versões publicadas.
-            'véspera da primeira data válida' => ['2027-01-01'],
+            // Já chegaram, mas são anteriores à primeira data admissível: mudariam versões publicadas ou anunciadas, ou
+            // juntariam textos que se contradizem (PrivacyVersion::AI_TEXTS_FIRST_DATE).
+            'dia da versão geral do ensino superior' => ['2027-01-04'],
+            'antes da versão geral do ensino superior' => ['2027-01-02'],
+            'dia da declaração' => ['2027-01-01'],
             'data passada, retroativa' => ['2026-12-20'],
             'data inválida' => ['2027-13-45'],
             'dia inexistente' => ['2027-02-30'],
@@ -188,6 +191,30 @@ class AiTextsLegalVersionTest extends TestCase
     }
 
     #[Test]
+    public function the_first_admissible_date_publishes(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2027-01-05 00:00:01', (string) config('app.timezone')));
+        $this->date(PrivacyVersion::AI_TEXTS_FIRST_DATE);
+
+        $this->assertTrue(PrivacyVersion::describesAiTexts());
+        $this->assertSame('2027-01-05', LegalDocuments::privacy()['effective_from']);
+    }
+
+    /** Estes textos completam a versão geral do ensino superior: sem ela em vigor, a data não publica nada. */
+    #[Test]
+    public function without_the_higher_education_version_the_date_publishes_nothing(): void
+    {
+        config(['lapis.legal.higher_education_effective_from' => null]);
+        $this->date(null);
+        $before = $this->encoded($this->everything());
+
+        $this->date(self::DATE);
+
+        $this->assertFalse(PrivacyVersion::describesAiTexts());
+        $this->assertSame(hash('sha256', $before), hash('sha256', $this->encoded($this->everything())));
+    }
+
+    #[Test]
     public function without_the_version_that_names_the_provider_the_date_publishes_nothing(): void
     {
         config(['lapis.legal.ai_provider_effective_from' => null, 'lapis.legal.ai_second_provider_effective_from' => null]);
@@ -204,9 +231,17 @@ class AiTextsLegalVersionTest extends TestCase
      * O TEXTO É EXATAMENTE O APROVADO, E NADA MAIS MUDA: cada documento, com a data, é o de antes com os parágrafos
      * trocados e acrescentados acima — nem mais um, nem menos um, em nenhuma outra secção.
      */
-    #[Test]
-    public function with_the_date_the_documents_change_exactly_the_approved_paragraphs(): void
+    /** @return array<string, array{string|null}> */
+    public static function declarationDates(): array
     {
+        return ['sem a declaração' => [null], 'com a declaração em vigor' => ['2027-01-01']];
+    }
+
+    #[Test]
+    #[DataProvider('declarationDates')]
+    public function with_the_date_the_documents_change_exactly_the_approved_paragraphs(?string $declaration): void
+    {
+        config(['lapis.legal.terms_responsibility_effective_from' => $declaration]);
         $this->date(null);
         $before = $this->documents();
 
@@ -285,6 +320,27 @@ class AiTextsLegalVersionTest extends TestCase
         foreach ($this->documents() as $document) {
             $this->assertSame(self::DATE, $document['effective_from']);
         }
+    }
+
+    /**
+     * A VERSÃO GERAL DO ENSINO SUPERIOR, ANUNCIADA ANTES DE 04/01, NÃO MUDA durante o anúncio por se escrever a primeira
+     * data admissível destes textos: nem a página em vigor, nem `?versao=proxima`, nem a versão de 04/01 lida por data.
+     */
+    #[Test]
+    public function the_first_admissible_date_leaves_the_announced_higher_education_version_as_it_was(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2027-01-02 10:00:00', (string) config('app.timezone')));
+        $read = fn (): string => $this->encoded([
+            ...$this->everything(),
+            ...array_map(fn (string $document): ?array => LegalVersions::document($document, '2027-01-04'), array_keys(LegalVersions::PATHS)),
+        ]);
+
+        $this->date(null);
+        $before = $read();
+
+        $this->date(PrivacyVersion::AI_TEXTS_FIRST_DATE);
+
+        $this->assertSame(hash('sha256', $before), hash('sha256', $read()));
     }
 
     /** Uma data futura não muda o que está em vigor, mas a versão que vem já se lê por data, para ser apreciada. */
