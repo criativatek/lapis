@@ -25,6 +25,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.20] — 2026-12-31
+
+> **Uma página e uma folha para apresentar o Lapispro à escola, descritores pessoais e conteúdo por questão nas grelhas, e avisos claros antes do fim do período experimental Pro.** O encerramento de uma conta passa a eliminar também os nomes dos alunos guardados em pautas e documentos de momento. Migrações aditivas.
+
+### Apresentar o Lapispro à escola
+- Nova página pública «Apresentar o Lapispro à minha escola», com uma sugestão de mensagem para a Direção (assunto e texto, adaptáveis e copiáveis numa só ação) e uma apresentação institucional em PDF, de uma página, pronta a imprimir.
+- Em Configurações › «Apresentar à minha escola», a mesma sugestão já com o nome da conta na assinatura. A utilização é facultativa: o texto é montado apenas no navegador e não é guardado.
+- Artigo novo no Centro de Ajuda.
+
+### Grelhas e observações
+- Cada questão de um elemento de avaliação pode indicar o conteúdo ou a aprendizagem a que se refere, com sugestões das turmas da mesma disciplina.
+- Biblioteca pessoal de descritores (pontos fortes, dificuldades, sugestões), em «Descritores», com seleção rápida no editor da observação de cada aluno. Um descritor com o nome de um aluno é recusado ou pede confirmação. A biblioteca entra na cópia de segurança pessoal.
+
+### Período experimental Pro
+- Nos últimos dias do período experimental Pro, um aviso no Painel e na página do Plano diz quando termina, que os registos são preservados e como continuar. Há também um email de serviço 7 dias antes e no fim. Os avisos podem ser dispensados.
+
+### Colaboração
+- As mensagens da colaboração entre contas recusam também endereços disfarçados (por exemplo «[.]» ou «(dot)») e deixam de confundir abreviaturas como «Ex.mo», «Esc.Sec.de» ou «n.º» com endereços. A recusa indica o trecho em causa.
+
+### Privacidade
+- O encerramento de uma conta pessoal passa a eliminar também os nomes dos alunos e do autor nas pautas exportadas (e os respetivos ficheiros), nas avaliações intercalares, nos momentos de avaliação e nas pré-visualizações de mudança de perfil, mantendo os totais da turma. Se um ficheiro não puder ser removido, o encerramento dessa conta fica para a passagem seguinte.
+
+### Segurança
+- Em acesso técnico do suporte, o conteúdo da Educação Especial e Inclusão e os pedidos de colaboração não são mostrados em nenhuma página, e não se criam alunos.
+
+### Interno
+- Educação Especial e Inclusão: condições v3 com a declaração de responsabilidade junto à caixa de aceitação; uma restrição da administração não se ultrapassa ativando; levantar uma recusa levanta todas as que contam. A ativação autónoma continua desligada.
+- Aceitação transversal dos Termos de Utilização, do Acordo de Tratamento de Dados e da Declaração de Responsabilidade do Utilizador, com prova versionada do texto aceite, atrás de data própria por configurar.
+- `retention:status` mostra os encerramentos em atraso.
+
 ## [0.335.19] — 2026-12-30
 
 > **Quem leciona no Ensino Superior passa a encontrar logo as suas unidades curriculares, e mudar o email da conta fica mais seguro.** Uma migração aditiva. A experimentação da Educação Especial e Inclusão fica pronta para os pedidos e para a ativação pelo próprio professor, ainda desligada.
