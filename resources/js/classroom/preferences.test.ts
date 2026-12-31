@@ -758,6 +758,67 @@ describe('opção C — revisão independente (correções)', () => {
         vi.useRealTimers();
     });
 
+    it('as condições de utilização por aceitar: o pedido fica na fila, diz porquê e não se repete sozinho', async () => {
+        vi.useFakeTimers();
+
+        let refuse = true;
+        const calls: number[] = [];
+        const notify = vi.fn();
+        const queue = createSyncQueue(notify, [1_000]);
+
+        void queue.push(async () => {
+            calls.push(Date.now());
+
+            return refuse
+                ? queue.failure(403, { reason: 'legal_acceptance' })
+                : 'done';
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(queue.pending).toBe(1);
+        expect(notify).toHaveBeenCalledWith(SYNC_MESSAGES.legalAcceptance);
+
+        // Não volta a tentar sozinho…
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(calls).toHaveLength(1);
+
+        // …mas, aceites as condições, «Tentar outra vez» guarda o que ficou.
+        refuse = false;
+        await queue.retry();
+        expect(queue.pending).toBe(0);
+        expect(calls).toHaveLength(2);
+        vi.useRealTimers();
+    });
+
+    it('com as condições por aceitar, uma alteração nova não duplica o pedido que espera na fila', async () => {
+        const notify = vi.fn();
+        let calls = 0;
+        const transport: ClassroomTransport = {
+            ...fakeServer().transport,
+            saveSettings: async () => {
+                calls += 1;
+
+                return {
+                    ok: false,
+                    status: 403,
+                    data: {
+                        reason: 'legal_acceptance',
+                        message: 'Aceite primeiro as condições.',
+                    },
+                };
+            },
+        };
+        const store = createClassroomStore('scope-a', { transport, notify });
+
+        store.updatePrefs({ ambiente: 'noite' });
+        await store.settled();
+        store.updatePrefs({ ambiente: 'imaginacao' });
+        await store.settled();
+
+        expect(calls).toBe(1);
+        expect(store.state.prefs.ambiente).toBe('imaginacao');
+        expect(notify).toHaveBeenCalledWith(SYNC_MESSAGES.legalAcceptance);
+    });
+
     it('uma recusa por a sessão ter mudado (409 sem revisão) não apaga as preferências locais', async () => {
         const notify = vi.fn();
         const transport: ClassroomTransport = {

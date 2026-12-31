@@ -18,6 +18,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\KeepSignedInPagesPrivate;
 use App\Http\Middleware\RecordUsage;
+use App\Http\Middleware\RequireCurrentLegalAcceptance;
 use App\Http\Middleware\RequireDemoClass;
 use App\Http\Middleware\RequireHigherEducationConditions;
 use App\Http\Middleware\RequireHigherEducationCreation;
@@ -67,6 +68,9 @@ return Application::configure(basePath: dirname(__DIR__))
             EnforceSupportSessionAccountBoundaries::class,
             // E as áreas reservadas (Educação Especial e Inclusão) não se leem: 403 também nos GET.
             EnforceSupportSessionReservedAreas::class,
+            // As condições de utilização atualizadas aceitam-se uma vez, na primeira utilização depois da data; sem a
+            // data não faz nada (TransversalAcceptance). Depois da sessão de suporte: aceitar numa é recusado antes.
+            RequireCurrentLegalAcceptance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);

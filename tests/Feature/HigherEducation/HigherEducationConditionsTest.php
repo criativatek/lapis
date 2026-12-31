@@ -19,6 +19,8 @@ use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\Conditions;
 use App\Support\Legal\HigherEducationLegalTexts;
 use App\Support\Legal\LegalDocuments;
+use App\Support\Legal\TransversalAcceptance;
+use Carbon\CarbonImmutable;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -271,6 +273,60 @@ class HigherEducationConditionsTest extends TestCase
         $this->assertFalse(Conditions::accepted($this->organization, $this->teacher));
 
         $this->accept()->assertSessionHasNoErrors();
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher));
+    }
+
+    /**
+     * A VERSÃO DOS TERMOS COM A DECLARAÇÃO DE RESPONSABILIDADE DO UTILIZADOR NÃO VOLTA A PEDIR A ADESÃO. Muda as datas
+     * dos Termos e da Política, mas a declaração aceita-se uma vez, na caixa única: quem aderiu ao superior continua
+     * aderente, e a única coisa que lhe é pedida é essa aceitação transversal, antes da primeira escrita.
+     */
+    public function test_the_terms_declaration_version_does_not_ask_for_the_acceptance_again(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2027-01-07 10:00:00', 'Europe/Lisbon'));
+        config(['lapis.legal.terms_responsibility_effective_from' => '2027-01-08']);
+        $this->accept()->assertSessionHasNoErrors();
+        $base = Conditions::version(Conditions::SYNTHETIC);
+        $before = LegalDocuments::documentVersions();
+
+        $this->travelTo(CarbonImmutable::parse('2027-01-09 10:00:00', 'Europe/Lisbon'));
+
+        $after = LegalDocuments::documentVersions();
+        $this->assertNotSame($before['terms_version'], $after['terms_version']);
+        $this->assertNotSame($before['privacy_version'], $after['privacy_version']);
+        $this->assertSame($base.config('legal_acceptance.version_suffix'), Conditions::version(Conditions::SYNTHETIC));
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher), 'A adesão ao superior continua a valer.');
+
+        // Antes da primeira escrita, só a aceitação transversal (uma vez); a do superior não se repete.
+        $this->post('/superior/condicoes', ['version' => Conditions::version(Conditions::SYNTHETIC), 'accept' => true])
+            ->assertRedirect(route('legal-acceptance.show'));
+        $this->post(route('legal-acceptance.store'), ['accept_conditions' => '1', 'conditions_text_hash' => TransversalAcceptance::hash()])
+            ->assertRedirect();
+        $this->assertTrue(Conditions::canWrite($this->organization, $this->teacher));
+        $this->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page->whereNot('acceptedOn', null));
+        $this->assertSame(1, $this->acceptances());
+    }
+
+    /** Depois da data, a caixa do superior aceita só as suas condições: os Termos, o Acordo e a Política já estão aceites. */
+    public function test_after_the_terms_declaration_version_the_box_accepts_only_the_specific_conditions(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2027-01-09 10:00:00', 'Europe/Lisbon'));
+        config(['lapis.legal.terms_responsibility_effective_from' => '2027-01-08']);
+        $this->post(route('legal-acceptance.store'), ['accept_conditions' => '1', 'conditions_text_hash' => TransversalAcceptance::hash()]);
+
+        $text = Conditions::text(Conditions::SYNTHETIC, null);
+        $this->assertSame('Li e aceito as condições da fase experimental do Ensino Superior.', $text['acceptance']);
+        $this->assertStringNotContainsString('Termos', $text['acceptance']);
+        $this->assertSame('Li e aceito as Condições específicas do Ensino Superior.', Conditions::text(Conditions::REAL_DATA, null)['acceptance']);
+
+        $this->accept(['version' => Conditions::version(Conditions::SYNTHETIC)])->assertSessionHasNoErrors();
+        $row = HigherEducationConditionAcceptance::query()->withoutGlobalScopes()->sole();
+        $this->assertStringEndsWith(config('legal_acceptance.version_suffix'), $row->version);
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher));
+
+        // A derivada não aceitou os documentos gerais: uma versão nova deles não volta a pedir esta adesão.
+        config(['lapis.legal.privacy_effective_from' => '2027-02-01', 'lapis.legal.processing_effective_from' => '2027-02-01']);
+        $this->travelTo(CarbonImmutable::parse('2027-02-02 10:00:00', 'Europe/Lisbon'));
         $this->assertTrue(Conditions::accepted($this->organization, $this->teacher));
     }
 

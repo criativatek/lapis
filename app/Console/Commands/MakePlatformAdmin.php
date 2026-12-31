@@ -38,6 +38,8 @@ class MakePlatformAdmin extends Command
         if (! $grant) {
             $attributes['can_view_usage_insights'] = false;
             $attributes['can_control_usage_collection'] = false;
+            // E a de consultar as aceitações das condições de utilização.
+            $attributes['can_view_legal_acceptances'] = false;
         }
 
         $user->forceFill($attributes)->save();

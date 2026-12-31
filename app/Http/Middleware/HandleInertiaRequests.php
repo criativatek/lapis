@@ -21,6 +21,7 @@ use App\Support\HigherEducation\ExperimentNotice;
 use App\Support\HigherEducation\SelfService;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
+use App\Support\Legal\TransversalAcceptance;
 use App\Support\Navigation\ClassSwitcher;
 use App\Support\Navigation\HigherEducationContext;
 use App\Support\Navigation\NavigationBuilder;
@@ -209,6 +210,12 @@ class HandleInertiaRequests extends Middleware
             // A turma de demonstração: só a chave, e só ligada (`lapis.demo_class_enabled`).
             // Desligada, as props partilhadas ficam byte a byte como eram.
             ...(! RequireDemoClass::enabled() ? [] : ['demoClassEnabled' => true]),
+            // Se há condições de utilização por aceitar: a faixa que lembra que criar e alterar está suspenso. Vai sempre,
+            // verdadeiro ou falso, também nos recarregamentos parciais (`only: […]`): é como chega a uma página aberta à
+            // hora da data, e como a faixa sai depois de aceitar. Sem a data (ou sem sessão), a chave não existe.
+            ...($user === null || ! TransversalAcceptance::required()
+                ? []
+                : ['legalAcceptancePending' => Inertia::always(! TransversalAcceptance::isCurrent($user))]),
             'auth' => [
                 'user' => $user,
                 // The ONE thing the client is told about the backoffice: whether
@@ -292,6 +299,14 @@ class HandleInertiaRequests extends Middleware
                 ...($user === null || ! PrivacyVersion::pendingFounderRenewalNotice($user->privacy_notice_dismissed_at)
                     ? []
                     : ['privacy_notice_founder_renewal' => true]),
+                // A versão dos Termos com a Declaração de Responsabilidade do Utilizador, anunciada com antecedência: a
+                // faixa diz a data e dá a ler a versão que vem. Só com uma data definida, e só enquanto estiver por ler.
+                ...($user === null || ! PrivacyVersion::pendingTermsResponsibilityNotice($user->privacy_notice_dismissed_at)
+                    ? []
+                    : ['privacy_notice_terms_responsibility' => [
+                        'effective_from' => (string) PrivacyVersion::termsResponsibilityDate()?->toDateString(),
+                        'in_force' => PrivacyVersion::describesTermsResponsibility(),
+                    ]]),
                 'organization' => $hasOrganization ? [
                     'ulid' => $currentOrganization->get()->ulid,
                     'name' => $currentOrganization->get()->name,

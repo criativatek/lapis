@@ -70,7 +70,7 @@ class LegalDocuments
 
     /**
      * A data de entrada em vigor dos Termos: a escrita à mão (`terms_effective_from`) ou, se for posterior, a da
-     * versão das condições comerciais (0.216.0), a da colaboração entre contas (0.259.0), a da pesquisa de colegas pelo nome (0.271.0) ou a do acesso do aluno à autoavaliação (0.285.0) ou as da partilha de materiais pedagógicos e dos seus convites, quando já estão em vigor. O texto novo nunca aparece com a data
+     * versão das condições comerciais (0.216.0), a da colaboração entre contas (0.259.0), a da pesquisa de colegas pelo nome (0.271.0) ou a do acesso do aluno à autoavaliação (0.285.0) ou as da partilha de materiais pedagógicos e dos seus convites, ou a da Declaração de Responsabilidade do Utilizador, quando já estão em vigor. O texto novo nunca aparece com a data
      * antiga, e uma conta criada depois da data regista a versão nova (`CreateNewUser`, `IssueConsent`).
      */
     public static function termsEffectiveFrom(): string
@@ -85,6 +85,9 @@ class LegalDocuments
             PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
             PrivacyVersion::materialSharingAt()?->toDateString() ?? '',
             PrivacyVersion::materialSharingInvitationsAt()?->toDateString() ?? '',
+            PrivacyVersion::termsResponsibilityAt()?->toDateString() ?? '',
+            // Só na pré-visualização anunciada dos Termos (`/termos?versao=proxima`): a versão que vem, com a SUA data.
+            self::$termsPreviewDate ?? '',
         );
     }
 
@@ -147,6 +150,66 @@ class LegalDocuments
             'terms_version' => self::termsEffectiveFrom(),
             'processing_version' => self::processingEffectiveFrom(),
             'privacy_version' => PrivacyVersion::effectiveDate(),
+        ];
+    }
+
+    /**
+     * As versões dos documentos que uma aceitação já feita pode ter para continuar a valer: as em vigor e, com a
+     * Declaração de Responsabilidade do Utilizador em vigor, as que vigorariam sem ela. A versão com a declaração muda
+     * as datas dos Termos e da Política, mas não pede outra vez o que as condições do Ensino Superior já pediram: a
+     * declaração aceita-se uma vez, na aceitação transversal (`LegalAcceptance`), e uma condição específica não a repete.
+     *
+     * @return list<array{terms_version: string, processing_version: string, privacy_version: string}>
+     */
+    public static function acceptableDocumentVersions(): array
+    {
+        $current = self::documentVersions();
+
+        if (! PrivacyVersion::describesTermsResponsibility()) {
+            return [$current];
+        }
+
+        $before = PrivacyVersion::withoutTermsResponsibility(fn (): array => self::documentVersions());
+
+        return $before === $current ? [$current] : [$current, $before];
+    }
+
+    /** A âncora permanente da Declaração de Responsabilidade do Utilizador nos Termos (`/termos#…`). */
+    public const DECLARATION_ANCHOR = 'declaracao-de-responsabilidade';
+
+    /**
+     * A versão da Declaração de Responsabilidade do Utilizador em vigor, ou nulo sem ela. É a data em que o seu texto
+     * entrou em vigor e só muda quando esse texto muda — não com cada versão dos Termos.
+     */
+    public static function declarationVersion(): ?string
+    {
+        return PrivacyVersion::termsResponsibilityAt()?->toDateString();
+    }
+
+    /** A declaração está nos Termos em vigor (ou na pré-visualização anunciada). */
+    private static function describesTermsResponsibility(): bool
+    {
+        return PrivacyVersion::describesTermsResponsibility() || self::previewReaches(PrivacyVersion::termsResponsibilityDate());
+    }
+
+    /**
+     * A secção «Declaração de Responsabilidade do Utilizador» dos Termos. Serve quem trabalha por conta própria e quem
+     * trabalha numa escola, agrupamento, instituição de ensino superior ou entidade formadora, pública ou privada. Não
+     * exclui responsabilidades da HORIZONLEVEL, não substitui o fundamento do tratamento, e não pede a ninguém que
+     * declare poderes de representação que não tem: o Acordo em representação só o aceita quem tem esses poderes.
+     *
+     * @return list<string>
+     */
+    private static function responsibilityDeclarationParagraphs(): array
+    {
+        return [
+            'Ao utilizar o Lapispro através da sua conta, o utilizador declara que o faz no exercício da sua atividade profissional — por conta própria ou ao serviço de uma escola, agrupamento, instituição de ensino superior, entidade formadora ou outra entidade — e que dispõe da legitimidade e das autorizações necessárias para utilizar a plataforma e para tratar os dados pessoais que nela introduzir ou a que tenha acesso, enquanto responsável pelo tratamento ou com a autorização do responsável pelo tratamento competente.',
+            'Quando aceita o Acordo de Tratamento de Dados em representação da entidade responsável pelo tratamento, declara dispor dos poderes necessários para o fazer. Não lhe é pedido que declare poderes que não tem: se atuar sob a autoridade de uma escola, agrupamento, instituição ou outra entidade sem poderes para a representar, a sua aceitação do Acordo não vincula essa entidade, que o pode aceitar diretamente ou celebrar connosco um acordo próprio. Um acordo já celebrado com a entidade prevalece e não é substituído nem duplicado pela aceitação individual.',
+            'O utilizador compromete-se a cumprir a legislação aplicável em matéria de proteção de dados pessoais, as orientações e normas da instituição em que exerce funções, quando aplicáveis, e os deveres de confidencialidade inerentes à sua atividade profissional.',
+            'Compromete-se a introduzir apenas os dados adequados, pertinentes e limitados ao que é necessário para as finalidades pedagógicas e profissionais a que se destinam, respeitando os direitos dos respetivos titulares.',
+            'Compromete-se ainda a assegurar que a informação que introduz, consulta, importa, exporta ou partilha através da plataforma é utilizada no âmbito das suas competências e das autorizações de que dispõe.',
+            'O utilizador é responsável pela utilização que faz da plataforma e pelo cumprimento das obrigações legais, profissionais e institucionais que lhe sejam aplicáveis, sem prejuízo das responsabilidades próprias da '.self::entity().', titular do Lapispro, que esta declaração não exclui nem transfere — designadamente as que lhe cabem enquanto responsável pelo tratamento dos dados da conta e enquanto subcontratante, nos termos do Acordo de Tratamento de Dados.',
+            'Esta declaração não substitui o fundamento jurídico do tratamento, que cabe ao responsável pelo tratamento, nem equivale ao consentimento dos titulares dos dados. Aplica-se a todas as funcionalidades, áreas e planos do Lapispro, incluindo os que venham a existir, e não volta a ser pedida em cada ação nem em cada área: as condições específicas de uma área remetem para ela.',
         ];
     }
 
@@ -248,6 +311,9 @@ class LegalDocuments
 
     /** A data da versão anunciada, só enquanto se constrói a sua pré-visualização. */
     private static ?string $previewDate = null;
+
+    /** A mesma data, só enquanto se constrói a pré-visualização dos TERMOS (a sua data de entrada em vigor). */
+    private static ?string $termsPreviewDate = null;
 
     /** O que entra em vigor até à data da pré-visualização faz parte dela. */
     private static function previewReaches(?CarbonImmutable $date): bool
@@ -488,8 +554,20 @@ class LegalDocuments
      *
      * @return list<string>
      */
-    private static function userDutiesParagraphs(string $accepted = 'estes Termos'): array
+    private static function userDutiesParagraphs(string $accepted = 'estes Termos', bool $declarationAbove = false): array
     {
+        if ($declarationAbove) {
+            // Nos Termos com a Declaração de Responsabilidade do Utilizador, o que ela já diz não se repete aqui.
+            return [
+                'O que lhe cabe a si, além do que declara na Declaração de Responsabilidade do Utilizador (secção seguinte), em poucas palavras:',
+                '— evitar, em campos de texto, informação desnecessária ou desadequada, como motivos de saúde ou situações familiares;',
+                '— informar os alunos ou estudantes, ou quem os represente, quando essa informação lhe competir;',
+                '— proteger as suas credenciais e os ficheiros que exporta ou descarrega;',
+                '— confirmar os resultados antes de os usar oficialmente: as propostas e os cálculos do Lapispro não substituem a sua decisão nem os registos oficiais.',
+                'O que nos cabe a nós: a segurança e a confidencialidade dos dados, a transparência sobre o que fazemos com eles e com quem, a assistência ao responsável pelo tratamento no exercício dos direitos dos titulares e em caso de incidente, e o cumprimento do Acordo de Tratamento de Dados. Estas obrigações são nossas e não passam para si por aceitar '.$accepted.'.',
+            ];
+        }
+
         return [
             'O que lhe cabe a si, em poucas palavras:',
             '— usar o Lapispro no âmbito das suas funções e competências, e de acordo com as regras e orientações aplicáveis à sua atividade e, quando for o caso, as da sua escola ou instituição;',
@@ -659,7 +737,7 @@ class LegalDocuments
      */
     public static function privacy(bool $upcoming = false): array
     {
-        return self::versioned(fn (): array => self::privacyDocument(), $upcoming, '/privacidade');
+        return self::versioned(fn (): array => self::privacyDocument(), $upcoming, '/privacidade', termsResponsibility: true);
     }
 
     /**
@@ -676,7 +754,7 @@ class LegalDocuments
      * @param  \Closure(): array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>}  $build
      * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>, upcoming: array{effective_from: string, href: string}|null, preview: bool}
      */
-    private static function versioned(\Closure $build, bool $upcoming, string $path, bool $lessonService = true, bool $higherEducation = true): array
+    private static function versioned(\Closure $build, bool $upcoming, string $path, bool $lessonService = true, bool $higherEducation = true, bool $termsResponsibility = false): array
     {
         // Havendo dois anúncios em curso, o que se anuncia e se pré-visualiza é o que entra primeiro.
         $dates = array_filter([
@@ -684,6 +762,8 @@ class LegalDocuments
             PrivacyVersion::announcesAiSecondProvider() ? PrivacyVersion::aiSecondProviderDate()?->toDateString() : null,
             // A lista de subcontratantes só muda com o ensino superior se a Google sair nessa versão.
             $higherEducation && PrivacyVersion::announcesHigherEducation() ? PrivacyVersion::higherEducationDate()?->toDateString() : null,
+            // A versão com a Declaração de Responsabilidade do Utilizador muda os Termos e uma frase da Política.
+            $termsResponsibility && PrivacyVersion::announcesTermsResponsibility() ? PrivacyVersion::termsResponsibilityDate()?->toDateString() : null,
         ]);
         $announced = $dates === [] ? null : min($dates);
         $preview = $upcoming && $announced !== null;
@@ -735,8 +815,39 @@ class LegalDocuments
     /**
      * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>}
      */
-    public static function terms(): array
+    public static function terms(bool $upcoming = false): array
     {
+        // Sem a versão da Declaração de Responsabilidade do Utilizador anunciada ou em vigor, os Termos ficam byte a byte
+        // como eram — também sem as chaves do anúncio, que nunca tiveram.
+        if (PrivacyVersion::termsResponsibilityNoticeAt() === null) {
+            return self::termsDocument();
+        }
+
+        $announced = PrivacyVersion::announcesTermsResponsibility() ? PrivacyVersion::termsResponsibilityDate()?->toDateString() : null;
+        $preview = $upcoming && $announced !== null;
+
+        self::$previewDate = self::$termsPreviewDate = $preview ? $announced : null;
+
+        try {
+            $document = self::termsDocument();
+        } finally {
+            self::$previewDate = self::$termsPreviewDate = null;
+        }
+
+        return [
+            ...$document,
+            'upcoming' => $announced !== null && ! $preview ? ['effective_from' => $announced, 'href' => '/termos?versao=proxima'] : null,
+            'preview' => $preview,
+        ];
+    }
+
+    /**
+     * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>, id?: string}>, related: list<array{label: string, href: string}>}
+     */
+    private static function termsDocument(): array
+    {
+        $declaration = self::describesTermsResponsibility();
+
         return [
             'title' => 'Termos de Utilização',
             'effective_from' => self::termsEffectiveFrom(),
@@ -769,7 +880,13 @@ class LegalDocuments
                 ],
                 [
                     'heading' => 'Aceitação e versões destes Termos',
-                    'body' => [
+                    'body' => $declaration ? [
+                        'Ao criar conta, aceita estes Termos, incluindo a Declaração de Responsabilidade do Utilizador e, quando aplicável, o Acordo de Tratamento de Dados, numa única caixa de aceitação, e toma conhecimento da Política de Privacidade. Não precisa de abrir cada documento para aceitar: estão disponíveis através das ligações, para os consultar, guardar e imprimir antes e depois de aceitar.',
+                        'Cada aceitação fica registada na sua conta: a data e a hora, as versões dos Termos, do Acordo de Tratamento de Dados, da Política de Privacidade e da Declaração de Responsabilidade do Utilizador que lhe foram apresentadas, a organização em que estava e a sua qualidade nela, e uma impressão digital (hash) do texto apresentado, que permite demonstrar mais tarde que texto foi esse. Não guardamos o endereço IP nem o identificador do navegador. Pode consultar este registo em Configurações › Perfil, «Condições aceites».',
+                        'A versão de cada documento é a sua data de entrada em vigor, indicada no início da página. A Declaração de Responsabilidade do Utilizador tem versão própria, que só muda quando o seu texto muda.',
+                        'Se estes Termos forem alterados de forma que exija uma nova aceitação, avisamos através da aplicação antes de a nova versão produzir efeitos e pedimos a aceitação uma única vez, na primeira utilização depois dessa data, com a mesma caixa.',
+                        'Enquanto não aceitar uma versão que o exija, ficam suspensas a criação e a alteração de informação, incluindo a exportação das pautas para o INOVAR, que as confirma. Consultar, exportar e apagar os seus dados, retirar acessos e partilhas, recusar pedidos e convites, as opções de privacidade, a segurança da conta, o suporte e o pedido de encerramento da conta continuam disponíveis. Nada é apagado por esse motivo, e a subscrição, os códigos e os acessos que tenha mantêm-se.',
+                    ] : [
                         'Ao criar conta aceita a versão destes Termos em vigor nesse momento. Fica registado, na sua conta, qual a versão aceite e a data em que o foi — e nada mais: não guardamos o endereço IP nem o identificador do navegador com que o fez.',
                         'A versão de cada documento é a sua data de entrada em vigor, indicada no início da página. É essa data que fica registada na sua conta.',
                         'Se estes Termos forem materialmente alterados, procuraremos avisá-lo através da aplicação ou por email antes de a nova versão produzir efeitos, e voltar a registar a aceitação quando isso for necessário.',
@@ -798,10 +915,17 @@ class LegalDocuments
                         'Quanto aos dados da sua conta — nome, email, autenticação, plano, segurança e suporte — a '.self::entity().' é a responsável pelo tratamento. Está descrito na Política de Privacidade.',
                         self::withHigherEducation('Quanto aos dados dos alunos, quem os introduz no Lapispro deve fazê-lo enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável pelo tratamento competente. Isso abrange tanto o professor que exerce a atividade a título próprio e determina ele mesmo as finalidades, como o professor que atua sob a autoridade de uma escola ou agrupamento — caso em que a responsável é a instituição.', 'Quanto aos dados dos alunos, quem os introduz no Lapispro deve fazê-lo enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável pelo tratamento competente. Isso abrange tanto o professor que exerce a atividade a título próprio e determina ele mesmo as finalidades, como o professor que atua sob a autoridade de uma escola, agrupamento ou instituição de ensino superior — caso em que a responsável é a instituição.'),
                         'Quando a HORIZONLEVEL, LDA trata esses dados apenas para prestar o serviço, atua como subcontratante. As condições dessa relação estão no Acordo de Tratamento de Dados, que faz parte integrante destes Termos.',
-                        ...(self::describesHigherEducation() ? self::userDutiesParagraphs() : []),
+                        ...(self::describesHigherEducation() ? self::userDutiesParagraphs(declarationAbove: $declaration) : []),
                         'No âmbito da relação descrita no parágrafo anterior, a '.self::entity().' pode realizar acessos técnicos às contas quando necessário para prestar assistência, diagnosticar anomalias, fazer manutenção, proteger a segurança do serviço ou investigar incidentes — nos termos descritos na Política de Privacidade e no Acordo de Tratamento de Dados.',
                     ],
                 ],
+                // A declaração é uma secção dos Termos, com âncora permanente (`/termos#declaracao-de-responsabilidade`),
+                // e não um documento à parte.
+                ...($declaration ? [[
+                    'id' => self::DECLARATION_ANCHOR,
+                    'heading' => 'Declaração de Responsabilidade do Utilizador',
+                    'body' => self::responsibilityDeclarationParagraphs(),
+                ]] : []),
                 ...(self::describesPersonalCollaboration() ? [[
                     'heading' => 'Colaboração entre contas',
                     'body' => [
@@ -894,7 +1018,11 @@ class LegalDocuments
                     'heading' => 'Alterações a estes Termos',
                     'body' => [
                         'Estes Termos podem ser atualizados. A data de entrada em vigor da versão atual está indicada no início desta página, e é essa data que serve de versão.',
-                        'Quando a alteração for material, procuraremos avisar através da aplicação ou por email antes de produzir efeitos.',
+                        ...($declaration ? [
+                            'Quando uma alteração exigir uma nova aceitação, avisamos através da aplicação com pelo menos '.PrivacyVersion::ADVANCE_NOTICE_DAYS.' dias de antecedência e damos a ler a nova versão antes de produzir efeitos; a aceitação segue o descrito em «Aceitação e versões destes Termos». Nas restantes alterações materiais, procuraremos avisar através da aplicação ou por email antes de produzirem efeitos.',
+                        ] : [
+                            'Quando a alteração for material, procuraremos avisar através da aplicação ou por email antes de produzir efeitos.',
+                        ]),
                     ],
                 ],
                 [
@@ -947,7 +1075,9 @@ class LegalDocuments
                         'A organização pessoal a que pertence, as suas configurações de avaliação e as suas preferências de interface.',
                         'O estado da sua conta e do seu plano, incluindo pedidos de encerramento e períodos experimentais.',
                         ...(self::describesCommercialTerms() ? ['Se subscrever um plano pago: os dados de faturação que indicar no pedido de subscrição — nome ou designação, NIF, morada e email de faturação — e o registo dos pedidos de subscrição e dos pagamentos recebidos. Não tratamos dados de cartões nem credenciais bancárias: o pagamento é feito por transferência bancária, fora da aplicação.'] : []),
-                        'A versão dos Termos que aceitou e a data em que o fez.',
+                        self::describesTermsResponsibility()
+                            ? 'O registo das aceitações das condições de utilização: a versão dos Termos que aceitou ao criar a conta e a data em que o fez e, desde a versão dos Termos com a Declaração de Responsabilidade do Utilizador, cada aceitação feita na caixa única de aceitação — a data e a hora, as versões dos Termos, do Acordo de Tratamento de Dados, da Política de Privacidade e da Declaração que lhe foram apresentadas, a organização em que estava e a sua qualidade nela, e uma impressão digital (hash) do texto apresentado. Não guardamos o endereço IP nem o identificador do navegador. Este registo conserva-se enquanto existir a conta, para demonstrar o que foi aceite; encerrada a conta, deixa de estar associado a uma pessoa identificável.'
+                            : 'A versão dos Termos que aceitou e a data em que o fez.',
                         self::describesLessonService()
                             ? 'Informação operacional relativa à atividade letiva que regista: o resultado de cada aula (dada, não dada por ausência do professor, turma em outra atividade letiva, ou prevista e não realizada) e, quando aplicável, a categoria de ausência que indicar. Essa categoria é escolhida entre opções operacionais fechadas (formação, serviço oficial, outro); não é pedido nem guardado texto livre sobre o motivo pessoal da ausência.'
                             : 'Informação operacional relativa à atividade letiva que regista: o resultado de cada aula (dada, não dada por ausência do professor, ou turma em outra atividade letiva) e, quando aplicável, a categoria de ausência que indicar. Essa categoria é escolhida entre opções operacionais fechadas (formação, serviço oficial, outro); não é pedido nem guardado texto livre sobre o motivo pessoal da ausência.',

@@ -4,6 +4,7 @@ use App\Http\Controllers\Settings\AiConnectionController;
 use App\Http\Controllers\Settings\CheckoutController;
 use App\Http\Controllers\Settings\EducationLevelsController;
 use App\Http\Controllers\Settings\LapisPresenceController;
+use App\Http\Controllers\Settings\LegalAcceptancesController;
 use App\Http\Controllers\Settings\PlanController;
 use App\Http\Controllers\Settings\PresentToSchoolController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -20,6 +21,12 @@ Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+
+    // «Condições aceites»: o histórico das aceitações e o texto exato de cada uma (TransversalAcceptance).
+    Route::get('settings/condicoes-aceites', [LegalAcceptancesController::class, 'index'])->name('settings.legal-acceptances.index');
+    Route::get('settings/condicoes-aceites/{legalAcceptance}/{document}', [LegalAcceptancesController::class, 'show'])
+        ->whereIn('document', ['terms', 'processing', 'privacy', 'subprocessors'])
+        ->name('settings.legal-acceptances.show');
     // Contador próprio (prefixo): não partilha o limite com outras rotas de 6 por minuto.
     Route::patch('settings/profile', [ProfileController::class, 'update'])
         ->middleware('throttle:6,1,profile-update')

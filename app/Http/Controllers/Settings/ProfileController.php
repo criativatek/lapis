@@ -12,6 +12,7 @@ use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Mail\AccountEmailChangedMail;
 use App\Models\User;
 use App\Support\Accounts\AccountClosureException;
+use App\Support\Legal\LegalAcceptanceHistory;
 use App\Support\Legal\PrivacyVersion;
 use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Retention\RetentionPolicy;
@@ -54,6 +55,9 @@ class ProfileController extends Controller
             // Mudar o email pede a palavra-passe atual, salvo uma confirmação recente.
             'emailChangeNeedsPassword' => ! ProfileUpdateRequest::hasRecentPasswordConfirmation($request),
             'hasPasskeys' => $user->passkeys()->exists(),
+            // «Condições aceites»: só com a Declaração de Responsabilidade do Utilizador em vigor ou com aceitações
+            // registadas. Sem isso, as props do Perfil ficam como eram.
+            ...(($legalAcceptances = LegalAcceptanceHistory::summary($user)) === null ? [] : ['legalAcceptances' => $legalAcceptances]),
         ]);
     }
 

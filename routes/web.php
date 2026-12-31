@@ -101,6 +101,7 @@ use App\Http\Controllers\InterimAssessmentController;
 use App\Http\Controllers\InterventionController;
 use App\Http\Controllers\InvitationAcceptanceController;
 use App\Http\Controllers\IssueReportController;
+use App\Http\Controllers\LegalAcceptanceController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LessonActivityPostponementController;
 use App\Http\Controllers\LessonAnnulmentController;
@@ -220,6 +221,16 @@ Route::get('tratamento-de-dados', [LegalController::class, 'processing'])->name(
 Route::get('subcontratantes', [LegalController::class, 'subprocessors'])->name('legal.subprocessors');
 Route::get('condicoes-ensino-superior', [LegalController::class, 'higherEducation'])->name('legal.higher-education');
 Route::get('condicoes-educacao-especial', [LegalController::class, 'experimentalAccompaniment'])->name('legal.experimental-accompaniment');
+
+// A aceitação transversal das condições de utilização, para quem já tinha conta (`TransversalAcceptance`): o ecrã
+// «Atualizámos as condições de utilização», aceitar, e continuar só para consultar. Só `auth`: é da conta, não de
+// uma organização, e quem ainda não confirmou o email também a pode aceitar. Numa sessão de suporte, aceitar e adiar
+// são recusados (EnforceSupportSessionAccountBoundaries).
+Route::middleware(['auth'])->group(function () {
+    Route::get('condicoes-de-utilizacao/atualizacao', [LegalAcceptanceController::class, 'show'])->name('legal-acceptance.show');
+    Route::middleware('throttle:10,1,legal-acceptance')->post('condicoes-de-utilizacao/atualizacao', [LegalAcceptanceController::class, 'store'])->name('legal-acceptance.store');
+    Route::post('condicoes-de-utilizacao/atualizacao/consultar', [LegalAcceptanceController::class, 'defer'])->name('legal-acceptance.defer');
+});
 
 // Not tenant data — the changelog is the same for everyone, so it stays
 // outside the 'organization' group (no tenant resolution needed).
