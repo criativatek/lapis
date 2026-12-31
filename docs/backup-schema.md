@@ -427,6 +427,11 @@ plataforma — esta fatia também nunca escreve:
   (`instrument_origins`), [partilha-de-materiais-entre-contas.md](partilha-de-materiais-entre-contas.md): o
   envelope vive fora de qualquer organização e a origem é só um ponteiro. Não são exportadas nem importadas, e não
   mudaram a versão do esquema; a cópia que a pessoa fez é um elemento como os outros e viaja como tal.
+- O registo das aceitações das condições de utilização (`legal_acceptances`, `legal_acceptance_texts`,
+  [legal.md, «Aceitação transversal»](legal.md#aceitação-transversal-e-declaração-de-responsabilidade-do-utilizador)):
+  é a prova do contrato de uma conta, não dado pedagógico. Não é exportado nem importado, e não mudou a versão do
+  esquema — restaurá-lo noutra conta afirmaria uma aceitação que essa conta não fez. A pessoa consulta-o, com o texto
+  exato, em Configurações › Perfil › «Condições aceites».
 - O histórico da responsabilidade pelas turmas (`class_teaching_periods`,
   [domain-model.md §2.2](domain-model.md)) — é registo da organização, não dado
   pedagógico do professor: não é exportado nem importado, e não mudou a versão
