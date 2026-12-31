@@ -18,6 +18,8 @@ use App\Models\StudentIdentity;
 use App\Models\User;
 use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Audit\AuditLog;
+use App\Support\Export\EvaluationSheetExportStorage;
+use App\Support\Hashing\CanonicalPayload;
 use App\Support\Reporting\SealedReportContent;
 use App\Support\Retention\ClosureRetention;
 use App\Support\Tenancy\CurrentOrganization;
@@ -94,6 +96,30 @@ class AnonymiseClosedAccount
     /** Relatórios por bloco: um documento congelado pode ser grande. */
     protected const REPORT_CHUNK = 50;
 
+    /**
+     * O nome que fica no lugar do de um aluno numa pré-visualização de impacto confirmada
+     * (mudança de perfil ou reassociação de domínios). É o mesmo texto que essa leitura já
+     * mostra para um aluno sem identidade, por isso uma pré-visualização reduzida continua a
+     * ler-se como as outras.
+     */
+    public const ERASED_STUDENT_NAME = '(sem identidade)';
+
+    /** As chaves de uma pauta guardada que não falam de nenhum aluno nem de quem a guardou. */
+    protected const SHEET_SKELETON_KEYS = ['version', 'scope', 'class', 'period', 'moment', 'domains', 'scale', 'interval'];
+
+    /**
+     * As chaves de uma fotografia estatística (intercalar, ou a leitura de um momento) que não
+     * falam de nenhum aluno: a identificação da turma e do período, a escala, os domínios e os
+     * números da turma — contagens e médias, sem linhas por aluno.
+     */
+    protected const STATISTICS_SKELETON_KEYS = [
+        'version', 'reference_date', 'captured_at', 'class', 'period', 'scale', 'domains',
+        'summary', 'evolution', 'assigned_distribution', 'distribution', 'domain_statistics',
+    ];
+
+    /** As chaves da síntese do ano de um momento que não falam de nenhum aluno. */
+    protected const SYNTHESIS_SKELETON_KEYS = ['version', 'weights_declared', 'units', 'domains'];
+
     public function __construct(
         protected ClosureRetention $retention,
         protected CurrentOrganization $currentOrganization,
@@ -125,6 +151,9 @@ class AnonymiseClosedAccount
 
     /**
      * @return array<string, int> what was removed, for the audit trail — counts only
+     *
+     * @throws ClosureFilesRemain when a file of the personal organization could not be removed:
+     *                            nothing in the database changed and the account stays due
      */
     public function execute(User $user): array
     {
@@ -177,14 +206,39 @@ class AnonymiseClosedAccount
             'report_texts' => 0,
             'evidence_material_labels' => 0,
             'characterisation_source_measure_texts' => 0,
+            'evaluation_sheet_files' => 0,
+            'evaluation_sheet_payloads' => 0,
+            'interim_assessment_snapshots' => 0,
+            'assessment_moment_documents' => 0,
+            'profile_migration_previews' => 0,
+            'domain_reassociation_previews' => 0,
+            'assessment_moment_reasons' => 0,
+            'profile_migration_reasons' => 0,
+            'domain_reassociation_reasons' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
+        $sheetFilesGone = [];
+
         if ($personal !== null) {
-            $removed['photos'] = $this->deleteStudentPhotos($personal);
+            $photos = $this->deleteStudentPhotos($personal);
+            $sheetFiles = $this->deleteEvaluationSheetFiles($personal);
+            $removed['photos'] = $photos['deleted'];
+            $sheetFilesGone = $sheetFiles['gone'];
+            $removed['evaluation_sheet_files'] = count($sheetFilesGone);
+
+            // UM FICHEIRO QUE NÃO SAIU TRAVA ESTA CONTA, nesta passagem. A transação esquece os
+            // caminhos (as identidades saem, e com elas o caminho de cada fotografia) e marca a
+            // conta como anonimizada — e `retention:execute` não volta a uma conta anonimizada.
+            // Avançar deixaria o ficheiro no disco sem nada que apontasse para ele. Parar aqui,
+            // antes de qualquer escrita, deixa a conta devida: a passagem seguinte volta a
+            // tentar, e os ficheiros que já saíram não contam como falha da segunda vez.
+            if ($photos['failed'] > 0 || $sheetFiles['failed'] > 0) {
+                throw new ClosureFilesRemain($photos['failed'], $sheetFiles['failed']);
+            }
         }
 
-        DB::transaction(function () use ($user, $personal, &$removed): void {
+        DB::transaction(function () use ($user, $personal, $sheetFilesGone, &$removed): void {
             if ($personal !== null) {
                 // EXPLICITLY SCOPED, and it has to be. This command closes
                 // accounts across every organization on the platform, not just
@@ -380,6 +434,18 @@ class AnonymiseClosedAccount
             // Numa INSTITUIÇÃO ficam como estão, com a autoria: são história da organização.
             if ($personal !== null) {
                 foreach ($this->eraseIndividualTexts($personal) as $key => $count) {
+                    $removed[$key] = $count;
+                }
+            }
+
+            // OS DOCUMENTOS CONGELADOS da conta pessoal que copiam o nome dos alunos: as pautas
+            // guardadas (e o ficheiro de cada exportação, já removido acima), as avaliações
+            // intercalares, as leituras dos momentos de consolidação e as pré-visualizações de
+            // impacto das mudanças de perfil. Ficam as linhas e os números da turma; saem as
+            // linhas por aluno, os nomes e os textos do professor. Fora de eraseIndividualTexts
+            // de propósito: não altera o âmbito de `lapis:closure-texts-backfill`.
+            if ($personal !== null) {
+                foreach ($this->eraseFrozenDocuments($personal, $sheetFilesGone) as $key => $count) {
                     $removed[$key] = $count;
                 }
             }
@@ -901,6 +967,255 @@ class AnonymiseClosedAccount
     }
 
     /**
+     * Os documentos congelados da conta pessoal que copiam o nome dos alunos ficam só com o
+     * esqueleto, e os motivos escritos pelo professor passam ao marcador.
+     *
+     * - PAUTAS GUARDADAS (`evaluation_sheet_exports`): ficam a turma, o período, o momento,
+     *   os domínios, a escala e o intervalo; saem os alunos, os avisos (dizem o nome de cada
+     *   um), o nome de quem a guardou e a leitura escrita no Inovar. `payload_hash` é
+     *   recalculado sobre o esqueleto, como no documento de um relatório, para a pauta
+     *   continuar íntegra. `warning_count` e `exported_with_warnings` ficam como estavam
+     *   (contagens): deixam de corresponder a `payload.warnings`, que fica vazio. O ficheiro
+     *   de uma exportação já foi removido antes da transação; aqui esquece-se o caminho das
+     *   que constam de `$sheetFilesGone`.
+     * - AVALIAÇÕES INTERCALARES: o mesmo para a fotografia (ficam os números da turma) e a
+     *   nota do professor sai.
+     * - MOMENTOS DE CONSOLIDAÇÃO: a leitura estatística e a síntese do ano, pela mesma regra;
+     *   o motivo de uma retificação e o de uma anulação passam ao marcador (obrigatórios
+     *   nesses estados, pelas restrições da tabela). A fundamentação (`basis`) fica como está:
+     *   tem ulids, versões e hashes, e também os nomes do perfil, da escala e dos períodos —
+     *   configuração, não alunos. Os hashes das pautas e das intercalares guardados nela
+     *   deixam de coincidir com os recalculados aqui; nenhum leitor os compara.
+     * - MUDANÇAS DE PERFIL E REASSOCIAÇÕES DE DOMÍNIOS: na pré-visualização de impacto
+     *   confirmada, o nome de cada aluno passa a «(sem identidade)» (os valores ficam), e o
+     *   motivo, obrigatório, passa ao marcador.
+     *
+     * OS TÍTULOS FICAM: `moment_label` e `payload.moment.label` de uma pauta, `label` de um
+     * momento e `name` de uma intercalar. Escolhem-se dos títulos estruturais do ano (ou são
+     * o texto curto que o professor deu ao momento) e são o que identifica cada registo na
+     * lista da turma.
+     *
+     * Pela tabela, sem os modelos: as pautas e as fotografias recusam escritas pelo modelo
+     * (é o que as protege), e o encerramento da conta é a única exceção, decidida pelo
+     * titular. IDEMPOTENTE: um documento já reduzido ou um motivo já com o marcador não se
+     * reescreve nem se conta.
+     *
+     * Âmbito: só o encerramento. `lapis:closure-texts-backfill` cobre apenas os textos de
+     * eraseIndividualTexts.
+     *
+     * @param  list<int>  $sheetFilesGone
+     * @return array{evaluation_sheet_payloads: int, interim_assessment_snapshots: int, assessment_moment_documents: int, profile_migration_previews: int, domain_reassociation_previews: int, assessment_moment_reasons: int, profile_migration_reasons: int, domain_reassociation_reasons: int}
+     */
+    public function eraseFrozenDocuments(Organization $personal, array $sheetFilesGone = []): array
+    {
+        $organizationId = $personal->getKey();
+
+        if ($sheetFilesGone !== []) {
+            DB::table('evaluation_sheet_exports')
+                ->where('organization_id', $organizationId)
+                ->whereIn('id', $sheetFilesGone)
+                ->update(['file_path' => null, 'file_checksum' => null, 'original_extension' => null]);
+        }
+
+        $sheets = 0;
+
+        DB::table('evaluation_sheet_exports')
+            ->where('organization_id', $organizationId)
+            ->select(['id', 'payload'])
+            ->orderBy('id')
+            ->chunkById(self::REPORT_CHUNK, function (Collection $rows) use (&$sheets): void {
+                foreach ($rows as $row) {
+                    $payload = $this->decodeDocument($row->payload);
+
+                    if ($payload === null || ($payload['erased'] ?? false) === true) {
+                        continue;
+                    }
+
+                    $skeleton = array_intersect_key($payload, array_flip(self::SHEET_SKELETON_KEYS)) + [
+                        'author' => ['name' => __('Conta encerrada')],
+                        'students' => [],
+                        'warnings' => [],
+                        'erased' => true,
+                    ];
+
+                    $sheets += DB::table('evaluation_sheet_exports')->where('id', $row->id)->update([
+                        'payload' => $this->encodeDocument($skeleton),
+                        'payload_hash' => CanonicalPayload::hash($skeleton),
+                    ]);
+                }
+            });
+
+        $interims = 0;
+
+        DB::table('interim_assessments')
+            ->where('organization_id', $organizationId)
+            ->select(['id', 'snapshot', 'note'])
+            ->orderBy('id')
+            ->chunkById(self::REPORT_CHUNK, function (Collection $rows) use (&$interims): void {
+                foreach ($rows as $row) {
+                    $changes = $row->note !== null ? ['note' => null] : [];
+                    $snapshot = $this->decodeDocument($row->snapshot);
+
+                    if ($snapshot !== null && ($snapshot['erased'] ?? false) !== true) {
+                        $skeleton = $this->statisticsSkeleton($snapshot);
+                        $changes['snapshot'] = $this->encodeDocument($skeleton);
+                        $changes['snapshot_hash'] = CanonicalPayload::hash($skeleton);
+                    }
+
+                    if ($changes !== []) {
+                        $interims += DB::table('interim_assessments')->where('id', $row->id)->update($changes);
+                    }
+                }
+            });
+
+        $moments = 0;
+
+        DB::table('assessment_moments')
+            ->where('organization_id', $organizationId)
+            ->where(fn ($query) => $query->whereNotNull('statistics')->orWhereNotNull('synthesis'))
+            ->select(['id', 'statistics', 'synthesis'])
+            ->orderBy('id')
+            ->chunkById(self::REPORT_CHUNK, function (Collection $rows) use (&$moments): void {
+                foreach ($rows as $row) {
+                    $changes = [];
+                    $statistics = $this->decodeDocument($row->statistics);
+                    $synthesis = $this->decodeDocument($row->synthesis);
+
+                    if ($statistics !== null && ($statistics['erased'] ?? false) !== true) {
+                        $skeleton = $this->statisticsSkeleton($statistics);
+                        $changes['statistics'] = $this->encodeDocument($skeleton);
+                        $changes['statistics_hash'] = CanonicalPayload::hash($skeleton);
+                    }
+
+                    if ($synthesis !== null && ($synthesis['erased'] ?? false) !== true) {
+                        $skeleton = array_intersect_key($synthesis, array_flip(self::SYNTHESIS_SKELETON_KEYS)) + ['students' => [], 'erased' => true];
+                        $changes['synthesis'] = $this->encodeDocument($skeleton);
+                        $changes['synthesis_hash'] = CanonicalPayload::hash($skeleton);
+                    }
+
+                    if ($changes !== []) {
+                        $moments += DB::table('assessment_moments')->where('id', $row->id)->update($changes);
+                    }
+                }
+            });
+
+        return [
+            'evaluation_sheet_payloads' => $sheets,
+            'interim_assessment_snapshots' => $interims,
+            'assessment_moment_documents' => $moments,
+            'profile_migration_previews' => $this->eraseImpactPreviewNames('class_profile_migrations', $organizationId),
+            'domain_reassociation_previews' => $this->eraseImpactPreviewNames('class_domain_reassociations', $organizationId),
+            'assessment_moment_reasons' => $this->eraseMomentReasons($organizationId),
+            'profile_migration_reasons' => DB::table('class_profile_migrations')
+                ->where('organization_id', $organizationId)
+                ->where('reason', '!=', self::ERASED_TEXT)
+                ->update(['reason' => self::ERASED_TEXT]),
+            'domain_reassociation_reasons' => DB::table('class_domain_reassociations')
+                ->where('organization_id', $organizationId)
+                ->where('reason', '!=', self::ERASED_TEXT)
+                ->update(['reason' => self::ERASED_TEXT]),
+        ];
+    }
+
+    /**
+     * O motivo de uma retificação e o de uma anulação de um momento passam ao marcador, só
+     * onde há texto: um motivo nulo fica nulo, porque as restrições da tabela ligam a sua
+     * presença à versão e ao estado do momento. Devolve quantos momentos mudaram.
+     */
+    protected function eraseMomentReasons(int|string $organizationId): int
+    {
+        $changed = [];
+
+        foreach (['rectification_reason', 'annulment_reason'] as $column) {
+            $ids = DB::table('assessment_moments')
+                ->where('organization_id', $organizationId)
+                ->whereNotNull($column)
+                ->where($column, '!=', self::ERASED_TEXT)
+                ->pluck('id')
+                ->map(fn (mixed $id): int => (int) $id)
+                ->all();
+
+            if ($ids !== []) {
+                DB::table('assessment_moments')->whereIn('id', $ids)->update([$column => self::ERASED_TEXT]);
+                $changed = [...$changed, ...$ids];
+            }
+        }
+
+        return count(array_unique($changed));
+    }
+
+    /**
+     * @param  array<string, mixed>  $document
+     * @return array<string, mixed>
+     */
+    protected function statisticsSkeleton(array $document): array
+    {
+        return array_intersect_key($document, array_flip(self::STATISTICS_SKELETON_KEYS)) + ['students' => [], 'erased' => true];
+    }
+
+    /**
+     * O nome de cada aluno numa pré-visualização de impacto confirmada passa ao marcador; os
+     * valores, os períodos e as contagens ficam. Uma pré-visualização sem nomes a retirar não
+     * se reescreve nem se conta.
+     */
+    protected function eraseImpactPreviewNames(string $table, int|string $organizationId): int
+    {
+        $changed = 0;
+
+        DB::table($table)
+            ->where('organization_id', $organizationId)
+            ->select(['id', 'impact_preview'])
+            ->orderBy('id')
+            ->chunkById(self::REPORT_CHUNK, function (Collection $rows) use ($table, &$changed): void {
+                foreach ($rows as $row) {
+                    $preview = $this->decodeDocument($row->impact_preview);
+
+                    if ($preview === null || ! is_array($preview['rows'] ?? null)) {
+                        continue;
+                    }
+
+                    $touched = false;
+
+                    foreach ($preview['rows'] as $index => $previewRow) {
+                        if (is_array($previewRow) && array_key_exists('name', $previewRow) && $previewRow['name'] !== self::ERASED_STUDENT_NAME) {
+                            $preview['rows'][$index]['name'] = self::ERASED_STUDENT_NAME;
+                            $touched = true;
+                        }
+                    }
+
+                    if ($touched) {
+                        $changed += DB::table($table)->where('id', $row->id)->update(['impact_preview' => $this->encodeDocument($preview)]);
+                    }
+                }
+            });
+
+        return $changed;
+    }
+
+    /**
+     * Um documento JSON guardado, lido como array; null se a coluna estiver vazia ou não for
+     * um objeto (nesse caso não se lhe mexe).
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function decodeDocument(mixed $stored): ?array
+    {
+        if (! is_string($stored) || $stored === '') {
+            return null;
+        }
+
+        $decoded = json_decode($stored, true);
+
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /** @param  array<string, mixed>  $document */
+    protected function encodeDocument(array $document): string
+    {
+        return (string) json_encode($document, JSON_THROW_ON_ERROR);
+    }
+
+    /**
      * Elimina os textos livres do Ensino Superior da conta pessoal. Pela tabela, sem os
      * modelos: o histórico das classificações recusa qualquer escrita pelo modelo (é o que
      * o protege), e o encerramento da conta é a única exceção, decidida pelo titular.
@@ -1088,35 +1403,101 @@ class AnonymiseClosedAccount
      * command, arbitrary target organization), so `withoutGlobalScope` plus an
      * explicit filter is what keeps this targeted rather than throwing or
      * drifting to whatever tenant happens to be resolved.
+     *
+     * A file already gone is not a failure — this must be safe to re-run. A
+     * file that refuses to go is logged (ids only) and counted in `failed`;
+     * `execute()` then stops this account before the transaction, so the path
+     * is not forgotten and the next run tries again.
+     *
+     * @return array{deleted: int, failed: int}
      */
-    protected function deleteStudentPhotos(Organization $personal): int
+    protected function deleteStudentPhotos(Organization $personal): array
     {
-        $paths = StudentIdentity::withoutGlobalScope('organization')
+        $photos = StudentIdentity::withoutGlobalScope('organization')
             ->where('organization_id', $personal->getKey())
             ->whereNotNull('photo_path')
-            ->pluck('photo_path')
-            ->all();
+            ->where('photo_path', '!=', '')
+            ->get(['id', 'photo_path']);
 
         $deleted = 0;
+        $failed = 0;
 
-        foreach ($paths as $path) {
-            // A file already gone is not a failure — this must be safe to
-            // re-run. A file that refuses to go is logged and does not abort
-            // the closure: leaving the account identifiable because one photo
-            // was locked would be the worse outcome.
-            try {
-                if (Storage::disk(self::PHOTO_DISK)->delete($path)) {
-                    $deleted++;
-                }
-            } catch (\Throwable $exception) {
-                Log::warning('Foto de aluno não pôde ser removida no encerramento da conta.', [
-                    'path' => $path,
-                    'organization_id' => $personal->getKey(),
-                ]);
+        foreach ($photos as $photo) {
+            $error = $this->deleteFile(self::PHOTO_DISK, (string) $photo->photo_path);
+
+            if ($error === null) {
+                $deleted++;
+
+                continue;
             }
+
+            $failed++;
+            Log::warning('Foto de aluno não pôde ser removida no encerramento da conta.', [
+                'student_identity_id' => (int) $photo->getKey(),
+                'organization_id' => $personal->getKey(),
+                'error' => $error,
+            ]);
         }
 
-        return $deleted;
+        return ['deleted' => $deleted, 'failed' => $failed];
+    }
+
+    /**
+     * Os ficheiros das pautas exportadas da conta pessoal (a grelha do Inovar preenchida, que
+     * lista os alunos pelo nome). Devolve os ids das pautas cujo ficheiro já não existe — as
+     * que o perderam agora e as que já o tinham perdido —, para a transação esquecer o
+     * caminho, e quantos recusaram sair. Pela mesma regra das fotografias: um ficheiro já
+     * ausente não é falha; um que recusa sair fica registado (só ids) e trava esta conta
+     * nesta passagem (`execute()`).
+     *
+     * @return array{gone: list<int>, failed: int}
+     */
+    protected function deleteEvaluationSheetFiles(Organization $personal): array
+    {
+        $files = DB::table('evaluation_sheet_exports')
+            ->where('organization_id', $personal->getKey())
+            ->whereNotNull('file_path')
+            ->where('file_path', '!=', '')
+            ->get(['id', 'file_disk', 'file_path']);
+
+        $gone = [];
+        $failed = 0;
+
+        foreach ($files as $file) {
+            $error = $this->deleteFile((string) ($file->file_disk ?: EvaluationSheetExportStorage::DISK), (string) $file->file_path);
+
+            if ($error === null) {
+                $gone[] = (int) $file->id;
+
+                continue;
+            }
+
+            $failed++;
+            Log::warning('Ficheiro de pauta exportada não pôde ser removido no encerramento da conta.', [
+                'evaluation_sheet_export_id' => (int) $file->id,
+                'organization_id' => $personal->getKey(),
+                'error' => $error,
+            ]);
+        }
+
+        return ['gone' => $gone, 'failed' => $failed];
+    }
+
+    /**
+     * Remove um ficheiro e devolve null se o disco aceitou; senão, o que correu mal, para o
+     * registo: a classe da exceção, ou `refused` quando o disco respondeu `false`. Nunca a
+     * mensagem nem o caminho — podem dizer mais do que um id.
+     *
+     * A resposta do disco é a que conta: no disco local, `delete` responde com sucesso também
+     * quando o ficheiro já não existia, e a ausência não se volta a verificar depois.
+     */
+    protected function deleteFile(string $disk, string $path): ?string
+    {
+        try {
+            return Storage::disk($disk)->delete($path) ? null : 'refused';
+        } catch (\Throwable $exception) {
+            return $exception::class;
+        }
     }
 
     /**

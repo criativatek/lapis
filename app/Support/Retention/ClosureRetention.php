@@ -23,6 +23,15 @@ final class ClosureRetention
         return $closureRequestedAt->diffInDays($now, absolute: true) < $this->policy->personalAccountClosureDays();
     }
 
+    /**
+     * Quando a janela de uma conta pessoal acaba: a partir deste instante deixa de ser
+     * recuperável e o encerramento é devido. A mesma conta que `isPersonalAccountRecoverable`.
+     */
+    public function personalAccountDueAt(CarbonInterface $closureRequestedAt): CarbonInterface
+    {
+        return $closureRequestedAt->copy()->addDays($this->policy->personalAccountClosureDays());
+    }
+
     public function isInstitutionalOrganizationRecoverable(CarbonInterface $closureRequestedAt, CarbonInterface $now): bool
     {
         return $closureRequestedAt->diffInDays($now, absolute: true) < $this->policy->institutionalClosureDays();
