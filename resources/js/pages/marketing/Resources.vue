@@ -73,7 +73,7 @@ defineProps<{
                     class="mt-14 text-2xl font-semibold tracking-tight"
                     id="recursos-para-a-escola"
                 >
-                    Para apresentar o LÁPISPRO à sua escola
+                    Para apresentar o Lapispro à sua escola
                 </h2>
                 <article
                     class="mt-5 rounded-2xl border border-slate-200 bg-white p-6 card-soft sm:p-8"
@@ -85,7 +85,7 @@ defineProps<{
                     <h3
                         class="mt-3 text-xl font-semibold tracking-tight sm:text-2xl"
                     >
-                        Apresentar o LÁPISPRO à minha escola
+                        Apresentar o Lapispro à minha escola
                     </h3>
                     <p
                         class="mt-3 max-w-[70ch] leading-relaxed text-muted-foreground"

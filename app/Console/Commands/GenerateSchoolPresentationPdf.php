@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 
 /**
- * Gera o PDF estático da apresentação institucional («Apresentar o LÁPISPRO à minha escola»).
+ * Gera o PDF estático da apresentação institucional («Apresentar o Lapispro à minha escola»).
  *
  * Corre-se À MÃO, quando o texto da folha muda, e o ficheiro resultante é versionado com a alteração
  * — nunca no deploy nem num pedido. Ver SchoolPresentationPdf e docs/apresentar-a-minha-escola.md.
@@ -16,7 +16,7 @@ class GenerateSchoolPresentationPdf extends Command
 {
     protected $signature = 'lapis:school-presentation-pdf {--output= : Caminho de destino (por omissão, o ficheiro publicado em public/)}';
 
-    protected $description = 'Gera o PDF de uma página da apresentação institucional do LÁPISPRO';
+    protected $description = 'Gera o PDF de uma página da apresentação institucional do Lapispro';
 
     public function handle(SchoolPresentationPdf $document): int
     {

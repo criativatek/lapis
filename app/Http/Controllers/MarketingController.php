@@ -59,7 +59,7 @@ class MarketingController extends Controller
     }
 
     /**
-     * «Apresentar o LÁPISPRO à minha escola» — público, sem registo, igual para todos. A página só
+     * «Apresentar o Lapispro à minha escola» — público, sem registo, igual para todos. A página só
      * mostra; a mensagem é montada e copiada no navegador e o PDF é um ficheiro estático. Nada
      * aqui lê a sessão, regista a visita ou guarda o que quer que seja.
      */

@@ -80,7 +80,7 @@ describe('PresentToSchool', () => {
         expect(
             wrapper.get('[data-testid="present-to-school-note"]').text(),
         ).toBe(
-            'A utilização destes recursos é facultativa. Qualquer comunicação com a Direção é realizada diretamente pelo professor, sem intervenção do LÁPISPRO.',
+            'A utilização destes recursos é facultativa. Qualquer comunicação com a Direção é realizada diretamente pelo professor, sem intervenção do Lapispro.',
         );
         const links = wrapper.findAll('nav a');
         expect(links.map((link) => link.attributes('href'))).toEqual([

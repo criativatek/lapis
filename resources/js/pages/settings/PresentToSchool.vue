@@ -14,7 +14,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'Apresentar o LÁPISPRO à minha escola',
+                title: 'Apresentar o Lapispro à minha escola',
                 href: '/settings/apresentar-a-minha-escola',
             },
         ],
@@ -32,14 +32,14 @@ const teacherName = computed(() => page.props.auth.user?.name ?? null);
 </script>
 
 <template>
-    <Head title="Apresentar o LÁPISPRO à minha escola" />
+    <Head title="Apresentar o Lapispro à minha escola" />
 
-    <h1 class="sr-only">Apresentar o LÁPISPRO à minha escola</h1>
+    <h1 class="sr-only">Apresentar o Lapispro à minha escola</h1>
 
     <div class="space-y-6">
         <Heading
             variant="small"
-            title="Apresentar o LÁPISPRO à minha escola"
+            title="Apresentar o Lapispro à minha escola"
             description="Uma sugestão de mensagem para a Direção da sua escola e uma apresentação institucional em PDF, de utilização facultativa."
         />
 

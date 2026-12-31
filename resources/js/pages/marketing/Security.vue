@@ -150,7 +150,7 @@ const measures = [
                         id="apresentar-escola"
                         class="text-xl font-semibold tracking-tight text-balance"
                     >
-                        Apresentar o LÁPISPRO à minha escola
+                        Apresentar o Lapispro à minha escola
                     </h2>
                     <p
                         class="mt-2 max-w-[62ch] leading-relaxed text-muted-foreground"

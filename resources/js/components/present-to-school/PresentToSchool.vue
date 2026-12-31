@@ -24,7 +24,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
 /**
- * «Apresentar o LÁPISPRO à minha escola» — as duas opções (a sugestão de
+ * «Apresentar o Lapispro à minha escola» — as duas opções (a sugestão de
  * mensagem e a apresentação institucional), iguais no site público e nas
  * Configurações.
  *
@@ -358,7 +358,7 @@ const legalLinks = [
                 </component>
                 <p class="mt-2 leading-relaxed text-muted-foreground">
                     Uma página A4 sobre as funcionalidades, a segurança e a
-                    proteção de dados do LÁPISPRO, para juntar à mensagem ou
+                    proteção de dados do Lapispro, para juntar à mensagem ou
                     entregar impressa.
                 </p>
                 <p class="mt-2 text-sm text-muted-foreground">
@@ -562,7 +562,7 @@ const legalLinks = [
             <p data-testid="present-to-school-note">
                 A utilização destes recursos é facultativa. Qualquer comunicação
                 com a Direção é realizada diretamente pelo professor, sem
-                intervenção do LÁPISPRO.
+                intervenção do Lapispro.
             </p>
             <nav aria-label="Documentação legal e de segurança">
                 <ul class="flex flex-wrap gap-x-5 gap-y-2">

@@ -21,7 +21,7 @@ const SITE = 'https://lapispro.com';
 describe('a minuta', () => {
     it('keeps the approved subject', () => {
         expect(MESSAGE_SUBJECT).toBe(
-            'Utilização do LÁPISPRO como ferramenta de apoio à atividade docente',
+            'Utilização do Lapispro como ferramenta de apoio à atividade docente',
         );
     });
 
@@ -30,7 +30,7 @@ describe('a minuta', () => {
 
         expect(paragraphs[0]).toBe('Exmo.(a) Senhor(a) Diretor(a),');
         expect(paragraphs[1]).toMatch(
-            /^No âmbito da minha atividade docente, pretendo utilizar o LÁPISPRO/,
+            /^No âmbito da minha atividade docente, pretendo utilizar o Lapispro/,
         );
         expect(paragraphs[2]).toMatch(
             /^Com esta ferramenta, procuro melhorar a qualidade da minha prática pedagógica/,
@@ -48,7 +48,7 @@ describe('a minuta', () => {
         expect(paragraphs[4]).toContain('solicito a anuência da Direção');
         expect(paragraphs[5].split('\n')).toEqual([
             'Para melhor conhecimento da plataforma, disponibilizo as seguintes ligações:',
-            'Apresentação do LÁPISPRO — https://lapispro.com',
+            'Apresentação do Lapispro — https://lapispro.com',
             'Segurança e proteção de dados — https://lapispro.com/seguranca',
             'Política de Privacidade — https://lapispro.com/privacidade',
             'Acordo de Tratamento de Dados — https://lapispro.com/tratamento-de-dados',

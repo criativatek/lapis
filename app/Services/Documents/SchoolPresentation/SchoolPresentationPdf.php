@@ -13,7 +13,7 @@ use BaconQrCode\Writer;
 use Illuminate\Support\Facades\View;
 
 /**
- * A apresentação institucional do LÁPISPRO — a folha A4 de «Apresentar o LÁPISPRO à minha escola».
+ * A apresentação institucional do Lapispro — a folha A4 de «Apresentar o Lapispro à minha escola».
  *
  * UM FICHEIRO ESTÁTICO, GERADO DAQUI. O PDF que o site serve está versionado em
  * `public/documentos/` e é produzido por `php artisan lapis:school-presentation-pdf` a partir da

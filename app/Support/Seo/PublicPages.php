@@ -127,8 +127,8 @@ class PublicPages
                 'Faltas a testes, elementos por realizar, «não aplicável» e alunos que chegam a meio do período: como cada caso muda a média e como evitar um zero que ninguém deu.'),
             self::guide('grelha-de-avaliacao-por-dominios', 'Grelha de avaliação por domínios: como montar | Lapispro',
                 'Dos critérios da escola à grelha da turma: domínios e pesos, elementos de avaliação, descritores por nível e as verificações que evitam surpresas no fim do período.'),
-            // «Apresentar o LÁPISPRO à minha escola»: um recurso, não um guia — sem Article nem lista de guias.
-            self::page('/recursos/apresentar-a-minha-escola', 'marketing/PresentToSchool', 'Apresentar o LÁPISPRO à minha escola | Lapispro',
+            // «Apresentar o Lapispro à minha escola»: um recurso, não um guia — sem Article nem lista de guias.
+            self::page('/recursos/apresentar-a-minha-escola', 'marketing/PresentToSchool', 'Apresentar o Lapispro à minha escola | Lapispro',
                 'Sugestão de mensagem para a Direção, para adaptar e copiar, e uma apresentação em PDF sobre as funcionalidades, a segurança e a proteção de dados.', 'monthly', '0.5'),
             self::page('/seguranca', 'marketing/Security', 'Segurança e proteção de dados de alunos | Lapispro',
                 'Pseudonimização, isolamento por organização, 2FA e passkeys, registo de operações e IA com dados pseudonimizados. RGPD desde a arquitetura.', 'monthly', '0.7'),

@@ -1,6 +1,6 @@
-# «Apresentar o LÁPISPRO à minha escola»
+# «Apresentar o Lapispro à minha escola»
 
-Recurso **facultativo e gratuito** para o professor que queira dar a conhecer o LÁPISPRO à Direção da
+Recurso **facultativo e gratuito** para o professor que queira dar a conhecer o Lapispro à Direção da
 sua escola. Público (sem registo) e em todos os planos.
 
 ## O que é

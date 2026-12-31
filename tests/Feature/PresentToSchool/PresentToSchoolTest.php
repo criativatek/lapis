@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * «Apresentar o LÁPISPRO à minha escola»: um recurso
+ * «Apresentar o Lapispro à minha escola»: um recurso
  * facultativo, público e de todos os planos, que só mostra. Aqui fica provado que qualquer pessoa
  * lhe chega — sem conta, no Base, no Pro e no período experimental — e que usá-lo, ou nunca o usar,
  * não escreve nada, não envia nada e não fala com ninguém lá fora.
@@ -52,7 +52,7 @@ class PresentToSchoolTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('marketing/PresentToSchool')
-                ->where('seoTitle', 'Apresentar o LÁPISPRO à minha escola | Lapispro')
+                ->where('seoTitle', 'Apresentar o Lapispro à minha escola | Lapispro')
                 ->where('siteUrl', 'https://lapispro.com')
                 ->where('pdfUrl', '/'.SchoolPresentationPdf::PUBLIC_PATH.'?v='.SchoolPresentationPdf::UPDATED_ON)
                 ->where('pdfSize', fn (?string $size): bool => $size !== null && str_ends_with($size, ' KB'))
@@ -184,7 +184,7 @@ class PresentToSchoolTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('help/Show')
-                ->where('article.title', 'Apresentar o LÁPISPRO à minha escola')
+                ->where('article.title', 'Apresentar o Lapispro à minha escola')
                 ->where('article.action.href', self::SETTINGS_PATH));
     }
 

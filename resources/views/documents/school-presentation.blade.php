@@ -1,5 +1,5 @@
 {{--
-    A apresentação institucional do LÁPISPRO (uma folha A4 vertical), impressa pelo dompdf.
+    A apresentação institucional do Lapispro (uma folha A4 vertical), impressa pelo dompdf.
     Fonte do ficheiro estático em public/documentos — ver SchoolPresentationPdf. Depois de editar:
     `php artisan lapis:school-presentation-pdf` e rever a folha.
 
@@ -11,9 +11,9 @@
 <html lang="pt-PT">
 <head>
     <meta charset="utf-8">
-    <title>LÁPISPRO — Tecnologia ao serviço da qualidade da educação</title>
+    <title>Lapispro — Tecnologia ao serviço da qualidade da educação</title>
     <meta name="author" content="HORIZONLEVEL, LDA.">
-    <meta name="subject" content="Apresentação institucional do LÁPISPRO">
+    <meta name="subject" content="Apresentação institucional do Lapispro">
     <style>
         @page { margin: 12mm 14mm 11mm 14mm; }
         * { box-sizing: border-box; }
@@ -51,7 +51,7 @@
     {{-- Cabeçalho: o logótipo oficial e a natureza do documento. --}}
     <table>
         <tr>
-            <td style="width: 60%;"><img src="{{ $logo }}" alt="LÁPISPRO" style="height: 8.2mm;"></td>
+            <td style="width: 60%;"><img src="{{ $logo }}" alt="Lapispro" style="height: 8.2mm;"></td>
             <td style="text-align: right; padding-top: 2.2mm;"><span class="eyebrow">Apresentação institucional</span></td>
         </tr>
     </table>
@@ -63,7 +63,7 @@
     </div>
 
     <p class="lead" style="margin-top: 4mm;">
-        O LÁPISPRO é uma plataforma portuguesa que reúne, num único lugar, o trabalho do professor com cada
+        O Lapispro é uma plataforma portuguesa que reúne, num único lugar, o trabalho do professor com cada
         turma e com cada aluno. Apoia-o com informação clara e rigorosa; as decisões pedagógicas pertencem-lhe
         sempre.
     </p>
@@ -183,7 +183,7 @@
         <table>
             <tr>
                 <td>
-                    <span class="slogan">LÁPISPRO</span> — A tecnologia apoia. O professor transforma.<br>
+                    <span class="slogan">Lapispro</span> — A tecnologia apoia. O professor transforma.<br>
                     HORIZONLEVEL, LDA. · <a href="{{ $site }}">{{ $siteLabel }}</a> · <a href="mailto:{{ $contactEmail }}">{{ $contactEmail }}</a>
                 </td>
                 <td style="text-align: right; width: 38%; vertical-align: bottom;">Atualizado a {{ $updatedOn }}</td>

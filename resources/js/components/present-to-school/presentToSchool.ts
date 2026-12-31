@@ -1,5 +1,5 @@
 /**
- * «Apresentar o LÁPISPRO à minha escola» — a sugestão de mensagem e o que a copia.
+ * «Apresentar o Lapispro à minha escola» — a sugestão de mensagem e o que a copia.
  *
  * TUDO ACONTECE NO NAVEGADOR. O texto, as alterações do professor e a cópia
  * nunca vão ao servidor: não há pedido, não há registo e não há envio. A
@@ -13,7 +13,7 @@
 export const SIGNATURE_PLACEHOLDER = '[Nome do docente]';
 
 export const MESSAGE_SUBJECT =
-    'Utilização do LÁPISPRO como ferramenta de apoio à atividade docente';
+    'Utilização do Lapispro como ferramenta de apoio à atividade docente';
 
 /** As ligações da minuta, pela ordem em que aparecem. */
 export function messageLinks(
@@ -22,7 +22,7 @@ export function messageLinks(
     const site = siteUrl.replace(/\/+$/, '');
 
     return [
-        { label: 'Apresentação do LÁPISPRO', url: site },
+        { label: 'Apresentação do Lapispro', url: site },
         { label: 'Segurança e proteção de dados', url: `${site}/seguranca` },
         { label: 'Política de Privacidade', url: `${site}/privacidade` },
         {
@@ -40,10 +40,10 @@ export function messageLinks(
 export function messageBody(siteUrl: string): string {
     return [
         'Exmo.(a) Senhor(a) Diretor(a),',
-        'No âmbito da minha atividade docente, pretendo utilizar o LÁPISPRO, uma plataforma portuguesa de apoio à organização do trabalho letivo, à avaliação das aprendizagens e ao acompanhamento pedagógico dos alunos.',
+        'No âmbito da minha atividade docente, pretendo utilizar o Lapispro, uma plataforma portuguesa de apoio à organização do trabalho letivo, à avaliação das aprendizagens e ao acompanhamento pedagógico dos alunos.',
         'Com esta ferramenta, procuro melhorar a qualidade da minha prática pedagógica, através de uma análise mais sistemática da evolução das aprendizagens, da identificação atempada de dificuldades e de uma intervenção mais individualizada e fundamentada.',
         'A plataforma foi concebida tendo em consideração os requisitos legais aplicáveis ao tratamento de dados pessoais dos alunos, designadamente os previstos no Regulamento Geral sobre a Proteção de Dados (RGPD), incorporando mecanismos de cifragem, pseudonimização, controlo de acessos e autenticação de dois fatores. A sua utilização individual não implica qualquer encargo financeiro para a escola ou agrupamento.',
-        'Neste enquadramento, e tendo presente o disposto no artigo 29.º do RGPD, solicito a anuência da Direção para a utilização do LÁPISPRO no âmbito das minhas funções docentes.',
+        'Neste enquadramento, e tendo presente o disposto no artigo 29.º do RGPD, solicito a anuência da Direção para a utilização do Lapispro no âmbito das minhas funções docentes.',
         [
             'Para melhor conhecimento da plataforma, disponibilizo as seguintes ligações:',
             ...messageLinks(siteUrl).map(

@@ -35,19 +35,19 @@ defineProps<{
                     </Link>
                     <span aria-hidden="true">›</span>
                     <span class="min-w-0 truncate"
-                        >Apresentar o LÁPISPRO à minha escola</span
+                        >Apresentar o Lapispro à minha escola</span
                     >
                 </nav>
 
                 <h1
                     class="mt-6 text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl"
                 >
-                    Apresentar o LÁPISPRO à minha escola
+                    Apresentar o Lapispro à minha escola
                 </h1>
                 <p
                     class="mt-5 max-w-[68ch] text-lg leading-relaxed text-muted-foreground"
                 >
-                    Se pretender dar a conhecer o LÁPISPRO à Direção da sua
+                    Se pretender dar a conhecer o Lapispro à Direção da sua
                     escola, disponibilizamos uma sugestão de mensagem que poderá
                     adaptar livremente, acompanhada de informação sobre as
                     funcionalidades, a segurança e a proteção de dados da

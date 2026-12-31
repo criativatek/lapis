@@ -8,7 +8,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Configurações › «Apresentar o LÁPISPRO à minha escola».
+ * Configurações › «Apresentar o Lapispro à minha escola».
  *
  * O mesmo recurso da página pública, para todos os planos (só `auth`: sem módulo, sem
  * `organization`, sem `usage:`). Só mostra: não escreve, não regista a visita e não sabe se o

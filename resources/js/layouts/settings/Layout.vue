@@ -38,7 +38,7 @@ const standardNavItems: NavItem[] = [
     },
 ];
 
-// «Apresentar o LÁPISPRO à minha escola»: facultativo, de todos os planos, sempre no fim — um
+// «Apresentar o Lapispro à minha escola»: facultativo, de todos os planos, sempre no fim — um
 // recurso para quem o procurar, nunca uma tarefa da conta.
 const presentToSchoolItem: NavItem = {
     title: 'Apresentar à minha escola',
