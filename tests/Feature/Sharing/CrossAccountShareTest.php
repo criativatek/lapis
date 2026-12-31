@@ -310,6 +310,26 @@ class CrossAccountShareTest extends TestCase
 
     // ------------------------------------------------------------------ o percurso completo
 
+    /**
+     * Uma mensagem com um disfarce seguido de milhares de pontos não rebenta a pré-visualização (o aviso
+     * não calcula o trecho) nem o envio (a recusa cita no máximo 60 carateres).
+     */
+    #[Test]
+    public function a_long_disguised_link_in_the_message_never_breaks_the_preview_nor_the_send(): void
+    {
+        $message = 'premio[.]xyz/'.str_repeat('.', 1900);
+
+        $preview = $this->preview($this->author, $this->authorOrg, $this->instrument, $message)->assertOk()->json();
+        $this->assertContains('Possível contacto (e-mail, telefone ou ligação) na mensagem.', $preview['warnings']);
+
+        $short = 'Veja premio[.]xyz/'.str_repeat('.', 400);
+        $this->send($this->author, $this->authorOrg, $this->instrument, 'destinataria@example.test', $short)
+            ->assertSessionHasErrors('message');
+        $error = (string) session('errors')->first('message');
+        $this->assertStringContainsString('premio[.]xyz/', $error);
+        $this->assertLessThan(300, mb_strlen($error));
+    }
+
     #[Test]
     public function a_pro_account_shares_with_a_pro_account_of_another_school_who_accepts_and_copies(): void
     {

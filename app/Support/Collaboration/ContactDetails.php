@@ -44,47 +44,120 @@ final class ContactDetails
 
     public static function hasLink(string $text): bool
     {
-        return self::linkFragment($text) !== null;
+        return self::detectLink($text) !== null;
     }
 
     public static function in(string $text): bool
     {
-        return self::contactFragment($text) !== null;
+        return self::detectContact($text) !== null;
     }
 
     /**
-     * O trecho que faz do texto uma ligação (para a mensagem de recusa o citar), ou nulo.
+     * O trecho que faz do texto uma ligação, para a mensagem de recusa o citar, ou nulo. Só quem constrói a
+     * mensagem o pede: `hasLink` e `in` não calculam o trecho.
      */
     public static function linkFragment(string $text): ?string
     {
+        $found = self::detectLink($text);
+
+        return $found === null ? null : self::quoted($text, $found);
+    }
+
+    /**
+     * O trecho que é um contacto — uma ligação, um endereço de email ou um telefone —, ou nulo.
+     */
+    public static function contactFragment(string $text): ?string
+    {
+        $found = self::detectContact($text);
+
+        return $found === null ? null : self::quoted($text, $found);
+    }
+
+    /**
+     * @return array{string, bool}|null o trecho e se veio do texto preparado (então tem de se procurar no escrito)
+     */
+    private static function detectContact(string $text): ?array
+    {
+        // Um `@` em qualquer sítio, ou um número de telefone (nove algarismos; um ano letivo, «2026-2027»,
+        // tem oito).
+        if (preg_match('/[@＠]/u', $text, $at, PREG_OFFSET_CAPTURE) === 1) {
+            return [self::tokenAround($text, $at[0][1]), false];
+        }
+
+        if (preg_match('/\d(?:[\s.\-()]*\d){8,}/u', $text, $phone) === 1) {
+            return [$phone[0], false];
+        }
+
+        return self::detectLink($text);
+    }
+
+    /**
+     * @return array{string, bool}|null
+     */
+    private static function detectLink(string $text): ?array
+    {
         // A expressão antiga inteira, sobre o texto tal como foi escrito: um esquema, `www.`, `://` em
         // qualquer sítio, e as terminações de sempre. Nada do que ela recusava passa.
-        foreach (['~\S*(?:https?:|www\.|://)\S*~iu', '~[\p{L}\p{N}_-]+\.(?:'.self::OLD_TLDS.')\b~iu'] as $pattern) {
-            if (preg_match($pattern, $text, $old) === 1) {
-                return $old[0];
-            }
+        if (preg_match('~https?:|www\.|://~iu', $text, $scheme, PREG_OFFSET_CAPTURE) === 1) {
+            return [self::tokenAround($text, $scheme[0][1]), false];
+        }
+
+        if (preg_match('~[\p{L}\p{N}_-]+\.(?:'.self::OLD_TLDS.')\b~iu', $text, $old) === 1) {
+            return [$old[0], false];
         }
 
         $prepared = self::prepared($text);
-        $found = null;
         $boundary = '(?<![\p{L}\p{N}_-])';
 
+        // `www.` disfarçado (`www[.]exemplo`), que só aparece depois de preparar o texto.
+        if (preg_match('~'.$boundary.'www\.~iu', $prepared, $www, PREG_OFFSET_CAPTURE) === 1) {
+            return [self::tokenAround($prepared, $www[0][1]), true];
+        }
+
         foreach ([
-            '~(?:https?:|[a-z][a-z0-9+.\-]*://)\S*~iu',
-            '~'.$boundary.'www\.\S*~iu',
             '~'.$boundary.'\d{1,3}(?:\.\d{1,3}){3}(?!\d)~u',
             '~[\p{L}\p{N}_-]+\.(?:'.self::OLD_TLDS.')\b~iu',
         ] as $pattern) {
             if (preg_match($pattern, $prepared, $match) === 1) {
-                $found = $match[0];
-
-                break;
+                return [$match[0], true];
             }
         }
 
-        $found ??= self::domainIn($prepared);
+        $domain = self::domainIn($prepared);
 
-        return $found === null ? null : self::inOriginal($text, $found);
+        return $domain === null ? null : [$domain, true];
+    }
+
+    /** A palavra (sem espaços) do texto que contém a posição `$offset` (em bytes). */
+    private static function tokenAround(string $text, int $offset): string
+    {
+        $before = (string) preg_replace('/^.*\s/su', '', substr($text, 0, $offset));
+        $after = (string) preg_replace('/\s.*$/su', '', substr($text, $offset));
+
+        return $before.$after;
+    }
+
+    /**
+     * A citação para a mensagem: no máximo 60 carateres e, se o trecho veio do texto preparado, tal como
+     * está no texto escrito. Nunca falha: sem correspondência, ou com um erro da expressão, cita o trecho
+     * preparado.
+     *
+     * @param  array{string, bool}  $found
+     */
+    private static function quoted(string $text, array $found): string
+    {
+        [$fragment, $prepared] = $found;
+        $fragment = mb_substr($fragment, 0, 60);
+
+        if (! $prepared) {
+            return $fragment;
+        }
+
+        try {
+            return mb_substr(self::inOriginal($text, $fragment), 0, 60);
+        } catch (\Throwable) {
+            return $fragment;
+        }
     }
 
     /**
@@ -108,22 +181,9 @@ final class ContactDetails
             };
         }
 
-        return preg_match('~'.$pattern.'~iu', $text, $match) === 1 ? $match[0] : $fragment;
-    }
+        $result = @preg_match('~'.$pattern.'~iu', $text, $match);
 
-    /**
-     * O trecho que é um contacto — uma ligação, um endereço de email ou um telefone —, ou nulo.
-     */
-    public static function contactFragment(string $text): ?string
-    {
-        // Um número de telefone português tem nove algarismos; um ano letivo («2026-2027») tem oito.
-        foreach (['/\S*[@＠]\S*/u', '/\d(?:[\s.\-()]*\d){8,}/u'] as $pattern) {
-            if (preg_match($pattern, $text, $match) === 1) {
-                return $match[0];
-            }
-        }
-
-        return self::linkFragment($text);
+        return $result === 1 ? $match[0] : $fragment;
     }
 
     /**
@@ -172,14 +232,20 @@ final class ContactDetails
             return $withPath[0];
         }
 
-        // Uma palavra com maiúscula, um ponto e uma palavra escolar com maiúscula («Agrupamento.Digital»,
-        // «Projeto.Global») é texto, não um endereço. Só estas palavras: «Premio.Xyz» é um endereço.
-        if (preg_match_all('~'.$boundary.'('.$label.')'.$subdomains.'\.('.self::KNOWN_TLDS.')'.$end.'~iu', $prepared, $matches, PREG_SET_ORDER) > 0) {
+        // Duas palavras com maiúscula separadas por um ponto, a segunda escolar («Agrupamento.Digital»,
+        // «Projeto.Global»), são texto: só com exatamente duas etiquetas, a primeira só de letras, e sem
+        // `/`, `?`, `:` logo a seguir. «Premio.Xyz», «Premio.App/ganhar» e «Aceda.lapispro-seguro.Info» são
+        // endereços.
+        if (preg_match_all('~'.$boundary.'('.$label.')('.$subdomains.')\.('.self::KNOWN_TLDS.')'.$end.'~iu', $prepared, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) > 0) {
             foreach ($matches as $match) {
-                $words = preg_match('/^\p{Lu}/u', $match[1]) === 1 && in_array($match[2], self::SCHOOL_WORD_TLDS, true);
+                $after = substr($prepared, $match[0][1] + strlen($match[0][0]), 1);
+                $words = $match[2][0] === ''
+                    && preg_match('/^\p{Lu}\p{L}*$/u', $match[1][0]) === 1
+                    && in_array($match[3][0], self::SCHOOL_WORD_TLDS, true)
+                    && ! in_array($after, ['/', '?', ':'], true);
 
                 if (! $words) {
-                    return $match[0];
+                    return $match[0][0];
                 }
             }
         }
