@@ -5,6 +5,7 @@ namespace Tests\Feature\Legal;
 use App\Models\LegalAcceptance;
 use App\Models\User;
 use App\Support\Legal\LegalDocuments;
+use App\Support\Legal\LegalVersions;
 use App\Support\Legal\PrivacyVersion;
 use App\Support\Legal\TransversalAcceptance;
 use Carbon\CarbonImmutable;
@@ -284,6 +285,29 @@ class AiTextsLegalVersionTest extends TestCase
         foreach ($this->documents() as $document) {
             $this->assertSame(self::DATE, $document['effective_from']);
         }
+    }
+
+    /** Uma data futura não muda o que está em vigor, mas a versão que vem já se lê por data, para ser apreciada. */
+    #[Test]
+    public function a_future_date_can_be_read_by_date_before_it_comes_into_force(): void
+    {
+        $this->date(null);
+        $current = $this->encoded($this->documents());
+
+        $this->date('2027-01-20');
+
+        $this->assertSame($current, $this->encoded($this->documents()));
+
+        foreach (['terms', 'privacy', 'processing', 'subprocessors'] as $document) {
+            $this->assertContains('2027-01-20', LegalVersions::dates($document));
+            $future = LegalVersions::document($document, '2027-01-20');
+            $this->assertNotNull($future);
+            $this->assertTrue($future['preview']);
+        }
+
+        $privacy = LegalVersions::document('privacy', '2027-01-20');
+        $this->assertNotNull($privacy);
+        $this->assertContains(self::REPLACED['privacy']['Inteligência artificial'][array_key_first(self::REPLACED['privacy']['Inteligência artificial'])][1], $this->sections($privacy)['Inteligência artificial']);
     }
 
     #[Test]
