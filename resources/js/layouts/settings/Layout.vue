@@ -38,6 +38,13 @@ const standardNavItems: NavItem[] = [
     },
 ];
 
+// «Apresentar o LÁPISPRO à minha escola»: facultativo, de todos os planos, sempre no fim — um
+// recurso para quem o procurar, nunca uma tarefa da conta.
+const presentToSchoolItem: NavItem = {
+    title: 'Apresentar à minha escola',
+    href: '/settings/apresentar-a-minha-escola',
+};
+
 const educationLevelsItem: NavItem = {
     title: 'Níveis de ensino',
     href: '/settings/education-levels',
@@ -45,7 +52,7 @@ const educationLevelsItem: NavItem = {
 
 // Com a disponibilização ligada (`teachingLevels`), «Níveis de ensino» é de todos e fica logo a
 // seguir ao Perfil. Sem ela, só existe para quem tem a capacidade do Ensino Superior.
-const sidebarNavItems = computed<NavItem[]>(() => {
+const accountNavItems = computed<NavItem[]>(() => {
     const baseNavItems = page.props.personalAiSettings
         ? [
               ...standardNavItems,
@@ -63,6 +70,11 @@ const sidebarNavItems = computed<NavItem[]>(() => {
         ? [...baseNavItems, educationLevelsItem]
         : baseNavItems;
 });
+
+const sidebarNavItems = computed<NavItem[]>(() => [
+    ...accountNavItems.value,
+    presentToSchoolItem,
+]);
 
 const { isCurrentOrParentUrl } = useCurrentUrl();
 

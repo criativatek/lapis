@@ -5,6 +5,7 @@ use App\Http\Controllers\Settings\CheckoutController;
 use App\Http\Controllers\Settings\EducationLevelsController;
 use App\Http\Controllers\Settings\LapisPresenceController;
 use App\Http\Controllers\Settings\PlanController;
+use App\Http\Controllers\Settings\PresentToSchoolController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SchoolIdentityController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -33,6 +34,10 @@ Route::middleware(['auth'])->group(function () {
     // como o encerramento: atua sempre sobre a pessoa autenticada. Sem
     // `verified`: opor-se nunca pode depender de confirmar o email.
     Route::put('settings/usage-metrics', [UsageMetricsController::class, 'update'])->name('settings.usage-metrics.update');
+
+    // «Apresentar o LÁPISPRO à minha escola»: facultativo, em todos os planos, só leitura. Sem
+    // `verified` nem módulo — é o mesmo recurso que a página pública dá a quem não tem conta.
+    Route::get('settings/apresentar-a-minha-escola', PresentToSchoolController::class)->name('settings.present-to-school');
 
     // A presença do «Lápis»: preferência da própria pessoa (404 com o interruptor desligado).
     Route::put('settings/lapis-presence', [LapisPresenceController::class, 'update'])->name('settings.lapis-presence.update');
