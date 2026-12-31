@@ -12,7 +12,7 @@ const { passthrough, posted } = vi.hoisted(() => ({
                 () =>
                     h(tag, attrs, slots.default?.()),
         }),
-    posted: [] as Array<{ url: string; optOut: boolean }>,
+    posted: [] as Array<{ url: string; optOut: boolean; share?: unknown }>,
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -24,7 +24,11 @@ vi.mock('@inertiajs/vue3', () => ({
             ...data,
             processing: false,
             post: (url: string) => {
-                posted.push({ url, optOut: Boolean(state.opt_out) });
+                posted.push({
+                    url,
+                    optOut: Boolean(state.opt_out),
+                    share: state.share,
+                });
             },
         });
 
@@ -48,6 +52,7 @@ vi.mock('@/routes/verification', () => ({
 
 const open = {
     state: 'open' as const,
+    share: '01SHAREULID',
     senderName: 'Autora Fictícia',
     expiresOn: '29/10/2026',
     canJoin: true,
@@ -101,7 +106,11 @@ describe('auth/MaterialShareInvitation', () => {
         await wrapper.get('form').trigger('submit');
 
         expect(posted).toEqual([
-            { url: '/partilhas/convite/recusar', optOut: false },
+            {
+                url: '/partilhas/convite/recusar',
+                optOut: false,
+                share: '01SHAREULID',
+            },
         ]);
         expect(
             wrapper.get('[data-testid="invitation-decline"]').classes(),
@@ -141,7 +150,11 @@ describe('auth/MaterialShareInvitation', () => {
         );
         await wrapper.get('form').trigger('submit');
         expect(posted).toEqual([
-            { url: '/partilhas/convite/recusar', optOut: true },
+            {
+                url: '/partilhas/convite/recusar',
+                optOut: true,
+                share: '01SHAREULID',
+            },
         ]);
         wrapper.unmount();
     });
@@ -173,6 +186,19 @@ describe('auth/MaterialShareInvitation', () => {
         expect(
             wrapper.get('[data-testid="invitation-resend"]').attributes('href'),
         ).toBe('/email/verification-notification');
+        expect(wrapper.find('[data-testid="invitation-resent"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it('confirms that a new confirmation link was sent', () => {
+        const wrapper = mount(MaterialShareInvitation, {
+            props: { ...open, viewer: 'unverified', verificationSent: true },
+        });
+
+        expect(wrapper.get('[data-testid="invitation-resent"]').text()).toBe(
+            'Enviámos uma nova ligação de confirmação para o endereço desta conta.',
+        );
     });
 
     it('says where to unblock the sender, or to turn invitations back on', () => {
@@ -197,6 +223,7 @@ describe('auth/MaterialShareInvitation', () => {
         const wrapper = mount(MaterialShareInvitation, {
             props: {
                 state: 'declined',
+                share: '01SHAREULID',
                 optedOut: false,
                 canOptOut: true,
                 expiresOn: '29/10/2026',
@@ -217,7 +244,11 @@ describe('auth/MaterialShareInvitation', () => {
             .get('[data-testid="invitation-opt-out-only"]')
             .trigger('click');
         expect(posted).toEqual([
-            { url: '/partilhas/convite/recusar', optOut: true },
+            {
+                url: '/partilhas/convite/recusar',
+                optOut: true,
+                share: '01SHAREULID',
+            },
         ]);
         wrapper.unmount();
     });

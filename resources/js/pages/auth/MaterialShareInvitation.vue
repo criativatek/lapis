@@ -23,12 +23,15 @@ import { send } from '@/routes/verification';
  */
 const props = defineProps<{
     state: 'open' | 'declined' | 'invalid';
+    // A partilha que esta página mostra: a recusa leva-a, e o servidor só responde a essa.
+    share?: string;
     senderName?: string;
     expiresOn?: string;
     canJoin?: boolean;
     viewer?: 'guest' | 'other' | 'unverified' | 'blocked' | 'not-accepting';
     optedOut?: boolean;
     canOptOut?: boolean;
+    verificationSent?: boolean;
 }>();
 
 defineOptions({
@@ -40,7 +43,7 @@ defineOptions({
 
 const DECLINE_URL = '/partilhas/convite/recusar';
 
-const form = useForm({ opt_out: false });
+const form = useForm({ opt_out: false, share: props.share ?? '' });
 const optOutId = useId();
 const declineHeading = ref<HTMLElement | null>(null);
 
@@ -219,6 +222,15 @@ onMounted(() => {
                     >Reenviar a ligação de confirmação</Link
                 >
             </Button>
+            <p
+                v-if="verificationSent"
+                class="text-sm font-medium text-green-700 dark:text-green-400"
+                role="status"
+                data-testid="invitation-resent"
+            >
+                Enviámos uma nova ligação de confirmação para o endereço desta
+                conta.
+            </p>
         </div>
         <p
             v-else-if="canJoin && viewer === 'blocked'"
