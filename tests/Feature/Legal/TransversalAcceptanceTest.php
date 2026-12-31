@@ -389,6 +389,15 @@ class TransversalAcceptanceTest extends TestCase
             'X-Inertia-Partial-Component' => 'Dashboard',
             'X-Inertia-Partial-Data' => 'nav',
         ])->get('/dashboard')->assertOk()->assertJsonPath('props.legalAcceptancePending', true);
+
+        // Aceite, o recarregamento parcial seguinte diz que já não há nada por aceitar: a faixa sai.
+        $this->flushHeaders()->accept()->assertRedirect();
+        $this->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => (string) $version,
+            'X-Inertia-Partial-Component' => 'Dashboard',
+            'X-Inertia-Partial-Data' => 'nav',
+        ])->get('/dashboard')->assertOk()->assertJsonPath('props.legalAcceptancePending', false);
     }
 
     #[Test]

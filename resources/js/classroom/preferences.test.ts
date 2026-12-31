@@ -789,6 +789,36 @@ describe('opção C — revisão independente (correções)', () => {
         vi.useRealTimers();
     });
 
+    it('com as condições por aceitar, uma alteração nova não duplica o pedido que espera na fila', async () => {
+        const notify = vi.fn();
+        let calls = 0;
+        const transport: ClassroomTransport = {
+            ...fakeServer().transport,
+            saveSettings: async () => {
+                calls += 1;
+
+                return {
+                    ok: false,
+                    status: 403,
+                    data: {
+                        reason: 'legal_acceptance',
+                        message: 'Aceite primeiro as condições.',
+                    },
+                };
+            },
+        };
+        const store = createClassroomStore('scope-a', { transport, notify });
+
+        store.updatePrefs({ ambiente: 'noite' });
+        await store.settled();
+        store.updatePrefs({ ambiente: 'imaginacao' });
+        await store.settled();
+
+        expect(calls).toBe(1);
+        expect(store.state.prefs.ambiente).toBe('imaginacao');
+        expect(notify).toHaveBeenCalledWith(SYNC_MESSAGES.legalAcceptance);
+    });
+
     it('uma recusa por a sessão ter mudado (409 sem revisão) não apaga as preferências locais', async () => {
         const notify = vi.fn();
         const transport: ClassroomTransport = {

@@ -719,8 +719,8 @@ export function createClassroomStore(
             queuedKeys.delete(key);
             const outcome = await job();
 
-            // A tentar de novo: fica outra vez marcado, para não se duplicar.
-            if (outcome === 'retry') {
+            // A tentar de novo, ou à espera na fila (condições por aceitar): fica outra vez marcado, para não se duplicar.
+            if (outcome === 'retry' || outcome === 'hold') {
                 queuedKeys.add(key);
             }
 

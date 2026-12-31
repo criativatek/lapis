@@ -1139,7 +1139,7 @@ como estava — documentos, versões, registo, props (`TermsResponsibilityLegalV
   encontrável pelo nome, deixar de receber avisos por email ou convites, dispensar avisos, denunciar, recusar, anular ou
   desistir de pedidos de colaboração), pede ou cancela o encerramento da conta e termina sessão. Só criar e alterar
   informação fica suspenso até aceitar (`RequireCurrentLegalAcceptance`, lista do que é permitido;
-  `LegalAcceptanceRouteMatrixTest` percorre as rotas). Uma gravação recusada mostra o aviso uma vez por sessão; a
+  `LegalAcceptanceRouteMatrixTest` percorre as rotas). Cada gravação recusada mostra o aviso (com um identificador fixo, substitui o anterior em vez de se empilhar); a
   faixa de pendente substitui, enquanto durar, os avisos de versões. Nada é apagado, e a subscrição, os códigos, as concessões
   e os acessos mantêm-se. A exportação das pautas para o INOVAR fica suspensa (confirma a pauta), e os DELETE que
   repõem (turma ou grupo arquivados, a ajuda inicial) também. As páginas públicas nunca são interrompidas.
@@ -1210,6 +1210,9 @@ garante a ordem). Mudar o texto da remissão obriga a mudar o sufixo (`the_remis
 e depois `RequireCurrentLegalAcceptance`.
 
 **Procedimentos de seguimento (ainda manuais).**
+
+- *Sala de Aula* (desligada em produção): uma alteração recusada por condições por aceitar fica na fila e diz o motivo,
+  mas a Sala de Aula não tem ligação para as aceitar. Acrescentá-la é pré-requisito para a ligar.
 
 - *Nova aceitação por uma alteração futura dos Termos ou do Acordo* (`*_ACCEPTANCE_REQUIRED_FROM`): o anúncio de 7 dias
   que os Termos prometem não é gerado por estas chaves. Antes de as usar: (1) publicar a versão nova do documento com a

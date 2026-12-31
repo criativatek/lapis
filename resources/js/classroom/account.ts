@@ -196,7 +196,8 @@ export function createSyncQueue(
     notify: (message: string) => void,
     delays: readonly number[] = [5_000, 15_000, 30_000, 60_000],
 ) {
-    // `hold`: fica à cabeça, sem novas tentativas sozinhas, até uma alteração nova ou um «Tentar outra vez».
+    // `hold`: fica à cabeça, sem novas tentativas sozinhas, até uma alteração nova ou uma chamada a `retry()` (a página
+    // chama-o quando a ligação volta). A Sala de Aula ainda não tem ligação para aceitar as condições (docs/legal.md).
     type Job = () => Promise<'done' | 'retry' | 'drop' | 'hold'>;
     const jobs: Job[] = [];
     let current: Promise<void> | null = null;
