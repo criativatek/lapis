@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Actions\Sharing\CrossAccountShares;
 use App\Models\AcademicYear;
+use App\Models\AccountClosureIncident;
 use App\Models\SchoolClass;
 use App\Models\SupportCategory;
 use App\Models\SupportRequest;
@@ -207,6 +208,13 @@ class HandleInertiaRequests extends Middleware
                     // nas outras páginas a faixa só precisa da linha e da dispensa.
                     $request->routeIs('dashboard', 'settings.plan.edit'),
                 )]),
+            // O alerta do Backoffice: quantos encerramentos de conta pedem atenção (pendentes porque
+            // um ficheiro não saiu, ou resolvidos por confirmar). Só uma contagem, só nas páginas do
+            // backoffice e só para um administrador da plataforma: fora disso a chave não existe e as
+            // props partilhadas ficam byte a byte como eram.
+            ...($user === null || ! $request->routeIs('admin.*') || ! $user->isPlatformAdmin()
+                ? []
+                : ['adminAlerts' => fn (): array => ['closureIncidents' => AccountClosureIncident::query()->needingAttention()->count()]]),
             // A turma de demonstração: só a chave, e só ligada (`lapis.demo_class_enabled`).
             // Desligada, as props partilhadas ficam byte a byte como eram.
             ...(! RequireDemoClass::enabled() ? [] : ['demoClassEnabled' => true]),
