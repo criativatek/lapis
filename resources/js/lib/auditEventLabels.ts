@@ -194,6 +194,8 @@ const labels: Record<string, string> = {
         'Oposição à recolha de métricas retirada',
     'commercial.voucher_redeemed': 'Código promocional usado',
     'commercial.payment_requested': 'Pagamento por transferência pedido',
+    'ai.organization_switched_off': 'IA desligada nesta organização, a pedido',
+    'ai.organization_switched_on': 'IA disponível outra vez nesta organização',
     'commercial.payment_marked_internal_test': 'Pedido de teste interno',
     'commercial.expired_request_confirmed':
         'Pagamento confirmado depois do prazo do pedido',

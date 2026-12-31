@@ -115,6 +115,9 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         Route::get('commercial/{organization}', [AdminCommercialController::class, 'show'])->name('commercial.show');
         Route::post('commercial/{organization}/condition', [AdminCommercialController::class, 'setCommercialCondition'])->name('commercial.condition');
         Route::post('commercial/{organization}/payments', [AdminCommercialController::class, 'storePayment'])->name('commercial.payments.store');
+        // Desligar e voltar a ligar a IA da organização, a pedido dela.
+        Route::post('commercial/{organization}/ai/off', [AdminCommercialController::class, 'switchAiOff'])->name('commercial.ai.off');
+        Route::post('commercial/{organization}/ai/on', [AdminCommercialController::class, 'switchAiOn'])->name('commercial.ai.on');
 
         // Admin > Encerramentos: os encerramentos de conta pendentes porque um ficheiro não saiu.
         // «Tentar novamente agora» conclui o encerramento de uma conta já devida, por isso tem

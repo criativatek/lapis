@@ -921,3 +921,25 @@ Exceção exclusivamente comercial e financeira, configurada só no servidor por
 **Aviso informativo.** Com `LAPIS_AI_BUDGET_EXEMPT_ALERT_CENTS`, um registo `ai.budget_exempt_alert` a 1×, 2×, … do valor, uma vez por múltiplo e por mês. Não bloqueia.
 
 **Limites conhecidos.** Os preços são os de tabela do ficheiro de configuração e têm de ser mantidos; escalões por volume de contexto não são modelados. A fatura do fornecedor segue o relógio e o câmbio dele; um limite de gasto na consola do fornecedor é uma segunda barreira recomendável. `isAvailable()` não consulta o orçamento: o botão aparece e o pedido é recusado com a mensagem.
+
+## Desligar a IA de uma organização, a pedido
+
+Uma organização pode pedir que a IA fique desligada. O efeito usa o que já existia: uma exceção
+`organization_module_overrides` com `enabled = false` numa chave de IA faz o `AiGateway::isEntitled` recusar o pedido
+(`not_entitled`; o ecrã mostra o motivo `plan`), mesmo a uma conta excecionada e mesmo com uma concessão temporária.
+
+- **Onde:** Backoffice, ficha comercial da conta, «Inteligência artificial» → «Desligar a IA nesta organização» / «Voltar
+  a ligar a IA» (só administradores da plataforma; motivo obrigatório). No servidor:
+  `php artisan lapis:organization-ai --organization=<ULID ou id> --off|--on --reason="…" [--operator-id=N] [--apply]`
+  (sem `--apply` só descreve; nunca imprime nomes nem emails).
+- **O que escreve** (`App\Actions\Ai\SwitchOrganizationAi`): numa só transação, as exceções desligadas nas sete chaves que
+  dão acesso a um motor — `help_assistant`, `ai_pedagogical_analysis`, `ai_assessment`, `ai_followup`, `ai_strategies`,
+  `ai_reports` e a histórica `ai_assistance` —, com o motivo fixo «IA desligada a pedido da organização». As chaves de
+  administração (`ai_governance`, `ai_institutional_pool`) não mudam.
+- **O que havia antes volta.** Há uma exceção por módulo e organização; se já existia uma numa destas chaves (uma
+  concessão, por exemplo), o seu estado fica no evento de desligar e é reposto ao ligar. As exceções que só existiam por
+  esta ação são retiradas.
+- **Idempotente:** desligar o que já está desligado, ou ligar o que não foi desligado por aqui, não escreve nada.
+- **Auditoria:** `ai.organization_switched_off` e `ai.organization_switched_on`, com o motivo, o canal e as exceções
+  anteriores nas propriedades. O dono da conta lê só «IA desligada nesta organização, a pedido» (ou «IA disponível outra
+  vez nesta organização»), «por Lapispro»; o motivo e o autor ficam no Backoffice.

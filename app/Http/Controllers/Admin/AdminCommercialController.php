@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Ai\SwitchOrganizationAi;
 use App\Actions\Commercial\ConfirmBankTransferRequest;
 use App\Actions\Commercial\CorrectSubscriptionPayment;
 use App\Actions\Commercial\RecordSubscriptionPayment;
@@ -13,6 +14,7 @@ use App\Http\Requests\Admin\CorrectPaymentRequest;
 use App\Http\Requests\Admin\MarkInternalTestRequest;
 use App\Http\Requests\Admin\RecordPaymentRequest;
 use App\Http\Requests\Admin\SetCommercialConditionRequest;
+use App\Http\Requests\Admin\SwitchOrganizationAiRequest;
 use App\Mail\BankTransferConfirmedMail;
 use App\Models\AuditEvent;
 use App\Models\BillingProfile;
@@ -429,6 +431,10 @@ class AdminCommercialController extends Controller
             // confirmado ou ainda em reserva. É o que responde, sem SQL, à
             // pergunta «esta conta é mesmo fundadora, e é a número quantos?».
             'founderSeat' => $this->founderSeatPayload($organization),
+
+            // A IA desta organização, desligada a pedido dela (`SwitchOrganizationAi`):
+            // o estado, e — só aqui, no Backoffice — o motivo e quem o fez.
+            'aiSwitch' => $this->aiSwitchPayload($organization),
         ]);
     }
 
@@ -583,6 +589,35 @@ class AdminCommercialController extends Controller
         return back();
     }
 
+    /**
+     * Desligar toda a IA desta organização, a pedido dela. Ver `SwitchOrganizationAi`.
+     */
+    public function switchAiOff(SwitchOrganizationAiRequest $request, Organization $organization, SwitchOrganizationAi $switch): RedirectResponse
+    {
+        $changed = $switch->off($organization, $this->user(), (string) $request->validated('reason'));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $changed
+            ? __('IA desligada nesta organização. Nenhum pedido de IA é aceite até voltar a ser ligada.')
+            : __('A IA desta organização já estava desligada.')]);
+
+        return back();
+    }
+
+    /**
+     * Voltar a ligar a IA desta organização: retira as exceções que a desligaram e
+     * repõe as que lá estavam antes. Ver `SwitchOrganizationAi`.
+     */
+    public function switchAiOn(SwitchOrganizationAiRequest $request, Organization $organization, SwitchOrganizationAi $switch): RedirectResponse
+    {
+        $changed = $switch->on($organization, $this->user(), (string) $request->validated('reason'));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $changed
+            ? __('IA ligada outra vez nesta organização, nas condições do plano.')
+            : __('A IA desta organização não estava desligada por este botão.')]);
+
+        return back();
+    }
+
     public function refundPayment(CorrectPaymentRequest $request, string $payment): RedirectResponse
     {
         return $this->correct($request, $payment, refund: true);
@@ -658,6 +693,10 @@ class AdminCommercialController extends Controller
         'commercial.founder_seat_claimed',
         'commercial.founder_seat_confirmed',
         'commercial.founder_seat_released',
+        // A IA desligada (e ligada outra vez) a pedido da organização: o motivo
+        // e o autor vêem-se aqui; o dono da conta lê uma indicação neutra.
+        SwitchOrganizationAi::SWITCHED_OFF_EVENT,
+        SwitchOrganizationAi::SWITCHED_ON_EVENT,
         'admin.plan_changed',
         'admin.subscription_suspended',
         'admin.subscription_reactivated',
@@ -796,6 +835,26 @@ class AdminCommercialController extends Controller
                 fn (SubscriptionStatus $status): array => ['value' => $status->value, 'label' => $status->label()],
                 SubscriptionStatus::cases(),
             ),
+        ];
+    }
+
+    /**
+     * O estado da IA desta organização para o Backoffice: desligada ou não, e, se
+     * sim, desde quando, por quem e porquê (do último evento de desligar).
+     *
+     * @return array{off: bool, since: string|null, by: string|null, reason: string|null}
+     */
+    protected function aiSwitchPayload(Organization $organization): array
+    {
+        $switch = app(SwitchOrganizationAi::class);
+        $off = $switch->isOff($organization);
+        $event = $off ? $switch->lastSwitchOff($organization) : null;
+
+        return [
+            'off' => $off,
+            'since' => $event?->created_at->toDateTimeString(),
+            'by' => $event?->causer?->name,
+            'reason' => is_string($event?->properties['reason'] ?? null) ? $event->properties['reason'] : null,
         ];
     }
 

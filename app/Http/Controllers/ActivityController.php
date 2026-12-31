@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Ai\SwitchOrganizationAi;
 use App\Models\AuditEvent;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,11 +75,20 @@ class ActivityController extends Controller
                 $technicalAccess = isset($event->properties['acting_as_user_id'])
                     && (int) $event->causer_id !== (int) $viewer->getKey();
 
+                // Desligar ou voltar a ligar a IA da organização é um ato da
+                // plataforma, a pedido da organização: fora do Backoffice o autor é
+                // só «Lapispro», nunca o nome do administrador.
+                $platformAct = in_array($event->event, SwitchOrganizationAi::AUDIT_EVENTS, true);
+
                 return [
                     'ulid' => $event->ulid,
                     'event' => $event->event,
                     'summary' => $event->summary,
-                    'causer' => $technicalAccess ? 'Suporte técnico Lapispro' : $event->causer?->name,
+                    'causer' => match (true) {
+                        $platformAct => SwitchOrganizationAi::PLATFORM_AUTHOR,
+                        $technicalAccess => 'Suporte técnico Lapispro',
+                        default => $event->causer?->name,
+                    },
                     'technical_access' => $technicalAccess,
                     'subject_type' => $event->subject_type,
                     'at' => $event->created_at->toIso8601String(),

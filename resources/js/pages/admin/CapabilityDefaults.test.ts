@@ -86,6 +86,7 @@ const account = (
             options: { conditions: [], methods: [], statuses: [] },
             condition_locked: false,
             founderSeat: null,
+            aiSwitch: { off: false, since: null, by: null, reason: null },
             capabilityModules: modules,
             capabilityGrants,
             capabilityDefaults,

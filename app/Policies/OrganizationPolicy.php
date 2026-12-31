@@ -46,6 +46,15 @@ class OrganizationPolicy
         return $user->owns($organization);
     }
 
+    /**
+     * Desligar ou voltar a ligar a IA da organização (`SwitchOrganizationAi`): só
+     * a plataforma, no Backoffice. A organização pede; não é ela que o faz.
+     */
+    public function switchAi(User $user, Organization $organization): bool
+    {
+        return $user->isPlatformAdmin();
+    }
+
     protected function belongsTo(User $user, Organization $organization): bool
     {
         return $user->owns($organization)
