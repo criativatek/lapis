@@ -994,7 +994,7 @@ export function createClassroomStore(
     async function learnUlid(
         id: string,
         entry: TrackedItem,
-    ): Promise<'done' | 'retry' | 'drop' | 'known' | 'changed'> {
+    ): Promise<'done' | 'retry' | 'drop' | 'hold' | 'known' | 'changed'> {
         if (entry.ulid || !entry.clientKey || !entry.lastPayload) {
             return 'known';
         }
