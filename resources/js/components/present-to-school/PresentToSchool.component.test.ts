@@ -355,6 +355,62 @@ describe('PresentToSchool', () => {
         expect(body.selectionStart).toBe(0);
         expect(body.selectionEnd).toBe(body.value.length);
         expect(body.value.endsWith(SIGNATURE_PLACEHOLDER)).toBe(true);
+        // O aviso está entre o rótulo e a caixa (visível no telemóvel) e descreve a caixa.
+        const notice = wrapper.get(
+            '[data-testid="present-to-school-body-status"]',
+        ).element;
+        expect(
+            notice.compareDocumentPosition(body) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(body.getAttribute('aria-describedby')).toBe(notice.id);
+        wrapper.unmount();
+    });
+
+    it('clears a lasting warning as soon as the text or the subject changes', async () => {
+        const wrapper = render();
+
+        await wrapper
+            .get('[data-testid="present-to-school-copy"]')
+            .trigger('click');
+        await flushPromises();
+        expect(
+            wrapper.get('[data-testid="present-to-school-card-status"]').text(),
+        ).toBe('Mensagem copiada. Falta o nome na assinatura.');
+
+        await wrapper
+            .get('[data-testid="present-to-school-view"]')
+            .trigger('click');
+        await wrapper
+            .get<HTMLInputElement>('[data-testid="present-to-school-name"]')
+            .setValue('Ana');
+        await flushPromises();
+
+        expect(
+            wrapper.get('[data-testid="present-to-school-card-status"]').text(),
+        ).toBe('');
+
+        // O mesmo para o assunto vazio, ao voltar a escrever.
+        const subject = wrapper.get<HTMLInputElement>(
+            '[data-testid="present-to-school-subject"]',
+        );
+        await subject.setValue('');
+        await wrapper
+            .get('[data-testid="present-to-school-copy-subject"]')
+            .trigger('click');
+        await flushPromises();
+        expect(
+            wrapper
+                .get('[data-testid="present-to-school-subject-status"]')
+                .text(),
+        ).toBe('O assunto está vazio.');
+        await subject.setValue('Outro assunto');
+        await flushPromises();
+        expect(
+            wrapper
+                .get('[data-testid="present-to-school-subject-status"]')
+                .text(),
+        ).toBe('');
         wrapper.unmount();
     });
 

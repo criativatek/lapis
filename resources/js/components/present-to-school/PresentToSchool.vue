@@ -41,7 +41,7 @@ const props = withDefaults(
         pdfUrl: string;
         /** «38 KB», lido do ficheiro no servidor; nulo se não for possível. */
         pdfSize?: string | null;
-        /** Na aplicação, o nome da conta — só pré-preenche o campo, que é editável. */
+        /** Na aplicação, o nome da conta: entra já na assinatura dentro da caixa, onde se pode alterar. */
         teacherName?: string | null;
         /** `public`: o tratamento do site público; `app`: o da aplicação. */
         variant?: 'public' | 'app';
@@ -67,6 +67,7 @@ watch(name, (next, previous) => {
 });
 
 const messageOpen = ref(false);
+const bodyStatus = ref<HTMLElement | null>(null);
 const messageHeading = ref<HTMLElement | null>(null);
 const bodyField = ref<InstanceType<typeof Textarea> | null>(null);
 
@@ -111,6 +112,16 @@ const secondaryClass = computed(() =>
         ? 'rounded-full border-blue-200 bg-white px-5 text-blue-800 shadow-none hover:border-blue-300 hover:bg-blue-50 hover:text-blue-900'
         : '',
 );
+
+/**
+ * Um aviso que fica (vazio, nome em falta, falha) deixa de fazer sentido quando
+ * o texto ou o assunto mudam: limpa-se. A confirmação simples apaga-se sozinha.
+ */
+watch([text, subject], () => {
+    if (status.value !== null && status.value.tone !== 'success') {
+        status.value = null;
+    }
+});
 
 /** O aviso visível de um lugar, ou nada. */
 function statusAt(where: StatusPlace) {
@@ -187,13 +198,19 @@ async function copyMessage(where: 'card' | 'panel'): Promise<void> {
     // Sem área de transferência: abre-se a mensagem com o texto (todo) selecionado.
     messageOpen.value = true;
     await nextTick();
-    bodyElement()?.focus();
+    // Sem deslocar a página para o fim da caixa: é o aviso, por cima dela, que tem de se ver.
+    bodyElement()?.focus({ preventScroll: true });
     bodyElement()?.select();
-    await announce(
+    const announced = announce(
         'Não foi possível copiar automaticamente. O texto da mensagem ficou selecionado: use Ctrl+C, ou mantenha o dedo sobre o texto e escolha Copiar.',
         'body',
         'error',
     );
+    await nextTick();
+    // «center» e não «nearest»: vindo de cima, «nearest» deixava o aviso colado ao fundo do ecrã,
+    // sem nada da caixa selecionada à vista.
+    bodyStatus.value?.scrollIntoView?.({ block: 'center' });
+    await announced;
 }
 
 async function copySubject(): Promise<void> {
@@ -450,18 +467,12 @@ const legalLinks = [
 
             <div class="space-y-2">
                 <Label for="escola-corpo">Mensagem</Label>
-                <Textarea
-                    id="escola-corpo"
-                    ref="bodyField"
-                    v-model="text"
-                    rows="18"
-                    spellcheck="true"
-                    class="min-h-80 leading-relaxed"
-                    data-testid="present-to-school-body"
-                />
+                <!-- Entre o rótulo e a caixa: por baixo de uma caixa alta, no telemóvel, o aviso não se via. -->
                 <p
+                    id="escola-corpo-aviso"
+                    ref="bodyStatus"
                     aria-hidden="true"
-                    class="text-sm"
+                    class="scroll-mt-28 text-sm"
                     :class="
                         statusAt('body')
                             ? toneClass[statusAt('body')!.tone]
@@ -477,6 +488,18 @@ const legalLinks = [
                         />{{ statusAt('body')!.text }}
                     </template>
                 </p>
+                <Textarea
+                    id="escola-corpo"
+                    ref="bodyField"
+                    v-model="text"
+                    :aria-describedby="
+                        statusAt('body') ? 'escola-corpo-aviso' : undefined
+                    "
+                    rows="18"
+                    spellcheck="true"
+                    class="min-h-80 leading-relaxed"
+                    data-testid="present-to-school-body"
+                />
             </div>
 
             <!-- Só no site público: nas Configurações o nome da conta já vem na caixa. -->
