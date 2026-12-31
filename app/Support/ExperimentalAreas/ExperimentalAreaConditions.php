@@ -5,6 +5,7 @@ namespace App\Support\ExperimentalAreas;
 use App\Models\ExperimentalAreaConditionAcceptance;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Legal\TransversalAcceptance;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 
@@ -19,6 +20,12 @@ use Carbon\CarbonImmutable;
  *
  * A página pública só existe com a área aberta. Quem aceitou continua a poder ler o texto que aceitou
  * depois do fim (ou com a área desligada): é a cópia guardada com a aceitação.
+ *
+ * COM A DECLARAÇÃO DE RESPONSABILIDADE DO UTILIZADOR NOS TERMOS EM VIGOR (`TransversalAcceptance::required`), as
+ * condições passam à versão DERIVADA (`config/legal_acceptance.php`): a declaração própria da área (o item e a
+ * secção com `id` `responsibility_declaration`) dá lugar a uma remissão para a dos Termos, e a frase da caixa deixa
+ * de a nomear. As aceitações da versão de base continuam a valer (`isCurrent`, `currentAcceptance`): ninguém aceita
+ * outra vez.
  */
 final class ExperimentalAreaConditions
 {
@@ -33,7 +40,31 @@ final class ExperimentalAreaConditions
 
     public static function version(ExperimentalArea $area): string
     {
+        $base = self::baseVersion($area);
+
+        return $base !== '' && self::remitsToTerms() ? $base.config('legal_acceptance.version_suffix') : $base;
+    }
+
+    /** A versão escrita na configuração da área, antes de qualquer remissão para os Termos. */
+    public static function baseVersion(ExperimentalArea $area): string
+    {
         return (string) config("experimental_area_conditions.{$area->key()}.version");
+    }
+
+    /**
+     * As versões cujas aceitações valem agora: a em vigor e, com a remissão para os Termos, a de base.
+     *
+     * @return list<string>
+     */
+    public static function acceptedVersions(ExperimentalArea $area): array
+    {
+        return array_values(array_unique([self::version($area), self::baseVersion($area)]));
+    }
+
+    /** A declaração está nos Termos em vigor: as condições remetem para ela em vez de a repetir. */
+    private static function remitsToTerms(): bool
+    {
+        return TransversalAcceptance::required();
     }
 
     /**
@@ -51,19 +82,33 @@ final class ExperimentalAreaConditions
      *
      * @return array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>}
      */
-    public static function text(ExperimentalArea $area, string $timezone): array
+    public static function text(ExperimentalArea $area, string $timezone, bool $base = false): array
     {
         $key = $area->key();
         $until = self::until($area, $timezone);
+        $remits = ! $base && self::remitsToTerms();
 
-        /** @var list<array{title: string, body: string}> $items */
+        /** @var list<array{title: string, body: string, id?: string}> $items */
         $items = (array) config("experimental_area_conditions.{$key}.items");
 
-        /** @var list<array{heading: string, body: list<string>}> $sections */
+        /** @var list<array{heading: string, body: list<string>, id?: string}> $sections */
         $sections = (array) config("experimental_area_conditions.{$key}.sections");
 
+        if ($remits) {
+            /** @var array{title: string, body: string} $item */
+            $item = config('legal_acceptance.experimental_areas.item');
+            /** @var array{heading: string, body: list<string>} $section */
+            $section = config('legal_acceptance.experimental_areas.section');
+            $items = self::remit($items, $item);
+            $sections = self::remit($sections, $section);
+        }
+
+        $acceptance = $remits
+            ? (string) config("legal_acceptance.experimental_areas.acceptance.{$key}", config("experimental_area_conditions.{$key}.acceptance"))
+            : (string) config("experimental_area_conditions.{$key}.acceptance");
+
         return [
-            'version' => self::version($area),
+            'version' => $base ? self::baseVersion($area) : self::version($area),
             'title' => (string) config("experimental_area_conditions.{$key}.title"),
             'intro' => (string) config("experimental_area_conditions.{$key}.intro"),
             'items' => array_map(function (array $item) use ($until): array {
@@ -71,12 +116,39 @@ final class ExperimentalAreaConditions
 
                 return ['title' => $body === $item['body'] || $until !== null ? $item['title'] : $item['title'].'.', 'body' => $body];
             }, $items),
-            'acceptance' => (string) config("experimental_area_conditions.{$key}.acceptance"),
+            'acceptance' => $acceptance,
             'sections' => array_map(fn (array $section): array => [
                 'heading' => $section['heading'],
                 'body' => array_map(fn (string $paragraph): string => self::fill($paragraph, $until), $section['body']),
             ], $sections),
         ];
+    }
+
+    /**
+     * A declaração própria da área (o elemento com `id` `responsibility_declaration`) dá lugar à remissão, no mesmo
+     * sítio; sem ela, a remissão fica no fim.
+     *
+     * @template T of array<string, mixed>
+     *
+     * @param  list<T>  $elements
+     * @param  T  $remission
+     * @return list<T>
+     */
+    private static function remit(array $elements, array $remission): array
+    {
+        $position = null;
+
+        foreach ($elements as $index => $element) {
+            if (($element['id'] ?? null) === 'responsibility_declaration') {
+                $position ??= $index;
+                unset($elements[$index]);
+            }
+        }
+
+        $elements = array_values($elements);
+        array_splice($elements, $position ?? count($elements), 0, [$remission]);
+
+        return $elements;
     }
 
     /**
@@ -205,12 +277,22 @@ final class ExperimentalAreaConditions
         $acceptance = ExperimentalAreaConditionAcceptance::query()->withoutGlobalScope('organization')->find($acceptanceId);
         $timezone = $organization->timezone;
 
-        return $acceptance !== null
-            && $acceptance->organization_id === $organization->getKey()
-            && $acceptance->module_key === $area->key()
-            && $acceptance->version === self::version($area)
-            && $acceptance->conditions_until === $area->endsAt($timezone)?->setTimezone($timezone)->toDateString()
-            && $acceptance->text_hash === self::hash(self::text($area, $timezone));
+        if ($acceptance === null
+            || $acceptance->organization_id !== $organization->getKey()
+            || $acceptance->module_key !== $area->key()
+            || $acceptance->conditions_until !== $area->endsAt($timezone)?->setTimezone($timezone)->toDateString()) {
+            return false;
+        }
+
+        // A versão em vigor com o seu texto; e, com a remissão para os Termos, a de base com o texto de base — a mesma
+        // adesão, só com a declaração da área no lugar da remissão.
+        if ($acceptance->version === self::version($area) && $acceptance->text_hash === self::hash(self::text($area, $timezone))) {
+            return true;
+        }
+
+        return self::remitsToTerms()
+            && $acceptance->version === self::baseVersion($area)
+            && $acceptance->text_hash === self::hash(self::text($area, $timezone, base: true));
     }
 
     /** Se esta pessoa aceitou alguma vez as condições desta área (em qualquer versão), nesta organização. */
@@ -224,13 +306,13 @@ final class ExperimentalAreaConditions
             ->exists();
     }
 
-    /** A aceitação da versão em vigor, desta pessoa, nesta organização, para esta área. */
+    /** A aceitação da versão em vigor (ou de uma equivalente, `acceptedVersions`), desta pessoa, nesta organização, para esta área. */
     public static function currentAcceptance(Organization $organization, User $user, ExperimentalArea $area): ?ExperimentalAreaConditionAcceptance
     {
         return app(CurrentOrganization::class)->runFor($organization, fn (): ?ExperimentalAreaConditionAcceptance => ExperimentalAreaConditionAcceptance::query()
             ->where('user_id', $user->getKey())
             ->where('module_key', $area->key())
-            ->where('version', self::version($area))
+            ->whereIn('version', self::acceptedVersions($area))
             ->latest('id')
             ->first());
     }
