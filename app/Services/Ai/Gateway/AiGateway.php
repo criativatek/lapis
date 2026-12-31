@@ -297,11 +297,14 @@ class AiGateway
         };
 
         if ($engine !== null) {
-            $this->usage->blocked($ask, $organization, $user, 'provider_unavailable');
+            // Fora da lista em vigor é dito como tal, e não como falta de motor ou de credencial.
+            $this->usage->blocked($ask, $organization, $user, $engine === 'provider_not_listed' ? 'provider_not_listed' : 'provider_unavailable');
 
-            throw $administration && $engine === 'credential_missing'
-                ? AiUnavailable::administrationCredential()
-                : AiUnavailable::notConfigured();
+            throw match (true) {
+                $engine === 'provider_not_listed' => AiUnavailable::notListed(),
+                $administration && $engine === 'credential_missing' => AiUnavailable::administrationCredential(),
+                default => AiUnavailable::notConfigured(),
+            };
         }
 
         // Excluído no código, nenhum interruptor o levanta.
@@ -467,12 +470,25 @@ class AiGateway
         // diagnostics test the production engine whoever presses the button.
         $administration ??= $ask->capability() !== null && $this->exemptAccounts()->includes($user);
 
-        if ($administration && $this->providers->administrationUnavailableReason() !== null) {
+        if ($administration && ($reason = $this->providers->administrationUnavailableReason()) !== null) {
+            $notListed = $reason === 'provider_not_listed';
+
             if ($ask->capability() !== null) {
-                $this->usage->blocked($ask, $organization, $user, 'provider_unavailable');
+                $this->usage->blocked($ask, $organization, $user, $notListed ? 'provider_not_listed' : 'provider_unavailable');
             }
 
-            throw AiUnavailable::administrationCredential();
+            // Fora da lista em vigor não é uma falha da credencial de administração.
+            throw $notListed ? AiUnavailable::notListed() : AiUnavailable::administrationCredential();
+        }
+
+        // O mesmo para a credencial de produção, também numa experiência de outro motor
+        // (`askCandidate`): o motivo é dito, e o diagnóstico da plataforma não deixa linha.
+        if (! $administration && $this->providers->unavailableReason() === 'provider_not_listed') {
+            if ($ask->capability() !== null) {
+                $this->usage->blocked($ask, $organization, $user, 'provider_not_listed');
+            }
+
+            throw AiUnavailable::notListed();
         }
 
         $provider = $administration ? $this->providers->makeForAdministration() : $this->providers->make();

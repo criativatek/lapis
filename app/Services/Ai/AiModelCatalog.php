@@ -85,8 +85,11 @@ class AiModelCatalog
 
     public function for(?string $provider, bool $refresh = false): AiModelList
     {
-        // Um fornecedor não aprovado não é consultado: a lista também leva a credencial.
-        if (! in_array($provider, self::LISTABLE, strict: true) || ! app(AiTextProviders::class)->isApproved($provider)) {
+        // Um fornecedor não aprovado, ou que a lista de subcontratantes em vigor ainda não
+        // identifica, não é consultado: a lista também leva a credencial.
+        if (! in_array($provider, self::LISTABLE, strict: true)
+            || ! app(AiTextProviders::class)->isApproved($provider)
+            || ! app(AiTextProviders::class)->isListed($provider)) {
             return new AiModelList($provider, AiModelList::UNSUPPORTED);
         }
 

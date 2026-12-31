@@ -38,6 +38,20 @@ class AiUnavailable extends RuntimeException
     }
 
     /**
+     * The configured vendor is approved but not yet identified by the list of
+     * subprocessors in force (`AiProviderListing`). Nothing was sent, with either
+     * credential: it is not a fault of the administration credential.
+     */
+    public static function notListed(): self
+    {
+        return new self(
+            'The configured AI vendor is not yet on the list of subprocessors in force.',
+            'O fornecedor de inteligência artificial ainda não consta da lista de subcontratantes em vigor. Nenhum pedido foi enviado.',
+            'provider_not_listed',
+        );
+    }
+
+    /**
      * The installation has an engine; this organization's plan does not include
      * the capability being asked for.
      */
