@@ -43,6 +43,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
 use App\Support\Retention\ResolveSelectedAcademicYear;
+use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
@@ -262,7 +263,8 @@ class ClassController extends Controller
         // E13, D7: quais alunos desta turma têm hoje um acompanhamento — só com a área e só
         // acompanhamentos VIGENTES (os terminados não se mostram à turma), numa consulta,
         // seja qual for o tamanho da turma. `null` sem a área: a página não muda.
-        $accompaniedStudents = $this->entitlements->allows('accompaniment')
+        // Numa sessão de suporte, a marca «acompanhado» não se mostra (área reservada).
+        $accompaniedStudents = $this->entitlements->allows('accompaniment') && ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)
             ? Accompaniment::query()->current()
                 ->whereIn('student_id', $class->activeEnrollments()->select('student_id'))
                 ->pluck('student_id')->flip()

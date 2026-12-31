@@ -15,6 +15,7 @@ use App\Support\Accompaniment\StudentAccess;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Privacy\BlindIndex;
 use App\Support\Students\DuplicateStudentsHint;
+use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -112,7 +113,8 @@ class StudentDirectoryController extends Controller
         // CURRENT accompaniment, in organizations that have the area. A filter by
         // turma, ano or estado is a question about turmas, so a student who is
         // only accompanied (no turma at all) is left out when one is set.
-        $withAccompaniments = $this->entitlements->allows('accompaniment');
+        // Numa sessão de suporte, os acompanhados não entram na lista (área reservada).
+        $withAccompaniments = $this->entitlements->allows('accompaniment') && ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT);
         $includeAccompanied = $withAccompaniments && $class === null && $academicYear === null && $status === null;
 
         if ($request->query('view') === 'class') {

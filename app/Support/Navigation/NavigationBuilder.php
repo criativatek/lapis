@@ -6,6 +6,7 @@ use App\Http\Middleware\RequireDemoClass;
 use App\Models\OrganizationType;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
+use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -95,6 +96,13 @@ class NavigationBuilder
             }
 
             $routeName = $item['route'] ?? $item['key'];
+
+            // Em acesso técnico, uma entrada que leva a uma área reservada (ReservedAreas) não
+            // aparece: daria 403. É o caso de «EE/Inclusão» e de «Colaboração» (os pedidos são
+            // reservados, e a partilha de materiais também não abre numa sessão de suporte).
+            if (ReservedAreas::inSupportSession() && ReservedAreas::of(Route::getRoutes()->getByName($routeName)) !== null) {
+                continue;
+            }
 
             $visible[] = [
                 'key' => $item['key'],

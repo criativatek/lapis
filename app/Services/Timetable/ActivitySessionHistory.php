@@ -7,6 +7,7 @@ use App\Models\TimetableActivity;
 use App\Models\TimetableActivityKind;
 use App\Models\TimetableActivitySession;
 use App\Models\User;
+use App\Support\SupportSessions\ReservedAreas;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -66,6 +67,12 @@ final class ActivitySessionHistory
             $query->where('activity_kind', TimetableActivityKind::StudentSupport->value);
         }
 
+        // Numa sessão de suporte, os apoios da Educação Especial e Inclusão ficam de fora (área
+        // reservada): as outras atividades continuam a ler-se e a exportar-se.
+        if (! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
+            ReservedAreas::excludeSupportSessions($query);
+        }
+
         if ($student !== null && $student !== '') {
             $query->whereHas('participants.student', fn (Builder $students) => $students->where('ulid', $student));
         }
@@ -114,7 +121,9 @@ final class ActivitySessionHistory
             ->where('user_id', $teacher->getKey())
             ->orderBy('title')
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->reject(fn (TimetableActivity $activity): bool => ! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)
+                && ReservedAreas::isSupportActivity($activity));
 
         foreach ($activities as $activity) {
             $options[] = [
@@ -126,6 +135,7 @@ final class ActivitySessionHistory
         $orphans = TimetableActivitySession::query()
             ->where('user_id', $teacher->getKey())
             ->whereNull('timetable_activity_id')
+            ->when(! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT), fn (Builder $reserved) => ReservedAreas::excludeSupportSessions($reserved))
             ->withRecords()
             ->select('activity_title')
             ->distinct()

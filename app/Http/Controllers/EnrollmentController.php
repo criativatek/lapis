@@ -51,6 +51,9 @@ class EnrollmentController extends Controller
 
     public function store(Request $request, SchoolClass $class, UsageRecorder $usage, PossibleStudents $possible): RedirectResponse
     {
+        // Numa sessão de suporte não se cria nenhum aluno: a pesquisa de parecidos não mostra os que
+        // só existem pela Educação Especial e Inclusão, e criaria um duplicado sem aviso.
+        $this->refuseDuringImpersonation($request);
         // Enrolling a student is editing the class's roster.
         Gate::authorize('manageRoster', $class);
 

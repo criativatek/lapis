@@ -10,6 +10,7 @@ use App\Services\Evidence\Followup\AssessmentPeriodTimeline;
 use App\Services\Lessons\ScheduleOccurrences;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Retention\AcademicYearRetentionClassifier;
+use App\Support\SupportSessions\ReservedAreas;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
@@ -115,8 +116,11 @@ final class DashboardContextFactory
             hasSelfAssessments: $this->entitlements->canRead('self_assessments'),
             weekOccurrences: $weekOccurrences,
             currentAcademicYear: $currentAcademicYear,
-            hasAccompaniment: $this->entitlements->canRead('accompaniment'),
-            hasCollaboration: $this->entitlements->canRead('collaboration'),
+            // Numa sessão de suporte, a Educação Especial e Inclusão não aparece no Painel (o resumo, a
+            // «Atenção pedagógica», os apoios de hoje e da semana): é uma área reservada.
+            hasAccompaniment: $this->entitlements->canRead('accompaniment') && ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT),
+            // E os pedidos de colaboração (contagens, prazos, calendário): também reservados.
+            hasCollaboration: $this->entitlements->canRead('collaboration') && ReservedAreas::canRead(ReservedAreas::COLLABORATION),
         );
     }
 }

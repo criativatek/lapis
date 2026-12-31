@@ -23,6 +23,7 @@ use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Lessons\NotHeldOptions;
 use App\Support\Retention\ResolveSelectedAcademicYear;
+use App\Support\SupportSessions\ReservedAreas;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -90,7 +91,8 @@ class LessonWeekController extends Controller implements HasMiddleware
         $activitySessions = $this->activitySessions->between($teacher, $weekStart, $weekStart->endOfWeek());
         $supportReasons = null;
 
-        if ($this->entitlements->allows('accompaniment')) {
+        // Numa sessão de suporte, os participantes dos apoios não se servem (área reservada).
+        if ($this->entitlements->allows('accompaniment') && ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
             $activitySessions = $this->supportDiary->enrichSupports($teacher, $activitySessions);
 
             if (collect($activitySessions)->contains(fn (array $item): bool => ($item['is_support'] ?? false) === true)) {

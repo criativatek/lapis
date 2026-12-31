@@ -4,6 +4,7 @@ namespace App\Services\Timetable;
 
 use App\Models\TimetableActivitySession;
 use App\Models\User;
+use App\Support\SupportSessions\ReservedAreas;
 use Carbon\CarbonImmutable;
 
 /**
@@ -42,8 +43,16 @@ final class ActivitySessionWeek
             ->where('user_id', $teacher->getKey())
             ->whereDate('occurs_on', '>=', $from->toDateString())
             ->whereDate('occurs_on', '<=', $to->toDateString())
-            ->with(['activity', 'schoolClass'])
+            ->with(ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT) ? ['activity', 'schoolClass'] : ['activity.participants', 'schoolClass'])
             ->get();
+
+        // Numa sessão de suporte, os apoios da Educação Especial e Inclusão não se mostram: nem as
+        // ocorrências, nem as sessões (título, local, sumário). As outras atividades ficam.
+        $reserved = ! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT);
+
+        if ($reserved) {
+            $sessions = $sessions->reject(fn (TimetableActivitySession $session): bool => ReservedAreas::isSupportSession($session))->values();
+        }
 
         $byOccurrence = $sessions
             ->filter(fn (TimetableActivitySession $session): bool => $session->timetable_activity_id !== null)
@@ -53,6 +62,10 @@ final class ActivitySessionWeek
         $consumed = [];
 
         foreach ($this->occurrences->between($teacher, $from, $to) as $occurrence) {
+            if ($reserved && ReservedAreas::isSupportActivity($occurrence['activity'])) {
+                continue;
+            }
+
             $key = $occurrence['activity']->getKey().'|'.$occurrence['date'];
             $session = $byOccurrence->get($key);
 

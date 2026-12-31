@@ -11,6 +11,7 @@ use App\Models\TimetableActivityParticipant;
 use App\Models\TimetableActivitySession;
 use App\Models\TimetableActivitySessionParticipant;
 use App\Models\User;
+use App\Support\SupportSessions\ReservedAreas;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -59,6 +60,11 @@ final class SupportStudentSlice
      */
     public function planned(Student $student, User $viewer, ?CarbonImmutable $today = null): array
     {
+        // Numa sessão de suporte, nada dos apoios nem do diário (área reservada).
+        if (! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
+            return [];
+        }
+
         return $this->plannedMany([(int) $student->getKey()], $viewer, $today)[(int) $student->getKey()] ?? [];
     }
 
@@ -72,6 +78,11 @@ final class SupportStudentSlice
      */
     public function plannedMany(array $studentIds, User $viewer, ?CarbonImmutable $today = null): array
     {
+        // Numa sessão de suporte, nada dos apoios nem do diário (área reservada).
+        if (! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
+            return [];
+        }
+
         if ($studentIds === []) {
             return [];
         }
@@ -129,6 +140,11 @@ final class SupportStudentSlice
      */
     public function studentsWithModality(array $studentIds, SupportModality $modality, ?CarbonImmutable $today = null): array
     {
+        // Numa sessão de suporte, nada dos apoios nem do diário (área reservada).
+        if (! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
+            return [];
+        }
+
         if ($studentIds === []) {
             return [];
         }
@@ -156,6 +172,11 @@ final class SupportStudentSlice
      */
     public function interventions(Student $student, User $viewer): array
     {
+        // Numa sessão de suporte, nada dos apoios nem do diário (área reservada).
+        if (! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
+            return [];
+        }
+
         $rows = $this->participations($student, workedGoalsOf: (int) $student->getKey());
 
         return array_values($rows
@@ -202,6 +223,11 @@ final class SupportStudentSlice
      */
     public function linkedToMeasure(Student $student, Intervention $measure, User $viewer): array
     {
+        // Numa sessão de suporte, nada dos apoios nem do diário (área reservada).
+        if (! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
+            return [];
+        }
+
         return array_values($this->participations($student, linkedTo: $measure)
             ->map(fn (TimetableActivitySessionParticipant $row): array => [
                 'occurs_on' => $row->session->occurs_on->toDateString(),
@@ -225,6 +251,11 @@ final class SupportStudentSlice
      */
     public function ownLinkedToMeasure(Intervention $measure, User $viewer, array $names): array
     {
+        // Numa sessão de suporte, nada dos apoios nem do diário (área reservada).
+        if (! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
+            return [];
+        }
+
         return array_values(TimetableActivitySession::query()
             ->where('user_id', $viewer->getKey())
             ->whereDate('occurs_on', '>=', $measure->started_on->toDateString())
@@ -260,6 +291,11 @@ final class SupportStudentSlice
      */
     public function shared(Student $student): array
     {
+        // Numa sessão de suporte, nada dos apoios nem do diário (área reservada).
+        if (! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
+            return [];
+        }
+
         return array_values($this->participations($student, shared: true)
             ->map(fn (TimetableActivitySessionParticipant $row): array => [
                 'occurs_on' => $row->session->occurs_on->toDateString(),
@@ -285,6 +321,11 @@ final class SupportStudentSlice
      */
     public function sharedDuring(Student $student, Collection $accompaniments): array
     {
+        // Numa sessão de suporte, nada dos apoios nem do diário (área reservada).
+        if (! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
+            return [];
+        }
+
         if ($accompaniments->isEmpty()) {
             return [];
         }

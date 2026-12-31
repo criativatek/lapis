@@ -43,6 +43,7 @@ use App\Support\Interventions\CurricularAdaptationContent;
 use App\Support\Privacy\MeasureDisclosure;
 use App\Support\Privacy\Pseudonyms;
 use App\Support\Privacy\SensitiveFreeTextRefused;
+use App\Support\SupportSessions\ReservedAreas;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -201,6 +202,11 @@ class StudentProgressController extends Controller
      */
     private function collaborationProps(Request $request, Enrollment $enrollment): array
     {
+        // Numa sessão de suporte, nada dos pedidos de colaboração na ficha (reservados).
+        if (! ReservedAreas::canRead(ReservedAreas::COLLABORATION, $request)) {
+            return [];
+        }
+
         $access = app(CollaborationRequestAccess::class);
 
         /** @var User $user */
@@ -224,7 +230,8 @@ class StudentProgressController extends Controller
      */
     private function accompanimentProps(Request $request, Enrollment $enrollment): array
     {
-        if (! $this->entitlements->allows('accompaniment')) {
+        // Numa sessão de suporte, nada da Educação Especial e Inclusão na ficha (área reservada).
+        if (! $this->entitlements->allows('accompaniment') || ! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT, $request)) {
             return [];
         }
 
