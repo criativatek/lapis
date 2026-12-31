@@ -1322,7 +1322,7 @@ Os Termos, a Política, o Acordo e a lista de subcontratantes leem-se em qualque
 `LegalVersions::FIRST_DATE` (2026-12-31): a que vigorava nesse dia, a em vigor e as que já têm data definida e ainda não
 entraram em vigor — também as que não se anunciam com antecedência (partilha de materiais, Educação Especial), e também
 antes do anúncio das que o têm. A página de cada documento tem uma linha «Versões:» com as datas (anterior, em vigor,
-por entrar em vigor) quando há mais do que uma, e `?versao=AAAA-MM-DD` mostra essa versão: a futura diz «Versão que
+futura) quando há mais do que uma, e `?versao=AAAA-MM-DD` mostra essa versão: a futura diz «Versão que
 entra em vigor em …», a anterior diz até quando vigorou e liga à atual, e «Ver também» abre os outros documentos na
 versão desse dia. Uma data que não é de nenhuma versão mostra a em vigor. `?versao=proxima` (a ligação do anúncio, que
 faz parte do documento em vigor e por isso não muda) mostra a mesma página que a data anunciada.
@@ -1333,8 +1333,9 @@ faz parte do documento em vigor e por isso não muda) mostra a mesma página que
   pedida, a página mostra a em vigor.
 - **O que o garante no código:** `LegalVersionsByDateTest` fixa o sha256 de cada versão publicada desde `FIRST_DATE`
   (Termos, Política, Acordo e subcontratantes), com as datas de produção, e o hash do conjunto em vigor pela expressão
-  dos guiões de publicação. Uma edição que mude uma versão já publicada faz falhar o teste. **Cada versão nova publicada
-  acrescenta-se ao teste**, com o seu hash, no dia em que entra em vigor.
+  dos guiões de publicação — também as que uma data já definida cria e ainda não entraram em vigor (a da declaração, com
+  a sua data). Uma edição que mude uma dessas versões faz falhar o teste. **Cada versão nova acrescenta-se ao teste**,
+  com o seu hash, quando a sua data é definida.
 - **O que nada garante — a configuração de produção:** mudar um prazo (`config/retention.php`), um contacto, os valores
   dos Membros Fundadores (`config/billing.php`) ou retirar uma data legal do `.env` muda ou faz desaparecer em silêncio
   uma versão passada. Por isso: estes valores não se mudam enquanto uma versão publicada os cite sem uma data nova, e

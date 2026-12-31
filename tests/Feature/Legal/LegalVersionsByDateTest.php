@@ -312,12 +312,16 @@ class LegalVersionsByDateTest extends TestCase
     }
 
     /**
-     * AS VERSÕES PUBLICADAS, FIXADAS. Por dia: o hash dos textos em vigor pela expressão dos guiões (o de 31/12 e o de
-     * 01/01 são os verificados em produção) e, por documento, a data da versão e o sha256 do documento sem a navegação.
-     * Uma edição que mude uma versão já publicada faz falhar este teste. Cada versão nova acrescenta-se aqui no dia em
-     * que entra em vigor. Nunca se atualiza um valor: uma versão publicada não muda.
+     * AS VERSÕES PUBLICADAS OU JÁ DEFINIDAS, FIXADAS, SEM A DATA DA DECLARAÇÃO. Por dia: o hash dos textos em vigor pela
+     * expressão dos guiões de publicação (LEGAL_PHP) e, por documento, a data da versão e o sha256 do documento sem a
+     * navegação. O de 31/12 (`84597808…`) é o verificado em produção. Os de 01/01 e 04/01 são calculados a partir do
+     * código com as datas de produção, não verificados em produção: valem enquanto a data da declaração não estiver
+     * definida. Com ela (ver DECLARATION) o hash do conjunto em vigor muda a partir de 01/01 — os documentos ganham o
+     * anúncio da declaração —, mas o texto de cada documento a 01/01 e a 04/01 é o mesmo (os sha256 por documento são
+     * iguais nos dois casos). Uma edição que mude uma versão já publicada ou já definida faz falhar este teste. Cada
+     * versão nova acrescenta-se aqui quando a sua data é definida. Nunca se atualiza um valor.
      *
-     * @var array<string, array{legal_php: string, documents: array<string, string>}>
+     * @var array<string, array{legal_php: string, documents: array<key-of<LegalVersions::PATHS>, string>}>
      */
     private const PUBLISHED = [
         '2026-12-31 12:00:00' => [
@@ -349,12 +353,60 @@ class LegalVersionsByDateTest extends TestCase
         ],
     ];
 
+    /**
+     * AS MESMAS VERSÕES COM A DATA DA DECLARAÇÃO (`LAPIS_LEGAL_TERMS_RESPONSIBILITY_DATE=2027-01-08`), e a versão que ela
+     * cria a 08/01. Fixada antes de entrar em vigor: uma edição antes de 08/01 não pode mudar em silêncio o texto que o
+     * anúncio dá a ler. A partir do momento em que a data estiver escrita em produção, o hash do conjunto em vigor em
+     * produção a 01/01 é `650d83e1…` (e não `a2718dae…`, de PUBLISHED); nenhum destes três está ainda verificado em
+     * produção. O Acordo não muda a 08/01 (continua a versão de 04/01).
+     *
+     * @var array<string, array{legal_php: string, documents: array<key-of<LegalVersions::PATHS>, string>}>
+     */
+    private const DECLARATION = [
+        '2027-01-01 12:00:00' => [
+            'legal_php' => '650d83e1be47d1a4f1f1044514fcdcc0cb7d348d63de5686505d235aa0942f58 108464',
+            'documents' => self::PUBLISHED['2027-01-01 12:00:00']['documents'],
+        ],
+        '2027-01-04 12:00:00' => [
+            'legal_php' => 'c2f771c533b6700c3827560245c06b70a3985b5651796c21c6aeaf99271dda6d 117238',
+            'documents' => self::PUBLISHED['2027-01-04 12:00:00']['documents'],
+        ],
+        '2027-01-08 12:00:00' => [
+            'legal_php' => '13f8a458e3e7aeefec17541661a1579fc94297abeaa83915b5fc933dc5855bf1 121811',
+            'documents' => [
+                'terms' => '2027-01-08 4c83e7b7e852362237ca858f69dfb3a27e719a108309c3638459b37f8e34a13f',
+                'privacy' => '2027-01-08 b264d13ef08213c89549a83822820a2c39aa254edb7078859a9ca2754cdfc29e',
+                'processing' => '2027-01-04 cda5c53d856d007b4f377e17c3c3e692c6d2be010c595df911a3e195334af56c',
+                'subprocessors' => '2027-01-08 de033e14c116123277dcb41dc39e199fe8aaf11e59582157a274716e9b6a47a4',
+            ],
+        ],
+    ];
+
     #[Test]
     public function the_published_versions_keep_their_text_in_force_and_read_by_date(): void
     {
         $this->production();
+        $this->assertPublished(self::PUBLISHED, ['2026-12-31 18:00:00', '2027-01-02 09:00:00', '2027-01-20 10:00:00']);
+    }
 
-        foreach (self::PUBLISHED as $instant => $published) {
+    #[Test]
+    public function the_versions_of_the_declaration_date_are_fixed_before_they_enter_into_force(): void
+    {
+        $this->production();
+        config(['lapis.legal.terms_responsibility_effective_from' => '2027-01-08']);
+        $this->assertPublished(self::DECLARATION, ['2026-12-31 18:00:00', '2027-01-02 09:00:00', '2027-01-05 09:00:00', '2027-01-20 10:00:00']);
+    }
+
+    /**
+     * Cada versão em vigor no seu dia, e lida por data nos instantes `$later` (antes de entrar em vigor e depois de
+     * substituída).
+     *
+     * @param  array<string, array{legal_php: string, documents: array<key-of<LegalVersions::PATHS>, string>}>  $versions
+     * @param  list<string>  $later
+     */
+    private function assertPublished(array $versions, array $later): void
+    {
+        foreach ($versions as $instant => $published) {
             $this->at($instant);
             $this->assertSame($published['legal_php'], $this->legalPhp(), $instant);
 
@@ -363,16 +415,15 @@ class LegalVersionsByDateTest extends TestCase
             }
         }
 
-        // Lidas mais tarde, por data, as mesmas versões — antes de entrarem em vigor e depois de substituídas.
-        foreach (['2026-12-31 18:00:00', '2027-01-02 09:00:00', '2027-01-20 10:00:00'] as $later) {
-            $this->at($later);
+        foreach ($later as $moment) {
+            $this->at($moment);
 
-            foreach (self::PUBLISHED as $instant => $published) {
+            foreach ($versions as $published) {
                 foreach ($published['documents'] as $key => $fingerprint) {
                     $date = strtok($fingerprint, ' ');
                     $document = LegalVersions::document($key, (string) $date) ?? (LegalDocuments::{$key}()['effective_from'] === $date ? LegalDocuments::{$key}() : null);
 
-                    $this->assertSame($fingerprint, $this->fingerprint($this->stripped($document)), "{$key} {$date} lida a {$later}");
+                    $this->assertSame($fingerprint, $this->fingerprint($this->stripped($document)), "{$key} {$date} lida a {$moment}");
                 }
             }
         }

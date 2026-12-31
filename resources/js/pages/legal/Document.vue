@@ -111,7 +111,7 @@ function longDate(iso: string): string {
 const versionKind: Record<VersionLink['kind'], string> = {
     previous: 'anterior',
     current: 'em vigor',
-    next: 'por entrar em vigor',
+    next: 'futura',
 };
 
 const supersededUntil = computed(() =>

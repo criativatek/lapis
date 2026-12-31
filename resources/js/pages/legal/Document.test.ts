@@ -139,9 +139,7 @@ describe('legal/Document', () => {
         const versions = wrapper.find('[data-test="legal-versions"]');
 
         expect(versions.text()).toContain('24 de dezembro de 2026 (em vigor)');
-        expect(versions.text()).toContain(
-            '1 de janeiro de 2027 (por entrar em vigor)',
-        );
+        expect(versions.text()).toContain('1 de janeiro de 2027 (futura)');
         expect(
             versions.findAll('a').map((link) => link.attributes('href')),
         ).toEqual(['/politica', '/politica?versao=2027-01-04']);
