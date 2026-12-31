@@ -14,6 +14,7 @@ use App\Support\Collaboration\ContactDetails;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Collaboration\PersonalCollaborationNotice;
 use App\Support\Collaboration\PersonalCollaborationNotifier;
+use App\Support\InternalDemo\InternalDemo;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,9 @@ class CollaborationInvitations
             throw ValidationException::withMessages(['email' => (string) __('Esse é o seu próprio endereço.')]);
         }
 
+        // A conta de demonstração interna não convida nem é convidada (`InternalDemo`).
+        InternalDemo::assertIsolated('email', users: [$inviter], emails: [$email]);
+
         return $this->send(
             $inviter,
             PersonalCollaboration::emailHash($email),
@@ -68,6 +72,8 @@ class CollaborationInvitations
      */
     public function inviteFound(User $inviter, User $invitee, ?string $introduction): CollaborationInvitation
     {
+        InternalDemo::assertIsolated('reference', users: [$inviter, $invitee]);
+
         if (CollaborationRelationship::activeBetween((int) $inviter->getKey(), (int) $invitee->getKey()) !== null) {
             throw ValidationException::withMessages(['reference' => (string) __('Já colabora com esta pessoa.')]);
         }
@@ -125,6 +131,8 @@ class CollaborationInvitations
      */
     public function createCode(User $inviter, ?string $introduction): array
     {
+        InternalDemo::assertIsolated('introduction', users: [$inviter]);
+
         $introduction = $this->introduction($introduction);
 
         return DB::transaction(function () use ($inviter, $introduction): array {
@@ -299,6 +307,10 @@ class CollaborationInvitations
 
     private function accepted(CollaborationInvitation $invitation, User $invitee): CollaborationRelationship
     {
+        // O ponto único por onde nasce uma relação (código ou endereço): nunca com a conta de
+        // demonstração interna, de um lado ou do outro (`InternalDemo`).
+        InternalDemo::assertIsolated('code', users: [$invitee, $invitation->inviter()->first()]);
+
         $inviterId = (int) $invitation->inviter_id;
         $key = CollaborationRelationship::keyFor($inviterId, (int) $invitee->getKey());
 

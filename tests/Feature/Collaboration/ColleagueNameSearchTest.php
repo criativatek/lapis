@@ -224,7 +224,7 @@ class ColleagueNameSearchTest extends TestCase
     /** @return array<string, array{string}> */
     public static function reasonsNotToAppear(): array
     {
-        return array_combine($reasons = ['unverified', 'deactivated', 'closing', 'anonymised', 'operator', 'technician', 'test account', 'refuses invitations', 'blocked the searcher', 'blocked by the searcher', 'no personal organization'], array_map(fn (string $reason): array => [$reason], $reasons));
+        return array_combine($reasons = ['unverified', 'deactivated', 'closing', 'anonymised', 'operator', 'technician', 'test account', 'internal demo', 'refuses invitations', 'blocked the searcher', 'blocked by the searcher', 'no personal organization'], array_map(fn (string $reason): array => [$reason], $reasons));
     }
 
     #[Test]
@@ -242,6 +242,8 @@ class ColleagueNameSearchTest extends TestCase
             'operator' => $this->maria->forceFill(['is_platform_admin' => true])->save(),
             'technician' => $this->maria->forceFill(['is_support_technician' => true])->save(),
             'test account' => $this->personal($this->maria)->forceFill(['is_test_account' => true])->save(),
+            // A conta de demonstração interna nunca é encontrada, pela marca e não pelo nome.
+            'internal demo' => $this->personal($this->maria)->forceFill(['is_internal_demo' => true])->save(),
             'refuses invitations' => PersonalCollaborationSetting::query()->where('user_id', $this->maria->id)->update(['accepts_invitations' => false]),
             'blocked the searcher' => $this->blockBetween($this->maria, $this->pro),
             'blocked by the searcher' => $this->blockBetween($this->pro, $this->maria),

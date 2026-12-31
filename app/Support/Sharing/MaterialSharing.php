@@ -5,6 +5,7 @@ namespace App\Support\Sharing;
 use App\Models\User;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Entitlements\Entitlements;
+use App\Support\InternalDemo\InternalDemo;
 use App\Support\Privacy\BlindIndex;
 use Carbon\CarbonImmutable;
 use Throwable;
@@ -103,6 +104,8 @@ final class MaterialSharing
             && self::enabled()
             && ! self::inSupportSession()
             && $user->anonymized_at === null
+            // A conta de demonstração interna não partilha nem recebe materiais (`InternalDemo`).
+            && ! InternalDemo::involvesUser($user)
             && $this->entitlements->allows('collaboration');
     }
 

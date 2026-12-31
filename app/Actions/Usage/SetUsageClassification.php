@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Usage\UsageClassification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * O único escritor de `organizations.usage_classification`.
@@ -36,6 +37,11 @@ class SetUsageClassification
                 ->whereKey($organization->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            // A conta de demonstração interna fica em «Teste e demonstração» (`ProvisionInternalDemoAccount`).
+            if ($locked->isInternalDemo() && $classification !== UsageClassification::Test) {
+                throw ValidationException::withMessages(['classification' => (string) __('A conta de demonstração interna fica sempre em «Teste e demonstração».')]);
+            }
 
             $previous = UsageClassification::from((string) ($locked->usage_classification ?? 'unclassified'));
 

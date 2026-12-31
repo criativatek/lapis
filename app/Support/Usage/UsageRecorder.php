@@ -284,6 +284,11 @@ class UsageRecorder
             return null;
         }
 
+        // A conta de demonstração interna não tem métricas (`InternalDemo`); a escrita volta a confirmá-lo.
+        if (app(CurrentOrganization::class)->get()->isInternalDemo()) {
+            return null;
+        }
+
         return $user;
     }
 
@@ -381,6 +386,12 @@ class UsageRecorder
                     ->orWhereNotNull('u.deactivated_at')
                     ->orWhereNotNull('u.anonymized_at')
                     ->orWhere('u.usage_resumed_at', '>', $row['occurred_at'])))
+            // Nem numa organização de demonstração interna (`InternalDemo`).
+            ->whereNotExists(fn ($query) => $query
+                ->selectRaw('1')
+                ->from('organizations as o')
+                ->where('o.id', $row['organization_id'])
+                ->where('o.is_internal_demo', true))
             ->limit(1);
 
         UsageEvent::query()->toBase()->insertOrIgnoreUsing($columns, $allowed);

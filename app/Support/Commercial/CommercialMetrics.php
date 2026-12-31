@@ -7,6 +7,7 @@ use App\Models\OrganizationSubscription;
 use App\Models\PaymentStatus;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionStatus;
+use App\Support\InternalDemo\InternalDemo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -30,6 +31,10 @@ use Illuminate\Support\Collection;
  * accounts are on Pro; `revenue()` says how much was received. Multiplying one
  * by a price to obtain the other is exactly the mistake this whole slice exists
  * to make impossible, so no method here does it and none ever should.
+ *
+ * THE INTERNAL DEMO ACCOUNT IS NOT A CUSTOMER (`InternalDemo`). It is left out
+ * of every count and every sum here — by its mark, never by its name — so a
+ * Pro granted for testing never reads as a Pro account on this dashboard.
  */
 final class CommercialMetrics
 {
@@ -60,8 +65,9 @@ final class CommercialMetrics
      */
     public function accounts(): array
     {
-        $total = Organization::query()->count();
-        $inForce = $this->effective->inForce();
+        $total = Organization::query()->where('is_internal_demo', false)->count();
+        $inForce = $this->effective->inForce()
+            ->reject(fn (OrganizationSubscription $subscription): bool => in_array((int) $subscription->organization_id, $this->internalDemoIds(), true));
 
         $byPlan = $inForce
             ->groupBy(fn (OrganizationSubscription $subscription): string => $subscription->plan->key)
@@ -97,6 +103,7 @@ final class CommercialMetrics
             'paying' => SubscriptionPayment::query()
                 ->withoutGlobalScope('organization')
                 ->revenue()
+                ->whereNotIn('organization_id', InternalDemo::organizationIds())
                 ->distinct()
                 ->count('organization_id'),
         ];
@@ -148,6 +155,7 @@ final class CommercialMetrics
         $currencies = SubscriptionPayment::query()
             ->withoutGlobalScope('organization')
             ->revenue()
+            ->whereNotIn('organization_id', InternalDemo::organizationIds())
             ->distinct()
             ->pluck('currency');
 
@@ -156,6 +164,22 @@ final class CommercialMetrics
             1 => (string) $currencies->first(),
             default => 'MIXED',
         };
+    }
+
+    /** @var list<int>|null */
+    private ?array $internalDemoIds = null;
+
+    /**
+     * The internal demo organizations, read once per snapshot.
+     *
+     * @return list<int>
+     */
+    protected function internalDemoIds(): array
+    {
+        return $this->internalDemoIds ??= array_values(InternalDemo::organizationIds()
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all());
     }
 
     /**
@@ -174,6 +198,7 @@ final class CommercialMetrics
         return SubscriptionPayment::query()
             ->withoutGlobalScope('organization')
             ->where('status', PaymentStatus::Paid)
+            ->whereNotIn('organization_id', InternalDemo::organizationIds())
             ->when($from !== null, fn (Builder $query) => $query->where('paid_at', '>=', $from))
             ->when($to !== null, fn (Builder $query) => $query->where('paid_at', '<=', $to));
     }

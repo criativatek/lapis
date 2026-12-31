@@ -43,7 +43,9 @@ class OrganizationPolicy
      */
     public function subscribe(User $user, Organization $organization): bool
     {
-        return $user->owns($organization);
+        // A conta de demonstração interna não compra nada: nem pedido de pagamento, nem lugar de
+        // Membro Fundador, nem alerta no Backoffice comercial (`InternalDemo`).
+        return $user->owns($organization) && ! $organization->isInternalDemo();
     }
 
     protected function belongsTo(User $user, Organization $organization): bool

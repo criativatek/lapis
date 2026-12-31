@@ -7,6 +7,7 @@ use App\Models\SupportNotificationDelivery;
 use App\Models\SupportNotificationType;
 use App\Models\SupportRecipientRole;
 use App\Models\SupportRequest;
+use App\Support\InternalDemo\InternalDemo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -68,6 +69,12 @@ class SupportNotifier
         if ($recipient === null) {
             // Um pedido anonimizado já não tem para onde escrever. Não é uma
             // falha de transporte, e por isso não é marcado como tal.
+            return $delivery;
+        }
+
+        // A conta de demonstração interna não recebe emails (`InternalDemo`): o
+        // envio seria cancelado à saída, e marcá-lo como entregue mentiria.
+        if (InternalDemo::involvesEmail($recipient)) {
             return $delivery;
         }
 

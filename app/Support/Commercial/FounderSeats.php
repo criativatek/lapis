@@ -67,9 +67,10 @@ use RuntimeException;
  * checkout com um erro de chave duplicada não é nenhuma dessas coisas.
  *
  * O QUE ESTA CLASSE NÃO SABE FAZER: distinguir uma conta de teste de uma conta
- * real. O esquema não tem essa marca — não há `is_internal`, `is_demo` nem tipo
- * de organização que o diga — e inventá-la a partir do domínio do email seria
- * criar uma classificação que o produto não tem. O mecanismo existente é
+ * real. A única marca que lê é a da conta de demonstração interna
+ * (`is_internal_demo`, ver `insertNextSeat()`), que nunca ocupa lugar; para as
+ * outras contas de teste não há marca que o diga, e inventá-la a partir do
+ * domínio do email seria criar uma classificação que o produto não tem. O mecanismo existente é
  * `release()`, explícito e auditado: um operador que reconhece uma conta de
  * teste liberta o lugar com a razão registada. Ver o relatório da janela.
  */
@@ -347,6 +348,12 @@ class FounderSeats
      */
     protected function insertNextSeat(Organization $organization, ?SubscriptionPayment $payment, ?User $actor): ?FounderSeat
     {
+        // A conta de demonstração interna nunca ocupa um dos lugares (`InternalDemo`): o ponto
+        // único por onde passam a reserva e a confirmação. Sem lugar, segue o preço de tabela.
+        if ($organization->isInternalDemo()) {
+            return null;
+        }
+
         $this->lockAllocation();
 
         for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {

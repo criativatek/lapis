@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\DB;
  *   `unclassified` exigem também que a pessoa não seja pessoal interno;
  *   `internal` é organização interna OU pessoal interno em qualquer
  *   organização. Os quatro são disjuntos.
+ * - A conta de demonstração interna (`is_internal_demo`) fica sempre de fora,
+ *   em todos os segmentos.
  * - Contas anonimizadas ficam sempre de fora, e também quem se opôs à recolha
  *   ou pediu o encerramento da conta: não têm métricas, e contá-las (num
  *   denominador, numa lista, num sinal) fá-las-ia parecer inativas.
@@ -142,7 +144,9 @@ final class InsightsScope
 
         $query->whereNull('u.anonymized_at')
             ->whereNull('u.usage_opted_out_at')
-            ->whereNull('u.closure_requested_at');
+            ->whereNull('u.closure_requested_at')
+            // A conta de demonstração interna não está em segmento nenhum (`InternalDemo`).
+            ->where('o.is_internal_demo', false);
 
         $isStaff = fn (Builder $inner) => $inner
             ->where('u.is_platform_admin', true)

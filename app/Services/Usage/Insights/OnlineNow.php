@@ -2,6 +2,7 @@
 
 namespace App\Services\Usage\Insights;
 
+use App\Support\InternalDemo\InternalDemo;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -39,6 +40,8 @@ final class OnlineNow
             ->whereNull('users.anonymized_at')
             ->whereNull('users.usage_opted_out_at')
             ->whereNull('users.closure_requested_at')
+            // Nem quem pertence à conta de demonstração interna (`InternalDemo`).
+            ->whereNotIn('users.id', InternalDemo::memberIds())
             ->get([
                 'sessions.user_id',
                 'sessions.payload',
