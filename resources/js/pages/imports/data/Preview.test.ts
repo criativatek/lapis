@@ -251,7 +251,8 @@ describe('imports/data/Preview — acompanhamento dos registos (v15)', () => {
 
         const warnings = wrapper.find('[data-test="restore-warnings"]');
         expect(warnings.text()).toContain('Restauro incompleto');
-        expect(warnings.text()).toContain('1 registo(s)');
+        expect(warnings.text()).toContain('1 registo');
+        expect(warnings.text()).not.toContain('registo(s)');
         expect(warnings.text()).not.toContain('autoria');
         expect(text).toContain('Autoria original');
     });
@@ -267,6 +268,8 @@ describe('imports/data/Preview — acompanhamento dos registos (v15)', () => {
         expect(text).toContain(
             'Marcações restauradas sem todas as ocorrências',
         );
+        // Plural certo e neutro: «2 registos criados», nunca «2 criados» com um nome feminino.
+        expect(text).toContain('2 registos criados');
     });
 });
 

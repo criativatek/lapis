@@ -804,8 +804,8 @@ function submit(): void {
                 >Guardar perfil</Button
             >
             <span class="text-sm text-muted-foreground"
-                >Guardar cria/atualiza a versão em preparação. Torna-se
-                disponível na lista de perfis.</span
+                >Guardar deixa esta versão em preparação, até escolher «Tornar
+                disponível» na lista de perfis.</span
             >
         </div>
         <p v-else class="rounded-md border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">

@@ -66,8 +66,12 @@ const decided = computed(() => {
     return level === null ? null : `${level.code} — ${level.label}`;
 });
 
-const currentSummary = computed(
-    () => `Está a ler-se ${decided.value ?? proposal.value} — ${decided.value === null ? 'proposta do Lapispro' : 'decisão sua'}.`,
+// Sem decisão nem proposta não há nada a «ler» (a lista acima já mostra «—»): o
+// rodapé fica vazio em vez de «Está a ler-se — —».
+const currentSummary = computed(() =>
+    decided.value === null && props.reading?.level == null
+        ? ''
+        : `Está a ler-se ${decided.value ?? proposal.value} — ${decided.value === null ? 'proposta do Lapispro' : 'decisão sua'}.`,
 );
 </script>
 

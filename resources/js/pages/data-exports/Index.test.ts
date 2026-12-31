@@ -4,6 +4,7 @@ import { defineComponent, h } from 'vue';
 import Index from './Index.vue';
 
 vi.mock('@inertiajs/vue3', () => ({
+    Head: { render: () => null },
     useForm: () => ({ processing: false, post: vi.fn() }),
     usePage: () => ({ props: { errors: {} } }),
 }));
