@@ -52,6 +52,7 @@ class DompdfPrinter
         string $html,
         PaperOrientation $orientation = PaperOrientation::Portrait,
         LetterheadLayout $layout = LetterheadLayout::Standard,
+        bool $numberPages = true,
     ): string {
         $options = new Options;
         $options->set('isRemoteEnabled', false);
@@ -70,7 +71,10 @@ class DompdfPrinter
 
         $dompdf->render();
 
-        $this->paginate($dompdf, $orientation, $layout);
+        // Um documento de uma só folha (a apresentação institucional) não leva «Página 1 / 1».
+        if ($numberPages) {
+            $this->paginate($dompdf, $orientation, $layout);
+        }
 
         return (string) $dompdf->output();
     }
