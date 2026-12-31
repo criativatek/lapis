@@ -279,12 +279,12 @@ religiosa — não segue, e o contexto fica sem a linha «Disciplina», igual pa
 qualquer nome excluído. Na reescrita de relatórios, um nome de disciplina fora da
 lista segue como marcador.
 
-**Mínimo de evidência das análises de turma.** As duas análises de turma
-(Estatística e Resultados) exigem o mesmo mínimo — três alunos com resultado no
-período (`ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT`) —, verificado no serviço
-(`ClassAnalyst::hasEnoughEvidence`, `ResultsAnalyst::hasEnoughEvidence`). Abaixo
-dele nada é enviado: com um ou dois alunos, a média da turma é o resultado de um
-aluno.
+**Mínimo de evidência das análises de turma.** A análise dos Resultados exige três
+alunos com resultado no período (`ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT`); a da
+Estatística, que só envia valores agregados, exige cinco
+(`ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT`), e cada média dela só segue com
+cinco alunos por trás. Ambos verificados no serviço (`ClassAnalyst::hasEnoughEvidence`,
+`ResultsAnalyst::hasEnoughEvidence`). Abaixo do mínimo nada é enviado.
 
 **Secção «Comportamento e atitude» no relatório individual.** É um juízo sobre a
 conduta de um aluno concreto, com a observação livre do professor: não é
@@ -564,7 +564,7 @@ tabela é a referência do que cada uma envia **desde a 0.293.0**.
 | `AiUseCase` | O que sai | O que não sai |
 |---|---|---|
 | `HelpAnswer` | a pergunta (passou por `FreeTextGuard`: nomes, apelidos e palavras desconhecidas com maiúscula → `[nome removido]`; categoria especial → recusada) e até 3 artigos do Centro de Ajuda | nada sobre alunos, turmas ou medidas |
-| `PedagogicalAnalysis` | estatísticas agregadas da turma (distribuição, médias, até 30 linhas pseudonimizadas por resultado) | nomes, números de processo, qualquer indicação de medida, adaptação ou perfil |
+| `PedagogicalAnalysis` | **só valores agregados da turma** (`ClassAnalysisContext`): disciplina por `SubjectLabels`, ano, «Período N», tipo e tamanho da escala, níveis por menção habitual ou «Nível N», médias, distribuição, evolução e valores por domínio («Domínio N»). Mínimo de 5 alunos com resultado; um domínio ou a evolução só com 5 resultados. Se uma contagem de um grupo (distribuição e sucesso, juntos; evolução; sucesso por domínio) — ou o seu complemento, ou a diferença entre os totais que descrevem os mesmos alunos — for 1 ou 2, nenhum número do grupo segue («não mostrada (há contagens pequenas)»), nem o nível mais frequente; uma contagem isolada pequena → «menos de 3»; cada média com 5 alunos por trás; valores 0–100 à unidade | qualquer linha por aluno, mínimos e máximos individuais, nome da turma, da escola, do período ou da escala, datas, identificadores, qualquer indicação de medida, adaptação ou perfil |
 | `AssessmentAnalysis` | resultados do período, por domínio e instrumento, pseudonimizados | idem |
 | `FollowupSynthesis` | disciplina, ano, período, resultados e evolução, resultados por domínio (nome do domínio filtrado), autoavaliação (direção, nunca a diferença), contagem de registos **só dos tipos que se podem nomear** (sem «Apoio» nem «Contacto») e o seu total, e, por intervenção **autorizada** (as excluídas não existem para o pedido, nem nos totais), a **família genérica** do tipo, domínio, estado, **mês** de início, eficácia registada e nº de revisões; as frases factuais construídas para o motor (`forAi()`), sem título de intervenção | descrição de registos, título, objetivo, motivo ou notas de uma intervenção, a designação de qualquer medida, o nível legal, as adaptações da avaliação, objetivos, acompanhamento, colaboração, perfil pedagógico, caderno |
 | `PedagogicalStrategySuggestion` | domínio (filtrado), finalidade, uma frase factual, as **famílias genéricas** das estratégias já aplicadas (nada sobre as excluídas, nem que existem), e o objetivo do professor (texto livre protegido, ou recusado) | título e objetivo de estratégias anteriores, a designação do catálogo, o aluno |
