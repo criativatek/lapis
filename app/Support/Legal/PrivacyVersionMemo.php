@@ -20,4 +20,7 @@ final class PrivacyVersionMemo
 
     /** A data da versão dos Termos com a declaração recusada já ficou no registo neste pedido ou job (PrivacyVersion::termsResponsibilityDate). */
     public bool $termsResponsibilityRefusalLogged = false;
+
+    /** A data dos textos da inteligência artificial recusada já ficou no registo neste pedido ou job (PrivacyVersion::aiTextsAt). */
+    public bool $aiTextsRefusalLogged = false;
 }

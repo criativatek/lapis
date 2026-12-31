@@ -41,7 +41,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationAt(), self::termsResponsibilityAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationAt(), self::termsResponsibilityAt(), self::aiTextsAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -59,7 +59,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationNoticeAt(), self::founderRenewalAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationNoticeAt(), self::termsResponsibilityAnnouncementAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationNoticeAt(), self::founderRenewalAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationNoticeAt(), self::termsResponsibilityAnnouncementAt(), self::aiTextsAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -83,7 +83,9 @@ final class PrivacyVersion
      * `terms_responsibility` é a versão dos Termos com a Declaração de Responsabilidade do Utilizador, anunciada ou
      * já em vigor.
      *
-     * @return 'founder_renewal'|'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'|'higher_education'|'material_sharing'|'material_sharing_invitations'|'special_education'|'terms_responsibility'
+     * `ai_texts` é a versão que acerta os textos da inteligência artificial com a ativação por funcionalidade.
+     *
+     * @return 'founder_renewal'|'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'|'higher_education'|'material_sharing'|'material_sharing_invitations'|'special_education'|'terms_responsibility'|'ai_texts'
      */
     public static function latestChange(): string
     {
@@ -104,6 +106,7 @@ final class PrivacyVersion
             'material_sharing_invitations' => self::materialSharingInvitationsAt(),
             'special_education' => self::specialEducationNoticeAt(),
             'terms_responsibility' => self::termsResponsibilityAnnouncementAt(),
+            'ai_texts' => self::aiTextsAt(),
         ];
         $winner = 'general';
         $latest = null;
@@ -749,6 +752,69 @@ final class PrivacyVersion
         } finally {
             self::$ignoringTermsResponsibility = $previous;
         }
+    }
+
+    /**
+     * A primeira data que a versão dos textos da inteligência artificial pode ter. Estes textos foram escritos a
+     * 2027-01-01 e só podem ser publicados depois de integrados: uma data anterior só pode ser uma data retroativa, que
+     * mudaria o texto de versões já publicadas sem mudar a sua data. Por isso é ignorada, com um aviso no registo.
+     */
+    public const AI_TEXTS_FIRST_DATE = '2027-01-02';
+
+    /**
+     * A VERSÃO QUE ACERTA OS TEXTOS DA INTELIGÊNCIA ARTIFICIAL JÁ ESTÁ EM VIGOR: há uma data
+     * (`lapis.legal.ai_texts_effective_from`), não anterior a AI_TEXTS_FIRST_DATE, que já chegou, e a versão que
+     * identifica o fornecedor de IA também está em vigor — esta corrige a secção que aquela escreveu. A partir dela a
+     * Política descreve só as funcionalidades que podem ser ligadas e o que fica de fora, o Acordo diz que se ativam uma
+     * a uma e como se pede que fiquem desligadas numa organização, os Termos dizem que a IA tem limites de utilização, e
+     * a lista de subcontratantes completa a entrada da Anthropic. Independente das outras datas.
+     *
+     * SEM ANÚNCIO COM ANTECEDÊNCIA, pela razão da versão que identifica o fornecedor: não introduz um tratamento novo,
+     * corrige a descrição dos que existem (descreve menos do que a versão anterior) e não pede nova aceitação. A faixa
+     * aparece no dia em que a versão vale.
+     */
+    public static function describesAiTexts(): bool
+    {
+        return self::aiTextsAt() !== null;
+    }
+
+    /** O instante em que a versão dos textos da inteligência artificial entra em vigor, ou nulo enquanto não vale. */
+    public static function aiTextsAt(): ?CarbonImmutable
+    {
+        if (! self::describesAiProvider()) {
+            return null;
+        }
+
+        $at = self::configuredDate('lapis.legal.ai_texts_effective_from');
+
+        if ($at === null || $at->greaterThan(self::now())) {
+            return null;
+        }
+
+        if ($at->toDateString() < self::AI_TEXTS_FIRST_DATE) {
+            // Uma vez por pedido ou job, e não por cada leitura: a página da Política pergunta-o várias vezes.
+            $memo = app(PrivacyVersionMemo::class);
+
+            if (! $memo->aiTextsRefusalLogged) {
+                $memo->aiTextsRefusalLogged = true;
+                Log::warning('lapis.legal.ai_texts_effective_from ignorada: é anterior à primeira data admissível.', [
+                    'configured' => $at->toDateString(),
+                    'first_valid' => self::AI_TEXTS_FIRST_DATE,
+                ]);
+            }
+
+            return null;
+        }
+
+        return $at;
+    }
+
+    /** Como pendingPersonalCollaborationNotice(): aviso próprio, para que nenhum cale o outro. */
+    public static function pendingAiTextsNotice(?CarbonInterface $dismissedAt): bool
+    {
+        $since = self::aiTextsAt();
+
+        return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
     }
 
     /** Uma data de configuração (AAAA-MM-DD), válida e exacta, ou nulo. */
