@@ -443,8 +443,10 @@ class CollaborationInvitations
             throw ValidationException::withMessages(['introduction' => (string) __('A apresentação tem no máximo :max carateres.', ['max' => PersonalCollaboration::limits()['introduction_max']])]);
         }
 
-        if (ContactDetails::hasLink($introduction)) {
-            throw ValidationException::withMessages(['introduction' => (string) __('A apresentação não pode ter ligações. Se é uma abreviatura ou o fim de uma frase, deixe um espaço depois do ponto.')]);
+        $link = ContactDetails::linkFragment($introduction);
+
+        if ($link !== null) {
+            throw ValidationException::withMessages(['introduction' => (string) __('A apresentação não pode ter ligações (em «:fragment»). Se é uma abreviatura ou o fim de uma frase, deixe um espaço depois do ponto.', ['fragment' => mb_strimwidth($link, 0, 40, '…')])]);
         }
 
         return $introduction;
