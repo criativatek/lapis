@@ -519,4 +519,21 @@ class InternalDemoExclusionsTest extends TestCase
         $this->assertGreaterThan(0, $requester($realRequest));
         Mail::assertNotOutgoing(fn (Mailable $mail): bool => $mail->hasTo($this->demo->email));
     }
+
+    #[Test]
+    public function the_rule_holds_whichever_organization_is_resolved(): void
+    {
+        $tenancy = app(CurrentOrganization::class);
+
+        // Sem inquilino, e com o inquilino da própria conta (sem consulta: é a dona).
+        $this->assertTrue(InternalDemo::involvesUser($this->demo));
+        $this->assertTrue($tenancy->runFor($this->demoOrganization(), fn (): bool => InternalDemo::involvesUser($this->demo)));
+        $this->assertFalse($tenancy->runFor($this->realOrganization(), fn (): bool => InternalDemo::involvesUser($this->real)));
+
+        // Com o inquilino de OUTRA conta, autenticada ou não: vai à base e continua a saber.
+        $this->assertTrue($tenancy->runFor($this->realOrganization(), fn (): bool => InternalDemo::involvesUser($this->demo)));
+        $this->actingAs($this->demo);
+        $this->assertTrue($tenancy->runFor($this->realOrganization(), fn (): bool => InternalDemo::involvesUser($this->demo)));
+        $this->assertFalse($tenancy->runFor($this->demoOrganization(), fn (): bool => InternalDemo::involvesUser($this->real)));
+    }
 }

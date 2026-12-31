@@ -6,7 +6,6 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -60,11 +59,13 @@ final class InternalDemo
     /**
      * A pessoa pertence a alguma organização de demonstração interna.
      *
-     * NO PEDIDO DA PRÓPRIA PESSOA NÃO HÁ CONSULTA. A conta de demonstração só pertence à sua
+     * PARA O DONO DA ORGANIZAÇÃO CORRENTE NÃO HÁ CONSULTA. Só o dono, e não «quem está autenticado»:
+     * a organização resolvida pode não ser a da pessoa autenticada (um `Auth::login` a meio do pedido,
+     * um `runFor` de outra organização). A conta de demonstração só pertence à sua
      * organização, e essa organização só a tem a ela (`ProvisionInternalDemoAccount` recusa outra
      * coisa, `AddOrganizationMember` e os convites também, e o `lapis:demo-account:verify`
-     * confere-o). Por isso, para quem está autenticado ou é dono da organização resolvida, a
-     * resposta é a marca da organização corrente, que já está carregada — o que mantém o custo de cada página
+     * confere-o). Por isso, para quem é DONO da organização resolvida, a resposta é a marca dessa
+     * organização, que já está carregada — o que mantém o custo de cada página
      * igual para toda a gente (`HandleInertiaRequests` pergunta-o em cada pedido). Para outra pessoa,
      * ou sem pedido, consulta-se a base.
      */
@@ -79,7 +80,7 @@ final class InternalDemo
         if ($tenancy->isResolved()) {
             $current = $tenancy->get();
 
-            if ((int) $current->owner_id === (int) $user->getKey() || (int) Auth::id() === (int) $user->getKey()) {
+            if ((int) $current->owner_id === (int) $user->getKey()) {
                 return $current->isInternalDemo();
             }
         }
