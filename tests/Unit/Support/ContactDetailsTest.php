@@ -60,6 +60,12 @@ class ContactDetailsTest extends TestCase
             'maiúsculas, outra terminação longa' => ['Premio.Shop'],
             'palavra escolar em maiúsculas inteiras' => ['Escola.ONLINE'],
             'palavra escolar depois de minúscula' => ['escola.Digital'],
+            'palavra escolar com caminho' => ['Premio.App/ganhar'],
+            'palavra escolar com parâmetros' => ['Premio.App?x=1'],
+            'etiqueta com hífen e caminho' => ['Lapispro-Seguro.Info/entrar'],
+            'três etiquetas, a última escolar' => ['Aceda.lapispro-seguro.Info'],
+            'quatro etiquetas, a última escolar' => ['Entrar.banco.seguro.App'],
+            'www disfarçado' => ['www[.]exemplo'],
         ];
     }
 
@@ -226,6 +232,46 @@ class ContactDetailsTest extends TestCase
 
         // A amostra tem de ter casos recusados pela main, ou a propriedade não prova nada.
         $this->assertGreaterThan(500, $checked);
+    }
+
+    /** @return array<string, array{int}> */
+    public static function longTexts(): array
+    {
+        return ['2 000 carateres' => [2000], '10 000 carateres' => [10000]];
+    }
+
+    /**
+     * Um trecho longo (um disfarce seguido de milhares de pontos) não pode rebentar a citação nem demorar:
+     * cita-se no máximo 60 carateres, e `hasLink`/`in` nem calculam o trecho.
+     */
+    #[Test]
+    #[DataProvider('longTexts')]
+    public function a_long_fragment_never_throws_and_is_quick(int $length): void
+    {
+        $texts = [
+            'premio[.]xyz/'.str_repeat('.', $length),
+            'premio[.]xyz/'.str_repeat('a', $length),
+            str_repeat('a', $length).'[.]xyz',
+            'Visite www.'.str_repeat('x', $length),
+            str_repeat('Esc.Sec.de ', intdiv($length, 11)),
+            str_repeat('a', $length).'@'.str_repeat('b', $length),
+        ];
+
+        $started = microtime(true);
+
+        foreach ($texts as $text) {
+            $link = ContactDetails::linkFragment($text);
+            $contact = ContactDetails::contactFragment($text);
+            ContactDetails::hasLink($text);
+            ContactDetails::in($text);
+
+            foreach ([$link, $contact] as $fragment) {
+                $this->assertTrue($fragment === null || mb_strlen($fragment) <= 60, 'A citação passa de 60 carateres.');
+            }
+        }
+
+        $this->assertNotNull(ContactDetails::linkFragment($texts[0]));
+        $this->assertLessThan(5.0, microtime(true) - $started, 'Os textos longos demoraram demasiado.');
     }
 
     #[Test]
