@@ -5,6 +5,7 @@ namespace App\Services\Ai\Budget;
 use App\Models\AiBudgetMonth;
 use App\Models\AiBudgetOperation;
 use App\Models\AiUsageEvent;
+use App\Support\InternalDemo\InternalDemo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -46,8 +47,13 @@ class AiBudgetReport
 
         /** @var Collection<int, AiBudgetOperation> $all */
         $all = AiBudgetOperation::query()->where('month', $month)->get([
-            'day', 'provider', 'capability', 'user_id', 'status', 'reserved_micros', 'settled_micros', 'funding_source',
+            'day', 'provider', 'capability', 'organization_id', 'user_id', 'status', 'reserved_micros', 'settled_micros', 'funding_source',
         ]);
+        // THE INTERNAL DEMONSTRATION ACCOUNT, told apart and NOT taken out: its
+        // operations stay in every figure above and below (it follows a teacher's
+        // path, budget included), and this is only a view of the same rows.
+        $demoOrganizations = InternalDemo::organizationIds()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+        $demoOperations = $all->filter(fn (AiBudgetOperation $operation): bool => in_array((int) $operation->organization_id, $demoOrganizations, true));
         // The breakdowns of the budget leave the exempt accounts out of it.
         [$exemptOperations, $operations] = $all->partition(
             fn (AiBudgetOperation $operation): bool => $operation->funding_source === AiFundingSource::Exempt->value,
@@ -74,6 +80,15 @@ class AiBudgetReport
                 'alerted_cents' => $row === null || $row->exempt_alerted_micros === 0 ? null : $this->cents($row->exempt_alerted_micros),
                 'by_capability' => $this->grouped($exemptOperations, 'capability'),
                 'by_provider' => $this->grouped($exemptOperations, 'provider'),
+            ],
+            'internal_demo' => [
+                'organizations' => count($demoOrganizations),
+                'calls' => $demoOperations->count(),
+                // Should stay 0: the demonstration account is a regular teacher, never an exempt one.
+                'exempt_calls' => $demoOperations->where('funding_source', AiFundingSource::Exempt->value)->count(),
+                'consumed_cents' => $this->cents((int) $demoOperations->where('status', AiBudgetOperation::SETTLED)->sum('settled_micros')),
+                'reserved_cents' => $this->cents((int) $demoOperations->where('status', AiBudgetOperation::RESERVED)->sum('reserved_micros')),
+                'by_capability' => $this->grouped($demoOperations, 'capability'),
             ],
             // What the platform actually uses: both together.
             'total' => [

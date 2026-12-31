@@ -34,6 +34,19 @@ export type AiBudget = {
         by_capability: AiBudgetGroup[];
         by_provider: AiBudgetGroup[];
     };
+    /**
+     * The internal demonstration account, told apart and NOT taken out: the same
+     * operations are already in the regular users (and in the total).
+     */
+    internal_demo?: {
+        organizations: number;
+        calls: number;
+        /** Should stay 0: the demonstration account is never an exempt one. */
+        exempt_calls: number;
+        consumed_cents: number;
+        reserved_cents: number;
+        by_capability: AiBudgetGroup[];
+    };
     total: { consumed_cents: number; reserved_cents: number };
     by_capability: AiBudgetGroup[];
     by_provider: AiBudgetGroup[];
@@ -92,24 +105,45 @@ const reasons: Record<string, string> = {
     budget_concentration: 'Parte diária de um utilizador atingida',
 };
 
+const demo = computed(() =>
+    props.budget.internal_demo !== undefined &&
+    props.budget.internal_demo.organizations > 0
+        ? props.budget.internal_demo
+        : null,
+);
+
 const split = computed(() => [
     {
         label: 'Utilizadores regulares',
         consumed: props.budget.consumed_cents,
         reserved: props.budget.reserved_cents,
         total: false,
+        part: false,
     },
+    ...(demo.value === null
+        ? []
+        : [
+              {
+                  label: 'dos quais: Conta de demonstração interna',
+                  consumed: demo.value.consumed_cents,
+                  reserved: demo.value.reserved_cents,
+                  total: false,
+                  part: true,
+              },
+          ]),
     {
         label: 'Contas de administração',
         consumed: props.budget.exempt.consumed_cents,
         reserved: props.budget.exempt.reserved_cents,
         total: false,
+        part: false,
     },
     {
         label: 'Total da plataforma',
         consumed: props.budget.total.consumed_cents,
         reserved: props.budget.total.reserved_cents,
         total: true,
+        part: false,
     },
 ]);
 
@@ -139,6 +173,12 @@ const tables = computed(() => [
         heading: 'Dia',
         rows: props.budget.by_day,
         label: (key: string) => key.slice(0, 10),
+    },
+    {
+        title: 'Conta de demonstração interna, por funcionalidade',
+        heading: 'Funcionalidade',
+        rows: demo.value?.by_capability ?? [],
+        label: capabilityLabel,
     },
     {
         title: 'Administração, por funcionalidade',
@@ -267,11 +307,18 @@ const tables = computed(() => [
                         v-for="row in split"
                         :key="row.label"
                         class="border-b border-border/50"
-                        :class="{ 'font-semibold': row.total }"
+                        :class="{
+                            'font-semibold': row.total,
+                            'text-muted-foreground': row.part,
+                        }"
+                        :data-test="
+                            row.part ? 'budget-internal-demo' : undefined
+                        "
                     >
                         <th
                             scope="row"
                             class="py-1.5 pr-3 text-left font-normal"
+                            :class="{ 'pl-4': row.part }"
                         >
                             {{ row.label }}
                         </th>
@@ -295,6 +342,24 @@ const tables = computed(() => [
                         ? 'Não há contas de administração configuradas.'
                         : `Contas de administração configuradas: ${budget.exempt.accounts}. Sem limite financeiro na aplicação.`
                 }}
+            </p>
+            <p
+                v-if="demo !== null"
+                class="mt-1 text-xs text-muted-foreground"
+                data-test="budget-internal-demo-note"
+            >
+                A conta de demonstração interna segue o caminho de um professor:
+                o consumo dela ({{ demo.calls }}
+                {{ demo.calls === 1 ? 'operação' : 'operações' }}) já está nos
+                utilizadores regulares, no saldo e no total da plataforma. Esta
+                linha só o identifica.
+                <span
+                    v-if="demo.exempt_calls > 0"
+                    class="text-amber-800 dark:text-amber-300"
+                >
+                    Atenção: {{ demo.exempt_calls }} dessas operações foram
+                    feitas como conta de administração e contam nesse grupo.
+                </span>
             </p>
             <p
                 v-if="budget.exempt.alerted_cents !== null"

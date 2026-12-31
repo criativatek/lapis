@@ -196,4 +196,54 @@ describe('Orçamento global da IA', () => {
         ).toContain('Nada é');
         expect(wrapper.text()).toContain('Administração, por fornecedor');
     });
+    it('identifica a conta de demonstração interna dentro dos utilizadores regulares, sem a tirar do total', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: {
+                capabilities: [{ value: 'ai_assessment', label: 'Resultados' }],
+                budget: {
+                    ...empty,
+                    configured: true,
+                    consumed_cents: 100,
+                    internal_demo: {
+                        organizations: 1,
+                        calls: 3,
+                        exempt_calls: 0,
+                        consumed_cents: 40,
+                        reserved_cents: 0,
+                        by_capability: [
+                            { key: 'ai_assessment', calls: 3, cents: 40 },
+                        ],
+                    },
+                    total: { consumed_cents: 100, reserved_cents: 0 },
+                },
+            },
+        });
+
+        const row = wrapper.find('[data-test="budget-internal-demo"]');
+        expect(row.text()).toContain('Conta de demonstração interna');
+        expect(row.text()).toContain('0,40');
+        const split = wrapper.find('[data-test="budget-split"]').text();
+        // The total is not reduced by the demonstration line: 1,00 stays 1,00.
+        expect(split).toContain('1,00');
+        expect(
+            wrapper.find('[data-test="budget-internal-demo-note"]').text(),
+        ).toContain('já está nos');
+        expect(wrapper.text()).toContain(
+            'Conta de demonstração interna, por funcionalidade',
+        );
+        expect(wrapper.text()).not.toContain('Atenção:');
+    });
+
+    it('sem conta de demonstração interna, nenhuma linha a mais', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: { budget: empty, capabilities: [] },
+        });
+
+        expect(
+            wrapper.find('[data-test="budget-internal-demo"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-test="budget-internal-demo-note"]').exists(),
+        ).toBe(false);
+    });
 });
