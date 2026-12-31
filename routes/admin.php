@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminAccountClosureIncidentController;
 use App\Http\Controllers\Admin\AdminAccountController;
 use App\Http\Controllers\Admin\AdminAiController;
 use App\Http\Controllers\Admin\AdminAiFeatureController;
@@ -110,9 +111,19 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         Route::post('commercial/payments/{payment}/confirm', [AdminCommercialController::class, 'confirmTransfer'])->name('commercial.payments.confirm');
         Route::post('commercial/payments/{payment}/refund', [AdminCommercialController::class, 'refundPayment'])->name('commercial.payments.refund');
         Route::post('commercial/payments/{payment}/void', [AdminCommercialController::class, 'voidPayment'])->name('commercial.payments.void');
+        Route::post('commercial/payments/{payment}/internal-test', [AdminCommercialController::class, 'markInternalTest'])->name('commercial.payments.internal-test');
         Route::get('commercial/{organization}', [AdminCommercialController::class, 'show'])->name('commercial.show');
         Route::post('commercial/{organization}/condition', [AdminCommercialController::class, 'setCommercialCondition'])->name('commercial.condition');
         Route::post('commercial/{organization}/payments', [AdminCommercialController::class, 'storePayment'])->name('commercial.payments.store');
+
+        // Admin > Encerramentos: os encerramentos de conta pendentes porque um ficheiro não saiu.
+        // «Tentar novamente agora» conclui o encerramento de uma conta já devida, por isso tem
+        // limite: cada clique é o trabalho inteiro de `retention:execute` para essa conta.
+        Route::get('closures', [AdminAccountClosureIncidentController::class, 'index'])->name('closures.index');
+        Route::post('closures/{incident}/retry', [AdminAccountClosureIncidentController::class, 'retry'])
+            ->middleware('throttle:6,1,closure-retry')
+            ->name('closures.retry');
+        Route::post('closures/{incident}/confirm', [AdminAccountClosureIncidentController::class, 'confirm'])->name('closures.confirm');
 
         // Admin > Suporte. A fronteira de acesso é o middleware desta secção e
         // só ele: `SupportRequestPolicy` responde por quem é titular de um

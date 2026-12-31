@@ -59,6 +59,24 @@ describe('Activity', () => {
         expect(text).not.toContain('something.new');
     });
 
+    it('um pedido de teste interno mostra só a indicação neutra, uma vez', () => {
+        pageProps.modules = ['audit_log'];
+        const text = mount(Activity, {
+            props: {
+                events: [
+                    event({
+                        event: 'commercial.payment_marked_internal_test',
+                        summary: 'Pedido de teste interno',
+                        subject_type: 'Organization',
+                    }),
+                ],
+                scope: 'organization',
+            },
+        }).text();
+
+        expect(text.split('Pedido de teste interno')).toHaveLength(2);
+    });
+
     it('sem audit_log não há alternância para a auditoria da organização', () => {
         const wrapper = mount(Activity, {
             props: { events: [], scope: 'mine' },

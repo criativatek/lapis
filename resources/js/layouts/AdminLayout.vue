@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Activity, ArrowLeft, Banknote, FlaskConical, KeyRound, LifeBuoy, LogOut, Mail, ShieldCheck, Sparkles, UserPlus, Users } from '@lucide/vue';
+import { Activity, ArrowLeft, Banknote, FlaskConical, KeyRound, LifeBuoy, LogOut, Mail, ShieldCheck, Sparkles, UserPlus, Users, UserX } from '@lucide/vue';
 import { computed } from 'vue';
+import type { Component } from 'vue';
 import { Toaster } from '@/components/ui/sonner';
 import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
 import { dashboard } from '@/routes';
@@ -9,21 +10,30 @@ import { dashboard } from '@/routes';
 const page = usePage();
 const userName = computed(() => (page.props.auth as { user?: { name?: string } } | undefined)?.user?.name ?? '');
 
+type NavItem = {
+    label: string;
+    href: string;
+    icon: Component;
+    active: (path: string) => boolean;
+    alert?: 'closureIncidents';
+};
+
 // Nav grows as backoffice slices land (accounts → create → comercial → SMTP → IA).
-const baseNav = [
+const baseNav: NavItem[] = [
     { label: 'Contas', href: '/admin', icon: Users, active: (path: string) => path === '/admin' || (path.startsWith('/admin/accounts') && path !== '/admin/accounts/create') },
     { label: 'Nova conta', href: '/admin/accounts/create', icon: UserPlus, active: (path: string) => path === '/admin/accounts/create' },
     { label: 'Comercial', href: '/admin/commercial', icon: Banknote, active: (path: string) => path.startsWith('/admin/commercial') },
     { label: 'Capacidades', href: '/admin/capabilities', icon: KeyRound, active: (path: string) => path.startsWith('/admin/capabilities') },
     { label: 'Áreas experimentais', href: '/admin/experimental-access', icon: FlaskConical, active: (path: string) => path.startsWith('/admin/experimental-access') },
     { label: 'Suporte', href: '/admin/support', icon: LifeBuoy, active: (path: string) => path.startsWith('/admin/support') },
+    { label: 'Encerramentos', href: '/admin/closures', icon: UserX, active: (path: string) => path.startsWith('/admin/closures'), alert: 'closureIncidents' },
     { label: 'Email (SMTP)', href: '/admin/settings', icon: Mail, active: (path: string) => path === '/admin/settings' },
     { label: 'Inteligência Artificial', href: '/admin/ai', icon: Sparkles, active: (path: string) => path.startsWith('/admin/ai') },
 ];
 
 // «Utilização» só para quem tem a autorização própria. Esconder a entrada é
 // apresentação: o servidor recusa as rotas a quem não a tem.
-const usageNav = { label: 'Utilização', href: '/admin/usage', icon: Activity, active: (path: string) => path.startsWith('/admin/usage') };
+const usageNav: NavItem = { label: 'Utilização', href: '/admin/usage', icon: Activity, active: (path: string) => path.startsWith('/admin/usage') };
 
 const nav = computed(() => {
     const canViewUsage = (page.props.auth as { can_view_usage_insights?: boolean } | undefined)?.can_view_usage_insights === true;
@@ -32,6 +42,14 @@ const nav = computed(() => {
 });
 
 const currentPath = computed(() => page.url.split('?')[0]);
+
+// O alerta automático: quantos encerramentos de conta pedem atenção (um ficheiro que não saiu, ou
+// uma resolução por confirmar). Só existe nas páginas do backoffice; sem ele não se desenha nada.
+const alerts = computed(() => (page.props.adminAlerts as { closureIncidents?: number } | undefined) ?? {});
+
+function alertCount(key: 'closureIncidents' | undefined): number {
+    return key === undefined ? 0 : (alerts.value[key] ?? 0);
+}
 
 function logout(): void {
     forgetTeacherWorkOnExit();
@@ -64,6 +82,13 @@ function logout(): void {
                     :class="item.active(currentPath) ? 'bg-accent text-accent-foreground font-medium' : 'text-muted-foreground hover:bg-muted/40'"
                 >
                     <component :is="item.icon" class="size-4" /> {{ item.label }}
+                    <span
+                        v-if="alertCount(item.alert) > 0"
+                        class="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                        :aria-label="`${alertCount(item.alert)} por tratar`"
+                        data-test="admin-nav-alert"
+                        >{{ alertCount(item.alert) }}</span
+                    >
                 </Link>
             </nav>
 

@@ -6,6 +6,7 @@ import { remainingStorageKeys, seedTeacherStorage } from '@/testing/teacherStora
 import AdminLayout from './AdminLayout.vue';
 
 const auth = vi.hoisted(() => ({ user: { name: 'Nelson Matias' }, can_view_usage_insights: false }));
+const shared = vi.hoisted(() => ({ adminAlerts: undefined as { closureIncidents?: number } | undefined }));
 
 vi.mock('@inertiajs/vue3', () => ({
     // Same reason as UserMenuContent.test.ts: resolve a Wayfinder route
@@ -23,7 +24,7 @@ vi.mock('@inertiajs/vue3', () => ({
         },
     }),
     router: { post: vi.fn() },
-    usePage: () => ({ props: { auth }, url: '/admin' }),
+    usePage: () => ({ props: { auth, adminAlerts: shared.adminAlerts }, url: '/admin' }),
 }));
 
 vi.mock('@/components/ui/sonner', () => ({
@@ -46,6 +47,7 @@ function linkTo(wrapper: VueWrapper, label: string) {
 
 afterEach(() => {
     auth.can_view_usage_insights = false;
+    shared.adminAlerts = undefined;
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
 });
 
@@ -114,5 +116,23 @@ describe('AdminLayout — saída de sessão apaga todo o trabalho do separador',
 
         expect(remainingStorageKeys()).toEqual(['outra-coisa']);
         window.sessionStorage.clear();
+    });
+});
+
+describe('AdminLayout — o alerta dos encerramentos pendentes', () => {
+    it('lists «Encerramentos», pointing at /admin/closures, without a counter when nothing needs attention', () => {
+        const wrapper = mountLayout();
+
+        expect(linkTo(wrapper, 'Encerramentos')?.attributes('href')).toBe('/admin/closures');
+        expect(wrapper.find('[data-test="admin-nav-alert"]').exists()).toBe(false);
+    });
+
+    it('shows the counter next to «Encerramentos» when there is something to handle', () => {
+        shared.adminAlerts = { closureIncidents: 2 };
+
+        const badge = linkTo(mountLayout(), 'Encerramentos')?.find('[data-test="admin-nav-alert"]');
+
+        expect(badge?.text()).toBe('2');
+        expect(badge?.attributes('aria-label')).toBe('2 por tratar');
     });
 });

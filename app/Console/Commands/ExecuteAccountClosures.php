@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Actions\Accounts\AnonymiseClosedAccount;
-use App\Actions\Accounts\ClosureFilesRemain;
+use App\Actions\Accounts\AttemptAccountClosure;
+use App\Actions\Accounts\ClosureAttemptOutcome;
+use App\Models\AccountClosureIncident;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -33,6 +35,12 @@ use Illuminate\Support\Facades\Log;
  * (`ClosureFilesRemain`): the account stays due and the next run tries again.
  * It counts as a failure, so the exit code is non-zero, and the summary says
  * how many files were left behind — counts only.
+ *
+ * O ENCERRAMENTO FICA PENDENTE, com estado persistido: cada conta passa por
+ * `AttemptAccountClosure`, a mesma porta do Backoffice, que regista a pendência
+ * (`AccountClosureIncident`), bloqueia a conta enquanto ela durar e a dá por
+ * resolvida quando uma passagem seguinte elimina tudo. Uma conta que outro
+ * processo está a tratar nesse momento é saltada, não conta como falha.
  */
 class ExecuteAccountClosures extends Command
 {
@@ -53,8 +61,18 @@ class ExecuteAccountClosures extends Command
      */
     public const RECENT_FAILURE_HOURS = 48;
 
-    public function __construct(protected AnonymiseClosedAccount $anonymise)
-    {
+    /**
+     * As contas com um encerramento pendente que falhou há menos de RECENT_FAILURE_HOURS. Lidas
+     * uma vez por execução.
+     *
+     * @var list<int>|null
+     */
+    private ?array $recentlyFailedIncidents = null;
+
+    public function __construct(
+        protected AnonymiseClosedAccount $anonymise,
+        protected AttemptAccountClosure $closures,
+    ) {
         parent::__construct();
     }
 
@@ -62,6 +80,12 @@ class ExecuteAccountClosures extends Command
     {
         $dryRun = (bool) $this->option('dry-run');
         $limit = max(1, (int) $this->option('limit'));
+        $this->recentlyFailedIncidents = null;
+
+        // Arrumar pendências órfãs nunca impede os encerramentos desta execução.
+        if (! $dryRun && ($reconciled = (int) rescue(fn (): int => $this->closures->reconcile(), 0)) > 0) {
+            $this->line("  {$reconciled} encerramento(s) pendente(s) já concluído(s): marcado(s) como resolvido(s).");
+        }
 
         $due = $this->due($limit);
 
@@ -91,26 +115,34 @@ class ExecuteAccountClosures extends Command
 
         foreach ($due as $user) {
             try {
-                $removed = $this->anonymise->execute($user);
-                $done++;
-                $this->forgetFailure($user);
+                $outcome = $this->closures->attempt($user, AttemptAccountClosure::ORIGIN_SCHEDULER);
 
-                $this->line("  utilizador #{$user->getKey()} encerrado — ".collect($removed)
-                    ->map(fn (int $count, string $what): string => "{$what}={$count}")
-                    ->implode(' '));
-            } catch (ClosureFilesRemain $exception) {
-                $failed++;
-                $this->rememberFailure($user);
-                $photosFailed += $exception->studentPhotos;
-                $sheetFilesFailed += $exception->evaluationSheetFiles;
+                if ($outcome->status === ClosureAttemptOutcome::DONE) {
+                    $done++;
+                    $this->forgetFailure($user);
 
-                Log::error('Encerramento adiado: há ficheiros por remover.', [
-                    'user_id' => $user->getKey(),
-                    'student_photos_failed' => $exception->studentPhotos,
-                    'evaluation_sheet_files_failed' => $exception->evaluationSheetFiles,
-                ]);
+                    $this->line("  utilizador #{$user->getKey()} encerrado — ".collect($outcome->removed)
+                        ->map(fn (int $count, string $what): string => "{$what}={$count}")
+                        ->implode(' '));
+                } elseif ($outcome->status === ClosureAttemptOutcome::DEFERRED && $outcome->remaining !== null) {
+                    $exception = $outcome->remaining;
+                    $failed++;
+                    $this->rememberFailure($user);
+                    $photosFailed += $exception->studentPhotos;
+                    $sheetFilesFailed += $exception->evaluationSheetFiles;
 
-                $this->error("  utilizador #{$user->getKey()}: {$exception->getMessage()}");
+                    Log::error('Encerramento adiado: há ficheiros por remover.', [
+                        'user_id' => $user->getKey(),
+                        'student_photos_failed' => $exception->studentPhotos,
+                        'evaluation_sheet_files_failed' => $exception->evaluationSheetFiles,
+                        'incident' => $outcome->incident?->ulid,
+                        'attempts' => $outcome->incident?->attempts,
+                    ]);
+
+                    $this->error("  utilizador #{$user->getKey()}: {$exception->getMessage()} Encerramento pendente (tentativa {$outcome->incident?->attempts}).");
+                } elseif ($outcome->status === ClosureAttemptOutcome::BUSY) {
+                    $this->line("  utilizador #{$user->getKey()}: já há uma tentativa em curso; fica para a passagem seguinte.");
+                }
             } catch (\Throwable $exception) {
                 $failed++;
                 $this->rememberFailure($user);
@@ -166,7 +198,21 @@ class ExecuteAccountClosures extends Command
 
     protected function failedRecently(User $user): bool
     {
-        return (bool) rescue(fn (): bool => Cache::has($this->failureKey($user)), false);
+        // A marca da cache, e, se a cache a perdeu, a pendência persistida: um encerramento
+        // pendente que falhou há menos de RECENT_FAILURE_HOURS também vai para o fim da fila.
+        return (bool) rescue(fn (): bool => Cache::has($this->failureKey($user)), false)
+            || in_array((int) $user->getKey(), $this->recentlyFailedIncidents(), true);
+    }
+
+    /** @return list<int> */
+    protected function recentlyFailedIncidents(): array
+    {
+        return $this->recentlyFailedIncidents ??= array_values(AccountClosureIncident::query()
+            ->pending()
+            ->where('last_failed_at', '>', now()->subHours(self::RECENT_FAILURE_HOURS))
+            ->pluck('user_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all());
     }
 
     protected function rememberFailure(User $user): void

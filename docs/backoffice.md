@@ -66,6 +66,7 @@ Lapispro»**, que devolve o operador ao `/dashboard` da aplicação normal.
 | **Detalhe da conta** | Verificar email do dono · mudar plano (Base/Pro/Institucional) · suspender/reativar subscrição · conceder/revogar admin · **acesso técnico** (só quem tem `is_support_technician`). |
 | **Nova conta** (`/admin/accounts/create`) | Provisiona professor+organização+plano de uma vez. Email já verificado (contas provisionadas saltam a verificação). Password opcional — em branco gera uma temporária. |
 | **Comercial** (`/admin/commercial`) | Contas, subscrições, condição comercial e **receita real** — ver abaixo. |
+| **Encerramentos** (`/admin/closures`) | Os encerramentos de conta **pendentes** porque um ficheiro não foi eliminado: causa técnica, tentativas, datas, «Tentar novamente agora» e «Confirmar resolução». A entrada da navegação mostra quantos pedem atenção — ver abaixo. |
 | **Email (SMTP)** (`/admin/settings`) | Configura o email do sistema **e o endereço de contacto público** — ver abaixo. |
 | **Utilização** (`/admin/usage`) | Visão geral da adoção e acompanhamento individual das contas. **Só** com a autorização `can_view_usage_insights` — ver abaixo. |
 | **Inteligência Artificial** (`/admin/ai`) | Liga/desliga a IA, escolhe fornecedor e modelo, define timeout, teto de tokens de resposta, rate limits e quotas, guarda/substitui a credencial e testa a ligação — ver abaixo. |
@@ -435,6 +436,39 @@ ponderação em [usage-insights.md](usage-insights.md); desenho técnico em
   <email>` (`--undo` volta a ligar a partir desse momento). Em ambos, o que
   existia é apagado de imediato e a pessoa sai de todos os números do painel.
 - Nada aqui envia emails, notificações ou contactos.
+
+## Encerramentos pendentes (`/admin/closures`)
+
+Quando o encerramento de uma conta não pode ser concluído porque um ficheiro
+(a fotografia de um aluno ou o ficheiro de uma pauta exportada) não sai, o
+encerramento definitivo fica **pendente** e a conta continua bloqueada até a
+falha se resolver ([account-closure.md](account-closure.md), «Encerramento
+pendente»). Este ecrã é o alerta e o acompanhamento:
+
+- **Sinalização.** A entrada «Encerramentos» da navegação do Backoffice mostra,
+  em todas as páginas do Backoffice, quantos encerramentos pedem atenção
+  (pendentes e resolvidos por confirmar). A contagem só existe nas páginas
+  `admin.*` e para administradores da plataforma (`adminAlerts` nas props).
+- **O que se vê.** O estado, a conta pelo número interno (com ligação para a
+  ficha da conta), a causa («Ficheiro não eliminado: permissão negada»), as
+  contagens, o número de tentativas, a primeira e a última falha, a última
+  tentativa, a resolução e a confirmação (quem e quando). As referências
+  técnicas (tabela, id do registo, disco, motivo) ficam recolhidas.
+  **Nunca** o caminho, o nome do ficheiro, o nome de um aluno, nem o nome ou o
+  email do professor.
+- **Uma ação por estado.** Num pendente, **«Tentar novamente agora»** (pede
+  confirmação; leva o número de tentativas que estava à vista e recusa se mudou
+  entretanto; limite de 6 por minuto; o trinco da conta impede trabalho
+  duplicado com o agendamento). Num resolvido, **«Confirmar resolução»**, que
+  regista quem e quando e só é possível depois de uma tentativa ter concluído o
+  encerramento. Um confirmado sai da vista «O que pede atenção» (continua em
+  «Todos»).
+- **Autorização.** Middleware `platform-admin` e `AccountClosureIncidentPolicy`
+  (que acrescenta a condição de estado). Numa sessão de suporte técnico não se
+  faz nada. Sem emails, sem avisos a utilizadores.
+- **Auditoria.** `account.closure_files_failed`, `account.closure_retry_started`,
+  `account.closure_incident_resolved` e `account.closure_incident_confirmed`,
+  da plataforma (ver account-closure.md, «Auditoria»).
 
 ## Suporte
 

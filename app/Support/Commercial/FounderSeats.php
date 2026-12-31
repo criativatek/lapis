@@ -367,7 +367,7 @@ class FounderSeats
                     'price_cents' => $this->availability->priceCents(),
                     'currency' => (string) config('billing.currency'),
                     'claimed_at' => Carbon::now(),
-                    'reserved_until' => Carbon::now()->addDays($this->reservationDays()),
+                    'reserved_until' => $this->reservationEndsAt(),
                     'subscription_payment_id' => $payment?->getKey(),
                     'claimed_by' => $actor?->getKey(),
                 ]);
@@ -451,6 +451,16 @@ class FounderSeats
     protected function reservationDays(): int
     {
         return max(1, (int) config('billing.bank_transfer.window_days'));
+    }
+
+    /**
+     * Até quando a reserva se aguenta: o fim do mesmo dia civil em que acaba o
+     * prazo do pedido de transferência (`RequestBankTransferPayment`), que é a
+     * data que o comprador lê.
+     */
+    protected function reservationEndsAt(): Carbon
+    {
+        return Carbon::now()->addDays($this->reservationDays())->endOfDay();
     }
 
     /**
