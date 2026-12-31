@@ -1316,6 +1316,29 @@ Escritos de forma prudente, e por confirmar:
     com as fontes oficiais consultadas. Nada no repositório as dá por
     respondidas.
 
+## Versões por data (`?versao=AAAA-MM-DD`)
+
+Os Termos, a Política, o Acordo e a lista de subcontratantes leem-se em qualquer versão com data a partir de
+`LegalVersions::FIRST_DATE` (2026-12-31): a que vigorava nesse dia, a em vigor e as que já têm data definida e ainda não
+entraram em vigor — também as que não se anunciam com antecedência (partilha de materiais, Educação Especial). A página
+de cada documento tem uma linha «Versões:» com as datas (anterior, em vigor, por entrar em vigor) quando há mais do que
+uma, e `?versao=AAAA-MM-DD` mostra essa versão: a futura diz «Versão que entra em vigor em …», a anterior diz até quando
+vigorou e liga à atual. Uma data que não é de nenhuma versão mostra a em vigor, como `?versao=proxima` fora do anúncio.
+
+- **Uma versão é o que o código mostra no início do dia em que vigora** (`PrivacyVersion::asOf`), com a mesma
+  configuração. Não há cópia guardada à parte: não pode deixar de concordar com o texto publicado. Por isso só se
+  oferecem as versões a partir de `FIRST_DATE`: desde esse dia o texto em vigor confere byte a byte em cada publicação;
+  antes, uma versão já em vigor pode ter sido revista no próprio sítio. As aceitações registadas continuam a provar o
+  texto aceite pelo hash e pelo texto guardado (`legal_acceptance_texts`), independentemente disto.
+- **Limite conhecido:** um valor de configuração lido pelo texto (prazos de `config/retention.php`, contactos) que mude
+  sem nova data muda também a versão anterior reconstruída — como já mudava a versão em vigor. A regra mantém-se: uma
+  alteração do texto em vigor faz-se com uma data nova.
+- **`?versao=proxima` constrói-se da mesma forma**, no dia anunciado: inclui o que entra em vigor antes dele, também sem
+  anúncio (antes, a pré-visualização da versão anunciada não incluía uma versão sem anúncio com data anterior).
+- **Os documentos em vigor não mudam:** a lista das versões viaja numa prop própria (`versions`), fora de `document`, e
+  o hash dos textos em vigor (Termos, Política, Acordo, subcontratantes e identidade) e o da aceitação transversal são
+  iguais aos de antes, em todas as combinações de datas testadas (`LegalVersionsByDateTest` e a comparação na PR).
+
 ## Quando o texto mudar
 
 Atualizar a data em `config('lapis.legal.terms_effective_from')`,

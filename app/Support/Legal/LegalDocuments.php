@@ -5,7 +5,6 @@ namespace App\Support\Legal;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Commercial\CommercialOffer;
 use App\Support\Retention\RetentionPolicy;
-use Carbon\CarbonImmutable;
 
 /**
  * ⚠️ TEXTO TÉCNICO/FACTUAL — REQUER REVISÃO JURÍDICA ANTES DA DIVULGAÇÃO A
@@ -86,8 +85,6 @@ class LegalDocuments
             PrivacyVersion::materialSharingAt()?->toDateString() ?? '',
             PrivacyVersion::materialSharingInvitationsAt()?->toDateString() ?? '',
             PrivacyVersion::termsResponsibilityAt()?->toDateString() ?? '',
-            // Só na pré-visualização anunciada dos Termos (`/termos?versao=proxima`): a versão que vem, com a SUA data.
-            self::$termsPreviewDate ?? '',
         );
     }
 
@@ -186,10 +183,10 @@ class LegalDocuments
         return PrivacyVersion::termsResponsibilityAt()?->toDateString();
     }
 
-    /** A declaração está nos Termos em vigor (ou na pré-visualização anunciada). */
+    /** A declaração está nos Termos em vigor (ou na versão lida por data, `PrivacyVersion::asOf`). */
     private static function describesTermsResponsibility(): bool
     {
-        return PrivacyVersion::describesTermsResponsibility() || self::previewReaches(PrivacyVersion::termsResponsibilityDate());
+        return PrivacyVersion::describesTermsResponsibility();
     }
 
     /**
@@ -301,24 +298,13 @@ class LegalDocuments
 
     /**
      * O texto do serviço letivo (aulas não realizadas, greve, correções) só aparece quando a versão que o descreve
-     * está EM VIGOR (PrivacyVersion::lessonServiceAt): com a data dessa versão e nunca com a anterior. A única
-     * excepção é a PRÉ-VISUALIZAÇÃO da versão anunciada (`?versao=proxima`), que a página diz ser a que vem.
+     * está EM VIGOR (PrivacyVersion::lessonServiceAt): com a data dessa versão e nunca com a anterior. A
+     * pré-visualização da versão anunciada (`?versao=proxima`) e as versões por data constroem-se no instante em que
+     * vigoram (`PrivacyVersion::asOf`), e por isso também passam por aqui.
      */
     private static function describesLessonService(): bool
     {
-        return PrivacyVersion::describesLessonService() || self::previewReaches(PrivacyVersion::lessonServiceDate());
-    }
-
-    /** A data da versão anunciada, só enquanto se constrói a sua pré-visualização. */
-    private static ?string $previewDate = null;
-
-    /** A mesma data, só enquanto se constrói a pré-visualização dos TERMOS (a sua data de entrada em vigor). */
-    private static ?string $termsPreviewDate = null;
-
-    /** O que entra em vigor até à data da pré-visualização faz parte dela. */
-    private static function previewReaches(?CarbonImmutable $date): bool
-    {
-        return self::$previewDate !== null && $date !== null && $date->toDateString() <= self::$previewDate;
+        return PrivacyVersion::describesLessonService();
     }
 
     /**
@@ -339,8 +325,7 @@ class LegalDocuments
      */
     private static function describesAiSecondProvider(): bool
     {
-        return PrivacyVersion::describesAiSecondProvider()
-            || (self::describesAiProvider() && self::previewReaches(PrivacyVersion::aiSecondProviderDate()));
+        return PrivacyVersion::describesAiSecondProvider();
     }
 
     /**
@@ -349,7 +334,7 @@ class LegalDocuments
      */
     private static function describesAiUsageRecords(): bool
     {
-        return PrivacyVersion::describesAiUsageRecords() || self::previewReaches(PrivacyVersion::aiUsageRecordsDate());
+        return PrivacyVersion::describesAiUsageRecords();
     }
 
     /**
@@ -473,10 +458,10 @@ class LegalDocuments
         ];
     }
 
-    /** O texto do ensino superior: só em vigor, ou na pré-visualização anunciada (HigherEducationLegalTexts). */
+    /** O texto do ensino superior: só em vigor (HigherEducationLegalTexts), também numa versão lida por data. */
     private static function describesHigherEducation(): bool
     {
-        return PrivacyVersion::describesHigherEducation() || self::previewReaches(PrivacyVersion::higherEducationDate());
+        return PrivacyVersion::describesHigherEducation();
     }
 
     /**
@@ -768,13 +753,9 @@ class LegalDocuments
         $announced = $dates === [] ? null : min($dates);
         $preview = $upcoming && $announced !== null;
 
-        self::$previewDate = $preview ? $announced : null;
-
-        try {
-            $document = $build();
-        } finally {
-            self::$previewDate = null;
-        }
+        // A versão que vem é a que vigora na data anunciada, com tudo o que até lá entra em vigor — também as versões
+        // sem anúncio prévio, que a data anunciada já inclui.
+        $document = $preview ? self::buildAsOf($announced, $build) : $build();
 
         if ($preview) {
             // A versão que vem, com a SUA data — nunca a anterior.
@@ -789,6 +770,21 @@ class LegalDocuments
                 : null,
             'preview' => $preview,
         ];
+    }
+
+    /**
+     * Um documento tal como vigora no início do dia `$date` (AAAA-MM-DD).
+     *
+     * @template TDocument
+     *
+     * @param  \Closure(): TDocument  $build
+     * @return TDocument
+     */
+    private static function buildAsOf(string $date, \Closure $build): mixed
+    {
+        $at = PrivacyVersion::dayStart($date);
+
+        return $at === null ? $build() : PrivacyVersion::asOf($at, $build);
     }
 
     /*
@@ -826,13 +822,7 @@ class LegalDocuments
         $announced = PrivacyVersion::announcesTermsResponsibility() ? PrivacyVersion::termsResponsibilityDate()?->toDateString() : null;
         $preview = $upcoming && $announced !== null;
 
-        self::$previewDate = self::$termsPreviewDate = $preview ? $announced : null;
-
-        try {
-            $document = self::termsDocument();
-        } finally {
-            self::$previewDate = self::$termsPreviewDate = null;
-        }
+        $document = $preview ? self::buildAsOf($announced, fn (): array => self::termsDocument()) : self::termsDocument();
 
         return [
             ...$document,

@@ -758,17 +758,51 @@ final class PrivacyVersion
     {
         $configured = config($key);
 
-        if (! is_string($configured) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $configured) !== 1) {
+        return is_string($configured) ? self::dayStart($configured) : null;
+    }
+
+    /**
+     * O instante em que se lê, enquanto se constrói uma versão por data (asOf). Nulo fora disso: vale o relógio.
+     */
+    private static ?CarbonImmutable $asOf = null;
+
+    /**
+     * Corre `$callback` como se fosse `$instant`: as datas, as versões e os textos dos documentos são exatamente os que
+     * vigoram nesse instante, com a mesma configuração. É assim que se lê uma versão por data (`LegalVersions`) e a
+     * versão anunciada (`?versao=proxima`): a versão que vigora numa data é o que o código mostra nessa data, e não uma
+     * aproximação. Só para construir documentos; nunca para decidir o que vale agora.
+     *
+     * @template TResult
+     *
+     * @param  \Closure(): TResult  $callback
+     * @return TResult
+     */
+    public static function asOf(CarbonImmutable $instant, \Closure $callback): mixed
+    {
+        $previous = self::$asOf;
+        self::$asOf = $instant->setTimezone((string) config('app.timezone'));
+
+        try {
+            return $callback();
+        } finally {
+            self::$asOf = $previous;
+        }
+    }
+
+    /** O início de um dia (AAAA-MM-DD) em Lisboa, ou nulo se não for uma data válida e exata. */
+    public static function dayStart(string $date): ?CarbonImmutable
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
             return null;
         }
 
         try {
-            $at = CarbonImmutable::createFromFormat('Y-m-d', $configured, (string) config('app.timezone'));
+            $at = CarbonImmutable::createFromFormat('Y-m-d', $date, (string) config('app.timezone'));
         } catch (\Throwable) {
             return null;
         }
 
-        if ($at->toDateString() !== $configured) {
+        if ($at->toDateString() !== $date) {
             return null;
         }
 
@@ -777,7 +811,7 @@ final class PrivacyVersion
 
     private static function now(): CarbonImmutable
     {
-        return CarbonImmutable::now((string) config('app.timezone'));
+        return self::$asOf ?? CarbonImmutable::now((string) config('app.timezone'));
     }
 
     /** A data (AAAA-MM-DD) que a página mostra como «em vigor desde». */

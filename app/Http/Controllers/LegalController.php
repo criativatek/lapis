@@ -6,6 +6,7 @@ use App\Support\ExperimentalAreas\ExperimentalArea;
 use App\Support\ExperimentalAreas\ExperimentalAreaConditions;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\Legal\LegalDocuments;
+use App\Support\Legal\LegalVersions;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,22 +28,16 @@ class LegalController extends Controller
 {
     public function terms(Request $request): Response
     {
-        return Inertia::render('legal/Document', [
-            // `?versao=proxima`: a versão anunciada dos Termos (a da Declaração de Responsabilidade do Utilizador),
-            // enquanto o estiver. Fora do anúncio o parâmetro não faz nada.
-            'document' => LegalDocuments::terms($request->query('versao') === 'proxima'),
-            'controller' => LegalDocuments::controller(),
-        ]);
+        // `?versao=proxima`: a versão anunciada dos Termos (a da Declaração de Responsabilidade do Utilizador),
+        // enquanto o estiver. Fora do anúncio o parâmetro não faz nada.
+        return $this->versioned($request, 'terms', fn (bool $upcoming): array => LegalDocuments::terms($upcoming));
     }
 
     public function privacy(Request $request): Response
     {
-        return Inertia::render('legal/Document', [
-            // `?versao=proxima`: a versão anunciada, enquanto o estiver (LegalDocuments::privacy). Fora do anúncio
-            // o parâmetro não faz nada — a página mostra sempre a versão em vigor.
-            'document' => LegalDocuments::privacy($request->query('versao') === 'proxima'),
-            'controller' => LegalDocuments::controller(),
-        ]);
+        // `?versao=proxima`: a versão anunciada, enquanto o estiver (LegalDocuments::privacy). Fora do anúncio
+        // o parâmetro não faz nada — a página mostra sempre a versão em vigor.
+        return $this->versioned($request, 'privacy', fn (bool $upcoming): array => LegalDocuments::privacy($upcoming));
     }
 
     /**
@@ -56,10 +51,7 @@ class LegalController extends Controller
      */
     public function processing(Request $request): Response
     {
-        return Inertia::render('legal/Document', [
-            'document' => LegalDocuments::processing($request->query('versao') === 'proxima'),
-            'controller' => LegalDocuments::controller(),
-        ]);
+        return $this->versioned($request, 'processing', fn (bool $upcoming): array => LegalDocuments::processing($upcoming));
     }
 
     /** As condições específicas do ensino superior: públicas, para se lerem antes de aderir. */
@@ -108,9 +100,27 @@ class LegalController extends Controller
      */
     public function subprocessors(Request $request): Response
     {
+        return $this->versioned($request, 'subprocessors', fn (bool $upcoming): array => LegalDocuments::subprocessors($upcoming));
+    }
+
+    /**
+     * Um documento com versões: a em vigor; com `?versao=proxima`, a anunciada; com `?versao=AAAA-MM-DD`, a versão
+     * dessa data, anterior ou futura (LegalVersions). Uma data que não é de nenhuma versão mostra a em vigor. A lista
+     * das versões viaja à parte (`versions`), fora do documento, que fica como sempre foi.
+     *
+     * @param  key-of<LegalVersions::PATHS>  $key
+     * @param  \Closure(bool): array<string, mixed>  $current
+     */
+    private function versioned(Request $request, string $key, \Closure $current): Response
+    {
+        $requested = $request->query('versao');
+        $document = is_string($requested) && $requested !== 'proxima' ? LegalVersions::document($key, $requested) : null;
+        $document ??= $current($requested === 'proxima');
+
         return Inertia::render('legal/Document', [
-            'document' => LegalDocuments::subprocessors($request->query('versao') === 'proxima'),
+            'document' => $document,
             'controller' => LegalDocuments::controller(),
+            'versions' => LegalVersions::links($key, is_string($document['effective_from'] ?? null) ? $document['effective_from'] : null),
         ]);
     }
 }
