@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PlatformSetting;
+use App\Services\Documents\SchoolPresentation\SchoolPresentationPdf;
 use App\Support\Commercial\CommercialOffer;
 use App\Support\ExperimentalAreas\PublicExperimentalAreas;
 use App\Support\Landing\PlanCards;
@@ -54,6 +55,20 @@ class MarketingController extends Controller
         return Inertia::render('marketing/Resources', [
             'seoTitle' => $this->seoTitle('marketing/Resources', '/recursos'),
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
+        ]);
+    }
+
+    /**
+     * «Apresentar o Lapispro à minha escola» — público, sem registo, igual para todos. A página só
+     * mostra; a mensagem é montada e copiada no navegador e o PDF é um ficheiro estático. Nada
+     * aqui lê a sessão, regista a visita ou guarda o que quer que seja.
+     */
+    public function presentToSchool(): Response
+    {
+        return Inertia::render('marketing/PresentToSchool', [
+            'seoTitle' => $this->seoTitle('marketing/PresentToSchool', '/recursos/apresentar-a-minha-escola'),
+            'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
+            ...SchoolPresentationPdf::pageProps(),
         ]);
     }
 

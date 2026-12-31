@@ -176,6 +176,8 @@ Route::get('funcionalidades', [MarketingController::class, 'features'])->name('m
 Route::get('funcionalidades/{slug}', [MarketingController::class, 'feature'])->name('marketing.feature');
 Route::get('planos', [MarketingController::class, 'plans'])->name('marketing.plans');
 Route::get('recursos', [MarketingController::class, 'resources'])->name('marketing.resources');
+// Antes de «recursos/{slug}»: um segmento fixo acima do genérico.
+Route::get('recursos/apresentar-a-minha-escola', [MarketingController::class, 'presentToSchool'])->name('marketing.present-to-school');
 Route::get('recursos/{slug}', [MarketingController::class, 'guide'])->name('marketing.guide');
 Route::get('seguranca', [MarketingController::class, 'security'])->name('marketing.security');
 Route::get('sobre', [MarketingController::class, 'about'])->name('marketing.about');
