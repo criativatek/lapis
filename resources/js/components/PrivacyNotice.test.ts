@@ -354,6 +354,29 @@ describe('PrivacyNotice', () => {
         expect(wrapper.find('a[href="/termos"]').exists()).toBe(false);
     });
 
+    it('says, in the special education notice, that technical access does not show the area', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'special_education',
+            privacy_notice_special_education: true,
+        });
+
+        // O reforço da versão: o que o servidor faz numa sessão de suporte (EnforceSupportSessionReservedAreas).
+        expect(wrapper.find('[data-test="privacy-notice-special-education-support"]').text()).toBe(
+            'Durante um acesso técnico da nossa equipa, o conteúdo da área não é mostrado, exportado, impresso nem descarregado.',
+        );
+    });
+
+    it('does not show the technical access note without the special education version', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'material_sharing',
+            privacy_notice_material_sharing: true,
+        });
+
+        expect(wrapper.find('[data-test="privacy-notice-special-education-support"]').exists()).toBe(false);
+    });
+
     it('keeps the special education notice when a later version is the latest change', () => {
         const wrapper = mountWith({
             should_see_privacy_notice: true,
