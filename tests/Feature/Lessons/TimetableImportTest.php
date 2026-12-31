@@ -207,6 +207,24 @@ class TimetableImportTest extends TestCase
     }
 
     #[Test]
+    public function a_turma_the_teacher_only_observes_or_that_is_archived_is_never_offered(): void
+    {
+        $colleague = User::factory()->create();
+        $observed = $this->schoolClassFor($colleague, '9.º C');
+        $this->inTenant($this->organization, fn () => $observed->teachers()->attach($this->teacher, ['role' => 'observer']));
+        $this->inTenant($this->organization, fn () => $this->eighthA->forceFill(['archived_at' => now()])->save());
+
+        $this->preview()->assertInertia(function (AssertableInertia $page) use ($observed): void {
+            $offered = array_column($page->toArray()['props']['classes'], 'class_id');
+
+            // Writing a slot there is refused (the whole batch would be): it is not offered, so it cannot block the rest.
+            $this->assertNotContains($observed->id, $offered);
+            $this->assertNotContains($this->eighthA->id, $offered);
+            $this->assertSame([$this->seventhC->id], $this->sortedInts($offered));
+        });
+    }
+
+    #[Test]
     public function a_file_from_another_academic_year_is_warned_about_but_never_blocked(): void
     {
         $this->upload($this->pdf(TimetablePdfBuilder::example()->academicYear('2019/20')))

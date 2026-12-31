@@ -272,7 +272,7 @@ class TimetableImportController extends Controller implements HasMiddleware
 
     /**
      * The turmas this import may ever touch: the current organization's (the
-     * model's own global scope), taught by this teacher (class_teachers), in the
+     * model's own global scope), written by this teacher (not as an observer) and not archived, in the
      * year currently selected. Nothing else is loaded, so nothing else can be
      * matched, offered in a dropdown, or written to.
      *
@@ -280,9 +280,12 @@ class TimetableImportController extends Controller implements HasMiddleware
      */
     protected function teacherClasses(Request $request, AcademicYear $academicYear): Collection
     {
+        // Only the turmas the teacher writes (not as an observer) and that are not archived: the confirmation refuses
+        // the whole batch for any other, so offering one would only block the teacher's own timetable.
         return SchoolClass::query()->inSchool()
             ->where('academic_year_id', $academicYear->getKey())
-            ->whereHas('teachers', fn ($query) => $query->whereKey($this->user($request)->getKey()))
+            ->writtenBy($this->user($request))
+            ->notArchived()
             ->with(['subject', 'recurringLessonSlots'])
             ->orderBy('label')
             ->get();
