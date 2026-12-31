@@ -520,3 +520,26 @@ describe('Estatística: quantos faltaram', () => {
         expect(page.find('[data-testid^="absence-"]').exists()).toBe(false);
     });
 });
+
+/** Ensaio transversal de 31/12/2026: «100 %» com dois de nove alunos classificados. */
+describe('results/Statistics — a taxa de sucesso diz sobre quantos alunos foi calculada', () => {
+    function withSuccess(success: Record<string, number | string | null>) {
+        const base = statistics(false);
+
+        return mountPage({ statistics: { ...base, summary: { ...base.summary, success: { ...base.summary.success, ...success } } } });
+    }
+
+    it('mostra a cobertura ao lado do valor e avisa quando é parcial', () => {
+        const page = withSuccess({ succeeded: 2, failed: 0, placed: 2, without_classification: 7, rate: '100.0' });
+
+        expect(page.text()).toContain('2 de 2 classificações positivas · 2 de 9 alunos com classificação');
+        expect(page.get('[data-testid="success-partial-coverage"]').text()).toContain('7 alunos ainda sem classificação.');
+    });
+
+    it('com a turma toda classificada, mostra a cobertura e não avisa', () => {
+        const page = withSuccess({ without_classification: 0 });
+
+        expect(page.text()).toContain('2 de 2 alunos com classificação');
+        expect(page.find('[data-testid="success-partial-coverage"]').exists()).toBe(false);
+    });
+});

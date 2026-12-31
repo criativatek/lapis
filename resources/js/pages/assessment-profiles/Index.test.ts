@@ -313,3 +313,43 @@ describe('Perfis de avaliação — vazio e erros com solução', () => {
         delete mocks.errors.archive;
     });
 });
+
+/** Ensaio transversal de 31/12/2026: depois de «Tornar disponível», o caminho de volta à turma. */
+describe('Perfis de avaliação — regresso à turma que pediu o perfil', () => {
+    const ULID = '01mb703z5wvgcy8wg1q89vndnr';
+
+    async function activateFrom(search: string) {
+        window.sessionStorage.clear();
+        window.history.replaceState({}, '', `/assessment-profiles${search}`);
+        mocks.post.mockReset();
+        mocks.post.mockImplementation((_url: string, options: { onSuccess?: () => void; onFinish?: () => void }) => {
+            options.onSuccess?.();
+            options.onFinish?.();
+        });
+        const wrapper = mountIndex(true);
+        await wrapper.get('[data-test="make-available"]').trigger('click');
+        await wrapper.get('[data-test="confirm-make-available"]').trigger('click');
+
+        return wrapper;
+    }
+
+    it('vindo da turma, mostra a ligação de volta depois de tornar o perfil disponível', async () => {
+        const wrapper = await activateFrom(`?turma=${ULID}&nome=${encodeURIComponent('7.º A')}`);
+        const banner = wrapper.get('[data-test="return-to-class"]');
+
+        expect(banner.text()).toContain('Voltar à turma 7.º A');
+        expect(banner.get('a').attributes('href')).toBe(`/classes/${ULID}`);
+    });
+
+    it('sem turma de origem, não mostra nada', async () => {
+        const wrapper = await activateFrom('');
+
+        expect(wrapper.find('[data-test="return-to-class"]').exists()).toBe(false);
+    });
+
+    it('ignora um identificador que não é de uma turma', async () => {
+        const wrapper = await activateFrom('?turma=../../admin&nome=x');
+
+        expect(wrapper.find('[data-test="return-to-class"]').exists()).toBe(false);
+    });
+});

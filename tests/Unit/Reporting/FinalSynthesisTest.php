@@ -196,6 +196,32 @@ class FinalSynthesisTest extends TestCase
     }
 
     #[Test]
+    public function a_rate_over_part_of_the_class_says_on_how_many_it_was_calculated(): void
+    {
+        $text = $this->synthesis([
+            'summary' => ['primary_average' => '63.2', 'success' => ['placed' => 2, 'rate' => '100', 'without_classification' => 7]],
+            'domains' => [],
+        ]);
+
+        $this->assertStringContainsString(
+            'uma taxa de sucesso de 100%, calculada apenas sobre dois alunos com classificação atribuída (sete alunos ainda sem classificação)',
+            $text,
+        );
+    }
+
+    #[Test]
+    public function a_rate_over_the_whole_class_carries_no_caveat(): void
+    {
+        $text = $this->synthesis([
+            'summary' => ['primary_average' => '58.4', 'success' => ['placed' => 6, 'rate' => '83.3', 'without_classification' => 0]],
+            'domains' => [],
+        ]);
+
+        $this->assertStringContainsString('taxa de sucesso de 83,3%', $text);
+        $this->assertStringNotContainsString('calculada apenas sobre', $text);
+    }
+
+    #[Test]
     public function nothing_to_recap_produces_nothing(): void
     {
         $this->assertSame('', $this->synthesis([

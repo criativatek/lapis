@@ -1468,6 +1468,23 @@ function percentNote(student: Student): string | null {
 }
 
 /**
+ * A COTAÇÃO APLICÁVEL, quando não é a do elemento: é sobre ela que a pontuação se mostra
+ * («38/50 · 76,0 %»), como em Resultados (DEC-RESP-20261227-S, ADR-0022: pontuação obtida /
+ * cotação aplicável). Antes a grelha escrevia «38/100 · 76,0 % sobre 50 pts avaliados» e
+ * Resultados «38/50 pts» — o mesmo valor com duas apresentações (ensaio de 31/12/2026).
+ * A cotação do elemento fica no título. Nenhum número muda.
+ */
+function totalBase(student: Student): number | null {
+    return percentBase(student) === null ? totalMax.value : (props.points?.[String(student.enrollment_id)]?.possible ?? totalMax.value);
+}
+
+function totalBaseTitle(student: Student): string | undefined {
+    return percentBase(student) === null || totalMax.value === null
+        ? undefined
+        : `Pontuação obtida sobre a cotação aplicável a este aluno (cotação do elemento: ${formatPoints(totalMax.value)} pts).`;
+}
+
+/**
  * D-A2 (validação A): «20/100 · 40,0 %» lia-se como uma contradição — a percentagem é sobre os pontos
  * avaliados (50), não sobre a cotação (100). A base vai colada à percentagem: «40,0 % sobre 50 pts
  * avaliados». Nenhum número muda.
@@ -1885,6 +1902,16 @@ function cellStateLabel(student: Student, item: Item): string | undefined {
     }
 
     return shortLabels[state] ?? props.states.find((option) => option.value === state)?.label;
+}
+
+/**
+ * O nome inteiro do estado, o mesmo de ResultState (e da legenda da grelha impressa),
+ * para quem passa o rato sobre a abreviatura: «Aus» lê-se «Ausente».
+ */
+function cellStateTitle(student: Student, item: Item): string | undefined {
+    const state = cell(student.enrollment_id, item.id).state;
+
+    return props.states.find((option) => option.value === state)?.label;
 }
 
 /** «Guardar»: tudo o que está por guardar, como sempre. */
@@ -4242,6 +4269,7 @@ function revertCancellation(): void {
                                             : 'w-14 border-input text-muted-foreground',
                                         isReadOnly ? 'cursor-default border-transparent' : 'cursor-pointer',
                                     ]"
+                                    :title="cellStateTitle(student, item)"
                                 >
                                     <span class="pointer-events-none flex-1 truncate pl-2 pr-5" aria-hidden="true">
                                         {{ cellStateLabel(student, item) }}
@@ -4295,14 +4323,14 @@ function revertCancellation(): void {
                             </template>
                             <template v-else>
                                 <span v-if="isPartial(student)" class="text-xs font-normal" :title="onlyBonusMissing(student) ? 'Só falta o bónus: o total ainda pode subir.' : 'Ainda há questões por corrigir: não é o total final.'" data-testid="total-partial">{{ partialTotalText(student) }}</span>
-                                <template v-else>{{ formatPoints(totalFor(student)!) }}<span v-if="totalMax" class="font-normal text-muted-foreground">/{{ formatPoints(totalMax) }}</span></template>
+                                <template v-else><span :title="totalBaseTitle(student)" data-testid="total-points">{{ formatPoints(totalFor(student)!) }}<span v-if="totalBase(student)" class="font-normal text-muted-foreground">/{{ formatPoints(totalBase(student)!) }}</span></span></template>
                                 <span
                                     v-if="totalPercentExact(student) !== null"
                                     class="text-xs font-normal"
                                     :class="toneClass(totalTone(student)) || 'text-muted-foreground'"
                                     :title="MENTION_TITLE"
                                     data-testid="total-mention"
-                                > · {{ formatPercent(totalPercentExact(student)!) }}{{ percentBase(student) ? ` ${percentBase(student)}` : '' }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template>{{ toneMark(totalTone(student)) }}</span>
+                                > · {{ formatPercent(totalPercentExact(student)!) }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template>{{ toneMark(totalTone(student)) }}</span>
                                 <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
                                 <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
                                     {{ bonusLine(student) }}

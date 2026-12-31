@@ -319,6 +319,11 @@ const profileForm = useForm<{ assessment_profile_version_id: number | null }>({
 
 const changingProfile = ref(false);
 
+/** A lista de perfis, a saber de que turma se veio (só para oferecer o regresso). */
+const profilesReturnHref = computed(
+    () => `/assessment-profiles?turma=${encodeURIComponent(props.schoolClass.ulid)}&nome=${encodeURIComponent(props.schoolClass.label)}`,
+);
+
 // O seletor separa os perfis em grupos, pela ordem em que o servidor os dá.
 const profileGroups = computed(() => {
     const titles: Record<ProfileOption['group'], string> = {
@@ -1364,11 +1369,23 @@ const shortcutGroups = computed(() =>
                     para as propostas até serem associados aos domínios do novo
                     perfil. Depois da mudança, pode associá-los de uma só vez numa página própria.
                 </p>
+                <!-- Só há perfis de outras disciplinas: o caminho para criar um desta, com
+                     o regresso à turma (ensaio de 31/12/2026). -->
+                <p
+                    v-if="canManageProfiles && !availableProfiles.some((profile) => profile.same_subject)"
+                    class="basis-full text-xs"
+                    data-test="no-same-subject-profile"
+                >
+                    Ainda não há um perfil de {{ schoolClass.subject }}.
+                    <Link :href="profilesReturnHref" class="font-medium underline" data-test="profiles-from-class">Criar ou reutilizar um perfil</Link>
+                </p>
             </form>
             <p v-else-if="canUpdate" class="text-xs" data-test="no-available-profiles">
                 Não há perfis disponíveis para este ano letivo nem para {{ schoolClass.subject }}<template v-if="profilesInPreparation"> (há perfis ainda em preparação)</template>.
                 <template v-if="canManageProfiles">
-                    <Link href="/assessment-profiles" class="font-medium underline">
+                    <!-- A turma vai na ligação: depois de «Tornar disponível», a lista de perfis
+                         oferece o caminho de volta para a associar (ensaio de 31/12/2026). -->
+                    <Link :href="profilesReturnHref" class="font-medium underline" data-test="profiles-from-class">
                         {{ profilesInPreparation ? 'Tornar um perfil disponível' : 'Criar ou reutilizar um perfil' }}
                     </Link>
                 </template>

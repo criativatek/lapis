@@ -511,6 +511,19 @@ const absenceLines = computed(() => {
  * Quem não tem resultado e NÃO faltou: só esses estão «ainda sem qualquer elemento avaliado». Os que
  * faltaram já estão nas linhas de cima — a mesma conta que o relatório da turma faz.
  */
+/**
+ * Sobre quantos alunos a taxa de sucesso foi calculada, ao lado do valor:
+ * «2 de 9 alunos com classificação». A taxa não muda — o denominador continua a
+ * ser o das classificações que a escala posiciona (BuildClassStatistics::success).
+ */
+const successCoverage = computed(() => {
+    const success = stats.value.summary.success;
+    const classified = success.placed + success.unplaced;
+    const total = classified + success.without_classification;
+
+    return `${classified} de ${total} ${total === 1 ? 'aluno' : 'alunos'} com classificação`;
+});
+
 const withoutResultContext = computed(() => {
     const summary = stats.value.summary;
 
@@ -1916,16 +1929,22 @@ const studentRows = computed(() => {
                     label="Taxa de sucesso"
                     :value="formatShare(stats.summary.success.rate)"
                     :context="stats.summary.success.placed > 0
-                        ? `${stats.summary.success.succeeded} de ${stats.summary.success.placed} classificações positivas`
+                        ? `${stats.summary.success.succeeded} de ${stats.summary.success.placed} classificações positivas · ${successCoverage}`
                         : 'Ainda não há classificações atribuídas'"
                     help="Conta as classificações que atribuiu, não as médias calculadas. Quem ainda não tem classificação fica fora."
                 >
+                    <!-- A COBERTURA AO LADO DO VALOR. «100 %» com dois de nove alunos
+                         classificados lia-se como a turma toda (ensaio de 31/12/2026).
+                         O cálculo não muda: diz-se sobre quantos foi feito. -->
                     <p
                         v-if="stats.summary.success.without_classification > 0"
-                        class="mt-3 flex items-baseline gap-2 border-t border-border/50 pt-2.5 text-xs"
+                        class="mt-3 border-t border-border/50 pt-2.5 text-xs text-amber-800 dark:text-amber-300"
+                        data-testid="success-partial-coverage"
                     >
-                        <span class="text-muted-foreground">Por classificar</span>
-                        <span class="ml-auto font-semibold tabular-nums">{{ stats.summary.success.without_classification }}</span>
+                        Cobertura parcial: a taxa conta só os alunos já classificados.
+                        {{ stats.summary.success.without_classification === 1
+                            ? '1 aluno ainda sem classificação.'
+                            : `${stats.summary.success.without_classification} alunos ainda sem classificação.` }}
                     </p>
                 </KpiCard>
 

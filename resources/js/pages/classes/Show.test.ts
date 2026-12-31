@@ -519,12 +519,26 @@ describe('classes/Show — arquivada e em preparação', () => {
         const owner = mount(Show, { props: { ...base, profilesInPreparation: true, canManageProfiles: true } });
         wrappers.push(owner);
         expect(owner.get('[data-test="no-available-profiles"]').text()).toContain('em preparação');
-        expect(owner.get('[data-test="no-available-profiles"] a').attributes('href')).toBe('/assessment-profiles');
+        expect(owner.get('[data-test="no-available-profiles"] a').attributes('href')).toMatch(/^\/assessment-profiles\?turma=[^&]+&nome=/);
 
         const member = mount(Show, { props: { ...base, canManageProfiles: false } });
         wrappers.push(member);
         expect(member.get('[data-test="no-available-profiles"]').text()).toContain('Peça ao responsável');
         expect(member.find('[data-test="no-available-profiles"] a').exists()).toBe(false);
+    });
+
+    it('só com perfis de outras disciplinas, oferece criar um desta, com regresso à turma', () => {
+        const props = baseProps();
+        const otherOnly = [{ ...option(6, 'Outra disciplina'), group: 'same_year_other', same_year: true, same_subject: false }];
+        const base = { ...props, schoolClass: { ...props.schoolClass, profile_name: null }, availableProfiles: otherOnly };
+
+        const owner = mount(Show, { props: { ...base, canManageProfiles: true } });
+        wrappers.push(owner);
+        expect(owner.get('[data-test="no-same-subject-profile"] a').attributes('href')).toMatch(/^\/assessment-profiles\?turma=/);
+
+        const member = mount(Show, { props: { ...base, canManageProfiles: false } });
+        wrappers.push(member);
+        expect(member.find('[data-test="no-same-subject-profile"]').exists()).toBe(false);
     });
 
     it('keeps the section on a live class', () => {
