@@ -131,7 +131,7 @@ class CorrectSubscriptionPayment
      * comando no servidor) e instante, e o evento `commercial.payment_marked_internal_test`
      * entra no trilho ao lado do pedido original.
      *
-     * O QUE O PEDIDO SEGURAVA É LIBERTADO, com o mesmo motivo: o lugar de Membro
+     * O QUE O PEDIDO SEGURAVA É LIBERTADO, com a mesma indicação neutra: o lugar de Membro
      * Fundador ainda por confirmar reservado POR ESTE pedido, e a reserva de
      * voucher que ele segurava. Um ensaio não pode ficar com um dos 250 lugares
      * nem com a capacidade de um código.
@@ -160,6 +160,7 @@ class CorrectSubscriptionPayment
                 PaymentStatus::InternalTest,
                 $reason,
                 'commercial.payment_marked_internal_test',
+                // Sem uso aqui: o resumo vem de `summary`, logo abaixo.
                 'Pedido marcado como teste interno',
                 // NEUTRO, SEM O MOTIVO. O resumo é o que o dono da conta lê na
                 // Atividade e na exportação dos dados; o motivo escrito pelo

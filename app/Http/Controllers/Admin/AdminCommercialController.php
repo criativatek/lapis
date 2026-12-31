@@ -555,7 +555,9 @@ class AdminCommercialController extends Controller
      * Sai dos alertas e dos indicadores, nunca se confirma, e o histórico fica
      * todo: a linha, o valor, a referência e o trilho anterior. O lugar de
      * Membro Fundador e a reserva de voucher que o pedido segurava são
-     * libertados com o mesmo motivo. Ver `CorrectSubscriptionPayment::markInternalTest()`.
+     * libertados com a indicação neutra «Pedido de teste interno», que é também o
+     * que o titular vê; o motivo fica só aqui e no trilho. Ver
+     * `CorrectSubscriptionPayment::markInternalTest()`.
      */
     public function markInternalTest(MarkInternalTestRequest $request, string $payment): RedirectResponse
     {

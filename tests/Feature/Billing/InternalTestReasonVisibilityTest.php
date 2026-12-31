@@ -72,9 +72,13 @@ class InternalTestReasonVisibilityTest extends TestCase
         $this->assertStringNotContainsString(self::REASON, $page->getContent());
         $this->assertStringNotContainsString('Motivo interno distintivo', $page->getContent());
 
-        // A minha atividade e o plano: nada do motivo.
+        // O plano, o painel e a minha atividade: nada do motivo. (A «Minha atividade»
+        // só lista o que a própria pessoa fez — a marca é do operador —, por isso a
+        // prova de que o evento aparece neutro é a da auditoria da organização, abaixo.)
         foreach (['/activity', '/settings/plan', '/dashboard'] as $url) {
-            $this->assertStringNotContainsString('Motivo interno distintivo', $this->actingAs($buyer)->get($url)->getContent(), $url);
+            $response = $this->actingAs($buyer)->get($url);
+            $response->assertOk();
+            $this->assertStringNotContainsString('Motivo interno distintivo', $response->getContent(), $url);
         }
 
         // Todos os resumos do trilho desta conta (a marca e o lugar libertado) são neutros.
@@ -93,6 +97,7 @@ class InternalTestReasonVisibilityTest extends TestCase
 
         // Nenhum email ao utilizador fala do teste: a marca não envia nenhum.
         Mail::assertSentCount(1); // só as instruções de transferência, no checkout
+        Mail::assertNothingQueued();
     }
 
     #[Test]
@@ -119,8 +124,15 @@ class InternalTestReasonVisibilityTest extends TestCase
         $audit = (string) $zip->getFromName('configuracao/auditoria.csv');
         $this->assertStringContainsString('Pedido de teste interno', $audit);
 
+        // Todos os ficheiros, e dentro do livro Excel (que é ele próprio um zip) cada
+        // uma das partes, já descomprimidas.
         for ($index = 0; $index < $zip->numFiles; $index++) {
-            $this->assertStringNotContainsString('Motivo interno distintivo', (string) $zip->getFromIndex($index), (string) $zip->getNameIndex($index));
+            $name = (string) $zip->getNameIndex($index);
+            $bytes = (string) $zip->getFromIndex($index);
+
+            foreach ($this->readableParts($name, $bytes) as $part => $content) {
+                $this->assertStringNotContainsString('Motivo interno distintivo', $content, $part);
+            }
         }
 
         $zip->close();
@@ -145,6 +157,35 @@ class InternalTestReasonVisibilityTest extends TestCase
     }
 
     // ------------------------------------------------------------ fixtures
+
+    /**
+     * O texto de um ficheiro da exportação; um `.xlsx` abre-se como zip e devolve
+     * cada parte descomprimida.
+     *
+     * @return array<string, string>
+     */
+    private function readableParts(string $name, string $bytes): array
+    {
+        if (! str_ends_with($name, '.xlsx')) {
+            return [$name => $bytes];
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($path, $bytes);
+        $inner = new ZipArchive;
+        $this->assertTrue($inner->open($path) === true, $name);
+        $parts = [];
+
+        for ($index = 0; $index < $inner->numFiles; $index++) {
+            $parts[$name.'#'.$inner->getNameIndex($index)] = (string) $inner->getFromIndex($index);
+        }
+
+        $inner->close();
+        unlink($path);
+        $this->assertNotEmpty($parts, $name);
+
+        return $parts;
+    }
 
     private function admin(): User
     {

@@ -1501,6 +1501,9 @@ const hasUnknownCondition = computed(
                                                 mantêm-se; o lugar de Membro
                                                 Fundador ou o voucher que o
                                                 pedido reservava são libertados.
+                                                O titular vê apenas «Pedido de
+                                                teste interno»; o motivo fica só
+                                                no Backoffice e no histórico.
                                             </template>
                                             <template v-else>
                                                 O valor e a data originais

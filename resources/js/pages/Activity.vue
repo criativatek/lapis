@@ -108,7 +108,7 @@ function when(iso: string): string {
                         <span class="font-medium break-words">{{ auditEventLabel(event.event) }}</span>
                         <span class="text-xs text-muted-foreground tabular-nums">{{ when(event.at) }}</span>
                     </div>
-                    <p v-if="event.summary" class="text-sm break-words text-muted-foreground">{{ event.summary }}</p>
+                    <p v-if="event.summary && event.summary !== auditEventLabel(event.event)" class="text-sm break-words text-muted-foreground">{{ event.summary }}</p>
                     <p v-if="event.causer && !isMine" class="text-xs text-muted-foreground">por {{ event.causer }}</p>
                     <p v-if="event.technical_access" class="text-xs text-muted-foreground">Feito pelo suporte técnico, em seu nome.</p>
                 </div>

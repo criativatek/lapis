@@ -290,7 +290,10 @@ class InternalTestPaymentRequestTest extends TestCase
 
         $this->assertSame(0, VoucherRedemption::query()->count(), 'um ensaio não consome a capacidade de um código');
         $this->assertTrue($this->eventsOf($organization, 'commercial.payment_marked_internal_test')->sole()->properties['voucher_reservation_released']);
-        $this->assertCount(1, $this->eventsOf($organization, 'commercial.voucher_reservation_released'));
+        $released = $this->eventsOf($organization, 'commercial.voucher_reservation_released')->sole();
+        // Neutro: este evento aparece na Atividade do dono da conta.
+        $this->assertSame('Pedido de teste interno', $released->properties['reason']);
+        $this->assertStringNotContainsString('código promocional', (string) $released->summary);
 
         foreach (AuditEvent::query()->withoutGlobalScope('organization')->where('organization_id', $organization->getKey())->get() as $event) {
             $this->assertLessThanOrEqual(255, mb_strlen((string) $event->summary), $event->event);
