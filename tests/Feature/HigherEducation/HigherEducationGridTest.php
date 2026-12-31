@@ -310,6 +310,31 @@ class HigherEducationGridTest extends TestCase
     }
 
     #[Test]
+    public function raising_a_maximum_after_the_transfer_only_reaches_the_sheet_through_a_new_conference(): void
+    {
+        $this->higherUnit();
+        $grid = $this->grid(0, ['10', '10']);
+        $this->cells($grid, [0 => ['9', '9']])->assertOk();
+        $this->confirm($grid)->assertSessionHasNoErrors();
+        $this->assertSame('18.00', $this->componentScore(0)->score);
+        $seen = $this->reviewRows($grid)[0];
+
+        $this->structure($grid, ['20', '10'])->assertSessionHasNoErrors();
+
+        // A pauta fica como estava e a conferência mostra o valor novo antes de o gravar.
+        $this->assertSame('18.00', $this->componentScore(0)->score);
+        $row = $this->reviewRows($grid)[0];
+        $this->assertSame(['update', '18.00', '12.00'], [$row['action'], $row['current']['value'], $row['value']]);
+
+        // O que se conferiu com a cotação anterior já não se pode confirmar.
+        $this->confirm($grid, [['enrollment' => $seen['enrollment'], 'key' => $seen['key'], 'revision' => $seen['revision']]])->assertSessionHasErrors('confirm');
+        $this->assertSame('18.00', $this->componentScore(0)->score);
+
+        $this->confirm($grid)->assertSessionHasNoErrors();
+        $this->assertSame('12.00', $this->componentScore(0)->score);
+    }
+
+    #[Test]
     public function a_grid_of_another_organization_or_another_teacher_is_closed(): void
     {
         $this->higherUnit();
