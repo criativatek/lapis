@@ -100,6 +100,8 @@ class AiNonWriteTest extends TestCase
 
     protected Organization $organization;
 
+    private ?FakeAiTextProvider $engine = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -260,6 +262,10 @@ class AiNonWriteTest extends TestCase
 
         $action();
 
+        // Not a pass by refusal: the request has to have reached the engine, or the
+        // snapshot would prove nothing about what an ANSWER can do.
+        $this->assertNotNull($this->engine?->lastRequest(), 'The AI request never reached the engine.');
+
         $after = $this->snapshot();
 
         $this->assertSame(array_keys($before), array_keys($after), 'A table appeared or disappeared during an AI request.');
@@ -279,7 +285,9 @@ class AiNonWriteTest extends TestCase
     private function snapshot(): array
     {
         $snapshot = [];
-        $tables = array_values(array_diff(array_column(Schema::getTables(), 'name'), self::MAY_CHANGE));
+        // Only THIS database: in MySQL, without a schema, every database of the server
+        // is listed (`TestCase::currentSchema()`).
+        $tables = array_values(array_unique(array_diff(array_column(Schema::getTables($this->currentSchema()), 'name'), self::MAY_CHANGE)));
 
         // The named list must still exist: a renamed table would otherwise drop out silently.
         foreach (self::TABLES as $table) {
@@ -289,7 +297,7 @@ class AiNonWriteTest extends TestCase
         foreach ($tables as $table) {
             // Every row serialised whole, so an UPDATE to any column shows up; sorted,
             // so tables without an `id` (pivots) digest stably too.
-            $rows = DB::table($table)->get()->map(fn ($row): string => json_encode($row) ?: '')->sort()->values()->all();
+            $rows = DB::table($table)->get()->map(fn ($row): string => json_encode($row, JSON_THROW_ON_ERROR))->sort()->values()->all();
 
             $snapshot[$table] = hash('sha256', implode('|', $rows));
         }
@@ -303,7 +311,7 @@ class AiNonWriteTest extends TestCase
         $engine->willReturn($answer);
         $this->app->instance(FakeAiTextProvider::class, $engine);
 
-        return $engine;
+        return $this->engine = $engine;
     }
 
     private function sixBlockAnswer(): string

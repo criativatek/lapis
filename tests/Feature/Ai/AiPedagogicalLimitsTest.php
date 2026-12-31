@@ -168,6 +168,11 @@ class AiPedagogicalLimitsTest extends TestCase
 
         $this->ask($useCase, $user);
         $this->assertSame('organization_monthly', $this->refused($useCase, $user, AiQuotaExceeded::class)->scope());
+
+        // The ceiling is the ORGANIZATION's: a colleague who has asked nothing is stopped too.
+        $colleague = User::factory()->create();
+        $user->personalOrganization()->members()->attach($colleague, ['joined_at' => now()]);
+        $this->assertSame('organization_monthly', $this->refused($useCase, $colleague, AiQuotaExceeded::class)->scope());
     }
 
     #[Test]
@@ -186,6 +191,19 @@ class AiPedagogicalLimitsTest extends TestCase
         $colleague = User::factory()->create();
         $user->personalOrganization()->members()->attach($colleague, ['joined_at' => now()]);
         $this->refused($useCase, $colleague, AiQuotaExceeded::class);
+    }
+
+    #[Test]
+    #[DataProvider('pedagogical')]
+    public function the_monthly_token_allowance_of_the_user_stops_the_next_request(AiUseCase $useCase): void
+    {
+        $this->quota($useCase, userDaily: null, organizationMonthly: null);
+        config(['lapis.ai.user_monthly_tokens' => 1]);
+        $user = $this->teacher($useCase);
+
+        // The call that crosses the line still goes through; the next one does not.
+        $this->ask($useCase, $user);
+        $this->assertSame('user_monthly_tokens', $this->refused($useCase, $user, AiQuotaExceeded::class)->scope());
     }
 
     #[Test]

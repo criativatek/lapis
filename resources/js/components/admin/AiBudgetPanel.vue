@@ -124,7 +124,7 @@ const split = computed(() => [
         ? []
         : [
               {
-                  label: 'dos quais: Conta de demonstração interna',
+                  label: 'dos quais, conta de demonstração interna',
                   consumed: demo.value.consumed_cents,
                   reserved: demo.value.reserved_cents,
                   total: false,
@@ -348,17 +348,20 @@ const tables = computed(() => [
                 class="mt-1 text-xs text-muted-foreground"
                 data-test="budget-internal-demo-note"
             >
-                A conta de demonstração interna segue o caminho de um professor:
-                o consumo dela ({{ demo.calls }}
-                {{ demo.calls === 1 ? 'operação' : 'operações' }}) já está nos
-                utilizadores regulares, no saldo e no total da plataforma. Esta
-                linha só o identifica.
+                Conta de demonstração interna: {{ demo.calls }}
+                {{ demo.calls === 1 ? 'operação' : 'operações' }}, já incluídas
+                nos utilizadores regulares, no saldo e no total.
                 <span
                     v-if="demo.exempt_calls > 0"
                     class="text-amber-800 dark:text-amber-300"
+                    data-test="budget-internal-demo-exempt"
                 >
-                    Atenção: {{ demo.exempt_calls }} dessas operações foram
-                    feitas como conta de administração e contam nesse grupo.
+                    Atenção:
+                    {{
+                        demo.exempt_calls === 1
+                            ? '1 operação foi feita como conta de administração: não está nesta linha e conta nas contas de administração.'
+                            : `${demo.exempt_calls} operações foram feitas como conta de administração: não estão nesta linha e contam nas contas de administração.`
+                    }}
                 </span>
             </p>
             <p

@@ -142,12 +142,27 @@ class ClassAnalysisSmallGroupsTest extends TestCase
             return $statistics;
         });
 
+        // The page offers the button (the positive control of the refusals above)…
+        $class = $this->schoolClass();
+        $this->actingAs($this->teacher)->get("/classes/{$class->ulid}/results/estatistica")->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ai.has_enough_evidence', true));
+
         $this->analyse()->assertSessionHas('aiAnalysis')->assertSessionMissing('aiAnalysisError');
 
-        $sent = (string) $engine->lastRequest()?->content;
+        // …and what leaves is aggregated: no label per pupil, no name of any pupil of the class.
+        $sent = (string) $engine->lastRequest()?->instruction."\n".(string) $engine->lastRequest()?->content;
         $this->assertStringContainsString('Alunos com resultado: 5', $sent);
         $this->assertStringContainsString('apenas valores agregados da turma', $sent);
         $this->assertDoesNotMatchRegularExpression('/\bAluno [A-Z]{1,2}\b/u', $sent);
+        $names = app(CurrentOrganization::class)->runFor($this->organization, fn (): array => $class->enrollments()->with('student.identity')->get()
+            ->map(fn ($enrollment): string => (string) $enrollment->student?->identity?->display_name)->filter()->values()->all());
+        $this->assertNotEmpty($names);
+
+        foreach ($names as $name) {
+            foreach (preg_split('/\s+/u', $name) ?: [] as $part) {
+                mb_strlen($part) >= 3 && $this->assertStringNotContainsString($part, $sent);
+            }
+        }
     }
 
     /**
