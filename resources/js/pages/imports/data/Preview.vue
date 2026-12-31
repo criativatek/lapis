@@ -41,6 +41,8 @@ type PlanRow = {
      * from authorship, and never as a refusal.
      */
     warning?: string | null;
+    /** Schema v62: restoring this row changes what the results of a student already in the account show. */
+    results_notice?: string | null;
     /**
      * A rectification whose original author the import cannot map: it is
      * restored with the author empty (never in the importer's name).
@@ -879,6 +881,37 @@ const restoreWarnings = computed<{ warning: string; count: number }[]>(() => {
     }));
 });
 
+/**
+ * Rows that WILL be imported and change what the results show (schema v62:
+ * a window of non-attendance or a decision per domain for a student who is
+ * already in the account). Apart from authorship and from the incomplete
+ * restores: it is neither.
+ */
+const resultsNotices = computed<{ notice: string; count: number }[]>(() => {
+    if (props.plan === null) {
+        return [];
+    }
+
+    const counts = new Map<string, number>();
+
+    for (const row of Object.values(props.plan.rows).flat()) {
+        if (row.classification !== 'new') {
+            continue;
+        }
+
+        const notice = row.results_notice;
+
+        if (typeof notice === 'string' && notice.length > 0) {
+            counts.set(notice, (counts.get(notice) ?? 0) + 1);
+        }
+    }
+
+    return [...counts.entries()].map(([notice, count]) => ({
+        notice,
+        count,
+    }));
+});
+
 function emptyRecover(): RecoverPayload {
     return {
         evidence_records: [],
@@ -1663,6 +1696,29 @@ const needingReassignment = computed(() => {
                 <ul class="list-inside list-disc space-y-1 text-foreground">
                     <li v-for="message in blocking" :key="message">
                         {{ message }}
+                    </li>
+                </ul>
+            </div>
+
+            <div
+                v-if="resultsNotices.length > 0"
+                class="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950"
+                data-test="results-notices"
+            >
+                <h2 class="font-medium text-blue-900 dark:text-blue-200">
+                    O que muda nos resultados
+                </h2>
+                <p class="text-blue-900 dark:text-blue-200">
+                    Estes registos são de alunos que já estão na conta. Depois
+                    do restauro, os resultados e a pauta desses alunos passam a
+                    contar com eles.
+                </p>
+                <ul
+                    class="list-inside list-disc space-y-1 text-blue-900 dark:text-blue-200"
+                >
+                    <li v-for="entry in resultsNotices" :key="entry.notice">
+                        <strong>{{ entry.count }} registo(s)</strong> —
+                        {{ entry.notice }}
                     </li>
                 </ul>
             </div>

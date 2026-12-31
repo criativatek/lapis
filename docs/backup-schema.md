@@ -439,8 +439,12 @@ calendário entram em qualquer ano (a aplicação também as aceita num ano do s
 
 As linhas do plano não levam o texto: o escritor lê-o do instantâneo canónico pelo ulid. O resumo do restauro
 conta cada coleção (`*_created`), `student_context_not_restored` e `personal_planning_not_restored` (linhas
-planeadas como novas que, na escrita, já existiam ou deixaram de ser coerentes). Uma linha igual à do destino é
-`existing`; com outros dados (texto, datas, horas, nível, passos) é `conflict` e fica a do destino. Os registos
+planeadas como novas que, na escrita, já existiam ou deixaram de ser coerentes). Na caracterização, nas decisões, nos
+períodos sem frequência, nos resultados externos, nos acontecimentos e nas sequências, uma linha igual à do
+destino é `existing` e uma com outros dados (texto, datas, horas, nível, passos) é `conflict`, e fica a do
+destino; as medidas de origem da caracterização e as turmas ligadas a um acontecimento não entram na comparação.
+Uma exceção do calendário com o mesmo tipo e as mesmas datas de uma que o ano já tem é `existing`, seja qual for o
+título. Os registos
 restaurados não escrevem um evento de auditoria por linha (fica o evento do restauro, com as contagens).
 
 **Integridade.** O ZIP tem uma soma de verificação por entrada, e o restauro verifica-a nas entradas que lê

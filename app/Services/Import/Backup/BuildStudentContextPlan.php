@@ -243,7 +243,7 @@ class BuildStudentContextPlan
             }
 
             return $this->new($row, $lookups['elsewhere'], ['enrollment_ulid' => $row['enrollment_ulid'], 'decided_by' => $decidedBy]
-                + ($enrollmentId !== null ? ['notice' => $this->t('Este aluno já está nesta conta: restaurar esta decisão muda o que a pauta mostra neste domínio.')] : []));
+                + ($enrollmentId !== null ? ['results_notice' => $this->t('Este aluno já está nesta conta: restaurar esta decisão muda o que a pauta mostra neste domínio.')] : []));
         }, $rowsIn);
     }
 
@@ -306,7 +306,7 @@ class BuildStudentContextPlan
             }
 
             return $this->new($row, $lookups['elsewhere'], ['enrollment_ulid' => $row['enrollment_ulid']]
-                + ($enrollmentId !== null ? ['notice' => $this->t('Este aluno já está nesta conta: restaurar este período sem frequência retira-o dos resultados da turma nessas datas.')] : []));
+                + ($enrollmentId !== null ? ['results_notice' => $this->t('Este aluno já está nesta conta: restaurar este período sem frequência retira-o dos resultados da turma nessas datas.')] : []));
         }, $rowsIn);
     }
 

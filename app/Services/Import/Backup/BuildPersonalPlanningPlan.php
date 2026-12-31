@@ -91,7 +91,7 @@ class BuildPersonalPlanningPlan
                 'ulid' => $row['ulid'], 'classification' => 'new', 'reason' => null,
                 'preserve_ulid' => ! $existing instanceof CalendarEvent && ! $lookups['elsewhere']->has($row['ulid']),
                 'class_ulids' => $classUlids,
-                'notice' => $dropped > 0 ? $this->t('Restaurado sem a ligação a :count turma(s) que não vêm neste restauro.', ['count' => (string) $dropped]) : null,
+                'warning' => $dropped > 0 ? $this->t('Restaurado sem a ligação a :count turma(s) que não vêm neste restauro.', ['count' => (string) $dropped]) : null,
             ];
         }, $rowsIn);
     }
