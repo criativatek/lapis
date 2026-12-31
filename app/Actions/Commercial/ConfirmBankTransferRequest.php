@@ -89,7 +89,7 @@ class ConfirmBankTransferRequest
 
         if ($expired && ! $acknowledgeExpired) {
             throw new CheckoutUnavailable(__(
-                'Este pedido expirou a :date. Se a transferência entrou mesmo, assinale que confirma um pagamento depois do prazo e volte a registar.',
+                'Este pedido expirou a :date. Se a transferência entrou mesmo, assinale que confirma o pagamento de um pedido cujo prazo já passou e volte a registar.',
                 ['date' => $expiresAt?->format('d/m/Y')],
             ));
         }

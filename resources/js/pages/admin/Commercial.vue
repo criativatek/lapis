@@ -117,6 +117,8 @@ const props = defineProps<{
     awaitingConfirmation: TransferRequest[];
     /** Pedidos com o prazo passado, ainda confirmáveis (pagamento tardio). */
     expiredRequests: TransferRequest[];
+    /** Quantos há ao todo (a lista traz só os vinte mais recentes). */
+    expiredRequestsTotal: number;
     filters: Record<string, string>;
     options: {
         plans: Option[];
@@ -263,7 +265,7 @@ const conditionClasses: Record<string, string> = {
                     <span class="font-medium">{{ pedido.account }}</span>
                     <span class="tabular-nums">{{ pedido.amount }}</span>
                     <span class="text-xs text-muted-foreground">
-                        pedido a {{ pedido.requestedAt }}
+                        pedido a {{ formatDate(pedido.requestedAt) }}
                         <template v-if="pedido.waitingDays > 0">
                             · há {{ pedido.waitingDays }} dia(s)
                         </template>
@@ -297,8 +299,11 @@ const conditionClasses: Record<string, string> = {
             class="rounded-lg border border-border p-4 text-sm"
         >
             <summary class="cursor-pointer font-medium">
-                {{ expiredRequests.length }} pedido(s) com o prazo passado, sem
+                {{ expiredRequestsTotal }} pedido(s) com o prazo passado, sem
                 pagamento confirmado
+                <template v-if="expiredRequestsTotal > expiredRequests.length">
+                    (os {{ expiredRequests.length }} mais recentes)
+                </template>
             </summary>
             <p class="mt-2 text-xs text-muted-foreground">
                 Já não contam como transferências por confirmar. Se uma delas
@@ -316,7 +321,7 @@ const conditionClasses: Record<string, string> = {
                     <span class="font-medium">{{ pedido.account }}</span>
                     <span class="tabular-nums">{{ pedido.amount }}</span>
                     <span class="text-xs text-muted-foreground">
-                        pedido a {{ pedido.requestedAt }}
+                        pedido a {{ formatDate(pedido.requestedAt) }}
                         <template v-if="pedido.expiresAt">
                             · expirou a {{ formatDate(pedido.expiresAt) }}
                         </template>

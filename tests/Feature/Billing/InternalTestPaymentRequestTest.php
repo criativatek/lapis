@@ -14,6 +14,9 @@ use App\Models\PaymentMethod;
 use App\Models\PaymentStatus;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
+use App\Models\Voucher;
+use App\Models\VoucherBenefitType;
+use App\Models\VoucherRedemption;
 use App\Support\Commercial\CheckoutUnavailable;
 use App\Support\Commercial\FounderSeats;
 use App\Support\Commercial\PaymentCorrectionException;
@@ -264,6 +267,121 @@ class InternalTestPaymentRequestTest extends TestCase
     }
 
     #[Test]
+    public function marking_releases_the_voucher_reservation_and_keeps_every_summary_within_the_trail(): void
+    {
+        Voucher::create([
+            'code' => 'EXEMPLO-ENSAIO-50',
+            'label' => 'Código fictício',
+            'benefit_type' => VoucherBenefitType::PercentDiscount,
+            'benefit_percent' => 50,
+        ]);
+        $buyer = User::factory()->create();
+        $organization = $buyer->personalOrganization();
+        $this->actingAs($buyer)->post('/settings/plan/checkout', $this->billing() + ['voucher_code' => 'EXEMPLO-ENSAIO-50'])->assertSessionHasNoErrors();
+
+        $request = $this->requestOf($organization);
+        $this->assertSame(CommercialCondition::Voucher, $request->commercial_condition);
+        $this->assertSame(1, VoucherRedemption::query()->where('subscription_payment_id', $request->getKey())->count());
+
+        // O motivo mais longo que se aceita: nenhum resumo do trilho (o da marca e
+        // o da reserva libertada) pode passar dos 255 caracteres da coluna.
+        $reason = mb_substr(str_repeat('Ensaio interno da equipa com um código promocional. ', 6), 0, 255);
+        app(CorrectSubscriptionPayment::class)->markInternalTest($request, $organization, $this->admin(), $reason);
+
+        $this->assertSame(0, VoucherRedemption::query()->count(), 'um ensaio não consome a capacidade de um código');
+        $this->assertTrue($this->eventsOf($organization, 'commercial.payment_marked_internal_test')->sole()->properties['voucher_reservation_released']);
+        $this->assertCount(1, $this->eventsOf($organization, 'commercial.voucher_reservation_released'));
+
+        foreach (AuditEvent::query()->withoutGlobalScope('organization')->where('organization_id', $organization->getKey())->get() as $event) {
+            $this->assertLessThanOrEqual(255, mb_strlen((string) $event->summary), $event->event);
+        }
+    }
+
+    #[Test]
+    public function a_long_reason_on_a_founder_request_keeps_the_seat_release_summary_within_the_trail(): void
+    {
+        $organization = $this->accountWithRequest();
+        $reason = mb_substr(str_repeat('Ensaio interno da equipa ao checkout de fundador. ', 6), 0, 255);
+
+        app(CorrectSubscriptionPayment::class)->markInternalTest($this->requestOf($organization), $organization, $this->admin(), $reason);
+
+        $released = $this->eventsOf($organization, 'commercial.founder_seat_released')->sole();
+        $this->assertLessThanOrEqual(255, mb_strlen((string) $released->summary));
+        $this->assertStringContainsString(trim($reason), (string) $released->properties['reason']);
+    }
+
+    #[Test]
+    public function a_request_whose_money_was_recorded_by_hand_with_the_same_reference_is_not_a_test(): void
+    {
+        $organization = $this->accountWithRequest();
+        $request = $this->requestOf($organization);
+        $admin = $this->admin();
+
+        // «Registar pagamento» com a mesma referência: o pedido continua pendente.
+        app(RecordSubscriptionPayment::class)->record(
+            organization: $organization,
+            operator: $admin,
+            amountCents: 2990,
+            status: PaymentStatus::Paid,
+            paidAt: Carbon::now(),
+            currency: 'EUR',
+            method: PaymentMethod::BankTransfer,
+            providerReference: $request->provider_reference,
+        );
+
+        $this->assertSame(PaymentStatus::Pending, $request->fresh()->status);
+        $this->assertFalse(CorrectSubscriptionPayment::markableAsInternalTest($request->fresh()));
+
+        $this->expectException(PaymentCorrectionException::class);
+        app(CorrectSubscriptionPayment::class)->markInternalTest($request->fresh(), $organization, $admin, 'Não foi um teste.');
+    }
+
+    #[Test]
+    public function a_stale_instance_is_judged_by_the_locked_row(): void
+    {
+        $organization = $this->accountWithRequest();
+        $stale = $this->requestOf($organization);
+        $admin = $this->admin();
+
+        // Outro operador marca-o entretanto; quem tinha o ecrã aberto confirma.
+        app(CorrectSubscriptionPayment::class)->markInternalTest($this->requestOf($organization), $organization, $admin, 'Ensaio da equipa.');
+        $this->assertSame(PaymentStatus::Pending, $stale->status, 'a instância antiga ainda diz pendente');
+
+        try {
+            app(ConfirmBankTransferRequest::class)->confirm($stale, $organization, $admin, 2990, Carbon::now());
+            $this->fail('a linha bloqueada já é um teste interno');
+        } catch (PaymentCorrectionException) {
+            $this->assertCount(1, $this->paymentsOf($organization), 'nenhum pagamento recebido foi registado');
+        }
+
+        // E ao contrário: confirmado entretanto, a marca com a instância antiga recusa.
+        $other = $this->accountWithRequest();
+        $staleOther = $this->requestOf($other);
+        app(ConfirmBankTransferRequest::class)->confirm($this->requestOf($other), $other, $admin, 2990, Carbon::now());
+
+        $this->expectException(PaymentCorrectionException::class);
+        app(CorrectSubscriptionPayment::class)->markInternalTest($staleOther, $other, $admin, 'Tarde demais.');
+    }
+
+    #[Test]
+    public function a_confirmed_founder_seat_is_never_released_by_marking(): void
+    {
+        // Um lugar já confirmado, apontado (por dados antigos) a um pedido ainda pendente.
+        $organization = $this->accountWithRequest();
+        $request = $this->requestOf($organization);
+        app(FounderSeats::class)->confirm($organization, $this->admin(), Carbon::now());
+        $seat = app(FounderSeats::class)->seatOf($organization);
+        $this->assertTrue($seat?->isConfirmed());
+        $this->assertSame($request->getKey(), $seat->subscription_payment_id);
+
+        app(CorrectSubscriptionPayment::class)->markInternalTest($request, $organization, $this->admin(), 'Ensaio da equipa.');
+
+        $this->assertTrue(app(FounderSeats::class)->seatOf($organization)?->isConfirmed(), 'um lugar confirmado é prova, não reserva');
+        $this->assertFalse($this->eventsOf($organization, 'commercial.payment_marked_internal_test')->sole()->properties['founder_seat_released']);
+        $this->assertCount(0, $this->eventsOf($organization, 'commercial.founder_seat_released'));
+    }
+
+    #[Test]
     public function a_new_checkout_after_marking_issues_a_new_reference(): void
     {
         $organization = $this->accountWithRequest();
@@ -341,7 +459,7 @@ class InternalTestPaymentRequestTest extends TestCase
 
     protected function accountWithRequest(): Organization
     {
-        $buyer = User::factory()->create(['name' => 'Docente Fictícia', 'email' => 'docente.ficticia@example.invalid']);
+        $buyer = User::factory()->create(['name' => 'Docente Fictícia']);
 
         $this->actingAs($buyer)->post('/settings/plan/checkout', $this->billing())->assertSessionHasNoErrors();
 

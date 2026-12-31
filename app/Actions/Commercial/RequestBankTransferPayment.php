@@ -154,6 +154,14 @@ class RequestBankTransferPayment
             // janela de renovação não recebe outra referência.
             $this->assertNotAlreadyPaid($organization);
 
+            // O PRAZO DESTE PEDIDO, calculado uma vez: o mesmo instante na coluna,
+            // em `metadata.expires_at` (que os leitores antigos conhecem) e na
+            // reserva do voucher. ATÉ AO FIM DO DIA: o comprador lê «válidos até
+            // 15/01», e às 18:00 de 15/01 os dados têm de continuar a valer. O
+            // lugar de fundador conta a sua reserva pela mesma regra
+            // (`FounderSeats::reservationEndsAt()`).
+            $expiresAt = Carbon::now()->addDays((int) config('billing.bank_transfer.window_days'))->endOfDay();
+
             // UM VOUCHER É UM BENEFÍCIO, E SÓ SE CONSOME SE BENEFICIAR. A
             // decisão acontece ANTES de tomar um lugar de fundador, porque as
             // duas condições não acumulam e um lugar tomado por um contrato que
@@ -165,12 +173,6 @@ class RequestBankTransferPayment
             //  - ganha o preço mais baixo; NO EMPATE ganha a oferta normal, que
             //    não consome o código — o cliente paga o mesmo e fica com o
             //    voucher na mão.
-            // O PRAZO DESTE PEDIDO, calculado uma vez: o mesmo instante na coluna,
-            // em `metadata.expires_at` (que os leitores antigos conhecem) e na
-            // reserva do voucher. O lugar de fundador conta a sua reserva pela
-            // mesma janela (`FounderSeats::reservationDays()`).
-            $expiresAt = Carbon::now()->addDays((int) config('billing.bank_transfer.window_days'));
-
             $quote = $this->offer->quoteFor($organization);
             $voucherPrice = $voucher === null ? null : $this->vouchers->resultPriceFor($voucher, $listPrice);
             $useVoucher = $voucherPrice !== null && $voucherPrice < $quote->cents;

@@ -64,7 +64,11 @@ const isInternalTest = computed(() => props.payment.status === 'internal_test');
         <Heading
             variant="small"
             title="Dados para pagamento"
-            description="Transfira o valor abaixo e escreva a referência na descrição."
+            :description="
+                isPending
+                    ? 'Transfira o valor abaixo e escreva a referência na descrição.'
+                    : 'O estado deste pedido e a referência que o identifica.'
+            "
         />
 
         <div class="rounded-lg border border-border p-4">
@@ -93,7 +97,10 @@ const isInternalTest = computed(() => props.payment.status === 'internal_test');
                     </dd>
                 </div>
 
-                <div v-if="bank.beneficiary">
+                <!-- Os dados bancários só enquanto o pedido os pede: num pedido
+                     expirado ou de teste, um IBAN à vista seria um convite a
+                     transferir para uma referência que já não vale. -->
+                <div v-if="isPending && bank.beneficiary">
                     <dt
                         class="text-xs tracking-wide text-muted-foreground uppercase"
                     >
@@ -102,7 +109,7 @@ const isInternalTest = computed(() => props.payment.status === 'internal_test');
                     <dd class="mt-1">{{ bank.beneficiary }}</dd>
                 </div>
 
-                <div>
+                <div v-if="isPending">
                     <dt
                         class="text-xs tracking-wide text-muted-foreground uppercase"
                     >
@@ -113,7 +120,7 @@ const isInternalTest = computed(() => props.payment.status === 'internal_test');
                     </dd>
                 </div>
 
-                <div v-if="bank.bic">
+                <div v-if="isPending && bank.bic">
                     <dt
                         class="text-xs tracking-wide text-muted-foreground uppercase"
                     >
@@ -152,7 +159,7 @@ const isInternalTest = computed(() => props.payment.status === 'internal_test');
             <p class="mt-1 text-muted-foreground">
                 Se já transferiu, não precisa de fazer nada: confirmamos o
                 pagamento quando o virmos no extrato. Se ainda não transferiu,
-                volte ao plano para receber dados novos.
+                peça dados novos no plano.
             </p>
         </div>
 
@@ -179,13 +186,15 @@ const isInternalTest = computed(() => props.payment.status === 'internal_test');
             </p>
         </div>
 
-        <p class="text-sm text-muted-foreground">
+        <p v-if="isPending" class="text-sm text-muted-foreground">
             Enviámos estes dados também por email, para os ter à mão quando
             abrir o homebanking.
         </p>
 
-        <Button as-child variant="outline">
-            <a href="/settings/plan">Voltar ao plano</a>
+        <Button as-child :variant="isExpired ? 'default' : 'outline'">
+            <a href="/settings/plan">{{
+                isExpired ? 'Pedir dados novos' : 'Voltar ao plano'
+            }}</a>
         </Button>
     </div>
 </template>

@@ -68,18 +68,18 @@ class TransferRequestExpiryTest extends TestCase
         [$buyer, $organization] = $this->accountWithRequest();
         $request = $this->requestOf($organization);
 
-        $this->assertSame('2026-06-16 10:00:00', $request->expires_at?->toDateTimeString());
-        $this->assertSame('2026-06-16 10:00:00', $request->metadata['expires_at']);
-        $this->assertSame('2026-06-16 10:00:00', $request->transferExpiresAt()?->toDateTimeString());
+        $this->assertSame('2026-06-16 23:59:59', $request->expires_at?->toDateTimeString());
+        $this->assertSame('2026-06-16 23:59:59', $request->metadata['expires_at']);
+        $this->assertSame('2026-06-16 23:59:59', $request->transferExpiresAt()?->toDateTimeString());
         $this->assertFalse($request->transferWindowExpired());
 
         // A reserva do lugar de fundador usa a mesma janela.
-        $this->assertSame('2026-06-16 10:00:00', FounderSeat::query()->firstOrFail()->reserved_until?->toDateTimeString());
+        $this->assertSame('2026-06-16 23:59:59', FounderSeat::query()->firstOrFail()->reserved_until?->toDateTimeString());
 
         $this->actingAs($buyer)->get('/settings/plan/checkout/'.$request->ulid)
             ->assertInertia(fn (Assert $page) => $page
                 ->component('settings/CheckoutPending')
-                ->where('payment.expiresAt', '2026-06-16 10:00:00')
+                ->where('payment.expiresAt', '2026-06-16 23:59:59')
                 ->where('payment.expired', false));
 
         Mail::assertSent(BankTransferInstructionsMail::class, function (BankTransferInstructionsMail $mail): bool {
@@ -107,11 +107,11 @@ class TransferRequestExpiryTest extends TestCase
         $request = $this->requestOf($organization);
         $pending = app(PendingTransferRequests::class);
 
-        $this->travelTo(Carbon::parse('2026-06-16 09:59'));
+        $this->travelTo(Carbon::parse('2026-06-16 23:59'));
         $this->assertTrue($pending->awaiting()->contains('id', $request->getKey()));
         $this->assertFalse($pending->expired()->contains('id', $request->getKey()));
 
-        $this->travelTo(Carbon::parse('2026-06-16 10:00'));
+        $this->travelTo(Carbon::parse('2026-06-17 00:00'));
         $this->assertFalse($pending->awaiting()->contains('id', $request->getKey()), 'expirado não é alerta');
         $this->assertTrue($pending->expired()->contains('id', $request->getKey()));
 
@@ -147,7 +147,7 @@ class TransferRequestExpiryTest extends TestCase
             'amount' => '29.90',
             'paid_at' => '2026-06-19',
         ])->assertSessionHasErrors(['amount' => __(
-            'Este pedido expirou a :date. Se a transferência entrou mesmo, assinale que confirma um pagamento depois do prazo e volte a registar.',
+            'Este pedido expirou a :date. Se a transferência entrou mesmo, assinale que confirma o pagamento de um pedido cujo prazo já passou e volte a registar.',
             ['date' => '16/06/2026'],
         )]);
         $this->assertSame(PaymentStatus::Pending, $request->fresh()->status);
@@ -163,7 +163,7 @@ class TransferRequestExpiryTest extends TestCase
         $paid = SubscriptionPayment::withoutGlobalScope('organization')->revenue()->firstOrFail();
         $this->assertSame(2990, $paid->amount_cents);
         $this->assertTrue($paid->metadata['confirmed_after_expiry']);
-        $this->assertSame('2026-06-16 10:00:00', $paid->metadata['request_expired_at']);
+        $this->assertSame('2026-06-16 23:59:59', $paid->metadata['request_expired_at']);
         $this->assertSame(PaymentStatus::Cancelled, $request->fresh()->status);
 
         $event = AuditEvent::query()->withoutGlobalScope('organization')

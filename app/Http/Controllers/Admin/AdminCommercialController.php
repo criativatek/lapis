@@ -44,6 +44,8 @@ use App\Support\Entitlements\ExperimentalCapabilities;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Trial\TrialBackoffice;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -115,6 +117,8 @@ class AdminCommercialController extends Controller
             'trial' => $trials[$subscription->organization_id] ?? null,
         ]);
 
+        $expired = $this->pendingTransfers->expired();
+
         return Inertia::render('admin/Commercial', [
             'metrics' => $this->metrics->snapshot($filters->from, $filters->to),
             // Os períodos experimentais Pro: os ativos agora, e os terminados no intervalo.
@@ -126,12 +130,16 @@ class AdminCommercialController extends Controller
             // fazer, não um recorte da carteira. Um pedido por confirmar tem de
             // aparecer a quem abre este ecrã mesmo que o filtro escolhido não o
             // apanhasse — senão é preciso saber que ele existe para o encontrar.
-            'awaitingConfirmation' => $this->awaitingConfirmation(),
+            'awaitingConfirmation' => $this->transferRequestRows($this->pendingTransfers->awaiting()),
             // Os pedidos cujo prazo passou sem confirmação. Não são alerta — os
             // dados que o comprador tem já não valem —, mas um pagamento que
             // chegue tarde ainda se confirma, e é aqui que se encontra a
             // referência. Os testes internos não estão em nenhuma das listas.
-            'expiredRequests' => $this->expiredRequests(),
+            // Os mais recentes primeiro, e só os últimos vinte: um pedido com meses é
+            // um carrinho abandonado, e continua na ficha da conta. O total vai à
+            // parte, para o título não dizer «20» quando são mais.
+            'expiredRequests' => $this->transferRequestRows($expired->take(20)),
+            'expiredRequestsTotal' => $expired->count(),
         ]);
     }
 
@@ -152,50 +160,39 @@ class AdminCommercialController extends Controller
      * conta que já se soubesse ter pago. Quem chega a este ecrã tem de ver o
      * que está à espera dele sem ter de o adivinhar.
      *
-     * @return list<array<string, mixed>>
-     */
-    protected function awaitingConfirmation(): array
-    {
-        return array_values($this->pendingTransfers->awaiting()
-            ->map(fn (SubscriptionPayment $payment): array => $this->transferRequestRow($payment))
-            ->all());
-    }
-
-    /**
-     * Os pedidos pendentes com o prazo já passado, para regularizar um pagamento
-     * tardio. Os mais recentes primeiro, e só os últimos vinte: um pedido com
-     * meses é um carrinho abandonado, e continua na ficha da conta.
+     * Serve as duas listas: as transferências por confirmar e os pedidos com o
+     * prazo passado (`PendingTransferRequests`). Nenhuma inclui testes internos.
      *
+     * @param  EloquentCollection<int, SubscriptionPayment>  $payments
      * @return list<array<string, mixed>>
      */
-    protected function expiredRequests(): array
+    protected function transferRequestRows(EloquentCollection $payments): array
     {
-        return array_values($this->pendingTransfers->expired()
-            ->take(20)
-            ->map(fn (SubscriptionPayment $payment): array => $this->transferRequestRow($payment))
-            ->all());
-    }
-
-    /** @return array<string, mixed> */
-    protected function transferRequestRow(SubscriptionPayment $payment): array
-    {
-        // `findOrFail`: a chave estrangeira é `restrictOnDelete`, por isso a
-        // organização existe sempre. Um pagamento órfão seria um problema de
-        // integridade, e falhar alto é melhor do que mostrar um travessão onde
+        // As contas numa consulta só. `restrictOnDelete` na chave estrangeira:
+        // a organização existe sempre, e um pagamento órfão seria um problema de
+        // integridade — falhar alto é melhor do que mostrar um travessão onde
         // devia estar uma conta.
-        $organization = Organization::withoutGlobalScopes()->findOrFail($payment->organization_id);
+        $organizations = Organization::withoutGlobalScopes()
+            ->whereIn('id', $payments->pluck('organization_id')->unique()->all())
+            ->get()
+            ->keyBy('id');
 
-        return [
-            'ulid' => $payment->ulid,
-            'reference' => $payment->provider_reference,
-            'amount' => number_format($payment->amount_cents / 100, 2, ',', ' ').' '
-                .($payment->currency === 'EUR' ? '€' : $payment->currency),
-            'account' => $organization->name,
-            'accountUlid' => $organization->ulid,
-            'requestedAt' => $payment->created_at?->toDateString(),
-            'waitingDays' => (int) ($payment->created_at?->diffInDays(now()) ?? 0),
-            'expiresAt' => $payment->transferExpiresAt()?->toDateString(),
-        ];
+        return array_values($payments->map(function (SubscriptionPayment $payment) use ($organizations): array {
+            $organization = $organizations->get($payment->organization_id)
+                ?? throw (new ModelNotFoundException)->setModel(Organization::class, [$payment->organization_id]);
+
+            return [
+                'ulid' => $payment->ulid,
+                'reference' => $payment->provider_reference,
+                'amount' => number_format($payment->amount_cents / 100, 2, ',', ' ').' '
+                    .($payment->currency === 'EUR' ? '€' : $payment->currency),
+                'account' => $organization->name,
+                'accountUlid' => $organization->ulid,
+                'requestedAt' => $payment->created_at?->toDateString(),
+                'waitingDays' => (int) ($payment->created_at?->diffInDays(now()) ?? 0),
+                'expiresAt' => $payment->transferExpiresAt()?->toDateString(),
+            ];
+        })->all());
     }
 
     public function export(Request $request): StreamedResponse

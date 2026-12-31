@@ -282,9 +282,9 @@ class FounderSeatsTest extends TestCase
         $this->assertNotNull($seat);
         $this->assertFalse($seat->isConfirmed());
         $this->assertSame(
-            Carbon::parse('2026-06-15 10:00')->toDateTimeString(),
+            Carbon::parse('2026-06-15 23:59:59')->toDateTimeString(),
             $seat->reserved_until?->toDateTimeString(),
-            'a reserva dura a janela de transferência que o comprador viu',
+            'a reserva dura a janela de transferência que o comprador viu, até ao fim do dia',
         );
         $this->assertSame(249, $availability->remaining());
 

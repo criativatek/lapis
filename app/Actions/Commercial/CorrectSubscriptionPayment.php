@@ -15,7 +15,6 @@ use App\Support\Commercial\PaymentCorrectionException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * The only way a recorded payment ever changes — and it never changes the money.
@@ -132,64 +131,93 @@ class CorrectSubscriptionPayment
             throw PaymentCorrectionException::notMarkableAsInternalTest();
         }
 
-        return $this->transition(
-            $payment,
-            $organization,
-            $operator,
-            PaymentStatus::InternalTest,
-            $reason,
-            'commercial.payment_marked_internal_test',
-            'Pedido marcado como teste interno',
-            guard: function (SubscriptionPayment $locked): void {
-                if (! self::markableAsInternalTest($locked)) {
-                    throw PaymentCorrectionException::notMarkableAsInternalTest();
-                }
-            },
-            after: function (SubscriptionPayment $locked, PaymentStatus $previous) use ($organization, $operator, $reason, $channel): array {
-                $why = __('Pedido marcado como teste interno: :reason', ['reason' => $reason]);
+        // A ORGANIZAÇÃO PRIMEIRO, como no checkout (`RequestBankTransferPayment::request()`):
+        // um comprador que volte ao checkout ao mesmo tempo espera aqui, em vez
+        // de receber de volta (e por email) o pedido que está a ser marcado; e
+        // as duas operações bloqueiam pela mesma ordem, sem deadlock.
+        return DB::transaction(function () use ($payment, $organization, $operator, $reason, $channel): SubscriptionPayment {
+            Organization::query()->whereKey($organization->getKey())->lockForUpdate()->first();
 
-                $seat = FounderSeat::query()
-                    ->where('organization_id', $organization->getKey())
-                    ->where('subscription_payment_id', $locked->getKey())
-                    ->first();
-                $seatReleased = $seat !== null && ! $seat->isConfirmed()
-                    && app(FounderSeats::class)->release($organization, $why, $operator);
+            return $this->transition(
+                $payment,
+                $organization,
+                $operator,
+                PaymentStatus::InternalTest,
+                $reason,
+                'commercial.payment_marked_internal_test',
+                'Pedido marcado como teste interno',
+                guard: function (SubscriptionPayment $locked): void {
+                    if (! self::markableAsInternalTest($locked)) {
+                        throw PaymentCorrectionException::notMarkableAsInternalTest();
+                    }
+                },
+                after: function (SubscriptionPayment $locked, PaymentStatus $previous) use ($organization, $operator, $reason, $channel): array {
+                    $why = __('Pedido marcado como teste interno: :reason', ['reason' => $reason]);
 
-                $redemption = VoucherRedemption::query()
-                    ->where('subscription_payment_id', $locked->getKey())
-                    ->first();
-                $voucherReleased = false;
+                    $seat = FounderSeat::query()
+                        ->where('organization_id', $organization->getKey())
+                        ->where('subscription_payment_id', $locked->getKey())
+                        ->first();
+                    $seatReleased = $seat !== null && ! $seat->isConfirmed()
+                        && app(FounderSeats::class)->release($organization, $why, $operator);
 
-                if ($redemption !== null && ! $redemption->isConfirmed()) {
-                    app(ReleaseVoucherRedemption::class)->release($redemption, $organization, $why, $operator);
-                    $voucherReleased = true;
-                }
+                    $redemption = VoucherRedemption::query()
+                        ->where('subscription_payment_id', $locked->getKey())
+                        ->first();
+                    $voucherReleased = false;
 
-                $expiresAt = $locked->transferExpiresAt();
+                    if ($redemption !== null && ! $redemption->isConfirmed()) {
+                        app(ReleaseVoucherRedemption::class)->release($redemption, $organization, $why, $operator);
+                        $voucherReleased = true;
+                    }
 
-                return [
-                    'reference' => $locked->provider_reference,
-                    'expires_at' => $expiresAt?->toDateTimeString(),
-                    'expired' => $locked->transferWindowExpired(),
-                    'founder_seat_released' => $seatReleased,
-                    'voucher_reservation_released' => $voucherReleased,
-                    'channel' => $channel,
-                ];
-            },
-        );
+                    $expiresAt = $locked->transferExpiresAt();
+
+                    return [
+                        'reference' => $locked->provider_reference,
+                        'expires_at' => $expiresAt?->toDateTimeString(),
+                        'expired' => $locked->transferWindowExpired(),
+                        'founder_seat_released' => $seatReleased,
+                        'voucher_reservation_released' => $voucherReleased,
+                        'channel' => $channel,
+                    ];
+                },
+            );
+        });
     }
 
     /**
      * Pode ser marcado como teste interno: um pedido de transferência pendente,
      * sem dinheiro registado e sem subscrição. A mesma pergunta para o ecrã (o
      * botão) e para a ação (sobre a linha bloqueada).
+     *
+     * «SEM DINHEIRO REGISTADO» inclui um pagamento recebido escrito à mão com a
+     * mesma referência («Registar pagamento»): esse caminho deixa o pedido
+     * pendente, e marcá-lo seria dizer que foi um ensaio o que foi uma compra.
      */
     public static function markableAsInternalTest(SubscriptionPayment $payment): bool
     {
         return $payment->status === PaymentStatus::Pending
             && $payment->provider === RequestBankTransferPayment::PROVIDER
             && $payment->paid_at === null
-            && $payment->organization_subscription_id === null;
+            && $payment->organization_subscription_id === null
+            && ! self::hasPaymentWithSameReference($payment);
+    }
+
+    /** Um pagamento recebido da mesma organização com a referência deste pedido. */
+    protected static function hasPaymentWithSameReference(SubscriptionPayment $payment): bool
+    {
+        if ($payment->provider_reference === null) {
+            return false;
+        }
+
+        return SubscriptionPayment::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $payment->organization_id)
+            ->where('provider_reference', $payment->provider_reference)
+            ->whereKeyNot($payment->getKey())
+            ->where('status', PaymentStatus::Paid)
+            ->exists();
     }
 
     /**
@@ -253,16 +281,15 @@ class CorrectSubscriptionPayment
             // trilho.
             $extra = $after === null ? [] : $after($locked, $previous);
 
-            // O resumo do trilho tem 255 caracteres, e o motivo sozinho pode ter
-            // esses todos: corta-se o resumo, nunca o motivo, que segue inteiro
-            // em `properties.reason` e em `status_reason`.
-            $summary = Str::limit(sprintf(
+            // O resumo do trilho é cortado a 255 caracteres pelo `AuditLog`; o
+            // motivo segue inteiro em `properties.reason` e em `status_reason`.
+            $summary = sprintf(
                 '%s: %s %s. Motivo: %s',
                 $summaryVerb,
                 number_format($locked->amount_cents / 100, 2, ',', ' '),
                 $locked->currency,
                 $reason,
-            ), 254, '…');
+            );
 
             $properties = [
                 'payment_ulid' => $locked->ulid,

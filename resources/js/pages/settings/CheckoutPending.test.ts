@@ -51,6 +51,8 @@ describe('settings/CheckoutPending — prazo de validade do pedido', () => {
 
         expect(text).toContain('Estes dados são válidos até 15/01/2027.');
         expect(text).toContain('O plano ainda não mudou.');
+        expect(text).toContain('PT50000000000000000000000');
+        expect(text).toContain('Transfira o valor abaixo');
         expect(text).not.toContain('expiraram');
     });
 
@@ -59,8 +61,14 @@ describe('settings/CheckoutPending — prazo de validade do pedido', () => {
 
         expect(text).toContain('Estes dados expiraram a 15/01/2027.');
         expect(text).toContain('Se já transferiu, não precisa de fazer nada');
-        expect(text).toContain('volte ao plano para receber dados novos');
+        expect(text).toContain('peça dados novos no plano');
+        expect(text).toContain('Pedir dados novos');
         expect(text).not.toContain('Estes dados são válidos até');
+        // A referência fica (para quem já transferiu); os dados bancários não.
+        expect(text).toContain('LPRO-ABCDEF');
+        expect(text).not.toContain('PT50000000000000000000000');
+        expect(text).not.toContain('Transfira o valor abaixo');
+        expect(text).not.toContain('Enviámos estes dados também por email');
     });
 
     it('diz que um pedido marcado como teste não está ativo', () => {
@@ -74,6 +82,8 @@ describe('settings/CheckoutPending — prazo de validade do pedido', () => {
         );
         expect(text).toContain('Não transfira para esta referência.');
         expect(text).not.toContain('Este pedido está teste interno');
+        expect(text).not.toContain('PT50000000000000000000000');
+        expect(text).not.toContain('Transfira o valor abaixo');
     });
 
     it('mantém a mensagem de um pedido fechado noutros estados', () => {

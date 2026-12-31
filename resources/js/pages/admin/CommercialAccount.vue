@@ -356,6 +356,10 @@ const confirmForm = useForm({
 function startConfirmation(payment: Payment): void {
     confirmForm.reset();
     confirmForm.clearErrors();
+    // Explícito, e não só `reset()`: depois de um envio com sucesso o Inertia
+    // passa a usar os dados enviados como valores por omissão, e a caixa
+    // assinalada de uma confirmação passaria para a seguinte.
+    confirmForm.acknowledge_expired = false;
     confirmForm.amount = (payment.amount_cents / 100).toFixed(2);
     confirmForm.paid_at = new Date().toISOString().slice(0, 10);
     confirming.value = payment.ulid;
@@ -393,6 +397,10 @@ const correctionReasonLabel: Record<CorrectionMode, string> = {
 function startCorrection(payment: Payment, mode: CorrectionMode): void {
     correctionForm.reset();
     correctionForm.clearErrors();
+    // Pela mesma razão: o motivo e a confirmação de um pagamento não passam
+    // para o seguinte.
+    correctionForm.reason = '';
+    correctionForm.confirm_no_payment = false;
     correcting.value = { ulid: payment.ulid, mode };
 }
 
@@ -1317,8 +1325,10 @@ const hasUnknownCondition = computed(
                                             >
                                                 Confirme só se a transferência
                                                 com esta referência entrou mesmo
-                                                no extrato. Fica registado como
-                                                pagamento depois do prazo.
+                                                no extrato. A confirmação fica
+                                                registada como feita depois do
+                                                prazo, com a data em que o
+                                                dinheiro entrou.
                                             </p>
                                             <label
                                                 class="mt-2 flex items-start gap-2"
@@ -1331,9 +1341,9 @@ const hasUnknownCondition = computed(
                                                     class="mt-0.5"
                                                 />
                                                 <span
-                                                    >Confirmo um pagamento
-                                                    recebido depois do prazo do
-                                                    pedido.</span
+                                                    >Confirmo o pagamento de um
+                                                    pedido cujo prazo já
+                                                    passou.</span
                                                 >
                                             </label>
                                         </div>
@@ -1415,21 +1425,6 @@ const hasUnknownCondition = computed(
                                                 class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                                             />
                                         </label>
-                                        <Button
-                                            type="submit"
-                                            size="sm"
-                                            :disabled="
-                                                correctionForm.processing
-                                            "
-                                            >Confirmar</Button
-                                        >
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="ghost"
-                                            @click="correcting = null"
-                                            >Cancelar</Button
-                                        >
                                         <label
                                             v-if="
                                                 correcting?.mode ===
@@ -1450,6 +1445,26 @@ const hasUnknownCondition = computed(
                                                 pedido.</span
                                             >
                                         </label>
+                                        <Button
+                                            type="submit"
+                                            size="sm"
+                                            :disabled="
+                                                correctionForm.processing
+                                            "
+                                            >{{
+                                                correcting?.mode ===
+                                                'internal-test'
+                                                    ? 'Marcar como teste'
+                                                    : 'Confirmar'
+                                            }}</Button
+                                        >
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="ghost"
+                                            @click="correcting = null"
+                                            >Cancelar</Button
+                                        >
                                         <p
                                             v-if="
                                                 correctionForm.errors
