@@ -943,6 +943,11 @@ const needingReassignment = computed(() => {
 
     return typeof value === 'number' ? value : 0;
 });
+
+/** «1 registo» / «3 registos», em vez de «registo(s)». */
+function countOfRecords(count: number): string {
+    return count === 1 ? '1 registo' : `${count} registos`;
+}
 </script>
 
 <template>
@@ -952,7 +957,7 @@ const needingReassignment = computed(() => {
         <div>
             <Heading
                 title="Importar dados"
-                description="Reveja o que este backup contém antes de confirmar."
+                :description="dataImport.status === 'imported' ? 'A importação terminou: o resumo do que foi criado está abaixo.' : 'Reveja o que esta cópia contém antes de confirmar.'"
             />
             <Link
                 href="/data-imports/create"
@@ -986,13 +991,13 @@ const needingReassignment = computed(() => {
                             <p class="font-medium">
                                 <template v-if="item.tally">
                                     {{ summaryTallyOf(item.key).created }}
-                                    {{ summaryTallyOf(item.key).created === 1 ? 'criado' : 'criados' }} ·
+                                    {{ summaryTallyOf(item.key).created === 1 ? 'registo criado' : 'registos criados' }} ·
                                     {{ summaryTallyOf(item.key).skipped }}
                                     ignorados
                                 </template>
                                 <template v-else>
                                     {{ summaryCountOf(item.key) }}
-                                    {{ item.unit ?? (summaryCountOf(item.key) === 1 ? 'criado' : 'criados') }}
+                                    {{ item.unit ?? (summaryCountOf(item.key) === 1 ? 'registo criado' : 'registos criados') }}
                                 </template>
                             </p>
                         </div>
@@ -1281,12 +1286,12 @@ const needingReassignment = computed(() => {
                     Informação eliminada depois da exportação
                 </h2>
                 <p class="text-muted-foreground">
-                    Estes registos estavam no backup, mas foram eliminados na
+                    Estes registos estavam na cópia, mas foram eliminados na
                     conta depois da exportação. Por omissão continuam
                     eliminados; só são recuperados os que escolher. A
                     recuperação repõe o registo tal como estava quando foi
                     eliminado e não substitui dados atuais. O que foi apagado
-                    definitivamente e não consta do backup não pode ser
+                    definitivamente e não consta da cópia não pode ser
                     recuperado.
                 </p>
                 <div class="flex items-center gap-2">
@@ -1493,7 +1498,7 @@ const needingReassignment = computed(() => {
                     class="list-inside list-disc space-y-1 text-blue-900 dark:text-blue-200"
                 >
                     <li v-for="entry in authorshipNotices" :key="entry.notice">
-                        <strong>{{ entry.count }} registo(s)</strong> —
+                        <strong>{{ countOfRecords(entry.count) }}</strong> —
                         {{ entry.notice }}
                     </li>
                     <li v-if="unidentifiedRectifiers > 0">
@@ -1552,7 +1557,7 @@ const needingReassignment = computed(() => {
                     class="list-inside list-disc space-y-1 text-amber-900 dark:text-amber-200"
                 >
                     <li v-for="entry in restoreWarnings" :key="entry.warning">
-                        <strong>{{ entry.count }} registo(s)</strong> —
+                        <strong>{{ countOfRecords(entry.count) }}</strong> —
                         {{ entry.warning }}
                     </li>
                 </ul>
@@ -1616,15 +1621,13 @@ const needingReassignment = computed(() => {
                             <DialogTitle>Importar dados</DialogTitle>
                             <DialogDescription>
                                 <template v-if="totalNew > 0 || selectedCount === 0"
-                                    >Serão criados {{ totalNew }} registo(s) na
+                                    >{{ totalNew === 1 ? 'Será criado 1 registo' : `Serão criados ${totalNew} registos` }} na
                                     organização
                                     <strong>{{ destination.name }}</strong
                                     >.
                                 </template>
                                 <template v-if="selectedCount > 0"
-                                    >Serão recuperados
-                                    {{ selectedCount }} registo(s)
-                                    eliminado(s) na organização
+                                    >{{ selectedCount === 1 ? 'Será recuperado 1 registo eliminado' : `Serão recuperados ${selectedCount} registos eliminados` }} na organização
                                     <strong>{{ destination.name }}</strong
                                     >.
                                 </template>

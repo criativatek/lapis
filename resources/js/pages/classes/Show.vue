@@ -1446,8 +1446,10 @@ const shortcutGroups = computed(() =>
                     >
                         <FileUp class="size-4" /> Adicionar ou corrigir fotos
                     </Button>
+                    <!-- Também depois de escolher «Adicionar um a um» numa turma vazia:
+                         a outra porta não desaparece por se ter aberto esta. -->
                     <Button
-                        v-if="!rosterIsEmpty"
+                        v-if="!rosterIsEmpty || manualEntryOpen"
                         type="button"
                         variant="outline"
                         size="sm"
@@ -1505,11 +1507,10 @@ const shortcutGroups = computed(() =>
             >
                 Aluno ainda não existe no Lapispro? Adicione-o como novo:
             </p>
-            <p v-if="showManualEntry" class="text-xs text-muted-foreground">
-                Ficheiros exportados do Inovar (ou compatível): modelo
-                <strong>EB058e</strong> para a lista de alunos (Excel) e modelo
-                <strong>EB019</strong> para as fotos (Word).
-            </p>
+            <!-- Os modelos do Inovar (EB058e, EB019) explicam-se nos diálogos de
+                 «Importar lista» e «Adicionar ou corrigir fotos». Aqui ficavam entre
+                 «Adicione-o como novo:» e o formulário manual, e numa turma vazia
+                 sem nenhum botão de importação à vista (ensaio de 31/12/2026). -->
             <form
                 v-if="showManualEntry"
                 class="grid items-end gap-3 rounded-lg border border-border p-4 sm:grid-cols-[1fr_6rem_auto_auto]"

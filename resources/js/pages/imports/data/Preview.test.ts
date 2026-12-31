@@ -218,7 +218,7 @@ describe('imports/data/Preview — acompanhamento dos registos (v15)', () => {
 
         const warnings = wrapper.find('[data-test="restore-warnings"]');
         expect(warnings.text()).toContain('Restauro incompleto');
-        expect(warnings.text()).toContain('1 registo(s)');
+        expect(warnings.text()).toContain('1 registo');
         expect(warnings.text()).not.toContain('autoria');
         expect(text).toContain('Autoria original');
     });

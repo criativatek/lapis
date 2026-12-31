@@ -1261,6 +1261,15 @@ describe('classes/Show — turma ainda sem alunos', () => {
         expect(wrapper.find('form[class*="sm:grid-cols"]').exists()).toBe(true);
     });
 
+    it('depois de «Adicionar um a um», a importação continua à mão e os modelos do Inovar não ficam soltos', async () => {
+        const wrapper = mountPage();
+
+        await wrapper.get('[data-test="roster-add-one"]').trigger('click');
+
+        expect(wrapper.findAll('button').filter((b) => b.text().includes('Importar lista'))).toHaveLength(1);
+        expect(wrapper.text()).not.toContain('EB058e');
+    });
+
     it('«Importar lista» opens the existing import dialog', async () => {
         const wrapper = mountPage();
 

@@ -74,7 +74,7 @@ function submit(): void {
                     >
                         {{
                             fileName === null
-                                ? 'Selecionar backup'
+                                ? 'Selecionar ficheiro'
                                 : 'Alterar ficheiro'
                         }}
                     </label>
@@ -114,7 +114,7 @@ function submit(): void {
                     type="submit"
                     :disabled="form.processing || form.file === null"
                 >
-                    {{ form.processing ? 'A analisar…' : 'Analisar backup' }}
+                    {{ form.processing ? 'A analisar…' : 'Analisar ficheiro' }}
                 </Button>
                 <span
                     v-if="form.file === null"

@@ -67,6 +67,10 @@ export function initializeFlashToast(): void {
             // Com um «Desfazer», o aviso fica o tempo suficiente para se usar.
             if (data.action?.method === 'post') {
                 options.duration = 8000;
+            } else if (data.action || data.secondaryAction) {
+                // Um aviso que propõe o passo seguinte («Seguinte: disciplinas →») é
+                // para ler e decidir: com os 4 s por omissão desaparecia antes disso.
+                options.duration = 12000;
             }
 
             if (data.persistent) {
