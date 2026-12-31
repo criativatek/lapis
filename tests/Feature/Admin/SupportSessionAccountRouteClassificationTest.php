@@ -52,6 +52,11 @@ class SupportSessionAccountRouteClassificationTest extends TestCase
         'data-imports.edit',
         'data-imports.confirm',
         'data-imports.destroy',
+        // A aceitação das condições de utilização é do titular; o histórico não se lê pela conta dele.
+        'legal-acceptance.store',
+        'legal-acceptance.defer',
+        'settings.legal-acceptances.index',
+        'settings.legal-acceptances.show',
     ];
 
     /** Permitidas, com o motivo. */
@@ -73,9 +78,10 @@ class SupportSessionAccountRouteClassificationTest extends TestCase
         // Verificação do email: sem envios; o reenvio (`verification.send`) é recusado.
         'verification.notice' => 'página de aviso, só leitura',
         'verification.verify' => 'ligação assinada enviada ao próprio endereço',
+        'legal-acceptance.show' => 'ecrã das condições atualizadas, sem caixa numa sessão de suporte; aceitar é recusado',
     ];
 
-    private const ACCOUNT_AREA = '#^(user/|passkeys/|two-factor|login$|logout$|register$|forgot-password|reset-password|email/|settings/(profile|password|security|account-closure)(/|$)|\.well-known/passkey|data-exports|data-imports)#';
+    private const ACCOUNT_AREA = '#^(user/|passkeys/|two-factor|login$|logout$|register$|forgot-password|reset-password|email/|settings/(profile|password|security|account-closure|condicoes-aceites)(/|$)|condicoes-de-utilizacao/|\.well-known/passkey|data-exports|data-imports)#';
 
     #[Test]
     public function every_account_route_is_classified(): void

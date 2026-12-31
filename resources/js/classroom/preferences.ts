@@ -707,7 +707,7 @@ export function createClassroomStore(
     /** Põe um pedido na fila; um pedido igual ainda por começar não se repete. */
     function enqueue(
         key: string,
-        job: () => Promise<'done' | 'retry' | 'drop'>,
+        job: () => Promise<'done' | 'retry' | 'drop' | 'hold'>,
     ): Promise<void> {
         if (queuedKeys.has(key)) {
             return queue.idle();
@@ -909,7 +909,7 @@ export function createClassroomStore(
                 return 'done';
             }
 
-            return queue.failure(result.status);
+            return queue.failure(result.status, result.data);
         });
     }
 
@@ -1022,7 +1022,7 @@ export function createClassroomStore(
             return 'changed';
         }
 
-        return queue.failure(result.status);
+        return queue.failure(result.status, result.data);
     }
 
     function inConflict(id: string): boolean {
@@ -1215,7 +1215,7 @@ export function createClassroomStore(
                 return 'done';
             }
 
-            return queue.failure(result.status);
+            return queue.failure(result.status, result.data);
         });
     }
 
@@ -1286,7 +1286,7 @@ export function createClassroomStore(
                 return 'done';
             }
 
-            return queue.failure(result.status);
+            return queue.failure(result.status, result.data);
         });
     }
 

@@ -443,6 +443,40 @@ describe('grelha de correção do Ensino Superior', () => {
         expect(link.text()).toBe('Ativar a autenticação de dois fatores');
     });
 
+    it('às 00:00 da data das condições de utilização, a recusa diz o motivo e leva a aceitá-las; o rascunho fica', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 403,
+                json: async () => ({
+                    reason: 'legal_acceptance',
+                    message:
+                        'Para criar ou alterar informação, aceite primeiro as condições de utilização atualizadas.',
+                    action: {
+                        label: 'Rever e aceitar',
+                        href: '/condicoes-de-utilizacao/atualizacao',
+                    },
+                }),
+            })),
+        );
+        open();
+        await type('e1', 'q1', '8');
+        await settle();
+
+        const failure = wrapper!.get('[data-test="save-failure"]');
+        expect(failure.text()).toContain('aceite primeiro as condições');
+        expect(failure.text()).not.toContain('Já não pode alterar');
+        const link = wrapper!.get('[data-test="save-failure-conditions-link"]');
+        expect(link.attributes('href')).toBe(
+            '/condicoes-de-utilizacao/atualizacao',
+        );
+        expect(link.attributes('target')).toBe('_blank');
+        expect(wrapper!.get('[data-test="save-status"]').text()).toBe(
+            'Por guardar',
+        );
+    });
+
     const conflict = (cell: Record<string, unknown>) => ({
         ...cell,
         result: 'conflict',

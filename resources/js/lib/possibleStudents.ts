@@ -1,3 +1,8 @@
+import {
+    announceLegalAcceptanceRefusal,
+    readLegalAcceptanceRefusal,
+} from '@/lib/legalAcceptanceRefusal';
+
 /**
  * «Já existe um aluno parecido?» — os alunos que já existem e se parecem com o que se vai criar.
  * O servidor sugere, nunca decide: dois alunos com o mesmo nome podem ser duas pessoas, e quem o
@@ -41,6 +46,15 @@ export async function findPossibleStudents(
             body: JSON.stringify(body),
         });
 
+        // As condições de utilização por aceitar: diz-se porquê e onde se resolve (criar, a seguir, também é recusado).
+        const refusal = await readLegalAcceptanceRefusal(response);
+
+        if (refusal) {
+            announceLegalAcceptanceRefusal(refusal);
+
+            return null;
+        }
+
         if (!response.ok) {
             return null;
         }
@@ -52,7 +66,9 @@ export async function findPossibleStudents(
 }
 
 /** «8.º A — n.º 12 · 8.º B» */
-export function describeOrigins(student: Pick<PossibleStudent, 'origins'>): string {
+export function describeOrigins(
+    student: Pick<PossibleStudent, 'origins'>,
+): string {
     return student.origins
         .map((origin) =>
             origin.class_number === null
