@@ -526,7 +526,9 @@ describe('the offer against the composition', () => {
         expect(BASE_MODULES).not.toContain('data_backup_history');
         expect(PRO_MODULES).toContain('data_backup_history');
 
-        expect(availability(restore, base.key, base.moduleKeys)).toBe('included');
+        expect(availability(restore, base.key, base.moduleKeys)).toBe(
+            'included',
+        );
         expect(availability(restore, pro.key, pro.moduleKeys)).toBe('included');
         expect(availability(history, base.key, base.moduleKeys)).toBe('absent');
         expect(availability(history, pro.key, pro.moduleKeys)).toBe('included');
@@ -539,7 +541,9 @@ describe('the offer against the composition', () => {
             PLAN_COPY.base.features.some((feature) => /exporta/i.test(feature)),
         ).toBe(true);
         expect(
-            PLAN_COPY.base.features.some((feature) => /restauro/i.test(feature)),
+            PLAN_COPY.base.features.some((feature) =>
+                /restauro/i.test(feature),
+            ),
         ).toBe(true);
         expect(
             PLAN_COPY.pro.features.some((feature) => /restauro/i.test(feature)),
