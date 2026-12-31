@@ -767,10 +767,12 @@ final class PrivacyVersion
     private static ?CarbonImmutable $asOf = null;
 
     /**
-     * Corre `$callback` como se fosse `$instant`: as datas, as versões e os textos dos documentos são exatamente os que
-     * vigoram nesse instante, com a mesma configuração. É assim que se lê uma versão por data (`LegalVersions`) e a
-     * versão anunciada (`?versao=proxima`): a versão que vigora numa data é o que o código mostra nessa data, e não uma
-     * aproximação. Só para construir documentos; nunca para decidir o que vale agora.
+     * Corre `$callback` como se fosse `$instant`: as datas configuradas e a ativação das métricas contam só se já tiverem
+     * chegado nesse instante, com o código e a configuração de agora. É assim que se lê uma versão por data
+     * (`LegalVersions`) e a versão anunciada (`?versao=proxima`). EXCEÇÃO: as datas escritas à mão (`terms_`, `privacy_`
+     * e `processing_effective_from`) não dependem do relógio — são a base de cada documento —, e por isso
+     * `LegalVersions` não reconstrói nada anterior a elas. Só para construir documentos; nunca para decidir o que vale
+     * agora.
      *
      * @template TResult
      *
@@ -851,6 +853,18 @@ final class PrivacyVersion
      * da vida de um worker conta no job seguinte.
      */
     private static function usageMetricsActivatedAt(): ?CarbonImmutable
+    {
+        $at = self::usageMetricsActivation();
+
+        // A ativação é sempre passada no relógio real; numa versão lida por data (asOf) anterior a ela, ainda não existia.
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /**
+     * O instante da primeira ativação das métricas, qualquer que seja o relógio: também ele começa uma versão da Política
+     * (LegalVersions conta-o entre os dias em que uma versão pode começar).
+     */
+    public static function usageMetricsActivation(): ?CarbonImmutable
     {
         $memo = app(PrivacyVersionMemo::class);
 

@@ -1320,35 +1320,49 @@ Escritos de forma prudente, e por confirmar:
 
 Os Termos, a Política, o Acordo e a lista de subcontratantes leem-se em qualquer versão com data a partir de
 `LegalVersions::FIRST_DATE` (2026-12-31): a que vigorava nesse dia, a em vigor e as que já têm data definida e ainda não
-entraram em vigor — também as que não se anunciam com antecedência (partilha de materiais, Educação Especial). A página
-de cada documento tem uma linha «Versões:» com as datas (anterior, em vigor, por entrar em vigor) quando há mais do que
-uma, e `?versao=AAAA-MM-DD` mostra essa versão: a futura diz «Versão que entra em vigor em …», a anterior diz até quando
-vigorou e liga à atual. Uma data que não é de nenhuma versão mostra a em vigor, como `?versao=proxima` fora do anúncio.
+entraram em vigor — também as que não se anunciam com antecedência (partilha de materiais, Educação Especial), e também
+antes do anúncio das que o têm. A página de cada documento tem uma linha «Versões:» com as datas (anterior, em vigor,
+por entrar em vigor) quando há mais do que uma, e `?versao=AAAA-MM-DD` mostra essa versão: a futura diz «Versão que
+entra em vigor em …», a anterior diz até quando vigorou e liga à atual, e «Ver também» abre os outros documentos na
+versão desse dia. Uma data que não é de nenhuma versão mostra a em vigor. `?versao=proxima` (a ligação do anúncio, que
+faz parte do documento em vigor e por isso não muda) mostra a mesma página que a data anunciada.
 
-- **Uma versão é o que o código mostra no início do dia em que vigora** (`PrivacyVersion::asOf`), com a mesma
-  configuração. Não há cópia guardada à parte: não pode deixar de concordar com o texto publicado. Por isso só se
-  oferecem as versões a partir de `FIRST_DATE`: desde esse dia o texto em vigor confere byte a byte em cada publicação;
-  antes, uma versão já em vigor pode ter sido revista no próprio sítio. As aceitações registadas continuam a provar o
-  texto aceite pelo hash e pelo texto guardado (`legal_acceptance_texts`), independentemente disto.
-- **Limite conhecido:** um valor de configuração lido pelo texto (prazos de `config/retention.php`, contactos) que mude
-  sem nova data muda também a versão anterior reconstruída — como já mudava a versão em vigor. A regra mantém-se: uma
-  alteração do texto em vigor faz-se com uma data nova.
-- **`?versao=proxima` constrói-se da mesma forma**, no dia anunciado: inclui o que entra em vigor antes dele, também sem
-  anúncio (antes, a pré-visualização da versão anunciada não incluía uma versão sem anúncio com data anterior).
+- **Uma versão reconstrói-se, não se guarda:** é o que o código atual, com a configuração atual, mostra no fim do dia em
+  que vigorava (`PrivacyVersion::asOf`). No fim, e não no início, porque uma versão pode começar a meio do dia (o corte
+  dos Membros Fundadores, `BILLING_FOUNDER_LEGACY_UNTIL`, tem hora). Se a reconstrução não der uma versão com a data
+  pedida, a página mostra a em vigor.
+- **O que o garante no código:** `LegalVersionsByDateTest` fixa o sha256 de cada versão publicada desde `FIRST_DATE`
+  (Termos, Política, Acordo e subcontratantes), com as datas de produção, e o hash do conjunto em vigor pela expressão
+  dos guiões de publicação. Uma edição que mude uma versão já publicada faz falhar o teste. **Cada versão nova publicada
+  acrescenta-se ao teste**, com o seu hash, no dia em que entra em vigor.
+- **O que nada garante — a configuração de produção:** mudar um prazo (`config/retention.php`), um contacto, os valores
+  dos Membros Fundadores (`config/billing.php`) ou retirar uma data legal do `.env` muda ou faz desaparecer em silêncio
+  uma versão passada. Por isso: estes valores não se mudam enquanto uma versão publicada os cite sem uma data nova, e
+  uma data legal que já chegou não se retira.
+- **As datas escritas à mão** (`terms_`, `privacy_` e `processing_effective_from`) são a base de cada documento e não
+  dependem do relógio. Nada anterior a elas se reconstrói (`LegalVersions::floor`): se uma for subida, as versões
+  anteriores deixam de se oferecer — em vez de aparecerem com um texto que não vigorou. Ver «Quando o texto mudar».
+- **Não é prova do que alguém aceitou:** essa está nas aceitações (`legal_acceptance_texts`, com o hash do texto visto).
 - **Os documentos em vigor não mudam:** a lista das versões viaja numa prop própria (`versions`), fora de `document`, e
   o hash dos textos em vigor (Termos, Política, Acordo, subcontratantes e identidade) e o da aceitação transversal são
-  iguais aos de antes, em todas as combinações de datas testadas (`LegalVersionsByDateTest` e a comparação na PR).
+  iguais aos de antes.
 
 ## Quando o texto mudar
 
-Atualizar a data em `config('lapis.legal.terms_effective_from')`,
-`privacy_effective_from` ou `processing_effective_from`. São escritas à mão de
-propósito: uma alteração ao texto legal é um ato deliberado, não algo que deva
-mover-se sozinho a cada deploy.
+**Um texto já em vigor não se revê no próprio sítio.** Cada alteração tem a sua data própria em `config/lapis.php`
+(`LAPIS_LEGAL_*_DATE`), lida em `PrivacyVersion` e usada em `LegalDocuments` para escolher o texto: até à data, o texto
+anterior palavra por palavra; a partir dela, o novo. É isso que mantém legíveis as versões anteriores
+(«Versões por data») e que os guiões de publicação verificam pelo hash.
 
-**Mudar `terms_effective_from` muda a versão que é registada nas contas novas.**
-As contas já existentes continuam com a versão que aceitaram — o que é o
-comportamento correto, e é também o sinal de que é preciso pedir nova aceitação.
+**Não subir `terms_effective_from`, `privacy_effective_from` nem `processing_effective_from`** para publicar uma
+alteração. Essas datas são a base dos documentos, não dependem do relógio, e subi-las corta as versões anteriores
+(`LegalVersions::floor`) e põe a data nova num texto que ninguém viu chegar. O teste
+`the_written_dates_are_older_than_the_first_date_offered` falha se uma delas passar a ser posterior a
+`LegalVersions::FIRST_DATE`.
+
+**Mudar a data dos Termos muda a versão que é registada nas contas novas.** As contas já existentes continuam com a
+versão que aceitaram; uma nova aceitação, quando for necessária, pede-se com `terms_acceptance_required_from` ou
+`processing_acceptance_required_from` («Aceitação transversal»).
 
 ### Adenda — Educação Especial e Inclusão: suporte sem leitura e declaração de responsabilidade
 

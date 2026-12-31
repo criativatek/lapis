@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Legal;
 
+use App\Models\UsageCollectionPeriod;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\LegalVersions;
 use App\Support\Legal\PrivacyVersion;
@@ -51,8 +52,9 @@ class LegalVersionsByDateTest extends TestCase
      */
     private function inForce(): array
     {
+        // «Ver também» é navegação: numa versão por data leva às versões desse dia (ver o teste próprio).
         $strip = static function (array $document): array {
-            unset($document['upcoming'], $document['preview']);
+            unset($document['upcoming'], $document['preview'], $document['related']);
 
             return $document;
         };
@@ -78,7 +80,7 @@ class LegalVersionsByDateTest extends TestCase
     private function stripped(?array $document): array
     {
         $this->assertNotNull($document);
-        unset($document['upcoming'], $document['preview'], $document['superseded']);
+        unset($document['upcoming'], $document['preview'], $document['superseded'], $document['related']);
 
         return $document;
     }
@@ -263,5 +265,235 @@ class LegalVersionsByDateTest extends TestCase
             ->where('document', $current)
             ->where('versions', LegalVersions::links($key, $current['effective_from']))
         );
+    }
+
+    /**
+     * As datas de produção, as dos registos das publicações: as mesmas com que os guiões de publicação calculam o hash
+     * dos textos em vigor (LEGAL_PHP), incluindo o início da recolha de métricas, que entra na Política.
+     */
+    private function production(): void
+    {
+        config([
+            'lapis.legal.ai_provider_effective_from' => '2026-12-07',
+            'lapis.legal.ai_second_provider_effective_from' => '2026-12-24',
+            'lapis.legal.ai_usage_records_effective_from' => '2026-12-13',
+            'lapis.legal.colleague_search_effective_from' => '2026-12-14',
+            'lapis.legal.commercial_effective_from' => '2026-12-08',
+            'lapis.legal.higher_education_conditions_published_on' => '2026-12-28',
+            'lapis.legal.higher_education_effective_from' => '2027-01-04',
+            'lapis.legal.lesson_service_effective_from' => '2026-12-07',
+            'lapis.legal.personal_collaboration_effective_from' => '2026-12-14',
+            'lapis.legal.special_education_effective_from' => '2027-01-01',
+            'lapis.legal.material_sharing_effective_from' => '2027-01-01',
+            'lapis.legal.terms_responsibility_effective_from' => null,
+            'billing.founder.legacy_until' => '2026-12-28 10:19:43',
+        ]);
+        UsageCollectionPeriod::query()->insert(['started_at' => '2026-10-16 22:39:52']);
+    }
+
+    /** O hash dos textos em vigor, com a expressão dos guiões de publicação (LEGAL_PHP): sha256 e bytes. */
+    private function legalPhp(): string
+    {
+        $json = json_encode([
+            'terms' => LegalDocuments::terms(),
+            'privacy' => LegalDocuments::privacy(),
+            'processing' => LegalDocuments::processing(),
+            'subprocessors' => LegalDocuments::subprocessors(),
+            'controller' => LegalDocuments::controller(),
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+        return hash('sha256', $json).' '.strlen($json);
+    }
+
+    /** @param  array<string, mixed>  $document */
+    private function fingerprint(array $document): string
+    {
+        return $document['effective_from'].' '.hash('sha256', json_encode($document, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * AS VERSÕES PUBLICADAS, FIXADAS. Por dia: o hash dos textos em vigor pela expressão dos guiões (o de 31/12 e o de
+     * 01/01 são os verificados em produção) e, por documento, a data da versão e o sha256 do documento sem a navegação.
+     * Uma edição que mude uma versão já publicada faz falhar este teste. Cada versão nova acrescenta-se aqui no dia em
+     * que entra em vigor. Nunca se atualiza um valor: uma versão publicada não muda.
+     *
+     * @var array<string, array{legal_php: string, documents: array<string, string>}>
+     */
+    private const PUBLISHED = [
+        '2026-12-31 12:00:00' => [
+            'legal_php' => '84597808189b2551786b9b79f3a3c0767f606e8a74d13460c8c71695208a0aa2 86999',
+            'documents' => [
+                'terms' => '2026-12-28 a07bed62646fa6d780406885021e8459ba88ba4f42013dbdd439975fbc4bd3df',
+                'privacy' => '2026-12-24 a226a12f98aee581e9e503704a037782eb56fd63397becac373d246fc4365775',
+                'processing' => '2026-12-24 7400cad764fb382931e8370973479a53341e17af8f3da35d8a9324f90abbb8ed',
+                'subprocessors' => '2026-12-24 906c92bf4d325af731a75d51eab47ed773aff27971b3d584b762775507e450e3',
+            ],
+        ],
+        '2027-01-01 12:00:00' => [
+            'legal_php' => 'a2718dae6fa657c062516a81a10e1df429d773c1fb0458e72f044a8c0ee02953 108373',
+            'documents' => [
+                'terms' => '2027-01-01 9cd5472d6e94c19917493a87ed8b71610f4735401e6870f64154314984f5cc9e',
+                'privacy' => '2027-01-01 4289607f9b33db038f43a0348d260d64dbefe4ee08aee2e10172dcc7117af728',
+                'processing' => '2027-01-01 271478f3e596542a191bf6a24661331d728042633d219dee85ee626b72a579f3',
+                'subprocessors' => '2027-01-01 43362dce20d31754fe066936fa8e700cb342c5cb69a10761afa9a1b67173eb69',
+            ],
+        ],
+        '2027-01-04 12:00:00' => [
+            'legal_php' => '108676f07e935d7df502b2d1adb3f10c90a75ab48cf617c74864efd352c40c7e 117083',
+            'documents' => [
+                'terms' => '2027-01-04 c800d4d205c578c349a8030deabc4430ede326b830c9a69cfbb8ba1e42dc6b22',
+                'privacy' => '2027-01-04 32cac8b1101d077f3d0c0966e3b3fa0ee045ec1e903456ab1d4a9cdb8bcc7bed',
+                'processing' => '2027-01-04 cda5c53d856d007b4f377e17c3c3e692c6d2be010c595df911a3e195334af56c',
+                'subprocessors' => '2027-01-04 d431d2434ab2285aec7e2ae936e648f3a51bc8e11fda52bad9db9e7335b95228',
+            ],
+        ],
+    ];
+
+    #[Test]
+    public function the_published_versions_keep_their_text_in_force_and_read_by_date(): void
+    {
+        $this->production();
+
+        foreach (self::PUBLISHED as $instant => $published) {
+            $this->at($instant);
+            $this->assertSame($published['legal_php'], $this->legalPhp(), $instant);
+
+            foreach ($this->inForce() as $key => $document) {
+                $this->assertSame($published['documents'][$key], $this->fingerprint($document), "{$key} em vigor a {$instant}");
+            }
+        }
+
+        // Lidas mais tarde, por data, as mesmas versões — antes de entrarem em vigor e depois de substituídas.
+        foreach (['2026-12-31 18:00:00', '2027-01-02 09:00:00', '2027-01-20 10:00:00'] as $later) {
+            $this->at($later);
+
+            foreach (self::PUBLISHED as $instant => $published) {
+                foreach ($published['documents'] as $key => $fingerprint) {
+                    $date = strtok($fingerprint, ' ');
+                    $document = LegalVersions::document($key, (string) $date) ?? (LegalDocuments::{$key}()['effective_from'] === $date ? LegalDocuments::{$key}() : null);
+
+                    $this->assertSame($fingerprint, $this->fingerprint($this->stripped($document)), "{$key} {$date} lida a {$later}");
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function a_version_that_starts_in_the_middle_of_a_day_is_read_as_it_was_at_the_end_of_that_day(): void
+    {
+        // A versão dos Termos de 28/12 nasceu às 10:19:43, no corte dos Membros Fundadores: lida às 00:00 perdia-a.
+        $this->production();
+        $this->at('2026-12-31 12:00:00');
+        $terms = $this->inForce()['terms'];
+        $this->assertStringContainsString('Membro Fundador', json_encode($terms['sections'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+
+        $this->at('2027-01-02 09:00:00');
+        $this->assertSame($terms, $this->stripped(LegalVersions::document('terms', '2026-12-28')));
+
+        // E um corte depois do primeiro dia oferecido: a versão desse dia lê-se antes e depois.
+        config(['billing.founder.legacy_until' => '2027-01-02 15:00:00']);
+        $this->at('2027-01-02 16:00:00');
+        $afternoon = $this->inForce()['terms'];
+        $this->assertSame('2027-01-02', $afternoon['effective_from']);
+
+        $this->at('2027-01-02 09:00:00');
+        $this->assertSame($afternoon, $this->stripped(LegalVersions::document('terms', '2027-01-02')));
+        $this->at('2027-01-20 09:00:00');
+        $this->assertSame($afternoon, $this->stripped(LegalVersions::document('terms', '2027-01-02')));
+        $this->assertSame(['until' => '2027-01-03'], LegalVersions::document('terms', '2027-01-02')['superseded'] ?? null);
+    }
+
+    #[Test]
+    public function the_written_dates_are_older_than_the_first_date_offered(): void
+    {
+        // Subir uma destas datas é rever um texto em vigor no próprio sítio: cada alteração tem a sua data própria
+        // (docs/legal.md, «Quando o texto mudar»).
+        foreach (['terms_effective_from', 'privacy_effective_from', 'processing_effective_from'] as $key) {
+            $this->assertLessThan(LegalVersions::FIRST_DATE, config("lapis.legal.{$key}"), $key);
+        }
+    }
+
+    #[Test]
+    public function raising_a_written_date_hides_the_earlier_versions_instead_of_showing_them_wrong(): void
+    {
+        $this->at('2027-02-02 09:00:00');
+        $this->assertSame(['2026-12-24', '2027-01-01', '2027-01-04'], LegalVersions::dates('privacy'));
+
+        config(['lapis.legal.privacy_effective_from' => '2027-02-01', 'lapis.legal.terms_effective_from' => '2027-02-01']);
+
+        foreach (['privacy', 'subprocessors', 'terms'] as $key) {
+            $this->assertSame(['2027-02-01'], LegalVersions::dates($key), $key);
+            $this->assertSame([], LegalVersions::links($key, null), $key);
+            $this->assertNull(LegalVersions::document($key, '2027-01-01'), $key);
+        }
+
+        // O Acordo tem a sua própria data escrita, e continua a ler-se.
+        $this->assertSame(['2026-12-24', '2027-01-01', '2027-01-04'], LegalVersions::dates('processing'));
+    }
+
+    #[Test]
+    public function the_activation_of_the_usage_metrics_only_counts_from_when_it_happened(): void
+    {
+        UsageCollectionPeriod::query()->insert(['started_at' => '2027-01-02 10:00:00']);
+        $this->at('2027-01-05 10:00:00');
+
+        // A ativação a 02/01 cria uma versão da Política nesse dia; a de 01/01 não a descreve.
+        $this->assertSame(['2026-12-24', '2027-01-01', '2027-01-02', '2027-01-04'], LegalVersions::dates('privacy'));
+        $this->assertStringNotContainsString('métricas de utilização', mb_strtolower($this->text(LegalVersions::document('privacy', '2027-01-01') ?? [])));
+    }
+
+    #[Test]
+    public function see_also_opens_the_other_documents_in_the_version_of_that_day(): void
+    {
+        $this->at('2026-12-31 18:00:00');
+
+        $related = array_column(LegalVersions::document('privacy', '2027-01-01')['related'] ?? [], 'href', 'label');
+        $this->assertContains('/termos?versao=2027-01-01', $related);
+        $this->assertContains('/tratamento-de-dados?versao=2027-01-01', $related);
+
+        // Na versão em vigor, como sempre.
+        $this->assertNotContains('/termos?versao=2027-01-01', array_column(LegalDocuments::privacy()['related'], 'href'));
+    }
+
+    #[Test]
+    public function the_links_mark_the_previous_versions(): void
+    {
+        $this->at('2027-01-05 10:00:00');
+
+        $this->assertSame(['previous', 'previous', 'current'], array_column(LegalVersions::links('privacy', '2027-01-04'), 'kind'));
+        $this->assertSame('/privacidade?versao=2026-12-24', LegalVersions::links('privacy', null)[0]['href']);
+    }
+
+    #[Test]
+    public function an_array_or_odd_value_shows_the_version_in_force(): void
+    {
+        $this->at('2026-12-31 18:00:00');
+        $current = LegalDocuments::privacy();
+
+        foreach (['/privacidade?versao[]=2027-01-01', '/privacidade?versao=2027-1-1', '/privacidade?versao=2027-01-01T00:00', '/privacidade?versao=proxima2'] as $url) {
+            $this->get($url)->assertOk()->assertInertia(fn ($page) => $page->where('document', $current));
+        }
+    }
+
+    #[Test]
+    public function the_announced_version_is_the_same_page_as_its_date(): void
+    {
+        $this->at('2026-12-31 18:00:00');
+
+        foreach (self::pages() as [$path, $key]) {
+            $dated = LegalVersions::document($key, '2027-01-04');
+
+            if ($key === 'terms') {
+                // Os Termos só se anunciam com a declaração; sem ela, `proxima` não faz nada.
+                $this->get($path.'?versao=proxima')->assertOk()->assertInertia(fn ($page) => $page->where('document', LegalDocuments::terms()));
+
+                continue;
+            }
+
+            $this->get($path.'?versao=proxima')->assertOk()->assertInertia(fn ($page) => $page
+                ->where('document', $dated)
+                ->where('versions', LegalVersions::links($key, '2027-01-04'))
+            );
+        }
     }
 }

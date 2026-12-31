@@ -104,9 +104,11 @@ class LegalController extends Controller
     }
 
     /**
-     * Um documento com versões: a em vigor; com `?versao=proxima`, a anunciada; com `?versao=AAAA-MM-DD`, a versão
-     * dessa data, anterior ou futura (LegalVersions). Uma data que não é de nenhuma versão mostra a em vigor. A lista
-     * das versões viaja à parte (`versions`), fora do documento, que fica como sempre foi.
+     * Um documento com versões: a em vigor; com `?versao=AAAA-MM-DD`, a versão dessa data, anterior ou futura
+     * (LegalVersions); com `?versao=proxima`, a anunciada, que é a mesma página que a da sua data (um só caminho: a
+     * ligação do anúncio continua a ser `?versao=proxima`, porque faz parte do documento em vigor). Uma data que não é
+     * de nenhuma versão mostra a em vigor. A lista das versões viaja à parte (`versions`), fora do documento, que fica
+     * como sempre foi.
      *
      * @param  key-of<LegalVersions::PATHS>  $key
      * @param  \Closure(bool): array<string, mixed>  $current
@@ -114,8 +116,16 @@ class LegalController extends Controller
     private function versioned(Request $request, string $key, \Closure $current): Response
     {
         $requested = $request->query('versao');
-        $document = is_string($requested) && $requested !== 'proxima' ? LegalVersions::document($key, $requested) : null;
-        $document ??= $current($requested === 'proxima');
+
+        if ($requested === 'proxima') {
+            $announced = $current(true);
+            $document = ($announced['preview'] ?? false) === true && is_string($announced['effective_from'] ?? null)
+                ? (LegalVersions::document($key, $announced['effective_from']) ?? $announced)
+                : $announced;
+        } else {
+            $document = is_string($requested) ? LegalVersions::document($key, $requested) : null;
+            $document ??= $current(false);
+        }
 
         return Inertia::render('legal/Document', [
             'document' => $document,
