@@ -177,7 +177,6 @@ const props = defineProps<{
     rewriteError?: { section: string; message: string } | null;
 }>();
 
-// A finalized report opens on the document, because that is all it is now.
 /**
  * O aviso do texto que pode seguir para a IA (Política, «Inteligência artificial», B):
  * pede que não se introduzam nomes, contactos nem outros dados pessoais dos alunos.
@@ -185,6 +184,7 @@ const props = defineProps<{
 const REWRITE_PRIVACY_NOTICE =
     'Este texto pode ser aperfeiçoado com inteligência artificial: não introduza nomes, contactos nem outros dados pessoais dos alunos. Os nomes da turma que a aplicação conhece são substituídos antes do envio.';
 
+// A finalized report opens on the document, because that is all it is now.
 const mode = ref<'edit' | 'preview'>(props.report.status === 'draft' ? 'edit' : 'preview');
 
 // The closing sentence of a finished document, assembled as one string:

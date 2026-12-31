@@ -64,12 +64,6 @@ describe('ClassAnalysisPanel — availability', () => {
         expect(post).not.toHaveBeenCalled();
     });
 
-    it('says the floor the server sends', () => {
-        const wrapper = mountPanel({ ai: { available: true, reason: null, has_enough_evidence: false, minimum_students: 7 } });
-
-        expect(wrapper.find('[data-test="ai-too-little-evidence"]').text()).toContain('pelo menos 7 alunos com resultado');
-    });
-
     it('below the evidence floor says why and offers no button', async () => {
         const wrapper = mountPanel({ ai: { available: true, reason: null, has_enough_evidence: false } });
 

@@ -101,10 +101,16 @@ final class ClassAnalysisContext
         // resultado, a soma dos níveis e a soma do sucesso): a distribuição pode contar a
         // acumulada e o sucesso deixar alunos por classificar, e uma diferença de 1 ou 2
         // diria quantos.
+        // E um quarto total, o da turma, quando «sem resultado» segue exato (3 ou mais):
+        // com «menos de 3» o total não se conhece e nada se deduz dele.
+        $without = self::intOrNull($summary['students_without_result'] ?? null);
+        $classTotal = $withResult !== null && $without !== null && ! self::isSmall($without) ? $withResult + $without : null;
         $placedCollapsed = self::hasSmall($bandCounts, null) || self::hasSmall($successCounts, null)
             || self::smallGap($withResult, self::sum($bandCounts))
             || self::smallGap($withResult, self::sum($successCounts))
-            || self::smallGap(self::sum($bandCounts), self::sum($successCounts));
+            || self::smallGap(self::sum($bandCounts), self::sum($successCounts))
+            || self::smallGap($classTotal, self::sum($bandCounts))
+            || self::smallGap($classTotal, self::sum($successCounts));
 
         $context
             ->add('Dados enviados', 'apenas valores agregados da turma, sem nenhuma linha por aluno')

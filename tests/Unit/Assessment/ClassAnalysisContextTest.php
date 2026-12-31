@@ -280,34 +280,37 @@ class ClassAnalysisContextTest extends TestCase
                 foreach ($this->partitions($total, $levelCount) as $counts) {
                     foreach ([0, -3, -2, -1, 1, 2, 3] as $offset) {
                         foreach ([0, 1, 3] as $unclassified) {
-                            $withResult = $total + $offset;
+                            foreach ([0, 1, 4] as $without) {
+                                $withResult = $total + $offset;
 
-                            if ($withResult < 5 || $unclassified > $total - $counts[0]) {
-                                continue;
+                                if ($withResult < 5 || $unclassified > $total - $counts[0]) {
+                                    continue;
+                                }
+
+                                $statistics = $this->classOf($counts, $withResult, $unclassified, $without);
+                                $fields = $this->fields($statistics);
+                                $successCounts = [$total - $counts[0] - $unclassified, $counts[0]];
+                                $small = fn (int $n): bool => $n > 0 && $n < 3;
+                                $expectCollapse = array_filter([...$counts, ...$successCounts], $small) !== []
+                                    || $small(abs($withResult - $total)) || $small(abs($withResult - array_sum($successCounts)))
+                                    || $small(abs($total - array_sum($successCounts)))
+                                    || ($without >= 3 && ($small(abs($withResult + $without - $total)) || $small(abs($withResult + $without - array_sum($successCounts)))));
+                                $label = $levelCount.' níveis '.implode(',', $counts)." com resultado {$withResult}, sem resultado {$without}, por classificar {$unclassified}";
+
+                                if ($expectCollapse) {
+                                    $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Distribuição pela escala'], $label);
+                                    $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Sucesso'], $label);
+                                    $this->assertArrayNotHasKey('Nível mais frequente', $fields, $label);
+                                    $key = $levelCount.'|'.$withResult.'|'.$without;
+                                    $collapsed[$key] ??= $this->rendered($statistics);
+                                    $this->assertSame($collapsed[$key], $this->rendered($statistics), $label.': um pedido colapsado diferente de outro');
+                                } else {
+                                    $this->assertStringNotContainsString('menos de', $fields['Distribuição pela escala'], $label);
+                                    $this->assertSame((string) $counts[0], $fields['Sem sucesso (alunos)'], $label);
+                                }
+
+                                $checked++;
                             }
-
-                            $statistics = $this->classOf($counts, $withResult, $unclassified);
-                            $fields = $this->fields($statistics);
-                            $successCounts = [$total - $counts[0] - $unclassified, $counts[0]];
-                            $small = fn (int $n): bool => $n > 0 && $n < 3;
-                            $expectCollapse = array_filter([...$counts, ...$successCounts], $small) !== []
-                                || $small(abs($withResult - $total)) || $small(abs($withResult - array_sum($successCounts)))
-                                || $small(abs($total - array_sum($successCounts)));
-                            $label = $levelCount.' níveis '.implode(',', $counts)." com resultado {$withResult}, por classificar {$unclassified}";
-
-                            if ($expectCollapse) {
-                                $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Distribuição pela escala'], $label);
-                                $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Sucesso'], $label);
-                                $this->assertArrayNotHasKey('Nível mais frequente', $fields, $label);
-                                $key = $levelCount.'|'.$withResult;
-                                $collapsed[$key] ??= $this->rendered($statistics);
-                                $this->assertSame($collapsed[$key], $this->rendered($statistics), $label.': um pedido colapsado diferente de outro');
-                            } else {
-                                $this->assertStringNotContainsString('menos de', $fields['Distribuição pela escala'], $label);
-                                $this->assertSame((string) $counts[0], $fields['Sem sucesso (alunos)'], $label);
-                            }
-
-                            $checked++;
                         }
                     }
                 }
@@ -343,7 +346,7 @@ class ClassAnalysisContextTest extends TestCase
      * @param  list<int>  $counts
      * @return array<string, mixed>
      */
-    private function classOf(array $counts, int $withResult, int $unclassified): array
+    private function classOf(array $counts, int $withResult, int $unclassified, int $without = 0): array
     {
         $statistics = $this->statistics();
         $labels = ['Insuficiente', 'Suficiente', 'Bom', 'Muito Bom'];
@@ -352,6 +355,7 @@ class ClassAnalysisContextTest extends TestCase
         $statistics['distribution'] = $bands;
         $statistics['scale']['bands'] = array_slice($statistics['scale']['bands'], 0, count($counts));
         $statistics['summary']['students_with_result'] = $withResult;
+        $statistics['summary']['students_without_result'] = $without;
         $succeeded = $total - $counts[0] - $unclassified;
         $statistics['summary']['success'] = ['succeeded' => $succeeded, 'failed' => $counts[0], 'placed' => $succeeded + $counts[0],
             'rate' => '50.0', 'failure_rate' => '50.0'];
@@ -362,6 +366,19 @@ class ClassAnalysisContextTest extends TestCase
             : ['label' => $labels[$tied[0]], 'is_negative' => $tied[0] === 0];
 
         return $statistics;
+    }
+
+    #[Test]
+    public function the_class_total_counts_when_the_students_without_a_result_travel(): void
+    {
+        // 10 + 4 = 14 in the class, 13 on the levels: exactly one never assessed.
+        $statistics = $this->classOf([4, 5, 4], 10, 0, 4);
+        $this->assertSame(ClassAnalysisContext::COLLAPSED, $this->fields($statistics)['Distribuição pela escala']);
+
+        // «menos de 3» without a result: the class total is unknown, nothing follows from it.
+        $statistics = $this->classOf([4, 4, 4], 12, 0, 1);
+        $this->assertStringContainsString('Insuficiente: 4 aluno(s)', $this->fields($statistics)['Distribuição pela escala']);
+        $this->assertSame('menos de 3', $this->fields($statistics)['Alunos sem resultado']);
     }
 
     /**

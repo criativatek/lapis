@@ -418,8 +418,8 @@ describe('reports/Show — o aviso do texto que pode seguir para a IA', () => {
         props.report.status = 'draft';
         props.report.status_label = 'Rascunho';
         props.can = { ...props.can, update: true };
-        props.ai = { available: aiAvailable, reason: aiAvailable ? null : 'off', modes: [] };
-        const wrapper = mount(Show, { props });
+        const ai: { available: boolean; reason: string | null; modes: never[] } = { available: aiAvailable, reason: aiAvailable ? null : 'off', modes: [] };
+        const wrapper = mount(Show, { props: { ...props, ai } });
         wrappers.push(wrapper);
 
         return wrapper;
