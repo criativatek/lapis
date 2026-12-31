@@ -15,6 +15,12 @@ export type ExperimentalAreaState = {
     /** active | available | institution | unavailable | ended (ExperimentalAreaActivation). */
     status: 'active' | 'available' | 'institution' | 'unavailable' | 'ended';
     /**
+     * Uma restrição da administração impede a adesão até ser levantada (conta suspensa ou a encerrar,
+     * área bloqueada, concessão revogada ou um pedido recusado): diz-se que contacte o suporte, sem
+     * dizer o motivo. Nunca se ultrapassa ativando.
+     */
+    restricted: boolean;
+    /**
      * Se a área aceita adesões agora (`open`: pedir em `request`, ativar em `self_service`), se estão
      * fechadas (`closed`: desligada, sem data ou sem a versão legal que a descreve em vigor) ou se a
      * experimentação terminou pela data (`ended`). Só abre com o modo, a data de fim E a data legal.
@@ -120,6 +126,11 @@ export function experimentalAreaStatusMessage(
         return closedMessage(state);
     }
 
+    // Uma restrição da administração: nada a ativar nem a pedir, só a quem recorrer.
+    if (state.restricted) {
+        return restrictedMessage(state);
+    }
+
     // Ativação pelo próprio com um pedido ainda pendente: não precisa de esperar.
     if (
         state.request?.status === 'pending' &&
@@ -166,6 +177,30 @@ export function experimentalAreaStatusMessage(
     }
 
     return null;
+}
+
+/**
+ * A frase de uma restrição da administração (`restricted`), a mesma no ecrã do pedido, no ecrã de
+ * área indisponível e em Configurações › Plano. Com um pedido recusado, diz-se primeiro a resposta.
+ */
+export function restrictedMessage(state: ExperimentalAreaState): string {
+    const restricted =
+        state.activation === 'self_service'
+            ? 'A ativação desta área não está disponível para esta conta. Se pensa que é um engano, contacte o suporte.'
+            : 'O acesso a esta área não está disponível para esta conta. Se pensa que é um engano, contacte o suporte.';
+    const parts =
+        state.request?.status === 'declined'
+            ? [
+                  `O pedido de ${state.request.createdAt} não foi aprovado.`,
+                  restricted,
+              ]
+            : [restricted];
+
+    if (state.otherAccess) {
+        parts.push('Continua a ter acesso a esta área por outra via.');
+    }
+
+    return parts.join(' ');
 }
 
 /** Os pedidos fecharam ou a experimentação terminou: o que isso quer dizer para esta conta. */

@@ -178,6 +178,26 @@ class ColleagueNameSearchTest extends TestCase
     }
 
     #[Test]
+    public function switching_off_never_fails_because_of_an_old_professional_information(): void
+    {
+        $this->allow($this->maria, 'Matemática, grupo 500')->assertSessionHasNoErrors();
+        // Uma informação gravada antes de um filtro mais exigente, que hoje já não passaria.
+        PersonalCollaborationSetting::query()->where('user_id', $this->maria->id)->update(['professional_info' => 'Veja premio.xyz']);
+
+        $this->allow($this->maria, 'Veja premio.xyz', false)->assertSessionHasNoErrors();
+        $setting = PersonalCollaborationSetting::query()->where('user_id', $this->maria->id)->sole();
+        $this->assertFalse((bool) $setting->findable_by_name);
+        $this->assertSame('Veja premio.xyz', $setting->professional_info);
+
+        // Mudar o texto, ou voltar a ligar, volta a validar — e a mensagem diz o trecho.
+        $this->allow($this->maria, 'Veja premio.xyz e mais', false)->assertSessionHasErrors(['professional_info' => 'A informação profissional não pode ter endereços de email, ligações nem números de telefone (em «premio.xyz»). Se é uma abreviatura ou o fim de uma frase, deixe um espaço depois do ponto.']);
+        $this->allow($this->maria, 'Veja premio.xyz', true)->assertSessionHasErrors('professional_info');
+
+        // As abreviaturas coladas de sempre passam.
+        $this->allow($this->maria, 'Esc.Sec.de Leiria, Dep.de Matemática', true)->assertSessionHasNoErrors();
+    }
+
+    #[Test]
     public function a_name_that_is_an_address_cannot_be_made_searchable(): void
     {
         $odd = $this->baseAccount('rosa.ficticia@example.test', 'rosa@example.test');

@@ -30,8 +30,10 @@ use App\Support\Commercial\CommercialTerms;
 use App\Support\Commercial\FounderSeats;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\FirstAccess;
+use App\Support\Legal\LegalAcceptanceHistory;
 use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Tenancy\CurrentOrganization;
+use App\Support\Trial\TrialBackoffice;
 use App\Support\Usage\UsageClassification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -86,6 +88,8 @@ class AdminAccountController extends Controller
             ->withQueryString();
 
         $current = $this->currentSubscriptions(collect($organizations->items())->pluck('id'));
+        // O período experimental Pro de quem o teve, em resumo; o detalhe está em Comercial.
+        $trials = app(TrialBackoffice::class)->rows(collect($organizations->items()));
 
         $organizations->through(fn (Organization $organization) => [
             'ulid' => $organization->ulid,
@@ -101,6 +105,12 @@ class AdminAccountController extends Controller
             'plan' => $current->get($organization->id)?->plan?->name,
             'status' => $current->get($organization->id)?->status?->value,
             'created_at' => $organization->created_at?->toDateString(),
+            'trial' => isset($trials[$organization->id]) ? [
+                'ends_at' => $trials[$organization->id]['ends_at'],
+                'days_left' => $trials[$organization->id]['days_left'],
+                'outcome_label' => $trials[$organization->id]['outcome_label'],
+                'next' => $trials[$organization->id]['next'],
+            ] : null,
         ]);
 
         return Inertia::render('admin/Accounts', [
@@ -294,6 +304,11 @@ class AdminAccountController extends Controller
                 ])->sortByDesc('is_owner')->values(),
             ],
             'plans' => Plan::orderBy('id')->get(['key', 'name']),
+            // O registo das aceitações das condições de utilização do titular: só com a autorização PRÓPRIA
+            // (`canViewLegalAcceptances`) e nunca numa sessão de suporte. A quem não a tem, a chave não existe.
+            ...($owner === null || $request->user()?->canViewLegalAcceptances() !== true || ($request->hasSession() && $request->session()->has('impersonator_id'))
+                ? []
+                : ['legal_acceptances' => LegalAcceptanceHistory::for($owner, withDocumentLinks: false)]),
             // Só quem já tem a autorização das métricas de utilização a pode dar,
             // e só a um administrador da plataforma. A quem não a tem não se diz
             // sequer quem a tem: vai só `can_manage: false`.
@@ -500,6 +515,8 @@ class AdminAccountController extends Controller
             if (! $grant) {
                 $attributes['can_view_usage_insights'] = false;
                 $attributes['can_control_usage_collection'] = false;
+                // E a de consultar as aceitações das condições de utilização.
+                $attributes['can_view_legal_acceptances'] = false;
             }
 
             $owner->forceFill($attributes)->save();

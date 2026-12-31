@@ -272,7 +272,12 @@ export function useHigherEducationGridSync(options: {
                           } | null)
                         : null;
 
-                if (refusal?.reason === 'higher_education_conditions') {
+                // O portão do superior ou as condições de utilização por aceitar (às 00:00 da data, numa grelha
+                // aberta): diz o motivo do servidor e leva onde se resolve, em separador novo; o rascunho fica.
+                if (
+                    refusal?.reason === 'higher_education_conditions' ||
+                    refusal?.reason === 'legal_acceptance'
+                ) {
                     failure.value = `${refusal.message} O que escreveu fica neste dispositivo.`;
                     conditions.value = true;
                     conditionsAction.value =

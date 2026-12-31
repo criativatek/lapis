@@ -214,6 +214,21 @@ return [
         // do Acordo: quem usa o Ensino Superior volta a aceitar as condições (docs/legal.md).
         'special_education_effective_from' => env('LAPIS_LEGAL_SPECIAL_EDUCATION_DATE'),
 
+        // A VERSÃO DOS TERMOS COM A «DECLARAÇÃO DE RESPONSABILIDADE DO UTILIZADOR» (modelo transversal de aceitação,
+        // docs/legal.md): os Termos ganham a secção própria (`/termos#declaracao-de-responsabilidade`), o registo passa
+        // a ter UMA caixa de aceitação, e quem já tem conta aceita uma vez, na primeira utilização depois da data. A
+        // Política passa a descrever o registo da aceitação. Vazia por defeito: sem data (ou com uma data futura,
+        // inválida ou anterior a `PrivacyVersion::TERMS_RESPONSIBILITY_FIRST_DATE`) tudo fica byte a byte como estava.
+        // Anuncia-se 7 dias antes (faixa e `?versao=proxima`): definir com pelo menos 7 dias completos de antecedência.
+        'terms_responsibility_effective_from' => env('LAPIS_LEGAL_TERMS_RESPONSIBILITY_DATE'),
+
+        // UMA NOVA ACEITAÇÃO, NA MESMA CAIXA, POR UMA ALTERAÇÃO FUTURA DOS TERMOS OU DO ACORDO (AAAA-MM-DD): quem aceitou
+        // uma versão anterior a esta data volta a aceitar, uma vez, na primeira utilização. Só vale quando a versão em
+        // vigor do documento já é igual ou posterior (uma data futura não pede nada antes de a versão existir). Vazias
+        // por defeito: só a versão da declaração pede a aceitação. Definir com o anúncio que os Termos prometem.
+        'terms_acceptance_required_from' => env('LAPIS_LEGAL_TERMS_ACCEPTANCE_REQUIRED_FROM'),
+        'processing_acceptance_required_from' => env('LAPIS_LEGAL_PROCESSING_ACCEPTANCE_REQUIRED_FROM'),
+
     ],
 
     /*

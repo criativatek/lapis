@@ -39,6 +39,7 @@ type PrivacyNoticeAuth = {
         | 'material_sharing'
         | 'material_sharing_invitations'
         | 'special_education'
+        | 'terms_responsibility'
         | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: {
@@ -72,6 +73,11 @@ type PrivacyNoticeAuth = {
     privacy_notice_material_sharing_invitations?: boolean;
     /** A versão que descreve a área «Educação Especial e Inclusão», ainda por ler (idem). */
     privacy_notice_special_education?: boolean;
+    /** A versão dos Termos com a Declaração de Responsabilidade do Utilizador: anunciada ou já em vigor, por ler. */
+    privacy_notice_terms_responsibility?: {
+        effective_from: string;
+        in_force: boolean;
+    } | null;
 };
 
 const auth = computed(() => page.props.auth as PrivacyNoticeAuth | undefined);
@@ -141,9 +147,15 @@ const materialSharingInvitations = computed(
 const specialEducation = computed(
     () => auth.value?.privacy_notice_special_education === true,
 );
+// E a versão dos Termos com a Declaração de Responsabilidade do Utilizador, anunciada com antecedência: na data,
+// quem já tem conta aceita-a uma vez, num ecrã próprio.
+const termsResponsibility = computed(
+    () => auth.value?.privacy_notice_terms_responsibility ?? null,
+);
 const aboutIndependentVersions = computed(
     () =>
         aboutAiVersions.value ||
+        auth.value?.privacy_notice_topic === 'terms_responsibility' ||
         auth.value?.privacy_notice_topic === 'personal_collaboration' ||
         auth.value?.privacy_notice_topic === 'colleague_search' ||
         auth.value?.privacy_notice_topic === 'self_assessment_access' ||
@@ -202,7 +214,10 @@ const onlyUpcoming = computed(
         !materialSharing.value &&
         !materialSharingInvitations.value &&
         !specialEducation.value &&
-        (higherEducation.value?.in_force === false ||
+        (termsResponsibility.value === null ||
+            termsResponsibility.value.in_force === false) &&
+        (termsResponsibility.value?.in_force === false ||
+            higherEducation.value?.in_force === false ||
             lessonServiceUpcoming.value !== null ||
             (aiSecondProviderUpcoming.value &&
                 !aiUsageRecords.value &&
@@ -396,6 +411,21 @@ function dismiss(): void {
             Atualizámos a Política de Privacidade e o Acordo de Tratamento de
             Dados: descrevem agora a área Educação Especial e Inclusão — o que
             regista, quem lhe acede e como é protegida.
+        </span>
+        <span
+            v-if="termsResponsibility && !termsResponsibility.in_force"
+            data-test="privacy-notice-terms-responsibility-upcoming"
+        >
+            A partir de {{ longDate(termsResponsibility.effective_from) }}, os
+            Termos de Utilização passam a incluir a Declaração de
+            Responsabilidade do Utilizador. Na primeira utilização depois dessa
+            data, pedimos-lhe que aceite as condições atualizadas, uma única
+            vez.
+            <a
+                href="/termos?versao=proxima#declaracao-de-responsabilidade"
+                class="font-medium underline"
+                >Ler a nova versão</a
+            >
         </span>
         <span v-if="founderRenewal" data-test="privacy-notice-founder-renewal">
             Atualizámos os Termos de Utilização: descrevem agora as condições de

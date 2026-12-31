@@ -41,7 +41,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationAt(), self::termsResponsibilityAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -59,7 +59,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationNoticeAt(), self::founderRenewalAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationNoticeAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationNoticeAt(), self::founderRenewalAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationNoticeAt(), self::termsResponsibilityAnnouncementAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -80,7 +80,10 @@ final class PrivacyVersion
      * `founder_renewal` (a versão dos Termos sobre a renovação dos Membros Fundadores) só muda os Termos: conta
      * para o aviso, não para a data da Política.
      *
-     * @return 'founder_renewal'|'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'|'higher_education'|'material_sharing'|'material_sharing_invitations'|'special_education'
+     * `terms_responsibility` é a versão dos Termos com a Declaração de Responsabilidade do Utilizador, anunciada ou
+     * já em vigor.
+     *
+     * @return 'founder_renewal'|'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'|'higher_education'|'material_sharing'|'material_sharing_invitations'|'special_education'|'terms_responsibility'
      */
     public static function latestChange(): string
     {
@@ -100,6 +103,7 @@ final class PrivacyVersion
             'material_sharing' => self::materialSharingAt(),
             'material_sharing_invitations' => self::materialSharingInvitationsAt(),
             'special_education' => self::specialEducationNoticeAt(),
+            'terms_responsibility' => self::termsResponsibilityAnnouncementAt(),
         ];
         $winner = 'general';
         $latest = null;
@@ -626,6 +630,127 @@ final class PrivacyVersion
         $at = self::configuredDate('lapis.legal.higher_education_conditions_published_on');
 
         return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : self::higherEducationAt();
+    }
+
+    /**
+     * A primeira data que a versão dos Termos com a Declaração de Responsabilidade do Utilizador pode ter. Os textos
+     * foram escritos a 2026-12-31 e só podem ser publicados depois disso; a versão muda os Termos de quem já tem
+     * conta e pede-lhe uma aceitação, por isso anuncia-se ADVANCE_NOTICE_DAYS antes («procuraremos avisar […]
+     * antes de a nova versão produzir efeitos», nos Termos em vigor). Uma data anterior não teria tido o anúncio
+     * completo e é ignorada, com um aviso no registo, como a da Educação Especial.
+     */
+    public const TERMS_RESPONSIBILITY_FIRST_DATE = '2027-01-08';
+
+    /**
+     * Enquanto verdadeiro, a versão dos Termos com a declaração conta como se não existisse (withoutTermsResponsibility):
+     * é assim que se sabe que versões dos documentos vigorariam sem ela, para não voltar a pedir a adesão às condições do
+     * Ensino Superior só por causa dela (LegalDocuments::acceptableDocumentVersions).
+     */
+    private static bool $ignoringTermsResponsibility = false;
+
+    /**
+     * A VERSÃO DOS TERMOS COM A DECLARAÇÃO DE RESPONSABILIDADE DO UTILIZADOR JÁ ESTÁ EM VIGOR: há uma data
+     * (`lapis.legal.terms_responsibility_effective_from`), não anterior a TERMS_RESPONSIBILITY_FIRST_DATE, e já chegou.
+     * A partir dela os Termos têm a secção da declaração, o registo tem uma caixa única e quem já tem conta aceita uma
+     * vez (`LegalAcceptance`). A Política muda uma frase (o que se regista da aceitação). Independente das outras datas.
+     *
+     * ANUNCIADA com antecedência (ADVANCE_NOTICE_DAYS), como a do ensino superior. O que o código não consegue ver:
+     * uma data já tão próxima, no momento em que é definida, que o anúncio fica mais curto. O procedimento
+     * (docs/legal.md) exige definir a data com pelo menos 7 dias completos de antecedência.
+     */
+    public static function describesTermsResponsibility(): bool
+    {
+        return self::termsResponsibilityAt() !== null;
+    }
+
+    /** O instante em que a versão com a declaração entra em vigor, ou nulo enquanto não vale. */
+    public static function termsResponsibilityAt(): ?CarbonImmutable
+    {
+        $at = self::termsResponsibilityDate();
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** Anunciada: dentro dos dias de antecedência e ainda sem estar em vigor. */
+    public static function announcesTermsResponsibility(): bool
+    {
+        return self::termsResponsibilityNoticeAt() !== null && self::termsResponsibilityAt() === null;
+    }
+
+    /** O início do anúncio (data − 7 dias), ou nulo sem data válida ou se ainda não começou. */
+    public static function termsResponsibilityNoticeAt(): ?CarbonImmutable
+    {
+        $at = self::termsResponsibilityDate()?->subDays(self::ADVANCE_NOTICE_DAYS);
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /**
+     * O início do anúncio, só ENQUANTO a versão está anunciada. Na data, a faixa deixa de falar desta versão: quem já
+     * tem conta vê o ecrã de reconfirmação (e, se adiar, a faixa própria da aceitação pendente), e aceitar não cala os
+     * avisos de outras versões.
+     */
+    public static function termsResponsibilityAnnouncementAt(): ?CarbonImmutable
+    {
+        return self::announcesTermsResponsibility() ? self::termsResponsibilityNoticeAt() : null;
+    }
+
+    /** Como pendingPersonalCollaborationNotice(): aviso próprio, durante o anúncio, para que nenhum cale o outro. */
+    public static function pendingTermsResponsibilityNotice(?CarbonInterface $dismissedAt): bool
+    {
+        $since = self::termsResponsibilityAnnouncementAt();
+
+        return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
+    }
+
+    /**
+     * A data configurada, válida, exata e não anterior a TERMS_RESPONSIBILITY_FIRST_DATE, já chegada ou não. Uma data
+     * anterior é recusada com um aviso no registo (uma vez por pedido ou job).
+     */
+    public static function termsResponsibilityDate(): ?CarbonImmutable
+    {
+        if (self::$ignoringTermsResponsibility) {
+            return null;
+        }
+
+        $at = self::configuredDate('lapis.legal.terms_responsibility_effective_from');
+
+        if ($at === null || $at->toDateString() >= self::TERMS_RESPONSIBILITY_FIRST_DATE) {
+            return $at;
+        }
+
+        $memo = app(PrivacyVersionMemo::class);
+
+        if (! $memo->termsResponsibilityRefusalLogged) {
+            $memo->termsResponsibilityRefusalLogged = true;
+            Log::warning('lapis.legal.terms_responsibility_effective_from ignorada: a data tem de permitir o anúncio de 7 dias depois de os textos estarem escritos.', [
+                'configured' => $at->toDateString(),
+                'first_valid' => self::TERMS_RESPONSIBILITY_FIRST_DATE,
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * Corre `$callback` como se a versão com a declaração não existisse: as datas e as versões dos documentos são as que
+     * vigorariam sem ela. Só para comparar aceitações; nunca para mostrar um documento.
+     *
+     * @template TResult
+     *
+     * @param  \Closure(): TResult  $callback
+     * @return TResult
+     */
+    public static function withoutTermsResponsibility(\Closure $callback): mixed
+    {
+        $previous = self::$ignoringTermsResponsibility;
+        self::$ignoringTermsResponsibility = true;
+
+        try {
+            return $callback();
+        } finally {
+            self::$ignoringTermsResponsibility = $previous;
+        }
     }
 
     /** Uma data de configuração (AAAA-MM-DD), válida e exacta, ou nulo. */

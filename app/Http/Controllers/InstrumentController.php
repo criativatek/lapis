@@ -139,6 +139,8 @@ class InstrumentController extends Controller
             'schoolClass' => ['ulid' => $class->ulid, 'label' => $class->label],
             ...$this->formOptions($class),
             'importableInstruments' => $importable,
+            // P8.1: os conteúdos/aprendizagens já usados, para a linha «Conteúdo» de cada questão.
+            'contentSuggestions' => $this->contentSuggestions($class),
             // «Partilhados comigo»: elementos que colegas da escola partilharam, para copiar a
             // estrutura para esta turma. Os que já estão na lista acima não se repetem. A chave só
             // existe quando há algo a mostrar: sem partilhas, a página fica exatamente como era.
@@ -327,6 +329,8 @@ class InstrumentController extends Controller
         return Inertia::render('instruments/Edit', [
             ...$this->assessmentAdaptationsProp($instrument, $this->elementAdaptations->read($instrument->schoolClass, $instrument->applied_on, $this->user(), $instrument)),
             'can_delete' => ! $this->hasRecordedResults($instrument),
+            // P8.1: os conteúdos/aprendizagens já usados, para a linha «Conteúdo» de cada questão.
+            'contentSuggestions' => $this->contentSuggestions($instrument->schoolClass),
             // R7: porque é que a cotação não pode mudar agora (null = pode).
             // Só avisa, logo à entrada; quem recusa é o InstrumentBuilder.
             'structure_lock' => app(InstrumentStructureLock::class)->reason($instrument),
@@ -842,7 +846,7 @@ class InstrumentController extends Controller
                 'ulid' => $group->ulid,
                 'label' => $group->label,
             ])->all(),
-            'contentSuggestions' => $this->contentSuggestions($instrument),
+            'contentSuggestions' => $this->contentSuggestions($instrument->schoolClass),
             'items' => $instrument->items->map(fn (InstrumentItem $item) => [
                 'id' => $item->id,
                 'ulid' => $item->ulid,
@@ -1759,20 +1763,32 @@ class InstrumentController extends Controller
     }
 
     /**
-     * Conteúdos já usados nesta turma (neste elemento e nos outros da MESMA turma), para sugerir ao professor.
+     * Conteúdos (ou aprendizagens) já usados, para sugerir ao professor — P8.1, D1.
      *
-     * Âmbito: a turma do elemento — a mesma que a autorização da página já exige ver — e, pelo escopo global
-     * de organização, nunca outra organização. Outras turmas do mesmo professor ficam de fora de propósito:
-     * o conteúdo é pedagógico e específico da disciplina/ano. Só texto de conteúdo; nenhum dado de alunos.
-     * Deduplicado sem distinguir maiúsculas, do mais recente para o mais antigo, no máximo 50. Um rótulo igual
-     * ao código («Item 1», de uma importação) não é conteúdo.
+     * Âmbito: os elementos desta turma (a mesma que a autorização da página já exige) e os das OUTRAS
+     * turmas da MESMA disciplina onde o utilizador leciona (não as que só observa), na organização
+     * corrente (escopo global). É o âmbito das fontes de importação (DR-4 C): o que se oferece para
+     * copiar é o que se oferece para sugerir. Só texto
+     * de conteúdo; nenhum dado de alunos. Deduplicado sem distinguir maiúsculas, do mais recente
+     * para o mais antigo, no máximo 50. Um rótulo igual ao código («Item 1», de uma importação) não
+     * é conteúdo.
      *
      * @return list<string>
      */
-    private function contentSuggestions(Instrument $instrument): array
+    private function contentSuggestions(SchoolClass $class): array
     {
+        // As turmas primeiro (poucas), e só depois as questões dos seus elementos.
+        $classIds = SchoolClass::query()
+            ->where('subject_id', $class->subject_id)
+            ->writtenBy($this->user())->inSchool()
+            ->pluck('id')
+            ->push($class->getKey())
+            ->unique()
+            ->values()
+            ->all();
+
         $labels = InstrumentItem::query()
-            ->whereHas('instrument', fn ($query) => $query->where('class_id', $instrument->class_id))
+            ->whereHas('instrument', fn ($query) => $query->whereIn('class_id', $classIds))
             ->whereNotNull('label')
             ->whereColumn('label', '!=', 'code')
             ->orderByDesc('updated_at')

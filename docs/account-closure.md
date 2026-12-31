@@ -217,8 +217,10 @@ em sítios nomeados — `users` para o professor, `student_identities`
 (`display_name` e `school_number` cifrados) para o aluno, com `students` a
 guardar só um pseudónimo. O encerramento esvazia esses sítios e retira os
 textos livres individuais enumerados abaixo; uma classificação, um registo ou
-um relatório sobrevivem, sob o pseudónimo. Os documentos já gerados e
-congelados e o registo de auditoria seguem regras próprias.
+um relatório sobrevivem, sob o pseudónimo. Os documentos congelados que copiam o
+nome dos alunos (relatórios, pautas guardadas, intercalares, leituras dos
+momentos, pré-visualizações de impacto) ficam reduzidos ao esqueleto, como se
+descreve abaixo; o registo de auditoria segue regras próprias.
 
 ### O que faz, por categoria
 
@@ -238,6 +240,12 @@ congelados e o registo de auditoria seguem regras próprias.
 | …e ainda `student_item_scores.state_reason` (exceto os códigos de máquina do motor, por lista exata), `classifications.override_reason` e `.rectification_note`, `enrollments.late_entry_note`, `.import_note` e `.late_assessment_reason`, `subject_participations.note`, `external_subject_results.note`, `self_assessments.reflection`, `self_assessment_responses.text_value`, as seis secções de `enrollment_characterisations`, nas revisões delas (`characterisation_revisions.previous_values`) os valores anteriores (ficam as secções, sem valor), e `enrollment_characterisation_source_measures.unresolved_annotations` | **Esvaziados** |
 | Medidas de turma dirigidas a um aluno ou a um grupo (`interventions` com `target_type` `student`/`group`) | **Esvaziadas** como as ancoradas no acompanhamento: textos e notas das revisões; o título passa à designação do tipo. As dirigidas à turma inteira ficam |
 | Relatórios da organização pessoal, de todos os tipos | **Reduzidos ao esqueleto** como as sínteses: secções sem texto, `teacher_input` vazio, título com a designação do tipo e, nos finalizados, documento com o tipo, o intervalo, as datas e os títulos das secções (hash recalculado) |
+| Pautas guardadas da organização pessoal (`evaluation_sheet_exports`) | **Reduzidas ao esqueleto**: o `payload` fica com a versão, o âmbito, a turma, o período, o momento, os domínios, a escala e o intervalo, mais `erased: true`; saem os alunos, os avisos (dizem o nome de cada um), a leitura escrita no Inovar e o nome de quem a guardou (passa a «Conta encerrada»). `payload_hash` é recalculado sobre o esqueleto. `warning_count` e `exported_with_warnings` ficam como estavam (são contagens) e deixam de corresponder a `payload.warnings`, que fica vazio |
+| Ficheiros das pautas exportadas (`file_disk`/`file_path`, a grelha do Inovar preenchida) | **Eliminados** do disco, antes da transação; `file_path`, `file_checksum` e `original_extension` ficam a null — a mesma forma de uma pauta restaurada de um backup, que o ecrã já mostra como «Exportada para o Inovar» sem ficheiro |
+| Avaliações intercalares da organização pessoal (`interim_assessments`) | **Reduzidas**: a `snapshot` perde as linhas por aluno (`students: []`, `erased: true`) e fica com a turma, o período, a escala, os domínios e os números da turma (resumo, evolução e distribuições — contagens e médias); `snapshot_hash` recalculado. A `note` do professor é **esvaziada**; o nome do momento fica |
+| Momentos de consolidação da organização pessoal (`assessment_moments`) | **Reduzidos**: a leitura estatística (`statistics`) pela regra das intercalares e a síntese do ano (`synthesis`) sem as linhas por aluno (ficam as unidades, os pesos e os domínios), com os dois hashes recalculados. O motivo de uma retificação (`rectification_reason`) e o de uma anulação (`annulment_reason`) passam ao marcador `[removido]` onde havia texto; onde não havia ficam nulos (as restrições da tabela ligam-nos à versão e ao estado). A fundamentação (`basis`) fica como está: tem ulids, versões e hashes, e também os nomes do perfil, da escala e dos períodos — configuração, não alunos. Os hashes das pautas e das intercalares guardados nela deixam de coincidir com os recalculados; nenhum leitor os compara |
+| Pré-visualizações de impacto confirmadas (`class_profile_migrations` e `class_domain_reassociations`, `impact_preview`) | **Nome de cada aluno substituído** por «(sem identidade)», o texto que a leitura já usa para um aluno sem identidade; os valores, os períodos e as contagens ficam. O motivo (`reason`, obrigatório) passa ao marcador `[removido]` |
+| Títulos dos momentos guardados: `evaluation_sheet_exports.moment_label` e `payload.moment.label`, `assessment_moments.label`, `interim_assessments.name` | **Mantidos**: escolhem-se dos títulos estruturais do ano (ou são o texto curto dado ao momento) e são o que identifica cada registo na lista da turma |
 | Turmas, avaliações, registos, relatórios | **Preservados** (as linhas), sob o pseudónimo |
 | Organização institucional de que seja membro | **Intocada**, incluindo a membership |
 
@@ -265,10 +273,20 @@ conta anonimizada já não identifica ninguém.
 ### Ordem: ficheiros primeiro, base de dados depois
 
 Os caminhos das fotografias vivem nas linhas que estão prestes a ser
-apagadas. Uma paragem entre os dois passos deixa linhas órfãs a apontar para
+apagadas, e os das pautas exportadas nas linhas que vão perder o caminho. Uma paragem entre os dois passos deixa linhas órfãs a apontar para
 ficheiros que já não existem — e a execução seguinte termina o trabalho,
 porque é idempotente. A ordem inversa deixaria ficheiros que ninguém
 voltaria a encontrar.
+
+Um ficheiro que recusa sair — uma fotografia ou o ficheiro de uma pauta
+exportada — **trava essa conta nessa passagem**, antes de qualquer escrita na
+base de dados (`ClosureFilesRemain`). A conta não é anonimizada, continua
+devida e `retention:execute` volta a ela na passagem seguinte; os ficheiros que
+já saíram não contam como falha da segunda vez. As outras contas do lote seguem
+normalmente.
+
+O disco local responde com sucesso a `delete` também quando o ficheiro já não
+existia, e a ausência não se volta a verificar: a resposta do disco é a que conta.
 
 ### Comando e agendamento
 
@@ -305,6 +323,11 @@ que já foi retirado não se reescreve nem se conta, e só uma passagem que mude
 alguma coisa fica na auditoria (`account.closure_texts_backfilled`, só
 contagens), registada na mesma transação da conta. A saída tem ids internos e contagens.
 
+**O comando de reposição cobre apenas os textos de `eraseIndividualTexts`.** A
+redução dos documentos congelados, os motivos dos momentos e das mudanças de
+perfil e a remoção dos ficheiros (`eraseFrozenDocuments` e o passo de ficheiros
+que o precede) correm só no encerramento.
+
 ### Falhas
 
 Cada conta é a sua própria unidade de trabalho. Uma que falhe é registada no
@@ -313,11 +336,55 @@ seguinte** — depois sai com código diferente de zero, para que o scheduler
 não reporte `DONE` por cima de um encerramento que não aconteceu. Como a
 operação é idempotente, a execução seguinte volta a tentar.
 
-Uma fotografia que se recuse a ser apagada é registada e **não aborta** o
-encerramento: deixar a conta identificável porque um ficheiro estava
-bloqueado seria o pior dos dois resultados.
+Uma fotografia ou o ficheiro de uma pauta exportada que se recuse a ser
+apagado é registado (só ids) e **adia essa conta**: a conta conta como falha
+(código de saída diferente de zero), fica devida e é tentada na passagem
+seguinte. O resumo do comando diz quantos ficheiros ficaram
+(`evaluation_sheet_files_failed`, `student_photos_failed`); o registo tem os
+ids e a classe da exceção (`error`), nunca a mensagem nem o caminho. Avançar com
+o encerramento esqueceria o caminho e deixaria o ficheiro no disco sem nada que
+apontasse para ele.
+
+Uma conta cuja passagem falhou (por ficheiros ou por outra razão) vai para o fim
+da fila durante 48 horas (`ExecuteAccountClosures::RECENT_FAILURE_HOURS`, numa
+chave de cache): continua a ser tentada sempre que houver lugar no `--limit`, mas
+não ocupa o lugar das contas que vêm a seguir — mesmo com `--limit=1`. A marca é
+opcional: se a cache falhar, o lote continua e a falha da cache não conta como
+falha de encerramento; perde-se só a ordenação.
+
+`retention:status` mostra os **encerramentos em atraso**: contas devidas há
+mais de 1 dia e ainda por executar (`DeletionEligibility::overduePersonalClosures`),
+com a contagem, o id e a data desde a qual são devidas. Como `retention:execute`
+corre todos os dias, uma conta nessa lista foi adiada.
+
+#### Desbloquear um encerramento adiado
+
+1. `php artisan retention:status` — anotar os ids em atraso.
+2. No log da aplicação, procurar para esse `user_id` / `organization_id`
+   `Encerramento adiado: há ficheiros por remover.`, os avisos
+   `Foto de aluno não pôde ser removida…` ou
+   `Ficheiro de pauta exportada não pôde ser removido…` (dizem que ficheiros,
+   por id) e, para outras falhas, `Falha ao executar o encerramento de uma conta.`
+   Nos avisos de ficheiro, `error` é a classe da exceção que o disco lançou, ou
+   `refused` quando o disco respondeu que não removeu — em ambos os casos, ver
+   primeiro as permissões (passo 3).
+3. Verificar o disco privado (`storage/app/private`, pastas `evaluation-sheet-exports/`
+   e `student-photos/`): as permissões das pastas e o **dono** dos ficheiros têm de
+   permitir a remoção ao utilizador que corre o agendamento; um ficheiro criado
+   por outro utilizador, ou numa pasta sem permissão de escrita, recusa sair.
+4. Corrigidas as permissões, esperar pela passagem diária agendada (03:40). Os
+   ficheiros que já tinham saído não contam como falha; a conta conclui e sai da
+   lista de atraso. Correr `retention:execute` à mão só com autorização
+   explícita, depois de `php artisan retention:execute --dry-run`, e com o mesmo
+   utilizador do sistema que corre o agendamento (senão os ficheiros podem
+   continuar a recusar sair) — ver «Nunca correr à mão contra contas reais»,
+   abaixo.
 
 ### Auditoria
+
+As cópias dos motivos (de uma mudança de perfil ou de uma reassociação de
+domínios) que ficaram em `audit_events.properties` não são alteradas pelo
+encerramento: a auditoria segue as suas próprias regras.
 
 Um evento `account.closure_executed` por encerramento, com `subject` a conta
 e **`causer` a null** — ninguém fez isto, foi um agendamento; atribuí-lo à

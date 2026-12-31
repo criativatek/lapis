@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Organizations\AcceptOrganizationInvitation;
 use App\Models\User;
+use App\Support\Legal\TransversalAcceptance;
 use App\Support\Organizations\InvitationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,14 @@ class InvitationAcceptanceController extends Controller
                     'invitedEmail' => $invitation->email,
                     'currentEmail' => $currentUser->email,
                 ]);
+            }
+
+            // Entrar numa instituição traz os dados dela para a conta: primeiro, as condições de utilização em vigor.
+            // O convite fica à espera no regresso.
+            if (TransversalAcceptance::required() && ! TransversalAcceptance::isCurrent($currentUser)) {
+                redirect()->setIntendedUrl($request->fullUrl());
+
+                return to_route('legal-acceptance.show');
             }
 
             try {

@@ -680,3 +680,81 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         });
     });
 });
+
+describe('instruments/Grid — Alt+A com a observação ainda por ler', () => {
+    const withScore = { scores: [{ enrollment_id: 1, instrument_item_id: 100, result_state: 'assessed', points_earned: 3, state_reason: null, lock_version: 1 }] };
+
+    beforeEach(() => {
+        inertia.put.mockReset();
+        inertia.post.mockReset();
+        fetchMock.mockReset();
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+        window.localStorage.clear();
+    });
+
+    /** Escreve como o teclado escreveria: no elemento com o foco, se aceitar texto. */
+    function typeDigitWhereFocused(): void {
+        const focused = document.activeElement;
+
+        if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) {
+            focused.value = `${focused.value}1`;
+            focused.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    }
+
+    for (const [label, reply] of [
+        ['pendente', () => new Promise(() => {})],
+        ['falhada', () => Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) })],
+    ] as const) {
+        it(`com a leitura ${label}, o foco fica dentro do diálogo e escrever um dígito não muda a nota`, async () => {
+            fetchMock.mockImplementation(reply);
+            const wrapper = build({}, withScore);
+            const cell = document.body.querySelector<HTMLInputElement>('[data-cell="0-0"]')!;
+            const before = cell.value;
+
+            cell.focus();
+            cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'å', code: 'KeyA', altKey: true, bubbles: true, cancelable: true }));
+            await flushPromises();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            await flushPromises();
+
+            const dialog = document.body.querySelector('[role="dialog"]');
+            expect(dialog).not.toBeNull();
+            // O foco espera no próprio diálogo, que tem nome (o título), e nunca na célula por trás.
+            expect(document.activeElement).toBe(dialog);
+            expect(dialog!.getAttribute('aria-labelledby')).toBeTruthy();
+            expect(document.activeElement).not.toBe(cell);
+
+            typeDigitWhereFocused();
+            await flushPromises();
+            await new Promise((resolve) => setTimeout(resolve, 50));
+
+            expect(cell.value).toBe(before);
+            expect(inertia.post).not.toHaveBeenCalled();
+            wrapper.unmount();
+        });
+    }
+
+    it('quando o texto chega, o foco passa para a caixa de texto', async () => {
+        let resolve: (value: unknown) => void = () => {};
+        fetchMock.mockImplementation(() => new Promise((done) => (resolve = done)));
+        const wrapper = build({}, withScore);
+        const cell = document.body.querySelector<HTMLInputElement>('[data-cell="0-0"]')!;
+
+        cell.focus();
+        cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'å', code: 'KeyA', altKey: true, bubbles: true, cancelable: true }));
+        await flushPromises();
+        resolve({ ok: true, json: () => Promise.resolve({ body: 'Texto gravado', lock_version: 2 }) });
+        await flushPromises();
+        await new Promise((done) => setTimeout(done, 0));
+        await flushPromises();
+
+        expect(document.activeElement).toBe(document.body.querySelector('[data-testid="student-comment-input"]'));
+        wrapper.unmount();
+    });
+});
+

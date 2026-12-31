@@ -34,6 +34,10 @@ const row = {
     createdAt: '15/10/2026',
     decidedAt: null,
     deciderName: null,
+    canLiftDecline: false,
+    declinesToLift: 0,
+    declineLiftedAt: null,
+    declineLifterName: null,
     grantExpiresAt: null,
 };
 
@@ -49,11 +53,15 @@ function mountPage(
     rowOverrides: Partial<{
         canApprove: boolean;
         approvalBlock: 'own_account' | 'conditions_changed' | null;
-        status: 'pending' | 'withdrawn' | 'approved';
+        status: 'pending' | 'withdrawn' | 'approved' | 'declined';
         statusLabel: string;
         decidedAt: string | null;
         areaActivation: 'off' | 'request' | 'self_service';
         closedBySelfActivation: boolean;
+        canLiftDecline: boolean;
+        declinesToLift: number;
+        declineLiftedAt: string | null;
+        declineLifterName: string | null;
     }> = {},
 ) {
     return mount(ExperimentalAccess, {
@@ -83,6 +91,48 @@ function mountPage(
 }
 
 describe('admin/ExperimentalAccess', () => {
+    it('um recusado por levantar tem «Levantar a recusa», com confirmação, e um levantado diz quando e quem', () => {
+        post.mockClear();
+        vi.spyOn(window, 'confirm').mockReturnValue(true);
+        const wrapper = mountPage(
+            {},
+            {
+                status: 'declined',
+                statusLabel: 'Recusado',
+                decidedAt: '16/10/2026 10:00',
+                canApprove: false,
+                canLiftDecline: true,
+                declinesToLift: 2,
+            },
+        );
+        expect(
+            wrapper.get('[data-test="declines-to-lift-note"]').text(),
+        ).toContain('2 recusas por levantar');
+
+        wrapper.get('[data-test="lift-decline"]').trigger('click');
+        expect(post).toHaveBeenCalledWith(
+            `/admin/experimental-access/${row.ulid}/lift-decline`,
+            { expected: 2 },
+            expect.anything(),
+        );
+
+        const lifted = mountPage(
+            {},
+            {
+                status: 'declined',
+                statusLabel: 'Recusado',
+                decidedAt: '16/10/2026 10:00',
+                canApprove: false,
+                declineLiftedAt: '17/10/2026 09:00',
+                declineLifterName: 'Operadora Fictícia',
+            },
+        );
+        expect(lifted.find('[data-test="lift-decline"]').exists()).toBe(false);
+        expect(lifted.text()).toContain(
+            'Recusa levantada: 17/10/2026 09:00 · Operadora Fictícia',
+        );
+    });
+
     it('com pedidos e a versão legal em vigor, o resumo diz que os pedidos estão abertos', () => {
         const label = mountPage().find(
             '[data-test="experimental-area-activation"]',

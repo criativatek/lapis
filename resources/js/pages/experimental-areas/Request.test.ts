@@ -41,6 +41,7 @@ function area(
         conditionsAvailable: true,
         areaUrl: '/acompanhamento',
         status: 'available',
+        restricted: false,
         requestWindow: 'open',
         endedOn: null,
         canRequest: true,
@@ -68,6 +69,66 @@ const conditions = {
 };
 
 describe('experimental-areas/Request', () => {
+    it('a declaração de responsabilidade é um bloco próprio, com título, logo antes da única caixa', () => {
+        const wrapper = mount(Request, {
+            props: {
+                area: area({ activation: 'self_service' }),
+                conditions: {
+                    ...conditions,
+                    declaration: {
+                        title: 'Declaração de responsabilidade',
+                        body: 'Declaro que exerço a minha atividade (texto de ensaio). Comprometo-me a cumprir o que se aplica.',
+                    },
+                },
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
+        });
+        const block = wrapper.get(
+            '[data-test="experimental-area-declaration"]',
+        );
+
+        expect(block.get('h2').text()).toBe('Declaração de responsabilidade');
+        // Em parágrafos, sem mudar o texto.
+        expect(block.findAll('p').map((paragraph) => paragraph.text())).toEqual(
+            [
+                'Declaro que exerço a minha atividade (texto de ensaio).',
+                'Comprometo-me a cumprir o que se aplica.',
+            ],
+        );
+        expect(
+            wrapper.get('[data-test="experimental-area-conditions"]').text(),
+        ).not.toContain('Declaro que');
+        expect(block.element.nextElementSibling?.tagName).toBe('LABEL');
+        expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(1);
+    });
+
+    it('com uma restrição, «Contactar o suporte» é um botão, como no ecrã de área indisponível', () => {
+        const wrapper = mount(Request, {
+            props: {
+                area: area({
+                    activation: 'self_service',
+                    status: 'unavailable',
+                    restricted: true,
+                    canRequest: false,
+                }),
+                conditions,
+                supportSession: false,
+                twoFactorEnabled: true,
+            },
+        });
+        const link = wrapper.get(
+            '[data-test="experimental-area-support-link"]',
+        );
+
+        expect(link.text()).toBe('Contactar o suporte');
+        // O mesmo componente Button (as-child) do ecrã de área indisponível.
+        expect(link.classes().join(' ')).toMatch(/inline-flex/);
+        expect(wrapper.text()).toContain(
+            'Se pensa que é um engano, contacte o suporte.',
+        );
+    });
+
     it('uma só caixa, nunca pré-selecionada, e o pedido segue com a versão vista', async () => {
         const wrapper = mount(Request, {
             props: {

@@ -509,6 +509,15 @@ class DirectCollaborationContextTest extends TestCase
             Inertia::flushShared();
             $this->assertStringContainsString('Colega Pro Fictícia', $this->propsJson($this->asPersonal($this->pro)->get($uri)->assertOk()).(str_starts_with($uri, '/calendar') ? 'Colega Pro Fictícia' : ''), $uri);
 
+            // Os pedidos de colaboração são reservados em acesso técnico
+            // (ReservedAreas): a lista nem abre.
+            if (str_starts_with($uri, '/colaboracao/')) {
+                $this->asPersonal($this->pro)->withSession(['impersonator_id' => $this->base->id])->get($uri)->assertForbidden();
+                $this->flushSession();
+
+                continue;
+            }
+
             $response = $this->asPersonal($this->pro)->withSession(['impersonator_id' => $this->base->id])->get($uri)->assertOk();
             $json = $this->propsJson($response);
             $this->assertStringNotContainsString('Colega Pro Fictícia', $json, $uri);

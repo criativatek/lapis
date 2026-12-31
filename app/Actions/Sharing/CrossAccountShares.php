@@ -648,8 +648,10 @@ class CrossAccountShares
             throw ValidationException::withMessages(['message' => (string) __('A mensagem tem no máximo :max carateres.', ['max' => $max])]);
         }
 
-        if (ContactDetails::hasLink($message)) {
-            throw ValidationException::withMessages(['message' => (string) __('A mensagem não pode ter ligações.')]);
+        $link = ContactDetails::linkFragment($message);
+
+        if ($link !== null) {
+            throw ValidationException::withMessages(['message' => (string) __('A mensagem não pode ter ligações (em «:fragment»). Se é uma abreviatura ou o fim de uma frase, deixe um espaço depois do ponto.', ['fragment' => mb_strimwidth($link, 0, 40, '…')])]);
         }
 
         return $message;

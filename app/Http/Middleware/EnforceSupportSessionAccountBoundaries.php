@@ -11,7 +11,8 @@ use Symfony\Component\HttpFoundation\Response;
  * Numa sessão de suporte técnico, a segurança da conta do professor fica fora
  * de alcance: email, palavra-passe, autenticação de dois fatores, passkeys,
  * confirmação da palavra-passe, eliminação e encerramento da conta, e também a
- * exportação e a cópia de segurança pessoais. Recusa sempre, com ou sem
+ * exportação e a cópia de segurança pessoais, e a aceitação das condições de
+ * utilização e o seu histórico. Recusa sempre, com ou sem
  * confirmação da palavra-passe na sessão.
  *
  * Também termina e audita a sessão de suporte quando se usa «Terminar sessão»
@@ -38,6 +39,12 @@ class EnforceSupportSessionAccountBoundaries
         // A exportação e a cópia de segurança pessoais: nem se descarregam, nem se leem, nem se criam.
         'data-exports.store',
         'data-exports.download',
+        // As condições de utilização: quem as aceita (ou adia) é o titular, e o histórico das suas aceitações não se
+        // consulta pela conta dele.
+        'legal-acceptance.store',
+        'legal-acceptance.defer',
+        'settings.legal-acceptances.index',
+        'settings.legal-acceptances.show',
     ];
 
     /** @var list<string> */

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Collaboration\DirectCollaborationOrigins;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Entitlements\Entitlements;
+use App\Support\SupportSessions\ReservedAreas;
 use Illuminate\Support\Collection;
 
 /**
@@ -46,7 +47,9 @@ final class MeasureCollaboration
      */
     public function forMeasures(Collection $measures, User $user, ?SchoolClass $class = null): array
     {
-        if ($measures->isEmpty() || ! $this->entitlements->canRead('collaboration')) {
+        if ($measures->isEmpty() || ! $this->entitlements->canRead('collaboration')
+            || ! ReservedAreas::canRead(ReservedAreas::COLLABORATION)) {
+            // Em acesso técnico, os pedidos de colaboração são reservados: nem estados nem «Pedir colaboração».
             return [];
         }
 

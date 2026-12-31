@@ -1,3 +1,8 @@
+import {
+    announceLegalAcceptanceRefusal,
+    readLegalAcceptanceRefusal,
+} from '@/lib/legalAcceptanceRefusal';
+
 /**
  * O DIÁRIO COM ETIQUETAS (E13, contributo 1 de docentes, decisão 4): a biblioteca de
  * atividades e estratégias frequentes que se marcam numa sessão, a apreciação qualitativa por
@@ -213,6 +218,14 @@ export async function createDiaryTag(label: string, area: string | null): Promis
             const body = (await response.json()) as { errors?: Record<string, string[]> };
 
             return { kind: 'invalid', message: body.errors?.label?.[0] ?? body.errors?.area?.[0] ?? 'Verifique o nome da etiqueta.' };
+        }
+
+        const refusal = await readLegalAcceptanceRefusal(response);
+
+        if (refusal) {
+            announceLegalAcceptanceRefusal(refusal);
+
+            return { kind: 'failed', message: `${refusal.message} O registo da sessão continua aqui.` };
         }
 
         if (!response.ok) {

@@ -3,6 +3,7 @@
 namespace App\Support\Commercial;
 
 use App\Models\SubscriptionStatus;
+use App\Support\Trial\TrialBackoffice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -33,6 +34,8 @@ final class CommercialFilters
         public readonly ?string $payment = null,
         public readonly ?Carbon $from = null,
         public readonly ?Carbon $to = null,
+        /** '24h' | '3d' | '7d' | null — o período experimental Pro em vigor termina dentro dessa janela. */
+        public readonly ?string $trialEnding = null,
     ) {}
 
     public static function fromRequest(Request $request): self
@@ -49,6 +52,9 @@ final class CommercialFilters
             // End of day, so "to = 31/12" includes everything that happened on
             // the 31st rather than only the midnight instant.
             to: self::date($request->query('to'))?->endOfDay(),
+            trialEnding: array_key_exists((string) $request->query('trial_ending', ''), TrialBackoffice::ENDING_WINDOWS)
+                ? (string) $request->query('trial_ending')
+                : null,
         );
     }
 
@@ -68,6 +74,7 @@ final class CommercialFilters
             'payment' => $this->payment,
             'from' => $this->from?->toDateString(),
             'to' => $this->to?->toDateString(),
+            'trial_ending' => $this->trialEnding,
         ], fn (?string $value): bool => $value !== null && $value !== '');
     }
 

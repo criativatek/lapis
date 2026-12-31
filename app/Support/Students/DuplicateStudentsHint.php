@@ -5,6 +5,7 @@ namespace App\Support\Students;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Students\FindPossibleDuplicateStudents;
+use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use Inertia\DeferProp;
 use Inertia\Inertia;
@@ -23,7 +24,9 @@ final class DuplicateStudentsHint
 
     public static function canMerge(User $user): bool
     {
-        return $user->can('merge', Student::class);
+        // Numa sessão de suporte não se oferece: a lista e a revisão são recusadas, e a contagem
+        // juntaria alunos que só existem pela Educação Especial e Inclusão.
+        return ! ReservedAreas::inSupportSession() && $user->can('merge', Student::class);
     }
 
     /**

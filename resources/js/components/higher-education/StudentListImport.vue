@@ -415,7 +415,11 @@ function failureMessage(
     }
 
     // O bloqueio das condições do superior diz o que falta fazer.
-    if (status === 403 && body?.reason === 'higher_education_conditions') {
+    if (
+        status === 403 &&
+        (body?.reason === 'higher_education_conditions' ||
+            body?.reason === 'legal_acceptance')
+    ) {
         return `${body.message} A sua lista continua aqui.`;
     }
 

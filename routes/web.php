@@ -58,6 +58,7 @@ use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\Demo\DemoClassController;
 use App\Http\Controllers\Demo\DemoProfileController;
 use App\Http\Controllers\Demo\DemoRecalculationController;
+use App\Http\Controllers\DescriptorLibraryController;
 use App\Http\Controllers\DiaryTagController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\EnrollmentExceptionController;
@@ -100,6 +101,7 @@ use App\Http\Controllers\InterimAssessmentController;
 use App\Http\Controllers\InterventionController;
 use App\Http\Controllers\InvitationAcceptanceController;
 use App\Http\Controllers\IssueReportController;
+use App\Http\Controllers\LegalAcceptanceController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LessonActivityPostponementController;
 use App\Http\Controllers\LessonAnnulmentController;
@@ -176,6 +178,8 @@ Route::get('funcionalidades', [MarketingController::class, 'features'])->name('m
 Route::get('funcionalidades/{slug}', [MarketingController::class, 'feature'])->name('marketing.feature');
 Route::get('planos', [MarketingController::class, 'plans'])->name('marketing.plans');
 Route::get('recursos', [MarketingController::class, 'resources'])->name('marketing.resources');
+// Antes de «recursos/{slug}»: um segmento fixo acima do genérico.
+Route::get('recursos/apresentar-a-minha-escola', [MarketingController::class, 'presentToSchool'])->name('marketing.present-to-school');
 Route::get('recursos/{slug}', [MarketingController::class, 'guide'])->name('marketing.guide');
 Route::get('seguranca', [MarketingController::class, 'security'])->name('marketing.security');
 Route::get('sobre', [MarketingController::class, 'about'])->name('marketing.about');
@@ -217,6 +221,16 @@ Route::get('tratamento-de-dados', [LegalController::class, 'processing'])->name(
 Route::get('subcontratantes', [LegalController::class, 'subprocessors'])->name('legal.subprocessors');
 Route::get('condicoes-ensino-superior', [LegalController::class, 'higherEducation'])->name('legal.higher-education');
 Route::get('condicoes-educacao-especial', [LegalController::class, 'experimentalAccompaniment'])->name('legal.experimental-accompaniment');
+
+// A aceitação transversal das condições de utilização, para quem já tinha conta (`TransversalAcceptance`): o ecrã
+// «Atualizámos as condições de utilização», aceitar, e continuar só para consultar. Só `auth`: é da conta, não de
+// uma organização, e quem ainda não confirmou o email também a pode aceitar. Numa sessão de suporte, aceitar e adiar
+// são recusados (EnforceSupportSessionAccountBoundaries).
+Route::middleware(['auth'])->group(function () {
+    Route::get('condicoes-de-utilizacao/atualizacao', [LegalAcceptanceController::class, 'show'])->name('legal-acceptance.show');
+    Route::middleware('throttle:10,1,legal-acceptance')->post('condicoes-de-utilizacao/atualizacao', [LegalAcceptanceController::class, 'store'])->name('legal-acceptance.store');
+    Route::post('condicoes-de-utilizacao/atualizacao/consultar', [LegalAcceptanceController::class, 'defer'])->name('legal-acceptance.defer');
+});
 
 // Not tenant data — the changelog is the same for everyone, so it stays
 // outside the 'organization' group (no tenant resolution needed).
@@ -1284,6 +1298,20 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('timetable-imports/confirm', [TimetableImportController::class, 'confirm'])
             ->middleware('usage:import_export')
             ->name('timetable-imports.confirm');
+    });
+
+    // P8.2 (D2): a biblioteca PESSOAL de descritores (consolidadas, dificuldades, orientações), que o
+    // seletor rápido oferece onde se escreve a observação de um aluno num elemento de avaliação.
+    // Transversal, sem turma no caminho; só o dono altera (ReportLibraryEntryPolicy, 404 aos outros);
+    // nenhuma escrita numa sessão de suporte técnico. Os literais antes do curinga.
+    Route::middleware('module:instruments')->group(function () {
+        Route::get('descritores', [DescriptorLibraryController::class, 'index'])->name('descriptors.index');
+        Route::get('descritores/seletor', [DescriptorLibraryController::class, 'picker'])->name('descriptors.picker');
+        Route::post('descritores', [DescriptorLibraryController::class, 'store'])->middleware('throttle:60,1,descriptor-store')->name('descriptors.store');
+        Route::put('descritores/{descriptor}', [DescriptorLibraryController::class, 'update'])->middleware('throttle:60,1,descriptor-write')->name('descriptors.update');
+        Route::post('descritores/{descriptor}/arquivar', [DescriptorLibraryController::class, 'archive'])->middleware('throttle:60,1,descriptor-write')->name('descriptors.archive');
+        Route::post('descritores/{descriptor}/reativar', [DescriptorLibraryController::class, 'restore'])->middleware('throttle:60,1,descriptor-write')->name('descriptors.restore');
+        Route::put('descritores/{descriptor}/partilha', [DescriptorLibraryController::class, 'share'])->middleware('throttle:60,1,descriptor-write')->name('descriptors.share');
     });
 
     // Instruments and the grading grid. Created inside a class; the grid is the

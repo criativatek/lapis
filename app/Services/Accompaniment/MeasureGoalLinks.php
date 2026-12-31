@@ -14,6 +14,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasureReferences;
 use App\Support\Interventions\MeasuresReachingEnrollment;
+use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -331,6 +332,7 @@ final class MeasureGoalLinks
 
     private function enabled(): bool
     {
-        return $this->entitlements->allows('accompaniment');
+        // Numa sessão de suporte, os objetivos do acompanhamento não se leem (área reservada).
+        return $this->entitlements->allows('accompaniment') && ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT);
     }
 }

@@ -116,6 +116,7 @@ class BuildImportPlan
         private readonly BuildStudentNotebookEntriesPlan $studentNotebookPlan,
         private readonly BuildCollaborationRequestsPlan $collaborationRequestsPlan,
         private readonly BuildPedagogicalResourcesPlan $resourcesPlan,
+        private readonly BuildDescriptorsPlan $descriptorsPlan,
         private readonly BuildHigherEducationPlan $higherEducationPlan,
     ) {}
 
@@ -443,6 +444,9 @@ class BuildImportPlan
         // only into a PERSONAL organization, for the same account. The references follow them.
         $resources = $this->resourcesPlan->build($canonical['pedagogical_resources'] ?? [], $destination, $actor);
 
+        // Schema v61 (P8.2) — the exporter's own descriptors: for the same account, private, in any destination.
+        $descriptors = $this->descriptorsPlan->build($canonical['descriptors'] ?? [], $destination, $actor);
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -498,6 +502,7 @@ class BuildImportPlan
             $studentNotebook['rows'],
             $collaborationRequests['rows'],
             $resources['rows'],
+            $descriptors['rows'],
             $recordFollowups['rows'],
         );
 

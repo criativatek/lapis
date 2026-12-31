@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
+import { X } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { commentDraftOwner, sameComment, useCommentDraft } from '@/composables/useCommentDraft';
+import DescriptorPicker from './DescriptorPicker.vue';
 
 // Espelha InstrumentStudentComment::BODY_MAX_LENGTH (PHP).
 const BODY_MAX_LENGTH = 10000;
@@ -17,6 +19,10 @@ const BODY_MAX_LENGTH = 10000;
  * apaga. Com `only: []` a página não recarrega, por isso a versão nova (que o
  * servidor incrementa) é devolvida ao dono através de `saved`: sem ela, a
  * gravação seguinte seguia com a antiga e era recusada como conflito.
+ *
+ * P8.2: o seletor rápido de descritores (recolhido) acrescenta ao rascunho o texto de um descritor da
+ * biblioteca pessoal, como se o professor o tivesse escrito — fica no rascunho guardado, e só se
+ * grava com «Guardar».
  */
 const props = withDefaults(defineProps<{
     url: string;
@@ -107,6 +113,18 @@ function onDraftInput(value: string | number): void {
     emit('draft-change', storedDraft.hasUnsaved(props.body));
 }
 
+/** P8.2: o texto com o descritor escolhido; nunca acima do limite da observação. */
+function onPickDescriptor(text: string): void {
+    if (text.length > BODY_MAX_LENGTH) {
+        error.value = `A observação tem no máximo ${formatCount(BODY_MAX_LENGTH)} caracteres: o descritor não cabe.`;
+
+        return;
+    }
+
+    error.value = null;
+    onDraftInput(text);
+}
+
 function discardDraft(): void {
     storedDraft.clear();
     draft.value = props.body ?? '';
@@ -129,6 +147,43 @@ function blockWhileBusy(event: Event): void {
     if (busy.value) {
         event.preventDefault();
     }
+}
+
+/** O topo do diálogo: a partir dele encontra-se o próprio diálogo, onde o foco espera enquanto o texto não chega. */
+const headerRef = ref<HTMLElement | null>(null);
+
+/**
+ * Ao abrir (também quando o diálogo já nasce aberto), o foco vai para a caixa de texto e nunca para
+ * o «×»: escrever um espaço ou carregar em Enter no «×» fechava o diálogo.
+ *
+ * O FOCO NUNCA FICA FORA DO DIÁLOGO. Enquanto o texto gravado se lê (ou se a leitura falhou) a caixa
+ * está desativada e não aceita o foco: sem mais nada, ele ficava na célula da grelha por trás, e o
+ * que se escrevesse mudava uma nota sem se ver. Nesse caso o foco vai para o próprio diálogo
+ * (`role="dialog"`, com o título como nome), e o `watch` acima passa-o à caixa quando o texto chega.
+ */
+function onOpenAutoFocus(event: Event): void {
+    event.preventDefault();
+    void nextTick(() => {
+        const textarea = textareaRef.value?.$el;
+
+        if (props.ready && textarea instanceof HTMLTextAreaElement && !textarea.disabled) {
+            textarea.focus();
+
+            if (document.activeElement === textarea) {
+                return;
+            }
+        }
+
+        const dialog = headerRef.value?.closest<HTMLElement>('[role="dialog"]');
+
+        if (dialog) {
+            if (!dialog.hasAttribute('tabindex')) {
+                dialog.setAttribute('tabindex', '-1');
+            }
+
+            dialog.focus();
+        }
+    });
 }
 
 function onCloseAutoFocus(event: Event): void {
@@ -203,13 +258,24 @@ function save(value: string): void {
 
 <template>
     <Dialog v-model:open="open">
-        <DialogContent class="sm:max-w-md" @close-auto-focus="onCloseAutoFocus"
+        <DialogContent class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md" :show-close-button="false" @open-auto-focus="onOpenAutoFocus" @close-auto-focus="onCloseAutoFocus"
             @escape-key-down="blockWhileBusy"
             @pointer-down-outside="blockWhileBusy"
             @interact-outside="blockWhileBusy"
         >
-            <DialogHeader>
+            <!-- Título e «×» fixos no topo: o diálogo pode ter scroll (P8.2, com o seletor aberto). -->
+            <div ref="headerRef" class="sticky -top-6 z-10 -mx-6 -mt-6 flex items-start justify-between gap-2 bg-background px-6 pt-6 pb-2" data-testid="student-comment-header">
                 <DialogTitle>Observações sobre {{ studentName }}</DialogTitle>
+                <DialogClose
+                    class="relative -mt-1 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:outline-hidden sm:size-8"
+                    :disabled="busy"
+                    data-testid="student-comment-close"
+                >
+                    <X class="size-4" aria-hidden="true" />
+                    <span class="sr-only">Fechar</span>
+                </DialogClose>
+            </div>
+            <DialogHeader class="-mt-2">
                 <DialogDescription>
                     Esta observação pode ser consultada pelos utilizadores autorizados a visualizar a grelha da turma. Não acompanha a grelha quando a copia para outra turma.
                 </DialogDescription>
@@ -233,6 +299,7 @@ function save(value: string): void {
                 @update:model-value="onDraftInput"
                 @keydown="onTextareaKeydown"
             />
+            <DescriptorPicker :text="draft" :disabled="!ready || busy || staleDraft !== null" @update:text="onPickDescriptor" />
             <div class="flex items-start justify-between gap-2 text-xs text-muted-foreground">
                 <p v-if="staleDraft !== null" role="status" data-testid="student-comment-stale">
                     A observação foi alterada depois deste rascunho.

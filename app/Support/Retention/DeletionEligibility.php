@@ -8,6 +8,7 @@ use App\Models\DataExport;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -19,6 +20,9 @@ use Illuminate\Support\Collection;
  */
 final class DeletionEligibility
 {
+    /** Um encerramento devido há mais do que isto, e ainda por executar, está em atraso. */
+    public const OVERDUE_AFTER_HOURS = 24;
+
     public function __construct(
         private readonly ClosureRetention $retention,
         private readonly AcademicYearRetentionClassifier $academicYearClassifier,
@@ -38,6 +42,32 @@ final class DeletionEligibility
             'days_remaining' => $user->scheduled_deletion_at?->isFuture() ? (int) $now->diffInDays($user->scheduled_deletion_at) : 0,
             'eligible' => ! $this->retention->isPersonalAccountRecoverable($user->closure_requested_at, $now),
         ]);
+    }
+
+    /**
+     * Os encerramentos de contas pessoais EM ATRASO: devidos há mais de
+     * OVERDUE_AFTER_HOURS e ainda por executar. `retention:execute` corre todos os dias, por
+     * isso uma conta aqui é uma que foi adiada (um ficheiro que não saiu, ou outra falha) e
+     * precisa de alguém que olhe para ela — ver «Desbloquear um encerramento adiado» em
+     * docs/account-closure.md. Só ids e datas.
+     *
+     * @return Collection<int, array{user_id: int, due_since: CarbonInterface}>
+     */
+    public function overduePersonalClosures(): Collection
+    {
+        $threshold = now()->subHours(self::OVERDUE_AFTER_HOURS);
+
+        return User::query()
+            ->closureRequested()
+            ->whereNull('anonymized_at')
+            ->orderBy('closure_requested_at')
+            ->get(['id', 'closure_requested_at'])
+            ->map(fn (User $user): array => [
+                'user_id' => (int) $user->getKey(),
+                'due_since' => $this->retention->personalAccountDueAt($user->closure_requested_at),
+            ])
+            ->filter(fn (array $row): bool => $row['due_since']->lessThan($threshold))
+            ->values();
     }
 
     /**

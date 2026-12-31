@@ -40,6 +40,7 @@ use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Trial\TrialEligibility;
 use App\Support\Trial\TrialException;
 use App\Support\Trial\TrialPolicy;
+use App\Support\Trial\TrialReminderSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -110,7 +111,7 @@ class PlanController extends Controller
             'offer' => $this->offer->publicPayload(),
             'proDays' => $this->trialPolicy->proDays(),
             'currentPlanName' => $inForce?->plan?->name,
-            'trial' => $state === 'trial_active' ? $this->trialPayload($inForce) : null,
+            'trial' => $state === 'trial_active' ? $this->trialPayload($inForce, $organization) : null,
             'usedTrialBefore' => $state === 'pro_active' ? $usedTrialBefore : null,
             'canRedeemCode' => $request->user()?->can('subscribe', $organization) === true,
             'activeCapabilityBenefits' => $this->activeCapabilityBenefits($organization),
@@ -498,16 +499,23 @@ class PlanController extends Controller
     }
 
     /**
-     * @return array{starts_at: string, ends_at: string, days_remaining: int}
+     * @return array{starts_at: string, ends_at: string, days_remaining: int, starts_on: string, ends_on: string}
      */
-    protected function trialPayload(OrganizationSubscription $trial): array
+    protected function trialPayload(OrganizationSubscription $trial, Organization $organization): array
     {
+        $schedule = app(TrialReminderSchedule::class);
+        $timezone = $organization->timezone ?: (string) config('app.timezone');
+
         return [
             'starts_at' => $trial->starts_at->toIso8601String(),
             'ends_at' => $trial->ends_at->toIso8601String(),
-            // Same computation as ClosureStatusPresenter::present(): future
-            // only, never negative.
-            'days_remaining' => $trial->ends_at->isFuture() ? (int) now()->diffInDays($trial->ends_at) : 0,
+            // Dias civis no fuso da organização — a mesma contagem do aviso de fim
+            // do período experimental, para a página nunca dizer dois números.
+            // Nunca negativo.
+            'days_remaining' => max(0, $schedule->daysLeft($trial->ends_at, $timezone)),
+            // DD/MM/AAAA no fuso da organização, como o aviso.
+            'starts_on' => $schedule->date($trial->starts_at, $timezone),
+            'ends_on' => $schedule->date($trial->ends_at, $timezone),
         ];
     }
 }

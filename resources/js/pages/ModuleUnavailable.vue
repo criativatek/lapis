@@ -93,6 +93,17 @@ const description = computed(() => {
                             :area="experimentalArea.key"
                             :label="requestLabel"
                         />
+                        <!-- Uma restrição da administração: a quem recorrer. -->
+                        <Button
+                            v-else-if="experimentalArea.restricted"
+                            as-child
+                        >
+                            <Link
+                                href="/support/novo"
+                                data-test="experimental-restricted-contact"
+                                >Contactar o suporte</Link
+                            >
+                        </Button>
                         <Button v-else-if="experimentalArea.request" as-child>
                             <Link
                                 :href="experimentalArea.requestUrl"

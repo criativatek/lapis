@@ -7,7 +7,12 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (60) is what GenerateDataExport writes today. Version 60 (grelhas do Ensino Superior, entrega 2) adds,
+ * CURRENT (61) is what GenerateDataExport writes today. Version 61 (P8.2, a biblioteca pessoal de descritores)
+ * adds the collection `descriptors` — the exporter's own descriptors (`ulid`, `author_email`, `dimension`, `text`,
+ * `shared`, `archived`), restored for the same account, private, in any destination (absent in a backup ≤60 ⇒
+ * none). Earlier code refuses a v61 backup.
+ *
+ * Version 60 (grelhas do Ensino Superior, entrega 2) adds,
  * inside `higher_education_grids`, `items[].criterion_note` and `students[].comment`/`comment_version` (both absent
  * in a backup ≤59 ⇒ null/0). Earlier code refuses a v60 backup.
  *
@@ -470,7 +475,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 60;
+    public const int CURRENT = 61;
 
     public const int MINIMUM_SUPPORTED = 2;
 

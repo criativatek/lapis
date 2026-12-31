@@ -173,3 +173,16 @@ Schedule::command('lapis:higher-education-extend')
     ->dailyAt('03:50')
     ->withoutOverlapping()
     ->onFailure($reportFailure('lapis:higher-education-extend'));
+
+// Avisos de fim do período experimental Pro (config/trial.php): regista a etapa em vigor de cada
+// período e envia os dois emails do calendário (7 dias antes e no fim). De hora a hora, aos 25
+// minutos, só entre as 08:00 e as 21:00 de Lisboa — os emails nunca chegam de madrugada, e fica
+// fora da janela das cópias de segurança. O aviso na aplicação não depende disto: calcula-se no
+// momento. Idempotente e seguro em simultâneo (unicidade por etapa e bloqueio do envio); com
+// LAPIS_TRIAL_REMINDERS_ENABLED=false não faz nada.
+Schedule::command('trial:send-reminders')
+    ->hourlyAt(25)
+    ->between('08:00', '21:00')
+    ->timezone('Europe/Lisbon')
+    ->withoutOverlapping(30)
+    ->onFailure($reportFailure('trial:send-reminders'));

@@ -168,9 +168,20 @@ class FounderStanding
      */
     public function paidCoverage(Organization $organization): ?CarbonInterface
     {
+        return $this->paidCoverageFrom($this->payments($organization));
+    }
+
+    /**
+     * A mesma leitura, sobre pagamentos já carregados (todos os da organização,
+     * por `paid_at` e `id`) — para quem lê várias contas de uma vez.
+     *
+     * @param  Collection<int, SubscriptionPayment>  $payments
+     */
+    public function paidCoverageFrom(Collection $payments): ?CarbonInterface
+    {
         $coveredUntil = null;
 
-        foreach ($this->periodPayments($this->payments($organization)) as $payment) {
+        foreach ($this->periodPayments($payments->sortBy([['paid_at', 'asc'], ['id', 'asc']])->values()) as $payment) {
             [, $ends] = $this->periodOf($payment, $coveredUntil);
 
             if ($ends !== null && ($coveredUntil === null || $ends->greaterThan($coveredUntil))) {

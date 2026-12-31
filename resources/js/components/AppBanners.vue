@@ -6,6 +6,7 @@ import ClosureBanners from '@/components/ClosureBanners.vue';
 import OrganizationSwitchGuard from '@/components/OrganizationSwitchGuard.vue';
 import PrivacyNotice from '@/components/PrivacyNotice.vue';
 import SupportReplyBanner from '@/components/SupportReplyBanner.vue';
+import TrialNoticeStrip from '@/components/trial/TrialNoticeStrip.vue';
 import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
 import { whenExitStarts } from '@/lib/whenExitStarts';
 
@@ -22,10 +23,19 @@ import { whenExitStarts } from '@/lib/whenExitStarts';
  *
  * Ordem deliberada: acesso técnico (âmbar, o mais grave — alguém está dentro
  * da conta) → privacidade → encerramento (vermelho) → resposta do suporte
- * (azul, informativa) → tarefa em espera do perfil (azul, só no separador
- * onde o professor saiu de uma tarefa para tratar do perfil).
+ * (azul, informativa) → fim do período experimental Pro (azul-céu, uma linha,
+ * dispensável; nunca no Painel nem no Plano, onde o aviso já é a página) →
+ * tarefa em espera do perfil (azul, só no separador onde o professor saiu de
+ * uma tarefa para tratar do perfil).
  */
-const impersonating = computed(() => usePage().props.impersonating as { name?: string } | null);
+const page = usePage();
+const impersonating = computed(() => page.props.impersonating as { name?: string } | null);
+
+// Quem escolheu continuar só para consultar, com as condições atualizadas por aceitar (fora de uma sessão de
+// suporte, onde quem aceita é o titular). A chave só existe nesse estado.
+const legalAcceptancePending = computed(
+    () => !impersonating.value && page.props.legalAcceptancePending === true,
+);
 
 function stopImpersonating(): void {
     whenExitStarts('/impersonate/stop', forgetTeacherWorkOnExit);
@@ -43,9 +53,20 @@ function stopImpersonating(): void {
             Terminar acesso
         </button>
     </div>
-    <PrivacyNotice />
+    <div
+        v-if="legalAcceptancePending"
+        class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-border bg-muted/60 px-4 py-2 text-center text-sm"
+        role="status"
+        data-test="legal-acceptance-banner"
+    >
+        <span>Tem as condições de utilização atualizadas por aceitar. Até lá, ficam suspensas a criação e a alteração de informação (incluindo a exportação das pautas para o INOVAR); consultar, exportar, apagar e as opções de privacidade continuam disponíveis.</span>
+        <a href="/condicoes-de-utilizacao/atualizacao" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center font-medium underline sm:min-h-0">Rever e aceitar<span class="sr-only"> (abre num separador novo)</span></a>
+    </div>
+    <!-- Com a aceitação pendente, só essa faixa: os avisos de versões voltam a aparecer depois de aceitar. -->
+    <PrivacyNotice v-if="!legalAcceptancePending" />
     <ClosureBanners />
     <SupportReplyBanner />
+    <TrialNoticeStrip />
     <!-- Tarefa em espera enquanto se trata do perfil de avaliação (F1). -->
     <ProfileReturnBanner />
     <OrganizationSwitchGuard />

@@ -178,6 +178,68 @@ email do titular — o mínimo para gerir uma subscrição.
 CSV da listagem, **respeitando os filtros no ecrã**, só para superadmin, com BOM UTF-8
 (senão o Excel abre «Condição» como mojibake) e sem uma única coluna pedagógica.
 
+### Períodos experimentais Pro
+
+Na listagem, a coluna **«Período experimental»** de cada conta que o teve: início e fim
+(DD/MM/AAAA, no fuso da organização), os dias que faltam, os avisos já comunicados (etapa,
+data, estado do email ou «Enviado em …» quando houve envio, se foi dispensado), o próximo
+aviso previsto e o resultado («Em curso», «Aderiu ao Pro», «Pro por oferta (voucher)», «Pro
+por concessão administrativa», «Pro sem pagamento registado», «Passou ao Institucional»,
+«Regressou ao Base», «Conta suspensa», «Sem plano em vigor»); e, quando a conta não
+recebe avisos, porquê (conta de teste, em encerramento, suspensa). O filtro **«Período
+experimental»** mostra as contas cujo período em vigor termina nas próximas 24 horas, ou até
+ao fim do 3.º / 7.º dia civil — a contagem em dias dos avisos, para «7 dias» apanhar quem está
+na etapa dos 7 dias. Em **Contas**, um resumo (fim, dias, próximo aviso).
+
+O bloco **«Períodos experimentais Pro»**: ativos agora, terminados, conversões para Pro,
+taxa de conversão e regresso ao Base. O intervalo «Início desde/até» aplica-se aqui ao
+**fim** do período experimental. Tudo sai das subscrições e do registo dos avisos
+(`trial_reminders`) — nenhum rastreamento novo. **Aderiu ao Pro** (conversão) exige
+**pagamento**: um pagamento recebido no dia civil (Lisboa) do início do período experimental ou
+depois. Um Pro por voucher `free_until` é «Pro por oferta (voucher)» e
+conta à parte, fora da taxa de conversão; uma concessão administrativa é «Pro por concessão
+administrativa»; um Pro mudado à mão sem condição nem pagamento é «Pro sem pagamento
+registado»; o Institucional é «Passou ao Institucional». A exportação CSV leva as mesmas
+colunas do período experimental. É a mesma regra na linha de cada conta e no agregado
+(`TrialNotices::outcomeOf`), e as contas de teste, demonstração e internas não contam nos
+indicadores. Código:
+`App\Support\Trial\TrialBackoffice`.
+
+**Envio dos emails.** `trial:send-reminders` corre de hora a hora (aos 25 minutos) entre as
+08:00 e as 21:00 de Lisboa. `php artisan trial:send-reminders --dry-run` conta, por etapa,
+as contas que lá estão agora, sem registar nem enviar. Desligar sem publicar:
+`LAPIS_TRIAL_REMINDERS_ENABLED=false` (tudo) ou `LAPIS_TRIAL_REMINDER_EMAILS_ENABLED=false`
+(só os emails), e `php artisan config:cache`. Um email em «Email em envio» que não passa a
+«enviado» é um processo que morreu a meio: **não se reenvia** (não se sabe se saiu); o aviso
+continua na aplicação. Um envio que falha volta a tentar-se 1 h, 4 h e 12 h depois (dentro da
+validade da etapa); esgotadas as quatro tentativas, fica **«Email falhou»** — nunca passa a «sem
+email» —, e a passagem em que um envio falha termina como falhada (o `onFailure` do agendamento
+regista-a). As passagens que só esperam pelo espaçamento terminam bem.
+
+**Sem retroativos na ativação.** Nenhum email sai de uma etapa que começou antes do primeiro dia
+em que o mecanismo correu: `LAPIS_TRIAL_REMINDERS_ACTIVE_SINCE` (AAAA-MM-DD) ou, sem valor, o dia
+do primeiro registo em `trial_reminders`. O aviso na aplicação mostra sempre a etapa do momento
+(incluindo «terminou», até 7 dias). Se o dia civil do fim mudar, a etapa recomeça para a nova
+data (uma mudança de hora no mesmo dia não conta): o aviso
+volta (mesmo que tenha sido dispensado) e o email da etapa pode sair de novo, com a data nova.
+
+**Dia civil do fim.** A comparação que decide se a data do fim mudou usa o dia em Lisboa
+(`TrialReminderRecorder::sameEndDay`), não o fuso da organização. Para uma conta nos Açores,
+um fim entre as 00:00 e a 01:00 de Lisboa cai noutro dia local: uma mudança de hora nessa
+faixa pode recomeçar (ou não) a etapa de forma diferente do calendário local, que conta no fuso
+da organização. Não muda o que o aviso diz nem quando aparece.
+
+**Limitação conhecida.** O aviso «terminou» (e o seu email, até 48 horas depois) aparece sempre
+que o período experimental acabou e a conta está no Base — também quando acabou antes do tempo
+porque um operador passou a conta ao Base, ou porque foi suspensa e reativada dentro de 7 dias.
+O que diz («a sua conta regressou ao plano Base») é verdade nesses casos; o esquema não distingue
+um fim antecipado de um fim natural.
+
+**Reverter.** Desligar sem publicar com `LAPIS_TRIAL_REMINDERS_ENABLED=false` (e
+`config:cache`), ou reverter o código, **mantendo a tabela** `trial_reminders`: a migração
+recusa-se a apagá-la com registos (é a prova do que foi comunicado), e a tabela sem o código não
+afeta nada.
+
 ## Acesso técnico / Impersonar (suporte)
 
 No detalhe de uma conta, «Iniciar acesso técnico» faz o operador ver a app **como aquele
@@ -569,20 +631,46 @@ nem versões de plano.
      mudadas) fecha-se como aprovado, ligado à concessão e à aceitação nova
      (`experimental_area.request_self_activated`). O site, a Ajuda, o Plano, o ecrã de área
      indisponível e a página das condições dizem «Ativar o acesso experimental».
-     **Uma recusa não impede ativar depois:** em `self_service`, quem teve um pedido recusado (ou
-     encerrado sem decisão, ou retirado) pode ativar a área como qualquer outra conta pessoal, e o
-     ecrã di-lo («Agora pode ativar a área…»). Para tirar a área a uma conta que já aderiu,
-     revoga-se a concessão na ficha comercial da conta (Admin › Comercial › conta › atribuições,
-     «Revogar»; `admin.accounts.capability-grants.revoke`): a área fecha e, com uma concessão do
-     módulo revogada, a conta deixa de poder pedir ou ativar (`ExperimentalAreaActivation`). Não há
-     na interface um bloqueio prévio de uma conta que ainda não aderiu. No
+     **Uma restrição da administração não se ultrapassa ativando**:
+     em `self_service`, a conta pessoal não ativa enquanto houver uma restrição por levantar
+     (`ExperimentalAreaActivation::restriction()`, lida dentro da transação, depois do bloqueio
+     da organização que a recusa, a aprovação e o levantar também tomam primeiro):
+     - **um pedido RECUSADO pela plataforma** sem nenhum pedido aprovado depois e sem a recusa
+       levantada. Um pedido retirado pelo professor ou encerrado sem decisão não é restrição; um
+       pedido novo depois da recusa (no modo `request`) também não a levanta.
+       **Levanta-se** em Admin › Áreas experimentais, no pedido recusado, com «Levantar a
+       recusa» (`POST /admin/experimental-access/{pedido}/lift-decline`,
+       `DecideExperimentalAccessRequest::liftDecline`): o pedido continua «Recusado» e ficam a
+       data e quem levantou (`decline_lifted_at`, `decline_lifted_by`;
+       `experimental_area.request_decline_lifted`, um por pedido). Com várias recusas por
+       levantar na mesma conta e área, a linha di-lo («Esta conta tem N recusas por levantar»)
+       e o botão levanta-as todas de uma vez. Nunca na conta do próprio operador e nunca numa
+       sessão de suporte. Aprovar um pedido posterior também a levanta (a recusa não impede a
+       plataforma de aprovar). Nada se concede ao levantar: o professor ativa, aceitando as
+       condições em vigor;
+     - **uma concessão do módulo revogada** — **não se levanta**: uma revogação fica para
+       sempre na história e a conta não volta a poder pedir nem ativar a área pelo próprio.
+       Para lhe dar de novo a área, só uma concessão manual na ficha comercial (Admin ›
+       Comercial › conta › atribuições), que não passa pela aceitação destas condições nem pela
+       declaração de responsabilidade — e que, quando expira, deixa a conta outra vez sem
+       ativação;
+     - **uma exceção que desliga o módulo** (`enabled=false`) — levanta-se retirando-a ou
+       pondo-a a `enabled=true` na mesma ficha;
+     - **a conta suspensa, a encerrar ou desativada** — levanta-se repondo a subscrição ou a
+       conta.
+     O professor vê, no ecrã do pedido, no Plano e no ecrã de área indisponível, «A ativação desta
+     área não está disponível para esta conta. Se pensa que é um engano, contacte o suporte.»,
+     com «Contactar o suporte» (`restricted` em `ExperimentalAreaRequestState`), sem o motivo.
+     No modo `request`, um pedido recusado continua a deixar pedir de novo. Para tirar a área a
+     uma conta que já aderiu, revoga-se a concessão na ficha comercial da conta
+     (`admin.accounts.capability-grants.revoke`). No
      Backoffice, um pedido fechado pela ativação aparece como «Aprovado · fechado pela ativação do
      professor».
    - Auditoria só com ids: `experimental_area.requested`, `experimental_area.request_withdrawn`,
      `experimental_area.conditions_accepted`, `experimental_area.activated` e
      `experimental_area.request_self_activated` (na organização),
-     `experimental_area.request_approved`, `…request_declined`, `…request_cancelled` e
-     `…requests_approved_in_bulk` (plataforma).
+     `experimental_area.request_approved`, `…request_declined`, `…request_cancelled`,
+     `…request_decline_lifted` e `…requests_approved_in_bulk` (plataforma).
 
    **Ordem de ativação** (cada passo só depois de o anterior estar em produção e verificado):
    0. **A versão da Política e do Acordo que descreve a área em vigor**

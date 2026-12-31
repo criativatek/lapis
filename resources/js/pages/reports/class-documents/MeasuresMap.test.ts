@@ -13,6 +13,7 @@ vi.mock('@inertiajs/vue3', () => ({
         setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()),
     }),
     router: { get: routerGet },
+    usePage: () => ({ props: {} }),
 }));
 
 const wrappers: VueWrapper[] = [];

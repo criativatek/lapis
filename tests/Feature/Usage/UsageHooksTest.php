@@ -190,10 +190,14 @@ class UsageHooksTest extends TestCase
                 'content' => 'Texto.',
             ])->assertForbidden();
 
-        // ...e mesmo uma ação que o suporte consegue fazer não deixa rasto.
+        // ...e mesmo uma ação que o suporte consegue fazer não deixa rasto (criar alunos já
+        // não é uma delas: em acesso técnico é recusado).
         $this->asTeacher()->withSession(['impersonator_id' => 999])
-            ->post("/classes/{$class->ulid}/students", ['name' => 'Aluno Suporte'])
-            ->assertRedirect();
+            ->post('/classes', [
+                'label' => '9.º S',
+                'academic_year_id' => $class->academic_year_id,
+                'subject_id' => $class->subject_id,
+            ])->assertSessionHasNoErrors()->assertRedirect();
 
         $this->assertSame(0, UsageEvent::query()->count());
     }

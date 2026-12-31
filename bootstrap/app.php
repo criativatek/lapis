@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EndDueClassSubstitutions;
 use App\Http\Middleware\EnforceSupportSessionAccountBoundaries;
+use App\Http\Middleware\EnforceSupportSessionReservedAreas;
 use App\Http\Middleware\EnsureAccountIsOperational;
 use App\Http\Middleware\EnsureClassroomEnabled;
 use App\Http\Middleware\EnsureClassroomScope;
@@ -17,6 +18,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\KeepSignedInPagesPrivate;
 use App\Http\Middleware\RecordUsage;
+use App\Http\Middleware\RequireCurrentLegalAcceptance;
 use App\Http\Middleware\RequireDemoClass;
 use App\Http\Middleware\RequireHigherEducationConditions;
 use App\Http\Middleware\RequireHigherEducationCreation;
@@ -64,6 +66,11 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureAccountIsOperational::class,
             // Numa sessão de suporte técnico, a segurança da conta do professor não se toca.
             EnforceSupportSessionAccountBoundaries::class,
+            // E as áreas reservadas (Educação Especial e Inclusão) não se leem: 403 também nos GET.
+            EnforceSupportSessionReservedAreas::class,
+            // As condições de utilização atualizadas aceitam-se uma vez, na primeira utilização depois da data; sem a
+            // data não faz nada (TransversalAcceptance). Depois da sessão de suporte: aceitar numa é recusado antes.
+            RequireCurrentLegalAcceptance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
@@ -98,6 +105,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(ResolveOrganization::class, RequireOrganization::class);
         // A recusa das rotas de segurança da conta numa sessão de suporte vem antes dos bindings.
         $middleware->prependToPriorityList(SubstituteBindings::class, EnforceSupportSessionAccountBoundaries::class);
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnforceSupportSessionReservedAreas::class);
         // A guarda das turmas da escola lê a turma JÁ resolvida: depois dos bindings.
         $middleware->appendToPriorityList(SubstituteBindings::class, EnsureSchoolClass::class);
         $middleware->appendToPriorityList(SubstituteBindings::class, EnsureSchoolAcademicYear::class);

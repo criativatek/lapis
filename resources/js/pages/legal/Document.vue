@@ -22,7 +22,8 @@ import { useLightThemeLock } from '@/composables/useLightThemeLock';
  * pesquisa deve reconhecer o mesmo sítio, e deve conseguir sair para o produto.
  */
 
-type Section = { heading: string; body: string[] };
+/** `id`: a âncora permanente de uma secção (p. ex. `/termos#declaracao-de-responsabilidade`). */
+type Section = { heading: string; body: string[]; id?: string };
 
 type Related = { label: string; href: string };
 
@@ -70,6 +71,11 @@ const page = usePage();
 const authenticated = computed(() => page.props.auth.user !== null);
 
 useLightThemeLock();
+
+/** Consultar, guardar e imprimir: o navegador imprime ou guarda em PDF a página tal como está. */
+function printDocument(): void {
+    window.print();
+}
 
 /** «27 de agosto de 2026», a partir de «2026-08-27». */
 function longDate(iso: string): string {
@@ -148,7 +154,7 @@ const identity = computed(() =>
             Saltar para o conteúdo
         </a>
 
-        <LandingHeader :authenticated="authenticated" />
+        <LandingHeader class="print:hidden" :authenticated="authenticated" />
 
         <main
             id="documento"
@@ -217,6 +223,17 @@ const identity = computed(() =>
                     </template>
                 </p>
 
+                <p class="mt-2 text-sm text-muted-foreground print:hidden">
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded underline underline-offset-4 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0"
+                        data-test="legal-print"
+                        @click="printDocument"
+                    >
+                        Imprimir ou guardar em PDF
+                    </button>
+                </p>
+
                 <p
                     class="mt-6 text-lg leading-relaxed text-pretty text-foreground"
                 >
@@ -225,8 +242,12 @@ const identity = computed(() =>
 
                 <section
                     v-for="section in document.sections"
+                    :id="section.id"
                     :key="section.heading"
-                    class="mt-12 border-t border-border/70 pt-8"
+                    class="mt-12 scroll-mt-24 border-t border-border/70 pt-8"
+                    :data-test="
+                        section.id ? `legal-section-${section.id}` : undefined
+                    "
                 >
                     <h2
                         class="text-xl font-semibold tracking-tight text-balance"
@@ -315,6 +336,6 @@ const identity = computed(() =>
             </article>
         </main>
 
-        <LandingFooter :authenticated="authenticated" />
+        <LandingFooter class="print:hidden" :authenticated="authenticated" />
     </div>
 </template>

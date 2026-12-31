@@ -135,7 +135,8 @@ async function save(enrollment: string): Promise<boolean> {
         // O portão do Ensino Superior: diz o motivo e leva onde se resolve, em vez de «tente de novo».
         if (
             response.status === 403 &&
-            reply?.reason === 'higher_education_conditions'
+            (reply?.reason === 'higher_education_conditions' ||
+                reply?.reason === 'legal_acceptance')
         ) {
             failures[enrollment] =
                 `${reply.message ?? 'Não foi possível guardar.'} O texto continua aqui.`;

@@ -8,6 +8,7 @@ use App\Models\EnrollmentStatus;
 use App\Models\Intervention;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Support\SupportSessions\ReservedAreas;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -35,6 +36,14 @@ final class StudentAnchoredMeasures
      */
     public static function constrainLive(Builder $query, ?CarbonInterface $on = null): void
     {
+        // Numa sessão de suporte, as medidas do acompanhamento não existem para quem lê (área
+        // reservada): nem na página da turma, nem nas adaptações, nem nos mapas e nos PDF.
+        if (! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
         $query->studentAnchored()
             ->whereIn($query->getModel()->qualifyColumn('accompaniment_id'), Accompaniment::query()->current($on)->select('id'));
     }

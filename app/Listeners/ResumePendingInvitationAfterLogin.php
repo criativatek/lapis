@@ -4,6 +4,7 @@ namespace App\Listeners;
 
 use App\Actions\Organizations\AcceptOrganizationInvitation;
 use App\Models\User;
+use App\Support\Legal\TransversalAcceptance;
 use App\Support\Organizations\InvitationException;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Session;
@@ -43,6 +44,13 @@ class ResumePendingInvitationAfterLogin
             // The link went stale between "we sent them to register" and "they
             // finished" — nothing to resume, and nothing worth interrupting a
             // successful login/registration over.
+            return;
+        }
+
+        // Sem as condições de utilização em vigor aceites, o convite espera: volta-se a ele depois de as aceitar.
+        if (TransversalAcceptance::required() && ! TransversalAcceptance::isCurrent($user)) {
+            redirect()->setIntendedUrl(route('invitations.show', $token));
+
             return;
         }
 

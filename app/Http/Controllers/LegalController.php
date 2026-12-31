@@ -25,10 +25,12 @@ use Inertia\Response;
  */
 class LegalController extends Controller
 {
-    public function terms(): Response
+    public function terms(Request $request): Response
     {
         return Inertia::render('legal/Document', [
-            'document' => LegalDocuments::terms(),
+            // `?versao=proxima`: a versão anunciada dos Termos (a da Declaração de Responsabilidade do Utilizador),
+            // enquanto o estiver. Fora do anúncio o parâmetro não faz nada.
+            'document' => LegalDocuments::terms($request->query('versao') === 'proxima'),
             'controller' => LegalDocuments::controller(),
         ]);
     }

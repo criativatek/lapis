@@ -48,6 +48,10 @@ class StudentMergeController extends Controller
 
     public function index(Request $request): Response
     {
+        // Em acesso técnico, nem a lista nem a revisão: os cartões e o plano contam e mostram
+        // alunos que só existem pela Educação Especial e Inclusão (área reservada), e unir já é
+        // recusado.
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('merge', Student::class);
 
         $organizationId = (int) $this->currentOrganization->id();
@@ -84,6 +88,7 @@ class StudentMergeController extends Controller
 
     public function review(Request $request): Response
     {
+        $this->refuseDuringImpersonation($request);
         Gate::authorize('merge', Student::class);
 
         [$kept, $absorbed] = $this->resolvePair($request->query('keep'), $request->query('absorb'));
