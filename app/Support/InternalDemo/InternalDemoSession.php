@@ -94,7 +94,9 @@ final class InternalDemoSession
         ]);
 
         // Uma sessão nova: nada da sessão do administrador passa para a conta de demonstração, nem
-        // o histórico cifrado do Inertia (que «Atrás» voltaria a mostrar).
+        // o histórico cifrado do Inertia (que «Atrás» voltaria a mostrar), nem o «lembrar-me» dele
+        // (que, caducada a sessão, voltaria a autenticá-lo sem palavra-passe).
+        Auth::guard('web')->logoutCurrentDevice();
         $session->invalidate();
         $session->regenerateToken();
         Inertia::clearHistory();
@@ -208,7 +210,7 @@ final class InternalDemoSession
         $this->audited[$ask] = true;
     }
 
-    /** @return array{expires_at: string, minutes_left: int}|null para a faixa */
+    /** @return array{expires_at: string, expires_at_epoch: int, minutes_left: int}|null para a faixa */
     public static function banner(): ?array
     {
         if (! self::isActive()) {
@@ -219,6 +221,7 @@ final class InternalDemoSession
 
         return [
             'expires_at' => $expires->format('H:i'),
+            'expires_at_epoch' => $expires->getTimestamp(),
             'minutes_left' => max(0, (int) ceil((($expires->getTimestamp() - CarbonImmutable::now()->getTimestamp()) / 60))),
         ];
     }

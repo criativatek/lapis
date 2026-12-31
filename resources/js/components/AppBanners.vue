@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ProfileReturnBanner from '@/components/assessment/ProfileReturnBanner.vue';
 import ClosureBanners from '@/components/ClosureBanners.vue';
 import OrganizationSwitchGuard from '@/components/OrganizationSwitchGuard.vue';
@@ -31,7 +31,19 @@ import { whenExitStarts } from '@/lib/whenExitStarts';
 const page = usePage();
 const impersonating = computed(() => page.props.impersonating as { name?: string } | null);
 // A sessão de demonstração (conta interna, dados fictícios): nunca é um acesso técnico.
-const demoSession = computed(() => page.props.demoSession as { expires_at: string; minutes_left: number } | null | undefined);
+const demoSession = computed(
+    () => page.props.demoSession as { expires_at: string; expires_at_epoch: number; minutes_left: number } | null | undefined,
+);
+// O aviso do fim conta no navegador: quem está parado a escrever também o vê.
+const nowEpoch = ref(Math.floor(Date.now() / 1000));
+let clock: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+    clock = setInterval(() => (nowEpoch.value = Math.floor(Date.now() / 1000)), 30_000);
+});
+onBeforeUnmount(() => clearInterval(clock));
+const demoMinutesLeft = computed(() =>
+    demoSession.value ? Math.max(0, Math.ceil((demoSession.value.expires_at_epoch - nowEpoch.value) / 60)) : null,
+);
 
 // Quem escolheu continuar só para consultar, com as condições atualizadas por aceitar (fora de uma sessão de
 // suporte, onde quem aceita é o titular). A chave só existe nesse estado.
@@ -57,8 +69,8 @@ function stopImpersonating(): void {
         data-test="demo-session-banner"
     >
         <span>Sessão de demonstração — dados fictícios. Termina às {{ demoSession.expires_at }}.</span>
-        <strong v-if="demoSession.minutes_left <= 5" data-test="demo-session-ending">
-            {{ demoSession.minutes_left <= 1 ? 'Falta menos de 1 minuto: guarde o que estiver a fazer.' : `Faltam ${demoSession.minutes_left} minutos: guarde o que estiver a fazer.` }}
+        <strong v-if="demoMinutesLeft !== null && demoMinutesLeft <= 5" data-test="demo-session-ending">
+            {{ demoMinutesLeft <= 1 ? 'Falta menos de 1 minuto: guarde o que estiver a fazer.' : `Faltam ${demoMinutesLeft} minutos: guarde o que estiver a fazer.` }}
         </strong>
         <button type="button" class="min-h-11 rounded bg-white/15 px-2 py-0.5 text-xs hover:bg-white/25 sm:min-h-6" @click="stopDemoSession">
             Sair da demonstração

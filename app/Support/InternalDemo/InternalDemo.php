@@ -114,10 +114,18 @@ final class InternalDemo
             return;
         }
 
-        if (preg_match(self::FICTITIOUS_STUDENT, (string) $identity->display_name) !== 1
-            || $identity->photo_path !== null
-            || $identity->birth_date !== null) {
-            throw ValidationException::withMessages(['name' => (string) __('Na conta de demonstração, os alunos chamam-se «Fictícia N» ou «Fictício N» (N é um número) e não têm fotografia nem data de nascimento.')]);
+        $message = (string) __('Na conta de demonstração, os alunos chamam-se «Fictícia N» ou «Fictício N» (N é um número) e não têm fotografia, data de nascimento nem número de processo.');
+        // A chave do campo que o ecrã mostra: o nome, a fotografia, a data ou o número.
+        $field = match (true) {
+            preg_match(self::FICTITIOUS_STUDENT, (string) $identity->display_name) !== 1 => 'name',
+            $identity->photo_path !== null => 'photo',
+            $identity->birth_date !== null => 'birth_date',
+            $identity->school_number !== null && $identity->school_number !== '' => 'school_number',
+            default => null,
+        };
+
+        if ($field !== null) {
+            throw ValidationException::withMessages([$field => $message]);
         }
     }
 

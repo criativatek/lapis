@@ -121,11 +121,11 @@ Há três formas de entrar:
   - dura no máximo `lapis.internal_demo.session_minutes` (60 minutos por omissão), e nunca mais do que a própria sessão do Laravel;
   - mostra sempre a faixa «Sessão de demonstração — dados fictícios», com a hora do fim, um aviso nos últimos 5 minutos e «Sair da demonstração»;
   - **só «Sair da demonstração» volta ao administrador**, na ficha da conta. «Terminar sessão», o fim do tempo e qualquer falha fecham a sessão sem deixar ninguém autenticado. Numa gravação, a resposta é um 303, para o navegador não repetir o pedido; num pedido JSON, um 401. Uma sessão terminada que um pedido paralelo volte a gravar é fechada à chegada (`terminada`);
-  - em **cada pedido** (`EnforceInternalDemoSession`) confere-se que não expirou, que quem a abriu continua a ser administrador, que a conta autenticada é a da demonstração e que as invariantes se mantêm. Se alguma coisa falhar, fecha sozinha, com o motivo no rasto, e volta ao Backoffice. É uma falha fechada: um erro a verificar fecha a sessão;
+  - em **cada pedido** (`EnforceInternalDemoSession`) confere-se que não expirou, que quem a abriu continua a ser administrador, que a conta autenticada é a da demonstração e que as invariantes se mantêm. Se alguma coisa falhar, fecha sozinha, com o motivo no rasto, e vai para o ecrã de entrada **sem ninguém autenticado**. É uma falha fechada: um erro a verificar fecha a sessão;
   - nunca chega a outra conta: a conta de demonstração só pertence à sua organização, e o Backoffice e o acesso técnico ficam fora;
   - recusa tudo o que o acesso técnico recusa na conta de um professor (`EnforceSupportSessionAccountBoundaries::refuses()`): palavra-passe, dois fatores, chaves de acesso, perfil, encerramento, apagar a conta e aceitar condições;
   - a exportação e o restauro ficam permitidos, porque só há dados fictícios e é para os experimentar;
-  - recusa também ativar o Superior ou as áreas experimentais, comprar, resgatar códigos, contactar o suporte, ligar uma conta pessoal de IA e o Backoffice. Um teste confere a lista contra todas as rotas;
+  - recusa também ativar o Superior ou as áreas experimentais, comprar, resgatar códigos, contactar o suporte, ligar uma conta pessoal de IA e o Backoffice. Um teste confere que tudo o que o acesso técnico recusa também é recusado aqui; uma rota nova de compra ou de aceitação tem de ser acrescentada à mão (`EnforceInternalDemoSession::REFUSED_ROUTE_NAMES`);
   - o Backoffice limpa o histórico cifrado do Inertia à entrada e à saída, para «Atrás» não voltar a mostrar o que estava antes;
   - fica auditada:
     - à entrada (`admin.demo_session_started`);
@@ -133,7 +133,8 @@ Há três formas de entrar:
     - em cada pedido de IA (`admin.demo_session_ai_request`: a funcionalidade, quem e quando, nunca o conteúdo). Se o rasto não se escrever, o pedido de IA não segue;
     - em cada ação feita durante a sessão: o evento leva `demo_session_id`.
   - Limite: se o navegador for simplesmente fechado, a saída só fica registada no pedido seguinte, ou não fica, se ele nunca chegar. O tempo máximo continua a valer.
-- **Alunos sempre fictícios, na escrita.** Na organização de demonstração, gravar um aluno com outro nome, com fotografia ou com data de nascimento é recusado com uma mensagem, venha de onde vier: criar, importar, restaurar ou fotografar (`StudentIdentity` → `InternalDemo::assertFictitiousStudent`). Nenhum dado real chega a ser gravado. A sessão também o confere depois.
+- **Alunos sempre fictícios, na escrita.** Na organização de demonstração, gravar um aluno com outro nome, com fotografia, com data de nascimento ou com número de processo é recusado com uma mensagem no próprio campo, venha de onde vier: criar, importar, restaurar ou fotografar (`StudentIdentity` → `InternalDemo::assertFictitiousStudent`). Nenhuma identidade real de aluno fica na base. Fica de fora o texto livre que o professor escreva, e os ficheiros carregados antes de confirmar uma importação ficam no disco privado até à limpeza habitual. A sessão também confere os alunos depois.
+- Entrar na sessão faz esquecer o «lembrar-me» do administrador nesse navegador: caducada a sessão, ninguém volta a entrar sem palavra-passe.
 - **Acesso técnico** (Backoffice › a conta › acesso técnico). Fica exatamente como em qualquer outra conta: auditado, e **sem IA** (`AiGateway::refuseSupportSession`). Nenhuma regra das sessões de suporte mudou.
 - **Sem browser:** os comandos e o `tinker`, por exemplo os guiões de ensaio da IA, que correm o caminho do professor sem sessão.
 

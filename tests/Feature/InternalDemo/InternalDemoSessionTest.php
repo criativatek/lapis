@@ -212,6 +212,7 @@ class InternalDemoSessionTest extends TestCase
 
         $this->assertAuthenticatedAs($this->demoUser);
         $this->assertFalse(session()->has('impersonator_id'));
+        $this->assertTrue((bool) session(SessionKey::CLEAR_HISTORY));
         $this->assertSame(1, $this->auditCount('admin.demo_session_started'));
 
         $this->get('/dashboard')->assertOk()
@@ -293,12 +294,12 @@ class InternalDemoSessionTest extends TestCase
         $class = $this->demoClass();
         $before = app(CurrentOrganization::class)->runFor($this->demo, fn (): int => StudentIdentity::query()->count());
 
-        foreach ([['name' => 'Maria Real'], ['name' => 'Fictícia 99', 'birth_date' => '2013-05-01']] as $data) {
+        foreach (['name' => ['name' => 'Maria Real'], 'birth_date' => ['name' => 'Fictícia 99', 'birth_date' => '2013-05-01']] as $field => $data) {
             try {
                 app(CurrentOrganization::class)->runFor($this->demo, fn () => app(StudentEnrollmentService::class)->enrollNew($class, $data));
                 $this->fail('O aluno devia ter sido recusado.');
             } catch (ValidationException $exception) {
-                $this->assertArrayHasKey('name', $exception->errors());
+                $this->assertArrayHasKey($field, $exception->errors());
             }
         }
 
@@ -401,7 +402,10 @@ class InternalDemoSessionTest extends TestCase
         ]);
         $response = $this->putJson('/settings/lapis-presence', ['presence' => 'normal']);
         $this->assertNotSame('legal_acceptance', $response->json('reason'));
-        $this->assertNotSame(403, $response->status());
+        $this->assertNotContains($response->status(), [401, 403]);
+        // E a sessão continua: não foi um fecho por outro motivo.
+        $this->assertTrue(InternalDemoSession::isActive());
+        $this->assertAuthenticatedAs($this->demoUser);
 
         $this->assertSame(0, DB::table('legal_acceptances')->count());
         $this->assertNull($this->demoUser->fresh()?->terms_accepted_at);
@@ -437,6 +441,7 @@ class InternalDemoSessionTest extends TestCase
                 '/[\'"]is_internal_demo[\'"]\s*=>\s*+(?!\'boolean\'|\$organization->isInternalDemo\(\))/',
                 '/->is_internal_demo\s*=(?!=)/',
                 '/(update|insert|upsert|updateOrInsert)\([^;]*is_internal_demo/',
+                '/setAttribute\(\s*[\'"]is_internal_demo/',
                 '/set\s+[`"]?is_internal_demo/i',
             ];
 
@@ -455,5 +460,34 @@ class InternalDemoSessionTest extends TestCase
         $source = (string) file_get_contents(app_path('Actions/InternalDemo/ProvisionInternalDemoAccount.php'));
         $this->assertSame(1, substr_count($source, "'is_internal_demo' => true"));
         $this->assertMatchesRegularExpression('/createPersonalOrganization->create\(\$teacher[\s\S]{0,400}\'is_internal_demo\' => true/', $source);
+    }
+
+    #[Test]
+    public function entering_forgets_the_administrators_remember_me(): void
+    {
+        $recaller = auth()->guard('web')->getRecallerName();
+
+        $response = $this->actingAs($this->admin)
+            ->withCookie($recaller, $this->admin->id.'|token-ficticio|hash')
+            ->post("/admin/accounts/{$this->demo->ulid}/demo-session");
+
+        $response->assertRedirect('/dashboard')->assertCookieExpired($recaller);
+        $this->assertAuthenticatedAs($this->demoUser);
+    }
+
+    #[Test]
+    public function a_refused_photo_or_process_number_says_so_on_its_own_field(): void
+    {
+        foreach (['photo' => ['photo_path' => 'x.jpg'], 'school_number' => ['school_number' => '1234']] as $field => $attributes) {
+            $identity = new StudentIdentity;
+            $identity->forceFill(['organization_id' => $this->demo->id, 'display_name' => 'Fictícia 1', ...$attributes]);
+
+            try {
+                InternalDemo::assertFictitiousStudent($identity);
+                $this->fail($field.' devia ter sido recusado.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey($field, $exception->errors());
+            }
+        }
     }
 }

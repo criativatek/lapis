@@ -32,8 +32,6 @@ class EnforceInternalDemoSession
     public const ALLOWED_DESPITE_SUPPORT_RULES = [
         'data-exports.store',
         'data-exports.download',
-        'settings.legal-acceptances.index',
-        'settings.legal-acceptances.show',
     ];
 
     /** @var list<string> */
@@ -46,6 +44,7 @@ class EnforceInternalDemoSession
         'organization.closure.request',
         'impersonate.stop',
         // Condições e áreas: ninguém aceita nem ativa em nome da conta de demonstração.
+        'legal-acceptance.show',
         'legal-acceptance.store',
         'legal-acceptance.defer',
         'higher-education.activation.store',
