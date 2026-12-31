@@ -307,6 +307,39 @@ class HigherEducationConditionsTest extends TestCase
         $this->assertSame(1, $this->acceptances());
     }
 
+    /**
+     * NO CALENDÁRIO DE PRODUÇÃO, com a declaração a 01/01: a adesão feita depois da data não volta a ser pedida pela
+     * versão geral do superior de 04/01, que muda as datas dos Termos, do Acordo e da Política. As datas do superior
+     * não mudam.
+     */
+    public function test_with_the_declaration_on_the_first_the_general_version_of_the_fourth_does_not_ask_again(): void
+    {
+        config([
+            'lapis.legal.terms_responsibility_effective_from' => '2027-01-01',
+            'lapis.legal.material_sharing_effective_from' => '2027-01-01',
+            'lapis.legal.special_education_effective_from' => '2027-01-01',
+            'lapis.legal.higher_education_effective_from' => '2027-01-04',
+            'lapis.legal.higher_education_conditions_published_on' => '2026-12-28',
+        ]);
+        $this->travelTo(CarbonImmutable::parse('2027-01-01 00:00:01', 'Europe/Lisbon'));
+        $this->post(route('legal-acceptance.store'), ['accept_conditions' => '1', 'conditions_text_hash' => TransversalAcceptance::hash()])
+            ->assertRedirect();
+        $this->accept(['version' => Conditions::version(Conditions::SYNTHETIC)])->assertSessionHasNoErrors();
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher));
+        $before = LegalDocuments::documentVersions();
+
+        $this->travelTo(CarbonImmutable::parse('2027-01-04 12:00:00', 'Europe/Lisbon'));
+
+        $after = LegalDocuments::documentVersions();
+        $this->assertSame('2027-01-04', $after['terms_version']);
+        $this->assertNotSame($before['terms_version'], $after['terms_version']);
+        $this->assertNotSame($before['processing_version'], $after['processing_version']);
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher), 'A adesão ao superior continua a valer a 04/01.');
+        $this->assertTrue(TransversalAcceptance::isCurrent($this->teacher));
+        $this->assertTrue(Conditions::canWrite($this->organization, $this->teacher));
+        $this->assertSame(1, $this->acceptances());
+    }
+
     /** Depois da data, a caixa do superior aceita só as suas condições: os Termos, o Acordo e a Política já estão aceites. */
     public function test_after_the_terms_declaration_version_the_box_accepts_only_the_specific_conditions(): void
     {

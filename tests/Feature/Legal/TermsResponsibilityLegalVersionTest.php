@@ -85,8 +85,8 @@ class TermsResponsibilityLegalVersionTest extends TestCase
             'data vazia' => [''],
             'data futura, fora do anúncio' => ['2027-02-20'],
             'data inválida' => ['2027-02-30'],
-            // Já chegou, mas não deixava o anúncio de 7 dias depois de os textos estarem escritos.
-            'véspera da primeira data admissível' => ['2027-01-07'],
+            // Já chegou, mas é anterior à primeira data admissível.
+            'véspera da primeira data admissível' => ['2026-12-31'],
             'data retroativa' => ['2026-12-01'],
         ];
     }
@@ -112,13 +112,63 @@ class TermsResponsibilityLegalVersionTest extends TestCase
     {
         $this->at('2027-01-09 10:00:00');
         Log::spy();
-        $this->date('2027-01-05');
+        $this->date('2026-12-31');
 
         $this->assertFalse(PrivacyVersion::describesTermsResponsibility());
         $this->assertNull(PrivacyVersion::termsResponsibilityDate());
         PrivacyVersion::termsResponsibilityDate();
 
         Log::shouldHaveReceived('warning')->once();
+    }
+
+    /**
+     * A PRIMEIRA DATA ADMISSÍVEL VALE. Com a data a 2027-01-01, como a partilha e a Educação Especial: na véspera nada
+     * muda nos documentos em vigor; a partir das 00:00 a declaração está nos Termos e é a versão que se regista.
+     */
+    #[Test]
+    public function the_first_admissible_date_is_accepted_and_in_force_that_day(): void
+    {
+        $this->assertSame('2027-01-01', PrivacyVersion::TERMS_RESPONSIBILITY_FIRST_DATE);
+        Log::spy();
+        $this->date('2027-01-01');
+
+        $this->at('2026-12-31 23:59:59');
+        $this->assertFalse(PrivacyVersion::describesTermsResponsibility());
+        $this->assertTrue(PrivacyVersion::announcesTermsResponsibility());
+        $this->assertNull($this->declarationSection(LegalDocuments::terms()));
+        $this->assertNull(LegalDocuments::declarationVersion());
+
+        $this->at('2027-01-01 00:00:01');
+        $this->assertTrue(PrivacyVersion::describesTermsResponsibility());
+        $this->assertFalse(PrivacyVersion::announcesTermsResponsibility());
+        $terms = LegalDocuments::terms();
+        $this->assertNotNull($this->declarationSection($terms));
+        $this->assertSame('2027-01-01', $terms['effective_from']);
+        $this->assertSame('2027-01-01', LegalDocuments::termsVersion());
+        $this->assertSame('2027-01-01', LegalDocuments::declarationVersion());
+
+        // A versão geral do superior, a 04/01, muda a data dos Termos; a declaração continua a mesma versão.
+        $this->at('2027-01-04 12:00:00');
+        $this->assertSame('2027-01-04', LegalDocuments::termsVersion());
+        $this->assertSame('2027-01-01', LegalDocuments::declarationVersion());
+        $this->assertNotNull($this->declarationSection(LegalDocuments::terms()));
+
+        Log::shouldNotHaveReceived('warning');
+    }
+
+    /**
+     * OS TERMOS COM A DECLARAÇÃO NÃO FIXAM UM PRAZO DE AVISO: falam de uma antecedência adequada e razoável. O anúncio
+     * na aplicação (ADVANCE_NOTICE_DAYS) é prática interna e não aparece no texto.
+     */
+    #[Test]
+    public function the_terms_with_the_declaration_do_not_fix_a_notice_period(): void
+    {
+        $this->date('2027-01-01');
+        $this->at('2027-01-01 00:00:01');
+
+        $changes = implode(' ', collect(LegalDocuments::terms()['sections'])->firstWhere('heading', 'Alterações a estes Termos')['body']);
+        $this->assertStringContainsString('Quando uma alteração exigir uma nova aceitação, avisamos através da aplicação com uma antecedência adequada e razoável, respeitando os prazos legalmente aplicáveis, e damos a ler a nova versão antes de produzir efeitos', $changes);
+        $this->assertDoesNotMatchRegularExpression('/\d+\s+dias/u', $changes);
     }
 
     #[Test]
@@ -230,13 +280,13 @@ class TermsResponsibilityLegalVersionTest extends TestCase
     #[Test]
     public function the_declaration_text_is_tied_to_its_version(): void
     {
-        $this->date(self::DATE);
-        $this->at('2027-01-08 09:00:00');
+        $this->date('2027-01-01');
+        $this->at('2027-01-01 09:00:00');
 
         $section = $this->declarationSection(LegalDocuments::terms());
 
         $this->assertSame(
-            ['2027-01-08' => 'aef79cb74a134e25501674897e36210c014e70ed83a9061ee5df5553645cdf95'],
+            ['2027-01-01' => 'aef79cb74a134e25501674897e36210c014e70ed83a9061ee5df5553645cdf95'],
             [LegalDocuments::declarationVersion() => hash('sha256', (string) json_encode($section['body'] ?? [], JSON_UNESCAPED_UNICODE))],
             'O texto da Declaração de Responsabilidade mudou: é uma versão nova, com data nova e nova aceitação (docs/legal.md).',
         );

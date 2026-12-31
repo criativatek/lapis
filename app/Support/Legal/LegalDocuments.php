@@ -1019,7 +1019,7 @@ class LegalDocuments
                     'body' => [
                         'Estes Termos podem ser atualizados. A data de entrada em vigor da versão atual está indicada no início desta página, e é essa data que serve de versão.',
                         ...($declaration ? [
-                            'Quando uma alteração exigir uma nova aceitação, avisamos através da aplicação com pelo menos '.PrivacyVersion::ADVANCE_NOTICE_DAYS.' dias de antecedência e damos a ler a nova versão antes de produzir efeitos; a aceitação segue o descrito em «Aceitação e versões destes Termos». Nas restantes alterações materiais, procuraremos avisar através da aplicação ou por email antes de produzirem efeitos.',
+                            'Quando uma alteração exigir uma nova aceitação, avisamos através da aplicação com uma antecedência adequada e razoável, respeitando os prazos legalmente aplicáveis, e damos a ler a nova versão antes de produzir efeitos; a aceitação segue o descrito em «Aceitação e versões destes Termos». Nas restantes alterações materiais, procuraremos avisar através da aplicação ou por email antes de produzirem efeitos.',
                         ] : [
                             'Quando a alteração for material, procuraremos avisar através da aplicação ou por email antes de produzir efeitos.',
                         ]),

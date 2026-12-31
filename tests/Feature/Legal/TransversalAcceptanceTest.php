@@ -229,6 +229,42 @@ class TransversalAcceptanceTest extends TestCase
         $this->assertSame(1, LegalAcceptance::query()->count());
     }
 
+    /**
+     * COM A DATA NA PRIMEIRA ADMISSÍVEL (2027-01-01), no calendário de produção: a partilha e a Educação Especial no
+     * mesmo dia, a versão geral do superior a 04/01. Na véspera nada é pedido; desde as 00:00 quem já tem conta aceita
+     * uma vez, e a versão de 04/01, que muda a data dos Termos sem mudar a declaração, não volta a pedir.
+     */
+    #[Test]
+    public function on_the_first_admissible_date_an_existing_account_is_asked_once_and_not_again_on_the_fourth(): void
+    {
+        config([
+            'lapis.legal.terms_responsibility_effective_from' => '2027-01-01',
+            'lapis.legal.material_sharing_effective_from' => '2027-01-01',
+            'lapis.legal.special_education_effective_from' => '2027-01-01',
+            'lapis.legal.higher_education_effective_from' => '2027-01-04',
+            'lapis.legal.higher_education_conditions_published_on' => '2026-12-28',
+        ]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 23:59:59', (string) config('app.timezone')));
+        $user = User::factory()->create(['terms_version' => '2026-09-03', 'terms_accepted_at' => now()->subMonths(3)]);
+
+        $this->assertFalse(TransversalAcceptance::required());
+        $this->actingAs($user)->get('/dashboard')->assertOk();
+
+        $this->travelTo(CarbonImmutable::parse('2027-01-01 00:00:01', (string) config('app.timezone')));
+        $this->assertTrue(TransversalAcceptance::required());
+        $this->assertSame('2027-01-01', LegalDocuments::declarationVersion());
+        $this->flushHeaders()->get('/dashboard')->assertRedirect(route('legal-acceptance.show'));
+        $this->accept()->assertRedirect('/dashboard');
+        $this->assertSame('2027-01-01', LegalAcceptance::query()->sole()->declaration_version);
+        $this->flushHeaders()->get('/dashboard')->assertOk();
+
+        $this->travelTo(CarbonImmutable::parse('2027-01-04 12:00:00', (string) config('app.timezone')));
+        $this->assertNotSame(LegalAcceptance::query()->sole()->terms_version, LegalDocuments::termsVersion());
+        $this->assertTrue(TransversalAcceptance::isCurrent($user));
+        $this->flushHeaders()->get('/dashboard')->assertOk();
+        $this->assertSame(1, LegalAcceptance::query()->count());
+    }
+
     #[Test]
     public function a_later_version_of_the_terms_that_keeps_the_declaration_asks_nothing(): void
     {
