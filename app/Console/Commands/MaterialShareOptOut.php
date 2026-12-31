@@ -19,7 +19,8 @@ class MaterialShareOptOut extends Command
 
     public function handle(MaterialShareInvitations $invitations): int
     {
-        $email = mb_strtolower(trim((string) $this->argument('email')));
+        $argument = $this->argument('email');
+        $email = is_string($argument) ? mb_strtolower(trim($argument)) : '';
 
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             $this->error('O valor indicado não é um endereço de e-mail válido. Nada foi alterado.');
