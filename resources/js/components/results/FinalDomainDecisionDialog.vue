@@ -66,10 +66,11 @@ const decided = computed(() => {
     return level === null ? null : `${level.code} — ${level.label}`;
 });
 
-// Sem decisão nem proposta, não há nada a «ler»: diz-se isso em vez de «Está a ler-se — —».
+// Sem decisão nem proposta não há nada a «ler» (a lista acima já mostra «—»): o
+// rodapé fica vazio em vez de «Está a ler-se — —».
 const currentSummary = computed(() =>
     decided.value === null && props.reading?.level == null
-        ? 'Ainda sem proposta do Lapispro neste domínio.'
+        ? ''
         : `Está a ler-se ${decided.value ?? proposal.value} — ${decided.value === null ? 'proposta do Lapispro' : 'decisão sua'}.`,
 );
 </script>

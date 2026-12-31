@@ -33,12 +33,21 @@ afterEach(() => {
 });
 
 describe('EvaluationSheetDomainDecisionDialog — rodapé', () => {
-    it('sem decisão nem proposta, diz porquê em vez de «Está a ler-se — —»', async () => {
+    it('sem decisão nem proposta, o rodapé fica vazio em vez de «Está a ler-se — —»', async () => {
         const wrapper = mountWith({ normalized_value: null, scale_level_code: null, scale_level_label: null });
         await flushPromises();
 
-        expect(document.body.textContent).toContain('Sem apreciação — nenhum elemento avaliado a produz.');
-        expect(document.body.textContent).not.toContain('Está a ler-se —');
+        expect(document.body.textContent).not.toContain('Está a ler-se');
+        wrapper.unmount();
+    });
+
+    it('com quantitativo mas sem menção (escala sem bandas), não inventa uma causa', async () => {
+        const wrapper = mountWith({ normalized_value: '72.0', scale_level_code: null, scale_level_label: null });
+        await flushPromises();
+
+        expect(document.body.textContent).toContain('72');
+        expect(document.body.textContent).not.toContain('Está a ler-se');
+        expect(document.body.textContent).not.toContain('nenhum elemento avaliado');
         wrapper.unmount();
     });
 

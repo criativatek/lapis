@@ -71,6 +71,7 @@ export function initializeFlashToast(): void {
                 // Um aviso que propõe o passo seguinte («Seguinte: disciplinas →») é
                 // para ler e decidir: com os 4 s por omissão desaparecia antes disso.
                 options.duration = 12000;
+                options.closeButton = true;
             }
 
             if (data.persistent) {

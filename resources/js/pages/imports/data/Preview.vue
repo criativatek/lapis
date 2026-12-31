@@ -948,6 +948,19 @@ const needingReassignment = computed(() => {
 function countOfRecords(count: number): string {
     return count === 1 ? '1 registo' : `${count} registos`;
 }
+
+/** O subtítulo diz o que se faz neste ecrã, conforme o estado da importação. */
+const headingDescription = computed(() => {
+    switch (props.dataImport.status) {
+        case 'imported':
+            return 'A importação terminou: o resumo do que foi criado está abaixo.';
+        case 'failed':
+        case 'cancelled':
+            return 'Esta importação não foi aplicada. Para tentar de novo, use «Nova importação».';
+        default:
+            return 'Reveja o que esta cópia contém antes de confirmar.';
+    }
+});
 </script>
 
 <template>
@@ -957,7 +970,7 @@ function countOfRecords(count: number): string {
         <div>
             <Heading
                 title="Importar dados"
-                :description="dataImport.status === 'imported' ? 'A importação terminou: o resumo do que foi criado está abaixo.' : 'Reveja o que esta cópia contém antes de confirmar.'"
+                :description="headingDescription"
             />
             <Link
                 href="/data-imports/create"
@@ -993,7 +1006,7 @@ function countOfRecords(count: number): string {
                                     {{ summaryTallyOf(item.key).created }}
                                     {{ summaryTallyOf(item.key).created === 1 ? 'registo criado' : 'registos criados' }} ·
                                     {{ summaryTallyOf(item.key).skipped }}
-                                    ignorados
+                                    {{ summaryTallyOf(item.key).skipped === 1 ? 'ignorado' : 'ignorados' }}
                                 </template>
                                 <template v-else>
                                     {{ summaryCountOf(item.key) }}

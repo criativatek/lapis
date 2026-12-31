@@ -56,8 +56,9 @@ describe('flashToast', () => {
     it('com um passo seguinte, o aviso fica o tempo de o ler e decidir', () => {
         flash({ type: 'success', message: 'Ano letivo guardado.', action: { label: 'Seguinte: disciplinas →', href: '/subjects' } });
 
-        const options = vi.mocked(toast.success).mock.calls[0][1] as { duration?: number };
+        const options = vi.mocked(toast.success).mock.calls[0][1] as { duration?: number; closeButton?: boolean };
         expect(options.duration).toBe(12000);
+        expect(options.closeButton).toBe(true);
     });
 
     it('«Desfazer» é um POST com os registos, e o aviso fica mais tempo', () => {
