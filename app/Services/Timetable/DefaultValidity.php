@@ -54,4 +54,20 @@ final class DefaultValidity
             'label' => $year->label,
         ];
     }
+
+    /**
+     * Sem ano letivo: só o início, HOJE, e o fim em aberto. Para os apoios de quem só acompanha alunos
+     * (sem turmas nem ano letivo), que de outro modo nasceriam «sem limite» e reclamariam as semanas
+     * anteriores à sua criação.
+     *
+     * @return array{starts_on: string, ends_on: string, label: string}
+     */
+    public function fromToday(): array
+    {
+        return [
+            'starts_on' => $this->currentOrganization->get()->today()->toDateString(),
+            'ends_on' => '',
+            'label' => '',
+        ];
+    }
 }
