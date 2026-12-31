@@ -1082,6 +1082,25 @@ teste.
 «experimental» ou «por concessão» (é estado comercial, não informação sobre o tratamento); prazos de conservação
 próprios (não há rotina que os aplique).
 
+## Avisos de fim do período experimental Pro
+
+O período experimental Pro tem quatro avisos: 7, 3 e 1 dia antes do fim e no
+próprio fim. Todos aparecem na aplicação (faixa no topo, cartão no Painel,
+Configurações › Plano); dois vão também por email — 7 dias antes e no fim.
+Código: `App\Support\Trial\TrialNotices`, `TrialReminderMessages`,
+`App\Mail\TrialReminderMail`; comando `trial:send-reminders`.
+
+**Os emails são de serviço.** Dizem a data do fim, que a conta regressa ao
+plano Base e que os registos se mantêm, com uma ligação para o Plano a partir
+de `config('app.url')`. Não levam preços, a condição Membro Fundador nem
+convites a aderir; isso fica na aplicação, sempre a partir da configuração
+comercial em vigor. `TrialReminderMail` recebe apenas a etapa e a data, e o
+teste `TrialRemindersTest::the_email_carries_only_service_information_and_a_link_built_from_the_app_url`
+falha se o email passar a conter «€», «Fundador», «Aderir», «Voltar ao Pro»,
+«apenas» ou «desconto». Sem dados de alunos e sem nome; só a contas com o email
+confirmado. A Política passa a nomear estes avisos de serviço na próxima revisão
+dos textos legais.
+
 ## Pontos que continuam a exigir validação jurídica
 
 Escritos de forma prudente, e por confirmar:
