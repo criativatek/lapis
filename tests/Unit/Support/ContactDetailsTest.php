@@ -51,6 +51,11 @@ class ContactDetailsTest extends TestCase
             'etiqueta acentuada, terminação longa' => ['açores.info'],
             'abreviatura antes de .com com hífen' => ['ed.com-premio'],
             'abreviatura antes de .pt com hífen' => ['prof.pt-pt'],
+            'www colado a uma palavra' => ['Visitewww.premio-facil'],
+            'www depois de sublinhado' => ['veja_www.premio'],
+            'www depois de algarismo' => ['1www.premio'],
+            ':// no início' => ['://premio'],
+            ':// solto' => ['abra ://exemplo'],
         ];
     }
 
@@ -106,6 +111,17 @@ class ContactDetailsTest extends TestCase
             'TIC.No' => ['Professor de TIC.No ensino'],
             'Muito.bem' => ['Muito.bem'],
             'M.to' => ['M.to obrigado'],
+            'Aluno/a' => ['Obrigado.Aluno/a'],
+            'Pai/Mãe' => ['Caros.Pai/Mãe'],
+            'Sim/Não' => ['Obrigada.Sim/Não'],
+            'Geol/Fís' => ['Biol.Geol/Fís'],
+            'MACS/Stat' => ['Mat.MACS/Stat'],
+            'Inf/Com' => ['Tec.Inf/Com'],
+            'ET/EM' => ['EV.ET/EM'],
+            'Turma/Coord' => ['Dir.Turma/Coord'],
+            'Agrupamento.Digital' => ['Agrupamento.Digital'],
+            'Projeto.Global' => ['Projeto.Global de leitura'],
+            'Escola.Online' => ['Escola.Online e presencial'],
         ];
     }
 
@@ -157,6 +173,51 @@ class ContactDetailsTest extends TestCase
         $this->assertSame('ana@escola', ContactDetails::contactFragment('Fale com ana@escola'));
         $this->assertSame('912 345 678', ContactDetails::contactFragment('Ligue 912 345 678'));
         $this->assertNull(ContactDetails::linkFragment('Esc.Sec.de Leiria'));
+        // Um disfarce cita-se como foi escrito.
+        $this->assertSame('exemplo [.] com', ContactDetails::linkFragment('Veja exemplo [.] com hoje'));
+        $this->assertSame('premio(dot)xyz', ContactDetails::linkFragment('Abra premio(dot)xyz'));
+    }
+
+    /**
+     * PROPRIEDADE: nenhum texto que a expressão da main (cópia congelada abaixo) recusava passa a ser
+     * aceite. Milhares de textos aleatórios, com semente fixa, feitos de pedaços de endereços e de texto.
+     */
+    #[Test]
+    public function nothing_the_previous_filter_refused_is_accepted_now(): void
+    {
+        $mainHasLink = fn (string $text): bool => preg_match('~(https?:|www\.|://|[a-z0-9-]+\.(com|pt|net|org|io|ly|me|eu)\b)~iu', $text) === 1;
+        $mainIn = fn (string $text): bool => $mainHasLink($text)
+            || preg_match('/[@＠]/u', $text) === 1
+            || preg_match('/(?:\d[\s.\-()]*){9,}/u', $text) === 1;
+
+        $pieces = ['www', 'www.', 'http', 'https:', '://', ':', '/', '.', '.', '.', ' ', ' ', '-', '_', '@', '[.]', '(.)', ' dot ',
+            'com', 'pt', 'net', 'org', 'io', 'ly', 'me', 'eu', 'de', 'es', 'xyz', 'app', 'info', 'Com', 'PT',
+            'Ex', 'mo', 'Sec', 'Dr', 'Prof', 'ª', 'º', 'Agrup', 'Muito', 'bem', 'Obrigada', 'Bom', 'Aluno', 'a',
+            'escola', 'premio', 'ção', 'é', 'Ana', 'M', 'S', 'to', '9', '12', '345', '2026', '(', ')'];
+
+        mt_srand(20260101);
+        $checked = 0;
+
+        for ($index = 0; $index < 5000; $index++) {
+            $text = '';
+            $length = mt_rand(1, 9);
+
+            for ($part = 0; $part < $length; $part++) {
+                $text .= $pieces[mt_rand(0, count($pieces) - 1)];
+            }
+
+            if ($mainHasLink($text)) {
+                $this->assertTrue(ContactDetails::hasLink($text), 'Passou a ser aceite como sem ligação: «'.$text.'»');
+                $checked++;
+            }
+
+            if ($mainIn($text)) {
+                $this->assertTrue(ContactDetails::in($text), 'Passou a ser aceite como sem contacto: «'.$text.'»');
+            }
+        }
+
+        // A amostra tem de ter casos recusados pela main, ou a propriedade não prova nada.
+        $this->assertGreaterThan(500, $checked);
     }
 
     #[Test]

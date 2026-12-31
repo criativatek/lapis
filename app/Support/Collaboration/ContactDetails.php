@@ -54,12 +54,16 @@ final class ContactDetails
      */
     public static function linkFragment(string $text): ?string
     {
-        // A expressão antiga, sobre o texto tal como foi escrito.
-        if (preg_match('~[\p{L}\p{N}_-]+\.(?:'.self::OLD_TLDS.')\b~iu', $text, $old) === 1) {
-            return $old[0];
+        // A expressão antiga inteira, sobre o texto tal como foi escrito: um esquema, `www.`, `://` em
+        // qualquer sítio, e as terminações de sempre. Nada do que ela recusava passa.
+        foreach (['~\S*(?:https?:|www\.|://)\S*~iu', '~[\p{L}\p{N}_-]+\.(?:'.self::OLD_TLDS.')\b~iu'] as $pattern) {
+            if (preg_match($pattern, $text, $old) === 1) {
+                return $old[0];
+            }
         }
 
         $prepared = self::prepared($text);
+        $found = null;
         $boundary = '(?<![\p{L}\p{N}_-])';
 
         foreach ([
@@ -69,11 +73,39 @@ final class ContactDetails
             '~[\p{L}\p{N}_-]+\.(?:'.self::OLD_TLDS.')\b~iu',
         ] as $pattern) {
             if (preg_match($pattern, $prepared, $match) === 1) {
-                return $match[0];
+                $found = $match[0];
+
+                break;
             }
         }
 
-        return self::domainIn($prepared);
+        $found ??= self::domainIn($prepared);
+
+        return $found === null ? null : self::inOriginal($text, $found);
+    }
+
+    /**
+     * O trecho tal como está no texto escrito: um disfarce (`exemplo [.] com`) ou o ponto de uma abreviatura
+     * foram mudados para procurar, e a mensagem cita o que a pessoa escreveu.
+     */
+    private static function inOriginal(string $text, string $fragment): string
+    {
+        if (str_contains($text, $fragment)) {
+            return $fragment;
+        }
+
+        $dot = '(?:\s*(?:\[\s*\.\s*\]|\(\s*\.\s*\)|\{\s*\.\s*\}|\[\s*dot\s*\]|\(\s*dot\s*\)|\s+dot\s+)\s*|\.)';
+        $pattern = '';
+
+        foreach (mb_str_split($fragment) as $character) {
+            $pattern .= match ($character) {
+                '.' => $dot,
+                ' ' => '[\s.]',
+                default => preg_quote($character, '~'),
+            };
+        }
+
+        return preg_match('~'.$pattern.'~iu', $text, $match) === 1 ? $match[0] : $fragment;
     }
 
     /**
@@ -121,8 +153,8 @@ final class ContactDetails
     }
 
     /**
-     * Um nome de domínio no texto já preparado: com caminho (qualquer terminação de letras), com uma
-     * terminação conhecida, ou de uma só letra antes de um encurtador.
+     * Um nome de domínio no texto já preparado: com caminho (terminação em minúsculas), com uma terminação
+     * conhecida, ou de uma só letra antes de um encurtador.
      */
     private static function domainIn(string $prepared): ?string
     {
@@ -132,12 +164,21 @@ final class ContactDetails
         $subdomains = '(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?)*';
         $notFile = '(?!(?:'.self::FILE_EXTENSIONS.')'.$end.')';
 
-        if (preg_match('~'.$boundary.$label.$subdomains.'\.'.$notFile.'\p{L}{2,}/\S*~u', $prepared, $withPath) === 1) {
+        // Com caminho, a terminação em minúsculas («Aluno/a», «Pai/Mãe», «Inf/Com» são texto).
+        if (preg_match('~'.$boundary.$label.$subdomains.'\.'.$notFile.'\p{Ll}{2,}/\S*~u', $prepared, $withPath) === 1) {
             return $withPath[0];
         }
 
-        if (preg_match('~'.$boundary.$label.$subdomains.'\.(?:'.self::KNOWN_TLDS.')'.$end.'~iu', $prepared, $known) === 1) {
-            return $known[0];
+        // Uma palavra com maiúscula, um ponto e outra palavra com maiúscula («Agrupamento.Digital»,
+        // «Projeto.Global») é texto, não um endereço.
+        if (preg_match_all('~'.$boundary.'('.$label.')'.$subdomains.'\.('.self::KNOWN_TLDS.')'.$end.'~iu', $prepared, $matches, PREG_SET_ORDER) > 0) {
+            foreach ($matches as $match) {
+                $words = preg_match('/^\p{Lu}/u', $match[1]) === 1 && preg_match('/^\p{Lu}\p{Ll}{2,}$/u', $match[2]) === 1;
+
+                if (! $words) {
+                    return $match[0];
+                }
+            }
         }
 
         if (preg_match('~'.$boundary.'[a-z0-9]\.(?:'.self::SHORT_LABEL_TLDS.')'.$end.'(?:/\S*)?~iu', $prepared, $short) === 1) {
