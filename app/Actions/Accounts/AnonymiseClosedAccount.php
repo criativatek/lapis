@@ -8,6 +8,7 @@ use App\Actions\Sharing\CrossAccountShares;
 use App\Actions\Timetable\CloseMemberSupports;
 use App\Actions\Usage\ForgetUsageData;
 use App\Models\Accompaniment;
+use App\Models\DescriptorDimension;
 use App\Models\EnrollmentCharacterisation;
 use App\Models\Organization;
 use App\Models\OrganizationType;
@@ -346,6 +347,18 @@ class AnonymiseClosedAccount
             $removed['pedagogical_resource_favourites'] = DB::table('pedagogical_resource_favourites')
                 ->where('user_id', $user->getKey())
                 ->delete();
+
+            // A BIBLIOTECA PESSOAL DE DESCRITORES (P8.2). Na conta pessoal sai inteira: nada aponta
+            // para um descritor (escolhê-lo copia o texto para a observação, que segue o seu próprio
+            // destino), e o texto é do professor. Numa instituição fica como está, com a partilha
+            // que o autor escolheu, como os recursos da biblioteca.
+            if ($personal !== null) {
+                $removed['descriptors'] = DB::table('report_library_entries')
+                    ->where('organization_id', $personal->getKey())
+                    ->where('user_id', $user->getKey())
+                    ->whereIn('kind', DescriptorDimension::kinds())
+                    ->delete();
+            }
 
             // AS MEDIDAS ANCORADAS NO ALUNO (E13, incremento F) da conta pessoal perdem o
             // texto como o resto do acompanhamento: motivo, estratégia, objetivo,

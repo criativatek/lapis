@@ -27,7 +27,7 @@ use Throwable;
  * acesso a uma área experimental, da sua retirada pelo professor e da sua decisão pela plataforma
  * (`experimental-areas.request`, `experimental-areas.request.withdraw`, a ativação pelo próprio
  * `experimental-areas.activate`,
- * `admin.experimental-access.*`) e as de ALSO_COVERED (exceções à aplicação de adaptações, comentários e notas
+ * `admin.experimental-access.*`), da biblioteca pessoal de descritores (`descriptors.*`) e as de ALSO_COVERED (exceções à aplicação de adaptações, comentários e notas
  * dos elementos) recusa com 403 quando a sessão tem `impersonator_id`. As leituras de READS_COVERED
  * (texto de outra conta lido a pedido, em GET) recusam da mesma maneira.
  *
@@ -67,6 +67,8 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         'material-sharing.',
         'instruments.account-shares.',
         'admin.experimental-access.',
+        // P8.2: a biblioteca pessoal de descritores (criar, alterar, arquivar, reativar, partilhar).
+        'descriptors.',
     ];
 
     private const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
@@ -174,6 +176,9 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         }
         foreach (['store', 'revoke'] as $accountShare) {
             $this->assertContains("instruments.account-shares.{$accountShare}", $checked);
+        }
+        foreach (['store', 'update', 'archive', 'restore', 'share'] as $descriptor) {
+            $this->assertContains("descriptors.{$descriptor}", $checked);
         }
         foreach (['approve', 'approve-pending', 'decline', 'cancel'] as $decision) {
             $this->assertContains("admin.experimental-access.{$decision}", $checked);

@@ -58,6 +58,7 @@ use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\Demo\DemoClassController;
 use App\Http\Controllers\Demo\DemoProfileController;
 use App\Http\Controllers\Demo\DemoRecalculationController;
+use App\Http\Controllers\DescriptorLibraryController;
 use App\Http\Controllers\DiaryTagController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\EnrollmentExceptionController;
@@ -1284,6 +1285,20 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('timetable-imports/confirm', [TimetableImportController::class, 'confirm'])
             ->middleware('usage:import_export')
             ->name('timetable-imports.confirm');
+    });
+
+    // P8.2 (D2): a biblioteca PESSOAL de descritores (consolidadas, dificuldades, orientações), que o
+    // seletor rápido oferece onde se escreve a observação de um aluno num elemento de avaliação.
+    // Transversal, sem turma no caminho; só o dono altera (ReportLibraryEntryPolicy, 404 aos outros);
+    // nenhuma escrita numa sessão de suporte técnico. Os literais antes do curinga.
+    Route::middleware('module:instruments')->group(function () {
+        Route::get('descritores', [DescriptorLibraryController::class, 'index'])->name('descriptors.index');
+        Route::get('descritores/seletor', [DescriptorLibraryController::class, 'picker'])->name('descriptors.picker');
+        Route::post('descritores', [DescriptorLibraryController::class, 'store'])->middleware('throttle:60,1,descriptor-store')->name('descriptors.store');
+        Route::put('descritores/{descriptor}', [DescriptorLibraryController::class, 'update'])->middleware('throttle:60,1,descriptor-write')->name('descriptors.update');
+        Route::post('descritores/{descriptor}/arquivar', [DescriptorLibraryController::class, 'archive'])->middleware('throttle:60,1,descriptor-write')->name('descriptors.archive');
+        Route::post('descritores/{descriptor}/reativar', [DescriptorLibraryController::class, 'restore'])->middleware('throttle:60,1,descriptor-write')->name('descriptors.restore');
+        Route::put('descritores/{descriptor}/partilha', [DescriptorLibraryController::class, 'share'])->middleware('throttle:60,1,descriptor-write')->name('descriptors.share');
     });
 
     // Instruments and the grading grid. Created inside a class; the grid is the
