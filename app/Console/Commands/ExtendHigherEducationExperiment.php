@@ -25,6 +25,12 @@ class ExtendHigherEducationExperiment extends Command
     public function handle(ActivateExperimentalAccess $activate, Activation $activation): int
     {
         if (! SelfService::enabled()) {
+            // A chave ligada antes de os textos do ensino superior estarem em vigor: nada se
+            // prolonga, e diz-se porquê em vez de sair calado.
+            if (SelfService::switchedOn()) {
+                $this->warn('A chave da ativação autónoma está ligada, mas a versão dos documentos que descreve o ensino superior ainda não está em vigor: nada foi prolongado.');
+            }
+
             return self::SUCCESS;
         }
 

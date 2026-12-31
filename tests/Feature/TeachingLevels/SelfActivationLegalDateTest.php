@@ -3,6 +3,7 @@
 namespace Tests\Feature\TeachingLevels;
 
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
+use App\Actions\Fortify\CreateNewUser;
 use App\Models\CapabilityGrant;
 use App\Models\Organization;
 use App\Models\TeachingLevels;
@@ -154,5 +155,62 @@ class SelfActivationLegalDateTest extends TestCase
                 $this->get('/superior')->assertOk();
             }
         }
+    }
+
+    #[Test]
+    public function the_legal_date_starts_at_midnight_in_lisbon(): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-03 23:59:59', 'Europe/Lisbon'));
+        $this->assertFalse(SelfService::enabled());
+
+        $this->travelTo(Carbon::parse('2027-01-04 00:00:00', 'Europe/Lisbon'));
+        $this->assertTrue(SelfService::enabled());
+    }
+
+    /**
+     * SURFACE BY SURFACE, before the date: everything the key opens behaves as with the key off
+     * (the expectations are those of the «key off» cases of the preference, first access and entry tests).
+     */
+    #[Test]
+    public function before_the_legal_date_every_surface_behaves_as_with_the_key_off(): void
+    {
+        // «Níveis em que leciono».
+        $this->get('/settings/education-levels')->assertForbidden();
+        $this->put('/settings/education-levels', ['teaching_levels' => 'both'])->assertNotFound();
+        $this->get('/settings/profile')->assertInertia(fn ($page) => $page->missing('teachingLevels'));
+
+        // O primeiro acesso: uma conta nova não fica marcada para a pergunta.
+        $created = app(CreateNewUser::class)->create([
+            'name' => 'Docente Fictícia Nova',
+            'email' => 'nova-antes-da-data@example.test',
+            'password' => 'Palavra-passe-Ficticia-2026',
+            'password_confirmation' => 'Palavra-passe-Ficticia-2026',
+        ]);
+        $created->forceFill(['email_verified_at' => now()])->save();
+        $this->assertFalse((bool) $created->refresh()->teaching_levels_prompt);
+        $this->actingAs($created)->get('/primeiro-acesso/niveis')->assertRedirect(route('dashboard'));
+
+        // A entrada no contexto do superior: com acesso e preferência «superior», o Painel é o da escola.
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_platform_admin' => true])->save();
+        app(GrantCapabilitiesDirectly::class)->handle($this->organization, $admin, ['higher_education'], 240, 'Concessão de ensaio');
+        app(Entitlements::class)->flush();
+        $this->actAs($this->teacher, $this->organization);
+        $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page->missing('teachingLevels'));
+        $this->assertNull($this->teacher->refresh()->last_teaching_context);
+    }
+
+    #[Test]
+    public function before_the_legal_date_the_extension_command_extends_nothing_and_says_why(): void
+    {
+        $this->artisan('lapis:higher-education-extend')
+            ->expectsOutputToContain('ainda não está em vigor')
+            ->assertSuccessful();
+
+        config(['lapis.higher_education.self_service_enabled' => false]);
+        $this->artisan('lapis:higher-education-extend')
+            ->doesntExpectOutputToContain('ainda não está em vigor')
+            ->assertSuccessful();
+        $this->assertSame(0, $this->grants());
     }
 }
