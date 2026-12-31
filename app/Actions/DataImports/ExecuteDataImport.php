@@ -85,6 +85,7 @@ class ExecuteDataImport
         private readonly WriteStudentNotebookEntries $studentNotebookWriter,
         private readonly WriteCollaborationRequests $collaborationRequestsWriter,
         private readonly WritePedagogicalResources $resourcesWriter,
+        private readonly WriteDescriptors $descriptorsWriter,
         private readonly WriteHigherEducation $higherEducationWriter,
         private readonly AssertNoSchoolDataInHigherEducation $schoolDataGuard,
         private readonly AuditLog $audit,
@@ -381,6 +382,11 @@ class ExecuteDataImport
                 $this->timetableActivitySessionsWriter->writtenByUlid, $actor,
             );
 
+            // Schema v61 (P8.2) — the actor's own descriptors, private; nothing depends on them.
+            $descriptorsCreated = $this->descriptorsWriter->write(
+                $rows['descriptors'] ?? [], $canonical['descriptors'] ?? [], $organization, $actor,
+            );
+
             // Schema v15 — after the logbook records, whose new ulids the
             // declarations point at. Never runs the alert threshold.
             $followupCounts = $this->recordFollowupsWriter->write(
@@ -456,6 +462,8 @@ class ExecuteDataImport
                 'collaboration_requests_created' => $collaborationRequestsCreated,
                 'pedagogical_resources_created' => $resourcesCreated,
                 'pedagogical_resource_links_created' => $resourceLinksCreated,
+                'descriptors_created' => $descriptorsCreated,
+                'descriptors_not_restored' => count($this->descriptorsWriter->skipped),
                 'timetable_activities_created' => $timetableActivitiesCreated,
                 'timetable_activity_occurrences_created' => $timetableActivitySessionsCreated,
                 'record_followup_cases_created' => $followupCounts['cases'],

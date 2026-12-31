@@ -354,6 +354,9 @@ class GenerateDataExport
         // references in the exporter's goals and sessions (PedagogicalResourceBackupRows).
         $resourceRows = app(PedagogicalResourceBackupRows::class)->for($user);
 
+        // Schema v61 (P8.2) — the exporter's own descriptors (DescriptorBackupRows).
+        $descriptorRows = app(DescriptorBackupRows::class)->for($user);
+
         // Schema v57 — the materials of each record travel inside its row.
         $evidenceRecords = EvidenceRecord::query()->whereIn('class_id', $classIds)->with(['enrollment.student', 'materials'])->get();
 
@@ -730,11 +733,11 @@ class GenerateDataExport
             $assessmentMoments,
             $adaptationExceptions,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks, descriptorRows: $descriptorRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks, descriptorRows: $descriptorRows);
             $sheetBlocks = [];
         }
 
@@ -3155,6 +3158,7 @@ class GenerateDataExport
      * @param  list<array<string, mixed>>  $directCollaborationRows  schema v47: the direct requests between personal accounts the exporter took part in (read-only record)
      * @param  array{regimes?: list<array<string, mixed>>, components?: list<array<string, mixed>>, scores?: list<array<string, mixed>>, improvements?: list<array<string, mixed>>, attempts?: list<array<string, mixed>>, events?: list<array<string, mixed>>, corrections?: list<array<string, mixed>>, grids?: list<array<string, mixed>>}  $higherEducationRows  schema v55/v56: the higher education regimes, components, scores, improvements and exam attempts
      * @param  array{pedagogical_resources: list<array<string, mixed>>, pedagogical_resource_links: list<array<string, mixed>>}|null  $resourceRows  schema v43
+     * @param  list<array<string, mixed>>  $descriptorRows  schema v61: the exporter's own descriptors (P8.2)
      * @param  list<array{material_key: string, label: string|null, hidden: bool, position: int}>  $materialPreferenceRows  schema v57: the exporter's own customisation of the materials catalogue
      * @param  list<array{consequence_ulid: string, fact_ulid: string, created_by: int}>  $consequenceLinks  schema v57: a warning (G2) and the facts that motivated it
      */
@@ -3219,6 +3223,7 @@ class GenerateDataExport
         array $higherEducationRows = [],
         array $materialPreferenceRows = [],
         array $consequenceLinks = [],
+        array $descriptorRows = [],
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
@@ -3287,6 +3292,7 @@ class GenerateDataExport
                 'direct_collaboration_requests',
                 'pedagogical_resources',
                 'pedagogical_resource_links',
+                'descriptors',
                 'higher_education_regimes',
                 'higher_education_components',
                 'higher_education_component_scores',
@@ -3474,6 +3480,10 @@ class GenerateDataExport
             // sessions carried above. Restorable only into a PERSONAL organization, same account.
             'pedagogical_resources' => $resourceRows['pedagogical_resources'] ?? [],
             'pedagogical_resource_links' => $resourceRows['pedagogical_resource_links'] ?? [],
+            // Schema v61 (P8.2, D2) — the exporter's own descriptors (consolidated learning,
+            // difficulties, guidance), the archived ones too; never a colleague's. Restored for the
+            // same account, private, in any destination (the library does not depend on classes).
+            'descriptors' => $descriptorRows,
             // Schema v57 — the exporter's own customisation of the records' materials catalogue
             // (RecordMaterialPreference), never another person's. Restored for the account that
             // imports, only where it has no choice of its own for that material yet.
