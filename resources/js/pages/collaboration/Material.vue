@@ -318,10 +318,23 @@ function confirmRevoke(): void {
                     data e período escolhem-se lá, e tudo continua editável.
                 </p>
             </template>
-            <p v-else class="text-sm text-muted-foreground">
-                Não tem nesta conta nenhuma turma onde possa criar elementos de
-                avaliação.
-            </p>
+            <div
+                v-else
+                class="space-y-2 text-sm text-muted-foreground"
+                data-testid="material-no-classes"
+            >
+                <p>
+                    Ainda não tem nesta conta nenhuma turma onde possa criar
+                    elementos de avaliação. A partilha fica guardada em
+                    «Partilhados comigo»: quando tiver uma turma, copie-a daí.
+                </p>
+                <Link
+                    href="/classes/create"
+                    class="inline-flex min-h-11 items-center font-medium text-blue-700 underline underline-offset-4 dark:text-blue-400"
+                    data-testid="material-create-class"
+                    >Criar o ano letivo e a primeira turma</Link
+                >
+            </div>
             <Button
                 type="button"
                 variant="ghost"

@@ -681,7 +681,30 @@ describe('ShareWithAccountForm, review fixes', () => {
     });
 });
 
+function accountDescription(): string | undefined {
+    return [...document.body.querySelectorAll('p')]
+        .find((element) =>
+            element.textContent?.includes('Só a estrutura é partilhada'),
+        )
+        ?.textContent?.trim();
+}
+
 describe('ShareWithAccountForm, convites a quem não tem conta', () => {
+    it('keeps the dialog description exactly as before while the invitations are off', async () => {
+        const wrapper = mount(ShareInstrumentDialog, {
+            props: { instrumentUlid: 'INS', accountSummary: { count: 0 } },
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-testid="share-instrument"]').trigger('click');
+        await flushPromises();
+
+        // O texto da main, com o espaço depois do ponto («alunos. Com»).
+        expect(accountDescription()).toBe(
+            'Só a estrutura é partilhada; nenhum dado de alunos. Com qualquer professor com conta no Lapispro, de qualquer escola.',
+        );
+    });
+
     it('keeps the account wording while the invitations are off', () => {
         const wrapper = mount(ShareWithAccountForm, {
             props: { instrumentUlid: 'INS' },
@@ -732,8 +755,8 @@ describe('ShareWithAccountForm, convites a quem não tem conta', () => {
         await wrapper.get('[data-testid="share-instrument"]').trigger('click');
         await flushPromises();
 
-        expect(document.body.textContent).toContain(
-            'Com qualquer professor, de qualquer escola, com ou sem conta no Lapispro.',
+        expect(accountDescription()).toBe(
+            'Só a estrutura é partilhada; nenhum dado de alunos. Com qualquer professor, de qualquer escola, com ou sem conta no Lapispro.',
         );
         expect(
             document.body.querySelector(

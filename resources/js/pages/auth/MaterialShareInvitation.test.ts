@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
 import MaterialShareInvitation from './MaterialShareInvitation.vue';
 
-const { passthrough, form } = vi.hoisted(() => ({
+const { passthrough, posted } = vi.hoisted(() => ({
     passthrough: (tag: string) =>
         defineComponent({
             inheritAttrs: false,
@@ -12,40 +12,66 @@ const { passthrough, form } = vi.hoisted(() => ({
                 () =>
                     h(tag, attrs, slots.default?.()),
         }),
-    form: { post: vi.fn() },
+    posted: [] as Array<{ url: string; optOut: boolean }>,
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: () => () => null }),
     Link: passthrough('a'),
-    useForm: (data: Record<string, unknown>) =>
-        reactive({ ...data, processing: false, post: form.post }),
+    router: { flushAll: vi.fn() },
+    useForm: (data: Record<string, unknown>) => {
+        const state: Record<string, unknown> = reactive({
+            ...data,
+            processing: false,
+            post: (url: string) => {
+                posted.push({ url, optOut: Boolean(state.opt_out) });
+            },
+        });
+
+        return state;
+    },
 }));
 
 vi.mock('@/components/TextLink.vue', () => ({ default: passthrough('a') }));
+vi.mock('@/lib/forgetTeacherWorkOnExit', () => ({
+    forgetTeacherWorkOnExit: vi.fn(),
+}));
 vi.mock('@/routes', () => ({
     login: () => '/login',
+    logout: () => '/logout',
     register: () => '/register',
 }));
 vi.mock('@/routes/legal', () => ({ privacy: () => '/privacidade' }));
+vi.mock('@/routes/verification', () => ({
+    send: () => '/email/verification-notification',
+}));
 
 const open = {
     state: 'open' as const,
     senderName: 'Autora Fictícia',
     expiresOn: '29/10/2026',
     canJoin: true,
-    signedIn: false,
-    declineUrl: '/partilhas/convite/TOKEN/recusar',
+    viewer: 'guest' as const,
 };
 
 afterEach(() => {
     vi.clearAllMocks();
+    posted.length = 0;
     window.location.hash = '';
+    document.body.innerHTML = '';
 });
+
+async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function checked(element: Element): boolean {
+    return (element as HTMLInputElement).checked;
+}
 
 /**
  * O convite de partilha a quem não tem conta: quem convida, a validade, criar conta no plano Base ou
- * entrar, e recusar (com o pedido para não receber mais). Nunca o título nem a mensagem.
+ * entrar, recusar e opor-se. Nunca o título nem a mensagem; o endereço da página não tem o token.
  */
 describe('auth/MaterialShareInvitation', () => {
     it('says who invites and until when, and offers to create an account or sign in', () => {
@@ -69,38 +95,60 @@ describe('auth/MaterialShareInvitation', () => {
         ).toBe('/login');
     });
 
-    it('declines with or without the opt-out, through the form of the page', async () => {
+    it('declines without the opt-out by default, through the tokenless address', async () => {
         const wrapper = mount(MaterialShareInvitation, { props: open });
 
-        await wrapper.get('[data-testid="invitation-opt-out"]').setValue(true);
         await wrapper.get('form').trigger('submit');
 
-        expect(form.post).toHaveBeenCalledWith(
-            '/partilhas/convite/TOKEN/recusar',
-            expect.anything(),
-        );
+        expect(posted).toEqual([
+            { url: '/partilhas/convite/recusar', optOut: false },
+        ]);
         expect(
             wrapper.get('[data-testid="invitation-decline"]').classes(),
         ).toContain('min-h-11');
     });
 
-    it('focuses the decline section when opened from the email link', async () => {
+    it('focuses the decline section when opened from the «recuse» link', async () => {
         window.location.hash = '#recusar';
         const wrapper = mount(MaterialShareInvitation, {
             props: open,
             attachTo: document.body,
         });
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await settle();
 
         expect(document.activeElement?.textContent?.trim()).toBe(
             'Recusar o convite',
         );
+        expect(
+            checked(wrapper.get('[data-testid="invitation-opt-out"]').element),
+        ).toBe(false);
         wrapper.unmount();
     });
 
-    it('signed in with another account: no register, only the explanation and the refusal', () => {
+    it('pre-ticks the opt-out when opened from «não quero receber mais convites»', async () => {
+        window.location.hash = '#nao-receber';
         const wrapper = mount(MaterialShareInvitation, {
-            props: { ...open, signedIn: true },
+            props: open,
+            attachTo: document.body,
+        });
+        await settle();
+
+        expect(
+            checked(wrapper.get('[data-testid="invitation-opt-out"]').element),
+        ).toBe(true);
+        expect(document.activeElement?.textContent?.trim()).toBe(
+            'Recusar o convite',
+        );
+        await wrapper.get('form').trigger('submit');
+        expect(posted).toEqual([
+            { url: '/partilhas/convite/recusar', optOut: true },
+        ]);
+        wrapper.unmount();
+    });
+
+    it('signed in with another account: explains, and offers to sign out', () => {
+        const wrapper = mount(MaterialShareInvitation, {
+            props: { ...open, viewer: 'other' },
         });
 
         expect(
@@ -108,15 +156,75 @@ describe('auth/MaterialShareInvitation', () => {
         ).toBe(false);
         expect(
             wrapper.get('[data-testid="invitation-other-account"]').text(),
-        ).toContain('O material só aparece na conta com esse endereço');
+        ).toContain('termine esta sessão e abra de novo a ligação do convite');
+        expect(
+            wrapper.get('[data-testid="invitation-logout"]').attributes('href'),
+        ).toBe('/logout');
         expect(
             wrapper.find('[data-testid="invitation-decline"]').exists(),
         ).toBe(true);
     });
 
-    it('says the refusal was registered, and the opt-out when asked', () => {
+    it('signed in with the address still to confirm: offers to resend the confirmation', () => {
         const wrapper = mount(MaterialShareInvitation, {
-            props: { state: 'declined', optedOut: true },
+            props: { ...open, viewer: 'unverified' },
+        });
+
+        expect(
+            wrapper.get('[data-testid="invitation-resend"]').attributes('href'),
+        ).toBe('/email/verification-notification');
+    });
+
+    it('says where to unblock the sender, or to turn invitations back on', () => {
+        expect(
+            mount(MaterialShareInvitation, {
+                props: { ...open, viewer: 'blocked' },
+            })
+                .get('[data-testid="invitation-blocked"]')
+                .text(),
+        ).toContain('Colaboração › Colegas › Pessoas bloqueadas');
+        expect(
+            mount(MaterialShareInvitation, {
+                props: { ...open, viewer: 'not-accepting' },
+            })
+                .get('[data-testid="invitation-not-accepting"]')
+                .text(),
+        ).toContain('Receber convites de colaboração e partilhas de materiais');
+    });
+
+    it('after declining, still lets the person oppose until the end of the validity', async () => {
+        window.location.hash = '#nao-receber';
+        const wrapper = mount(MaterialShareInvitation, {
+            props: {
+                state: 'declined',
+                optedOut: false,
+                canOptOut: true,
+                expiresOn: '29/10/2026',
+            },
+            attachTo: document.body,
+        });
+        await settle();
+
+        expect(
+            wrapper.get('[data-testid="invitation-declined"]').text(),
+        ).toContain(
+            'Até 29/10/2026, pode ainda pedir para não voltar a receber convites',
+        );
+        expect(document.activeElement?.textContent?.trim()).toBe(
+            'Não receber mais convites',
+        );
+        await wrapper
+            .get('[data-testid="invitation-opt-out-only"]')
+            .trigger('click');
+        expect(posted).toEqual([
+            { url: '/partilhas/convite/recusar', optOut: true },
+        ]);
+        wrapper.unmount();
+    });
+
+    it('says the refusal and the opt-out were registered', () => {
+        const wrapper = mount(MaterialShareInvitation, {
+            props: { state: 'declined', optedOut: true, canOptOut: false },
         });
 
         expect(
@@ -125,16 +233,21 @@ describe('auth/MaterialShareInvitation', () => {
         expect(
             wrapper.get('[data-testid="invitation-opted-out"]').text(),
         ).toContain('Não voltamos a enviar convites');
+        expect(
+            wrapper.find('[data-testid="invitation-opt-out-only"]').exists(),
+        ).toBe(false);
     });
 
-    it('a token that no longer serves gets one page for every case', () => {
+    it('a token that no longer serves gets one page for every case, accepted included', () => {
         const wrapper = mount(MaterialShareInvitation, {
             props: { state: 'invalid' },
         });
 
-        expect(
-            wrapper.get('[data-testid="invitation-invalid"]').text(),
-        ).toContain('Este convite já não está disponível');
+        const text = wrapper.get('[data-testid="invitation-invalid"]').text();
+        expect(text).toContain('Este convite já não está disponível');
+        expect(text).toContain(
+            'ou já foi aceite: nesse caso, entre para o ver em «Partilhados comigo».',
+        );
         expect(wrapper.find('form').exists()).toBe(false);
     });
 });

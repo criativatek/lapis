@@ -1,31 +1,34 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { CircleCheck, FileText, ShieldAlert } from '@lucide/vue';
 import { nextTick, onMounted, ref, useId } from 'vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { login, register } from '@/routes';
+import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
+import { login, logout, register } from '@/routes';
 import { privacy } from '@/routes/legal';
+import { send } from '@/routes/verification';
 
 /**
  * O convite de partilha de um material a quem ainda não tem conta (MaterialShareInvitationController),
- * aberto a partir do email. Três estados:
- *  - `open`: quem convida e a validade; criar conta (no plano Base) ou entrar, e recusar — com o pedido
- *    para não voltar a receber convites. Nunca o título, a mensagem ou o conteúdo: lêem-se depois de
- *    entrar, na conta com o endereço do convite.
- *  - `declined`: a recusa ficou registada.
- *  - `invalid`: o convite já não serve (recusado, retirado, expirado ou desconhecido — a mesma frase).
- * A ligação «Recusar» do email abre esta página em `#recusar`: a secção recebe o foco.
+ * aberto a partir do email. O endereço desta página não tem o token: a sessão guarda só o hash.
+ *  - `open`: quem convida e a validade; criar conta (no plano Base) ou entrar — ou, com sessão noutra
+ *    conta ou por confirmar, porque não aparece e o que fazer —, e recusar, com o pedido para não voltar a
+ *    receber convites. Nunca o título, a mensagem ou o conteúdo.
+ *  - `declined`: recusado; até ao fim da validade ainda se pode pedir para não receber mais convites.
+ *  - `invalid`: o convite já não serve (recusado, retirado, expirado, aceite ou desconhecido — a mesma frase).
+ * A ligação «recuse o convite» do email abre em `#recusar` e «não quero receber mais convites» em
+ * `#nao-receber`, que já deixa a caixa marcada. A secção recebe o foco.
  */
 const props = defineProps<{
     state: 'open' | 'declined' | 'invalid';
     senderName?: string;
     expiresOn?: string;
     canJoin?: boolean;
-    signedIn?: boolean;
-    declineUrl?: string;
+    viewer?: 'guest' | 'other' | 'unverified' | 'blocked' | 'not-accepting';
     optedOut?: boolean;
+    canOptOut?: boolean;
 }>();
 
 defineOptions({
@@ -35,20 +38,38 @@ defineOptions({
     },
 });
 
+const DECLINE_URL = '/partilhas/convite/recusar';
+
 const form = useForm({ opt_out: false });
 const optOutId = useId();
 const declineHeading = ref<HTMLElement | null>(null);
 
 function decline(): void {
-    if (!props.declineUrl) {
-        return;
-    }
+    form.post(DECLINE_URL, { preserveScroll: false });
+}
 
-    form.post(props.declineUrl, { preserveScroll: false });
+function optOutOnly(): void {
+    form.opt_out = true;
+    form.post(DECLINE_URL, { preserveScroll: false });
+}
+
+function handleLogout(): void {
+    router.flushAll();
+    forgetTeacherWorkOnExit();
 }
 
 onMounted(() => {
-    if (typeof window !== 'undefined' && window.location.hash === '#recusar') {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    const hash = window.location.hash;
+
+    if (hash === '#nao-receber' && props.state === 'open') {
+        form.opt_out = true;
+    }
+
+    if (hash === '#recusar' || hash === '#nao-receber') {
         void nextTick(() => {
             declineHeading.value?.scrollIntoView?.({ block: 'start' });
             declineHeading.value?.focus({ preventScroll: true });
@@ -68,10 +89,11 @@ onMounted(() => {
         <ShieldAlert class="size-8 text-muted-foreground" aria-hidden="true" />
         <p class="text-sm text-muted-foreground">
             Este convite já não está disponível: pode ter sido recusado,
-            retirado por quem o enviou ou ter expirado.
+            retirado por quem o enviou ou ter expirado — ou já foi aceite: nesse
+            caso, entre para o ver em «Partilhados comigo».
         </p>
         <TextLink :href="login()" class="text-sm underline underline-offset-4"
-            >Ir para a página de entrada</TextLink
+            >Entrar</TextLink
         >
     </div>
 
@@ -92,6 +114,37 @@ onMounted(() => {
             Não voltamos a enviar convites de partilha de materiais para este
             endereço.
         </p>
+        <section
+            v-else-if="canOptOut"
+            id="nao-receber"
+            class="flex w-full flex-col gap-3 border-t border-border pt-6 text-left"
+            aria-labelledby="invitation-decline-heading"
+        >
+            <h2
+                id="invitation-decline-heading"
+                ref="declineHeading"
+                tabindex="-1"
+                class="text-base font-semibold focus:outline-none"
+            >
+                Não receber mais convites
+            </h2>
+            <p class="text-sm text-muted-foreground">
+                Até {{ expiresOn ?? 'ao fim da validade deste convite' }}, pode
+                ainda pedir para não voltar a receber convites de partilha de
+                materiais do Lapispro neste endereço.
+            </p>
+            <Button
+                type="button"
+                variant="outline"
+                class="min-h-11 w-full"
+                :disabled="form.processing"
+                data-testid="invitation-opt-out-only"
+                @click="optOutOnly"
+            >
+                <Spinner v-if="form.processing" />
+                Não quero receber mais convites
+            </Button>
+        </section>
         <TextLink :href="privacy()" class="text-sm underline underline-offset-4"
             >Política de Privacidade</TextLink
         >
@@ -107,7 +160,7 @@ onMounted(() => {
             </p>
         </div>
 
-        <template v-if="canJoin && !signedIn">
+        <template v-if="canJoin && viewer === 'guest'">
             <p
                 class="text-sm text-muted-foreground"
                 data-testid="invitation-join"
@@ -131,14 +184,60 @@ onMounted(() => {
                 </p>
             </div>
         </template>
-        <p
-            v-else-if="canJoin && signedIn"
-            class="text-sm text-muted-foreground"
+        <div
+            v-else-if="canJoin && viewer === 'other'"
+            class="flex flex-col gap-3"
             data-testid="invitation-other-account"
         >
-            Tem sessão iniciada numa conta que não é a do endereço para onde
-            este convite foi enviado, ou que ainda não o confirmou. O material
-            só aparece na conta com esse endereço, depois de confirmado.
+            <p class="text-sm text-muted-foreground">
+                Tem sessão iniciada numa conta que não é a do endereço para onde
+                este convite foi enviado. Para o ver, termine esta sessão e abra
+                de novo a ligação do convite, para entrar ou criar a conta com
+                esse endereço.
+            </p>
+            <Button as-child variant="outline" class="min-h-11 w-full">
+                <Link
+                    :href="logout()"
+                    as="button"
+                    data-testid="invitation-logout"
+                    @click="handleLogout"
+                    >Terminar sessão</Link
+                >
+            </Button>
+        </div>
+        <div
+            v-else-if="canJoin && viewer === 'unverified'"
+            class="flex flex-col gap-3"
+            data-testid="invitation-unverified"
+        >
+            <p class="text-sm text-muted-foreground">
+                Para ver o material, confirme primeiro o endereço desta conta,
+                pela ligação que lhe enviámos por e-mail.
+            </p>
+            <Button as-child variant="outline" class="min-h-11 w-full">
+                <Link :href="send()" as="button" data-testid="invitation-resend"
+                    >Reenviar a ligação de confirmação</Link
+                >
+            </Button>
+        </div>
+        <p
+            v-else-if="canJoin && viewer === 'blocked'"
+            class="text-sm text-muted-foreground"
+            data-testid="invitation-blocked"
+        >
+            Bloqueou quem lhe enviou este convite, por isso a partilha não
+            aparece na sua conta. Pode desbloquear essa pessoa em «Colaboração ›
+            Colegas › Pessoas bloqueadas».
+        </p>
+        <p
+            v-else-if="canJoin && viewer === 'not-accepting'"
+            class="text-sm text-muted-foreground"
+            data-testid="invitation-not-accepting"
+        >
+            Desligou a receção de convites, por isso a partilha não aparece na
+            sua conta. Pode voltar a ligá-la em «Colaboração › Colegas»
+            («Receber convites de colaboração e partilhas de materiais»), dentro
+            da validade.
         </p>
 
         <section
@@ -158,7 +257,11 @@ onMounted(() => {
                 Se não conhece esta pessoa ou não quer o material, recuse. Quem
                 o enviou não é informado.
             </p>
-            <form class="flex flex-col gap-4" @submit.prevent="decline">
+            <form
+                id="nao-receber"
+                class="flex flex-col gap-4"
+                @submit.prevent="decline"
+            >
                 <label
                     :for="optOutId"
                     class="flex min-h-11 cursor-pointer items-start gap-3 text-sm"

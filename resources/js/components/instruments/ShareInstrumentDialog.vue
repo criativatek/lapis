@@ -62,6 +62,12 @@ const hasAccount = computed(() => !!props.accountSummary);
 const invitesWithoutAccount = computed(
     () => props.accountSummary?.invites_without_account === true,
 );
+// Com quem se partilha. Sem os convites a quem não tem conta, o texto é o de sempre.
+const accountAudience = computed(() =>
+    invitesWithoutAccount.value
+        ? 'Com qualquer professor, de qualquer escola, com ou sem conta no Lapispro.'
+        : 'Com qualquer professor com conta no Lapispro, de qualquer escola.',
+);
 const mode = ref<'school' | 'account'>(props.summary ? 'school' : 'account');
 const open = ref(false);
 const selected = ref<number[]>([]);
@@ -337,14 +343,7 @@ function revoke(shareUlid: string): void {
                 </fieldset>
                 <DialogDescription v-if="mode === 'account'">
                     <strong class="font-semibold text-foreground">Só a estrutura é partilhada; nenhum dado de alunos.</strong>
-                    <template v-if="invitesWithoutAccount"
-                        >Com qualquer professor, de qualquer escola, com ou sem
-                        conta no Lapispro.</template
-                    >
-                    <template v-else
-                        >Com qualquer professor com conta no Lapispro, de
-                        qualquer escola.</template
-                    >
+                    {{ accountAudience }}
                 </DialogDescription>
                 <DialogDescription v-else>
                     <strong
