@@ -21,8 +21,7 @@ class GrantLegalAcceptancesAccess extends Command
 
     public function handle(AuditLog $audit): int
     {
-        $email = $this->argument('email');
-        $user = is_string($email) ? User::where('email', $email)->first() : null;
+        $user = User::where('email', $this->argument('email'))->first();
 
         if ($user === null) {
             $this->error('Nenhum utilizador com esse email.');
