@@ -25,6 +25,8 @@ const props = defineProps<{
     conditions: {
         version: string;
         items: { title: string; body: string }[];
+        /** A declaração de responsabilidade: um bloco próprio, junto à caixa. */
+        declaration?: { title: string; body: string } | null;
         acceptance: string;
     } | null;
     supportSession: boolean;
@@ -104,6 +106,14 @@ async function focusStatus(): Promise<void> {
     statusLine.value?.focus();
 }
 const submitLabel = computed(() => experimentalAreaJoinLabel(props.area));
+
+// A declaração lê-se melhor em parágrafos: parte-se entre frases, sem mudar uma letra do texto
+// (que é o aceite e o do hash).
+const declarationParagraphs = computed(() =>
+    (props.conditions?.declaration?.body ?? '')
+        .split(/(?<=\.)\s+(?=[A-ZÀ-Ý])/u)
+        .filter((paragraph) => paragraph !== ''),
+);
 
 // Em ativação pelo próprio, aceitar e ativar num só passo; no pedido, enviar o pedido.
 function submit(): void {
@@ -250,6 +260,26 @@ function submit(): void {
                 professor.
             </p>
 
+            <section
+                v-if="conditions.declaration"
+                class="space-y-2 rounded-xl border border-border p-4 text-sm"
+                aria-labelledby="experimental-area-declaration-title"
+                data-test="experimental-area-declaration"
+            >
+                <h2
+                    id="experimental-area-declaration-title"
+                    class="font-semibold"
+                >
+                    {{ conditions.declaration.title }}
+                </h2>
+                <p
+                    v-for="(paragraph, index) in declarationParagraphs"
+                    :key="index"
+                >
+                    {{ paragraph }}
+                </p>
+            </section>
+
             <label class="flex min-h-11 items-start gap-3 text-sm">
                 <input
                     v-model="form.accept"
@@ -291,7 +321,20 @@ function submit(): void {
             "
             class="text-sm"
         >
-            <Link href="/support/novo" class="underline underline-offset-4"
+            <!-- Com uma restrição, contactar o suporte é a ação desta página: o mesmo botão do
+                 ecrã de área indisponível. -->
+            <Button v-if="area.restricted" as-child class="min-h-11">
+                <Link
+                    href="/support/novo"
+                    data-test="experimental-area-support-link"
+                    >Contactar o suporte</Link
+                >
+            </Button>
+            <Link
+                v-else
+                href="/support/novo"
+                class="underline underline-offset-4"
+                data-test="experimental-area-support-link"
                 >Falar connosco</Link
             >
         </p>

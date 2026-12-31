@@ -50,7 +50,7 @@ class ExperimentalAreaConditionAcceptance extends Model
      */
     public function acceptedText(): array
     {
-        /** @var array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>} $text */
+        /** @var array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, declaration?: array{title: string, body: string}, acceptance: string, sections: list<array{heading: string, body: list<string>}>} $text */
         $text = json_decode($this->accepted_text, true, flags: JSON_THROW_ON_ERROR);
 
         return $text;

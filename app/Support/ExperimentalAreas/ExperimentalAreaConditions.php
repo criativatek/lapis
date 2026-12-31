@@ -49,7 +49,10 @@ final class ExperimentalAreaConditions
      * `:until` (sem data, sai o parêntese e o ponto passa para o título). É isto que se guarda com
      * cada aceitação, e o seu sha256 é a prova do que se aceitou.
      *
-     * @return array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>}
+     * A declaração de responsabilidade (`responsibility_declaration`), quando a área a tem, vai à
+     * parte (`declaration`): o ecrã mostra-a num bloco próprio junto à caixa, e entra no hash.
+     *
+     * @return array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, declaration?: array{title: string, body: string}, acceptance: string, sections: list<array{heading: string, body: list<string>}>}
      */
     public static function text(ExperimentalArea $area, string $timezone): array
     {
@@ -62,7 +65,7 @@ final class ExperimentalAreaConditions
         /** @var list<array{heading: string, body: list<string>}> $sections */
         $sections = (array) config("experimental_area_conditions.{$key}.sections");
 
-        return [
+        $head = [
             'version' => self::version($area),
             'title' => (string) config("experimental_area_conditions.{$key}.title"),
             'intro' => (string) config("experimental_area_conditions.{$key}.intro"),
@@ -71,12 +74,20 @@ final class ExperimentalAreaConditions
 
                 return ['title' => $body === $item['body'] || $until !== null ? $item['title'] : $item['title'].'.', 'body' => $body];
             }, $items),
+        ];
+        $tail = [
             'acceptance' => (string) config("experimental_area_conditions.{$key}.acceptance"),
             'sections' => array_map(fn (array $section): array => [
                 'heading' => $section['heading'],
                 'body' => array_map(fn (string $paragraph): string => self::fill($paragraph, $until), $section['body']),
             ], $sections),
         ];
+        $declaration = (string) config("experimental_area_conditions.{$key}.responsibility_declaration");
+
+        // A declaração, quando existe, entre o resumo e a caixa — a mesma ordem do ecrã.
+        return $declaration === ''
+            ? $head + $tail
+            : $head + ['declaration' => ['title' => 'Declaração de responsabilidade', 'body' => $declaration]] + $tail;
     }
 
     /**
@@ -100,13 +111,13 @@ final class ExperimentalAreaConditions
     /**
      * O resumo para o ecrã do pedido.
      *
-     * @return array{version: string, items: list<array{title: string, body: string}>, acceptance: string}
+     * @return array{version: string, items: list<array{title: string, body: string}>, declaration: array{title: string, body: string}|null, acceptance: string}
      */
     public static function summary(ExperimentalArea $area, string $timezone): array
     {
         $text = self::text($area, $timezone);
 
-        return ['version' => $text['version'], 'items' => $text['items'], 'acceptance' => $text['acceptance']];
+        return ['version' => $text['version'], 'items' => $text['items'], 'declaration' => $text['declaration'] ?? null, 'acceptance' => $text['acceptance']];
     }
 
     /**
@@ -145,7 +156,7 @@ final class ExperimentalAreaConditions
     }
 
     /**
-     * @param  array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, acceptance: string, sections: list<array{heading: string, body: list<string>}>}  $text
+     * @param  array{version: string, title: string, intro: string, items: list<array{title: string, body: string}>, declaration?: array{title: string, body: string}, acceptance: string, sections: list<array{heading: string, body: list<string>}>}  $text
      * @return array{title: string, effective_from: string|null, intro: string, related: list<array{label: string, href: string}>, sections: list<array{heading: string, body: list<string>}>, upcoming: null, preview: false, version: string, accepted_copy: bool, experimental_area: true}
      */
     private static function asDocument(array $text, ?string $effectiveFrom, bool $acceptedCopy, string $state = ''): array
