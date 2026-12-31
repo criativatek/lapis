@@ -943,6 +943,12 @@ return [
     | omissão: sem ela nada muda para ninguém. Ligar exige autorização de
     | publicação e ativação.
     |
+    | Só produz efeito com a versão dos documentos que descreve o ensino
+    | superior em vigor (`lapis.legal.higher_education_effective_from`
+    | alcançada, com os textos presentes): antes dessa data, ou sem ela, tudo
+    | se comporta como com a chave desligada (`SelfService::enabled()`). O
+    | acesso concedido pela plataforma não depende desta chave nem da data.
+    |
     */
 
     'higher_education' => [

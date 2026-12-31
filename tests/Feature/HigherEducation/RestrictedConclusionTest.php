@@ -45,7 +45,7 @@ class RestrictedConclusionTest extends TestCase
         Storage::fake('local');
         $this->travelTo('2027-05-03 10:00:00');
         config([
-            'lapis.higher_education.self_service_enabled' => true,
+            'lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => true,
             'lapis.higher_education.experimental_until' => '2027-08-31',
             // Valor arbitrário, só para o teste.
             'lapis.higher_education.conclusion_days' => 7,

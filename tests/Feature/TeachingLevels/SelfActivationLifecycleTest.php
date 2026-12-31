@@ -49,7 +49,7 @@ class SelfActivationLifecycleTest extends TestCase
     {
         parent::setUp();
         config([
-            'lapis.higher_education.self_service_enabled' => true,
+            'lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => true,
             'lapis.higher_education.experimental_until' => now()->addDays(100)->toDateString(),
         ]);
         $this->seed(EntitlementsSeeder::class);

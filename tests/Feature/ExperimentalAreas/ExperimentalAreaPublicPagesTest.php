@@ -44,7 +44,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         self::registerRequestScreen();
         $this->configureArea('off', null);
         config([
-            'lapis.higher_education.self_service_enabled' => false,
+            'lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => false,
             'lapis.higher_education.experimental_until' => null,
             // A versão da Política que descreve a área, já em vigor: sem ela a área está fechada em
             // todas as superfícies (ver `ExperimentalAreaLegalDateTest`).
@@ -218,7 +218,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
             ->where('experimentalAreas.higherEducation', null)
             ->where('experimentalAreas.jointUntil', null));
 
-        config(['lapis.higher_education.self_service_enabled' => true]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => true]);
         $this->get('/')->assertInertia(fn (Assert $page) => $page
             ->where('experimentalAreas.higherEducation.until', '31/08/2031')
             ->where('experimentalAreas.higherEducation.href', '/ensino-superior/ativar')
@@ -374,7 +374,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         $this->assertStringContainsString('No Ensino Superior o acesso é ativado caso a caso', $text);
         $this->assertDoesNotMatchRegularExpression('/\d{4}/', $text);
 
-        config(['lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_until' => '2031-03-07']);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_until' => '2031-03-07']);
         $this->assertStringContainsString('Configurações › Níveis de ensino', implode("\n", (new HelpCenter)->find('account.plans')->content ?? []));
     }
 
@@ -392,7 +392,7 @@ class ExperimentalAreaPublicPagesTest extends TestCase
         $this->get('/planos')->assertInertia(fn (Assert $page) => $page->missing('higherEducation'));
 
         // Ativação autónoma ligada mas sem data de fim: fechado, a pergunta fica a de sempre.
-        config(['lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_until' => null]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_until' => null]);
         $this->get('/planos')->assertInertia(fn (Assert $page) => $page->missing('higherEducation'));
 
         config(['lapis.higher_education.experimental_until' => '2031-08-31']);
