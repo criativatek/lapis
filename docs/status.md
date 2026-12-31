@@ -227,7 +227,7 @@ houver instituições em produção; a tratar antes de as haver.
 
 ## 6. Trabalho em curso
 
-As PR #142 e #73 estão abertas sem atividade; a #142 é provavelmente obsoleta [?].
+As PR #142 e #73 foram fechadas (2026-12-24 e 2026-12-25). A 2026-12-31 não há PR de funcionalidades abertas [C].
 «Mudar de perfil» na página da turma foi integrado na 0.256.0, em substituição da
 PR #170.
 
@@ -237,7 +237,7 @@ PR #170.
 |---|---|
 | O que mudou em cada versão | [CHANGELOG.md](../CHANGELOG.md): a fonte mais completa, cronológica |
 | Que entidades existem e de quem são | [domain-model.md](domain-model.md) |
-| Porque se decidiu assim | [adr/](adr/) (0001 a 0019; não existe 0010) |
+| Porque se decidiu assim | [adr/](adr/) (0001 a 0024; não existe 0010) |
 | Para onde vai o produto | [product-direction.md](product-direction.md) |
 | Desenho de uma funcionalidade | [superpowers/specs/](superpowers/specs/), pela data e pelo nome |
 | Exportação e restauro | [backup-schema.md](backup-schema.md), [data-import.md](data-import.md) |
