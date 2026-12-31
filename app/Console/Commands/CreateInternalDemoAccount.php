@@ -6,6 +6,7 @@ use App\Actions\InternalDemo\InternalDemoRefused;
 use App\Actions\InternalDemo\ProvisionInternalDemoAccount;
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -50,6 +51,11 @@ class CreateInternalDemoAccount extends Command
             // Só as recusas do próprio código têm frase; qualquer outra exceção (uma QueryException leva
             // o SQL com os valores) só diz a classe.
             $message = $exception instanceof InternalDemoRefused ? $exception->getMessage() : $exception::class;
+
+            // Um rasto para o diagnóstico, sem a mensagem (`report()` levá-la-ia, com o SQL e os valores).
+            if (! $exception instanceof InternalDemoRefused) {
+                Log::error('demo_account.create_failed', ['exception' => $exception::class, 'file' => basename($exception->getFile()), 'line' => $exception->getLine()]);
+            }
             $this->line('RESULTADO=ERRO motivo='.$message);
 
             return self::FAILURE;

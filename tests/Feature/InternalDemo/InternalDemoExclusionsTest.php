@@ -9,6 +9,7 @@ use App\Actions\Organizations\AddOrganizationMember;
 use App\Actions\Organizations\CreateInstitutionalOrganization;
 use App\Actions\Organizations\CreateOrRenewOrganizationInvitation;
 use App\Actions\Sharing\CrossAccountShares;
+use App\Actions\Support\OpenSupportRequest;
 use App\Actions\Usage\SetUsageClassification;
 use App\Mail\AccountEmailChangedMail;
 use App\Mail\TrialReminderMail;
@@ -17,6 +18,11 @@ use App\Models\Organization;
 use App\Models\PaymentStatus;
 use App\Models\Plan;
 use App\Models\SubscriptionPayment;
+use App\Models\SupportCategory;
+use App\Models\SupportNotificationDelivery;
+use App\Models\SupportNotificationType;
+use App\Models\SupportRecipientRole;
+use App\Models\SupportRequest;
 use App\Models\User;
 use App\Services\Usage\AggregateUsage;
 use App\Services\Usage\Insights\InsightsScope;
@@ -32,6 +38,7 @@ use App\Support\Commercial\FounderSeats;
 use App\Support\Commercial\PendingTransferRequests;
 use App\Support\InternalDemo\InternalDemo;
 use App\Support\Sharing\MaterialSharing;
+use App\Support\Support\SupportNotifier;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Trial\TrialBackoffice;
 use App\Support\Trial\TrialNotices;
@@ -42,6 +49,7 @@ use App\Support\Usage\UsageRecorder;
 use App\Support\Usage\UsageSegment;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Mailable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -484,5 +492,31 @@ class InternalDemoExclusionsTest extends TestCase
     {
         $this->assertRefused(fn () => app(CreateInstitutionalOrganization::class)->create('Escola Fictícia de Exemplo', $this->demo, Plan::query()->where('key', 'institutional')->first()));
         $this->assertSame(1, DB::table('organization_memberships')->where('user_id', $this->demo->id)->count());
+    }
+
+    #[Test]
+    public function a_support_notice_for_the_demo_is_neither_sent_nor_left_pending(): void
+    {
+        Mail::fake();
+        config(['lapis.support.inbox' => 'suporte-ficticio@example.test']);
+        $open = fn (User $user): SupportRequest => app(OpenSupportRequest::class)->open([
+            'category' => SupportCategory::Imports->value,
+            'subject' => 'A pauta não importa',
+            'description' => 'O ficheiro dá erro.',
+        ], $user, $user->personalOrganization());
+
+        $demoRequest = $open($this->demo);
+        $realRequest = $open($this->real);
+
+        $requester = fn (SupportRequest $request): int => SupportNotificationDelivery::query()
+            ->where('support_request_id', $request->getKey())
+            ->where('recipient_role', SupportRecipientRole::Requester->value)
+            ->count();
+
+        $this->assertFalse(app(SupportNotifier::class)->send($demoRequest, SupportNotificationType::RequestReplied)->exists);
+        $this->assertSame(0, $requester($demoRequest));
+        $this->assertTrue(app(SupportNotifier::class)->send($realRequest, SupportNotificationType::RequestReplied)->exists);
+        $this->assertGreaterThan(0, $requester($realRequest));
+        Mail::assertNotOutgoing(fn (Mailable $mail): bool => $mail->hasTo($this->demo->email));
     }
 }

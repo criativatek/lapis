@@ -50,6 +50,20 @@ class SupportNotifier
     {
         $role = $type->recipientRole();
 
+        // A conta de demonstração interna não recebe emails (`InternalDemo`). Nem
+        // se tenta nem fica uma linha «por entregar», com um «Reenviar» que nada
+        // faria: devolve-se o aviso por gravar.
+        $intended = $this->recipientFor($request, $role);
+
+        if ($intended !== null && InternalDemo::involvesEmail($intended)) {
+            return (new SupportNotificationDelivery)->forceFill([
+                'support_request_id' => $request->getKey(),
+                'notification_type' => $type,
+                'recipient_role' => $role,
+                'attempts' => 0,
+            ]);
+        }
+
         /** @var SupportNotificationDelivery $delivery */
         $delivery = SupportNotificationDelivery::query()->firstOrCreate(
             [
@@ -69,12 +83,6 @@ class SupportNotifier
         if ($recipient === null) {
             // Um pedido anonimizado já não tem para onde escrever. Não é uma
             // falha de transporte, e por isso não é marcado como tal.
-            return $delivery;
-        }
-
-        // A conta de demonstração interna não recebe emails (`InternalDemo`): o
-        // envio seria cancelado à saída, e marcá-lo como entregue mentiria.
-        if (InternalDemo::involvesEmail($recipient)) {
             return $delivery;
         }
 

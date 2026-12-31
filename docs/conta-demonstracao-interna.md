@@ -44,7 +44,7 @@ Os testes de regressão estão em `tests/Feature/InternalDemo/`, quase sempre co
 | | `PersonalCollaboration::participates`, `MaterialSharing::participates` | não participa na colaboração nem na partilha de materiais |
 | | `CrossAccountShares` | não envia, não recebe e não aceita partilhas |
 | | `CreateOrRenewOrganizationInvitation`, `AddOrganizationMember`, `CreateInstitutionalOrganization` | nenhuma organização a convida, acolhe ou a tem como responsável, e a sua não acolhe mais ninguém |
-| | `SupportNotifier` | um aviso do suporte para ela não é enviado nem marcado como entregue |
+| | `SupportNotifier` | um aviso do suporte para ela não é enviado, nem fica registado como entregue ou por entregar |
 | Backoffice | `AdminAccountController` | sem repor nem gerar palavra-passe, sem alterar nome ou endereço, sem a tornar administradora |
 
 O que **não** muda: plano, módulos, acesso e IA. A conta segue o caminho de um professor, e é para isso que existe. Não está na lista das contas excecionadas da IA (`lapis.ai.budget.exempt_user_ids`). A turma é uma turma escolar comum: não é de apoio nem do Superior.
