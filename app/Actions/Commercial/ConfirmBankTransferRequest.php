@@ -199,7 +199,7 @@ class ConfirmBankTransferRequest
             }
 
             return $paid;
-        });
+        }, CorrectSubscriptionPayment::ATTEMPTS);
     }
 
     /** Até quando vai o que já foi pago: quem renova antes do fim não perde dias. */

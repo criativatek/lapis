@@ -332,6 +332,11 @@ class InternalTestPaymentRequestTest extends TestCase
         $this->assertSame(PaymentStatus::Pending, $request->fresh()->status);
         $this->assertFalse(CorrectSubscriptionPayment::markableAsInternalTest($request->fresh()));
 
+        // Nem depois de esse dinheiro ter sido devolvido: entrou, ainda que tenha voltado.
+        $manual = SubscriptionPayment::withoutGlobalScope('organization')->where('status', PaymentStatus::Paid)->sole();
+        app(CorrectSubscriptionPayment::class)->refund($manual, $organization, $admin, 'Devolvido ao cliente.');
+        $this->assertFalse(CorrectSubscriptionPayment::markableAsInternalTest($request->fresh()));
+
         $this->expectException(PaymentCorrectionException::class);
         app(CorrectSubscriptionPayment::class)->markInternalTest($request->fresh(), $organization, $admin, 'Não foi um teste.');
     }

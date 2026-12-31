@@ -195,10 +195,18 @@ const isInternalTest = computed(() => props.payment.status === 'internal_test');
             abrir o homebanking.
         </p>
 
-        <Button as-child :variant="isExpired ? 'default' : 'outline'">
-            <a href="/settings/plan">{{
-                isExpired ? 'Pedir dados novos' : 'Voltar ao plano'
-            }}</a>
+        <!-- Expirado: um só clique até aos dados novos (o checkout reemite a
+             referência). Dito a quem é, porque quem já transferiu não precisa. -->
+        <div v-if="isExpired" class="flex flex-wrap items-center gap-3">
+            <Button as-child>
+                <a href="/settings/plan/checkout">Pedir dados novos</a>
+            </Button>
+            <span class="text-sm text-muted-foreground"
+                >Só se ainda não transferiu.</span
+            >
+        </div>
+        <Button v-else as-child variant="outline">
+            <a href="/settings/plan">Voltar ao plano</a>
         </Button>
     </div>
 </template>

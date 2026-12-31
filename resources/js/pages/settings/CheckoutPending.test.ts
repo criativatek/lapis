@@ -57,12 +57,17 @@ describe('settings/CheckoutPending — prazo de validade do pedido', () => {
     });
 
     it('diz que os dados expiraram e o que fazer, num pedido com o prazo passado', () => {
-        const text = page({ expired: true }).text();
+        const wrapper = page({ expired: true });
+        const text = wrapper.text();
 
         expect(text).toContain('Estes dados expiraram a 15/01/2027.');
         expect(text).toContain('Se já transferiu, não precisa de fazer nada');
         expect(text).toContain('peça dados novos no plano');
         expect(text).toContain('Pedir dados novos');
+        expect(text).toContain('Só se ainda não transferiu.');
+        expect(wrapper.find('a[href="/settings/plan/checkout"]').exists()).toBe(
+            true,
+        );
         expect(text).not.toContain('Estes dados são válidos até');
         // A referência fica (para quem já transferiu); os dados bancários não.
         expect(text).toContain('LPRO-ABCDEF');

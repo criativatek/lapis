@@ -42,6 +42,15 @@ use Illuminate\Support\Facades\DB;
  */
 class CorrectSubscriptionPayment
 {
+    /**
+     * Tentativas de uma marca como teste interno. Bloqueia a organização e depois
+     * o pedido, como o checkout; confirmar, anular e reembolsar bloqueiam o pedido
+     * e, ao escrever o trilho, a organização. Dois operadores sobre o mesmo pedido
+     * no mesmo instante podem cruzar os dois bloqueios: a base de dados escolhe
+     * um, e a transação repete-se de raiz.
+     */
+    public const ATTEMPTS = 3;
+
     public function __construct(
         protected AuditLog $audit,
         protected CurrentOrganization $currentOrganization,
@@ -183,7 +192,7 @@ class CorrectSubscriptionPayment
                     ];
                 },
             );
-        });
+        }, self::ATTEMPTS);
     }
 
     /**
@@ -216,7 +225,8 @@ class CorrectSubscriptionPayment
             ->where('organization_id', $payment->organization_id)
             ->where('provider_reference', $payment->provider_reference)
             ->whereKeyNot($payment->getKey())
-            ->where('status', PaymentStatus::Paid)
+            // Também um reembolsado: o dinheiro entrou, ainda que tenha voltado.
+            ->whereIn('status', [PaymentStatus::Paid, PaymentStatus::Refunded])
             ->exists();
     }
 
