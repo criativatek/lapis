@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import {
+    ArrowRight,
     Database,
     EyeOff,
     FileCheck,
@@ -134,6 +135,40 @@ const measures = [
                 </Link>
             </nav>
         </PhotoBand>
+
+        <!-- Facultativo: para o professor que queira apresentar a plataforma à Direção. -->
+        <section
+            aria-labelledby="apresentar-escola"
+            class="px-4 pb-4 sm:px-6"
+            data-testid="security-present-to-school"
+        >
+            <div
+                class="mx-auto flex w-full max-w-5xl flex-col gap-5 rounded-3xl bg-white p-6 card-soft sm:flex-row sm:items-center sm:justify-between sm:p-8"
+            >
+                <div>
+                    <h2
+                        id="apresentar-escola"
+                        class="text-xl font-semibold tracking-tight text-balance"
+                    >
+                        Apresentar o LÁPISPRO à minha escola
+                    </h2>
+                    <p
+                        class="mt-2 max-w-[62ch] leading-relaxed text-muted-foreground"
+                    >
+                        Uma sugestão de mensagem para a Direção e uma
+                        apresentação institucional em PDF sobre a segurança e a
+                        proteção de dados. De utilização facultativa.
+                    </p>
+                </div>
+                <Link
+                    href="/recursos/apresentar-a-minha-escola"
+                    class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-emerald-50 px-5 py-3 text-sm font-medium text-emerald-800 ring-1 ring-emerald-900/10 transition-colors hover:bg-emerald-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                    Ver o recurso
+                    <ArrowRight aria-hidden="true" class="size-4" />
+                </Link>
+            </div>
+        </section>
 
         <LandingFinalCta :authenticated="authenticated" />
     </MarketingShell>

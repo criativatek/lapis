@@ -66,6 +66,39 @@ defineProps<{
                         </Link>
                     </article>
                 </div>
+
+                <!-- Não é um guia: o recurso facultativo para apresentar a plataforma à Direção. -->
+                <article
+                    class="mt-5 rounded-2xl border border-slate-200 bg-white p-6 card-soft sm:p-8"
+                    data-testid="resources-present-to-school"
+                >
+                    <p class="text-xs font-medium text-muted-foreground">
+                        Mensagem e apresentação em PDF
+                    </p>
+                    <h2
+                        class="mt-3 text-xl font-semibold tracking-tight sm:text-2xl"
+                    >
+                        Apresentar o LÁPISPRO à minha escola
+                    </h2>
+                    <p
+                        class="mt-3 max-w-[70ch] leading-relaxed text-muted-foreground"
+                    >
+                        Uma sugestão de mensagem para a Direção, que pode
+                        adaptar livremente, e uma apresentação institucional de
+                        uma página sobre as funcionalidades, a segurança e a
+                        proteção de dados. De utilização facultativa.
+                    </p>
+                    <Link
+                        href="/recursos/apresentar-a-minha-escola"
+                        class="group mt-5 inline-flex items-center gap-2 text-sm font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                        Ver o recurso
+                        <ArrowRight
+                            aria-hidden="true"
+                            class="size-4 transition-transform group-hover:translate-x-0.5"
+                        />
+                    </Link>
+                </article>
             </div>
         </section>
     </MarketingShell>
