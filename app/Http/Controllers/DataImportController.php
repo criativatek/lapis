@@ -25,6 +25,7 @@ use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageFailureCode;
 use App\Support\Usage\UsageFeature;
 use App\Support\Usage\UsageRecorder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -270,7 +271,7 @@ class DataImportController extends Controller
             // stays in the log (§91: never a stack trace in the UI); the row
             // records only that it failed and who was told.
             // The class and the code only: a database error's message can carry values from the file (names).
-            Log::error('data_import.confirm failed', ['data_import_id' => $dataImport->getKey(), 'exception' => $exception::class, 'code' => $exception->getCode()]);
+            Log::error('data_import.confirm failed', ['data_import_id' => $dataImport->getKey()] + $this->failureContext($exception));
 
             // `Failed` is terminal (DataImportStatus::isFinal), and its own
             // docblock says the upload has no reason to exist past this
@@ -307,10 +308,11 @@ class DataImportController extends Controller
 
                     return true;
                 });
-            } catch (Throwable) {
-                // The lock is still held by the confirmation that is applying it (a long restore): the state is
-                // not touched, and the page will say what it became.
-                Inertia::flash('toast', ['type' => 'info', 'message' => __('A importação ainda está a decorrer; volte a esta página dentro de momentos.')]);
+            } catch (Throwable $bookkeeping) {
+                // Typically the lock still held by the confirmation that is applying it (a long restore), but not
+                // necessarily: the state is not touched, the cause is logged, and the message does not guess it.
+                Log::error('data_import.confirm failure not recorded', ['data_import_id' => $dataImport->getKey()] + $this->failureContext($bookkeeping));
+                Inertia::flash('toast', ['type' => 'info', 'message' => __('Não foi possível confirmar o resultado da importação; volte a esta página dentro de momentos.')]);
 
                 return to_route('data-imports.edit', $dataImport);
             }
@@ -412,6 +414,29 @@ class DataImportController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Importação cancelada.')]);
 
         return to_route('data-imports.create');
+    }
+
+    /**
+     * What the log may keep about a failure: where it came from and its codes — never its message, which for a
+     * database error can carry values from the file (names). A query's SQL keeps its `?` placeholders.
+     *
+     * @return array<string, mixed>
+     */
+    protected function failureContext(Throwable $exception): array
+    {
+        $context = [
+            'exception' => $exception::class,
+            'code' => $exception->getCode(),
+            'file' => basename($exception->getFile()),
+            'line' => $exception->getLine(),
+        ];
+
+        if ($exception instanceof QueryException) {
+            $context['driver_code'] = $exception->errorInfo[1] ?? null;
+            $context['sql'] = $exception->getSql();
+        }
+
+        return $context;
     }
 
     /**
