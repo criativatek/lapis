@@ -175,8 +175,8 @@ class DiaryTagPortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(60, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(60, $backup['schema_version']);
+        $this->assertSame(61, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(61, $backup['schema_version']);
         $this->assertContains('diary_tags', $backup['capabilities']);
         $this->assertContains('diary_tag_preferences', $backup['capabilities']);
 

@@ -372,6 +372,9 @@ class ValidateBackupPayload
         $canonical['pedagogical_resources'] = $resources['pedagogical_resources'];
         $canonical['pedagogical_resource_links'] = $resources['pedagogical_resource_links'];
 
+        // Schema v61 (P8.2) — the exporter's own descriptors. Absent in a backup ≤60: zero rows, never an error.
+        $canonical['descriptors'] = app(ValidateDescriptorRows::class)->validate($decoded, $rowIssues);
+
         // Schema v57 (Fase 1 dos registos) — the exporter's own customisation of the materials
         // catalogue. Absent in a backup ≤56: zero rows, never an error.
         $canonical['record_material_preferences'] = app(ValidateRecordPhaseOneRows::class)->preferences($decoded['record_material_preferences'] ?? []);

@@ -189,6 +189,7 @@ const domainGroups: {
             { key: 'student_notebook_entries', label: 'Caderneta pedagógica' },
             { key: 'collaboration_requests', label: 'Pedidos de colaboração' },
             { key: 'pedagogical_resources', label: 'Recursos e estratégias da biblioteca' },
+            { key: 'descriptors', label: 'Descritores' },
             { key: 'timetable_activities', label: 'Outras atividades' },
             {
                 key: 'timetable_activity_occurrences',
@@ -351,6 +352,8 @@ const summaryGroups: {
             },
             { key: 'pedagogical_resources_created', label: 'Recursos e estratégias da biblioteca' },
             { key: 'pedagogical_resource_links_created', label: 'Recursos referidos em objetivos e sessões' },
+            { key: 'descriptors_created', label: 'Descritores' },
+            { key: 'descriptors_not_restored', label: 'Descritores que já existiam ou passavam do máximo (não restaurados)' },
             {
                 key: 'timetable_activities_created',
                 label: 'Outras atividades do horário',
