@@ -260,39 +260,108 @@ class ClassAnalysisContextTest extends TestCase
     }
 
     /**
-     * EXHAUSTIVE, for every class of 5 to 18 students over four levels: either no
-     * level is small and the levels travel, or one is and NOT ONE NUMBER of the
-     * distribution or of the success travels. So no small cell can be recovered
-     * by subtraction from what was sent.
+     * EXHAUSTIVE. For every class over three or four levels (5 to 14 students), with
+     * the students with a result equal to the levels or 1 to 3 fewer or more, and
+     * the success taken from the levels or with 1 or 3 students left unclassified,
+     * and the most frequent level computed as the read model computes it (none on a
+     * tie): either nothing is small and the group travels, or NOT ONE NUMBER of the
+     * distribution or of the success travels, nor the most frequent level — and
+     * every collapsed request with the same students with a result is the SAME
+     * request, whatever the hidden counts were.
      */
     #[Test]
-    public function no_partition_lets_a_small_cell_through(): void
+    public function no_class_lets_a_small_count_through(): void
     {
         $checked = 0;
+        $collapsed = [];
 
-        for ($total = 5; $total <= 18; $total++) {
-            for ($a = 0; $a <= $total; $a++) {
-                for ($b = 0; $a + $b <= $total; $b++) {
-                    for ($c = 0; $a + $b + $c <= $total; $c++) {
-                        $counts = [$a, $b, $c, $total - $a - $b - $c];
-                        $fields = $this->fields($this->withLevels($counts));
-                        $small = array_filter($counts, fn (int $count): bool => $count > 0 && $count < 3) !== [];
+        foreach ([3, 4] as $levelCount) {
+            for ($total = 5; $total <= 14; $total++) {
+                foreach ($this->partitions($total, $levelCount) as $counts) {
+                    foreach ([0, -3, -2, -1, 1, 2, 3] as $offset) {
+                        foreach ([0, 1, 3] as $unclassified) {
+                            $withResult = $total + $offset;
 
-                        if ($small) {
-                            $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Distribuição pela escala'], implode(',', $counts));
-                            $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Sucesso'], implode(',', $counts));
-                        } else {
-                            $this->assertStringNotContainsString('menos de', $fields['Distribuição pela escala']);
-                            $this->assertSame((string) $counts[0], $fields['Sem sucesso (alunos)']);
+                            if ($withResult < 5 || $unclassified > $total - $counts[0]) {
+                                continue;
+                            }
+
+                            $statistics = $this->classOf($counts, $withResult, $unclassified);
+                            $fields = $this->fields($statistics);
+                            $successCounts = [$total - $counts[0] - $unclassified, $counts[0]];
+                            $small = fn (int $n): bool => $n > 0 && $n < 3;
+                            $expectCollapse = array_filter([...$counts, ...$successCounts], $small) !== []
+                                || $small(abs($withResult - $total)) || $small(abs($withResult - array_sum($successCounts)))
+                                || $small(abs($total - array_sum($successCounts)));
+                            $label = $levelCount.' níveis '.implode(',', $counts)." com resultado {$withResult}, por classificar {$unclassified}";
+
+                            if ($expectCollapse) {
+                                $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Distribuição pela escala'], $label);
+                                $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Sucesso'], $label);
+                                $this->assertArrayNotHasKey('Nível mais frequente', $fields, $label);
+                                $key = $levelCount.'|'.$withResult;
+                                $collapsed[$key] ??= $this->rendered($statistics);
+                                $this->assertSame($collapsed[$key], $this->rendered($statistics), $label.': um pedido colapsado diferente de outro');
+                            } else {
+                                $this->assertStringNotContainsString('menos de', $fields['Distribuição pela escala'], $label);
+                                $this->assertSame((string) $counts[0], $fields['Sem sucesso (alunos)'], $label);
+                            }
+
+                            $checked++;
                         }
-
-                        $checked++;
                     }
                 }
             }
         }
 
-        $this->assertGreaterThan(5000, $checked);
+        $this->assertGreaterThan(10000, $checked);
+    }
+
+    /**
+     * @return \Generator<list<int>>
+     */
+    private function partitions(int $total, int $parts): \Generator
+    {
+        if ($parts === 1) {
+            yield [$total];
+
+            return;
+        }
+
+        for ($first = 0; $first <= $total; $first++) {
+            foreach ($this->partitions($total - $first, $parts - 1) as $rest) {
+                yield [$first, ...$rest];
+            }
+        }
+    }
+
+    /**
+     * A class with these level counts (the first negative), `$withResult` students
+     * with a result, `$unclassified` students of the positive levels without a
+     * classification, and the most frequent level as the read model has it.
+     *
+     * @param  list<int>  $counts
+     * @return array<string, mixed>
+     */
+    private function classOf(array $counts, int $withResult, int $unclassified): array
+    {
+        $statistics = $this->statistics();
+        $labels = ['Insuficiente', 'Suficiente', 'Bom', 'Muito Bom'];
+        $bands = array_slice($this->bands([...$counts, ...array_fill(0, 4 - count($counts), 0)]), 0, count($counts));
+        $total = array_sum($counts);
+        $statistics['distribution'] = $bands;
+        $statistics['scale']['bands'] = array_slice($statistics['scale']['bands'], 0, count($counts));
+        $statistics['summary']['students_with_result'] = $withResult;
+        $succeeded = $total - $counts[0] - $unclassified;
+        $statistics['summary']['success'] = ['succeeded' => $succeeded, 'failed' => $counts[0], 'placed' => $succeeded + $counts[0],
+            'rate' => '50.0', 'failure_rate' => '50.0'];
+        $highest = max($counts);
+        $tied = array_keys($counts, $highest, true);
+        $statistics['summary']['most_common_band'] = $highest === 0 || count($tied) > 1
+            ? null
+            : ['label' => $labels[$tied[0]], 'is_negative' => $tied[0] === 0];
+
+        return $statistics;
     }
 
     /**

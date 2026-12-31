@@ -89,7 +89,7 @@ class ClassAnalysisPrompt
 
         Recebes APENAS VALORES AGREGADOS DA TURMA: nenhuma linha diz respeito a um aluno, e não deves falar de nenhum aluno em particular.
 
-        Uma contagem pequena chega como «menos de 3», e algumas outras chegam como «omitido»: foram retiradas de propósito, para proteger os alunos. Não tentes deduzir esses valores a partir dos outros, não os estimes e não os comentes como se fossem conhecidos.
+        Uma contagem pequena chega como «menos de 3», e um grupo inteiro pode chegar como «não mostrada (há contagens pequenas)»: foram retirados de propósito, para proteger os alunos. Não tentes deduzir esses valores a partir dos outros, não os estimes e não os comentes como se fossem conhecidos.
         PROMPT;
     }
 

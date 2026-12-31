@@ -97,7 +97,14 @@ final class ClassAnalysisContext
         // either collapses both, or one would give the other back.
         $bandCounts = array_map(fn (array $band): ?int => self::intOrNull($band['count'] ?? null), $bands);
         $successCounts = [self::intOrNull($success['succeeded'] ?? null), self::intOrNull($success['failed'] ?? null)];
-        $placedCollapsed = self::hasSmall($bandCounts, $withResult) || self::hasSmall($successCounts, null);
+        // Também as DIFERENÇAS entre os três totais que descrevem estes alunos (os com
+        // resultado, a soma dos níveis e a soma do sucesso): a distribuição pode contar a
+        // acumulada e o sucesso deixar alunos por classificar, e uma diferença de 1 ou 2
+        // diria quantos.
+        $placedCollapsed = self::hasSmall($bandCounts, null) || self::hasSmall($successCounts, null)
+            || self::smallGap($withResult, self::sum($bandCounts))
+            || self::smallGap($withResult, self::sum($successCounts))
+            || self::smallGap(self::sum($bandCounts), self::sum($successCounts));
 
         $context
             ->add('Dados enviados', 'apenas valores agregados da turma, sem nenhuma linha por aluno')
@@ -138,7 +145,21 @@ final class ClassAnalysisContext
             $sum += $count;
         }
 
-        return $total !== null && self::isSmall($total - $sum);
+        return $total !== null && self::isSmall(abs($total - $sum));
+    }
+
+    /** Two totals of the same students that differ by 1 or 2 — in either direction (rule 3). */
+    public static function smallGap(?int $one, ?int $other): bool
+    {
+        return $one !== null && $other !== null && self::isSmall(abs($one - $other));
+    }
+
+    /**
+     * @param  array<array-key, int|null>  $counts
+     */
+    private static function sum(array $counts): ?int
+    {
+        return in_array(null, $counts, true) || $counts === [] ? null : (int) array_sum($counts);
     }
 
     public static function isSmall(int $count): bool
@@ -166,8 +187,10 @@ final class ClassAnalysisContext
             ->add('Alunos sem resultado', self::count($without, null))
             ->add('Média da turma', $withResult !== null && $withResult >= self::MINIMUM_RESULTS_PER_FIGURE ? self::rounded($summary['primary_average'] ?? null) : null);
 
-        // The most frequent level only when it is not itself a small cell.
-        if ($band !== null) {
+        // The most frequent level only when the distribution itself travels: with it
+        // collapsed, its presence (or its absence, on a tie) would say something about
+        // the counts that were withheld.
+        if ($band !== null && ! $placedCollapsed) {
             $count = self::countOfBand($bands, $band);
 
             if ($count !== null && $count >= self::SMALL_CELL) {
