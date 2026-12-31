@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai\Gateway;
 
+use App\Actions\Ai\SwitchOrganizationAi;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\User;
@@ -131,7 +132,11 @@ class AiGateway
         $user = $user instanceof User ? $user : null;
 
         if ($organization === null || ! $this->isEntitled($organization, $capability, $user)) {
-            return 'plan';
+            // Desligada a pedido da organização não é «o plano não inclui»: o
+            // professor tem de saber que comprar não resolve nada.
+            return $organization !== null && $this->switchedOffByOrganization($organization, $capability)
+                ? AiUnavailable::ORGANIZATION_OFF
+                : 'plan';
         }
 
         // Quem escolheu pagar com a sua conta é avaliado por ela, e só por ela.
@@ -226,6 +231,17 @@ class AiGateway
      * widens: an organization holding the current key is granted regardless of
      * what the legacy key says.
      */
+    /**
+     * A capacidade está fechada, em TODAS as chaves que a dão, pelo botão
+     * «Desligar a IA nesta organização» (`App\Actions\Ai\SwitchOrganizationAi`) —
+     * e não pela falta de plano nem por outra exceção administrativa, que
+     * continuam a ser «plano». Só corre quando o pedido já foi recusado.
+     */
+    protected function switchedOffByOrganization(Organization $organization, AiCapability $capability): bool
+    {
+        return app(SwitchOrganizationAi::class)->closesCapability($organization, $capability);
+    }
+
     protected function isEntitled(Organization $organization, AiCapability $capability, ?User $user): bool
     {
         foreach ($capability->moduleKeys() as $moduleKey) {
@@ -279,7 +295,9 @@ class AiGateway
         if ($organization === null || ! $this->isEntitled($organization, $capability, $user)) {
             $this->usage->blocked($ask, $organization, $user, 'not_entitled');
 
-            throw AiUnavailable::notEntitled($capability->value);
+            throw $organization !== null && $this->switchedOffByOrganization($organization, $capability)
+                ? AiUnavailable::organizationOff($capability->value)
+                : AiUnavailable::notEntitled($capability->value);
         }
 
         // QUEM PAGA, por escolha da pessoa (ADR-0024). Pela via pessoal o motor da

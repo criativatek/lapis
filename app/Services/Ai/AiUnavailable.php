@@ -79,6 +79,25 @@ class AiUnavailable extends RuntimeException
 
     public const SUPPORT_SESSION = 'support_session';
 
+    /** A IA foi desligada nesta organização, a pedido dela (`SwitchOrganizationAi`). */
+    public const ORGANIZATION_OFF = 'organization_off';
+
+    /**
+     * Desligada a pedido da organização: não é falta de plano, e dizê-lo levaria
+     * a uma compra que não resolve nada. O registo de uso continua a dizer
+     * `not_entitled`.
+     */
+    public static function organizationOff(string $capability): self
+    {
+        return new self(
+            "AI is switched off for this organization, at its request [{$capability}].",
+            self::ORGANIZATION_OFF_SENTENCE,
+            self::ORGANIZATION_OFF,
+        );
+    }
+
+    public const ORGANIZATION_OFF_SENTENCE = 'A IA está desligada nesta organização, a pedido.';
+
     /** A support technician inside any account: see `AiGateway::refuseSupportSession()`. */
     public static function supportSession(): self
     {
@@ -110,6 +129,9 @@ class AiUnavailable extends RuntimeException
             'personal_disabled' => 'A ligação pessoal a um fornecedor de IA não está disponível neste momento. O pedido não foi enviado nem passou para a IA da plataforma.',
             'personal_not_entitled' => 'O plano atual não inclui a ligação pessoal a um fornecedor de IA.',
             'personal_off_by_organization' => 'A sua organização não permite ligações pessoais de IA.',
+            // Não é da via pessoal, mas é uma frase que todos os ecrãs de IA mostram
+            // tal e qual, antes das suas próprias.
+            self::ORGANIZATION_OFF => self::ORGANIZATION_OFF_SENTENCE,
             'data_policy' => 'A inteligência artificial não está disponível para este conteúdo.',
             'connection_invalid' => 'A sua ligação pessoal de IA não pode ser usada. Volte a ligá-la na sua conta. O pedido não passou para a IA da plataforma.',
             'personal_cap_reached' => 'Atingiu o limite mensal que definiu para a sua ligação pessoal de IA. Pode alterá-lo na sua conta.',

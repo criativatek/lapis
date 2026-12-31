@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Ai\SwitchOrganizationAi;
 use App\Actions\Commercial\ConfirmBankTransferRequest;
 use App\Actions\Commercial\CorrectSubscriptionPayment;
 use App\Actions\Commercial\RecordSubscriptionPayment;
@@ -13,6 +14,7 @@ use App\Http\Requests\Admin\CorrectPaymentRequest;
 use App\Http\Requests\Admin\MarkInternalTestRequest;
 use App\Http\Requests\Admin\RecordPaymentRequest;
 use App\Http\Requests\Admin\SetCommercialConditionRequest;
+use App\Http\Requests\Admin\SwitchOrganizationAiRequest;
 use App\Mail\BankTransferConfirmedMail;
 use App\Models\AuditEvent;
 use App\Models\BillingProfile;
@@ -406,7 +408,7 @@ class AdminCommercialController extends Controller
                     // O motivo de uma marca como teste interno: o resumo é neutro (é
                     // o que o dono da conta lê na Atividade), e o motivo só se mostra
                     // aqui, no Backoffice, a partir do trilho.
-                    'detail' => $event->event === 'commercial.payment_marked_internal_test' && is_string($event->properties['reason'] ?? null)
+                    'detail' => in_array($event->event, ['commercial.payment_marked_internal_test', ...SwitchOrganizationAi::AUDIT_EVENTS], true) && is_string($event->properties['reason'] ?? null)
                         ? $event->properties['reason']
                         : null,
                     'causer' => $event->causer?->name,
@@ -429,6 +431,10 @@ class AdminCommercialController extends Controller
             // confirmado ou ainda em reserva. É o que responde, sem SQL, à
             // pergunta «esta conta é mesmo fundadora, e é a número quantos?».
             'founderSeat' => $this->founderSeatPayload($organization),
+
+            // A IA desta organização, desligada a pedido dela (`SwitchOrganizationAi`):
+            // o estado, e — só aqui, no Backoffice — o motivo e quem o fez.
+            'aiSwitch' => $this->aiSwitchPayload($organization),
         ]);
     }
 
@@ -583,6 +589,38 @@ class AdminCommercialController extends Controller
         return back();
     }
 
+    /**
+     * Desligar toda a IA desta organização, a pedido dela. Ver `SwitchOrganizationAi`.
+     */
+    public function switchAiOff(SwitchOrganizationAiRequest $request, Organization $organization, SwitchOrganizationAi $switch): RedirectResponse
+    {
+        $changed = $switch->off($organization, $this->user(), (string) $request->validated('reason'));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $changed
+            ? __('IA desligada nesta organização. Nenhum pedido de IA é aceite até voltar a ser ligada.')
+            : __('A IA desta organização já estava desligada.')]);
+
+        return back();
+    }
+
+    /**
+     * Voltar a ligar a IA desta organização: retira as exceções que a desligaram e
+     * repõe as que lá estavam antes. Ver `SwitchOrganizationAi`.
+     */
+    public function switchAiOn(SwitchOrganizationAiRequest $request, Organization $organization, SwitchOrganizationAi $switch): RedirectResponse
+    {
+        $changed = $switch->on($organization, $this->user(), (string) $request->validated('reason'));
+        $stillBlocked = $switch->blockedKeys($organization);
+
+        Inertia::flash('toast', ['type' => $stillBlocked === [] ? 'success' : 'warning', 'message' => match (true) {
+            ! $changed => __('A IA desta organização não estava desligada por este botão.'),
+            $stillBlocked === [] => __('IA ligada outra vez nesta organização, nas condições do plano.'),
+            default => __('Pedido retirado, mas outras exceções de módulo continuam a fechar a IA em :count chave(s). Veja «Exceções de módulo».', ['count' => count($stillBlocked)]),
+        }]);
+
+        return back();
+    }
+
     public function refundPayment(CorrectPaymentRequest $request, string $payment): RedirectResponse
     {
         return $this->correct($request, $payment, refund: true);
@@ -661,6 +699,10 @@ class AdminCommercialController extends Controller
         // A reserva de voucher libertada (por exemplo, pela marca de um teste
         // interno): o autor real vê-se aqui, no Backoffice.
         'commercial.voucher_reservation_released',
+        // A IA desligada (e ligada outra vez) a pedido da organização: o motivo
+        // e o autor vêem-se aqui; o dono da conta lê uma indicação neutra.
+        SwitchOrganizationAi::SWITCHED_OFF_EVENT,
+        SwitchOrganizationAi::SWITCHED_ON_EVENT,
         'admin.plan_changed',
         'admin.subscription_suspended',
         'admin.subscription_reactivated',
@@ -799,6 +841,29 @@ class AdminCommercialController extends Controller
                 fn (SubscriptionStatus $status): array => ['value' => $status->value, 'label' => $status->label()],
                 SubscriptionStatus::cases(),
             ),
+        ];
+    }
+
+    /**
+     * O estado da IA desta organização para o Backoffice, derivado do que está
+     * aplicado: desligada por este botão (`off`), com alguma chave fechada
+     * (`partial`) ou a seguir o plano (`plan`); e, havendo exceções deste botão,
+     * desde quando, por quem e porquê (do último evento de desligar).
+     *
+     * @return array{state: string, off: bool, ours: int, blocked: int, total: int, since: string|null, by: string|null, reason: string|null}
+     */
+    protected function aiSwitchPayload(Organization $organization): array
+    {
+        $switch = app(SwitchOrganizationAi::class);
+        $state = $switch->state($organization);
+        $event = $state['ours'] > 0 ? $switch->lastSwitchOff($organization) : null;
+
+        return [
+            ...$state,
+            'off' => $state['state'] === 'off',
+            'since' => $event?->created_at->toDateTimeString(),
+            'by' => $event?->causer?->name,
+            'reason' => is_string($event?->properties['reason'] ?? null) ? $event->properties['reason'] : null,
         ];
     }
 

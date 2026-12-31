@@ -90,6 +90,10 @@ const unavailableMessage = computed(() => {
         return 'O Assistente Lapispro não está disponível na área do Ensino Superior. Os artigos do Centro de Ajuda continuam disponíveis.';
     }
 
+    if (props.ai.reason === 'organization_off') {
+        return 'A IA está desligada nesta organização, a pedido. Os artigos do Centro de Ajuda continuam disponíveis.';
+    }
+
     if (props.ai.reason === 'plan') {
         return 'O Assistente Lapispro não está incluído no plano desta organização. Os artigos do Centro de Ajuda continuam disponíveis.';
     }

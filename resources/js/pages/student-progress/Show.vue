@@ -858,7 +858,10 @@ const synthesisUnavailableMessage = computed(() => {
         return 'A síntese de acompanhamento com IA não está ativada nesta instalação.';
     }
 
-    return 'A síntese de acompanhamento com IA não está configurada nesta instalação.';
+    return (
+        personalAiSentence(props.aiSynthesis.reason) ??
+        'A síntese de acompanhamento com IA não está configurada nesta instalação.'
+    );
 });
 
 // ------------------------------------------------------- sugestão de estratégia (IA)
