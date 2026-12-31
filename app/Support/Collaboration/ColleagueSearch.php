@@ -84,8 +84,9 @@ final class ColleagueSearch
     {
         $words = self::words($name);
 
-        // Um nome que é um endereço, uma ligação ou um número nunca se mostra a ninguém.
-        return $words === [] || ContactDetails::in($name) ? null : mb_substr(' '.implode(' ', $words), 0, 300);
+        // Um nome que é um endereço, uma ligação ou um número nunca se mostra a ninguém. Só os contactos
+        // claros: «Prof.Ana Costa» continua a ser um nome.
+        return $words === [] || ContactDetails::clearContactIn($name) ? null : mb_substr(' '.implode(' ', $words), 0, 300);
     }
 
     /**

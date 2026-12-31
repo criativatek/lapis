@@ -662,7 +662,7 @@ class CrossAccountShares
         }
 
         if (ContactDetails::hasLink($message)) {
-            throw ValidationException::withMessages(['message' => (string) __('A mensagem não pode ter ligações.')]);
+            throw ValidationException::withMessages(['message' => (string) __('A mensagem não pode ter ligações. Se é uma abreviatura ou o fim de uma frase, deixe um espaço depois do ponto.')]);
         }
 
         return $message;

@@ -444,7 +444,7 @@ class CollaborationInvitations
         }
 
         if (ContactDetails::hasLink($introduction)) {
-            throw ValidationException::withMessages(['introduction' => (string) __('A apresentação não pode ter ligações.')]);
+            throw ValidationException::withMessages(['introduction' => (string) __('A apresentação não pode ter ligações. Se é uma abreviatura ou o fim de uma frase, deixe um espaço depois do ponto.')]);
         }
 
         return $introduction;

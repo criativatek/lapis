@@ -63,7 +63,7 @@ class SetColleagueDiscovery
         }
 
         if (ContactDetails::in($info)) {
-            throw ValidationException::withMessages(['professional_info' => (string) __('A informação profissional não pode ter endereços de email, ligações nem números de telefone.')]);
+            throw ValidationException::withMessages(['professional_info' => (string) __('A informação profissional não pode ter endereços de email, ligações nem números de telefone. Se é uma abreviatura ou o fim de uma frase, deixe um espaço depois do ponto.')]);
         }
 
         return $info;
