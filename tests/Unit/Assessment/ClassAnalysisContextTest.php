@@ -8,81 +8,128 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * What leaves the building when a class is read by the AI.
+ * What leaves the building when a class is read by the AI: ONLY AGGREGATED
+ * VALUES OF THE CLASS.
  *
- * THE FIXTURE DELIBERATELY CARRIES IDENTIFIERS. It is shaped like a real
- * `BuildClassStatistics::for()` payload — names, class numbers and enrollment
- * ids included, because the real one has them — precisely so the assertions
- * below can prove they are dropped or replaced. A fixture that was already
- * clean would prove nothing at all.
- *
- * TWO LAYERS ARE ASSERTED SEPARATELY, and that is the point of using
- * `AiContext::fields()` as well as the finished payload. `fields()` shows the
- * values as they were AFTER `add()` and BEFORE serialisation — so a test can
- * tell «pseudonymised while still a named scalar» from «pseudonymised after
- * being joined into a paragraph», which are the two things the Core's ordering
- * rule is about. A test that could only see the final string could not.
+ * THE FIXTURE DELIBERATELY CARRIES IDENTIFIERS AND STUDENT ROWS. It is shaped
+ * like a real `BuildClassStatistics::for()` payload — names, class numbers,
+ * enrollment ids, per-student averages, a period label, a scale name — so the
+ * assertions below can prove none of it travels.
  */
 class ClassAnalysisContextTest extends TestCase
 {
     /**
+     * Twelve students with a result and no small cell anywhere: three per level,
+     * 9 with success and 3 without, evolution 6 / 3 / 3.
+     *
      * @return array<string, mixed>
      */
     private function statistics(): array
     {
+        $students = [];
+        $names = ['Ana Sofia Melo', 'Bruno Alves', 'Carla Nunes', 'Diogo Sá', 'Eva Lima', 'Filipe Rocha',
+            'Guida Matos', 'Hugo Paiva', 'Inês Barros', 'João Faria', 'Luísa Neves', 'Marco Teles'];
+
+        foreach ($names as $index => $name) {
+            $students[] = [
+                'enrollment_id' => 901 + $index, 'name' => $name, 'class_number' => $index + 1,
+                // A distinctive individual figure, so a leak would be visible.
+                'primary_average' => (string) (31.37 + $index * 5.11), 'coverage_warning' => false,
+                'band' => ['code' => 'S', 'label' => 'Suficiente', 'is_negative' => false],
+                'evolution' => ['direction' => 'up', 'points' => '4.00'],
+            ];
+        }
+
         return [
-            'selected_period' => ['id' => 3, 'ulid' => '01JABCDEF', 'label' => '2.º Período', 'sequence' => 2],
+            'selected_period' => ['id' => 3, 'ulid' => '01JABCDEFGHJKMNPQRSTVWXYZ0', 'label' => '2.º Período (13/01 a 27/03)', 'sequence' => 2],
             'primary' => ['kind' => 'accumulated', 'label' => 'Média Ponderada Acumulada'],
-            'scale' => ['name' => 'Escala de 0 a 100', 'kind' => 'percentage'],
+            'scale' => ['name' => 'Escala da Professora Ana', 'kind' => 'level', 'bands' => [
+                ['label' => 'Insuficiente', 'sequence' => 1, 'is_negative' => true],
+                ['label' => 'Suficiente', 'sequence' => 2, 'is_negative' => false],
+                ['label' => 'Bom', 'sequence' => 3, 'is_negative' => false],
+                ['label' => 'Muito Bom', 'sequence' => 4, 'is_negative' => false],
+            ]],
             'summary' => [
-                'students_total' => 3,
-                'students_with_result' => 3,
+                'students_total' => 12,
+                'students_with_result' => 12,
                 'students_without_result' => 0,
-                'primary_average' => '61.20',
-                'partial_coverage_count' => 1,
-                'most_common_band' => ['scale_level_id' => 7, 'code' => 'S', 'label' => 'Suficiente', 'is_negative' => false, 'count' => 2],
-                'success' => ['succeeded' => 2, 'failed' => 1, 'placed' => 3, 'rate' => '66.7', 'failure_rate' => '33.3'],
+                'primary_average' => '61.2',
+                'partial_coverage_count' => 3,
+                'most_common_band' => ['scale_level_id' => 7, 'code' => 'S', 'label' => 'Suficiente', 'is_negative' => false],
+                'success' => ['succeeded' => 9, 'failed' => 3, 'placed' => 12, 'rate' => '75.0', 'failure_rate' => '25.0'],
             ],
-            'distribution' => [
-                ['scale_level_id' => 5, 'code' => 'I', 'label' => 'Insuficiente', 'sequence' => 1, 'is_negative' => true, 'count' => 1, 'percentage' => '33.3'],
-                ['scale_level_id' => 7, 'code' => 'S', 'label' => 'Suficiente', 'sequence' => 2, 'is_negative' => false, 'count' => 2, 'percentage' => '66.7'],
-            ],
+            'distribution' => $this->bands([3, 3, 3, 3]),
             'evolution' => [
-                'comparable' => 3,
-                'average_change' => '2.40',
-                'percentages' => ['progressed' => '66.7', 'stable' => '0.0', 'regressed' => '33.3', 'no_comparison' => '0.0'],
+                'progressed' => 6, 'stable' => 3, 'regressed' => 3, 'no_comparison' => 0,
+                'comparable' => 12,
+                'average_change' => '2.4',
+                'percentages' => ['progressed' => '50.0', 'stable' => '25.0', 'regressed' => '25.0', 'no_comparison' => '0.0'],
             ],
             'domain_statistics' => [
                 [
-                    'domain_id' => 11, 'label' => 'Compreensão leitora', 'period_average' => '58.00',
-                    'accumulated_average' => '60.00', 'evolution_average' => '1.50', 'students_with_result' => 3,
-                    'students_without_result' => 0, 'partial_coverage_count' => 0, 'succeeded' => 2, 'placed' => 3,
-                    'success_rate' => '66.7', 'qualitative_band' => ['code' => 'S', 'label' => 'Suficiente'],
+                    'domain_id' => 11, 'label' => 'Compreensão leitora', 'period_average' => '58.4',
+                    'accumulated_average' => '60.2', 'evolution_average' => '1.6', 'evolution_comparable_count' => 12,
+                    'students_with_result' => 12, 'accumulated_students_with_result' => 12,
+                    'students_without_result' => 0, 'partial_coverage_count' => 0, 'succeeded' => 9, 'placed' => 12,
+                    'success_rate' => '75.0', 'qualitative_band' => ['code' => 'S', 'label' => 'Suficiente'],
+                ],
+                [
+                    'domain_id' => 12, 'label' => 'Oralidade', 'period_average' => '70.3',
+                    'accumulated_average' => '71.0', 'evolution_average' => '0.5', 'evolution_comparable_count' => 4,
+                    'students_with_result' => 4, 'accumulated_students_with_result' => 4,
+                    'students_without_result' => 8, 'partial_coverage_count' => 0, 'succeeded' => 4, 'placed' => 4,
+                    'success_rate' => '100.0', 'qualitative_band' => ['code' => 'B', 'label' => 'Bom'],
                 ],
             ],
-            'students' => [
-                // Roster order — alphabetical, as the real read model hands
-                // them over. «Ana» first, and she is NOT the top result.
-                [
-                    'enrollment_id' => 901, 'name' => 'Ana Sofia Melo', 'class_number' => 1,
-                    'primary_average' => '48.00', 'coverage_warning' => true,
-                    'band' => ['code' => 'I', 'label' => 'Insuficiente', 'is_negative' => true],
-                    'evolution' => ['direction' => 'down', 'points' => '-3.00'],
-                ],
-                [
-                    'enrollment_id' => 902, 'name' => 'Bruno Alves', 'class_number' => 2,
-                    'primary_average' => '72.00', 'coverage_warning' => false,
-                    'band' => ['code' => 'S', 'label' => 'Suficiente', 'is_negative' => false],
-                    'evolution' => ['direction' => 'up', 'points' => '5.00'],
-                ],
-                [
-                    'enrollment_id' => 903, 'name' => 'Carla Nunes', 'class_number' => 3,
-                    'primary_average' => '63.60', 'coverage_warning' => false,
-                    'band' => ['code' => 'S', 'label' => 'Suficiente', 'is_negative' => false],
-                    'evolution' => ['direction' => 'up', 'points' => '4.00'],
-                ],
-            ],
+            'students' => $students,
         ];
+    }
+
+    /**
+     * @param  list<int>  $counts  Insuficiente, Suficiente, Bom, Muito Bom
+     * @return list<array<string, mixed>>
+     */
+    private function bands(array $counts): array
+    {
+        $labels = ['Insuficiente', 'Suficiente', 'Bom', 'Muito Bom'];
+        $total = max(1, array_sum($counts));
+        $bands = [];
+
+        foreach ($counts as $index => $count) {
+            $bands[] = [
+                'scale_level_id' => 5 + $index, 'code' => 'X'.$index, 'label' => $labels[$index], 'sequence' => $index + 1,
+                'is_negative' => $index === 0, 'count' => $count, 'percentage' => number_format($count / $total * 100, 1, '.', ''),
+            ];
+        }
+
+        return $bands;
+    }
+
+    /**
+     * The statistics of a class whose levels are `$counts`, with the success the
+     * levels imply (only the first level is negative).
+     *
+     * @param  list<int>  $counts
+     * @return array<string, mixed>
+     */
+    private function withLevels(array $counts): array
+    {
+        $statistics = $this->statistics();
+        $total = array_sum($counts);
+        $statistics['distribution'] = $this->bands($counts);
+        $statistics['summary']['students_with_result'] = $total;
+        $statistics['summary']['success'] = ['succeeded' => $total - $counts[0], 'failed' => $counts[0], 'placed' => $total,
+            'rate' => number_format(($total - $counts[0]) / max(1, $total) * 100, 1, '.', ''), 'failure_rate' => '0'];
+        $statistics['evolution']['comparable'] = $total;
+        $statistics['evolution']['progressed'] = $total - 6;
+
+        return $statistics;
+    }
+
+    /** @return array<string, string> */
+    private function fields(array $statistics): array
+    {
+        return ClassAnalysisContext::build($statistics, 'Português', '7.º')->fields();
     }
 
     private function rendered(?array $statistics = null): string
@@ -93,76 +140,325 @@ class ClassAnalysisContextTest extends TestCase
     }
 
     #[Test]
-    public function no_student_name_number_or_identifier_survives_into_the_payload(): void
+    public function no_line_about_a_student_travels(): void
+    {
+        $context = ClassAnalysisContext::build($this->statistics(), 'Português', '7.º');
+        $rendered = $context->toPayload(new AiPayloadSanitizer)->text;
+
+        $this->assertArrayNotHasKey('Resultado por aluno', $context->fields());
+        $this->assertDoesNotMatchRegularExpression('/\bAluno [A-Z]{1,2}\b/u', $rendered);
+
+        foreach ($this->statistics()['students'] as $student) {
+            $this->assertStringNotContainsString(number_format((float) $student['primary_average'], 1, '.', ''), $rendered);
+            $this->assertStringNotContainsString($student['name'], $rendered);
+            $this->assertStringNotContainsString(explode(' ', $student['name'])[0], $rendered);
+        }
+
+        $this->assertFalse($context->toPayload(new AiPayloadSanitizer)->wasPseudonymised(), 'Nothing about a student was there to be replaced.');
+    }
+
+    /**
+     * DIFFERENTIAL: the request is the same byte for byte whatever the student
+     * rows say — complete, empty or rewritten. Nothing of them can travel.
+     */
+    #[Test]
+    public function the_student_rows_change_nothing_in_the_request(): void
+    {
+        $complete = $this->statistics();
+        $empty = $this->statistics();
+        $empty['students'] = [];
+        $rewritten = $this->statistics();
+
+        foreach ($rewritten['students'] as $index => $student) {
+            $rewritten['students'][$index] = [...$student, 'name' => 'Outro Nome '.$index, 'primary_average' => '99.9', 'band' => null, 'evolution' => null, 'coverage_warning' => true];
+        }
+
+        $this->assertSame($this->rendered($complete), $this->rendered($empty));
+        $this->assertSame($this->rendered($complete), $this->rendered($rewritten));
+    }
+
+    #[Test]
+    public function no_identifier_of_the_class_the_school_or_a_date_travels(): void
     {
         $rendered = $this->rendered();
 
-        foreach (['Ana Sofia Melo', 'Bruno Alves', 'Carla Nunes', 'Ana', 'Bruno', 'Carla'] as $identifier) {
+        foreach (['901', '01JABCDEFGHJKMNPQRSTVWXYZ0', 'enrollment', 'class_number', '13/01', '27/03', '2.º Período', 'Escala da Professora', 'Professora Ana'] as $identifier) {
             $this->assertStringNotContainsString($identifier, $rendered);
         }
 
-        // The enrollment ids and class numbers are never read at all — the
-        // allowlist builds a new row from four named keys rather than removing
-        // the dangerous ones from the row it was given.
-        $this->assertStringNotContainsString('901', $rendered);
-        $this->assertStringNotContainsString('enrollment', $rendered);
-        $this->assertStringNotContainsString('class_number', $rendered);
+        $this->assertStringContainsString('Período em análise: Período 2', $rendered);
+        $this->assertStringContainsString('Escala: de níveis, com 4 níveis', $rendered);
+        $this->assertStringContainsString('Ano de escolaridade: 7.º ano', $rendered);
+        $this->assertStringContainsString('Dados enviados: apenas valores agregados da turma', $rendered);
     }
 
     #[Test]
-    public function the_core_pseudonymiser_is_what_replaced_the_names_and_it_did_so_before_serialising(): void
+    public function the_school_year_travels_only_as_a_year(): void
     {
-        $context = ClassAnalysisContext::build($this->statistics(), 'Português', '7.º');
+        foreach (['7.º B' => null, 'Turma do Bruno' => null, '7' => '7.º ano', ' 10.º ano ' => '10.º ano', '13' => null] as $typed => $expected) {
+            $fields = ClassAnalysisContext::build($this->statistics(), 'Português', $typed)->fields();
 
-        // Read BEFORE `toPayload()`: the values are already substituted while
-        // each is still a single named field, which is the ordering rule.
-        $rows = $context->fields()['Resultado por aluno'] ?? '';
-
-        $this->assertStringContainsString('Aluno A', $rows);
-        $this->assertStringNotContainsString('Bruno', $rows);
-
-        // And the payload says so out loud, rather than leaving it to be
-        // inferred from the absence of a name.
-        $payload = $context->toPayload(new AiPayloadSanitizer);
-
-        $this->assertTrue($payload->wasPseudonymised());
+            $this->assertSame($expected, $fields['Ano de escolaridade'] ?? null, $typed);
+        }
     }
 
     #[Test]
-    public function pseudonyms_are_assigned_by_result_not_by_roster_order(): void
+    public function without_a_small_cell_the_figures_travel_rounded_to_the_unit(): void
     {
-        $rows = ClassAnalysisContext::build($this->statistics(), 'Português', '7.º')
-            ->fields()['Resultado por aluno'] ?? '';
+        $fields = $this->fields($this->statistics());
 
-        // Bruno (72,00) is third on the roster and first by result, so «Aluno A»
-        // is the top result and not the alphabetically-first student. That is
-        // what severs the pseudonym from the pauta position.
-        //
-        // The figures arrive at `BuildClassStatistics::PRECISION` — one
-        // decimal, the precision every screen in the application shows. The
-        // read model hands per-student averages over unrounded; sending them
-        // raw would both quote a number no page displays and trip the
-        // sanitiser's six-digit rule. See `ClassAnalysisContext::displayed()`.
-        $this->assertStringContainsString('Aluno A: 72.0', $rows);
-        $this->assertStringContainsString('Aluno B: 63.6', $rows);
-        $this->assertStringContainsString('Aluno C: 48.0', $rows);
+        $this->assertSame('61', $fields['Média da turma']);
+        $this->assertStringContainsString('Insuficiente: 3 aluno(s), 25% (nível negativo)', $fields['Distribuição pela escala']);
+        $this->assertSame('9', $fields['Com sucesso (alunos)']);
+        $this->assertSame('3', $fields['Sem sucesso (alunos)']);
+        $this->assertSame('75', $fields['Taxa de sucesso (%)']);
+        $this->assertSame('6', $fields['Evolução: progrediram (alunos)']);
+        $this->assertSame('2', $fields['Evolução: variação média (pontos percentuais)']);
+        $this->assertSame('3', $fields['Resultados com cobertura parcial']);
+        $this->assertSame('Suficiente', $fields['Nível mais frequente']);
+        $this->assertStringNotContainsString('.', $fields['Distribuição pela escala']);
     }
 
     #[Test]
-    public function a_long_unrounded_average_is_sent_at_display_precision_and_survives_the_sanitiser(): void
+    public function a_small_cell_in_the_distribution_collapses_the_distribution_and_the_success(): void
+    {
+        $fields = $this->fields($this->withLevels([1, 5, 3, 3]));
+
+        $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Distribuição pela escala']);
+        $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Sucesso']);
+        $this->assertArrayNotHasKey('Com sucesso (alunos)', $fields);
+        $this->assertArrayNotHasKey('Taxa de sucesso (%)', $fields);
+    }
+
+    #[Test]
+    public function a_small_cell_in_the_success_collapses_the_distribution_too(): void
     {
         $statistics = $this->statistics();
-        // What the progression actually hands over: `normalizedValue`, raw.
-        $statistics['students'][1]['primary_average'] = '72.12345678';
+        // The levels look clean, but the classification says 1 without success.
+        $statistics['summary']['success'] = ['succeeded' => 11, 'failed' => 1, 'placed' => 12, 'rate' => '91.7', 'failure_rate' => '8.3'];
+
+        $fields = $this->fields($statistics);
+
+        $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Distribuição pela escala']);
+        $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Sucesso']);
+    }
+
+    #[Test]
+    public function one_or_two_students_left_out_of_the_levels_collapse_the_distribution(): void
+    {
+        $statistics = $this->statistics();
+        // 11 placed on the scale, 12 with a result: the complement is one student.
+        $statistics['distribution'] = $this->bands([3, 3, 5, 0]);
+        $statistics['summary']['success'] = ['succeeded' => 8, 'failed' => 3, 'placed' => 11, 'rate' => '72.7', 'failure_rate' => '27.3'];
+
+        $this->assertSame(ClassAnalysisContext::COLLAPSED, $this->fields($statistics)['Distribuição pela escala']);
+
+        $statistics['distribution'] = $this->bands([3, 3, 3, 3]);
+        $statistics['summary']['students_with_result'] = 13;
+
+        $this->assertSame(ClassAnalysisContext::COLLAPSED, $this->fields($statistics)['Distribuição pela escala']);
+    }
+
+    /**
+     * EXHAUSTIVE. For every class over three or four levels (5 to 14 students), with
+     * the students with a result equal to the levels or 1 to 3 fewer or more, and
+     * the success taken from the levels or with 1 or 3 students left unclassified,
+     * and the most frequent level computed as the read model computes it (none on a
+     * tie): either nothing is small and the group travels, or NOT ONE NUMBER of the
+     * distribution or of the success travels, nor the most frequent level — and
+     * every collapsed request with the same students with a result is the SAME
+     * request, whatever the hidden counts were.
+     */
+    #[Test]
+    public function no_class_lets_a_small_count_through(): void
+    {
+        $checked = 0;
+        $collapsed = [];
+
+        foreach ([3, 4] as $levelCount) {
+            for ($total = 5; $total <= 14; $total++) {
+                foreach ($this->partitions($total, $levelCount) as $counts) {
+                    foreach ([0, -3, -2, -1, 1, 2, 3] as $offset) {
+                        foreach ([0, 1, 3] as $unclassified) {
+                            foreach ([0, 1, 4] as $without) {
+                                $withResult = $total + $offset;
+
+                                if ($withResult < 5 || $unclassified > $total - $counts[0]) {
+                                    continue;
+                                }
+
+                                $statistics = $this->classOf($counts, $withResult, $unclassified, $without);
+                                $fields = $this->fields($statistics);
+                                $successCounts = [$total - $counts[0] - $unclassified, $counts[0]];
+                                $small = fn (int $n): bool => $n > 0 && $n < 3;
+                                $expectCollapse = array_filter([...$counts, ...$successCounts], $small) !== []
+                                    || $small(abs($withResult - $total)) || $small(abs($withResult - array_sum($successCounts)))
+                                    || $small(abs($total - array_sum($successCounts)))
+                                    || ($without >= 3 && ($small(abs($withResult + $without - $total)) || $small(abs($withResult + $without - array_sum($successCounts)))));
+                                $label = $levelCount.' níveis '.implode(',', $counts)." com resultado {$withResult}, sem resultado {$without}, por classificar {$unclassified}";
+
+                                if ($expectCollapse) {
+                                    $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Distribuição pela escala'], $label);
+                                    $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Sucesso'], $label);
+                                    $this->assertArrayNotHasKey('Nível mais frequente', $fields, $label);
+                                    $key = $levelCount.'|'.$withResult.'|'.$without;
+                                    $collapsed[$key] ??= $this->rendered($statistics);
+                                    $this->assertSame($collapsed[$key], $this->rendered($statistics), $label.': um pedido colapsado diferente de outro');
+                                } else {
+                                    $this->assertStringNotContainsString('menos de', $fields['Distribuição pela escala'], $label);
+                                    $this->assertSame((string) $counts[0], $fields['Sem sucesso (alunos)'], $label);
+                                }
+
+                                $checked++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        $this->assertGreaterThan(10000, $checked);
+    }
+
+    /**
+     * @return \Generator<list<int>>
+     */
+    private function partitions(int $total, int $parts): \Generator
+    {
+        if ($parts === 1) {
+            yield [$total];
+
+            return;
+        }
+
+        for ($first = 0; $first <= $total; $first++) {
+            foreach ($this->partitions($total - $first, $parts - 1) as $rest) {
+                yield [$first, ...$rest];
+            }
+        }
+    }
+
+    /**
+     * A class with these level counts (the first negative), `$withResult` students
+     * with a result, `$unclassified` students of the positive levels without a
+     * classification, and the most frequent level as the read model has it.
+     *
+     * @param  list<int>  $counts
+     * @return array<string, mixed>
+     */
+    private function classOf(array $counts, int $withResult, int $unclassified, int $without = 0): array
+    {
+        $statistics = $this->statistics();
+        $labels = ['Insuficiente', 'Suficiente', 'Bom', 'Muito Bom'];
+        $bands = array_slice($this->bands([...$counts, ...array_fill(0, 4 - count($counts), 0)]), 0, count($counts));
+        $total = array_sum($counts);
+        $statistics['distribution'] = $bands;
+        $statistics['scale']['bands'] = array_slice($statistics['scale']['bands'], 0, count($counts));
+        $statistics['summary']['students_with_result'] = $withResult;
+        $statistics['summary']['students_without_result'] = $without;
+        $succeeded = $total - $counts[0] - $unclassified;
+        $statistics['summary']['success'] = ['succeeded' => $succeeded, 'failed' => $counts[0], 'placed' => $succeeded + $counts[0],
+            'rate' => '50.0', 'failure_rate' => '50.0'];
+        $highest = max($counts);
+        $tied = array_keys($counts, $highest, true);
+        $statistics['summary']['most_common_band'] = $highest === 0 || count($tied) > 1
+            ? null
+            : ['label' => $labels[$tied[0]], 'is_negative' => $tied[0] === 0];
+
+        return $statistics;
+    }
+
+    #[Test]
+    public function the_class_total_counts_when_the_students_without_a_result_travel(): void
+    {
+        // 10 + 4 = 14 in the class, 13 on the levels: exactly one never assessed.
+        $statistics = $this->classOf([4, 5, 4], 10, 0, 4);
+        $this->assertSame(ClassAnalysisContext::COLLAPSED, $this->fields($statistics)['Distribuição pela escala']);
+
+        // «menos de 3» without a result: the class total is unknown, nothing follows from it.
+        $statistics = $this->classOf([4, 4, 4], 12, 0, 1);
+        $this->assertStringContainsString('Insuficiente: 4 aluno(s)', $this->fields($statistics)['Distribuição pela escala']);
+        $this->assertSame('menos de 3', $this->fields($statistics)['Alunos sem resultado']);
+    }
+
+    /**
+     * EQUIVALENCE, BYTE FOR BYTE (rule 7). Two classes that differ in one student
+     * between a small cell and a large one produce the same request.
+     */
+    #[Test]
+    public function a_difference_confined_to_a_small_cell_leaves_the_request_identical(): void
+    {
+        $this->assertSame($this->rendered($this->withLevels([1, 5, 3, 3])), $this->rendered($this->withLevels([2, 4, 3, 3])));
+    }
+
+    #[Test]
+    public function the_evolution_follows_the_same_rule(): void
+    {
+        $statistics = $this->statistics();
+        $statistics['evolution'] = [...$statistics['evolution'], 'progressed' => 8, 'stable' => 3, 'regressed' => 1];
+        $this->assertSame(ClassAnalysisContext::COLLAPSED, $this->fields($statistics)['Evolução']);
+
+        // 11 comparable of 12 with a result: one student without a comparison.
+        $statistics = $this->statistics();
+        $statistics['evolution'] = [...$statistics['evolution'], 'progressed' => 5, 'comparable' => 11];
+        $this->assertSame(ClassAnalysisContext::COLLAPSED, $this->fields($statistics)['Evolução']);
+
+        $statistics['evolution'] = ['progressed' => 3, 'stable' => 1, 'regressed' => 0, 'comparable' => 4, 'average_change' => '3.0'];
+        $this->assertSame('não mostrada (menos de 5 alunos comparáveis)', $this->fields($statistics)['Evolução']);
+
+        $statistics['evolution'] = ['progressed' => 0, 'stable' => 0, 'regressed' => 0, 'comparable' => 0, 'average_change' => null];
+        $this->assertSame('sem comparação com o período anterior', $this->fields($statistics)['Evolução']);
+    }
+
+    #[Test]
+    public function each_domain_figure_needs_five_students_behind_it(): void
+    {
+        $statistics = $this->statistics();
+        // Twelve results now, but only one student with the domain in both periods.
+        $statistics['domain_statistics'][0]['evolution_comparable_count'] = 1;
+        $statistics['domain_statistics'][0]['accumulated_students_with_result'] = 4;
+        $statistics['domain_statistics'][0]['succeeded'] = 11;
+
+        $domains = $this->fields($statistics)['Por domínio'];
+
+        $this->assertStringContainsString('Domínio 1: média 58, acumulada não mostrada, evolução não mostrada, sucesso não mostrado, sem resultado 0', $domains);
+        $this->assertStringNotContainsString('1.6', $domains);
+        $this->assertStringContainsString('Oralidade: menos de 5 resultados, valores não mostrados', $domains);
+        $this->assertStringNotContainsString('70', $domains);
+
+        $statistics['domain_statistics'][1] = [...$statistics['domain_statistics'][1], 'students_with_result' => 5, 'accumulated_students_with_result' => 5,
+            'evolution_comparable_count' => 5, 'placed' => 5, 'succeeded' => 5, 'students_without_result' => 7];
+        $this->assertStringContainsString('Oralidade: média 70, acumulada 71, evolução 1, sucesso 100%, sem resultado 7', $this->fields($statistics)['Por domínio']);
+    }
+
+    #[Test]
+    public function a_partial_coverage_count_never_gives_back_one_or_two_students(): void
+    {
+        $statistics = $this->statistics();
+        $statistics['summary']['partial_coverage_count'] = 11;
+        $this->assertArrayNotHasKey('Resultados com cobertura parcial', $this->fields($statistics));
+
+        $statistics['summary']['partial_coverage_count'] = 1;
+        $this->assertSame('menos de 3', $this->fields($statistics)['Resultados com cobertura parcial']);
+
+        $statistics['summary']['students_without_result'] = 2;
+        $this->assertSame('menos de 3', $this->fields($statistics)['Alunos sem resultado']);
+        $this->assertArrayNotHasKey('Alunos na turma', $this->fields($statistics));
+    }
+
+    #[Test]
+    public function a_level_with_a_free_label_travels_by_its_number(): void
+    {
+        $statistics = $this->statistics();
+        $statistics['distribution'][1]['label'] = 'Nível da turma do João';
+        $statistics['scale']['bands'][1]['label'] = 'Nível da turma do João';
+        $statistics['summary']['most_common_band']['label'] = 'Nível da turma do João';
 
         $rendered = $this->rendered($statistics);
 
-        $this->assertStringContainsString('Aluno A: 72.1', $rendered);
-
-        // The failure this guards against: a six-digit run inside the decimals
-        // is exactly what `AiPayloadSanitizer` removes, and a model reading
-        // «72.[número removido]» is reading a mutilated figure.
-        $this->assertStringNotContainsString('[número removido]', $rendered);
+        $this->assertStringNotContainsString('João', $rendered);
+        $this->assertStringContainsString('Nível 2: 3 aluno(s), 25%', $rendered);
+        $this->assertStringContainsString('Nível mais frequente: Nível 2', $rendered);
     }
 
     #[Test]
@@ -170,111 +466,29 @@ class ClassAnalysisContextTest extends TestCase
     {
         $statistics = $this->statistics();
         $statistics['students'][0]['guardian_email'] = 'encarregado@exemplo.pt';
-        $statistics['students'][0]['citizen_card'] = '12345678';
+        $statistics['summary']['highest_student'] = '96.3';
+        $statistics['school'] = 'Escola Básica de Exemplo';
 
         $rendered = $this->rendered($statistics);
 
-        // The allowlist, doing its job: an unknown key is not carried, because
-        // the row is BUILT from named fields rather than filtered.
         $this->assertStringNotContainsString('encarregado@exemplo.pt', $rendered);
-        $this->assertStringNotContainsString('12345678', $rendered);
+        $this->assertStringNotContainsString('96', $rendered);
+        $this->assertStringNotContainsString('Escola Básica', $rendered);
     }
 
     #[Test]
-    public function the_figures_the_page_shows_are_carried_verbatim_and_never_recomputed(): void
-    {
-        $rendered = $this->rendered();
-
-        // Every one of these was decided by the calculation engine. The
-        // context's whole job is to hand them over unchanged.
-        $this->assertStringContainsString('61.20', $rendered);
-        $this->assertStringContainsString('Suficiente', $rendered);
-        $this->assertStringContainsString('66.7', $rendered);
-        // «Compreensão leitora» is not a standard designation: it travels as a
-        // neutral reference (DomainLabels), with its figures intact.
-        $this->assertStringContainsString('Por domínio: Domínio 1: média 58.00', $rendered);
-        $this->assertStringNotContainsString('Compreensão leitora', $rendered);
-        $this->assertStringContainsString('2.40', $rendered);
-        $this->assertStringContainsString('Português', $rendered);
-        $this->assertStringContainsString('2.º Período', $rendered);
-    }
-
-    #[Test]
-    public function a_teacher_authored_domain_name_containing_a_student_name_is_pseudonymised_too(): void
+    public function a_teacher_authored_domain_name_containing_a_student_name_does_not_travel(): void
     {
         $statistics = $this->statistics();
         $statistics['domain_statistics'][0]['label'] = 'Apoio a Bruno Alves';
 
         $rendered = $this->rendered($statistics);
 
-        // Domain labels are free text somebody typed: a name that is not a standard
-        // designation travels as «Domínio N» (DomainLabels), so not even the
-        // pseudonymised remainder of the sentence leaves the server.
-        $this->assertStringNotContainsString('Bruno Alves', $rendered);
+        $this->assertStringNotContainsString('Bruno', $rendered);
         $this->assertStringNotContainsString('Apoio a', $rendered);
         $this->assertStringContainsString('Por domínio: Domínio 1:', $rendered);
     }
 
-    #[Test]
-    public function a_very_large_class_is_summarised_by_its_distribution_rather_than_row_by_row(): void
-    {
-        $statistics = $this->statistics();
-        $statistics['students'] = [];
-
-        for ($i = 0; $i < 45; $i++) {
-            $statistics['students'][] = [
-                'enrollment_id' => 1000 + $i,
-                'name' => "Aluno Real {$i}",
-                'class_number' => $i + 1,
-                'primary_average' => (string) (40 + $i),
-                'coverage_warning' => false,
-                'band' => ['code' => 'S', 'label' => 'Suficiente', 'is_negative' => false],
-                'evolution' => null,
-            ];
-        }
-
-        $rows = ClassAnalysisContext::build($statistics, 'Português', '7.º')
-            ->fields()['Resultado por aluno'] ?? '';
-
-        // Joined with ' | ' by AiContext's repeated-label rule, so counting the
-        // separators counts the rows.
-        $this->assertCount(ClassAnalysisContext::MAX_STUDENT_ROWS, explode(' | ', $rows));
-    }
-
-    #[Test]
-    public function students_without_a_result_sort_last_and_never_become_a_zero(): void
-    {
-        $statistics = $this->statistics();
-        $statistics['students'][] = [
-            'enrollment_id' => 904, 'name' => 'Diogo Sá', 'class_number' => 4,
-            'primary_average' => null, 'coverage_warning' => false,
-            'band' => null, 'evolution' => null,
-        ];
-
-        $rows = ClassAnalysisContext::build($statistics, 'Português', '7.º')
-            ->fields()['Resultado por aluno'] ?? '';
-
-        $this->assertStringContainsString('Aluno D: não disponível', $rows);
-        $this->assertStringNotContainsString('Aluno D: 0', $rows);
-    }
-
-    #[Test]
-    public function a_missing_value_is_reported_as_unavailable_rather_than_invented(): void
-    {
-        $context = ClassAnalysisContext::build(['summary' => [], 'students' => []], 'Português', null);
-
-        // A dropped field is not an empty one: `AiContext::add()` refuses to
-        // send «Ano de escolaridade: », which would tell a model that the field
-        // exists and is blank.
-        $this->assertArrayNotHasKey('Ano de escolaridade', $context->fields());
-        $this->assertArrayHasKey('Disciplina', $context->fields());
-    }
-
-    /**
-     * EQUIVALENCE, BYTE FOR BYTE. Two classes that differ only in what a free
-     * domain name or a free subject name says produce the same payload: nothing
-     * in the request tells an unusual name from a sensitive one.
-     */
     #[Test]
     public function free_domain_and_subject_names_leave_no_trace_and_give_the_same_payload(): void
     {
@@ -290,7 +504,6 @@ class ClassAnalysisContextTest extends TestCase
 
         $this->assertSame($ordinary, $sensitive);
         $this->assertStringNotContainsString('Apoio', $sensitive);
-        $this->assertStringNotContainsString('Disciplina', $sensitive);
         $this->assertStringContainsString('Domínio 1', $sensitive);
     }
 
@@ -301,5 +514,30 @@ class ClassAnalysisContextTest extends TestCase
             ->toPayload(new AiPayloadSanitizer)->text;
 
         $this->assertStringContainsString('Disciplina: Física e Química A', $payload);
+    }
+
+    /**
+     * THE MODE IS IN THE CODE, not in a setting: the builder never mentions the
+     * student rows and builds no pseudonym map.
+     */
+    #[Test]
+    public function the_builder_never_reads_the_student_rows(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 3).'/app/Services/Assessment/Ai/ClassAnalysisContext.php');
+        $code = (string) preg_replace('/\/\*.*?\*\/|\/\/[^\n]*/s', '', $source);
+
+        $this->assertStringNotContainsString('students\'', $code);
+        $this->assertStringNotContainsString('students"', $code);
+        $this->assertStringNotContainsString('Pseudonyms::of', $code);
+        $this->assertStringNotContainsString('Resultado por aluno', $code);
+    }
+
+    #[Test]
+    public function a_missing_value_is_left_out_rather_than_invented(): void
+    {
+        $context = ClassAnalysisContext::build(['summary' => [], 'students' => []], 'Português', null);
+
+        $this->assertArrayNotHasKey('Ano de escolaridade', $context->fields());
+        $this->assertArrayHasKey('Disciplina', $context->fields());
     }
 }

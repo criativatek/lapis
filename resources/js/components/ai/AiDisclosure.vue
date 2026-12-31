@@ -13,7 +13,7 @@ import { Info } from '@lucide/vue';
  * above it: a notice a teacher has to read past before every reading is a
  * notice they stop seeing after the second one.
  */
-withDefaults(defineProps<{ pseudonymised?: boolean }>(), { pseudonymised: false });
+withDefaults(defineProps<{ pseudonymised?: boolean; aggregated?: boolean }>(), { pseudonymised: false, aggregated: false });
 </script>
 
 <template>
@@ -28,6 +28,8 @@ withDefaults(defineProps<{ pseudonymised?: boolean }>(), { pseudonymised: false 
             <template v-if="pseudonymised">
                 Os dados enviados são pseudonimizados: não incluem nomes, números nem outros identificadores de alunos.
             </template>
+            <!-- Only the class as a whole travels: no line about any student. -->
+            <template v-else-if="aggregated">São enviados apenas valores agregados da turma.</template>
         </span>
     </p>
 </template>

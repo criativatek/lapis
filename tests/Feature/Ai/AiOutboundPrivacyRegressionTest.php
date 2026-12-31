@@ -197,7 +197,9 @@ class AiOutboundPrivacyRegressionTest extends TestCase
 
         $this->assertNoStudentNames($sent);
         $this->assertNoIdentifiers($sent);
-        $this->assertStringContainsString('Aluno A', $sent);
+        // Só valores agregados da turma: nem uma linha por aluno, nem pseudónimos.
+        $this->assertStringNotContainsString('Aluno A', $sent);
+        $this->assertStringContainsString('apenas valores agregados da turma', $sent);
     }
 
     // --------------------------------------------------- 3. assessment_analysis
