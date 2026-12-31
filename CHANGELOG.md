@@ -25,6 +25,30 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.22] — 2027-01-01
+
+> **Os documentos legais passam a mostrar as suas versões, cada uma legível pela data, e um artigo novo do Centro de Ajuda explica porque pode a inteligência artificial errar.** Quando um ficheiro não pode ser eliminado no encerramento de uma conta, o encerramento fica pendente e a conta continua bloqueada até ficar concluído. Uma migração aditiva.
+
+### Documentos legais
+- Os Termos, a Política de Privacidade, o Acordo de Tratamento de Dados e a lista de subcontratantes passam a indicar as suas versões no início de cada página, quando há mais do que uma: a anterior, a em vigor e as que já têm data e ainda não entraram em vigor. Cada uma lê-se pela data, antes de entrar em vigor e depois de ser substituída.
+- A versão anunciada de um documento («Ler a nova versão») passa a incluir também as alterações que entram em vigor antes dela.
+- O aviso das alterações à Política e ao Acordo sobre a área Educação Especial e Inclusão passa a dizer que, durante um acesso técnico da nossa equipa, o conteúdo da área não é mostrado, exportado, impresso nem descarregado.
+
+### Inteligência artificial
+- Centro de Ajuda: artigo novo «A inteligência artificial: porque pode errar». Explica o que a inteligência artificial faz e não faz, porque se pode enganar, como confirmar o que propõe, o que nunca se deve escrever nos campos que seguem para a IA e o que fica sempre de fora (Ensino Superior, turmas de apoio e Educação Especial, medidas reservadas, ocorrências e síntese de acompanhamento).
+- Um fornecedor de inteligência artificial só recebe pedidos a partir da data em que entra em vigor a versão da lista de subcontratantes que o identifica. Até lá, a inteligência artificial fica indisponível e nenhum pedido é enviado.
+
+### Privacidade
+- Se um ficheiro (a fotografia de um aluno ou o ficheiro de uma pauta exportada) não puder ser eliminado no encerramento de uma conta, o encerramento definitivo fica pendente até a falha se resolver, e a conta continua bloqueada: a sessão termina e não é possível voltar a entrar. Uma conta nunca é dada como encerrada com ficheiros por eliminar. Durante o prazo para cancelar o encerramento nada muda.
+
+### Interno
+- Encerramento pendente: tabela `account_closure_incidents` (migração `2027_03_31_000100_create_account_closure_incidents_table`, aditiva, reversível enquanto estiver vazia), com os estados `pending`, `resolved` e `confirmed`. A passagem diária volta a tentar sem trabalho duplicado: um trinco por conta (`Cache::lock`) impede o agendamento e o Backoffice de tratarem a mesma conta ao mesmo tempo. A tentativa que elimina tudo conclui o encerramento normalmente, e nada é apagado para além do que o encerramento já apagava.
+- Backoffice › Encerramentos (`/admin/closures`), com um contador na navegação. Para cada caso mostra a causa técnica (por exemplo, «Ficheiro não eliminado: permissão negada»), o número de tentativas, a primeira e a última falha e o estado, sem caminhos, nomes de ficheiros, nomes de alunos nem dados do professor. Ações «Tentar novamente agora» e «Confirmar resolução»; a confirmação regista quem confirmou e quando, e só é possível depois de uma tentativa ter concluído o encerramento. Eventos de auditoria da plataforma para a falha, a nova tentativa, a resolução e a confirmação. Sem emails nem avisos a utilizadores.
+- Documentos legais: `?versao=AAAA-MM-DD` nas quatro páginas (`LegalVersions`), a partir de 2026-12-31. Cada versão é o que o código mostra no fim do dia em que vigora (`PrivacyVersion::asOf`); a lista viaja na prop `versions`, fora de `document`. `?versao=proxima` constrói-se no dia anunciado, em vez de juntar só as versões anunciadas. `LegalVersionsByDateTest` fixa o sha256 de cada versão publicada e das que uma data já definida cria. Os textos em vigor não mudam: o hash da expressão dos guiões de publicação é igual ao da 0.335.20 nas datas de produção, com e sem a data da declaração de responsabilidade.
+- IA: `AiProviderListing` aplica a regra «nenhum fornecedor antes da data da lista», com o motivo `provider_not_listed`, também na credencial de administração, no catálogo de modelos e na experiência de outro motor; a recusa fica registada com esse motivo. O Backoffice recusa ligar a IA ou mudar para um fornecedor que a lista em vigor ainda não identifica; com a IA já ligada, o resto das definições continua a gravar-se, e desligar é sempre possível.
+- Testes da IA: `AiProviderListingTest` compara a regra com a lista publicada, data a data. `AiPhaseThreeExclusionsTest` cobre a análise dos resultados do período, a sugestão de estratégias e o aperfeiçoamento de uma secção de relatório, uma a uma: ligar uma não abre as outras; turma de apoio, ensino superior (turma ou contexto) e pedido sem turma nunca chegam ao motor, pela porta nem pela rota; uma conta excecionada também não passa as exclusões.
+- Publicação: confirmar antes, só em leitura, que a lista de subcontratantes em vigor identifica o fornecedor em uso. Se não o identificar, a IA fica indisponível a partir da publicação (falha fechada).
+
 ## [0.335.20] — 2026-12-31
 
 > **Uma página e uma folha para apresentar o Lapispro à escola, descritores pessoais e conteúdo por questão nas grelhas, e avisos claros antes do fim do período experimental Pro.** O encerramento de uma conta passa a eliminar também os nomes dos alunos guardados em pautas e documentos de momento. Migrações aditivas.
