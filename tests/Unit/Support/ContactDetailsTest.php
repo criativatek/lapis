@@ -45,6 +45,12 @@ class ContactDetailsTest extends TestCase
             'etiqueta com sublinhado' => ['ana_escola.pt'],
             'terminação seguida de hífen' => ['premio.com-'],
             'abreviatura antes de terminação conhecida' => ['art.com'],
+            'terminação longa com caminho' => ['premio.gratis/x'],
+            'outra terminação com caminho' => ['sites.google/x'],
+            'etiqueta acentuada, terminação curta' => ['prémio.app'],
+            'etiqueta acentuada, terminação longa' => ['açores.info'],
+            'abreviatura antes de .com com hífen' => ['ed.com-premio'],
+            'abreviatura antes de .pt com hífen' => ['prof.pt-pt'],
         ];
     }
 
@@ -84,6 +90,22 @@ class ContactDetailsTest extends TestCase
             '(.) isolado' => ['ponto final (.) no fim'],
             'Node.js' => ['Aprender Node.js'],
             'index.html' => ['Abrir o index.html'],
+            'Esc.Sec.de' => ['Esc.Sec.de Leiria'],
+            'Agrup.de' => ['Agrup.de Escolas'],
+            'Coord.de' => ['Coord.de turma'],
+            'Dep.de' => ['Dep.de Matemática'],
+            'EB.de' => ['EB.de Marrazes'],
+            'Obs.de' => ['Obs.de aula'],
+            'Obrigada.Bom' => ['Obrigada.Bom dia'],
+            'Sim.Na' => ['Sim.Na aula'],
+            'Segue.Os' => ['Segue.Os alunos'],
+            'Obrigado.Um' => ['Obrigado.Um abraço'],
+            'Feito.Ver' => ['Feito.Ver'],
+            'Fim.Sem' => ['Fim.Sem'],
+            'Grupo 500.No' => ['Grupo 500.No 3.º ciclo'],
+            'TIC.No' => ['Professor de TIC.No ensino'],
+            'Muito.bem' => ['Muito.bem'],
+            'M.to' => ['M.to obrigado'],
         ];
     }
 
@@ -115,10 +137,26 @@ class ContactDetailsTest extends TestCase
         $this->assertNotNull(ColleagueSearch::searchName('Prof.Ana Costa'));
         $this->assertNotNull(ColleagueSearch::searchName('Ana.Luz Sá'));
         $this->assertNotNull(ColleagueSearch::searchName('Dr.ª Rita Lopes'));
+        foreach (['Maria M.de Lurdes Costa', 'Ana L.de Jesus', 'João P.de Melo', 'Ana Sr.de Almeida', 'Rui P.es Lima', 'Ana C.us Dias', 'Rita M.br Sá', 'Ana R.so Luz', 'Eva T.to Reis', 'Ana P.ai Silva'] as $name) {
+            $this->assertNotNull(ColleagueSearch::searchName($name), $name);
+            $this->assertFalse(ContactDetails::clearContactIn($name), $name);
+        }
+        $this->assertTrue(ContactDetails::clearContactIn('Ana prémio.app'));
+        $this->assertTrue(ContactDetails::clearContactIn('Ana açores.info'));
         $this->assertNull(ColleagueSearch::searchName('Ana www.exemplo'));
         $this->assertNull(ColleagueSearch::searchName('Ana escola.pt'));
         $this->assertNull(ColleagueSearch::searchName('Ana 912 345 678'));
         $this->assertNull(ColleagueSearch::searchName('ana@escola'));
+    }
+
+    #[Test]
+    public function the_refusal_can_quote_the_fragment_that_triggered_it(): void
+    {
+        $this->assertSame('premio.xyz', ContactDetails::linkFragment('Veja premio.xyz agora'));
+        $this->assertSame('https://exemplo', ContactDetails::linkFragment('Abra https://exemplo hoje'));
+        $this->assertSame('ana@escola', ContactDetails::contactFragment('Fale com ana@escola'));
+        $this->assertSame('912 345 678', ContactDetails::contactFragment('Ligue 912 345 678'));
+        $this->assertNull(ContactDetails::linkFragment('Esc.Sec.de Leiria'));
     }
 
     #[Test]

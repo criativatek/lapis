@@ -23,7 +23,12 @@ class SetColleagueDiscovery
 
     public function handle(User $user, bool $findable, ?string $professionalInfo): void
     {
-        $info = $this->professionalInfo($professionalInfo);
+        // Deixar de ser encontrado nunca falha por uma informação profissional antiga que já não passe no
+        // filtro: sem mudança no texto, guarda-se como estava, sem a validar.
+        $stored = PersonalCollaborationSetting::query()->where('user_id', $user->getKey())->value('professional_info');
+        $info = ! $findable && is_string($stored) && $this->normalized($professionalInfo) === $stored
+            ? $stored
+            : $this->professionalInfo($professionalInfo);
         $searchName = $findable ? ColleagueSearch::searchName((string) $user->name) : null;
 
         if ($findable && $searchName === null) {
@@ -48,10 +53,15 @@ class SetColleagueDiscovery
         });
     }
 
+    /** Uma linha, sem carateres de controlo. */
+    private function normalized(?string $info): string
+    {
+        return trim((string) preg_replace('/[\s\p{C}]+/u', ' ', (string) $info));
+    }
+
     private function professionalInfo(?string $info): ?string
     {
-        // Uma linha, sem carateres de controlo.
-        $info = trim((string) preg_replace('/[\s\p{C}]+/u', ' ', (string) $info));
+        $info = $this->normalized($info);
         $max = ColleagueSearch::limits()['professional_info_max'];
 
         if ($info === '') {
@@ -62,8 +72,10 @@ class SetColleagueDiscovery
             throw ValidationException::withMessages(['professional_info' => (string) __('A informação profissional tem no máximo :max carateres.', ['max' => $max])]);
         }
 
-        if (ContactDetails::in($info)) {
-            throw ValidationException::withMessages(['professional_info' => (string) __('A informação profissional não pode ter endereços de email, ligações nem números de telefone. Se é uma abreviatura ou o fim de uma frase, deixe um espaço depois do ponto.')]);
+        $contact = ContactDetails::contactFragment($info);
+
+        if ($contact !== null) {
+            throw ValidationException::withMessages(['professional_info' => (string) __('A informação profissional não pode ter endereços de email, ligações nem números de telefone (em «:fragment»). Se é uma abreviatura ou o fim de uma frase, deixe um espaço depois do ponto.', ['fragment' => mb_strimwidth($contact, 0, 40, '…')])]);
         }
 
         return $info;
