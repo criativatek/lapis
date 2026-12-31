@@ -9,6 +9,7 @@ import type {
     SharedTeachingLevels,
     WorkScope,
 } from '@/types/navigation';
+import type { TrialNotice } from '@/types/trialNotice';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -88,6 +89,11 @@ declare module '@inertiajs/core' {
              * Não confundir com a prop `demoClass` das páginas da demonstração (a turma fictícia).
              */
             demoClassEnabled?: true;
+            /**
+             * O aviso de fim do período experimental Pro. A chave só existe para o responsável de
+             * uma conta pessoal (fora de sessões de suporte técnico); null sem aviso em vigor.
+             */
+            trialNotice?: TrialNotice | null;
             sidebarOpen: boolean;
             accountClosure: ClosureStatus | null;
             organizationClosure: OrganizationClosureStatus | null;

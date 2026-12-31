@@ -20,6 +20,7 @@ import LapisMoment from '@/components/lapis/LapisMoment.vue';
 import HigherActivationCard from '@/components/teaching-levels/HigherActivationCard.vue';
 import type { HigherEducationEntry } from '@/components/teaching-levels/HigherEducationEntryCard.vue';
 import HigherEducationEntryCard from '@/components/teaching-levels/HigherEducationEntryCard.vue';
+import TrialNoticeCard from '@/components/trial/TrialNoticeCard.vue';
 import { Button } from '@/components/ui/button';
 import { useDashboardLayout } from '@/composables/useDashboardLayout';
 import { useDemoEntry } from '@/composables/useDemoEntry';
@@ -67,6 +68,8 @@ const props = defineProps<{
 }>();
 
 const page = usePage();
+// O aviso de fim do período experimental Pro: o servidor decide se existe; dispensado, sai do Painel.
+const trialNotice = computed(() => (page.props.trialNotice && !page.props.trialNotice.dismissed ? page.props.trialNotice : null));
 const lapisProps = computed(() => page.props.lapisCharacter as LapisProps | undefined);
 
 // «Como começar»: o artigo do Centro de Ajuda que explica a mesma sequência.
@@ -282,6 +285,10 @@ function restoreReadiness(): void {
                 <NextUp :next="nextUp" @show-pending="hero?.showPending()" />
             </template>
         </DashboardHero>
+
+        <!-- O fim do período experimental Pro (7, 3 e 1 dia antes, e o fim): depois da saudação e do
+             dia, para o trabalho vir primeiro; dispensável, nunca um modal. -->
+        <TrialNoticeCard v-if="trialNotice" :notice="trialNotice" />
 
         <!-- A ligação à «Visão geral» do Acompanhamento: uma linha, só com o módulo e só para quem acompanha. -->
         <AccompanimentGlance :glance="data.accompaniment" />
