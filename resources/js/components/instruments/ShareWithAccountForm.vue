@@ -46,6 +46,8 @@ const props = defineProps<{
     instrumentUlid: string;
     // A lista das partilhas deste elemento com outras contas (prop opcional do servidor).
     accountSharing?: AccountSharing | null;
+    // Com os convites a quem não tem conta ligados: a pessoa não precisa de ter conta.
+    invitesWithoutAccount?: boolean;
     schedule?: (write: PageWrite) => void;
 }>();
 
@@ -147,6 +149,16 @@ function onRevokeDialogClosed(event: Event): void {
 const emailId = useId();
 const messageId = useId();
 const emailErrorId = useId();
+const emailHintId = useId();
+const emailDescribedBy = computed(
+    () =>
+        [
+            props.invitesWithoutAccount ? emailHintId : null,
+            errors.value.email ? emailErrorId : null,
+        ]
+            .filter(Boolean)
+            .join(' ') || undefined,
+);
 const warningsId = useId();
 
 const messageMax = computed(() => props.accountSharing?.message_max ?? 500);
@@ -367,7 +379,10 @@ function revoke(shareUlid: string): void {
 
         <template v-if="step === 'compose'">
             <div class="grid gap-1.5">
-                <Label :for="emailId"
+                <Label v-if="invitesWithoutAccount" :for="emailId"
+                    >E-mail da pessoa</Label
+                >
+                <Label v-else :for="emailId"
                     >E-mail da pessoa, com conta no Lapispro</Label
                 >
                 <Input
@@ -378,9 +393,19 @@ function revoke(shareUlid: string): void {
                     autocomplete="off"
                     inputmode="email"
                     :aria-invalid="errors.email ? true : undefined"
-                    :aria-describedby="errors.email ? emailErrorId : undefined"
+                    :aria-describedby="emailDescribedBy"
                     data-testid="account-share-email"
                 />
+                <p
+                    v-if="invitesWithoutAccount"
+                    :id="emailHintId"
+                    class="text-sm text-muted-foreground"
+                    data-testid="account-share-email-hint"
+                >
+                    Se a pessoa ainda não tiver conta, pode receber por e-mail
+                    um convite para a criar. O convite não leva a mensagem nem o
+                    título.
+                </p>
                 <p
                     v-if="errors.email"
                     :id="emailErrorId"
