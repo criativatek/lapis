@@ -11,6 +11,8 @@ use App\Models\PaymentMethod;
 use App\Models\PaymentStatus;
 use App\Models\Plan;
 use App\Models\SubscriptionPayment;
+use App\Models\TrialReminder;
+use App\Models\TrialReminderEmailStatus;
 use App\Models\User;
 use App\Services\Organizations\ChangeOrganizationPlan;
 use App\Support\Commercial\ContractedTerms;
@@ -288,6 +290,28 @@ class TrialBackofficeTest extends TestCase
                 ->where('subscriptions.data.0.trial.outcome_label', 'Aderiu ao Pro')
                 ->where('trialMetrics.converted', 1)
                 ->where('trialMetrics.ended', 1));
+    }
+
+    #[Test]
+    public function a_failure_after_an_earlier_send_is_shown_with_the_earlier_date_in_the_listing_and_the_csv(): void
+    {
+        Mail::fake();
+        $this->trialEndingIn(24 * 5, 'Conta Cinco Dias');
+        $this->artisan('trial:send-reminders')->assertSuccessful();
+
+        // Um envio posterior (outra data do fim) falhou: a falha vê-se, e o envio anterior também.
+        TrialReminder::withoutGlobalScope('organization')->update([
+            'email_status' => TrialReminderEmailStatus::Failed->value,
+            'email_failed_at' => Carbon::now(),
+        ]);
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->get('/admin/commercial?trial_ending=7d')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('subscriptions.data.0.trial.sent.0.email', 'Email falhou, enviado antes em 05/01/2027'));
+
+        $csv = $this->actingAs($admin)->get('/admin/commercial/export?trial_ending=7d')->streamedContent();
+        $this->assertStringContainsString('7 dias antes (05/01/2027, email falhou, enviado antes em 05/01/2027)', $csv);
     }
 
     #[Test]

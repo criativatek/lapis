@@ -92,9 +92,12 @@ function dismiss(): void {
                 </h2>
                 <!-- No telemóvel, no Painel, a versão compacta: o título, uma frase e os botões.
                      O texto inteiro e a oferta ficam no computador e em Configurações › Plano. -->
+                <!-- Na etapa dos 3 dias o texto completo não diz a data: a frase curta fica
+                     também no computador. -->
                 <p
                     v-if="!onPlan"
-                    class="mt-1.5 text-sm text-sky-950/85 sm:hidden dark:text-sky-100/90"
+                    class="mt-1.5 text-sm text-sky-950/85 dark:text-sky-100/90"
+                    :class="notice.stage === 'three_days' ? '' : 'sm:hidden'"
                     data-test="trial-notice-compact"
                 >
                     {{ notice.compact ?? notice.strip }}

@@ -127,6 +127,22 @@ describe('TrialNoticeCard', () => {
         expect(advantages.text()).toContain('(abre num novo separador)');
     });
 
+    it('na etapa dos 3 dias a frase com a data fica também no computador', () => {
+        const wrapper = mount(TrialNoticeCard, {
+            props: {
+                notice: notice({
+                    stage: 'three_days',
+                    title: 'Faltam 3 dias para terminar o seu período experimental',
+                    paragraphs: ['Continue a beneficiar das funcionalidades avançadas do Lapispro sem interrupções. Consulte as condições disponíveis para aderir ao plano Pro.'],
+                }),
+            },
+        });
+
+        const compact = wrapper.find('[data-test="trial-notice-compact"]');
+        expect(compact.text()).toContain('04/02/2027');
+        expect(compact.classes()).not.toContain('sm:hidden');
+    });
+
     it('no Plano leva as datas e a oferta dentro do mesmo bloco e não repete o pedido em validação', () => {
         const wrapper = mount(TrialNoticeCard, {
             props: {

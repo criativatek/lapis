@@ -9,6 +9,7 @@ use App\Models\PaymentStatus;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionStatus;
 use App\Models\TrialReminder;
+use App\Models\TrialReminderEmailStatus;
 use App\Support\Usage\UsageClassification;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -148,10 +149,7 @@ final class TrialBackoffice
                     'stage' => $reminder->stage->value,
                     'label' => $reminder->stage->label(),
                     'at' => $this->schedule->date($reminder->notified_at, $timezone),
-                    'email' => $reminder->email_sent_at !== null
-                        // A prova do envio manda: houve envio, seja qual for o estado de agora.
-                        ? 'Enviado em '.$this->schedule->date($reminder->email_sent_at, $timezone)
-                        : $reminder->email_status?->label(),
+                    'email' => $this->emailLabel($reminder, $timezone),
                     'email_status' => $reminder->email_status?->value,
                     'dismissed' => $reminder->dismissed_at !== null || $reminder->strip_dismissed_at !== null,
                 ])
@@ -171,6 +169,22 @@ final class TrialBackoffice
                 ? null
                 : self::exclusionLabel($state->exclusion),
         ];
+    }
+
+    /**
+     * O estado do email de uma etapa para o Backoffice e o CSV. Uma falha ou um
+     * envio em curso diz-se sempre (com o envio anterior a seguir, se houve);
+     * de resto, havendo envio, a data dele.
+     */
+    protected function emailLabel(TrialReminder $reminder, string $timezone): ?string
+    {
+        $sentAt = $reminder->email_sent_at === null ? null : $this->schedule->date($reminder->email_sent_at, $timezone);
+
+        if (in_array($reminder->email_status, [TrialReminderEmailStatus::Failed, TrialReminderEmailStatus::Sending], true)) {
+            return $reminder->email_status->label().($sentAt === null ? '' : ', enviado antes em '.$sentAt);
+        }
+
+        return $sentAt === null ? $reminder->email_status?->label() : 'Enviado em '.$sentAt;
     }
 
     /**
