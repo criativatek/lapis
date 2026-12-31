@@ -237,9 +237,10 @@ os alunos, mas a que é excluída continua excluída em todos os contextos indiv
 a classificação é pelos códigos, não pelo alvo. A contagem de ocorrências
 disciplinares e a gravidade máxima **não** são enviadas aos contextos de IA
 genéricos (síntese, alertas e pontos positivos) enquanto não houver fundamento
-específico aprovado (`MeasureDisclosure::EVIDENCE_KINDS`). A única exceção é o
-`EvidenceDescriptionRewrite`, que recebe o rascunho de uma ocorrência escrito
-pelo professor, a pedido, passado por `FreeTextGuard`;
+específico aprovado (`MeasureDisclosure::EVIDENCE_KINDS`). A única exceção prevista era o
+`EvidenceDescriptionRewrite`, que receberia o rascunho de uma ocorrência escrito
+pelo professor, a pedido, passado por `FreeTextGuard`; está fechado no código
+(`AiUseCase::exclusion()`, §5c) e não envia nada;
 o painel e o que o professor consulta não mudam. A auditoria da sugestão de
 estratégias já não regista nenhuma contagem de estratégias excluídas.
 
@@ -559,7 +560,10 @@ A regra comum: **só chega ao motor o que um `AiContext` nomeou campo a campo**,
 com nomes de alunos substituídos por «Aluno A», e **nada que revele uma
 necessidade, uma condição de saúde ou um contexto familiar** — nem em texto livre
 (recusa), nem em campos estruturados (generalização ou exclusão, ver §2). Esta
-tabela é a referência do que cada uma envia **desde a 0.293.0**.
+tabela é a referência do que cada uma envia **desde a 0.293.0**. As linhas de
+`FollowupSynthesis` e `EvidenceDescriptionRewrite` descrevem o contexto que o
+código monta, mas **ambas estão fechadas no código** (§5c): hoje não chega nada
+delas a um motor.
 
 | `AiUseCase` | O que sai | O que não sai |
 |---|---|---|
@@ -832,9 +836,13 @@ Nenhuma deve ser tomada em código sem falar com o responsável do produto
    decisões comerciais por tomar. `AiPoolQuotaTest` prova que o mecanismo morde
    assim que alguém escrever um número.
 2. **Consentimento por organização.** Dívida herdada do ADR-0006 §2: configurar
-   o motor é decisão do operador da instalação; uma escola dentro dela não tem
-   forma de recusar. Continua por resolver, e a fatia AI-complete alargou o
-   número de funcionalidades a que se aplica.
+   o motor é decisão do operador da instalação. Uma organização pode hoje ficar
+   sem IA, a pedido, por uma exceção de módulo (`organization_module_overrides`,
+   `enabled = false`, escrita pela nossa equipa: não há ecrã nem comando para
+   isso) em todas as chaves de cada capacidade
+   (`AiCapability::moduleKeys()`); `AiGateway::isEntitled` respeita-a também para
+   as contas sem plano. O que continua por fazer é a escola poder fazê-lo sozinha,
+   num interruptor seu.
 3. **Validação jurídica da descrição da IA.** A secção «Inteligência
    artificial» da Política e duas passagens do Acordo de Tratamento de Dados
    foram reescritas na 0.86.0 para descreverem o comportamento real — ver
