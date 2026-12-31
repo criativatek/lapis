@@ -98,7 +98,7 @@ describe('PresentToSchool', () => {
         wrapper.unmount();
     });
 
-    it('copies the whole message in one action, signed with the placeholder on the public page', async () => {
+    it('copies the whole message in one action and warns, next to the button, when the name is missing', async () => {
         const wrapper = render();
 
         await wrapper
@@ -118,19 +118,28 @@ describe('PresentToSchool', () => {
         ).toBe(true);
         expect(
             wrapper.get('[data-testid="present-to-school-card-status"]').text(),
-        ).toBe('Mensagem copiada.');
+        ).toBe('Mensagem copiada. Falta o nome na assinatura.');
         // O anúncio chega depois de um intervalo curto (para ser relido quando se repete).
         await vi.waitFor(() =>
             expect(
                 wrapper
                     .get('[data-testid="present-to-school-announcement"]')
                     .text(),
-            ).toBe('Mensagem copiada.'),
+            ).toBe('Mensagem copiada. Falta o nome na assinatura.'),
         );
         wrapper.unmount();
     });
 
-    it('reveals the message, copies the subject apart and keeps every change local', async () => {
+    it('mentions the suggested subject on the card', () => {
+        const wrapper = render();
+
+        expect(wrapper.text()).toContain(
+            'Um assunto e um texto que pode adaptar',
+        );
+        wrapper.unmount();
+    });
+
+    it('in the settings: the name comes in the box, with no separate field, and every change stays local', async () => {
         const setItem = vi.spyOn(Storage.prototype, 'setItem');
         const fetchSpy = vi.fn();
         vi.stubGlobal('fetch', fetchSpy);
@@ -153,18 +162,17 @@ describe('PresentToSchool', () => {
         const body = wrapper.get<HTMLTextAreaElement>(
             '[data-testid="present-to-school-body"]',
         );
-        const name = wrapper.get<HTMLInputElement>(
-            '[data-testid="present-to-school-name"]',
-        );
         expect(subject.element.value).toBe(MESSAGE_SUBJECT);
-        expect(name.element.value).toBe('Ana Exemplo');
-        // A caixa mostra a mensagem inteira, assinatura incluída.
+        expect(
+            wrapper.find('[data-testid="present-to-school-name"]').exists(),
+        ).toBe(false);
         expect(
             body.element.value.endsWith(
                 'Com os melhores cumprimentos,\nAna Exemplo',
             ),
         ).toBe(true);
 
+        // O assunto confirma-se junto do seu botão.
         await wrapper
             .get('[data-testid="present-to-school-copy-subject"]')
             .trigger('click');
@@ -172,24 +180,24 @@ describe('PresentToSchool', () => {
         expect(writeText).toHaveBeenLastCalledWith(MESSAGE_SUBJECT);
         expect(
             wrapper
-                .get('[data-testid="present-to-school-panel-status"]')
+                .get('[data-testid="present-to-school-subject-status"]')
                 .text(),
         ).toBe('Assunto copiado.');
+        expect(
+            wrapper
+                .get('[data-testid="present-to-school-panel-status"]')
+                .text(),
+        ).toBe('');
 
         await body.setValue(
             `${body.element.value}\n\nP.S. Junto a apresentação.`,
-        );
-        await name.setValue('Ana M. Exemplo');
-        // O nome troca na linha da assinatura, não depois do P.S.
-        expect(body.element.value).toContain(
-            'Com os melhores cumprimentos,\nAna M. Exemplo\n\nP.S. Junto a apresentação.',
         );
         await wrapper
             .get('[data-testid="present-to-school-copy-panel"]')
             .trigger('click');
         await flushPromises();
 
-        // Copia-se exatamente o que está na caixa.
+        // Copia-se exatamente o que está na caixa, e com nome não há aviso.
         expect(writeText.mock.lastCall?.[0]).toBe(body.element.value);
         expect(
             wrapper
@@ -204,8 +212,31 @@ describe('PresentToSchool', () => {
         wrapper.unmount();
     });
 
+    it('on the public page, the name field replaces the placeholder on its line', async () => {
+        const wrapper = render();
+        await wrapper
+            .get('[data-testid="present-to-school-view"]')
+            .trigger('click');
+
+        const body = wrapper.get<HTMLTextAreaElement>(
+            '[data-testid="present-to-school-body"]',
+        );
+        await body.setValue(
+            `${body.element.value}\n\nP.S. Junto a apresentação.`,
+        );
+        await wrapper
+            .get<HTMLInputElement>('[data-testid="present-to-school-name"]')
+            .setValue('Ana M. Exemplo');
+
+        // O nome troca na linha da assinatura, não depois do P.S.
+        expect(body.element.value).toContain(
+            'Com os melhores cumprimentos,\nAna M. Exemplo\n\nP.S. Junto a apresentação.',
+        );
+        wrapper.unmount();
+    });
+
     it('restores the original text, and offers it only after a change', async () => {
-        const wrapper = render({ teacherName: 'Ana Exemplo', variant: 'app' });
+        const wrapper = render();
         await wrapper
             .get('[data-testid="present-to-school-view"]')
             .trigger('click');
@@ -217,50 +248,86 @@ describe('PresentToSchool', () => {
             '[data-testid="present-to-school-body"]',
         );
         const original = body.element.value;
-        await body.setValue('Outro texto');
         await wrapper
             .get<HTMLInputElement>('[data-testid="present-to-school-name"]')
-            .setValue('');
+            .setValue('Ana');
+        await body.setValue('Outro texto');
         expect(reset.attributes('disabled')).toBeUndefined();
 
         await reset.trigger('click');
         await flushPromises();
 
         expect(body.element.value).toBe(original);
-        // O botão fica desativado: o foco vai para a mensagem.
-        expect(document.activeElement).toBe(body.element);
         expect(
             wrapper.get<HTMLInputElement>(
                 '[data-testid="present-to-school-name"]',
             ).element.value,
-        ).toBe('Ana Exemplo');
+        ).toBe('');
+        // O botão fica desativado: o foco vai para a mensagem.
+        expect(document.activeElement).toBe(body.element);
         expect(reset.attributes('disabled')).toBeDefined();
         wrapper.unmount();
     });
 
-    it('refuses an empty subject instead of emptying the clipboard', async () => {
-        const wrapper = render();
-        await wrapper
-            .get('[data-testid="present-to-school-view"]')
-            .trigger('click');
-        await wrapper
-            .get<HTMLInputElement>('[data-testid="present-to-school-subject"]')
-            .setValue('  ');
-        await wrapper
-            .get('[data-testid="present-to-school-copy-subject"]')
-            .trigger('click');
-        await flushPromises();
+    it('refuses an empty subject, says so next to it, and keeps the warning on screen', async () => {
+        vi.useFakeTimers();
 
-        expect(writeText).not.toHaveBeenCalled();
-        expect(
-            wrapper
-                .get('[data-testid="present-to-school-panel-status"]')
-                .text(),
-        ).toBe('O assunto está vazio.');
-        wrapper.unmount();
+        try {
+            const wrapper = render();
+            await wrapper
+                .get('[data-testid="present-to-school-view"]')
+                .trigger('click');
+            await wrapper
+                .get<HTMLInputElement>(
+                    '[data-testid="present-to-school-subject"]',
+                )
+                .setValue('  ');
+            await wrapper
+                .get('[data-testid="present-to-school-copy-subject"]')
+                .trigger('click');
+            await vi.advanceTimersByTimeAsync(6000);
+
+            expect(writeText).not.toHaveBeenCalled();
+            // Uma falha não desaparece aos 5 s.
+            expect(
+                wrapper
+                    .get('[data-testid="present-to-school-subject-status"]')
+                    .text(),
+            ).toBe('O assunto está vazio.');
+            wrapper.unmount();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
-    it('selects the text for a manual copy when the browser cannot copy', async () => {
+    it('lets a plain confirmation fade after 5 seconds', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const wrapper = render({ teacherName: 'Ana', variant: 'app' });
+            await wrapper
+                .get('[data-testid="present-to-school-copy"]')
+                .trigger('click');
+            await vi.advanceTimersByTimeAsync(100);
+            expect(
+                wrapper
+                    .get('[data-testid="present-to-school-card-status"]')
+                    .text(),
+            ).toBe('Mensagem copiada.');
+
+            await vi.advanceTimersByTimeAsync(5100);
+            expect(
+                wrapper
+                    .get('[data-testid="present-to-school-card-status"]')
+                    .text(),
+            ).toBe('');
+            wrapper.unmount();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('selects the whole text and says how to copy it when the browser cannot', async () => {
         vi.stubGlobal('navigator', {});
         Object.defineProperty(document, 'execCommand', {
             value: () => false,
@@ -277,10 +344,10 @@ describe('PresentToSchool', () => {
             wrapper.find('[data-testid="present-to-school-message"]').exists(),
         ).toBe(true);
         expect(
-            wrapper
-                .get('[data-testid="present-to-school-panel-status"]')
-                .text(),
-        ).toContain('Não foi possível copiar automaticamente');
+            wrapper.get('[data-testid="present-to-school-body-status"]').text(),
+        ).toBe(
+            'Não foi possível copiar automaticamente. O texto da mensagem ficou selecionado: use Ctrl+C, ou mantenha o dedo sobre o texto e escolha Copiar.',
+        );
         // Fica selecionado o texto todo, assinatura incluída.
         const body = wrapper.get<HTMLTextAreaElement>(
             '[data-testid="present-to-school-body"]',

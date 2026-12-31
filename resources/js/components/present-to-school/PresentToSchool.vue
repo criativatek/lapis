@@ -70,11 +70,18 @@ const messageOpen = ref(false);
 const messageHeading = ref<HTMLElement | null>(null);
 const bodyField = ref<InstanceType<typeof Textarea> | null>(null);
 
-/** A confirmação visível aparece junto ao botão que copiou: no cartão ou no painel. */
+/**
+ * Onde aparece o aviso visível: junto ao botão que o provocou (o cartão, o
+ * assunto, o fundo do painel) ou, quando o texto ficou selecionado para cópia
+ * manual, logo por baixo da caixa da mensagem — é para lá que vai o foco.
+ */
+type StatusPlace = 'card' | 'subject' | 'panel' | 'body';
+type StatusTone = 'success' | 'warning' | 'error';
+
 const status = ref<{
     text: string;
-    where: 'card' | 'panel';
-    failed: boolean;
+    where: StatusPlace;
+    tone: StatusTone;
 } | null>(null);
 /**
  * O que o leitor de ecrã anuncia, numa região que existe sempre (a do painel
@@ -105,20 +112,37 @@ const secondaryClass = computed(() =>
         : '',
 );
 
+/** O aviso visível de um lugar, ou nada. */
+function statusAt(where: StatusPlace) {
+    return status.value?.where === where ? status.value : null;
+}
+
+const toneClass: Record<StatusTone, string> = {
+    success: 'text-emerald-800 dark:text-emerald-300',
+    warning: 'text-foreground',
+    error: 'text-foreground',
+};
+
 async function announce(
     message: string,
-    where: 'card' | 'panel',
-    failed = false,
+    where: StatusPlace,
+    tone: StatusTone = 'success',
 ): Promise<void> {
-    status.value = { text: message, where, failed };
+    status.value = { text: message, where, tone };
     announcement.value = '';
+    clearTimeout(statusTimer);
     // Um intervalo curto (e não só o próximo ciclo) para os leitores de ecrã lerem de novo a mesma frase.
     await new Promise((resolve) => setTimeout(resolve, 50));
     announcement.value = message;
-    clearTimeout(statusTimer);
-    statusTimer = setTimeout(() => {
-        status.value = null;
-    }, 5000);
+
+    // Só a confirmação simples se apaga; um aviso ou uma falha ficam até à ação seguinte.
+    if (tone === 'success') {
+        statusTimer = setTimeout(() => {
+            if (status.value?.text === message) {
+                status.value = null;
+            }
+        }, 5000);
+    }
 }
 
 onBeforeUnmount(() => clearTimeout(statusTimer));
@@ -140,16 +164,22 @@ async function copyMessage(where: 'card' | 'panel'): Promise<void> {
     if (text.value.trim() === '') {
         await announce(
             'A mensagem está vazia. Escreva um texto ou reponha o original.',
-            'panel',
-            true,
+            where,
+            'error',
         );
-        messageOpen.value = true;
 
         return;
     }
 
     if (await copyRichText(text.value)) {
-        await announce('Mensagem copiada.', where);
+        // Copiada, mas ainda com o marcador: diz-se, para não seguir sem nome.
+        await announce(
+            text.value.includes(SIGNATURE_PLACEHOLDER)
+                ? 'Mensagem copiada. Falta o nome na assinatura.'
+                : 'Mensagem copiada.',
+            where,
+            text.value.includes(SIGNATURE_PLACEHOLDER) ? 'warning' : 'success',
+        );
 
         return;
     }
@@ -160,28 +190,36 @@ async function copyMessage(where: 'card' | 'panel'): Promise<void> {
     bodyElement()?.focus();
     bodyElement()?.select();
     await announce(
-        'Não foi possível copiar automaticamente. O texto da mensagem ficou selecionado para copiar.',
-        'panel',
-        true,
+        'Não foi possível copiar automaticamente. O texto da mensagem ficou selecionado: use Ctrl+C, ou mantenha o dedo sobre o texto e escolha Copiar.',
+        'body',
+        'error',
     );
 }
 
 async function copySubject(): Promise<void> {
     if (subject.value.trim() === '') {
-        await announce('O assunto está vazio.', 'panel', true);
+        await announce('O assunto está vazio.', 'subject', 'error');
 
         return;
     }
 
-    const copied = await copyPlainText(subject.value.trim());
+    if (await copyPlainText(subject.value.trim())) {
+        await announce('Assunto copiado.', 'subject');
 
+        return;
+    }
+
+    subjectElement()?.focus();
+    subjectElement()?.select();
     await announce(
-        copied
-            ? 'Assunto copiado.'
-            : 'Não foi possível copiar automaticamente. Selecione o assunto e copie-o.',
-        'panel',
-        !copied,
+        'Não foi possível copiar automaticamente. O assunto ficou selecionado: use Ctrl+C, ou mantenha o dedo sobre o texto e escolha Copiar.',
+        'subject',
+        'error',
     );
+}
+
+function subjectElement(): HTMLInputElement | null {
+    return document.getElementById('escola-assunto') as HTMLInputElement | null;
 }
 
 async function reset(): Promise<void> {
@@ -230,9 +268,9 @@ const legalLinks = [
                     Sugestão de mensagem para a Direção
                 </component>
                 <p class="mt-2 leading-relaxed text-muted-foreground">
-                    Um texto que pode adaptar livremente e enviar pelo seu
-                    email, com ligações para informação sobre a plataforma e a
-                    proteção de dados.
+                    Um assunto e um texto que pode adaptar livremente e enviar
+                    pelo seu email, com ligações para informação sobre a
+                    plataforma e a proteção de dados.
                 </p>
                 <div class="mt-auto flex flex-wrap gap-3 pt-5">
                     <Button
@@ -261,17 +299,18 @@ const legalLinks = [
                     aria-hidden="true"
                     class="mt-3 min-h-5 text-sm"
                     :class="
-                        status?.failed
-                            ? 'text-foreground'
-                            : 'text-emerald-800 dark:text-emerald-300'
+                        statusAt('card')
+                            ? toneClass[statusAt('card')!.tone]
+                            : ''
                     "
                     data-testid="present-to-school-card-status"
                 >
-                    <template v-if="status?.where === 'card'">
+                    <template v-if="statusAt('card')">
                         <Check
+                            v-if="statusAt('card')!.tone === 'success'"
                             aria-hidden="true"
                             class="mr-1 inline size-4 align-[-3px]"
-                        />{{ status.text }}
+                        />{{ statusAt('card')!.text }}
                     </template>
                 </p>
             </section>
@@ -389,6 +428,24 @@ const legalLinks = [
                         Copiar assunto
                     </Button>
                 </div>
+                <p
+                    aria-hidden="true"
+                    class="min-h-5 text-sm"
+                    :class="
+                        statusAt('subject')
+                            ? toneClass[statusAt('subject')!.tone]
+                            : ''
+                    "
+                    data-testid="present-to-school-subject-status"
+                >
+                    <template v-if="statusAt('subject')">
+                        <Check
+                            v-if="statusAt('subject')!.tone === 'success'"
+                            aria-hidden="true"
+                            class="mr-1 inline size-4 align-[-3px]"
+                        />{{ statusAt('subject')!.text }}
+                    </template>
+                </p>
             </div>
 
             <div class="space-y-2">
@@ -402,9 +459,28 @@ const legalLinks = [
                     class="min-h-80 leading-relaxed"
                     data-testid="present-to-school-body"
                 />
+                <p
+                    aria-hidden="true"
+                    class="text-sm"
+                    :class="
+                        statusAt('body')
+                            ? toneClass[statusAt('body')!.tone]
+                            : ''
+                    "
+                    data-testid="present-to-school-body-status"
+                >
+                    <template v-if="statusAt('body')">
+                        <Check
+                            v-if="statusAt('body')!.tone === 'success'"
+                            aria-hidden="true"
+                            class="mr-1 inline size-4 align-[-3px]"
+                        />{{ statusAt('body')!.text }}
+                    </template>
+                </p>
             </div>
 
-            <div class="space-y-2">
+            <!-- Só no site público: nas Configurações o nome da conta já vem na caixa. -->
+            <div v-if="isPublic" class="space-y-2">
                 <Label for="escola-nome">Nome a incluir na assinatura</Label>
                 <Input
                     id="escola-nome"
@@ -416,9 +492,8 @@ const legalLinks = [
                     data-testid="present-to-school-name"
                 />
                 <p id="escola-nome-ajuda" class="text-sm text-muted-foreground">
-                    Atualiza a última linha da mensagem, a seguir a «Com os
-                    melhores cumprimentos,». Se o campo ficar em branco, a
-                    mensagem termina com «{{ SIGNATURE_PLACEHOLDER }}».
+                    Substitui «{{ SIGNATURE_PLACEHOLDER }}» na última linha da
+                    mensagem.
                 </p>
             </div>
 
@@ -445,18 +520,16 @@ const legalLinks = [
                 aria-hidden="true"
                 class="min-h-5 text-sm"
                 :class="
-                    status?.failed
-                        ? 'text-foreground'
-                        : 'text-emerald-800 dark:text-emerald-300'
+                    statusAt('panel') ? toneClass[statusAt('panel')!.tone] : ''
                 "
                 data-testid="present-to-school-panel-status"
             >
-                <template v-if="status?.where === 'panel'">
+                <template v-if="statusAt('panel')">
                     <Check
-                        v-if="!status.failed"
+                        v-if="statusAt('panel')!.tone === 'success'"
                         aria-hidden="true"
                         class="mr-1 inline size-4 align-[-3px]"
-                    />{{ status.text }}
+                    />{{ statusAt('panel')!.text }}
                 </template>
             </p>
         </section>

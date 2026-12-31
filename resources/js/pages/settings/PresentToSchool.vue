@@ -40,7 +40,7 @@ const teacherName = computed(() => page.props.auth.user?.name ?? null);
         <Heading
             variant="small"
             title="Apresentar o LÁPISPRO à minha escola"
-            description="Se pretender dar a conhecer o LÁPISPRO à Direção da sua escola, disponibilizamos uma sugestão de mensagem que poderá adaptar livremente, acompanhada de informação sobre as funcionalidades, a segurança e a proteção de dados da plataforma."
+            description="Uma sugestão de mensagem para a Direção da sua escola e uma apresentação institucional em PDF, de utilização facultativa."
         />
 
         <PresentToSchool

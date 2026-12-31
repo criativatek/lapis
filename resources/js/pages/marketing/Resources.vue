@@ -67,7 +67,14 @@ defineProps<{
                     </article>
                 </div>
 
-                <!-- Não é um guia: o recurso facultativo para apresentar a plataforma à Direção. -->
+                <!-- Não é um guia: o recurso facultativo para apresentar a plataforma à Direção. A
+                     introdução acima fala dos guias; este tem o seu próprio subtítulo. -->
+                <h2
+                    class="mt-14 text-2xl font-semibold tracking-tight"
+                    id="recursos-para-a-escola"
+                >
+                    Para apresentar o LÁPISPRO à sua escola
+                </h2>
                 <article
                     class="mt-5 rounded-2xl border border-slate-200 bg-white p-6 card-soft sm:p-8"
                     data-testid="resources-present-to-school"
@@ -75,11 +82,11 @@ defineProps<{
                     <p class="text-xs font-medium text-muted-foreground">
                         Mensagem e apresentação em PDF
                     </p>
-                    <h2
+                    <h3
                         class="mt-3 text-xl font-semibold tracking-tight sm:text-2xl"
                     >
                         Apresentar o LÁPISPRO à minha escola
-                    </h2>
+                    </h3>
                     <p
                         class="mt-3 max-w-[70ch] leading-relaxed text-muted-foreground"
                     >

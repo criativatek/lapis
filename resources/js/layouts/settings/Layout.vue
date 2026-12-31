@@ -119,7 +119,8 @@ function unavailableInSupportSession(item: NavItem): boolean {
                             v-else
                             variant="ghost"
                             :class="[
-                                'w-full justify-start',
+                                // Um rótulo longo («Apresentar à minha escola») parte em duas linhas, com margem, em vez de encostar ao fim do fundo.
+                                'h-auto min-h-10 w-full justify-start py-2 text-left whitespace-normal',
                                 { 'bg-muted': isCurrentOrParentUrl(item.href) },
                             ]"
                             as-child
