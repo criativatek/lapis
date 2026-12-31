@@ -111,7 +111,7 @@ class TimetableImportController extends Controller implements HasMiddleware
         // A slot is only written to a turma the teacher writes (not as an observer) and that is not archived — the
         // confirmation refuses the whole batch otherwise. The others still take part in the match, so a block is
         // never pinned to the wrong turma, and are shown apart with the reason.
-        $writableIds = array_fill_keys(SchoolClass::query()->whereKey($classes->modelKeys())
+        $writableIds = array_fill_keys(SchoolClass::query()->inSchool()->whereKey($classes->modelKeys())
             ->writtenBy($this->user($request))->notArchived()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(), true);
 
         return Inertia::render('timetable-imports/Preview', [
@@ -284,7 +284,9 @@ class TimetableImportController extends Controller implements HasMiddleware
      * The turmas this import may ever touch: the current organization's (the
      * model's own global scope), taught by this teacher (class_teachers), in the
      * year currently selected. Nothing else is loaded, so nothing else can be
-     * matched, offered in a dropdown, or written to.
+     * matched. Of these, only the ones the teacher writes (not as an observer)
+     * and that are not archived are offered or written to; the others are only
+     * matched, so a block is never pinned to the wrong turma.
      *
      * @return Collection<int, SchoolClass>
      */

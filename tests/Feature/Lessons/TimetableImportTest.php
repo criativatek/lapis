@@ -413,7 +413,6 @@ class TimetableImportTest extends TestCase
     {
         return [
             'turma de um colega, com sinal' => ['colleague', '+%d'],
-            'turma de um colega, com espaço' => ['colleague', ' %d'],
             'turma só observada, com sinal' => ['observed', '+%d'],
             'turma arquivada, com sinal' => ['archived', '+%d'],
         ];

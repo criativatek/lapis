@@ -60,11 +60,11 @@ class BuildTimetableImportPreview
             $match = $matcher->match($row->classRaw, $row->subjectRaw);
 
             if ($match->status === TimetableClassMatch::STATUS_AMBIGUOUS) {
-                $unassociated[] = $this->unassociatedRow(
-                    $row,
-                    self::REASON_AMBIGUOUS,
-                    array_map($this->classOption(...), array_values(array_filter($match->candidates, fn (SchoolClass $candidate): bool => $writableIds === null || isset($writableIds[(int) $candidate->getKey()])))),
-                );
+                $writableCandidates = array_values(array_filter($match->candidates, fn (SchoolClass $candidate): bool => $writableIds === null || isset($writableIds[(int) $candidate->getKey()])));
+                // Every candidate is observed or archived: the block cannot go to any of them, and that is the reason.
+                $unassociated[] = $writableCandidates === [] && $match->candidates !== []
+                    ? $this->unassociatedRow($row, self::REASON_NOT_WRITABLE, $everyClass)
+                    : $this->unassociatedRow($row, self::REASON_AMBIGUOUS, array_map($this->classOption(...), $writableCandidates));
 
                 continue;
             }
