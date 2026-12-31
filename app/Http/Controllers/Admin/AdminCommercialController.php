@@ -403,6 +403,12 @@ class AdminCommercialController extends Controller
                 ->map(fn (AuditEvent $event): array => [
                     'event' => $event->event,
                     'summary' => $event->summary,
+                    // O motivo de uma marca como teste interno: o resumo é neutro (é
+                    // o que o dono da conta lê na Atividade), e o motivo só se mostra
+                    // aqui, no Backoffice, a partir do trilho.
+                    'detail' => $event->event === 'commercial.payment_marked_internal_test' && is_string($event->properties['reason'] ?? null)
+                        ? $event->properties['reason']
+                        : null,
                     'causer' => $event->causer?->name,
                     'created_at' => $event->created_at->toDateTimeString(),
                 ])->values(),

@@ -83,9 +83,7 @@ describe('settings/CheckoutPending — prazo de validade do pedido', () => {
             statusLabel: 'Teste interno',
         }).text();
 
-        expect(text).toContain(
-            'Este pedido foi registado como teste e não está ativo.',
-        );
+        expect(text).toContain('Pedido de teste interno');
         expect(text).toContain('Não transfira para esta referência.');
         expect(text).not.toContain('Este pedido está teste interno');
         expect(text).not.toContain('PT50000000000000000000000');

@@ -144,6 +144,8 @@ const props = defineProps<{
     audit: {
         event: string;
         summary: string | null;
+        /** O motivo de uma marca como teste interno (só no Backoffice). */
+        detail?: string | null;
         causer: string | null;
         created_at: string;
     }[];
@@ -1662,6 +1664,12 @@ const hasUnknownCondition = computed(
                     </div>
                     <p v-if="entry.summary" class="text-muted-foreground">
                         {{ entry.summary }}
+                    </p>
+                    <p
+                        v-if="entry.detail"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Motivo: {{ entry.detail }}
                     </p>
                 </li>
             </ol>

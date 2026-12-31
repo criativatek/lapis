@@ -307,7 +307,8 @@ class InternalTestPaymentRequestTest extends TestCase
 
         $released = $this->eventsOf($organization, 'commercial.founder_seat_released')->sole();
         $this->assertLessThanOrEqual(255, mb_strlen((string) $released->summary));
-        $this->assertStringContainsString(trim($reason), (string) $released->properties['reason']);
+        // Neutro: este evento aparece na Atividade do dono da conta.
+        $this->assertSame('Pedido de teste interno', $released->properties['reason']);
     }
 
     #[Test]

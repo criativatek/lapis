@@ -61,8 +61,12 @@ Regras (`CorrectSubscriptionPayment::markInternalTest()`):
   mão com a mesma referência (dentro ou fora do prazo); a organização é bloqueada primeiro, como no checkout;
 - a linha fica com o valor, a referência e as datas originais; muda o estado, com motivo, autor e instante;
 - evento `commercial.payment_marked_internal_test` no trilho (valor, referência, estado anterior, motivo, prazo, canal);
+- **o motivo é só do Backoffice.** O resumo do evento (e o das reservas libertadas) é a indicação neutra «Pedido de teste
+  interno»: é o que o dono da conta lê na Atividade da organização e na exportação dos dados, e o que o ecrã do pedido mostra.
+  O motivo fica em `status_reason` e em `properties.reason`, que só o Backoffice mostra (tabela de pagamentos e alterações
+  comerciais da ficha da conta). A marca não envia emails;
 - o lugar de Membro Fundador ainda por confirmar reservado **por este pedido** e a reserva de voucher que ele segurava são
-  libertados, com o mesmo motivo (eventos próprios);
+  libertados, com a mesma indicação neutra (eventos próprios);
 - é um estado final: não se anula, não se reembolsa, não se confirma, e o modelo recusa qualquer mudança de estado a partir dele;
 - em MySQL, a regra `subscription_payments_internal_test_check` recusa um teste com data de pagamento.
 

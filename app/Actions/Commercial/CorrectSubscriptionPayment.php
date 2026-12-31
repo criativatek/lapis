@@ -51,6 +51,12 @@ class CorrectSubscriptionPayment
      */
     public const ATTEMPTS = 3;
 
+    /**
+     * O que o dono da conta lê de um pedido marcado como teste interno: na
+     * Atividade, na exportação dos dados e no ecrã do pedido. Nunca o motivo.
+     */
+    public const NEUTRAL_TEST_SUMMARY = 'Pedido de teste interno';
+
     public function __construct(
         protected AuditLog $audit,
         protected CurrentOrganization $currentOrganization,
@@ -155,13 +161,20 @@ class CorrectSubscriptionPayment
                 $reason,
                 'commercial.payment_marked_internal_test',
                 'Pedido marcado como teste interno',
+                // NEUTRO, SEM O MOTIVO. O resumo é o que o dono da conta lê na
+                // Atividade e na exportação dos dados; o motivo escrito pelo
+                // operador fica só em `properties.reason` e em `status_reason`,
+                // que só o Backoffice mostra.
+                summary: self::NEUTRAL_TEST_SUMMARY,
                 guard: function (SubscriptionPayment $locked): void {
                     if (! self::markableAsInternalTest($locked)) {
                         throw PaymentCorrectionException::notMarkableAsInternalTest();
                     }
                 },
-                after: function (SubscriptionPayment $locked, PaymentStatus $previous) use ($organization, $operator, $reason, $channel): array {
-                    $why = __('Pedido marcado como teste interno: :reason', ['reason' => $reason]);
+                after: function (SubscriptionPayment $locked, PaymentStatus $previous) use ($organization, $operator, $channel): array {
+                    // O motivo das libertações também é neutro: estes eventos
+                    // aparecem na Atividade do dono da conta.
+                    $why = __(self::NEUTRAL_TEST_SUMMARY);
 
                     $seat = FounderSeat::query()
                         ->where('organization_id', $organization->getKey())
@@ -244,6 +257,7 @@ class CorrectSubscriptionPayment
         string $reason,
         string $event,
         string $summaryVerb,
+        ?string $summary = null,
         ?\Closure $guard = null,
         ?\Closure $after = null,
     ): SubscriptionPayment {
@@ -253,7 +267,7 @@ class CorrectSubscriptionPayment
             throw PaymentCorrectionException::reasonRequired();
         }
 
-        return DB::transaction(function () use ($payment, $organization, $operator, $status, $reason, $event, $summaryVerb, $guard, $after): SubscriptionPayment {
+        return DB::transaction(function () use ($payment, $organization, $operator, $status, $reason, $event, $summaryVerb, $summary, $guard, $after): SubscriptionPayment {
             // Re-read under lock. Two operators pressing "reembolsar" on the
             // same payment must not both succeed and both write an audit line
             // claiming they were the one who did it.
@@ -293,7 +307,9 @@ class CorrectSubscriptionPayment
 
             // O resumo do trilho é cortado a 255 caracteres pelo `AuditLog`; o
             // motivo segue inteiro em `properties.reason` e em `status_reason`.
-            $summary = sprintf(
+            // Quem chama pode dar um resumo próprio (a marca como teste dá um
+            // neutro, sem o motivo).
+            $summary ??= sprintf(
                 '%s: %s %s. Motivo: %s',
                 $summaryVerb,
                 number_format($locked->amount_cents / 100, 2, ',', ' '),

@@ -171,9 +171,7 @@ const isInternalTest = computed(() => props.payment.status === 'internal_test');
             v-else-if="isInternalTest"
             class="rounded-lg border border-border p-4 text-sm"
         >
-            <p class="font-medium">
-                Este pedido foi registado como teste e não está ativo.
-            </p>
+            <p class="font-medium">Pedido de teste interno</p>
             <p class="mt-1 text-muted-foreground">
                 Não transfira para esta referência. Para subscrever, volte ao
                 plano.
