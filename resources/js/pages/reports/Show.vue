@@ -178,6 +178,13 @@ const props = defineProps<{
 }>();
 
 // A finalized report opens on the document, because that is all it is now.
+/**
+ * O aviso do texto que pode seguir para a IA (Política, «Inteligência artificial», B):
+ * pede que não se introduzam nomes, contactos nem outros dados pessoais dos alunos.
+ */
+const REWRITE_PRIVACY_NOTICE =
+    'Este texto pode ser aperfeiçoado com inteligência artificial: não introduza nomes, contactos nem outros dados pessoais dos alunos. Os nomes da turma que a aplicação conhece são substituídos antes do envio.';
+
 const mode = ref<'edit' | 'preview'>(props.report.status === 'draft' ? 'edit' : 'preview');
 
 // The closing sentence of a finished document, assembled as one string:
@@ -1261,13 +1268,25 @@ function print(): void {
                         </div>
                     </header>
 
+                    <!-- O aviso que a Política promete para o texto que pode seguir
+                         para a IA: sempre visível onde o «Aperfeiçoar redação» é
+                         oferecido, como na pergunta ao assistente e no objetivo das
+                         estratégias. -->
+                    <p
+                        v-if="can.update && ai.available && section.can_rewrite === true && !report.is_handover"
+                        class="mt-2 text-xs text-muted-foreground"
+                        data-test="rewrite-privacy-notice"
+                    >
+                        {{ REWRITE_PRIVACY_NOTICE }}
+                    </p>
+
                     <!-- Beside the paragraph it is about, and only there: the
                          request was held back and this is where the teacher
                          decides what to do with it. -->
                     <AiTextPrivacyNotice
                         v-if="privacySection === section.ulid"
                         :findings="rewritePrivacy.findings.value"
-                        notice=""
+                        :notice="REWRITE_PRIVACY_NOTICE"
                         action-label="Aperfeiçoar mesmo assim"
                         @edit="dismissRewritePrivacy()"
                         @proceed="rewritePrivacy.proceed()"

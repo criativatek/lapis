@@ -411,3 +411,29 @@ describe('reports/Show — o momento em que o relatório se apoia mudou (M5)', (
         expect(renderWith(null).find('[data-testid="report-moment-state"]').exists()).toBe(false);
     });
 });
+
+describe('reports/Show — o aviso do texto que pode seguir para a IA', () => {
+    function renderDraft(aiAvailable: boolean, canRewrite: boolean) {
+        const props = baseProps([section({ key: 'overall_assessment', heading: 'Apreciação global', can_rewrite: canRewrite })]);
+        props.report.status = 'draft';
+        props.report.status_label = 'Rascunho';
+        props.can = { ...props.can, update: true };
+        props.ai = { available: aiAvailable, reason: aiAvailable ? null : 'off', modes: [] };
+        const wrapper = mount(Show, { props });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    it('pede, como a Política diz, que não se introduzam nomes, contactos nem dados pessoais', () => {
+        const notice = renderDraft(true, true).find('[data-test="rewrite-privacy-notice"]');
+
+        expect(notice.exists()).toBe(true);
+        expect(notice.text()).toContain('não introduza nomes, contactos nem outros dados pessoais dos alunos');
+    });
+
+    it('não aparece onde o aperfeiçoamento não é oferecido', () => {
+        expect(renderDraft(false, true).find('[data-test="rewrite-privacy-notice"]').exists()).toBe(false);
+        expect(renderDraft(true, false).find('[data-test="rewrite-privacy-notice"]').exists()).toBe(false);
+    });
+});
