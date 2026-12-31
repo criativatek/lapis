@@ -1780,7 +1780,7 @@ class InstrumentController extends Controller
         // As turmas primeiro (poucas), e só depois as questões dos seus elementos.
         $classIds = SchoolClass::query()
             ->where('subject_id', $class->subject_id)
-            ->writtenBy($this->user())
+            ->writtenBy($this->user())->inSchool()
             ->pluck('id')
             ->push($class->getKey())
             ->unique()
