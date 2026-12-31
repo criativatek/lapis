@@ -24,7 +24,7 @@ defineProps<{
         <section class="px-4 py-14 sm:px-6 sm:py-20">
             <div class="mx-auto w-full max-w-5xl">
                 <nav
-                    aria-label="Breadcrumb"
+                    aria-label="Caminho de navegação"
                     class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground"
                 >
                     <Link

@@ -58,11 +58,11 @@ Privacidade (`App\Support\Legal\LegalDocuments`) e corresponde ao código:
 
 | Afirmação | Onde |
 |---|---|
-| Identificação dos alunos cifrada, em tabela separada | `StudentIdentity` (`display_name`, `school_number` com o cast `encrypted`) |
-| Pseudónimo no resto da aplicação; nomes fora dos pedidos de IA | `Student::$pseudonym_code`; `App\Support\Privacy\AiContext` e `AiPayloadSanitizer` |
+| A ficha de identificação guarda o nome e o número de processo cifrados, em tabela separada | `StudentIdentity` (`display_name`, `school_number` com o cast `encrypted`). A folha nomeia só estes dois campos |
+| Antes de um pedido de IA, os nomes que a aplicação reconhece são substituídos; no texto escrito à mão a deteção não é infalível | `App\Support\Privacy\AiContext`, `FreeTextGuard`; `LegalDocuments` (assistente da Ajuda sem lista de alunos). A folha só afirma a cifragem na ficha de identificação e não faz afirmações sobre o resto da aplicação |
 | Autorizações verificadas no servidor | Policies, middleware `module:` e `organization` |
 | Separação por organização imposta no servidor | `BelongsToOrganization` (âmbito global que recusa sem organização) |
 | Dois fatores disponíveis em todas as contas, tal como passkeys | Fortify; Configurações › Segurança (obrigatório só no Ensino Superior com dados reais, `HigherEducation\Conditions`) |
-| Operações relevantes registadas com autor e data | `AuditEvent` (`causer_id`, `created_at`) |
+| Operações relevantes registadas com autor e data, incluindo o acesso técnico | `AuditEvent` (`causer_id`, `created_at`); Política de Privacidade, «Acesso técnico da nossa equipa» |
 | Base gratuito; Institucional ainda não disponível para adesão | `EntitlementsSeeder`, página «Planos», artigo `account.plans` |
 | Contacto `geral@lapispro.com` | `platform_settings.contact_email` publicado em produção (rodapé e «Sobre» do site) |

@@ -63,21 +63,21 @@
     </div>
 
     <p class="lead" style="margin-top: 4mm;">
-        O LÁPISPRO é uma plataforma portuguesa que reúne, num único lugar, a organização do trabalho letivo,
-        a avaliação das aprendizagens e o acompanhamento pedagógico dos alunos. Apoia o professor com
-        informação clara e rigorosa, e as decisões pedagógicas continuam a ser suas.
+        O LÁPISPRO é uma plataforma portuguesa que reúne, num único lugar, o trabalho do professor com cada
+        turma e com cada aluno. Apoia-o com informação clara e rigorosa; as decisões pedagógicas pertencem-lhe
+        sempre.
     </p>
 
     {{-- Os quatro benefícios, em duas colunas. --}}
     <table style="margin-top: 5mm;">
         @foreach ([
             [
-                ['clipboard-check', 'Avaliação mais fundamentada', 'Domínios, ponderações e instrumentos de acordo com os critérios da escola. A plataforma calcula e propõe; o professor atribui a classificação.'],
-                ['user-round-check', 'Acompanhamento individualizado', 'A evolução de cada aluno, os registos pedagógicos e as estratégias de intervenção num só lugar, para identificar dificuldades a tempo.'],
+                ['clipboard-check', 'Avaliação mais fundamentada', 'Domínios, ponderações e instrumentos segundo os critérios de avaliação da escola. A plataforma calcula e propõe; o professor atribui a classificação.'],
+                ['user-round-check', 'Acompanhamento individualizado', 'A evolução de cada aluno, os registos pedagógicos e as estratégias de intervenção reunidos, para identificar atempadamente as dificuldades.'],
             ],
             [
-                ['hand-heart', 'Inclusão e diferenciação pedagógica', 'Medidas de suporte à aprendizagem e à inclusão registadas por aluno, com o respetivo nível, e estratégias diferenciadas acompanhadas.'],
-                ['clock', 'Mais tempo para ensinar', 'Pautas e relatórios preparados a partir do que já foi registado, sem folhas de cálculo paralelas nem dados introduzidos duas vezes.'],
+                ['hand-heart', 'Inclusão e diferenciação pedagógica', 'Medidas de suporte à aprendizagem e à inclusão por aluno, com o respetivo nível, e acompanhamento das estratégias diferenciadas.'],
+                ['clock', 'Mais tempo para ensinar', 'Cálculos, pautas e relatórios preparados a partir do que já foi registado, sem refazer contas à mão.'],
             ],
         ] as $row)
             <tr>
@@ -102,24 +102,24 @@
     <div class="security" style="margin-top: 1.6mm;">
         <table>
             <tr>
-                <td style="width: 6.5mm;"><img src="{{ $icon('shield-check', $colors['emerald']) }}" alt="" style="width: 5.2mm; height: 5.2mm;"></td>
-                <td style="padding-left: 1.6mm; padding-top: 0.4mm;"><h2>Segurança e privacidade desde a conceção</h2></td>
+                <td style="width: 6.5mm; padding-top: 0.6mm;"><img src="{{ $icon('shield-check', $colors['emerald']) }}" alt="" style="width: 5.2mm; height: 5.2mm;"></td>
+                <td style="padding-left: 1.6mm; padding-top: 1.2mm;"><h2>Segurança e privacidade desde a conceção</h2></td>
             </tr>
         </table>
         <p style="margin: 1.4mm 0 2.4mm 0;" class="muted">Os dados dos alunos, em grande parte menores, são protegidos pela própria arquitetura da plataforma.</p>
         <table>
             @foreach ([
                 [
-                    ['lock', 'Cifragem', 'A identificação dos alunos é guardada cifrada, numa tabela separada; o acesso usa HTTPS.'],
-                    ['eye-off', 'Pseudonimização', 'No resto da aplicação, cada aluno é tratado por um pseudónimo; os nomes não seguem nos pedidos de IA.'],
+                    ['lock', 'Cifragem', 'A ficha de identificação do aluno guarda o nome e o número de processo cifrados, numa tabela separada; o acesso usa HTTPS.'],
+                    ['eye-off', 'Pseudonimização', 'Antes de um pedido de IA, os nomes de alunos que a aplicação reconhece são substituídos; no texto escrito à mão, a deteção não é infalível.'],
                 ],
                 [
-                    ['key-round', 'Controlo de acessos', 'As autorizações são verificadas no servidor, não apenas no ecrã.'],
+                    ['key-round', 'Controlo de acessos', 'As autorizações são verificadas no servidor, não apenas na interface.'],
                     ['layers', 'Separação dos dados', 'Cada organização só acede aos seus próprios dados; a separação é imposta no servidor.'],
                 ],
                 [
-                    ['shield-check', 'Autenticação de dois fatores', 'Disponível em todas as contas, tal como as passkeys.'],
-                    ['scroll-text', 'Rastreabilidade', 'As operações relevantes ficam registadas, com o autor e a data.'],
+                    ['shield-check', 'Autenticação de dois fatores', 'Disponível em todas as contas, tal como as chaves de acesso (passkeys).'],
+                    ['scroll-text', 'Rastreabilidade', 'As operações relevantes ficam registadas, com indicação do autor e da data, incluindo o acesso técnico da nossa equipa.'],
                 ],
             ] as $row)
                 <tr>
@@ -165,7 +165,7 @@
                         ['Acordo de Tratamento de Dados', '/tratamento-de-dados'],
                     ] as [$label, $path])
                         <tr>
-                            <td style="width: 4.4mm; padding-top: 0.2mm;"><img src="{{ $icon('link') }}" alt="" style="width: 3.2mm; height: 3.2mm;"></td>
+                            <td style="width: 4.4mm; padding-top: 0.7mm;"><img src="{{ $icon('link') }}" alt="" style="width: 3.2mm; height: 3.2mm;"></td>
                             <td><a href="{{ $site.$path }}">{{ $label }}</a> <span class="muted">— {{ preg_replace('~^https?://~', '', $site.$path) }}</span></td>
                         </tr>
                     @endforeach
@@ -173,7 +173,7 @@
             </td>
             <td style="width: 34mm; text-align: center;">
                 <a href="{{ $site }}/seguranca"><img src="{{ $qr }}" alt="Código QR para {{ $site }}/seguranca" style="width: 18.5mm; height: 18.5mm;"></a>
-                <p style="font-size: 6.4pt; line-height: 1.25; margin-top: 0.6mm;" class="muted">Segurança e proteção de dados</p>
+                <p style="font-size: 7pt; line-height: 1.25; margin-top: 0.6mm;" class="muted">Segurança e<br>proteção de dados</p>
             </td>
         </tr>
     </table>
@@ -186,7 +186,7 @@
                     <span class="slogan">LÁPISPRO</span> — A tecnologia apoia. O professor transforma.<br>
                     HORIZONLEVEL, LDA. · <a href="{{ $site }}">{{ $siteLabel }}</a> · <a href="mailto:{{ $contactEmail }}">{{ $contactEmail }}</a>
                 </td>
-                <td style="text-align: right; width: 38%; padding-top: 3.4mm;">Atualizado a {{ $updatedOn }}</td>
+                <td style="text-align: right; width: 38%; vertical-align: bottom;">Atualizado a {{ $updatedOn }}</td>
             </tr>
         </table>
     </div>

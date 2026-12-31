@@ -54,7 +54,7 @@ class PresentToSchoolTest extends TestCase
                 ->component('marketing/PresentToSchool')
                 ->where('seoTitle', 'Apresentar o LÁPISPRO à minha escola | Lapispro')
                 ->where('siteUrl', 'https://lapispro.com')
-                ->where('pdfUrl', '/'.SchoolPresentationPdf::PUBLIC_PATH)
+                ->where('pdfUrl', '/'.SchoolPresentationPdf::PUBLIC_PATH.'?v='.SchoolPresentationPdf::UPDATED_ON)
                 ->where('pdfSize', fn (?string $size): bool => $size !== null && str_ends_with($size, ' KB'))
                 // Na página pública, nada sobre quem a abre.
                 ->missing('teacherName'));
@@ -95,7 +95,7 @@ class PresentToSchoolTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('settings/PresentToSchool')
                 ->where('siteUrl', 'https://lapispro.com')
-                ->where('pdfUrl', '/'.SchoolPresentationPdf::PUBLIC_PATH)
+                ->where('pdfUrl', SchoolPresentationPdf::publicUrl())
                 // O nome da assinatura vem da conta já partilhada, não de uma prop nova.
                 ->where('auth.user.name', 'Ana Exemplo'));
     }

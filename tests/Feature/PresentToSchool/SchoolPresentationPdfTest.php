@@ -46,7 +46,9 @@ class SchoolPresentationPdfTest extends TestCase
     ];
 
     /** Nada de preços, campanhas, condições comerciais ou garantias absolutas. */
-    private const FORBIDDEN = ['€', 'Fundador', 'preço', 'desconto', 'campanha', 'certificad', 'homologad', 'garant', 'totalmente seguro', '100%', 'conformidade total'];
+    private const FORBIDDEN = ['€', 'Fundador', 'preço', 'desconto', 'campanha', 'certificad', 'homologad', 'garant', 'totalmente seguro', '100%', 'conformidade total',
+        // Formulações mais amplas do que o código sustenta (revisão independente de 31/12/2026).
+        'resto da aplicação', 'fora da tabela de identificação', 'os nomes não seguem', 'nenhum nome'];
 
     #[Test]
     public function the_generated_document_is_one_complete_a4_portrait_page(): void
@@ -98,6 +100,15 @@ class SchoolPresentationPdfTest extends TestCase
             'https://lapispro.com',
             'mailto:geral@lapispro.com',
         ], $matches[1]);
+    }
+
+    #[Test]
+    public function the_published_file_carries_the_same_links(): void
+    {
+        preg_match_all('~/URI \(([^)]*)\)~', app(SchoolPresentationPdf::class)->render(), $generated);
+        preg_match_all('~/URI \(([^)]*)\)~', (string) file_get_contents(SchoolPresentationPdf::publicFile()), $published);
+
+        $this->assertSame($generated[1], $published[1]);
     }
 
     #[Test]

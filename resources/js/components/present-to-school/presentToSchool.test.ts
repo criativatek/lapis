@@ -1,255 +1,248 @@
-import { flushPromises, mount } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
-import { MESSAGE_SUBJECT, SIGNATURE_PLACEHOLDER } from './presentToSchool';
-import PresentToSchool from './PresentToSchool.vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+    composeMessage,
+    copyPlainText,
+    copyRichText,
+    MESSAGE_SUBJECT,
+    messageBody,
+    messageHtml,
+    replaceSignature,
+    SIGNATURE_PLACEHOLDER,
+} from './presentToSchool';
 
-vi.mock('@inertiajs/vue3', () => ({
-    Link: defineComponent({
-        props: { href: { type: String, default: '' } },
-        setup:
-            (props, { slots }) =>
-            () =>
-                h('a', { href: props.href }, slots.default?.()),
-    }),
-}));
+/*
+ * O componente tem o seu próprio ficheiro (PresentToSchool.component.test.ts):
+ * num disco que não distingue maiúsculas, «PresentToSchool.test.ts» e
+ * «presentToSchool.test.ts» seriam o mesmo ficheiro.
+ */
 
-const PDF = '/documentos/apresentacao-institucional-lapispro.pdf';
+const SITE = 'https://lapispro.com';
 
-function render(props: Record<string, unknown> = {}) {
-    return mount(PresentToSchool, {
-        props: {
-            siteUrl: 'https://lapispro.com',
-            pdfUrl: PDF,
-            pdfSize: '39 KB',
-            ...props,
-        },
-        attachTo: document.body,
+describe('a minuta', () => {
+    it('keeps the approved subject', () => {
+        expect(MESSAGE_SUBJECT).toBe(
+            'Utilização do LÁPISPRO como ferramenta de apoio à atividade docente',
+        );
     });
-}
 
-let writeText: ReturnType<typeof vi.fn>;
+    it('has the approved paragraphs, in order, and the four links', () => {
+        const paragraphs = messageBody(SITE).split('\n\n');
 
-beforeEach(() => {
-    writeText = vi.fn().mockResolvedValue(undefined);
-    // Só texto simples, para o teste ler o que foi copiado.
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+        expect(paragraphs[0]).toBe('Exmo.(a) Senhor(a) Diretor(a),');
+        expect(paragraphs[1]).toMatch(
+            /^No âmbito da minha atividade docente, pretendo utilizar o LÁPISPRO/,
+        );
+        expect(paragraphs[2]).toMatch(
+            /^Com esta ferramenta, procuro melhorar a qualidade da minha prática pedagógica/,
+        );
+        expect(paragraphs[3]).toContain(
+            'Regulamento Geral sobre a Proteção de Dados (RGPD)',
+        );
+        expect(paragraphs[3]).toContain(
+            'cifragem, pseudonimização, controlo de acessos e autenticação de dois fatores',
+        );
+        expect(paragraphs[3]).toContain(
+            'não implica qualquer encargo financeiro para a escola ou agrupamento',
+        );
+        expect(paragraphs[4]).toContain('artigo 29.º do RGPD');
+        expect(paragraphs[4]).toContain('solicito a anuência da Direção');
+        expect(paragraphs[5].split('\n')).toEqual([
+            'Para melhor conhecimento da plataforma, disponibilizo as seguintes ligações:',
+            'Apresentação do LÁPISPRO — https://lapispro.com',
+            'Segurança e proteção de dados — https://lapispro.com/seguranca',
+            'Política de Privacidade — https://lapispro.com/privacidade',
+            'Acordo de Tratamento de Dados — https://lapispro.com/tratamento-de-dados',
+        ]);
+        expect(paragraphs.at(-1)).toBe('Com os melhores cumprimentos,');
+    });
+
+    it('roots the links at the site it is given, without a double slash', () => {
+        expect(messageBody('http://lapis.test/')).toContain(
+            'Segurança e proteção de dados — http://lapis.test/seguranca',
+        );
+    });
+
+    it('promises nothing it should not: no certification, guarantee or price', () => {
+        const body = messageBody(SITE).toLowerCase();
+
+        for (const word of [
+            'certific',
+            'garant',
+            'homolog',
+            '€',
+            'conformidade total',
+        ]) {
+            expect(body).not.toContain(word);
+        }
+    });
 });
 
-afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-    document.body.innerHTML = '';
-});
-
-describe('PresentToSchool', () => {
-    it('offers the two options with the same weight', () => {
-        const wrapper = render();
-        const headings = wrapper.findAll('h2').map((heading) => heading.text());
-
-        expect(headings).toEqual([
-            'Sugestão de mensagem para a Direção',
-            'Apresentação institucional',
-        ]);
-        expect(
-            wrapper.get('[data-testid="present-to-school-view"]').text(),
-        ).toContain('Ver mensagem');
-        expect(
-            wrapper.get('[data-testid="present-to-school-copy"]').text(),
-        ).toContain('Copiar mensagem');
-        expect(
-            wrapper.get('[data-testid="present-to-school-preview"]').text(),
-        ).toContain('Pré-visualizar');
-        expect(
-            wrapper.get('[data-testid="present-to-school-download"]').text(),
-        ).toContain('Descarregar PDF');
-        wrapper.unmount();
+describe('composeMessage', () => {
+    it('signs with the placeholder when the name is empty', () => {
+        expect(composeMessage('Corpo,', '  ')).toBe(
+            `Corpo,\n${SIGNATURE_PLACEHOLDER}`,
+        );
     });
 
-    it('opens the PDF in a new tab to preview and downloads the same file', () => {
-        const wrapper = render();
-        const preview = wrapper.get(
-            '[data-testid="present-to-school-preview"]',
-        );
-        const download = wrapper.get(
-            '[data-testid="present-to-school-download"]',
-        );
-
-        expect(preview.attributes('href')).toBe(PDF);
-        expect(preview.attributes('target')).toBe('_blank');
-        expect(preview.attributes('rel')).toContain('noopener');
-        expect(preview.text()).toContain('(abre num novo separador)');
-        expect(download.attributes('href')).toBe(PDF);
-        expect(download.attributes('download')).toBeDefined();
-        expect(wrapper.text()).toContain('PDF · 1 página · 39 KB');
-        wrapper.unmount();
-    });
-
-    it('shows the optional-use note and the legal links', () => {
-        const wrapper = render();
-
+    it('signs with the name the teacher wrote, trimmed', () => {
         expect(
-            wrapper.get('[data-testid="present-to-school-note"]').text(),
-        ).toBe(
-            'A utilização destes recursos é facultativa. Qualquer comunicação com a Direção é realizada diretamente pelo professor, sem intervenção do LÁPISPRO.',
-        );
-        const hrefs = wrapper
-            .findAll('nav a')
-            .map((link) => link.attributes('href'));
-        expect(hrefs).toEqual([
-            '/seguranca',
-            '/privacidade',
-            '/tratamento-de-dados',
-        ]);
-        wrapper.unmount();
-    });
-
-    it('copies the whole message in one action, signed with the placeholder on the public page', async () => {
-        const wrapper = render();
-
-        await wrapper
-            .get('[data-testid="present-to-school-copy"]')
-            .trigger('click');
-        await flushPromises();
-
-        const copied = writeText.mock.calls[0][0] as string;
-        expect(
-            copied.startsWith('Exmo.(a) Senhor(a) Diretor(a),\n\nNo âmbito'),
-        ).toBe(true);
-        expect(copied).toContain('https://lapispro.com/tratamento-de-dados');
-        expect(
-            copied.endsWith(
-                `Com os melhores cumprimentos,\n${SIGNATURE_PLACEHOLDER}`,
+            composeMessage(
+                'Com os melhores cumprimentos,\n\n',
+                ' Ana Exemplo ',
             ),
-        ).toBe(true);
-        expect(
-            wrapper.get('[data-testid="present-to-school-card-status"]').text(),
-        ).toBe('Mensagem copiada.');
-        wrapper.unmount();
+        ).toBe('Com os melhores cumprimentos,\nAna Exemplo');
+    });
+});
+
+describe('replaceSignature', () => {
+    const text = composeMessage('Com os melhores cumprimentos,', '');
+
+    it('swaps the placeholder line for the name and back', () => {
+        const named = replaceSignature(text, '', 'Ana');
+
+        expect(named).toBe('Com os melhores cumprimentos,\nAna');
+        expect(replaceSignature(named, 'Ana', '')).toBe(text);
     });
 
-    it('reveals the message, copies the subject apart and keeps every change local', async () => {
-        const setItem = vi.spyOn(Storage.prototype, 'setItem');
-        const fetchSpy = vi.fn();
-        vi.stubGlobal('fetch', fetchSpy);
-        const wrapper = render({ teacherName: 'Ana Exemplo', variant: 'app' });
+    it('only replaces a whole line, the last one that matches', () => {
+        const withPostscript =
+            'A Ana disse\nCom os melhores cumprimentos,\nA\n\nP.S. Anexo.';
 
-        const view = wrapper.get('[data-testid="present-to-school-view"]');
-        expect(view.attributes('aria-expanded')).toBe('false');
-        expect(
-            wrapper.find('[data-testid="present-to-school-message"]').exists(),
-        ).toBe(false);
-
-        await view.trigger('click');
-        expect(view.attributes('aria-expanded')).toBe('true');
-        expect(view.text()).toContain('Ocultar mensagem');
-
-        const subject = wrapper.get<HTMLInputElement>(
-            '[data-testid="present-to-school-subject"]',
+        expect(replaceSignature(withPostscript, 'A', 'Ana')).toBe(
+            'A Ana disse\nCom os melhores cumprimentos,\nAna\n\nP.S. Anexo.',
         );
-        const body = wrapper.get<HTMLTextAreaElement>(
-            '[data-testid="present-to-school-body"]',
-        );
-        const name = wrapper.get<HTMLInputElement>(
-            '[data-testid="present-to-school-name"]',
-        );
-        expect(subject.element.value).toBe(MESSAGE_SUBJECT);
-        expect(name.element.value).toBe('Ana Exemplo');
-
-        await wrapper
-            .get('[data-testid="present-to-school-copy-subject"]')
-            .trigger('click');
-        await flushPromises();
-        expect(writeText).toHaveBeenLastCalledWith(MESSAGE_SUBJECT);
-        expect(
-            wrapper
-                .get('[data-testid="present-to-school-panel-status"]')
-                .text(),
-        ).toBe('Assunto copiado.');
-
-        await body.setValue(
-            `${body.element.value}\n\nP.S. Junto a apresentação.`,
-        );
-        await name.setValue('Ana M. Exemplo');
-        await wrapper
-            .get('[data-testid="present-to-school-copy-panel"]')
-            .trigger('click');
-        await flushPromises();
-
-        const copied = writeText.mock.lastCall?.[0] as string;
-        expect(copied).toContain('P.S. Junto a apresentação.\nAna M. Exemplo');
-        expect(
-            wrapper
-                .get('[data-testid="present-to-school-panel-status"]')
-                .text(),
-        ).toBe('Mensagem copiada.');
-
-        // Nada sai do navegador nem fica guardado nele.
-        expect(fetchSpy).not.toHaveBeenCalled();
-        expect(setItem).not.toHaveBeenCalled();
-        wrapper.unmount();
     });
 
-    it('restores the original text, and offers it only after a change', async () => {
-        const wrapper = render({ teacherName: 'Ana Exemplo', variant: 'app' });
-        await wrapper
-            .get('[data-testid="present-to-school-view"]')
-            .trigger('click');
-
-        const reset = wrapper.get('[data-testid="present-to-school-reset"]');
-        expect(reset.attributes('disabled')).toBeDefined();
-
-        const body = wrapper.get<HTMLTextAreaElement>(
-            '[data-testid="present-to-school-body"]',
-        );
-        const original = body.element.value;
-        await body.setValue('Outro texto');
-        await wrapper
-            .get<HTMLInputElement>('[data-testid="present-to-school-name"]')
-            .setValue('');
-        expect(reset.attributes('disabled')).toBeUndefined();
-
-        await reset.trigger('click');
-
-        expect(body.element.value).toBe(original);
+    it('leaves the text alone when the teacher rewrote the signature', () => {
         expect(
-            wrapper.get<HTMLInputElement>(
-                '[data-testid="present-to-school-name"]',
-            ).element.value,
-        ).toBe('Ana Exemplo');
-        expect(reset.attributes('disabled')).toBeDefined();
-        wrapper.unmount();
+            replaceSignature('Cumprimentos,\nProf. A. Exemplo', '', 'Ana'),
+        ).toBe('Cumprimentos,\nProf. A. Exemplo');
+    });
+});
+
+describe('messageHtml', () => {
+    it('keeps paragraphs, line breaks, accents and links', () => {
+        const html = messageHtml(composeMessage(messageBody(SITE), 'Ana'));
+
+        expect(html.match(/<p /g)).toHaveLength(7);
+        expect(html).toContain(
+            '<a href="https://lapispro.com/seguranca">https://lapispro.com/seguranca</a>',
+        );
+        expect(html).toContain(
+            '<a href="https://lapispro.com">https://lapispro.com</a><br>',
+        );
+        expect(html).toContain('Com os melhores cumprimentos,<br>Ana</p>');
+        expect(html).toContain('pseudonimização');
     });
 
-    it('selects the text for a manual copy when the browser cannot copy', async () => {
+    it('escapes whatever the teacher typed before adding any markup', () => {
+        const html = messageHtml('<script>alert(1)</script> & "x"');
+
+        expect(html).not.toContain('<script>');
+        expect(html).toContain(
+            '&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;x&quot;',
+        );
+    });
+
+    it('links an address in angle brackets or quotes without dragging the entity along', () => {
+        expect(messageHtml('Ver <https://lapispro.com/seguranca>')).toBe(
+            '<p style="margin:0 0 1em 0">Ver &lt;<a href="https://lapispro.com/seguranca">https://lapispro.com/seguranca</a>&gt;</p>',
+        );
+        expect(messageHtml('“https://lapispro.com”')).toContain(
+            '“<a href="https://lapispro.com">https://lapispro.com</a>”',
+        );
+        expect(messageHtml('"https://lapispro.com"')).toContain(
+            '&quot;<a href="https://lapispro.com">https://lapispro.com</a>&quot;',
+        );
+    });
+
+    it('does not swallow the punctuation that follows a link', () => {
+        expect(messageHtml('Ver https://lapispro.com/seguranca.')).toContain(
+            '<a href="https://lapispro.com/seguranca">https://lapispro.com/seguranca</a>.',
+        );
+    });
+});
+
+describe('copyRichText and copyPlainText', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it('puts plain text and HTML on the clipboard when the browser allows it', async () => {
+        const write = vi.fn().mockResolvedValue(undefined);
+        const items: Record<string, Blob>[] = [];
+
+        vi.stubGlobal(
+            'ClipboardItem',
+            class {
+                constructor(data: Record<string, Blob>) {
+                    items.push(data);
+                }
+            },
+        );
+        vi.stubGlobal('navigator', {
+            clipboard: { write, writeText: vi.fn() },
+        });
+
+        const text = composeMessage(messageBody(SITE), 'Ana');
+
+        await expect(copyRichText(text)).resolves.toBe(true);
+        expect(write).toHaveBeenCalledOnce();
+        expect(Object.keys(items[0])).toEqual(['text/plain', 'text/html']);
+        expect(await items[0]['text/plain'].text()).toBe(text);
+        expect(await items[0]['text/html'].text()).toContain('<p ');
+    });
+
+    it('falls back to plain text when HTML is refused', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+
+        vi.stubGlobal('ClipboardItem', class {});
+        vi.stubGlobal('navigator', {
+            clipboard: {
+                write: vi.fn().mockRejectedValue(new Error('no')),
+                writeText,
+            },
+        });
+
+        await expect(copyRichText('Olá')).resolves.toBe(true);
+        expect(writeText).toHaveBeenCalledWith('Olá');
+    });
+
+    it('falls back to the old copy command without a clipboard API (no HTTPS)', async () => {
         vi.stubGlobal('navigator', {});
+        const execCommand = vi.fn().mockReturnValue(true);
         Object.defineProperty(document, 'execCommand', {
-            value: () => false,
+            value: execCommand,
             configurable: true,
         });
-        const wrapper = render();
 
-        await wrapper
-            .get('[data-testid="present-to-school-copy"]')
-            .trigger('click');
-        await flushPromises();
-
-        expect(
-            wrapper.find('[data-testid="present-to-school-message"]').exists(),
-        ).toBe(true);
-        expect(
-            wrapper
-                .get('[data-testid="present-to-school-panel-status"]')
-                .text(),
-        ).toContain('Não foi possível copiar automaticamente');
-        wrapper.unmount();
+        await expect(copyRichText('Olá')).resolves.toBe(true);
+        expect(execCommand).toHaveBeenCalledWith('copy');
+        // A caixa temporária não fica na página.
+        expect(document.querySelectorAll('textarea')).toHaveLength(0);
     });
 
-    it('uses h3 under a page heading when asked', () => {
-        const wrapper = render({ headingLevel: 3 });
+    it('copies the subject as plain text only', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        const write = vi.fn();
+        vi.stubGlobal('ClipboardItem', class {});
+        vi.stubGlobal('navigator', { clipboard: { write, writeText } });
 
-        expect(wrapper.findAll('h2')).toHaveLength(0);
-        expect(wrapper.findAll('h3')).toHaveLength(2);
-        wrapper.unmount();
+        await expect(copyPlainText(MESSAGE_SUBJECT)).resolves.toBe(true);
+        expect(writeText).toHaveBeenCalledWith(MESSAGE_SUBJECT);
+        expect(write).not.toHaveBeenCalled();
+    });
+
+    it('never calls the network', async () => {
+        const fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
+        vi.stubGlobal('navigator', {
+            clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+        });
+
+        await copyRichText('Olá');
+
+        expect(fetchSpy).not.toHaveBeenCalled();
     });
 });

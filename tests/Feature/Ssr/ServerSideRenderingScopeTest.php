@@ -71,6 +71,14 @@ class ServerSideRenderingScopeTest extends TestCase
     }
 
     #[Test]
+    public function the_school_presentation_resource_is_rendered_on_the_server(): void
+    {
+        $this->get('/recursos/apresentar-a-minha-escola')->assertOk()->assertSee('data-rendered-on="server"', false);
+
+        $this->assertRenderedOnServer('marketing/PresentToSchool');
+    }
+
+    #[Test]
     public function the_legal_documents_are_rendered_on_the_server(): void
     {
         $this->get('/termos')->assertOk()->assertSee('data-rendered-on="server"', false);

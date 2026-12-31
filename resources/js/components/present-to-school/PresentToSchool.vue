@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
 import {
     Check,
     Copy,
@@ -9,12 +8,14 @@ import {
     Mail,
     RotateCcw,
 } from '@lucide/vue';
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import {
     composeMessage,
+    copyPlainText,
     copyRichText,
     MESSAGE_SUBJECT,
     messageBody,
+    replaceSignature,
     SIGNATURE_PLACEHOLDER,
 } from '@/components/present-to-school/presentToSchool';
 import { Button } from '@/components/ui/button';
@@ -52,29 +53,41 @@ const props = withDefaults(
 
 const headingTag = computed(() => `h${props.headingLevel}`);
 
-const initialBody = messageBody(props.siteUrl);
 const initialName = (props.teacherName ?? '').trim();
+/** A caixa mostra a mensagem inteira, assinatura incluída: o que se vê é o que se copia. */
+const initialText = composeMessage(messageBody(props.siteUrl), initialName);
 
 const subject = ref(MESSAGE_SUBJECT);
-const body = ref(initialBody);
+const text = ref(initialText);
 const name = ref(initialName);
+
+/** O campo do nome atualiza a linha da assinatura dentro da caixa. */
+watch(name, (next, previous) => {
+    text.value = replaceSignature(text.value, previous, next);
+});
 
 const messageOpen = ref(false);
 const messageHeading = ref<HTMLElement | null>(null);
 const bodyField = ref<InstanceType<typeof Textarea> | null>(null);
 
-/** A confirmação aparece junto ao botão que copiou: no cartão ou no painel da mensagem. */
+/** A confirmação visível aparece junto ao botão que copiou: no cartão ou no painel. */
 const status = ref<{
     text: string;
     where: 'card' | 'panel';
     failed: boolean;
 } | null>(null);
+/**
+ * O que o leitor de ecrã anuncia, numa região que existe sempre (a do painel
+ * nasceria com ele). Esvazia-se antes de cada aviso para que a mesma frase,
+ * repetida, volte a ser lida.
+ */
+const announcement = ref('');
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 
 const modified = computed(
     () =>
         subject.value !== MESSAGE_SUBJECT ||
-        body.value !== initialBody ||
+        text.value !== initialText ||
         name.value !== initialName,
 );
 
@@ -92,8 +105,16 @@ const secondaryClass = computed(() =>
         : '',
 );
 
-function announce(text: string, where: 'card' | 'panel', failed = false): void {
-    status.value = { text, where, failed };
+async function announce(
+    message: string,
+    where: 'card' | 'panel',
+    failed = false,
+): Promise<void> {
+    status.value = { text: message, where, failed };
+    announcement.value = '';
+    // Um intervalo curto (e não só o próximo ciclo) para os leitores de ecrã lerem de novo a mesma frase.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    announcement.value = message;
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => {
         status.value = null;
@@ -111,23 +132,34 @@ async function toggleMessage(): Promise<void> {
     }
 }
 
-async function copyMessage(where: 'card' | 'panel'): Promise<void> {
-    const copied = await copyRichText(composeMessage(body.value, name.value));
+function bodyElement(): HTMLTextAreaElement | null {
+    return (bodyField.value?.$el ?? null) as HTMLTextAreaElement | null;
+}
 
-    if (copied) {
-        announce('Mensagem copiada.', where);
+async function copyMessage(where: 'card' | 'panel'): Promise<void> {
+    if (text.value.trim() === '') {
+        await announce(
+            'A mensagem está vazia. Escreva um texto ou reponha o original.',
+            'panel',
+            true,
+        );
+        messageOpen.value = true;
 
         return;
     }
 
-    // Sem área de transferência: abre-se a mensagem com o texto selecionado.
+    if (await copyRichText(text.value)) {
+        await announce('Mensagem copiada.', where);
+
+        return;
+    }
+
+    // Sem área de transferência: abre-se a mensagem com o texto (todo) selecionado.
     messageOpen.value = true;
     await nextTick();
-    const element = (bodyField.value?.$el ??
-        null) as HTMLTextAreaElement | null;
-    element?.focus();
-    element?.select();
-    announce(
+    bodyElement()?.focus();
+    bodyElement()?.select();
+    await announce(
         'Não foi possível copiar automaticamente. O texto da mensagem ficou selecionado para copiar.',
         'panel',
         true,
@@ -135,9 +167,15 @@ async function copyMessage(where: 'card' | 'panel'): Promise<void> {
 }
 
 async function copySubject(): Promise<void> {
-    const copied = await copyRichText(subject.value.trim());
+    if (subject.value.trim() === '') {
+        await announce('O assunto está vazio.', 'panel', true);
 
-    announce(
+        return;
+    }
+
+    const copied = await copyPlainText(subject.value.trim());
+
+    await announce(
         copied
             ? 'Assunto copiado.'
             : 'Não foi possível copiar automaticamente. Selecione o assunto e copie-o.',
@@ -146,11 +184,15 @@ async function copySubject(): Promise<void> {
     );
 }
 
-function reset(): void {
-    subject.value = MESSAGE_SUBJECT;
-    body.value = initialBody;
+async function reset(): Promise<void> {
+    // O nome primeiro: o observador ainda troca a assinatura, e o texto é reposto a seguir.
     name.value = initialName;
-    announce('Texto original reposto.', 'panel');
+    await nextTick();
+    subject.value = MESSAGE_SUBJECT;
+    text.value = initialText;
+    // O botão fica desativado: o foco segue para a mensagem, em vez de se perder.
+    bodyElement()?.focus();
+    await announce('Texto original reposto.', 'panel');
 }
 
 const legalLinks = [
@@ -189,7 +231,7 @@ const legalLinks = [
                 </component>
                 <p class="mt-2 leading-relaxed text-muted-foreground">
                     Um texto que pode adaptar livremente e enviar pelo seu
-                    email, com ligações para a informação sobre a plataforma e a
+                    email, com ligações para informação sobre a plataforma e a
                     proteção de dados.
                 </p>
                 <div class="mt-auto flex flex-wrap gap-3 pt-5">
@@ -197,7 +239,9 @@ const legalLinks = [
                         variant="outline"
                         :class="secondaryClass"
                         :aria-expanded="messageOpen"
-                        aria-controls="escola-mensagem"
+                        :aria-controls="
+                            messageOpen ? 'escola-mensagem' : undefined
+                        "
                         data-testid="present-to-school-view"
                         @click="toggleMessage"
                     >
@@ -214,8 +258,7 @@ const legalLinks = [
                     </Button>
                 </div>
                 <p
-                    role="status"
-                    aria-live="polite"
+                    aria-hidden="true"
                     class="mt-3 min-h-5 text-sm"
                     :class="
                         status?.failed
@@ -321,7 +364,7 @@ const legalLinks = [
                     A mensagem
                 </component>
                 <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
-                    Pode alterar o texto à vontade antes de o copiar. As
+                    Pode alterar livremente o texto antes de o copiar. As
                     alterações ficam apenas nesta página: não são guardadas nem
                     enviadas, e desaparecem ao recarregar ou ao sair.
                 </p>
@@ -333,7 +376,7 @@ const legalLinks = [
                     <Input
                         id="escola-assunto"
                         v-model="subject"
-                        class="flex-1"
+                        class="flex-1 pointer-coarse:h-11"
                         data-testid="present-to-school-subject"
                     />
                     <Button
@@ -353,7 +396,7 @@ const legalLinks = [
                 <Textarea
                     id="escola-corpo"
                     ref="bodyField"
-                    v-model="body"
+                    v-model="text"
                     rows="18"
                     spellcheck="true"
                     class="min-h-80 leading-relaxed"
@@ -362,21 +405,20 @@ const legalLinks = [
             </div>
 
             <div class="space-y-2">
-                <Label for="escola-nome">Nome que assina a mensagem</Label>
+                <Label for="escola-nome">Nome a incluir na assinatura</Label>
                 <Input
                     id="escola-nome"
                     v-model="name"
                     :placeholder="SIGNATURE_PLACEHOLDER"
                     autocomplete="name"
                     aria-describedby="escola-nome-ajuda"
-                    class="sm:max-w-sm"
+                    class="sm:max-w-sm pointer-coarse:h-11"
                     data-testid="present-to-school-name"
                 />
                 <p id="escola-nome-ajuda" class="text-sm text-muted-foreground">
-                    Fica na última linha, a seguir a «Com os melhores
-                    cumprimentos,». Em branco, a mensagem leva «{{
-                        SIGNATURE_PLACEHOLDER
-                    }}».
+                    Atualiza a última linha da mensagem, a seguir a «Com os
+                    melhores cumprimentos,». Se o campo ficar em branco, a
+                    mensagem termina com «{{ SIGNATURE_PLACEHOLDER }}».
                 </p>
             </div>
 
@@ -400,8 +442,7 @@ const legalLinks = [
                 </Button>
             </div>
             <p
-                role="status"
-                aria-live="polite"
+                aria-hidden="true"
                 class="min-h-5 text-sm"
                 :class="
                     status?.failed
@@ -430,15 +471,31 @@ const legalLinks = [
             <nav aria-label="Documentação legal e de segurança">
                 <ul class="flex flex-wrap gap-x-5 gap-y-2">
                     <li v-for="link in legalLinks" :key="link.href">
-                        <Link
+                        <!-- Num novo separador: quem vai confirmar um documento não perde o texto adaptado. -->
+                        <a
                             :href="link.href"
-                            class="text-blue-700 underline underline-offset-4 hover:text-blue-800 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-blue-300"
+                            target="_blank"
+                            rel="noopener"
+                            class="inline-flex items-center text-blue-700 underline underline-offset-4 hover:text-blue-800 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-blue-300 pointer-coarse:min-h-11"
                         >
                             {{ link.label }}
-                        </Link>
+                            <span class="sr-only"
+                                >(abre num novo separador)</span
+                            >
+                        </a>
                     </li>
                 </ul>
             </nav>
         </div>
+
+        <!-- O único anúncio para leitores de ecrã; as confirmações visíveis ficam escondidas deles. -->
+        <p
+            role="status"
+            aria-live="polite"
+            class="sr-only"
+            data-testid="present-to-school-announcement"
+        >
+            {{ announcement }}
+        </p>
     </div>
 </template>

@@ -108,6 +108,12 @@ class SchoolPresentationPdf
         return $day.' de '.$months[$month - 1].' de '.$year;
     }
 
+    /** O endereço do ficheiro, com a data da versão para não ficar preso em caches. */
+    public static function publicUrl(): string
+    {
+        return '/'.self::PUBLIC_PATH.'?v='.self::UPDATED_ON;
+    }
+
     public static function publicFile(): string
     {
         return public_path(self::PUBLIC_PATH);
@@ -126,7 +132,8 @@ class SchoolPresentationPdf
 
         return [
             'siteUrl' => LandingSeo::canonical(),
-            'pdfUrl' => '/'.self::PUBLIC_PATH,
+            // A data na query: a Cloudflare guarda PDF em cache, e uma folha corrigida tem de chegar logo.
+            'pdfUrl' => self::publicUrl(),
             'pdfSize' => $bytes === false ? null : max(1, (int) ceil($bytes / 1024)).' KB',
         ];
     }

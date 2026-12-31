@@ -54,11 +54,42 @@ export function messageBody(siteUrl: string): string {
     ].join('\n\n');
 }
 
-/** A mensagem inteira, como é copiada: o corpo e, na última linha, o nome. */
-export function composeMessage(body: string, name: string): string {
-    const signature = name.trim() === '' ? SIGNATURE_PLACEHOLDER : name.trim();
+/** O nome que fecha a mensagem: o que o professor escreveu ou, em branco, o marcador. */
+export function signatureFor(name: string): string {
+    return name.trim() === '' ? SIGNATURE_PLACEHOLDER : name.trim();
+}
 
-    return `${body.replace(/\s+$/, '')}\n${signature}`;
+/**
+ * A mensagem inteira, como aparece na caixa e como é copiada: o corpo e, na
+ * última linha, o nome. A caixa mostra exatamente o que a cópia leva.
+ */
+export function composeMessage(body: string, name: string): string {
+    return `${body.replace(/\s+$/, '')}\n${signatureFor(name)}`;
+}
+
+/**
+ * Troca o nome da assinatura no texto que o professor pode já ter alterado: a
+ * última LINHA igual ao nome anterior passa a ter o novo (uma linha inteira,
+ * para um nome curto não apanhar uma letra a meio do texto). Se o professor
+ * apagou ou reescreveu a assinatura à mão, o texto fica como está — é dele.
+ */
+export function replaceSignature(
+    text: string,
+    previousName: string,
+    nextName: string,
+): string {
+    const previous = signatureFor(previousName);
+    const lines = text.split('\n');
+
+    for (let index = lines.length - 1; index >= 0; index--) {
+        if (lines[index].trim() === previous) {
+            lines[index] = signatureFor(nextName);
+
+            return lines.join('\n');
+        }
+    }
+
+    return text;
 }
 
 function escapeHtml(text: string): string {
@@ -84,18 +115,31 @@ export function messageHtml(text: string): string {
 
     return paragraphs
         .map((block) => {
-            const lines = escapeHtml(block)
-                .split('\n')
-                .map((line) =>
-                    line.replace(
-                        /https?:\/\/[^\s<]+[^\s<.,;:!?)]/g,
-                        (url) => `<a href="${url}">${url}</a>`,
-                    ),
-                );
+            const lines = block.split('\n').map(linkify);
 
             return `<p style="margin:0 0 1em 0">${lines.join('<br>')}</p>`;
         })
         .join('');
+}
+
+/**
+ * Os endereços procuram-se no texto CRU e cada pedaço é escapado à parte: um
+ * endereço entre «<…>» ou aspas não leva consigo um `&gt;` ou um `&quot;`.
+ */
+function linkify(line: string): string {
+    const pattern = /https?:\/\/[^\s<>"'«»“”‘’]+[^\s<>"'«»“”‘’.,;:!?)]/g;
+    let html = '';
+    let last = 0;
+
+    for (const match of line.matchAll(pattern)) {
+        const url = match[0];
+        const start = match.index ?? 0;
+        html += escapeHtml(line.slice(last, start));
+        html += `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`;
+        last = start + url.length;
+    }
+
+    return html + escapeHtml(line.slice(last));
 }
 
 /**
@@ -123,6 +167,24 @@ export async function copyRichText(text: string): Promise<boolean> {
             // Alguns navegadores recusam o HTML: tenta-se só o texto.
         }
     }
+
+    if (clipboard?.writeText) {
+        try {
+            await clipboard.writeText(text);
+
+            return true;
+        } catch {
+            // Sem permissão: segue para o método antigo.
+        }
+    }
+
+    return legacyCopy(text);
+}
+
+/** Só texto simples (o assunto): sem HTML, que um campo de assunto não usa. */
+export async function copyPlainText(text: string): Promise<boolean> {
+    const clipboard =
+        typeof navigator === 'undefined' ? undefined : navigator.clipboard;
 
     if (clipboard?.writeText) {
         try {
