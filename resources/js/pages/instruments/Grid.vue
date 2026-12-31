@@ -3985,7 +3985,7 @@ function revertCancellation(): void {
                     </tr>
                     <!-- «Conteúdo»: o que cada pergunta avalia; fora das células de classificação (sem data-cell). -->
                     <tr class="bg-muted" data-testid="content-row">
-                        <th scope="row" class="sticky left-0 z-10 bg-muted px-3 py-1 text-left text-xs font-medium">
+                        <th scope="row" class="sticky left-0 z-10 bg-muted px-3 py-1 text-left text-xs font-medium" title="O conteúdo ou a aprendizagem que cada questão avalia (facultativo). Aparece na «Análise por questão», em «Por conteúdo».">
                             Conteúdo
                             <button
                                 v-if="!isCancelled && canEditGrid"
@@ -4004,7 +4004,7 @@ function revertCancellation(): void {
                                     v-model="contentLabels[column.item.id]"
                                     type="text"
                                     maxlength="500"
-                                    placeholder="Conteúdo…"
+                                    placeholder="Conteúdo ou aprendizagem…"
                                     :aria-label="`Conteúdo avaliado em ${column.item.code}`"
                                     :aria-busy="contentBusy[column.item.id] ? 'true' : undefined"
                                     :data-content-item="column.item.id"

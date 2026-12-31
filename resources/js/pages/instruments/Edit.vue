@@ -57,6 +57,8 @@ const props = defineProps<{
     periods: Option[];
     types: Option[];
     domains: Option[];
+    // P8.1: conteúdos/aprendizagens já usados nesta turma e nas da mesma disciplina.
+    contentSuggestions?: string[];
 }>();
 
 // Reactive on purpose: after a save is accepted Inertia keeps this page and
@@ -145,6 +147,7 @@ function reopenCorrection(): void {
             :submit-url="`/instruments/${instrument.ulid}`"
             method="put"
             :already-prepared="instrument.status !== 'draft'"
+            :content-suggestions="contentSuggestions ?? []"
         >
             <template #adaptations="{ date }">
                 <ElementAdaptationsField

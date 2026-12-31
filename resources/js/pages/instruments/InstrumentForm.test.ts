@@ -365,7 +365,7 @@ describe('InstrumentForm import in simple mode', () => {
         expect((domainBoxes[0].element as HTMLInputElement).checked).toBe(true);
         expect((domainBoxes[1].element as HTMLInputElement).checked).toBe(false);
 
-        const contents = wrapper.findAll('input[placeholder="Conteúdo (opcional)"]');
+        const contents = wrapper.findAll('input[placeholder="Conteúdo ou aprendizagem (opcional)"]');
         expect(contents.map((input) => (input.element as HTMLInputElement).value)).toEqual([
             'Gestualidade',
             'Postura',
@@ -383,6 +383,26 @@ describe('InstrumentForm import in simple mode', () => {
 
         expect(inertia.submit).toHaveBeenCalledTimes(1);
         expect(formState(wrapper).items.map((item) => item.label)).toEqual(['Gestualidade', 'Postura', 'Voz']);
+    });
+
+    it('offers the contents already used as suggestions on every question (P8.1)', async () => {
+        const wrapper = mountForm({ domains, importableInstruments: [source()], contentSuggestions: ['Frações', 'Texto narrativo'] });
+        await importIt(wrapper);
+
+        const list = wrapper.get('datalist[data-testid="instrument-content-suggestions"]');
+        expect(list.findAll('option').map((option) => option.attributes('value'))).toEqual(['Frações', 'Texto narrativo']);
+
+        const contents = wrapper.findAll('input[placeholder="Conteúdo ou aprendizagem (opcional)"]');
+        expect(contents.length).toBeGreaterThan(0);
+        contents.forEach((input) => expect(input.attributes('list')).toBe(list.attributes('id')));
+    });
+
+    it('offers no suggestion list when nothing was used yet', async () => {
+        const wrapper = mountWith(source());
+        await importIt(wrapper);
+
+        expect(wrapper.find('datalist').exists()).toBe(false);
+        expect(wrapper.get('input[placeholder="Conteúdo ou aprendizagem (opcional)"]').attributes('list')).toBeUndefined();
     });
 
     // The page only says which source questions have a note; the text is read on import.
@@ -797,7 +817,7 @@ describe('InstrumentForm import in simple mode', () => {
             },
         });
 
-        const content = wrapper.get('input[placeholder="Conteúdo (opcional)"]');
+        const content = wrapper.get('input[placeholder="Conteúdo ou aprendizagem (opcional)"]');
         expect((content.element as HTMLInputElement).value).toBe('Voz');
         await wrapper.get('form').trigger('submit');
 
