@@ -27,7 +27,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.335.23] — 2027-01-01
 
-> **A cópia dos seus dados passa a levar tudo o que regista, e um restauro dá os mesmos resultados.** A análise com IA da estatística da turma envia só valores agregados da turma. A ativação autónoma do Ensino Superior só abre quando os textos que a descrevem estão em vigor, e a IA pode ser desligada numa organização, a pedido. Uma migração aditiva.
+> **A cópia dos seus dados passa a levar tudo o que regista, e um restauro dá os mesmos resultados.** A análise com IA da estatística da turma envia só valores agregados da turma. A ativação autónoma do Ensino Superior só abre quando os textos que a descrevem estão em vigor, e a IA pode ser desligada numa organização, a pedido. Um relatório finalizado deixa de avisar de alterações por guardar ao descarregar. Uma migração aditiva.
 
 ### Cópia de segurança dos seus dados
 - A exportação e o restauro passam a levar também: a caracterização de cada aluno (com as medidas de origem) e a da turma; as suas decisões por domínio; os períodos em que um aluno não frequenta a disciplina; os resultados obtidos fora do Lapispro; os acontecimentos do seu calendário; os feriados, interrupções e dias não letivos do ano; as sequências de aulas; as indicações «são alunos diferentes»; e a data de nascimento.
@@ -45,6 +45,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Ensino Superior
 - A ativação autónoma do Ensino Superior só abre com a versão dos documentos que a descreve em vigor, à meia-noite (hora de Lisboa) desse dia. Até lá, a ativação, o alternador «Escola | Ensino Superior», o cartão «Ativar o Ensino Superior», a página «Níveis em que leciono» e a pergunta do primeiro acesso não aparecem. O acesso atribuído pela plataforma não muda.
+
+### Relatórios
+- Num relatório finalizado, descarregar o PDF ou o Word, ou sair da página, deixa de avisar de alterações por guardar que ninguém fez.
+- Sem o apoio à redação ativado, a frase que o diz aparece uma vez, por cima das secções, em vez de se repetir em cada uma.
+- Sem a identidade da escola configurada, o rascunho diz que o cabeçalho leva o nome da conta, como a pré-visualização e o documento finalizado, e que a identidade é preenchida por quem gere a conta.
+
+### Mais simples
+- Os avisos que propõem um passo seguinte, como «Ano letivo guardado — Seguinte: disciplinas →», ficam visíveis 12 segundos e têm botão de fechar.
+- Numa turma vazia, «Importar lista» continua disponível depois de escolher «Adicionar um a um», e sai o parágrafo sobre os modelos do Inovar que ficava entre o texto e o formulário.
+- No perfil de avaliação, o texto diz que guardar deixa a versão em preparação até escolher «Tornar disponível» na lista de perfis.
+- Na apreciação de um domínio sem proposta, na pauta e no quadro síntese, sai o rodapé que não dizia nada. Na evolução do aluno, «Sem combinação inicial segura.» passa a «Sem domínio sugerido para esta finalidade.».
+- «Exportar os meus dados» tem título próprio no separador do navegador.
+- Na importação de dados: «Selecionar ficheiro» e «Analisar ficheiro», «cópia» em vez de «backup», plurais certos («Será criado 1 registo», «18 registos criados», «1 ignorado»), e o subtítulo deixa de dizer «antes de confirmar» depois de a importação terminar.
 
 ### Interno
 - Ensino Superior: `SelfService::enabled()` exige `PrivacyVersion::describesHigherEducation()`; `SelfService::switchedOn()` diz só a chave. `lapis:higher-education-extend` avisa quando a chave está ligada antes da data. Testes: `SelfActivationLegalDateTest`. Publicação: confirmar antes, só em leitura, o valor de `LAPIS_HIGHER_EDUCATION_SELF_SERVICE_ENABLED` e que não há concessões com o motivo da ativação autónoma; com a chave ligada antes da data, o alternador e a página da preferência só aparecem nesse dia, e o acesso mantém-se.
