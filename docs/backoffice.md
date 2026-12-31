@@ -178,6 +178,68 @@ email do titular — o mínimo para gerir uma subscrição.
 CSV da listagem, **respeitando os filtros no ecrã**, só para superadmin, com BOM UTF-8
 (senão o Excel abre «Condição» como mojibake) e sem uma única coluna pedagógica.
 
+### Períodos experimentais Pro
+
+Na listagem, a coluna **«Período experimental»** de cada conta que o teve: início e fim
+(DD/MM/AAAA, no fuso da organização), os dias que faltam, os avisos já comunicados (etapa,
+data, estado do email ou «Enviado em …» quando houve envio, se foi dispensado), o próximo
+aviso previsto e o resultado («Em curso», «Aderiu ao Pro», «Pro por oferta (voucher)», «Pro
+por concessão administrativa», «Pro sem pagamento registado», «Passou ao Institucional»,
+«Regressou ao Base», «Conta suspensa», «Sem plano em vigor»); e, quando a conta não
+recebe avisos, porquê (conta de teste, em encerramento, suspensa). O filtro **«Período
+experimental»** mostra as contas cujo período em vigor termina nas próximas 24 horas, ou até
+ao fim do 3.º / 7.º dia civil — a contagem em dias dos avisos, para «7 dias» apanhar quem está
+na etapa dos 7 dias. Em **Contas**, um resumo (fim, dias, próximo aviso).
+
+O bloco **«Períodos experimentais Pro»**: ativos agora, terminados, conversões para Pro,
+taxa de conversão e regresso ao Base. O intervalo «Início desde/até» aplica-se aqui ao
+**fim** do período experimental. Tudo sai das subscrições e do registo dos avisos
+(`trial_reminders`) — nenhum rastreamento novo. **Aderiu ao Pro** (conversão) exige
+**pagamento**: um pagamento recebido no dia civil (Lisboa) do início do período experimental ou
+depois. Um Pro por voucher `free_until` é «Pro por oferta (voucher)» e
+conta à parte, fora da taxa de conversão; uma concessão administrativa é «Pro por concessão
+administrativa»; um Pro mudado à mão sem condição nem pagamento é «Pro sem pagamento
+registado»; o Institucional é «Passou ao Institucional». A exportação CSV leva as mesmas
+colunas do período experimental. É a mesma regra na linha de cada conta e no agregado
+(`TrialNotices::outcomeOf`), e as contas de teste, demonstração e internas não contam nos
+indicadores. Código:
+`App\Support\Trial\TrialBackoffice`.
+
+**Envio dos emails.** `trial:send-reminders` corre de hora a hora (aos 25 minutos) entre as
+08:00 e as 21:00 de Lisboa. `php artisan trial:send-reminders --dry-run` conta, por etapa,
+as contas que lá estão agora, sem registar nem enviar. Desligar sem publicar:
+`LAPIS_TRIAL_REMINDERS_ENABLED=false` (tudo) ou `LAPIS_TRIAL_REMINDER_EMAILS_ENABLED=false`
+(só os emails), e `php artisan config:cache`. Um email em «Email em envio» que não passa a
+«enviado» é um processo que morreu a meio: **não se reenvia** (não se sabe se saiu); o aviso
+continua na aplicação. Um envio que falha volta a tentar-se 1 h, 4 h e 12 h depois (dentro da
+validade da etapa); esgotadas as quatro tentativas, fica **«Email falhou»** — nunca passa a «sem
+email» —, e a passagem em que um envio falha termina como falhada (o `onFailure` do agendamento
+regista-a). As passagens que só esperam pelo espaçamento terminam bem.
+
+**Sem retroativos na ativação.** Nenhum email sai de uma etapa que começou antes do primeiro dia
+em que o mecanismo correu: `LAPIS_TRIAL_REMINDERS_ACTIVE_SINCE` (AAAA-MM-DD) ou, sem valor, o dia
+do primeiro registo em `trial_reminders`. O aviso na aplicação mostra sempre a etapa do momento
+(incluindo «terminou», até 7 dias). Se o dia civil do fim mudar, a etapa recomeça para a nova
+data (uma mudança de hora no mesmo dia não conta): o aviso
+volta (mesmo que tenha sido dispensado) e o email da etapa pode sair de novo, com a data nova.
+
+**Dia civil do fim.** A comparação que decide se a data do fim mudou usa o dia em Lisboa
+(`TrialReminderRecorder::sameEndDay`), não o fuso da organização. Para uma conta nos Açores,
+um fim entre as 00:00 e a 01:00 de Lisboa cai noutro dia local: uma mudança de hora nessa
+faixa pode recomeçar (ou não) a etapa de forma diferente do calendário local, que conta no fuso
+da organização. Não muda o que o aviso diz nem quando aparece.
+
+**Limitação conhecida.** O aviso «terminou» (e o seu email, até 48 horas depois) aparece sempre
+que o período experimental acabou e a conta está no Base — também quando acabou antes do tempo
+porque um operador passou a conta ao Base, ou porque foi suspensa e reativada dentro de 7 dias.
+O que diz («a sua conta regressou ao plano Base») é verdade nesses casos; o esquema não distingue
+um fim antecipado de um fim natural.
+
+**Reverter.** Desligar sem publicar com `LAPIS_TRIAL_REMINDERS_ENABLED=false` (e
+`config:cache`), ou reverter o código, **mantendo a tabela** `trial_reminders`: a migração
+recusa-se a apagá-la com registos (é a prova do que foi comunicado), e a tabela sem o código não
+afeta nada.
+
 ## Acesso técnico / Impersonar (suporte)
 
 No detalhe de uma conta, «Iniciar acesso técnico» faz o operador ver a app **como aquele

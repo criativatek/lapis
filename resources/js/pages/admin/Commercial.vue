@@ -19,6 +19,27 @@ import { Button } from '@/components/ui/button';
 
 type Option = { value: string; label: string };
 
+/** O período experimental Pro da conta (App\Support\Trial\TrialBackoffice::rows). */
+type TrialRow = {
+    starts_at: string;
+    ends_at: string;
+    in_force: boolean;
+    days_left: number | null;
+    current_stage: string | null;
+    sent: {
+        stage: string;
+        label: string;
+        at: string;
+        email: string | null;
+        email_status: string | null;
+        dismissed: boolean;
+    }[];
+    next: { label: string; at: string; email: boolean } | null;
+    outcome: string;
+    outcome_label: string;
+    excluded: string | null;
+};
+
 type Row = {
     ulid: string;
     organization: string;
@@ -37,6 +58,7 @@ type Row = {
     paid_cents: number;
     payment_count: number;
     last_paid_at: string | null;
+    trial: TrialRow | null;
 };
 
 type Paginator = {
@@ -68,6 +90,16 @@ const props = defineProps<{
             to: string | null;
         };
     };
+    trialMetrics: {
+        active: number;
+        ended: number;
+        converted: number;
+        conversion_rate: number | null;
+        voucher: number;
+        returned_to_base: number;
+        from: string | null;
+        to: string | null;
+    };
     subscriptions: Paginator;
     awaitingConfirmation: {
         ulid: string;
@@ -79,7 +111,12 @@ const props = defineProps<{
         waitingDays: number;
     }[];
     filters: Record<string, string>;
-    options: { plans: Option[]; conditions: Option[]; statuses: Option[] };
+    options: {
+        plans: Option[];
+        conditions: Option[];
+        statuses: Option[];
+        trialEnding: Option[];
+    };
 }>();
 
 const form = reactive({
@@ -90,6 +127,7 @@ const form = reactive({
     payment: props.filters.payment ?? '',
     from: props.filters.from ?? '',
     to: props.filters.to ?? '',
+    trial_ending: props.filters.trial_ending ?? '',
 });
 
 const currency = computed(() => props.metrics.revenue.currency);
@@ -425,6 +463,82 @@ const conditionClasses: Record<string, string> = {
             </p>
         </section>
 
+        <!-- Períodos experimentais Pro: dos dados que já existem (subscrições e avisos), sem rastreamento novo. -->
+        <section
+            aria-labelledby="trials-title"
+            class="space-y-3"
+            data-test="trial-metrics"
+        >
+            <h2
+                id="trials-title"
+                class="text-sm font-medium text-muted-foreground"
+            >
+                Períodos experimentais Pro
+            </h2>
+            <div class="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                <div class="rounded-lg border border-border px-4 py-3">
+                    <div class="text-xs text-muted-foreground">Ativos agora</div>
+                    <div class="mt-1 text-xl font-semibold tabular-nums">
+                        {{ trialMetrics.active }}
+                    </div>
+                </div>
+                <div class="rounded-lg border border-border px-4 py-3">
+                    <div class="text-xs text-muted-foreground">Terminados</div>
+                    <div class="mt-1 text-xl font-semibold tabular-nums">
+                        {{ trialMetrics.ended }}
+                    </div>
+                </div>
+                <div class="rounded-lg border border-border px-4 py-3">
+                    <div class="text-xs text-muted-foreground">
+                        Conversões para Pro
+                    </div>
+                    <div class="mt-1 text-xl font-semibold tabular-nums">
+                        {{ trialMetrics.converted }}
+                    </div>
+                </div>
+                <div class="rounded-lg border border-border px-4 py-3">
+                    <div class="text-xs text-muted-foreground">
+                        Taxa de conversão
+                    </div>
+                    <div class="mt-1 text-xl font-semibold tabular-nums">
+                        {{
+                            trialMetrics.conversion_rate === null
+                                ? '—'
+                                : `${trialMetrics.conversion_rate.toLocaleString('pt-PT')} %`
+                        }}
+                    </div>
+                </div>
+                <div class="rounded-lg border border-border px-4 py-3">
+                    <div class="text-xs text-muted-foreground">
+                        Pro por oferta (voucher)
+                    </div>
+                    <div class="mt-1 text-xl font-semibold tabular-nums">
+                        {{ trialMetrics.voucher }}
+                    </div>
+                </div>
+                <div class="rounded-lg border border-border px-4 py-3">
+                    <div class="text-xs text-muted-foreground">
+                        Regresso ao Base
+                    </div>
+                    <div class="mt-1 text-xl font-semibold tabular-nums">
+                        {{ trialMetrics.returned_to_base }}
+                    </div>
+                </div>
+            </div>
+            <p class="text-xs text-muted-foreground">
+                «Terminados», as conversões e os regressos ao Base contam os
+                períodos cujo fim cai
+                {{
+                    trialMetrics.from || trialMetrics.to
+                        ? `entre ${trialMetrics.from ?? '—'} e ${trialMetrics.to ?? '—'}`
+                        : 'em qualquer data (sem intervalo escolhido)'
+                }}; «Ativos agora» não depende do intervalo. Uma conversão é uma
+                adesão ao Pro com pagamento depois do início do período
+                experimental; o Pro por oferta (voucher) conta à parte e fica
+                fora da taxa.
+            </p>
+        </section>
+
         <!-- Filtros -->
         <section
             aria-labelledby="filters-title"
@@ -509,6 +623,25 @@ const conditionClasses: Record<string, string> = {
                 </label>
                 <label class="space-y-1">
                     <span class="text-xs text-muted-foreground"
+                        >Período experimental</span
+                    >
+                    <select
+                        v-model="form.trial_ending"
+                        class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                        data-test="filter-trial-ending"
+                    >
+                        <option value="">Indiferente</option>
+                        <option
+                            v-for="option in options.trialEnding"
+                            :key="option.value"
+                            :value="option.value"
+                        >
+                            {{ option.label }}
+                        </option>
+                    </select>
+                </label>
+                <label class="space-y-1">
+                    <span class="text-xs text-muted-foreground"
                         >Início desde</span
                     >
                     <input
@@ -574,6 +707,9 @@ const conditionClasses: Record<string, string> = {
                             <th class="px-3 py-2 font-medium">Estado</th>
                             <th class="px-3 py-2 font-medium">Início</th>
                             <th class="px-3 py-2 font-medium">Fim</th>
+                            <th class="px-3 py-2 font-medium">
+                                Período experimental
+                            </th>
                             <th class="px-3 py-2 text-right font-medium">
                                 Pago
                             </th>
@@ -635,6 +771,74 @@ const conditionClasses: Record<string, string> = {
                             >
                                 {{ row.ends_at ?? '—' }}
                             </td>
+                            <td
+                                class="min-w-56 px-3 py-2 align-top text-xs"
+                                data-test="trial-cell"
+                            >
+                                <template v-if="row.trial">
+                                    <div class="whitespace-nowrap">
+                                        {{ row.trial.starts_at }} →
+                                        {{ row.trial.ends_at }}
+                                    </div>
+                                    <div class="text-muted-foreground">
+                                        <template
+                                            v-if="row.trial.days_left !== null"
+                                        >
+                                            {{
+                                                row.trial.days_left === 1
+                                                    ? 'falta 1 dia'
+                                                    : `faltam ${row.trial.days_left} dias`
+                                            }}
+                                            ·
+                                        </template>
+                                        {{ row.trial.outcome_label }}
+                                    </div>
+                                    <ul
+                                        v-if="row.trial.sent.length"
+                                        class="mt-1 space-y-0.5"
+                                        aria-label="Avisos comunicados"
+                                    >
+                                        <li
+                                            v-for="sent in row.trial.sent"
+                                            :key="sent.stage"
+                                        >
+                                            {{ sent.label }} — {{ sent.at
+                                            }}<template v-if="sent.email">
+                                                · {{ sent.email.toLowerCase() }}</template
+                                            ><template v-if="sent.dismissed">
+                                                · dispensado</template
+                                            >
+                                        </li>
+                                    </ul>
+                                    <div
+                                        v-else
+                                        class="mt-1 text-muted-foreground"
+                                    >
+                                        Sem avisos comunicados
+                                    </div>
+                                    <div
+                                        v-if="row.trial.next"
+                                        class="text-muted-foreground"
+                                    >
+                                        Próximo: {{ row.trial.next.label }},
+                                        {{ row.trial.next.at
+                                        }}{{
+                                            row.trial.next.email
+                                                ? ' (com email)'
+                                                : ''
+                                        }}
+                                    </div>
+                                    <div
+                                        v-if="row.trial.excluded"
+                                        class="text-muted-foreground"
+                                    >
+                                        {{ row.trial.excluded }}
+                                    </div>
+                                </template>
+                                <span v-else class="text-muted-foreground"
+                                    >—</span
+                                >
+                            </td>
                             <td class="px-3 py-2 text-right tabular-nums">
                                 <span
                                     :class="
@@ -660,7 +864,7 @@ const conditionClasses: Record<string, string> = {
                         </tr>
                         <tr v-if="subscriptions.data.length === 0">
                             <td
-                                colspan="8"
+                                colspan="9"
                                 class="px-3 py-8 text-center text-sm text-muted-foreground"
                             >
                                 Nenhuma subscrição corresponde a estes filtros.

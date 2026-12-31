@@ -41,6 +41,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\ExperimentalCapabilities;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\Tenancy\CurrentOrganization;
+use App\Support\Trial\TrialBackoffice;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -90,6 +91,7 @@ class AdminCommercialController extends Controller
         protected SetCommercialCondition $setCondition,
         protected FounderSeats $founderSeats,
         protected FounderAvailability $founderAvailability,
+        protected TrialBackoffice $trialBackoffice,
     ) {}
 
     public function index(Request $request): Response
@@ -99,11 +101,20 @@ class AdminCommercialController extends Controller
         $subscriptions = $this->listing->query($filters)->paginate(25)->withQueryString();
 
         $totals = $this->listing->paymentTotals($this->organizationIdsOf(collect($subscriptions->items())));
+        // O período experimental Pro de cada conta da página (datas, avisos, resultado): duas
+        // consultas para a página inteira, mais a cobertura paga de quem teve um.
+        $trials = $this->trialBackoffice->rows(collect($subscriptions->items())
+            ->map(fn (OrganizationSubscription $subscription): Organization => $subscription->organization));
 
-        $subscriptions->through(fn (OrganizationSubscription $subscription): array => $this->row($subscription, $totals));
+        $subscriptions->through(fn (OrganizationSubscription $subscription): array => [
+            ...$this->row($subscription, $totals),
+            'trial' => $trials[$subscription->organization_id] ?? null,
+        ]);
 
         return Inertia::render('admin/Commercial', [
             'metrics' => $this->metrics->snapshot($filters->from, $filters->to),
+            // Os períodos experimentais Pro: os ativos agora, e os terminados no intervalo.
+            'trialMetrics' => $this->trialBackoffice->metrics($filters->from, $filters->to),
             'subscriptions' => $subscriptions,
             'filters' => $filters->toQuery(),
             'options' => $this->filterOptions(),
@@ -186,10 +197,13 @@ class AdminCommercialController extends Controller
             fputcsv($handle, [
                 'Organização', 'Tipo', 'Titular', 'Email', 'Plano', 'Condição comercial',
                 'Estado', 'Início', 'Fim', 'Pago (EUR)', 'N.º pagamentos', 'Último pagamento',
+                'Período experimental: início', 'Período experimental: fim', 'Dias restantes',
+                'Avisos comunicados', 'Próximo aviso', 'Resultado do período experimental',
             ], escape: '\\');
 
             $this->listing->query($filters)->chunk(200, function (Collection $chunk) use ($handle): void {
                 $totals = $this->listing->paymentTotals($this->organizationIdsOf($chunk));
+                $trials = $this->trialBackoffice->rows($chunk->map(fn (OrganizationSubscription $subscription): Organization => $subscription->organization));
 
                 foreach ($chunk as $subscription) {
                     $row = $this->row($subscription, $totals);
@@ -210,6 +224,7 @@ class AdminCommercialController extends Controller
                         number_format($row['paid_cents'] / 100, 2, ',', ''),
                         $row['payment_count'],
                         $row['last_paid_at'] ?? '',
+                        ...$this->trialCsvColumns($trials[$subscription->organization_id] ?? null),
                     ], escape: '\\');
                 }
             });
@@ -669,6 +684,31 @@ class AdminCommercialController extends Controller
     }
 
     /**
+     * As colunas do período experimental Pro na exportação (vazias sem período).
+     *
+     * @param  array<string, mixed>|null  $trial
+     * @return list<string|int>
+     */
+    protected function trialCsvColumns(?array $trial): array
+    {
+        if ($trial === null) {
+            return ['', '', '', '', '', ''];
+        }
+
+        /** @var list<array{label: string, at: string, email: string|null}> $sent */
+        $sent = $trial['sent'];
+
+        return [
+            (string) $trial['starts_at'],
+            (string) $trial['ends_at'],
+            $trial['days_left'] ?? '',
+            implode('; ', array_map(fn (array $notice): string => $notice['label'].' ('.$notice['at'].($notice['email'] === null ? '' : ', '.mb_strtolower($notice['email'])).')', $sent)),
+            $trial['next'] === null ? '' : $trial['next']['label'].' ('.$trial['next']['at'].')',
+            (string) $trial['outcome_label'],
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function filterOptions(): array
@@ -677,6 +717,7 @@ class AdminCommercialController extends Controller
             'plans' => Plan::orderBy('sort_order')->get(['key', 'name'])
                 ->map(fn (Plan $plan): array => ['value' => $plan->key, 'label' => $plan->name])->values(),
             'conditions' => SubscriptionCondition::filterOptions(),
+            'trialEnding' => TrialBackoffice::endingOptions(),
             'statuses' => array_map(
                 fn (SubscriptionStatus $status): array => ['value' => $status->value, 'label' => $status->label()],
                 SubscriptionStatus::cases(),
