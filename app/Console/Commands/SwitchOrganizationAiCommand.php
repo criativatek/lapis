@@ -26,7 +26,7 @@ class SwitchOrganizationAiCommand extends Command
                             {--organization= : O ULID (ou o id) da organização}
                             {--off : Desligar a IA}
                             {--on : Voltar a ligar a IA}
-                            {--reason= : O motivo, registado só no trilho (obrigatório)}
+                            {--reason= : O motivo, registado só no trilho (obrigatório; sem nomes de pessoas)}
                             {--operator-id= : O id do administrador em nome de quem fica o evento (opcional)}
                             {--apply : Aplica. Sem esta opção, só diz o que faria.}';
 
@@ -76,7 +76,10 @@ class SwitchOrganizationAiCommand extends Command
         $this->describe($switch, $organization, 'antes');
 
         if (! $this->option('apply')) {
-            $this->line('resultado=simulacao acao='.($off ? 'off' : 'on').' (nada foi escrito; use --apply)');
+            // O efeito, sem escrever: se mudaria alguma coisa.
+            $state = $switch->state($organization);
+            $wouldChange = $off ? $state['state'] !== 'off' : $state['ours'] > 0;
+            $this->line('resultado=simulacao acao='.($off ? 'off' : 'on').' alteraria='.(int) $wouldChange.' (nada foi escrito; use --apply)');
 
             return self::SUCCESS;
         }
@@ -97,13 +100,15 @@ class SwitchOrganizationAiCommand extends Command
         $overrides = OrganizationModuleOverride::query()
             ->withoutGlobalScope('organization')
             ->where('organization_id', $organization->getKey())
-            ->whereHas('module', fn ($query) => $query->whereIn('key', SwitchOrganizationAi::MODULE_KEYS))
+            ->whereHas('module', fn ($query) => $query->whereIn('key', SwitchOrganizationAi::moduleKeys()))
             ->get();
 
         $this->line(implode(' ', [
             "{$moment}:",
             'organizacao_id='.$organization->getKey(),
+            'estado='.$switch->state($organization)['state'],
             'ia_desligada='.(int) $switch->isOff($organization),
+            'chaves_fechadas='.count($switch->blockedKeys($organization)),
             'excecoes_ia='.$overrides->count(),
             'excecoes_desta_acao='.$overrides->where('enabled', false)->where('reason', SwitchOrganizationAi::OVERRIDE_REASON)->count(),
         ]));

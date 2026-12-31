@@ -7,6 +7,7 @@ use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
 use App\Models\User;
+use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
@@ -40,16 +41,27 @@ use LogicException;
  */
 class SwitchOrganizationAi
 {
-    /** As chaves de módulo que dão acesso a um motor de IA. */
-    public const MODULE_KEYS = [
-        'help_assistant',
-        'ai_pedagogical_analysis',
-        'ai_assessment',
-        'ai_followup',
-        'ai_strategies',
-        'ai_reports',
-        'ai_assistance',
-    ];
+    /**
+     * As chaves de módulo que dão acesso a um motor de IA, hoje: as seis
+     * capacidades e a histórica `ai_assistance`. Derivadas do catálogo
+     * (`AiCapability::metered()`), para que uma capacidade nova não fique aberta
+     * numa organização que pediu para desligar: essa organização passa a
+     * aparecer como «parcial» no Backoffice, e «Desligar» fecha a chave nova.
+     *
+     * @return list<string>
+     */
+    public static function moduleKeys(): array
+    {
+        $keys = [];
+
+        foreach (AiCapability::metered() as $capability) {
+            foreach ($capability->moduleKeys() as $key) {
+                $keys[$key] = true;
+            }
+        }
+
+        return array_keys($keys);
+    }
 
     /** O motivo fixo das exceções escritas por esta ação; o do operador vai para a auditoria. */
     public const OVERRIDE_REASON = 'IA desligada a pedido da organização';
@@ -62,6 +74,9 @@ class SwitchOrganizationAi
     public const SWITCHED_OFF_SUMMARY = 'IA desligada nesta organização, a pedido';
 
     public const SWITCHED_ON_SUMMARY = 'IA disponível outra vez nesta organização';
+
+    /** Ligar quando outras exceções de módulo continuam a fechar alguma chave de IA. */
+    public const SWITCHED_ON_PARTIAL_SUMMARY = 'Pedido de desligar a IA retirado';
 
     /** Os dois eventos desta ação: a Atividade mostra-os «por Lapispro». */
     public const AUDIT_EVENTS = [self::SWITCHED_OFF_EVENT, self::SWITCHED_ON_EVENT];
@@ -93,19 +108,30 @@ class SwitchOrganizationAi
                 return false;
             }
 
-            // O que estava antes, para o repor ao ligar. As exceções que já são
-            // desta ação (um desligar anterior a meio, por exemplo) não contam.
-            $previous = $existing
-                ->reject(fn (OrganizationModuleOverride $override): bool => $this->isOurs($override))
-                ->map(fn (OrganizationModuleOverride $override): array => [
+            // O que estava antes, para o repor ao ligar. Uma exceção que já é desta
+            // ação (um desligar anterior que alguém deixou a meio, ou uma chave nova
+            // no catálogo) herda o que o último desligar guardou para ela: nada se
+            // perde por se desligar duas vezes.
+            $inherited = $this->previousOverrides($organization);
+            $previous = [];
+
+            foreach ($existing as $override) {
+                if ($this->isOurs($override)) {
+                    if (isset($inherited[$override->module->key])) {
+                        $previous[] = $inherited[$override->module->key];
+                    }
+
+                    continue;
+                }
+
+                $previous[] = [
                     'module_key' => $override->module->key,
                     'enabled' => $override->enabled,
                     'reason' => $override->reason,
                     'starts_at' => $override->starts_at?->toDateTimeString(),
                     'ends_at' => $override->ends_at?->toDateTimeString(),
-                ])
-                ->values()
-                ->all();
+                ];
+            }
 
             foreach ($modules as $module) {
                 OrganizationModuleOverride::query()
@@ -119,7 +145,7 @@ class SwitchOrganizationAi
             $this->record($organization, $operator, self::SWITCHED_OFF_EVENT, self::SWITCHED_OFF_SUMMARY, [
                 'reason' => $reason,
                 'channel' => $channel,
-                'module_keys' => self::MODULE_KEYS,
+                'module_keys' => self::moduleKeys(),
                 'previous_overrides' => $previous,
             ]);
 
@@ -170,7 +196,12 @@ class SwitchOrganizationAi
                 }
             }
 
-            $this->record($organization, $operator, self::SWITCHED_ON_EVENT, self::SWITCHED_ON_SUMMARY, [
+            // Outras exceções (de antes, repostas, ou escritas à mão) podem continuar
+            // a fechar alguma chave: nesse caso o trilho não diz «disponível».
+            $stillBlocked = $this->blockedKeys($organization);
+
+            $this->record($organization, $operator, self::SWITCHED_ON_EVENT, $stillBlocked === [] ? self::SWITCHED_ON_SUMMARY : self::SWITCHED_ON_PARTIAL_SUMMARY, [
+                'still_blocked' => $stillBlocked,
                 'reason' => $reason,
                 'channel' => $channel,
                 'module_keys' => $ours->map(fn (OrganizationModuleOverride $override): string => $override->module->key)->values()->all(),
@@ -185,12 +216,78 @@ class SwitchOrganizationAi
         return $changed;
     }
 
-    /** A IA desta organização está desligada por esta ação (as sete chaves). */
+    /** A IA desta organização está desligada por esta ação, em todas as chaves. */
     public function isOff(Organization $organization): bool
     {
         $modules = $this->modules();
 
         return $this->isOffWith($this->overridesOf($organization, $modules), $modules);
+    }
+
+    /**
+     * O estado aplicado, para o Backoffice: `off` (desligada por esta ação em todas
+     * as chaves), `partial` (alguma chave fechada — por esta ação ou por outra
+     * exceção — mas não todas por esta ação) ou `plan` (nenhuma chave fechada).
+     *
+     * @return array{state: string, ours: int, blocked: int, total: int}
+     */
+    public function state(Organization $organization): array
+    {
+        $modules = $this->modules();
+        $overrides = $this->overridesOf($organization, $modules);
+        $ours = $overrides->filter(fn (OrganizationModuleOverride $override): bool => $this->isOurs($override))->count();
+        $blocked = count($this->blockedKeys($organization));
+
+        return [
+            'state' => match (true) {
+                $this->isOffWith($overrides, $modules) => 'off',
+                $blocked > 0 || $ours > 0 => 'partial',
+                default => 'plan',
+            },
+            'ours' => $ours,
+            'blocked' => $blocked,
+            'total' => $modules->count(),
+        ];
+    }
+
+    /**
+     * As chaves de IA fechadas agora por uma exceção desligada em vigor, desta
+     * ação ou de outra.
+     *
+     * @return list<string>
+     */
+    public function blockedKeys(Organization $organization): array
+    {
+        return array_values($this->overridesOf($organization, $this->modules())
+            ->filter(fn (OrganizationModuleOverride $override): bool => ! $override->enabled && $override->isInForce())
+            ->map(fn (OrganizationModuleOverride $override): string => $override->module->key)
+            ->sort()
+            ->values()
+            ->all());
+    }
+
+    /**
+     * Esta ação fecha a capacidade nesta organização: todas as chaves que a dão
+     * têm uma exceção desta ação em vigor. É a pergunta que o `AiGateway` faz para
+     * dizer «desligada a pedido» em vez de «não incluída no plano».
+     */
+    public function closesCapability(Organization $organization, AiCapability $capability): bool
+    {
+        $keys = $capability->moduleKeys();
+
+        $ours = OrganizationModuleOverride::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('enabled', false)
+            ->where('reason', self::OVERRIDE_REASON)
+            ->whereHas('module', fn ($query) => $query->whereIn('key', $keys))
+            ->with('module')
+            ->get()
+            ->filter(fn (OrganizationModuleOverride $override): bool => $override->isInForce())
+            ->map(fn (OrganizationModuleOverride $override): string => $override->module->key)
+            ->unique();
+
+        return $ours->count() === count($keys);
     }
 
     /** O último evento de desligar desta organização, se houver. */
@@ -227,13 +324,13 @@ class SwitchOrganizationAi
     /** @return Collection<int, Module> */
     protected function modules(): Collection
     {
-        $modules = Module::query()->whereIn('key', self::MODULE_KEYS)->get();
+        $modules = Module::query()->whereIn('key', self::moduleKeys())->get();
 
         // Os módulos são dados de referência semeados em todos os ambientes:
         // faltar um é um problema maior do que esta ação, e desligar só parte
         // da IA seria prometer o que não se cumpre.
-        if ($modules->count() !== count(self::MODULE_KEYS)) {
-            throw new LogicException('AI modules missing from the catalogue: '.implode(', ', array_diff(self::MODULE_KEYS, $modules->pluck('key')->all())));
+        if ($modules->count() !== count(self::moduleKeys())) {
+            throw new LogicException('AI modules missing from the catalogue: '.implode(', ', array_diff(self::moduleKeys(), $modules->pluck('key')->all())));
         }
 
         return $modules;

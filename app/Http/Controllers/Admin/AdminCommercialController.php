@@ -408,7 +408,7 @@ class AdminCommercialController extends Controller
                     // O motivo de uma marca como teste interno: o resumo é neutro (é
                     // o que o dono da conta lê na Atividade), e o motivo só se mostra
                     // aqui, no Backoffice, a partir do trilho.
-                    'detail' => $event->event === 'commercial.payment_marked_internal_test' && is_string($event->properties['reason'] ?? null)
+                    'detail' => in_array($event->event, ['commercial.payment_marked_internal_test', ...SwitchOrganizationAi::AUDIT_EVENTS], true) && is_string($event->properties['reason'] ?? null)
                         ? $event->properties['reason']
                         : null,
                     'causer' => $event->causer?->name,
@@ -610,10 +610,13 @@ class AdminCommercialController extends Controller
     public function switchAiOn(SwitchOrganizationAiRequest $request, Organization $organization, SwitchOrganizationAi $switch): RedirectResponse
     {
         $changed = $switch->on($organization, $this->user(), (string) $request->validated('reason'));
+        $stillBlocked = $switch->blockedKeys($organization);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $changed
-            ? __('IA ligada outra vez nesta organização, nas condições do plano.')
-            : __('A IA desta organização não estava desligada por este botão.')]);
+        Inertia::flash('toast', ['type' => $stillBlocked === [] ? 'success' : 'warning', 'message' => match (true) {
+            ! $changed => __('A IA desta organização não estava desligada por este botão.'),
+            $stillBlocked === [] => __('IA ligada outra vez nesta organização, nas condições do plano.'),
+            default => __('Pedido retirado, mas outras exceções de módulo continuam a fechar a IA em :count chave(s). Veja «Exceções de módulo».', ['count' => count($stillBlocked)]),
+        }]);
 
         return back();
     }
@@ -839,19 +842,22 @@ class AdminCommercialController extends Controller
     }
 
     /**
-     * O estado da IA desta organização para o Backoffice: desligada ou não, e, se
-     * sim, desde quando, por quem e porquê (do último evento de desligar).
+     * O estado da IA desta organização para o Backoffice, derivado do que está
+     * aplicado: desligada por este botão (`off`), com alguma chave fechada
+     * (`partial`) ou a seguir o plano (`plan`); e, havendo exceções deste botão,
+     * desde quando, por quem e porquê (do último evento de desligar).
      *
-     * @return array{off: bool, since: string|null, by: string|null, reason: string|null}
+     * @return array{state: string, off: bool, ours: int, blocked: int, total: int, since: string|null, by: string|null, reason: string|null}
      */
     protected function aiSwitchPayload(Organization $organization): array
     {
         $switch = app(SwitchOrganizationAi::class);
-        $off = $switch->isOff($organization);
-        $event = $off ? $switch->lastSwitchOff($organization) : null;
+        $state = $switch->state($organization);
+        $event = $state['ours'] > 0 ? $switch->lastSwitchOff($organization) : null;
 
         return [
-            'off' => $off,
+            ...$state,
+            'off' => $state['state'] === 'off',
             'since' => $event?->created_at->toDateTimeString(),
             'by' => $event?->causer?->name,
             'reason' => is_string($event?->properties['reason'] ?? null) ? $event->properties['reason'] : null,

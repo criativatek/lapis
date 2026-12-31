@@ -5,6 +5,7 @@ namespace Tests\Feature\Ai;
 use App\Actions\Ai\SwitchOrganizationAi;
 use App\Models\AiUsageEvent;
 use App\Models\AuditEvent;
+use App\Models\CapabilityGrant;
 use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
@@ -44,7 +45,10 @@ class OrganizationAiSwitchTest extends TestCase
     use LiftsAiUseCaseLock;
     use RefreshDatabase;
 
-    private const ADMIN_NAME = 'Operadora Fictícia da Plataforma';
+    // ASCII de propósito: o Inertia serializa a página com `json_encode` sem
+    // opções, e um nome com acentos sairia escapado (`\u00ed`), tornando vazia
+    // a verificação de que não aparece.
+    private const ADMIN_NAME = 'Operadora Ficticia Plataforma Distintiva';
 
     private const REASON = 'Pedido escrito da direção, motivo interno distintivo.';
 
@@ -82,13 +86,14 @@ class OrganizationAiSwitchTest extends TestCase
 
         foreach ($useCases as $useCase) {
             $this->enter($organization);
-            $this->assertSame('plan', app(AiGateway::class)->unavailableReasonFor($useCase, new SchoolClass), $useCase->value);
+            $this->assertSame(AiUnavailable::ORGANIZATION_OFF, app(AiGateway::class)->unavailableReasonFor($useCase, new SchoolClass), $useCase->value);
 
             try {
                 app(AiGateway::class)->ask($this->ask($useCase), $teacher);
                 $this->fail("A organização desligada fez um pedido de {$useCase->value}.");
             } catch (AiUnavailable $exception) {
-                $this->assertSame('plan', $exception->reason(), $useCase->value);
+                $this->assertSame(AiUnavailable::ORGANIZATION_OFF, $exception->reason(), $useCase->value);
+                $this->assertSame('A IA está desligada nesta organização, a pedido.', $exception->publicMessage(), $useCase->value);
             }
 
             // E na outra organização, a mesma funcionalidade responde.
@@ -126,8 +131,8 @@ class OrganizationAiSwitchTest extends TestCase
         $switch->off($organization, $this->admin(), self::REASON);
         $this->assertSame(7, $this->overridesOf($organization)->count());
         $this->enter($organization);
-        $this->assertSame('plan', app(AiGateway::class)->unavailableReasonFor(AiUseCase::AssessmentAnalysis, new SchoolClass));
-        $this->assertSame('plan', app(AiGateway::class)->unavailableReasonFor(AiUseCase::HelpAnswer, new SchoolClass));
+        $this->assertSame(AiUnavailable::ORGANIZATION_OFF, app(AiGateway::class)->unavailableReasonFor(AiUseCase::AssessmentAnalysis, new SchoolClass));
+        $this->assertSame(AiUnavailable::ORGANIZATION_OFF, app(AiGateway::class)->unavailableReasonFor(AiUseCase::HelpAnswer, new SchoolClass));
 
         $this->assertTrue($switch->on($organization, $this->admin(), 'A organização pediu para voltar a ter IA.'));
         $this->enter($organization);
@@ -201,8 +206,15 @@ class OrganizationAiSwitchTest extends TestCase
         $admin = $this->admin();
 
         foreach ([$owner, User::factory()->create()] as $user) {
-            $this->actingAs($user)->post('/admin/commercial/'.$organization->ulid.'/ai/off', ['reason' => self::REASON])->assertForbidden();
+            foreach (['off', 'on'] as $direction) {
+                $this->actingAs($user)->post('/admin/commercial/'.$organization->ulid.'/ai/'.$direction, ['reason' => self::REASON])->assertForbidden();
+            }
+
+            // E a policy, por si só (para um caminho que não passe pela rota).
+            $this->assertFalse($user->can('switchAi', $organization));
         }
+
+        $this->assertTrue($admin->can('switchAi', $organization));
 
         $this->assertFalse(app(SwitchOrganizationAi::class)->isOff($organization));
 
@@ -226,12 +238,12 @@ class OrganizationAiSwitchTest extends TestCase
 
         $this->assertSame(0, Artisan::call('lapis:organization-ai', ['--organization' => $organization->ulid, '--off' => true, '--reason' => self::REASON]));
         $output = Artisan::output();
-        $this->assertStringContainsString('resultado=simulacao', $output);
+        $this->assertStringContainsString('resultado=simulacao acao=off alteraria=1', $output);
         $this->assertFalse(app(SwitchOrganizationAi::class)->isOff($organization));
 
         $this->assertSame(0, Artisan::call('lapis:organization-ai', ['--organization' => (string) $organization->getKey(), '--off' => true, '--reason' => self::REASON, '--apply' => true]));
         $output .= Artisan::output();
-        $this->assertStringContainsString('depois: organizacao_id='.$organization->getKey().' ia_desligada=1 excecoes_ia=7 excecoes_desta_acao=7', $output);
+        $this->assertStringContainsString('depois: organizacao_id='.$organization->getKey().' estado=off ia_desligada=1 chaves_fechadas=7 excecoes_ia=7 excecoes_desta_acao=7', $output);
         $this->assertTrue(app(SwitchOrganizationAi::class)->isOff($organization));
         $this->assertNull($this->events($organization, SwitchOrganizationAi::SWITCHED_OFF_EVENT)->sole()->causer_id);
 
@@ -246,6 +258,131 @@ class OrganizationAiSwitchTest extends TestCase
         $this->assertSame(2, Artisan::call('lapis:organization-ai', ['--organization' => $organization->ulid, '--off' => true, '--on' => true, '--reason' => self::REASON]));
         $this->assertSame(2, Artisan::call('lapis:organization-ai', ['--organization' => $organization->ulid, '--off' => true]));
         $this->assertSame(1, Artisan::call('lapis:organization-ai', ['--organization' => '01ZZZZZZZZZZZZZZZZZZZZZZZZ', '--off' => true, '--reason' => self::REASON]));
+    }
+
+    #[Test]
+    public function the_module_keys_are_derived_from_the_ai_catalogue(): void
+    {
+        $this->assertEqualsCanonicalizing(
+            ['help_assistant', 'ai_pedagogical_analysis', 'ai_assessment', 'ai_followup', 'ai_strategies', 'ai_reports', 'ai_assistance'],
+            SwitchOrganizationAi::moduleKeys(),
+        );
+    }
+
+    #[Test]
+    public function an_organization_switched_off_by_hand_before_shows_partial_and_switching_on_says_so(): void
+    {
+        [, $organization] = $this->teacherOn('pro');
+        $switch = app(SwitchOrganizationAi::class);
+
+        // Antes deste botão, desligava-se à mão, com outro motivo, em todas as chaves.
+        foreach (SwitchOrganizationAi::moduleKeys() as $key) {
+            OrganizationModuleOverride::withoutGlobalScope('organization')->create([
+                'organization_id' => $organization->getKey(),
+                'module_id' => Module::where('key', $key)->firstOrFail()->getKey(),
+                'enabled' => false,
+                'reason' => 'Desligada à mão.',
+            ]);
+        }
+        app(Entitlements::class)->flush();
+
+        $this->assertSame(['state' => 'partial', 'ours' => 0, 'blocked' => 7, 'total' => 7], $switch->state($organization));
+        $this->assertFalse($switch->on($organization, $this->admin(), 'Nada desta ação para ligar.'));
+
+        $this->assertTrue($switch->off($organization, $this->admin(), self::REASON));
+        $this->assertSame('off', $switch->state($organization)['state']);
+
+        // Ligar repõe as exceções à mão: a IA continua fechada, e o trilho não diz «disponível».
+        $this->assertTrue($switch->on($organization, $this->admin(), 'A organização pediu de volta.'));
+        $this->assertSame(['state' => 'partial', 'ours' => 0, 'blocked' => 7, 'total' => 7], $switch->state($organization));
+        $on = $this->events($organization, SwitchOrganizationAi::SWITCHED_ON_EVENT)->sole();
+        $this->assertSame(SwitchOrganizationAi::SWITCHED_ON_PARTIAL_SUMMARY, $on->summary);
+        $this->assertCount(7, $on->properties['still_blocked']);
+        $this->assertSame(7, $this->overridesOf($organization)->where('reason', 'Desligada à mão.')->count());
+    }
+
+    #[Test]
+    public function switching_off_twice_after_a_tampered_key_keeps_the_original_grant(): void
+    {
+        [, $organization] = $this->teacherOn('base');
+        $switch = app(SwitchOrganizationAi::class);
+        $assessment = Module::where('key', 'ai_assessment')->firstOrFail();
+
+        OrganizationModuleOverride::withoutGlobalScope('organization')->create([
+            'organization_id' => $organization->getKey(),
+            'module_id' => $assessment->getKey(),
+            'enabled' => true,
+            'reason' => 'Concessão fictícia.',
+        ]);
+
+        $switch->off($organization, $this->admin(), self::REASON);
+
+        // Alguém apaga à mão uma das outras exceções: o estado passa a parcial.
+        OrganizationModuleOverride::withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('module_id', Module::where('key', 'ai_reports')->firstOrFail()->getKey())
+            ->delete();
+        app(Entitlements::class)->flush();
+        $this->assertSame('partial', $switch->state($organization)['state']);
+
+        // Desligar outra vez não esquece a concessão que a primeira vez guardou.
+        $this->assertTrue($switch->off($organization, $this->admin(), 'Fechar a chave que faltava.'));
+        $this->assertTrue($switch->on($organization, $this->admin(), 'Ligar.'));
+
+        $left = $this->overridesOf($organization);
+        $this->assertCount(1, $left);
+        $this->assertTrue($left->sole()->enabled);
+        $this->assertSame('Concessão fictícia.', $left->sole()->reason);
+        $this->assertSame('plan', $switch->state($organization)['state']);
+    }
+
+    #[Test]
+    public function an_exempt_account_and_a_temporary_grant_stay_switched_off(): void
+    {
+        [$teacher, $organization] = $this->teacherOn('base');
+
+        // Uma concessão temporária da análise pedagógica (fora do Base).
+        app(CurrentOrganization::class)->runFor($organization, function () use ($organization): void {
+            $grant = CapabilityGrant::query()->create([
+                'source' => 'direct',
+                'reason' => 'Concessão fictícia.',
+                'starts_at' => now()->subDay(),
+                'expires_at' => now()->addMonth(),
+            ]);
+            $grant->modules()->attach(Module::where('key', 'ai_pedagogical_analysis')->firstOrFail()->getKey());
+            unset($organization);
+        });
+
+        $this->actingAs($teacher);
+        $this->enter($organization);
+        $this->assertNull(app(AiGateway::class)->unavailableReasonFor(AiUseCase::PedagogicalAnalysis, new SchoolClass));
+
+        app(SwitchOrganizationAi::class)->off($organization, $this->admin(), self::REASON);
+
+        $this->actingAs($teacher);
+        $this->enter($organization);
+        $this->assertSame(AiUnavailable::ORGANIZATION_OFF, app(AiGateway::class)->unavailableReasonFor(AiUseCase::PedagogicalAnalysis, new SchoolClass));
+        $this->assertSame(AiUnavailable::ORGANIZATION_OFF, app(AiGateway::class)->unavailableReasonFor(AiUseCase::HelpAnswer, new SchoolClass));
+
+        try {
+            app(AiGateway::class)->ask($this->ask(AiUseCase::PedagogicalAnalysis), $teacher);
+            $this->fail('a concessão temporária abriu a IA desligada');
+        } catch (AiUnavailable $exception) {
+            $this->assertSame(AiUnavailable::ORGANIZATION_OFF, $exception->reason());
+        }
+
+        // Uma conta excecionada não precisa de plano — mas uma organização que pediu
+        // para desligar fica desligada também para ela.
+        [$exempt, $exemptOrganization] = $this->teacherOn('base');
+        config(['lapis.ai.budget.exempt_user_ids' => (string) $exempt->getKey()]);
+        $this->actingAs($exempt);
+        $this->enter($exemptOrganization);
+        $this->assertNotSame('plan', app(AiGateway::class)->unavailableReasonFor(AiUseCase::AssessmentAnalysis, new SchoolClass), 'a isenção passa o plano');
+
+        app(SwitchOrganizationAi::class)->off($exemptOrganization, $this->admin(), self::REASON);
+        $this->actingAs($exempt);
+        $this->enter($exemptOrganization);
+        $this->assertSame(AiUnavailable::ORGANIZATION_OFF, app(AiGateway::class)->unavailableReasonFor(AiUseCase::AssessmentAnalysis, new SchoolClass));
     }
 
     // ------------------------------------------------------------ fixtures
@@ -326,7 +463,7 @@ class OrganizationAiSwitchTest extends TestCase
     {
         return OrganizationModuleOverride::withoutGlobalScope('organization')
             ->where('organization_id', $organization->getKey())
-            ->whereHas('module', fn ($query) => $query->whereIn('key', SwitchOrganizationAi::MODULE_KEYS))
+            ->whereHas('module', fn ($query) => $query->whereIn('key', SwitchOrganizationAi::moduleKeys()))
             ->get();
     }
 

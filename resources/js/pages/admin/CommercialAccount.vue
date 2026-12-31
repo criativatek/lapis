@@ -154,7 +154,12 @@ const props = defineProps<{
     founderSeat: FounderSeat | null;
     /** A IA desta organização, desligada a pedido dela (só o Backoffice vê o motivo e o autor). */
     aiSwitch: {
+        /** `off`: desligada por este botão em todas as chaves; `partial`: alguma fechada; `plan`: segue o plano. */
+        state: 'off' | 'partial' | 'plan';
         off: boolean;
+        ours: number;
+        blocked: number;
+        total: number;
         since: string | null;
         by: string | null;
         reason: string | null;
@@ -441,14 +446,13 @@ const statusClasses: Record<string, string> = {
 /*
  * Desligar ou voltar a ligar a IA desta organização, a pedido dela. Um motivo
  * obrigatório, que fica só aqui e no trilho; o dono da conta lê uma indicação
- * neutra. O mesmo formulário para os dois sentidos: o servidor decide pelo
- * estado.
+ * neutra. Um só campo de motivo e dois botões: «Desligar» enquanto houver
+ * alguma chave aberta ou fechada por outra exceção, «Voltar a ligar» enquanto
+ * houver exceções escritas por este botão.
  */
 const aiSwitchForm = useForm({ reason: '' });
 
-function submitAiSwitch(): void {
-    const direction = props.aiSwitch.off ? 'on' : 'off';
-
+function submitAiSwitch(direction: 'off' | 'on'): void {
     aiSwitchForm.post(
         `/admin/commercial/${props.account.ulid}/ai/${direction}`,
         {
@@ -1626,16 +1630,32 @@ const hasUnknownCondition = computed(
                 Inteligência artificial
             </h2>
             <div class="space-y-3 rounded-lg border border-border p-4 text-sm">
-                <p v-if="aiSwitch.off">
+                <p v-if="aiSwitch.state === 'off'">
                     <span class="font-medium"
-                        >A IA está desligada nesta organização.</span
+                        >A IA está desligada nesta organização, a pedido.</span
                     >
                     <span class="text-muted-foreground">
-                        Desde {{ aiSwitch.since ?? '—' }}, por
+                        Desde {{ formatDate(aiSwitch.since) }}, por
                         {{ aiSwitch.by ?? 'consola' }}.
                         <template v-if="aiSwitch.reason"
                             >Motivo: {{ aiSwitch.reason }}</template
                         >
+                    </span>
+                </p>
+                <p v-else-if="aiSwitch.state === 'partial'">
+                    <span class="font-medium"
+                        >A IA está fechada em {{ aiSwitch.blocked }} de
+                        {{ aiSwitch.total }} chaves.</span
+                    >
+                    <span class="text-muted-foreground">
+                        <template v-if="aiSwitch.ours > 0">
+                            Este botão fechou {{ aiSwitch.ours }}; as restantes
+                            seguem outras exceções de módulo.
+                        </template>
+                        <template v-else>
+                            Por exceções de módulo que não foram escritas por
+                            este botão (ver «Exceções de módulo»).
+                        </template>
                     </span>
                 </p>
                 <p v-else class="text-muted-foreground">
@@ -1643,13 +1663,11 @@ const hasUnknownCondition = computed(
                     pedir, pode desligá-la aqui: nenhum pedido de IA é aceite
                     até voltar a ser ligada.
                 </p>
-                <form
-                    class="flex flex-wrap items-end gap-2"
-                    @submit.prevent="submitAiSwitch"
-                >
+                <form class="flex flex-wrap items-end gap-2" @submit.prevent>
                     <label class="min-w-64 flex-1 space-y-1">
                         <span class="text-xs text-muted-foreground">
-                            Motivo (fica só no Backoffice e no histórico)
+                            Motivo (fica só no Backoffice e no histórico; não
+                            escreva nomes de pessoas)
                         </span>
                         <input
                             v-model="aiSwitchForm.reason"
@@ -1659,16 +1677,23 @@ const hasUnknownCondition = computed(
                         />
                     </label>
                     <Button
-                        type="submit"
+                        v-if="aiSwitch.state !== 'off'"
+                        type="button"
                         size="sm"
-                        :variant="aiSwitch.off ? 'default' : 'outline'"
+                        variant="outline"
                         :disabled="aiSwitchForm.processing"
+                        @click="submitAiSwitch('off')"
                     >
-                        {{
-                            aiSwitch.off
-                                ? 'Voltar a ligar a IA'
-                                : 'Desligar a IA nesta organização'
-                        }}
+                        Desligar a IA nesta organização
+                    </Button>
+                    <Button
+                        v-if="aiSwitch.ours > 0"
+                        type="button"
+                        size="sm"
+                        :disabled="aiSwitchForm.processing"
+                        @click="submitAiSwitch('on')"
+                    >
+                        Voltar a ligar a IA
                     </Button>
                     <p
                         v-if="aiSwitchForm.errors.reason"
@@ -1677,8 +1702,10 @@ const hasUnknownCondition = computed(
                         {{ aiSwitchForm.errors.reason }}
                     </p>
                     <p class="w-full text-xs text-muted-foreground">
-                        O titular vê apenas «IA desligada nesta organização, a
-                        pedido», sem motivo nem autor.
+                        Nos ecrãs de IA, quem usa a conta lê «A IA está
+                        desligada nesta organização, a pedido.» Na auditoria da
+                        organização lê «IA desligada nesta organização, a
+                        pedido», por «Lapispro», sem motivo.
                     </p>
                 </form>
             </div>

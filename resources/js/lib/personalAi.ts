@@ -18,6 +18,8 @@ const sentences: Record<string, string> = {
         'A ligação pessoal a um fornecedor de IA não está disponível neste momento.',
     provider_not_approved:
         'O modelo ou fornecedor da sua ligação pessoal já não está aprovado. Escolha outro na sua conta.',
+    // Não é da via pessoal, mas todos os ecrãs de IA mostram esta frase tal e qual.
+    organization_off: 'A IA está desligada nesta organização, a pedido.',
 };
 
 export function personalAiSentence(
