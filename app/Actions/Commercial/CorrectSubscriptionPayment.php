@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\VoucherRedemption;
 use App\Services\Audit\AuditLog;
 use App\Support\Commercial\FounderSeats;
+use App\Support\Commercial\InternalTestAudit;
 use App\Support\Commercial\PaymentCorrectionException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Carbon;
@@ -182,7 +183,7 @@ class CorrectSubscriptionPayment
                         ->where('subscription_payment_id', $locked->getKey())
                         ->first();
                     $seatReleased = $seat !== null && ! $seat->isConfirmed()
-                        && app(FounderSeats::class)->release($organization, $why, $operator);
+                        && app(FounderSeats::class)->release($organization, $why, $operator, [InternalTestAudit::CONTEXT_KEY => $locked->ulid]);
 
                     $redemption = VoucherRedemption::query()
                         ->where('subscription_payment_id', $locked->getKey())
@@ -190,7 +191,7 @@ class CorrectSubscriptionPayment
                     $voucherReleased = false;
 
                     if ($redemption !== null && ! $redemption->isConfirmed()) {
-                        app(ReleaseVoucherRedemption::class)->release($redemption, $organization, $why, $operator);
+                        app(ReleaseVoucherRedemption::class)->release($redemption, $organization, $why, $operator, [InternalTestAudit::CONTEXT_KEY => $locked->ulid]);
                         $voucherReleased = true;
                     }
 

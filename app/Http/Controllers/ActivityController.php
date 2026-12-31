@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditEvent;
 use App\Models\User;
+use App\Support\Commercial\InternalTestAudit;
 use Illuminate\Database\Eloquent\Builder;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -74,11 +75,21 @@ class ActivityController extends Controller
                 $technicalAccess = isset($event->properties['acting_as_user_id'])
                     && (int) $event->causer_id !== (int) $viewer->getKey();
 
+                // Um teste interno e as reservas que ele libertou são atos da
+                // plataforma: fora do Backoffice o autor é só «Lapispro», nunca o
+                // nome do administrador (`InternalTestAudit`). Vale também para
+                // o próprio administrador que os leia aqui: é um ecrã do produto.
+                $platformAct = InternalTestAudit::hidesOperator($event);
+
                 return [
                     'ulid' => $event->ulid,
                     'event' => $event->event,
                     'summary' => $event->summary,
-                    'causer' => $technicalAccess ? 'Suporte técnico Lapispro' : $event->causer?->name,
+                    'causer' => match (true) {
+                        $platformAct => InternalTestAudit::PLATFORM_AUTHOR,
+                        $technicalAccess => 'Suporte técnico Lapispro',
+                        default => $event->causer?->name,
+                    },
                     'technical_access' => $technicalAccess,
                     'subject_type' => $event->subject_type,
                     'at' => $event->created_at->toIso8601String(),

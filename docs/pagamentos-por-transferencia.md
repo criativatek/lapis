@@ -65,6 +65,11 @@ Regras (`CorrectSubscriptionPayment::markInternalTest()`):
   interno»: é o que o dono da conta lê na Atividade da organização e na exportação dos dados, e o que o ecrã do pedido mostra.
   O motivo fica em `status_reason` e em `properties.reason`, que só o Backoffice mostra (tabela de pagamentos e alterações
   comerciais da ficha da conta). A marca não envia emails;
+- **o autor também é só do Backoffice.** Fora dele (auditoria da organização, Atividade) a marca e as libertações que ela
+  origina aparecem «por Lapispro» (`InternalTestAudit`); o nome, o email e o id do administrador não saem. As libertações
+  levam `properties.internal_test_payment_ulid`. A exportação dos dados não inclui o autor de nenhum evento. O autor real
+  continua em `causer_id` e no Backoffice. Os outros eventos comerciais (anular, reembolsar, registar pagamento, condição
+  comercial, plano) mantêm o nome de quem os fez;
 - o lugar de Membro Fundador ainda por confirmar reservado **por este pedido** e a reserva de voucher que ele segurava são
   libertados, com a mesma indicação neutra (eventos próprios);
 - é um estado final: não se anula, não se reembolsa, não se confirma, e o modelo recusa qualquer mudança de estado a partir dele;
