@@ -171,6 +171,41 @@ sessão de suporte técnico:
 
 Fora da sessão de suporte nada muda para o professor.
 
+**Acrescento — a Educação Especial e Inclusão também não se LÊ.** Sessões de suporte só de
+leitura e, nas áreas sensíveis, a própria leitura bloqueada por omissão. Numa sessão de suporte
+técnico:
+
+- todas as rotas da área respondem 403 «Área reservada: em acesso técnico, o conteúdo desta
+  área não é mostrado.», GET incluído (páginas, JSON, exportações, PDF e Word):
+  `accompaniment.*` (deduzido de `module:accompaniment`) e as escritas das atividades do
+  Horário (`timetable-activities.*`). Também os pedidos de
+  colaboração entre professores (`collaboration.*`, que são sobre alunos e nascem muitas vezes
+  de um acompanhamento); os pedidos diretos entre contas pessoais já respondiam 404. Faz-o
+  `EnforceSupportSessionReservedAreas`, no grupo `web` e antes da associação de modelos, com a
+  classificação em `App\Support\SupportSessions\ReservedAreas` (módulo da rota, mais os
+  prefixos — não um mapa rota a rota). `SupportSessionReservedAreaMatrixTest` percorre todas
+  as rotas registadas: 403 em suporte, e as leituras abrem fora dele;
+- as sessões das atividades (`activity-sessions.*`) e o horário letivo das turmas
+  (`lesson-slots.*`) não são da área e continuam a ler-se, **sem os apoios**: uma atividade do
+  tipo «apoio a alunos» ou com participantes, e as suas sessões, não se servem
+  (`ReservedAreas::isSupportActivity`/`isSupportSession`, na origem: `ActivitySessionWeek`,
+  `ActivitySessionHistory`, o Horário e «Feito hoje» do Painel);
+- os fragmentos da área noutras páginas não se servem (`ReservedAreas::canRead`, em pontos
+  únicos): as medidas do acompanhamento (`StudentAnchoredMeasures::constrainLive` não devolve
+  nenhuma — página e mapa de medidas da turma, PDF, adaptações à avaliação), os objetivos
+  ligados às medidas (`MeasureGoalLinks`), os apoios e o diário do aluno
+  (`SupportStudentSlice`), o resumo da área e as medidas a rever no Painel, a colaboração no
+  Painel, no calendário e na contagem do menu (`DashboardContextFactory`,
+  `CollaborationCalendarItems`, `HandleInertiaRequests`), o bloco da área e dos pedidos na ficha
+  do aluno (`StudentProgressController`), a marca «acompanhado» na turma (`ClassController`),
+  os acompanhados em Alunos (`StudentDirectoryController`) e os participantes dos apoios no
+  Horário e nas Aulas da semana. A prova é `SupportSessionReservedFragmentsTest`: conteúdo com
+  marcas que não aparece em nenhuma destas páginas em suporte e aparece fora dele. A
+  caracterização pedagógica da turma é outra área sensível e não entra nesta entrega;
+- ainda não há autorização excecional (quem a concede fica por decidir); a revisão do §7 para
+  as outras áreas segue no seu ADR.
+
+
 ## Consequences
 
 - Os nomes dos eventos de auditoria (`admin.impersonation_started`,

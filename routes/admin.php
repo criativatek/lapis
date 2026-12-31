@@ -100,6 +100,7 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         Route::post('experimental-access/{accessRequest}/approve', [AdminExperimentalAccessController::class, 'approve'])->name('experimental-access.approve');
         Route::post('experimental-access/{accessRequest}/decline', [AdminExperimentalAccessController::class, 'decline'])->name('experimental-access.decline');
         Route::post('experimental-access/{accessRequest}/cancel', [AdminExperimentalAccessController::class, 'cancel'])->name('experimental-access.cancel');
+        Route::post('experimental-access/{accessRequest}/lift-decline', [AdminExperimentalAccessController::class, 'liftDecline'])->name('experimental-access.lift-decline');
         Route::post('commercial/payments/{payment}/confirm', [AdminCommercialController::class, 'confirmTransfer'])->name('commercial.payments.confirm');
         Route::post('commercial/payments/{payment}/refund', [AdminCommercialController::class, 'refundPayment'])->name('commercial.payments.refund');
         Route::post('commercial/payments/{payment}/void', [AdminCommercialController::class, 'voidPayment'])->name('commercial.payments.void');

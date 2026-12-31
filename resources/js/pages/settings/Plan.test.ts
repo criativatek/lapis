@@ -494,6 +494,7 @@ describe('settings/Plan — áreas experimentais', () => {
         conditionsAvailable: true,
         areaUrl: '/acompanhamento',
         status: 'available',
+        restricted: false,
         requestWindow: 'open',
         endedOn: null,
         canRequest: false,

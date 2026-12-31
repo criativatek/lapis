@@ -66,12 +66,14 @@ class GrantExperimentalAreaAccess
                 return $existing;
             }
 
-            // Pela plataforma vale o estado do dono; pelo próprio, quem pede tem de ser o dono.
+            // Pela plataforma vale o estado do dono; pelo próprio, quem pede tem de ser o dono. Uma
+            // recusa anterior não impede a plataforma de aprovar (é uma das formas de a levantar), mas
+            // impede o próprio de ativar.
             $teacher = $byPlatform ? $locked->owner : $grantedBy;
             $endsAt = $area->endsAt($locked->timezone);
 
             if ($teacher === null || $endsAt === null
-                || $this->activation->status($locked, $teacher, $area) !== ExperimentalAreaActivation::AVAILABLE) {
+                || $this->activation->status($locked, $teacher, $area, grantedByPlatform: $byPlatform) !== ExperimentalAreaActivation::AVAILABLE) {
                 throw ValidationException::withMessages(['area' => __('A experimentação desta área não está disponível para esta conta.')]);
             }
 

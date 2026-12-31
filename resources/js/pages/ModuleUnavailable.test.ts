@@ -70,6 +70,7 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
         conditionsAvailable: true,
         areaUrl: '/acompanhamento',
         status: 'available' as const,
+        restricted: false,
         requestWindow: 'open' as const,
         endedOn: null,
         canRequest: true,
@@ -99,6 +100,34 @@ describe('ModuleUnavailable — pedido de acesso experimental', () => {
         ).toBe('Pedir acesso experimental');
         expect(wrapper.find('a[href="/support/novo"]').exists()).toBe(false);
         expect(wrapper.text()).toContain('até 30/06/2027');
+    });
+
+    it('com uma restrição da administração, diz que contacte o suporte e leva lá', () => {
+        const wrapper = mount(ModuleUnavailable, {
+            props: {
+                canManagePlan: true,
+                experimental: true,
+                experimentalArea: {
+                    ...base,
+                    activation: 'self_service' as const,
+                    status: 'unavailable' as const,
+                    restricted: true,
+                    canRequest: false,
+                },
+            },
+        });
+
+        expect(wrapper.text()).toContain(
+            'A ativação desta área não está disponível para esta conta. Se pensa que é um engano, contacte o suporte.',
+        );
+        expect(
+            wrapper.get('[data-test="experimental-restricted-contact"]').text(),
+        ).toBe('Contactar o suporte');
+        expect(
+            wrapper
+                .find('a[href="/areas-experimentais/educacao-especial"]')
+                .exists(),
+        ).toBe(false);
     });
 
     it('com um pedido pendente mostra o estado e leva ao pedido', () => {

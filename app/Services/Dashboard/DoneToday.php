@@ -11,6 +11,7 @@ use App\Models\LessonSummary;
 use App\Models\RecordFollowupConfirmation;
 use App\Models\TimetableActivitySession;
 use App\Models\TimetableActivitySessionStatus;
+use App\Support\SupportSessions\ReservedAreas;
 use Carbon\CarbonImmutable;
 
 /**
@@ -167,7 +168,11 @@ final class DoneToday
             ->where('user_id', $context->teacher->getKey())
             ->whereIn('status', [TimetableActivitySessionStatus::Done->value, TimetableActivitySessionStatus::NotHeld->value])
             ->whereBetween('updated_at', [$context->startOfToday(), $context->endOfToday()])
-            ->get();
+            ->with('activity')
+            ->get()
+            // Numa sessão de suporte, os apoios da Educação Especial e Inclusão não se mostram.
+            ->reject(fn (TimetableActivitySession $session): bool => ! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)
+                && ReservedAreas::isSupportSession($session));
 
         $items = [];
 

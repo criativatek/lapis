@@ -17,6 +17,7 @@ import type { ReadinessItem } from '@/components/dashboard/ReadinessChecklist.vu
 import ReadinessChecklist from '@/components/dashboard/ReadinessChecklist.vue';
 import WeekAgenda from '@/components/dashboard/WeekAgenda.vue';
 import LapisMoment from '@/components/lapis/LapisMoment.vue';
+import ReservedContentNote from '@/components/support/ReservedContentNote.vue';
 import HigherActivationCard from '@/components/teaching-levels/HigherActivationCard.vue';
 import type { HigherEducationEntry } from '@/components/teaching-levels/HigherEducationEntryCard.vue';
 import HigherEducationEntryCard from '@/components/teaching-levels/HigherEducationEntryCard.vue';
@@ -263,6 +264,8 @@ function restoreReadiness(): void {
     <Head title="Painel do Professor" />
 
     <div class="flex flex-col gap-7 p-4 sm:p-6 lg:px-8">
+        <ReservedContentNote />
+
         <!-- Quem tem o Ensino Superior e ainda não tem turmas da escola: as unidades curriculares ficam lá. -->
         <HigherEducationEntryCard v-if="higherEducationEntry" :entry="higherEducationEntry" />
 

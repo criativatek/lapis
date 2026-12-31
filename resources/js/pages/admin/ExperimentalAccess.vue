@@ -36,6 +36,15 @@ type Row = {
     createdAt: string;
     decidedAt: string | null;
     deciderName: string | null;
+    /**
+     * Recusado e por levantar: impede a ativação pelo próprio professor até ser levantado aqui. O
+     * pedido continua recusado; ficam a data e quem levantou.
+     */
+    canLiftDecline: boolean;
+    /** Quantas recusas desta conta e área impedem hoje a ativação: «Levantar» levanta-as todas. */
+    declinesToLift: number;
+    declineLiftedAt: string | null;
+    declineLifterName: string | null;
     grantExpiresAt: string | null;
 };
 
@@ -146,10 +155,17 @@ function filter(): void {
     );
 }
 
-function decide(row: Row, action: 'approve' | 'decline' | 'cancel'): void {
+function decide(
+    row: Row,
+    action: 'approve' | 'decline' | 'cancel' | 'lift-decline',
+): void {
     const questions = {
         approve: `Aprovar o pedido de ${row.organizationName ?? 'esta conta'}? A área fica disponível até ao fim da experimentação.`,
-        decline: `Recusar o pedido de ${row.organizationName ?? 'esta conta'}? O professor vê que o pedido não foi aprovado e pode perguntar porquê.`,
+        decline: `Recusar o pedido de ${row.organizationName ?? 'esta conta'}? O professor vê que o pedido não foi aprovado e pode perguntar porquê. Com a ativação autónoma, a recusa impede-o de ativar a área até ser levantada aqui.`,
+        'lift-decline':
+            row.declinesToLift > 1
+                ? `Levantar as ${row.declinesToLift} recusas por levantar de ${row.organizationName ?? 'esta conta'}? Os pedidos continuam recusados, mas o professor volta a poder aderir à área, aceitando as condições em vigor.`
+                : `Levantar a recusa do pedido de ${row.organizationName ?? 'esta conta'}? O pedido continua recusado, mas o professor volta a poder aderir à área, aceitando as condições em vigor.`,
         cancel: `Encerrar sem decisão o pedido de ${row.organizationName ?? 'esta conta'}? Serve para um engano, um pedido repetido ou um que deixou de fazer sentido. O professor vê «encerrado sem decisão» e só pode voltar a pedir enquanto os pedidos estiverem abertos.`,
     };
 
@@ -159,7 +175,8 @@ function decide(row: Row, action: 'approve' | 'decline' | 'cancel'): void {
 
     router.post(
         `/admin/experimental-access/${row.ulid}/${action}`,
-        {},
+        // Levantar: quantas o ecrã mostrou, a própria incluída (o servidor confirma).
+        action === 'lift-decline' ? { expected: row.declinesToLift } : {},
         {
             preserveScroll: true,
             onStart: () => (busy.value = true),
@@ -358,7 +375,27 @@ function decodeLabel(label: string): string {
                     <template v-if="row.grantExpiresAt">
                         <br />Concessão até {{ row.grantExpiresAt }}
                     </template>
+                    <template v-if="row.declineLiftedAt">
+                        <br />Recusa levantada: {{ row.declineLiftedAt }} ·
+                        {{ row.declineLifterName ?? '—' }}
+                    </template>
                 </p>
+                <p
+                    v-if="row.canLiftDecline && row.declinesToLift > 1"
+                    class="text-xs text-muted-foreground"
+                    data-test="declines-to-lift-note"
+                >
+                    Esta conta tem {{ row.declinesToLift }} recusas por levantar
+                    nesta área: «Levantar a recusa» levanta-as todas.
+                </p>
+                <Button
+                    v-if="row.canLiftDecline"
+                    class="min-h-11 w-full"
+                    variant="outline"
+                    :disabled="busy"
+                    @click="decide(row, 'lift-decline')"
+                    >Levantar a recusa</Button
+                >
                 <p
                     v-if="row.approvalBlock"
                     class="text-xs text-muted-foreground"
@@ -448,6 +485,11 @@ function decodeLabel(label: string): string {
                                 <template v-if="row.grantExpiresAt">
                                     <br />Concessão até {{ row.grantExpiresAt }}
                                 </template>
+                                <template v-if="row.declineLiftedAt">
+                                    <br />Recusa levantada:
+                                    {{ row.declineLiftedAt }} ·
+                                    {{ row.declineLifterName ?? '—' }}
+                                </template>
                             </template>
                             <template v-else>—</template>
                         </td>
@@ -486,6 +528,30 @@ function decodeLabel(label: string): string {
                                     data-test="cancel-request"
                                     @click="decide(row, 'cancel')"
                                     >Encerrar sem decisão</Button
+                                >
+                            </div>
+                            <p
+                                v-if="
+                                    row.canLiftDecline && row.declinesToLift > 1
+                                "
+                                class="mb-1 max-w-xs text-right text-xs text-muted-foreground"
+                                data-test="declines-to-lift-note"
+                            >
+                                Esta conta tem {{ row.declinesToLift }} recusas
+                                por levantar nesta área: «Levantar a recusa»
+                                levanta-as todas.
+                            </p>
+                            <div
+                                v-if="row.canLiftDecline"
+                                class="flex justify-end"
+                            >
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    :disabled="busy"
+                                    data-test="lift-decline"
+                                    @click="decide(row, 'lift-decline')"
+                                    >Levantar a recusa</Button
                                 >
                             </div>
                         </td>

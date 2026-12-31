@@ -200,7 +200,10 @@ class SpecialEducationLegalVersionTest extends TestCase
             'não são cifrados',
             'nenhuma funcionalidade de inteligência artificial recebe os dados desta área',
             'das quais não é comunicada sequer a existência',
-            'a aplicação recusa criar, alterar ou eliminar',
+            'e recusa criar, alterar ou eliminar',
+            // A sessão de suporte também não lê a área (EnforceSupportSessionReservedAreas).
+            'não vê o conteúdo desta área nem o pode alterar',
+            'não mostra, não exporta, não imprime nem descarrega o que a área regista',
             // Conservação, exportação e apagamento — remetidas para as secções existentes.
             '«Durante quanto tempo» e em «Os seus direitos»',
             'Um acompanhamento não se apaga',
@@ -264,10 +267,11 @@ class SpecialEducationLegalVersionTest extends TestCase
         $this->assertStringContainsString('Nenhum desses dados é transmitido a um subcontratante de inteligência artificial.', $object);
 
         $this->assertStringContainsString('nunca são transmitidos a um subcontratante de inteligência artificial', $this->section('processing', 'As suas instruções'));
-        $this->assertStringContainsString('o acesso técnico é só de leitura', $this->section('processing', 'Confidencialidade'));
+        $this->assertStringContainsString('o acesso técnico não inclui o conteúdo da área', $this->section('processing', 'Confidencialidade'));
+        $this->assertStringNotContainsString('o acesso técnico é só de leitura', $this->section('processing', 'Confidencialidade'));
         // Restrita às categorias que a Política enumera em «Acesso técnico»: a identificação de um aluno com turma
         // edita-se fora da área (`classes.students.update`), e o Acordo não pode prometer mais do que a guarda cobre.
-        $this->assertStringContainsString('a aplicação recusa criar, alterar ou eliminar acompanhamentos, objetivos, apoios, sessões do diário, medidas, perfis pedagógicos, registos da caderneta e sínteses.', $this->section('processing', 'Confidencialidade'));
+        $this->assertStringContainsString('e recusa criar, alterar ou eliminar acompanhamentos, objetivos, apoios, sessões do diário, medidas, perfis pedagógicos, registos da caderneta e sínteses.', $this->section('processing', 'Confidencialidade'));
         $this->assertStringNotContainsString('recusa qualquer alteração aos dados dessa área', $this->section('processing', 'Confidencialidade'));
         $this->assertStringContainsString('para a avaliação de impacto que lhe caiba fazer', $this->section('processing', 'Apoio ao responsável pelo tratamento'));
     }

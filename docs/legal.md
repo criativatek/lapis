@@ -999,7 +999,7 @@ aviso no registo (`warning`, uma vez por pedido ou job). A partir da data:
 - o **Acordo** acrescenta, em «Objeto, duração e natureza do tratamento», a natureza do tratamento na área, um
   parágrafo para **todas as organizações** (caracterização pedagógica e medidas da turma, que podem revelar categoria
   especial) e um parágrafo de titulares e categorias da área («quando disponível»), e uma frase em «As suas
-  instruções» (sem IA), em «Confidencialidade» (acesso técnico só de leitura) e em «Apoio ao responsável pelo
+  instruções» (sem IA), em «Confidencialidade» (o acesso técnico não inclui o conteúdo da área — nem leitura, nem alterações; ver a adenda abaixo) e em «Apoio ao responsável pelo
   tratamento» (informação para a avaliação de impacto);
 - os **Termos não mudam** (nem a sua versão);
 - a **faixa** aparece com o aviso próprio (`privacy_notice_topic = special_education`,
@@ -1027,7 +1027,7 @@ data.
    A antiga lista `AWAITING_GUARD` de `SupportSessionWriteGuardArchitectureTest` foi esvaziada e retirada: o teste
    exige a guarda em todas as rotas de escrita da área, sem exceções à espera, e exige que a pesquisa continue a
    encontrar as doze rotas que estiveram na lista. **A data continua a não poder ser definida enquanto essa correção
-   não estiver em produção**: a afirmação do acesso técnico só de leitura depende dela.
+   não estiver em produção**: a afirmação do acesso técnico sem alterações depende dela.
 2. **Aviso às organizações afetadas** antes de definir a data, a cargo do responsável pelo produto: as que usam a área
    e as que aderiram às condições do Ensino Superior (vão ter de as aceitar de novo).
 3. **A data define-se antes de chegar**, para um dia futuro, e a configuração aplica-se **fora do horário letivo** e
@@ -1177,3 +1177,24 @@ mover-se sozinho a cada deploy.
 **Mudar `terms_effective_from` muda a versão que é registada nas contas novas.**
 As contas já existentes continuam com a versão que aceitaram — o que é o
 comportamento correto, e é também o sinal de que é preciso pedir nova aceitação.
+
+### Adenda — Educação Especial e Inclusão: suporte sem leitura e declaração de responsabilidade
+
+- **Acesso técnico sem leitura da área.** Numa sessão de suporte técnico, as rotas da área
+  (`accompaniment.*` e `timetable-activities.*`) e os pedidos de colaboração (`collaboration.*`)
+  respondem 403 «Área reservada: em acesso técnico, o conteúdo desta área não é mostrado.» —
+  leituras, exportações, impressões e descarregamentos incluídos (`EnforceSupportSessionReservedAreas`,
+  antes da associação de modelos; `SupportSessionReservedAreaMatrixTest`). Nas outras páginas o
+  conteúdo da área não se serve: Painel, Horário e Aulas da semana (sem os apoios), sessões das
+  outras atividades (sem os apoios), ficha do aluno, página e mapa de medidas da turma (também em
+  PDF), adaptações à avaliação, Alunos, calendário (`ReservedAreas::canRead`; prova em
+  `SupportSessionReservedFragmentsTest`). Ainda não há autorização excecional. A Política
+  («Acesso técnico», na secção da área) e o Acordo («Confidencialidade») dizem-no na versão da
+  data da Educação Especial, que ainda não está em vigor; os textos em vigor não mudam.
+- **Condições v3** (`educacao-especial-experimental-3`): a declaração de responsabilidade passa a fazer parte das
+  condições (identificador estável `responsibility_declaration`: bloco próprio, com título, junto
+  à caixa no ecrã da adesão, e secção na página pública), aceite na mesma caixa única
+  («Li e aceito as condições específicas … e a declaração de responsabilidade.»). Funde o compromisso que antes vivia
+  em «Os dados dos alunos» (usar os dados no âmbito das funções e das regras da escola), e inclui quem exerce por
+  conta própria. Quando a declaração passar para os Termos, o item pode dar lugar a uma remissão; as aceitações da v3
+  continuam a provar o texto que se aceitou (`accepted_text` e `text_hash`).

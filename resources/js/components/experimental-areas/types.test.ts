@@ -20,6 +20,7 @@ function state(
         conditionsAvailable: true,
         areaUrl: '/acompanhamento',
         status: 'unavailable',
+        restricted: false,
         requestWindow: 'open',
         endedOn: null,
         canRequest: false,
@@ -318,5 +319,42 @@ describe('a resposta a um pedido nunca se perde (combinações raras)', () => {
                 'O pedido de 15/10/2026 não foi aprovado. Agora pode ativar a área, aceitando as condições; se precisar de esclarecimentos, fale connosco.',
             );
         });
+    });
+});
+
+describe('restrição da administração (restricted)', () => {
+    it('com a ativação pelo próprio, diz que contacte o suporte, depois da resposta ao pedido', () => {
+        const area = state({
+            activation: 'self_service',
+            restricted: true,
+            request: decided('declined'),
+        });
+
+        expect(experimentalAreaStatusMessage(area)).toBe(
+            'O pedido de 15/10/2026 não foi aprovado. A ativação desta área não está disponível para esta conta. Se pensa que é um engano, contacte o suporte.',
+        );
+        expect(experimentalAreaStatusLabel(area)).toBe('Pedido recusado');
+        expect(experimentalAreaAction(area).label).toBe('Ver o pedido');
+    });
+
+    it('sem pedido (revogada, bloqueada, suspensa), não diz o motivo', () => {
+        const area = state({ activation: 'self_service', restricted: true });
+
+        expect(experimentalAreaStatusMessage(area)).toBe(
+            'A ativação desta área não está disponível para esta conta. Se pensa que é um engano, contacte o suporte.',
+        );
+        expect(experimentalAreaStatusLabel(area)).toBe('Indisponível');
+    });
+
+    it('com os pedidos fechados, a frase do fecho vem primeiro', () => {
+        const area = state({
+            activation: 'self_service',
+            restricted: true,
+            requestWindow: 'closed',
+        });
+
+        expect(experimentalAreaStatusMessage(area)).toBe(
+            'Os pedidos de acesso estão fechados.',
+        );
     });
 });

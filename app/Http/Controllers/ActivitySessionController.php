@@ -111,12 +111,18 @@ class ActivitySessionController extends Controller implements HasMiddleware
 
         // Nome fixo mais a data: nada que um professor escreveu entra no
         // cabeçalho da resposta.
-        $stem = 'outras-atividades-'.CarbonImmutable::now()->format('Ymd');
+        $stem = $this->exportStem().'-'.CarbonImmutable::now()->format('Ymd');
 
         return response($xlsx->write($sessions), 200, [
             'Content-Type' => $xlsx->contentType(),
             'Content-Disposition' => 'attachment; filename="'.$stem.'.xlsx"',
         ]);
+    }
+
+    /** O início fixo do nome do ficheiro exportado (o Diário da Educação Especial diz o seu). */
+    protected function exportStem(): string
+    {
+        return 'outras-atividades';
     }
 
     /**

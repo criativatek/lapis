@@ -16,11 +16,22 @@
 | parêntese `(até :until)` e a frase fica sem prazo. Nenhum prazo aqui é inventado: os únicos
 | números são os que a decisão aprovada fixa.
 |
+| A declaração de responsabilidade faz parte das condições (a mesma caixa única) e escreve-se UMA
+| vez: o ecrã da adesão mostra-a num bloco próprio, com título, junto à caixa (não como mais um
+| ponto do resumo), e a página pública numa secção. Tem um identificador estável,
+| `responsibility_declaration` (a chave da área e o `id` da secção, que o texto mostrado e guardado
+| não inclui), para um dia poder dar lugar a uma remissão para a mesma declaração nos Termos sem
+| perder de vista as aceitações já feitas desta versão.
+|
 */
+
+$declaration = 'Declaro que exerço a minha atividade no âmbito das minhas funções profissionais e que disponho de legitimidade e das autorizações necessárias para tratar os dados pessoais que introduzir nesta área. Comprometo-me a cumprir a legislação de proteção de dados, as orientações e normas da instituição em que exerço funções, quando aplicáveis (ou, quando exerço por conta própria, as obrigações profissionais que se me aplicam), e os deveres de confidencialidade; a introduzir apenas os dados adequados, pertinentes e necessários ao acompanhamento pedagógico; e a utilizar a informação no âmbito das minhas competências e autorizações.';
 
 return [
     'accompaniment' => [
-        'version' => 'educacao-especial-experimental-2',
+        'version' => 'educacao-especial-experimental-3',
+
+        'responsibility_declaration' => $declaration,
 
         'title' => 'Condições específicas da experimentação da Educação Especial e Inclusão',
 
@@ -30,11 +41,11 @@ return [
             ['title' => 'Depois da experimentação.', 'body' => 'A área passa a estar incluída nos planos Pro e Institucional, sem suplemento. Avisamos na aplicação com pelo menos 30 dias de antecedência antes de qualquer mudança.'],
             ['title' => 'O seu trabalho fica preservado.', 'body' => 'Quando a experimentação termina, nada é apagado por esse motivo: pode consultar o que registou e exportá-lo em Configurações › Perfil, «Exportar os meus dados».'],
             ['title' => 'Sem inteligência artificial.', 'body' => 'A inteligência artificial não é usada no acompanhamento especializado.'],
-            ['title' => 'Os dados dos alunos.', 'body' => 'Use-os no âmbito das suas funções e das regras da sua escola. Registe só o necessário, sem diagnósticos, relatórios clínicos nem dados de saúde, e dê acesso apenas a profissionais autorizados. Nas sessões de suporte técnico, esta área não aceita alterações.'],
+            ['title' => 'Os dados dos alunos.', 'body' => 'Não registe diagnósticos, relatórios clínicos nem dados de saúde, e dê acesso apenas a profissionais autorizados. Nas sessões de suporte técnico, o conteúdo desta área não é mostrado nem alterado.'],
             ['title' => 'Documentos que se aplicam.', 'body' => 'Estas condições complementam a Política de Privacidade e o Acordo de Tratamento de Dados em vigor.'],
         ],
 
-        'acceptance' => 'Li e aceito as condições específicas da experimentação da Educação Especial e Inclusão.',
+        'acceptance' => 'Li e aceito as condições específicas da experimentação da Educação Especial e Inclusão e a declaração de responsabilidade.',
 
         'intro' => 'Estas condições aplicam-se a quem adere, por aceitação expressa, à experimentação da área de Educação Especial e Inclusão do Lapispro. Complementam os Termos de Utilização, a Política de Privacidade e o Acordo de Tratamento de Dados, que continuam a valer em tudo o que aqui não se diz.',
 
@@ -68,12 +79,19 @@ return [
                 ],
             ],
             [
+                'id' => 'responsibility_declaration',
+                'heading' => 'Declaração de responsabilidade',
+                'body' => [
+                    'Quem adere faz esta declaração, que fica registada com a aceitação destas condições:',
+                    '«'.$declaration.'»',
+                ],
+            ],
+            [
                 'heading' => 'O que lhe cabe a si',
                 'body' => [
-                    'Use os dados dos alunos no âmbito das suas funções e das regras da sua escola.',
                     'Dê acesso apenas a profissionais autorizados a conhecer o acompanhamento.',
-                    'Registe só o necessário para o acompanhamento pedagógico (minimização), sem diagnósticos, relatórios clínicos nem dados de saúde.',
-                    'Nas sessões de suporte técnico, esta área não aceita alterações. O acesso técnico segue o Acordo de Tratamento de Dados.',
+                    'Registe só o necessário, sem diagnósticos, relatórios clínicos nem dados de saúde: o acompanhamento pedagógico não precisa deles.',
+                    'Nas sessões de suporte técnico, o conteúdo desta área não é mostrado nem alterado. O acesso técnico segue o Acordo de Tratamento de Dados.',
                 ],
             ],
             [

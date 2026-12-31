@@ -109,6 +109,21 @@ class SynthesisLifecycleTest extends TestCase
     }
 
     #[Test]
+    public function the_form_without_a_choice_sends_a_null_selection_and_prepares_with_everything(): void
+    {
+        // É o que o formulário envia quando ninguém abre «Escolher as medidas e os objetivos».
+        $this->prepareSynthesis($this->author, $this->personal, $this->student, ['preset' => 'custom', 'starts_on' => '2026-09-14', 'ends_on' => '2026-10-15', 'selection' => null])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+        $this->assertArrayNotHasKey('selection', $this->latestSynthesis($this->personal)->options ?? []);
+
+        // Em JSON, como o envia o Inertia.
+        $this->actAs($this->author, $this->personal)->withHeaders(['X-Inertia' => 'true'])
+            ->postJson("/acompanhamento/alunos/{$this->student->ulid}/sinteses", ['preset' => 'last_30_days', 'starts_on' => '', 'ends_on' => '', 'selection' => null, 'exception_notes' => false])
+            ->assertSessionHasNoErrors();
+    }
+
+    #[Test]
     public function the_professional_edits_and_regenerating_keeps_what_they_wrote(): void
     {
         $report = $this->synthesisBy($this->author, $this->personal, $this->student);

@@ -88,7 +88,7 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
      * avaliação, uma adaptação de uma medida (da turma ou ancorada no aluno); e o texto que o
      * professor escreve nos elementos e sobre os alunos (comentário por aluno, observações dos
      * resultados, notas das questões, comentário da grelha do superior); e inscrever numa turma um
-     * aluno que já existe (a partir da ficha do aluno acompanhado).
+     * aluno que já existe (a partir da ficha do aluno acompanhado); e criar alunos numa turma.
      *
      * @var list<string>
      */
@@ -99,6 +99,10 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         'instruments.items.notes',
         'higher-education.grids.comment.update',
         'classes.existing-students.store',
+        // Criar alunos numa turma (à mão ou pela importação da relação de turma): a deteção de
+        // parecidos não vê, em suporte, os que só existem pela Educação Especial e Inclusão.
+        'classes.students.store',
+        'classes.roster-imports.confirm',
         'experimental-areas.request',
         'experimental-areas.request.withdraw',
         'experimental-areas.activate',

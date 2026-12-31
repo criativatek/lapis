@@ -21,7 +21,8 @@ use Illuminate\Validation\ValidationException;
  *
  * - Só com a área em `self_service` (e aberta: modo, data de fim e texto legal em vigor).
  * - Só quem pode aderir (`ExperimentalAreaActivation::AVAILABLE`): numa instituição decide a
- *   administração, e uma conta suspensa, a encerrar, bloqueada ou com a área revogada não ativa.
+ *   administração, e uma conta suspensa, a encerrar, bloqueada, com a área revogada ou com um pedido
+ *   recusado pela plataforma (e por levantar) não ativa — até a administração levantar a restrição.
  * - Idempotente: com a área já ativa (um duplo clique, outro separador), devolve a concessão que já
  *   existe, sem nova aceitação. O bloqueio da organização serializa os dois cliques.
  * - Um pedido que tenha ficado pendente do modo `request` fecha-se como aprovado, ligado à concessão e
@@ -32,6 +33,9 @@ use Illuminate\Validation\ValidationException;
  */
 class ActivateExperimentalArea
 {
+    /** Uma restrição da administração: não se diz qual, diz-se a quem recorrer. */
+    public const RESTRICTED_MESSAGE = 'A ativação desta área não está disponível para esta conta. Se pensa que é um engano, contacte o suporte.';
+
     public function __construct(
         private ExperimentalAreaActivation $activation,
         private AcceptExperimentalAreaConditions $acceptConditions,
@@ -66,8 +70,12 @@ class ActivateExperimentalArea
                 return $existing;
             }
 
+            // Lido DEPOIS do bloqueio da organização, que a recusa, o levantar da recusa, a revogação e
+            // a aprovação também tomam primeiro: uma recusa gravada ao mesmo tempo já é vista aqui.
             if ($this->activation->status($locked, $user, $area) !== ExperimentalAreaActivation::AVAILABLE) {
-                throw ValidationException::withMessages(['area' => __('A experimentação desta área não está disponível para esta conta.')]);
+                throw ValidationException::withMessages(['area' => ExperimentalAreaActivation::restriction($locked, $area) !== null
+                    ? __(self::RESTRICTED_MESSAGE)
+                    : __('A experimentação desta área não está disponível para esta conta.')]);
             }
 
             $acceptance = $this->acceptConditions->handle($locked, $user, $area);

@@ -16,6 +16,7 @@ use App\Services\Timetable\ActivitySessionWeek;
 use App\Services\Timetable\DefaultValidity;
 use App\Services\Timetable\SupportDiaryPresenter;
 use App\Support\Entitlements\Entitlements;
+use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -186,13 +187,17 @@ class TeacherTimetableController extends Controller implements HasMiddleware
         // escrever nada.
         $activityRows = TimetableActivity::query()
             ->where('user_id', $teacher->getKey())
-            ->with('schoolClass')
+            // Os participantes só para saber, numa sessão de suporte, quais são apoios (sem N+1).
+            ->with(ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT) ? ['schoolClass'] : ['schoolClass', 'participants'])
             ->orderBy('day_of_week')
             ->orderBy('starts_at')
             ->get()
             ->filter(fn (TimetableActivity $activity): bool => $activity->isInForceOn(
                 $weekStart->addDays($activity->day_of_week - 1)->toDateString(),
             ))
+            // Numa sessão de suporte, os apoios da Educação Especial e Inclusão não se mostram.
+            ->reject(fn (TimetableActivity $activity): bool => ! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)
+                && ReservedAreas::isSupportActivity($activity))
             ->values();
 
         // O registo por sessão (0.170.0): a ocorrência de cada bloco NESTA
@@ -210,7 +215,8 @@ class TeacherTimetableController extends Controller implements HasMiddleware
         // sessão abre o diálogo de sempre. Uma atividade sem participantes não muda.
         $supportReasons = null;
 
-        if ($this->entitlements->allows('accompaniment')) {
+        // Numa sessão de suporte, os participantes dos apoios não se servem (área reservada).
+        if ($this->entitlements->allows('accompaniment') && ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
             $weekItems = collect($this->supportDiary->enrichSupports($teacher, array_values($weekItems->all())));
 
             if ($weekItems->contains(fn (array $item): bool => ($item['is_support'] ?? false) === true)) {

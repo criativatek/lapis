@@ -43,6 +43,12 @@ use Inertia\Response;
  */
 class AccompanimentDiaryController extends ActivitySessionController
 {
+    /** No Diário da área, o ficheiro chama-se pelo que é: o diário dos apoios. */
+    protected function exportStem(): string
+    {
+        return 'diario-dos-apoios';
+    }
+
     /** Quantos dias para trás se procuram sessões por registar. */
     private const PENDING_DAYS = 14;
 

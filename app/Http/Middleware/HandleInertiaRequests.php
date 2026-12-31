@@ -27,6 +27,7 @@ use App\Support\Navigation\NavigationBuilder;
 use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Sharing\MaterialSharing;
+use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Trial\TrialNotices;
 use Closure;
@@ -165,7 +166,9 @@ class HandleInertiaRequests extends Middleware
             // como eram. Preguiçosa: só se conta quando a página a lê.
             // Fora do backoffice: as páginas de administração da plataforma não leem dados
             // pedagógicos, nem para uma contagem.
+            // Numa sessão de suporte, nem a contagem (os pedidos são reservados: ReservedAreas).
             ...($user === null || ! $hasOrganization || $request->routeIs('admin.*') || ! app(Entitlements::class)->allows('collaboration')
+                || ! ReservedAreas::canRead(ReservedAreas::COLLABORATION, $request)
                 ? []
                 : ['collaborationRequestsAwaiting' => fn (): int => app(CollaborationRequestAccess::class)->awaitingCount($user)]),
             // Colaboração direta entre contas pessoais: a mesma regra — só uma contagem (convites e

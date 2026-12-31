@@ -52,8 +52,9 @@ use Inertia\Response;
  * a lista, os modelos e «Aperfeiçoar redação» (IA) de Relatórios não lhe chegam.
  *
  * Numa sessão de suporte técnico nada se escreve: preparar, editar, regenerar, repor,
- * finalizar, derivar e eliminar recusam com 403 (RefusesDuringImpersonation). Ler e exportar
- * seguem as regras de sempre.
+ * finalizar, derivar e eliminar recusam com 403 (RefusesDuringImpersonation), e ler e exportar
+ * também: a área é reservada em acesso técnico (EnforceSupportSessionReservedAreas, antes destas
+ * ações).
  */
 class AccompanimentSynthesisController extends Controller
 {
@@ -74,16 +75,20 @@ class AccompanimentSynthesisController extends Controller
 
         abort_if($accompaniment === null, 404);
 
+        // EE21-4: só estas medidas e objetivos; ausente ou `null`, todos. O formulário envia
+        // `selection: null` quando não se escolheu nada — e `present_with` trata um `null` presente
+        // como presente, por isso as regras das listas só se aplicam a uma escolha a sério.
         $data = $request->validate([
             'preset' => ['required', Rule::in(SynthesisIntervals::PRESETS)],
             'starts_on' => ['nullable', 'required_if:preset,custom', 'date_format:Y-m-d'],
             'ends_on' => ['nullable', 'required_if:preset,custom', 'date_format:Y-m-d'],
-            // EE21-4: só estas medidas e objetivos; ausente, todos.
             'selection' => ['nullable', 'array'],
-            'selection.measures' => ['present_with:selection', 'array', 'max:200'],
-            'selection.measures.*' => ['string', 'max:26'],
-            'selection.goals' => ['present_with:selection', 'array', 'max:200'],
-            'selection.goals.*' => ['string', 'max:26'],
+            ...($request->input('selection') === null ? [] : [
+                'selection.measures' => ['present', 'array', 'max:200'],
+                'selection.measures.*' => ['string', 'max:26'],
+                'selection.goals' => ['present', 'array', 'max:200'],
+                'selection.goals.*' => ['string', 'max:26'],
+            ]),
             'exception_notes' => ['nullable', 'boolean'],
         ]);
 

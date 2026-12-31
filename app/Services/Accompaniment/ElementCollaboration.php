@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Collaboration\DirectCollaborationOrigins;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Entitlements\Entitlements;
+use App\Support\SupportSessions\ReservedAreas;
 
 /**
  * A ARTICULAÇÃO DOS PEDIDOS COM A AVALIAÇÃO (E14; docs/domain-model.md §10.23): no aviso de
@@ -46,7 +47,9 @@ final class ElementCollaboration
      */
     public function forElement(Instrument $instrument, User $user, array $students): array
     {
-        if ($students === [] || ! $this->entitlements->canRead('collaboration')) {
+        if ($students === [] || ! $this->entitlements->canRead('collaboration')
+            || ! ReservedAreas::canRead(ReservedAreas::COLLABORATION)) {
+            // Em acesso técnico, os pedidos de colaboração são reservados: nem estados nem «Pedir colaboração».
             return [];
         }
 

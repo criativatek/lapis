@@ -14,6 +14,7 @@ import { computed, ref } from 'vue';
 import SessionRegistrationDialog from '@/components/activity-sessions/SessionRegistrationDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import ReservedContentNote from '@/components/support/ReservedContentNote.vue';
 import ActivityActions from '@/components/timetable/ActivityActions.vue';
 import ActivityPlaceDialog from '@/components/timetable/ActivityPlaceDialog.vue';
 import PasteBar from '@/components/timetable/PasteBar.vue';
@@ -593,6 +594,8 @@ function badgeOf(ulid: string): string {
     <Head title="Horário do Professor" />
 
     <main class="mx-auto w-full max-w-6xl space-y-8 p-4 pb-24 sm:p-6">
+        <ReservedContentNote />
+
         <ScheduleChangeNotice />
 
         <div class="space-y-4">

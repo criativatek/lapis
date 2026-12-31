@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Entitlements\Entitlements;
+use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -50,7 +51,8 @@ final class CollaborationCalendarItems
      */
     public function between(User $user, string $from, string $to): array
     {
-        if (! $this->entitlements->canRead('collaboration')) {
+        // Numa sessão de suporte, os pedidos de colaboração não aparecem no calendário (reservados).
+        if (! $this->entitlements->canRead('collaboration') || ! ReservedAreas::canRead(ReservedAreas::COLLABORATION)) {
             return [];
         }
 

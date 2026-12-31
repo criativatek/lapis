@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Domain\Import\EnrollmentSituation;
 use App\Domain\Import\PhotoMatch;
 use App\Domain\Import\RosterRow;
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\Organization;
@@ -43,6 +44,8 @@ use Throwable;
 
 class RosterImportController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     public function __construct(
         protected RosterFileParser $rosterParser,
         protected PhotoFileParser $photoParser,
@@ -415,6 +418,10 @@ class RosterImportController extends Controller
 
     public function confirm(Request $request, SchoolClass $class, string $token, UsageRecorder $usage): RedirectResponse
     {
+        // Numa sessão de suporte, a confirmação não cria nem inscreve alunos: a deteção de
+        // parecidos não vê os que só existem pela Educação Especial e Inclusão.
+        $this->refuseDuringImpersonation($request);
+
         // Authorization and validation run BEFORE the try/finally below, on
         // purpose: they never touch the temp folder, so a rejected request
         // (wrong permissions, or a row that fails validation — e.g. a name
