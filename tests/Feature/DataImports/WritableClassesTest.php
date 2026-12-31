@@ -51,6 +51,8 @@ class WritableClassesTest extends TestCase
         [$theirs, $theirEnrollment] = $this->classWith($institution, $teacher, '7.º A');
         [$interventionUlid, $lessonUlid] = $this->recordsIn($institution, $theirs);
         $rows = $this->rows($interventionUlid, $lessonUlid, (string) $theirEnrollment->ulid, (string) $theirs->ulid);
+        // An archived class with nothing to do with these rows: the pass runs, and must not touch them.
+        $this->archivedClassIn($institution, $teacher);
 
         $this->assertSame($rows, $this->enforce($institution, $teacher, $rows));
         $this->assertSame($rows, $this->enforce($institution, $head, $rows));
@@ -67,6 +69,8 @@ class WritableClassesTest extends TestCase
         // The same ulids, seen from another organization where the member is the head: nothing is located there.
         $other = Organization::factory()->institutional()->create(['owner_id' => $member->id]);
         $other->members()->attach($member, ['joined_at' => now()]);
+        // A class refused there, so the pass runs: the ulids of the first organization still locate nothing.
+        $this->archivedClassIn($other, $member);
 
         $this->assertSame($rows, $this->enforce($other, $member, $rows));
     }
@@ -100,6 +104,12 @@ class WritableClassesTest extends TestCase
 
             return [$class, $enrollment];
         });
+    }
+
+    private function archivedClassIn(Organization $organization, User $teacher): void
+    {
+        [$class] = $this->classWith($organization, $teacher, 'Arquivada '.$organization->id);
+        app(CurrentOrganization::class)->runFor($organization, fn () => $class->forceFill(['archived_at' => now()])->save());
     }
 
     /** @return array{string, string} an existing measure and an existing lesson of the class */
