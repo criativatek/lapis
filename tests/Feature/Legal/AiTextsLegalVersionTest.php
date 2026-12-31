@@ -227,16 +227,16 @@ class AiTextsLegalVersionTest extends TestCase
         $this->assertSame(hash('sha256', $before), hash('sha256', $this->encoded($this->everything())));
     }
 
-    /**
-     * O TEXTO É EXATAMENTE O APROVADO, E NADA MAIS MUDA: cada documento, com a data, é o de antes com os parágrafos
-     * trocados e acrescentados acima — nem mais um, nem menos um, em nenhuma outra secção.
-     */
     /** @return array<string, array{string|null}> */
     public static function declarationDates(): array
     {
         return ['sem a declaração' => [null], 'com a declaração em vigor' => ['2027-01-01']];
     }
 
+    /**
+     * O TEXTO É EXATAMENTE O APROVADO, E NADA MAIS MUDA: cada documento, com a data, é o de antes com os parágrafos
+     * trocados e acrescentados acima — nem mais um, nem menos um, em nenhuma outra secção.
+     */
     #[Test]
     #[DataProvider('declarationDates')]
     public function with_the_date_the_documents_change_exactly_the_approved_paragraphs(?string $declaration): void

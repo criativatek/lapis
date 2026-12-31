@@ -1289,6 +1289,13 @@ estes textos completam a segunda (a Google em prestadores anteriores, o mecanism
   contradizem (transferências «em curso», dois prestadores). É ignorada, com um aviso no registo.
 - **Definir a data com antecedência** (pelo menos na véspera), e não no próprio dia: a faixa conta desde as 00:00 da
   data, e quem a fechar nesse dia antes de a data estar no servidor não a volta a ver.
+- **Desligar a IA numa organização** (o que o Acordo passa a dizer): uma exceção de módulo por organização
+  (`organization_module_overrides`, `enabled = false`, sem data de fim) em cada chave de IA — `help_assistant` (o
+  assistente do Centro de Ajuda), `ai_pedagogical_analysis`, `ai_assessment`, `ai_followup`, `ai_strategies`,
+  `ai_reports` e a chave histórica `ai_assistance` (`AiCapability::moduleKeys()`). `Entitlements` dá-lhes o estado
+  `Locked` e `AiGateway::isEntitled` recusa o pedido (`not_entitled`), também às contas sem plano
+  (`isSwitchedOffFor`). Não há ecrã nem comando que a escreva: faz-se pela nossa equipa, com o motivo no campo
+  `reason`, e confirma-se no Backoffice › Comercial › organização (lista das exceções).
 - Na véspera, confirmar no registo oficial do Data Privacy Framework que a Anthropic continua sem certificação (se a
   tiver obtido, a frase da lista muda antes da data).
 - A partir da data, o hash dos textos em vigor que os guiões de publicação verificam muda: recalculá-lo com a data
