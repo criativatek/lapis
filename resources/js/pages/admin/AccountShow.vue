@@ -76,6 +76,24 @@ const props = defineProps<{
         classified_at: string | null;
         options: { key: string; label: string; description: string }[];
     } | null;
+    /** O registo das aceitações das condições de utilização do titular: só com a autorização própria. */
+    legal_acceptances?: {
+        required: boolean;
+        current: boolean;
+        declaration_version: string | null;
+        registration: { terms_version: string; accepted_at: string | null } | null;
+        acceptances: {
+            ulid: string;
+            context_label: string;
+            accepted_at: string;
+            terms_version: string;
+            processing_version: string;
+            privacy_version: string;
+            declaration_version: string;
+            text_hash: string;
+            organization: string | null;
+        }[];
+    };
 }>();
 
 const base = computed(() => `/admin/accounts/${props.account.ulid}`);
@@ -695,6 +713,46 @@ function destroy(): void {
                 </p>
                 <Button type="submit" variant="outline" class="max-md:min-h-11" :disabled="classificationForm.processing">Guardar classificação</Button>
             </form>
+        </section>
+
+        <!-- Condições de utilização aceites (autorização própria; nunca numa sessão de suporte) -->
+        <section v-if="props.legal_acceptances" class="space-y-3 rounded-lg border border-border p-4" data-test="admin-legal-acceptances">
+            <div class="flex flex-wrap items-center gap-3">
+                <h2 class="text-sm font-medium">Condições de utilização aceites</h2>
+                <span
+                    v-if="props.legal_acceptances.required"
+                    class="rounded-full px-2 py-0.5 text-xs"
+                    :class="props.legal_acceptances.current ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300' : 'bg-muted text-muted-foreground'"
+                >
+                    {{ props.legal_acceptances.current ? 'versão em vigor aceite' : 'aceitação pendente' }}
+                </span>
+            </div>
+            <ul v-if="props.legal_acceptances.acceptances.length" class="space-y-2 text-sm">
+                <li v-for="acceptance in props.legal_acceptances.acceptances" :key="acceptance.ulid" class="rounded-md border border-border/70 p-3">
+                    <p class="font-medium">{{ acceptance.context_label }} — {{ acceptance.accepted_at }}</p>
+                    <p class="text-muted-foreground">
+                        Termos {{ acceptance.terms_version }} · Declaração {{ acceptance.declaration_version }} · Acordo
+                        {{ acceptance.processing_version }} · Política {{ acceptance.privacy_version }}<template v-if="acceptance.organization">
+                            · {{ acceptance.organization }}</template
+                        >
+                    </p>
+                    <p class="font-mono text-xs break-all text-muted-foreground">{{ acceptance.text_hash }}</p>
+                    <p class="flex flex-wrap gap-x-3">
+                        <a :href="`/admin/condicoes-aceites/${acceptance.text_hash}/terms`" target="_blank" rel="noopener" class="underline">Termos e declaração</a>
+                        <a :href="`/admin/condicoes-aceites/${acceptance.text_hash}/processing`" target="_blank" rel="noopener" class="underline">Acordo</a>
+                        <a :href="`/admin/condicoes-aceites/${acceptance.text_hash}/privacy`" target="_blank" rel="noopener" class="underline">Política</a>
+                        <a :href="`/admin/condicoes-aceites/${acceptance.text_hash}/subprocessors`" target="_blank" rel="noopener" class="underline">Subcontratantes</a>
+                    </p>
+                </li>
+            </ul>
+            <p v-if="props.legal_acceptances.registration" class="text-sm text-muted-foreground">
+                No registo: Termos {{ props.legal_acceptances.registration.terms_version }}<template v-if="props.legal_acceptances.registration.accepted_at">
+                    ({{ props.legal_acceptances.registration.accepted_at }})</template
+                >.
+            </p>
+            <p v-if="!props.legal_acceptances.acceptances.length && !props.legal_acceptances.registration" class="text-sm text-muted-foreground">
+                Sem aceitações registadas.
+            </p>
         </section>
 
         <!-- Métricas de utilização -->

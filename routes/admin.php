@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\AdminCapabilityVoucherController;
 use App\Http\Controllers\Admin\AdminCommercialController;
 use App\Http\Controllers\Admin\AdminExperimentalAccessController;
 use App\Http\Controllers\Admin\AdminImpersonateController;
+use App\Http\Controllers\Admin\AdminLegalAcceptanceController;
 use App\Http\Controllers\Admin\AdminSettingsController;
 use App\Http\Controllers\Admin\AdminSupportController;
 use App\Http\Controllers\Admin\AdminUsageAccessController;
@@ -38,6 +39,11 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         Route::get('accounts/create', [AdminAccountController::class, 'create'])->name('accounts.create');
         Route::post('accounts', [AdminAccountController::class, 'store'])->name('accounts.store');
         Route::get('accounts/{organization}', [AdminAccountController::class, 'show'])->name('accounts.show');
+        // O texto apresentado numa aceitação das condições de utilização, pelo hash: só com a autorização própria.
+        Route::get('condicoes-aceites/{textHash}/{document}', [AdminLegalAcceptanceController::class, 'text'])
+            ->where('textHash', '[0-9a-f]{64}')
+            ->whereIn('document', ['terms', 'processing', 'privacy', 'subprocessors'])
+            ->name('legal-acceptances.text');
         Route::post('accounts/{organization}/verify-email', [AdminAccountController::class, 'verifyEmail'])->name('accounts.verify-email');
         Route::post('accounts/{organization}/reset-password', [AdminAccountController::class, 'resetPassword'])->name('accounts.reset-password');
         Route::post('accounts/{organization}/temporary-password', [AdminAccountController::class, 'generateTemporaryPassword'])->name('accounts.temporary-password');

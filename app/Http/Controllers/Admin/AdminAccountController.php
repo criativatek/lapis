@@ -30,6 +30,7 @@ use App\Support\Commercial\CommercialTerms;
 use App\Support\Commercial\FounderSeats;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\FirstAccess;
+use App\Support\Legal\LegalAcceptanceHistory;
 use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageClassification;
@@ -294,6 +295,11 @@ class AdminAccountController extends Controller
                 ])->sortByDesc('is_owner')->values(),
             ],
             'plans' => Plan::orderBy('id')->get(['key', 'name']),
+            // O registo das aceitações das condições de utilização do titular: só com a autorização PRÓPRIA
+            // (`canViewLegalAcceptances`) e nunca numa sessão de suporte. A quem não a tem, a chave não existe.
+            ...($owner === null || $request->user()?->canViewLegalAcceptances() !== true || ($request->hasSession() && $request->session()->has('impersonator_id'))
+                ? []
+                : ['legal_acceptances' => LegalAcceptanceHistory::for($owner, withDocumentLinks: false)]),
             // Só quem já tem a autorização das métricas de utilização a pode dar,
             // e só a um administrador da plataforma. A quem não a tem não se diz
             // sequer quem a tem: vai só `can_manage: false`.
@@ -500,6 +506,8 @@ class AdminAccountController extends Controller
             if (! $grant) {
                 $attributes['can_view_usage_insights'] = false;
                 $attributes['can_control_usage_collection'] = false;
+                // E a de consultar as aceitações das condições de utilização.
+                $attributes['can_view_legal_acceptances'] = false;
             }
 
             $owner->forceFill($attributes)->save();
