@@ -39,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property CollaborationInvitationStatus $status
  * @property string|null $token_hash
  * @property Carbon|null $invited_at
+ * @property string|null $invitation_address_hash
  * @property Carbon $expires_at
  * @property Carbon|null $responded_at
  * @property Carbon|null $revoked_at
@@ -56,7 +57,7 @@ class CrossAccountShare extends Model
      *
      * @var list<string>
      */
-    protected $hidden = ['email_hash', 'email', 'message', 'snapshot', 'source_organization_id', 'source_material_id', 'token_hash', 'invited_at'];
+    protected $hidden = ['email_hash', 'email', 'message', 'snapshot', 'source_organization_id', 'source_material_id', 'token_hash', 'invited_at', 'invitation_address_hash'];
 
     /**
      * @return list<string>

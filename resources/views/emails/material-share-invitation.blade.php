@@ -50,7 +50,7 @@
 
                             <p style="font-size:15px; line-height:1.6; margin:0 0 16px;">
                                 {{ __('Pode opor-se a este tratamento e pedir para não voltar a receber convites de partilha de materiais do Lapispro:') }}
-                                <a href="{{ $declineUrl }}" style="color:#1d4ed8;">{{ __('não quero receber mais convites') }}</a>@if ($privacyEmail)<span>, {{ __('ou escreva para :email', ['email' => $privacyEmail]) }}</span>@endif.
+                                <a href="{{ $optOutUrl }}" style="color:#1d4ed8;">{{ __('não quero receber mais convites') }}</a>@if ($privacyEmail)<span>, {{ __('ou escreva para :email', ['email' => $privacyEmail]) }}</span>@endif.
                             </p>
 
                             <p style="font-size:13px; line-height:1.6; color:#52525b; margin:16px 0 0; border-top:1px solid #e4e4e7; padding-top:16px;">

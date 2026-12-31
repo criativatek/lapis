@@ -168,17 +168,17 @@ class CrossAccountShares
         $senderId = (int) $sender->getKey();
         $shareId = (int) $share->getKey();
         defer(function () use ($senderId, $shareId, $email, $notify): void {
-            if (! $notify) {
-                return;
-            }
-
             if (MaterialSharing::invitationsEnabled() && ! MaterialShareInvitations::addressHasAccount($email)) {
+                // A regra de não repetir é a do próprio convite: conta os convites que SAÍRAM, e não um
+                // envio anterior cujo convite foi retido (MaterialShareInvitations::withheldReason).
                 $this->invitations->deliver($shareId, $senderId, $email);
 
                 return;
             }
 
-            $this->notifier->notifyNow($this->deliverableRecipient($senderId, $email), PersonalCollaborationNotice::MaterialShared);
+            if ($notify) {
+                $this->notifier->notifyNow($this->deliverableRecipient($senderId, $email), PersonalCollaborationNotice::MaterialShared);
+            }
         });
 
         return $share;
@@ -223,8 +223,8 @@ class CrossAccountShares
                 'responded_at' => now(),
                 // O endereço e a fotografia ficam até ao fim da validade (`sweep`): é o que quem
                 // enviou lê na sua lista, e vê-los desaparecer diria que foi recusada. O convite, se o
-                // houve, deixa de servir.
-                'token_hash' => null,
+                // houve, continua a servir até ao fim da validade só para pedir que não se volte a
+                // escrever ao endereço (MaterialShareInvitations::respond).
             ])->save();
 
             $this->audit->recordPlatform('cross_account_share.declined', $recipient, (string) __('Partilha de material recusada.'), [
@@ -480,6 +480,7 @@ class CrossAccountShares
                 'email_hash' => null,
                 'message' => null,
                 'token_hash' => null,
+                'invitation_address_hash' => null,
                 'updated_at' => now(),
             ] + ($ended ? ['status' => CollaborationInvitationStatus::Revoked->value, 'revoked_at' => now()] : []));
         }
@@ -489,7 +490,7 @@ class CrossAccountShares
             ->where('recipient_id', $user->getKey())
             ->where('sender_id', '!=', $user->getKey())
             ->where(fn (Builder $query) => $query->whereNotNull('snapshot')->orWhereNotNull('message')->orWhereNotNull('email')->orWhereNotNull('email_hash')->orWhereNotNull('token_hash'))
-            ->update(['snapshot' => null, 'message' => null, 'email' => null, 'email_hash' => null, 'token_hash' => null, 'updated_at' => now()]);
+            ->update(['snapshot' => null, 'message' => null, 'email' => null, 'email_hash' => null, 'token_hash' => null, 'invitation_address_hash' => null, 'updated_at' => now()]);
 
         return ['sent' => $sent->count(), 'received' => $received];
     }

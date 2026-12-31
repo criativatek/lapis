@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Schema;
  * existentes. Serve só os limites de quem convida (por dia, à espera, por endereço) e a suspensão por
  * recusas; NUNCA sai para quem enviou, que não pode saber se o endereço tinha conta.
  *
+ * `invitation_address_hash`: o índice cego do endereço CANÓNICO a que o convite saiu
+ * (`MaterialSharing::invitationAddressHash`, sem `+sufixo` e sem os pontos do Gmail), para o limite por
+ * endereço contar as variantes do mesmo endereço. Só nas partilhas que levaram convite.
+ *
  * O token do convite usa a coluna `token_hash`, que já existe (só o hash).
  *
  * ADITIVA, sem backfill. A reversão RECUSA-SE com convites registados: sem a data, os limites de quem
@@ -22,8 +26,9 @@ return new class extends Migration
     {
         Schema::table('cross_account_shares', function (Blueprint $table): void {
             $table->timestamp('invited_at')->nullable()->after('token_hash');
+            $table->char('invitation_address_hash', 64)->nullable()->after('invited_at');
             $table->index(['sender_id', 'invited_at'], 'cross_account_shares_invited_idx');
-            $table->index(['email_hash', 'invited_at'], 'cross_account_shares_invited_email_idx');
+            $table->index(['invitation_address_hash', 'invited_at'], 'cross_account_shares_invited_address_idx');
         });
     }
 
@@ -35,8 +40,8 @@ return new class extends Migration
 
         Schema::table('cross_account_shares', function (Blueprint $table): void {
             $table->dropIndex('cross_account_shares_invited_idx');
-            $table->dropIndex('cross_account_shares_invited_email_idx');
-            $table->dropColumn('invited_at');
+            $table->dropIndex('cross_account_shares_invited_address_idx');
+            $table->dropColumn(['invited_at', 'invitation_address_hash']);
         });
     }
 };

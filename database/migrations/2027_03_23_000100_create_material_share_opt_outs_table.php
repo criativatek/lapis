@@ -21,7 +21,7 @@ return new class extends Migration
     {
         Schema::create('material_share_opt_outs', function (Blueprint $table): void {
             $table->id();
-            $table->char('email_hash', 64)->unique();
+            $table->char('address_hash', 64)->unique();
             $table->timestamp('created_at')->nullable();
         });
     }

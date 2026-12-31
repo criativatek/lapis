@@ -120,6 +120,34 @@ final class MaterialSharing
         return BlindIndex::of('material-share:'.mb_strtolower(trim($email)));
     }
 
+    /**
+     * O índice cego do endereço CANÓNICO de um convite a quem não tem conta: em minúsculas, sem o
+     * `+sufixo` da parte local e, no Gmail (`gmail.com`, `googlemail.com`), sem os pontos dela. É o que
+     * o pedido para não receber convites e o limite por endereço reconhecem: `ana+x@gmail.com` e
+     * `a.na@googlemail.com` são o mesmo endereço. Prefixo próprio: não se cruza com `emailHash`.
+     */
+    public static function invitationAddressHash(string $email): string
+    {
+        $email = mb_strtolower(trim($email));
+        $at = mb_strrpos($email, '@');
+
+        if ($at !== false) {
+            $local = mb_substr($email, 0, $at);
+            $domain = mb_substr($email, $at + 1);
+            $plus = mb_strpos($local, '+');
+            $local = $plus === false ? $local : mb_substr($local, 0, $plus);
+
+            if (in_array($domain, ['gmail.com', 'googlemail.com'], true)) {
+                $local = str_replace('.', '', $local);
+                $domain = 'gmail.com';
+            }
+
+            $email = $local.'@'.$domain;
+        }
+
+        return BlindIndex::of('material-share-invitation:'.$email);
+    }
+
     public static function inSupportSession(): bool
     {
         $request = request();

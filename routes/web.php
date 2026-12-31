@@ -322,13 +322,16 @@ Route::middleware('throttle:60,1')->get('invitations/{token}', [InvitationAccept
 
 // O convite de partilha de um material a quem ainda não tem conta (docs/partilha-de-materiais-entre-contas.md,
 // «Convites a quem não tem conta»): sem `auth` nem `organization`, como o de cima — o token, procurado pelo
-// hash, de uso único e com validade, é o controlo de acesso, e não aceita nada sozinho (a partilha só aparece
-// na conta criada e confirmada com o mesmo endereço). Ver quem convida, criar conta, entrar, ou recusar
-// (com o pedido para não voltar a receber convites). Cada limite tem o seu prefixo: sem ele, partilharia o
-// contador de quem não tem sessão (o IP) com as outras rotas públicas.
-Route::middleware('throttle:60,1,material-share-invitation')->get('partilhas/convite/{token}', [MaterialShareInvitationController::class, 'show'])
-    ->name('material-sharing.invitation.show');
-Route::middleware('throttle:6,1,material-share-invitation-decline')->post('partilhas/convite/{token}/recusar', [MaterialShareInvitationController::class, 'decline'])
+// hash, com validade, é o controlo de acesso, e não aceita nada sozinho (a partilha só aparece na conta
+// criada e confirmada com o mesmo endereço). A ligação do email valida o token, guarda só o hash na sessão e
+// redireciona para `partilhas/convite`, sem token: a página e a recusa (com o pedido para não voltar a
+// receber convites) leem o hash da sessão. Cada limite tem o seu prefixo: sem ele, partilharia o contador
+// de quem não tem sessão (o IP) com as outras rotas públicas.
+Route::middleware('throttle:60,1,material-share-invitation')->group(function () {
+    Route::get('partilhas/convite', [MaterialShareInvitationController::class, 'show'])->name('material-sharing.invitation.current');
+    Route::get('partilhas/convite/{token}', [MaterialShareInvitationController::class, 'open'])->name('material-sharing.invitation.show');
+});
+Route::middleware('throttle:6,1,material-share-invitation-decline')->post('partilhas/convite/recusar', [MaterialShareInvitationController::class, 'decline'])
     ->name('material-sharing.invitation.decline');
 
 // Teacher-facing area. Everything here reads tenant-owned data, so an

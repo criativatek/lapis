@@ -5,6 +5,10 @@ namespace App\Http\Controllers;
 use App\Actions\Sharing\CrossAccountShares;
 use App\Actions\Sharing\MaterialShareInvitations;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
+use App\Models\CollaborationBlock;
+use App\Models\CollaborationInvitationStatus;
+use App\Models\CrossAccountShare;
+use App\Models\PersonalCollaborationSetting;
 use App\Models\User;
 use App\Support\Sharing\MaterialSharing;
 use Illuminate\Http\RedirectResponse;
@@ -16,58 +20,98 @@ use Symfony\Component\HttpFoundation\Response;
  * A página pública do CONVITE DE PARTILHA A QUEM NÃO TEM CONTA (docs/partilha-de-materiais-entre-contas.md,
  * «Convites a quem não tem conta»), aberta a partir do email. Sem `auth`: quem lá chega é, quase sempre,
  * quem ainda não tem conta. O token (procurado pelo hash) é o controlo de acesso — e só deixa ver quem
- * convida e a validade, criar conta, entrar, ou recusar. NÃO ACEITA NADA SOZINHO: a partilha só aparece na
- * conta criada e confirmada com o mesmo endereço.
+ * convida e a validade, criar conta, entrar, recusar e opor-se. NÃO ACEITA NADA SOZINHO: a partilha só
+ * aparece na conta criada e confirmada com o mesmo endereço.
+ *
+ * O TOKEN NÃO FICA NA SESSÃO NEM NA PÁGINA. A ligação do email (`partilhas/convite/{token}`) valida-o, guarda
+ * na sessão só o HASH e redireciona para `partilhas/convite`, sem token (o fragmento — `#recusar`,
+ * `#nao-receber` — acompanha o redirecionamento). O endereço anterior que a sessão guarda passa a ser esse.
+ * A recusa (`POST partilhas/convite/recusar`) lê o hash da sessão.
  *
  *  - Token desconhecido, usado, expirado ou retirado: a mesma página, «já não está disponível».
  *  - Com os convites desligados (sem a data), um token que não serve dá 404, como se a rota não
- *    existisse; um que ainda sirva (convite enviado antes) continua a deixar recusar.
- *  - Numa sessão de suporte: recusado (403, a recusa comum). O suporte não abre nem recusa convites em
- *    nome de ninguém.
- *  - Com sessão na conta do endereço (confirmado): vai diretamente à partilha, em «Colaboração › Materiais».
+ *    existisse; um que ainda sirva (convite enviado antes) continua a deixar recusar e opor-se.
+ *  - Numa sessão de suporte: recusado (403, a recusa comum).
+ *  - Com sessão na conta do endereço (confirmado, sem bloqueio, a receber convites): vai diretamente à
+ *    partilha. Nos outros casos com sessão, a página diz porquê e o que fazer.
  */
 class MaterialShareInvitationController extends Controller
 {
     use RefusesDuringImpersonation;
 
-    private const DECLINED = 'material_share_invitation_declined';
+    /** O hash do token do convite aberto nesta sessão (nunca o token). */
+    private const SESSION_KEY = 'material_share_invitation';
+
+    /** O pedido para não receber convites acabou de ficar registado (o token deixou de servir). */
+    private const OPTED_OUT = 'material_share_invitation_opted_out';
 
     public function __construct(
         private readonly MaterialShareInvitations $invitations,
         private readonly CrossAccountShares $shares,
     ) {}
 
-    public function show(Request $request, string $token): Response
+    /** A ligação do email: valida o token, guarda o hash e segue para o endereço sem token. */
+    public function open(Request $request, string $token): RedirectResponse
     {
         $this->refuseDuringImpersonation($request);
 
-        $share = $this->invitations->find($token);
+        $share = MaterialShareInvitations::validToken($token)
+            ? $this->invitations->forTokenHash(MaterialShareInvitations::tokenHash($token))
+            : null;
 
         if ($share === null) {
-            $declined = $request->session()->get(self::DECLINED);
+            $request->session()->forget(self::SESSION_KEY);
+            abort_unless(MaterialSharing::invitationsEnabled(), 404);
+        } else {
+            $request->session()->put(self::SESSION_KEY, MaterialShareInvitations::tokenHash($token));
+        }
 
-            if (is_array($declined)) {
-                return $this->render($request, ['state' => 'declined', 'optedOut' => (bool) ($declined['opted_out'] ?? false)]);
+        return redirect()->route('material-sharing.invitation.current');
+    }
+
+    public function show(Request $request): Response
+    {
+        $this->refuseDuringImpersonation($request);
+
+        $share = $this->current($request);
+
+        if ($share === null) {
+            if ($request->session()->get(self::OPTED_OUT) === true) {
+                return $this->render($request, ['state' => 'declined', 'optedOut' => true, 'canOptOut' => false]);
             }
 
-            abort_unless(MaterialSharing::invitationsEnabled(), 404);
+            abort_unless(MaterialSharing::invitationsEnabled() || $request->session()->has(self::SESSION_KEY), 404);
 
             return $this->render($request, ['state' => 'invalid']);
         }
 
-        $user = $request->user();
+        if ($share->status === CollaborationInvitationStatus::Declined) {
+            $optedOut = $this->invitations->optedOut($share);
 
-        if ($user instanceof User && $this->shares->pendingFor($user)->whereKey($share->getKey())->exists()) {
-            return redirect()->route('material-sharing.show', $share);
+            return $this->render($request, [
+                'state' => 'declined',
+                'optedOut' => $optedOut,
+                'canOptOut' => ! $optedOut,
+                'expiresOn' => $share->expires_at->copy()->timezone('Europe/Lisbon')->format('d/m/Y'),
+            ]);
         }
 
-        if (! $user instanceof User) {
-            // Para depois de criar conta (e de a confirmar) ou de entrar: o email já vem escrito no registo
-            // (pode mudá-lo, mas então não vê o convite) e o destino é a lista dos convites.
-            if (is_string($share->email) && $share->email !== '') {
-                $request->session()->put('invitation_email', $share->email);
+        if (! $this->invitations->isOpen($share)) {
+            return $this->render($request, ['state' => 'invalid']);
+        }
+
+        $user = $request->user();
+        $viewer = 'guest';
+
+        if ($user instanceof User) {
+            if ($this->shares->pendingFor($user)->whereKey($share->getKey())->exists()) {
+                return redirect()->route('material-sharing.show', $share);
             }
 
+            $viewer = $this->viewerOf($user, $share);
+        } else {
+            // Para depois de criar conta (e de a confirmar) ou de entrar: o destino é a lista dos convites.
+            // O endereço NÃO vem escrito no registo: a ligação pode ter sido reencaminhada.
             $request->session()->put('url.intended', route('material-sharing.index', ['separador' => 'convites'], false));
             $request->session()->flash('status', (string) __('Para ver o material partilhado consigo, use o endereço de e-mail para onde recebeu o convite.'));
         }
@@ -76,27 +120,58 @@ class MaterialShareInvitationController extends Controller
             'state' => 'open',
             'senderName' => MaterialShareInvitations::displayName((string) $share->sender?->name),
             'expiresOn' => $share->expires_at->copy()->timezone('Europe/Lisbon')->format('d/m/Y'),
-            // Criar conta e entrar só com os convites ligados; recusar, sempre.
+            // Criar conta e entrar só com os convites ligados; recusar e opor-se, sempre.
             'canJoin' => MaterialSharing::invitationsEnabled(),
-            'signedIn' => $user instanceof User,
-            'declineUrl' => route('material-sharing.invitation.decline', ['token' => $token], false),
+            'viewer' => $viewer,
         ]);
     }
 
-    public function decline(Request $request, string $token): RedirectResponse
+    public function decline(Request $request): RedirectResponse
     {
         $this->refuseDuringImpersonation($request);
 
         $validated = $request->validate(['opt_out' => ['nullable', 'boolean']]);
-        $optOut = (bool) ($validated['opt_out'] ?? false);
+        $hash = $request->session()->get(self::SESSION_KEY);
 
-        if ($this->invitations->decline($token, $optOut)) {
-            $request->session()->flash(self::DECLINED, ['opted_out' => $optOut]);
-        } else {
+        if (! is_string($hash)) {
             abort_unless(MaterialSharing::invitationsEnabled(), 404);
+
+            return redirect()->route('material-sharing.invitation.current', [], 303);
         }
 
-        return redirect()->route('material-sharing.invitation.show', ['token' => $token], 303);
+        if ($this->invitations->respond($hash, (bool) ($validated['opt_out'] ?? false)) === 'opted_out') {
+            $request->session()->flash(self::OPTED_OUT, true);
+        }
+
+        return redirect()->route('material-sharing.invitation.current', [], 303);
+    }
+
+    private function current(Request $request): ?CrossAccountShare
+    {
+        $hash = $request->session()->get(self::SESSION_KEY);
+
+        return is_string($hash) ? $this->invitations->forTokenHash($hash) : null;
+    }
+
+    /**
+     * Porque é que esta sessão não vê o convite: outra conta, o endereço por confirmar, quem enviou está
+     * bloqueado, ou a receção de convites está desligada. Diz-se só a quem tem a sessão do endereço do
+     * convite; a qualquer outra conta, só que é outra.
+     *
+     * @return 'other'|'unverified'|'blocked'|'not-accepting'
+     */
+    private function viewerOf(User $user, CrossAccountShare $share): string
+    {
+        if ($user->anonymized_at !== null || ! hash_equals((string) $share->email_hash, MaterialSharing::emailHash((string) $user->email))) {
+            return 'other';
+        }
+
+        return match (true) {
+            ! $user->hasVerifiedEmail() => 'unverified',
+            CollaborationBlock::query()->where('blocker_id', $user->getKey())->where('blocked_id', $share->sender_id)->exists() => 'blocked',
+            ! PersonalCollaborationSetting::acceptsInvitations($user) => 'not-accepting',
+            default => 'other',
+        };
     }
 
     /**
@@ -104,7 +179,7 @@ class MaterialShareInvitationController extends Controller
      */
     private function render(Request $request, array $props): Response
     {
-        // O endereço tem o token: nada desta página fica em cache nem passa o endereço a outro sítio.
+        // Nada desta página fica em cache nem passa o endereço a outro sítio.
         $response = Inertia::render('auth/MaterialShareInvitation', $props)->toResponse($request);
         $response->headers->set('Cache-Control', 'no-store, private');
         $response->headers->set('Referrer-Policy', 'no-referrer');

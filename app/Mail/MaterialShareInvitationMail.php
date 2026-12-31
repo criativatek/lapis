@@ -41,6 +41,8 @@ class MaterialShareInvitationMail extends Mailable
                 'senderName' => $this->senderName,
                 'invitationUrl' => $invitation,
                 'declineUrl' => $invitation.'#recusar',
+                // Abre a página com «Não quero receber mais convites» já marcado.
+                'optOutUrl' => $invitation.'#nao-receber',
                 'privacyUrl' => $base.route('legal.privacy', [], false),
                 'expiresOn' => $this->expiresAt->toImmutable()->setTimezone('Europe/Lisbon')->format('d/m/Y'),
                 'controllerName' => $controller['name'] ?? (string) __('a entidade responsável indicada na Política de Privacidade'),
