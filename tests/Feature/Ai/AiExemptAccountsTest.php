@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\RequestInterface;
 use ReflectionProperty;
+use Tests\Support\ListsAiVendorsInForce;
 use Tests\TestCase;
 
 /**
@@ -47,6 +48,7 @@ use Tests\TestCase;
  */
 class AiExemptAccountsTest extends TestCase
 {
+    use ListsAiVendorsInForce;
     use RefreshDatabase;
 
     private const ONE = 1_000_000;
@@ -64,6 +66,7 @@ class AiExemptAccountsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->listAiVendorsInForce();
 
         config([
             'lapis.ai.driver' => 'fake',

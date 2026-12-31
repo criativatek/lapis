@@ -45,6 +45,8 @@ class AiHelpArticlesTest extends TestCase
             'síntese do aluno' => ['síntese do aluno', 'ai.followup'],
             'privacidade da IA' => ['privacidade da IA', 'ai.privacy'],
             'pseudonimização' => ['pseudonimização', 'ai.privacy'],
+            'a IA pode errar' => ['a IA pode errar', 'ai.how-it-works'],
+            'confirmar o que a IA escreve' => ['confirmar o que a IA escreve', 'ai.how-it-works'],
         ];
     }
 

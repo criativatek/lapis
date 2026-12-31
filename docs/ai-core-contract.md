@@ -713,7 +713,11 @@ desligado.** Grava-se em Admin → Inteligência Artificial (só `platform-admin
 Um ecrã pergunta `isAvailableFor($useCase, $class)`, não `isAvailable($capability)`.
 
 **Fornecedores:** só os de `lapis.ai.approved_providers` (hoje, a Anthropic) recebem pedidos ou o catálogo;
-os outros dão `provider_not_approved` e não se podem escolher no backoffice. As exclusões acima não dependem
+os outros dão `provider_not_approved` e não se podem escolher no backoffice. Um fornecedor aprovado só recebe
+pedidos a partir da data da versão da lista de subcontratantes que o identifica (`AiProviderListing`, as mesmas
+condições que `LegalDocuments::subprocessors()`, sem a pré-visualização): antes dela, ou sem data, dá
+`provider_not_listed` (também na credencial de administração) e o backoffice recusa ativá-lo. O motor simulado
+não é um fornecedor. As exclusões acima não dependem
 do fornecedor, do modelo nem da configuração. O conteúdo clínico é recusado por `FreeTextGuard` e as medidas
 reservadas ficam fora dos contextos (`MeasureDisclosure`), antes de qualquer fornecedor.
 

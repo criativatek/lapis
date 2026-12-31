@@ -521,7 +521,9 @@ A partir da data:
 - o Acordo passa a falar de subcontratantes de IA no plural;
 - os Termos e a página de Segurança não mudam. Só a lista nomeia prestadores.
 
-O motor não deve ser ativado antes da data (ver «Subcontratantes: procedimento»).
+O motor não é ativado antes da data (ver «Subcontratantes: procedimento»): `AiProviderListing` só dá um
+fornecedor como listado com a versão da lista que o identifica em vigor, e até lá o motor fica indisponível
+(`provider_not_listed`) e o backoffice recusa ativá-lo.
 
 ### O que se afirma sobre o segundo prestador, e de onde vem
 
