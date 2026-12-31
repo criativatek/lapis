@@ -411,7 +411,9 @@ describe('the comparison table', () => {
  *
  * Every assertion here comes from the Base/Pro realignment, which moved
  * `calendar` into Base, split `calendar_import` out of it, and put restoring a
- * backup behind `data_backup_restore` while leaving the export ungated.
+ * backup behind `data_backup_restore` while leaving the export ungated — a key
+ * every plan now holds, with the history of past backups under its own Pro key,
+ * `data_backup_history`.
  */
 /**
  * Rendered text carries the template's own line breaks and indentation, so a
@@ -510,36 +512,50 @@ describe('the offer against the composition', () => {
         expect(prose).toMatch(/agenda do ano letivo[^.]*em todos os planos/i);
     });
 
-    it('keeps restoring a backup in Pro and exporting in every plan', () => {
+    it('restores a backup in every plan and keeps only the history in Pro', () => {
         const [base, pro] = plans();
 
         const restore = COMPARE_ROWS.find((row) =>
             row.modules.includes('data_backup_restore'),
         )!;
+        const history = COMPARE_ROWS.find((row) =>
+            row.modules.includes('data_backup_history'),
+        )!;
 
-        expect(BASE_MODULES).not.toContain('data_backup_restore');
-        expect(PRO_MODULES).toContain('data_backup_restore');
+        expect(BASE_MODULES).toContain('data_backup_restore');
+        expect(BASE_MODULES).not.toContain('data_backup_history');
+        expect(PRO_MODULES).toContain('data_backup_history');
 
-        expect(availability(restore, base.key, base.moduleKeys)).toBe('absent');
+        expect(availability(restore, base.key, base.moduleKeys)).toBe('included');
         expect(availability(restore, pro.key, pro.moduleKeys)).toBe('included');
+        expect(availability(history, base.key, base.moduleKeys)).toBe('absent');
+        expect(availability(history, pro.key, pro.moduleKeys)).toBe('included');
 
-        // The label may not read as «exporting is paid»: the export has no key
+        // Neither label may read as «exporting is paid»: the export has no key
         // behind it and is ticked for every plan.
         expect(restore.label).not.toMatch(/exporta/i);
+        expect(history.label).not.toMatch(/exporta/i);
         expect(
             PLAN_COPY.base.features.some((feature) => /exporta/i.test(feature)),
         ).toBe(true);
-
-        // And the section says so out loud, beside a row that names only the
-        // half that is paid.
         expect(
-            squish(
-                mount(LandingCompare, {
-                    props: { plans: plans(), offer: testOffer() },
-                }).text(),
-            ),
-        ).toMatch(
+            PLAN_COPY.base.features.some((feature) => /restauro/i.test(feature)),
+        ).toBe(true);
+        expect(
+            PLAN_COPY.pro.features.some((feature) => /restauro/i.test(feature)),
+        ).toBe(false);
+
+        const text = squish(
+            mount(LandingCompare, {
+                props: { plans: plans(), offer: testOffer() },
+            }).text(),
+        );
+
+        expect(text).toMatch(
             /exportação dos seus próprios dados existe em todos os planos/i,
+        );
+        expect(text).toMatch(
+            /repor uma cópia de segurança também existe em todos os planos/i,
         );
     });
 

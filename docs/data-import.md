@@ -291,6 +291,17 @@ mesmo `pseudonym_code`, ou uma turma com a mesma combinação
 ano/disciplina/rótulo, também conta como conflito — não apenas duplicados
 por identidade técnica.
 
+## Plano
+
+O restauro existe em todos os planos: as rotas `data-imports.*` exigem
+`module:data_backup_restore`, que o Base, o Pro e o Institucional incluem
+(migração `2027_04_05_000100`, que publica a versão seguinte de cada plano sem
+alterar as anteriores; quem contratou uma versão anterior recebe a chave pela
+regra de `ExtendedToEarlierVersions`). A chave continua na rota para que uma
+subscrição caducada ou suspensa, ou um bloqueio explícito, fechem o assistente.
+O histórico das exportações anteriores é uma chave própria,
+`data_backup_history`, do Pro e do Institucional.
+
 ## Organização de destino, tenancy e autorização
 
 A importação escreve sempre na organização atualmente resolvida
@@ -444,8 +455,6 @@ Deliberadamente fora do âmbito desta fatia (ver §101 do briefing original):
 - Cifra do ficheiro da cópia (hoje leva texto sobre alunos em claro)
 - Restauro com substituição: o restauro é só de inserção, não repõe um valor
   alterado ou apagado por engano depois da cópia
-- Restauro fora do plano Pro (`module:data_backup_restore`): a exportação
-  existe em todos os planos, o restauro não
 
 Dívida futura específica do esquema pedagógico (`ReportTemplate`,
 `calculation_snapshot_id` histórico, `enrollment_instrument_applicability`)

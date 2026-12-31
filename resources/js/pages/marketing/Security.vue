@@ -58,7 +58,7 @@ const measures = [
     {
         icon: FileCheck,
         title: 'Os dados são seus',
-        body: 'Exportação dos próprios dados em todos os planos; cópia de segurança completa e restauro no Pro. Encerrar a conta remove os dados que o identificam, depois do período de recuperação.',
+        body: 'Exportação dos próprios dados e restauro de uma cópia de segurança em todos os planos; o histórico das cópias no Pro. Encerrar a conta remove os dados que o identificam, depois do período de recuperação.',
     },
 ] as const;
 </script>

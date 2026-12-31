@@ -380,6 +380,21 @@ caso **não** entra: publica-se numa versão nova e chega a quem a contratar. Se
 incluir uma capacidade alargada, quem só a tinha por alargamento deixa de a ter — nunca foi parte do que
 contratou.
 
+## Adenda — o restauro em todos os planos
+
+**O caso.** `data_backup_restore` fechava duas linhas da Matriz ao mesmo tempo: o restauro de uma cópia e o
+histórico das cópias. O restauro passou a existir em todos os planos e o histórico ficou no Pro e no
+Institucional.
+
+**Como se fez, dentro desta adenda.** Uma chave nova, `data_backup_history`, para o histórico, e a migração
+`2027_04_05_000100`, que publica a versão seguinte de cada plano: o Base com `data_backup_restore`, o Pro e o
+Institucional com `data_backup_history`. As duas chaves entram em `ExtendedToEarlierVersions` porque passam no
+critério: alargam o plano sem tirar nada a ninguém. Um Base contratado antes passa a restaurar; um Pro
+contratado antes continua a ver o histórico, que antes lhe chegava por `data_backup_restore`.
+
+**O que fica de fora.** Uma organização que tenha `data_backup_restore` só por exceção ou por concessão
+temporária, e não pelo plano, continua a restaurar, mas o histórico das cópias passa a pedir a chave nova.
+
 ## Fora de âmbito, deliberadamente
 
 **A migração em massa de subscritores.** O `to(PlanVersion)` torna possível

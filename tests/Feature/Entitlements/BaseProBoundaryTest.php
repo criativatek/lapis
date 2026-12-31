@@ -4,7 +4,9 @@ namespace Tests\Feature\Entitlements;
 
 use App\Models\AcademicPeriod;
 use App\Models\Enrollment;
+use App\Models\Module;
 use App\Models\Organization;
+use App\Models\OrganizationModuleOverride;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
@@ -289,8 +291,9 @@ class BaseProBoundaryTest extends TestCase
 
     /**
      * Matriz §7 splits this page pair down the middle, and §20 makes the
-     * export half a property of the platform rather than a paid feature:
-     * exporting is every plan's, restoring a complete backup is Pro's.
+     * export half a property of the platform rather than a paid feature.
+     * Exporting is every plan's, and so is restoring a backup since the
+     * restore was opened to Base; the history of past exports stays Pro.
      */
     #[Test]
     public function base_still_exports_its_own_data(): void
@@ -300,14 +303,33 @@ class BaseProBoundaryTest extends TestCase
     }
 
     #[Test]
-    public function base_cannot_reach_the_restore_wizard_by_url(): void
+    public function base_reaches_the_restore_wizard(): void
     {
-        $this->actingAs($this->teacher)->get('/data-imports/create')->assertForbidden();
-        $this->actingAs($this->teacher)->post('/data-imports')->assertForbidden();
-
-        $this->onPlan('pro');
+        $this->assertTrue(app(Entitlements::class)->allowsFor($this->organization->fresh(), 'data_backup_restore'));
+        $this->assertFalse(app(Entitlements::class)->allowsFor($this->organization->fresh(), 'data_backup_history'));
 
         $this->actingAs($this->teacher)->get('/data-imports/create')->assertOk();
+        $this->actingAs($this->teacher)->post('/data-imports')->assertSessionHasErrors('file');
+
+        $this->actingAs($this->teacher)->get('/settings/profile')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('modules', fn ($modules): bool => collect($modules)->contains('data_backup_restore')));
+    }
+
+    /** The key stays on the route: an explicit lock still closes the wizard on any plan. */
+    #[Test]
+    public function an_explicit_lock_still_closes_the_restore_wizard(): void
+    {
+        $module = Module::query()->where('key', 'data_backup_restore')->firstOrFail();
+        OrganizationModuleOverride::withoutGlobalScope('organization')->create([
+            'organization_id' => $this->organization->getKey(),
+            'module_id' => $module->getKey(),
+            'enabled' => false,
+        ]);
+        app(Entitlements::class)->flush();
+
+        $this->actingAs($this->teacher)->get('/data-imports/create')->assertForbidden();
+        $this->actingAs($this->teacher)->post('/data-imports')->assertForbidden();
     }
 
     /** §7's third row: «Histórico de backups do utilizador» is Pro. */
@@ -341,7 +363,7 @@ class BaseProBoundaryTest extends TestCase
         $entitlements = app(Entitlements::class);
         $organization = $this->organization->fresh();
 
-        foreach (['calendar', 'calendar_import', 'data_backup_restore', 'advanced_analytics', 'lessons'] as $key) {
+        foreach (['calendar', 'calendar_import', 'data_backup_restore', 'data_backup_history', 'advanced_analytics', 'lessons'] as $key) {
             $this->assertTrue(
                 $entitlements->allowsFor($organization, $key),
                 "O Institucional devia herdar «{$key}» do Pro.",

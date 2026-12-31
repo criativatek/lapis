@@ -54,9 +54,13 @@ class PlanVersionPublishingTest extends TestCase
         // `collaboration_initiate` on Pro (28 → 30, counting Base's). An
         // installation that already had a version 1 keeps it untouched and gets
         // them in the next version (CollaborationCapabilitiesTest).
-        $this->assertSame(14, $this->currentVersionOf('base')->modules()->count());
-        $this->assertSame(30, $this->currentVersionOf('pro')->modules()->count());
-        $this->assertSame(36, $this->currentVersionOf('institutional')->modules()->count());
+        //
+        // The restore in every plan moves `data_backup_restore` into Base (14 → 15)
+        // and gives the history its own Pro key, `data_backup_history`, so Pro keeps
+        // the same sixteen keys over Base (30 → 31) (RestoreInEveryPlanTest).
+        $this->assertSame(15, $this->currentVersionOf('base')->modules()->count());
+        $this->assertSame(31, $this->currentVersionOf('pro')->modules()->count());
+        $this->assertSame(37, $this->currentVersionOf('institutional')->modules()->count());
 
         // Pro is Base plus 16; Institucional is Pro plus 6. Asserted as
         // containment rather than as arithmetic on the counts, because the
