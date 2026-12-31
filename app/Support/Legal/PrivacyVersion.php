@@ -32,7 +32,7 @@ final class PrivacyVersion
      * Com quantos dias de antecedência uma versão anunciada (serviço letivo, segundo prestador de IA) aparece na
      * aplicação, antes de entrar em vigor. A Política promete «avisar através da aplicação ou por email antes de produzir efeitos»: a faixa
      * aparece a partir de (data − 7 dias), a dizer a data e a dar a ler a versão que vem, e só na data é que os
-     * documentos passam a ser os novos.
+     * documentos passam a ser os novos. É uma prática interna: nenhum texto legal fixa este número de dias.
      */
     public const ADVANCE_NOTICE_DAYS = 7;
 
@@ -633,13 +633,11 @@ final class PrivacyVersion
     }
 
     /**
-     * A primeira data que a versão dos Termos com a Declaração de Responsabilidade do Utilizador pode ter. Os textos
-     * foram escritos a 2026-12-31 e só podem ser publicados depois disso; a versão muda os Termos de quem já tem
-     * conta e pede-lhe uma aceitação, por isso anuncia-se ADVANCE_NOTICE_DAYS antes («procuraremos avisar […]
-     * antes de a nova versão produzir efeitos», nos Termos em vigor). Uma data anterior não teria tido o anúncio
-     * completo e é ignorada, com um aviso no registo, como a da Educação Especial.
+     * A primeira data admissível da versão dos Termos com a Declaração de Responsabilidade do Utilizador: a partir dela,
+     * essa versão pode entrar em vigor. Uma data anterior é ignorada, com um aviso no registo, como a da Educação
+     * Especial.
      */
-    public const TERMS_RESPONSIBILITY_FIRST_DATE = '2027-01-08';
+    public const TERMS_RESPONSIBILITY_FIRST_DATE = '2027-01-01';
 
     /**
      * Enquanto verdadeiro, a versão dos Termos com a declaração conta como se não existisse (withoutTermsResponsibility):
@@ -654,9 +652,9 @@ final class PrivacyVersion
      * A partir dela os Termos têm a secção da declaração, o registo tem uma caixa única e quem já tem conta aceita uma
      * vez (`LegalAcceptance`). A Política muda uma frase (o que se regista da aceitação). Independente das outras datas.
      *
-     * ANUNCIADA com antecedência (ADVANCE_NOTICE_DAYS), como a do ensino superior. O que o código não consegue ver:
-     * uma data já tão próxima, no momento em que é definida, que o anúncio fica mais curto. O procedimento
-     * (docs/legal.md) exige definir a data com pelo menos 7 dias completos de antecedência.
+     * ANUNCIADA com antecedência (ADVANCE_NOTICE_DAYS, prática interna; o texto dos Termos não fixa um prazo), como a
+     * do ensino superior: o anúncio começa ADVANCE_NOTICE_DAYS antes da data, ou logo que a data é definida, se já
+     * estiver mais perto.
      */
     public static function describesTermsResponsibility(): bool
     {
@@ -723,7 +721,7 @@ final class PrivacyVersion
 
         if (! $memo->termsResponsibilityRefusalLogged) {
             $memo->termsResponsibilityRefusalLogged = true;
-            Log::warning('lapis.legal.terms_responsibility_effective_from ignorada: a data tem de permitir o anúncio de 7 dias depois de os textos estarem escritos.', [
+            Log::warning('lapis.legal.terms_responsibility_effective_from ignorada: é anterior à primeira data admissível.', [
                 'configured' => $at->toDateString(),
                 'first_valid' => self::TERMS_RESPONSIBILITY_FIRST_DATE,
             ]);

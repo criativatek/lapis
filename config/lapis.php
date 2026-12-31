@@ -231,8 +231,9 @@ return [
         // a ter UMA caixa de aceitação, e quem já tem conta aceita uma vez, na primeira utilização depois da data. A
         // Política passa a descrever o registo da aceitação. Vazia por defeito: sem data (ou com uma data futura,
         // inválida ou anterior a `PrivacyVersion::TERMS_RESPONSIBILITY_FIRST_DATE`) os documentos em vigor ficam byte a
-        // byte como estavam (uma data futura válida já se lê por data, antes do anúncio). Anuncia-se 7 dias antes (faixa
-        // e `?versao=proxima`): definir com pelo menos 7 dias completos de antecedência, e só com o texto final.
+        // byte como estavam (uma data futura válida já se lê por data, antes do anúncio). Primeira data admissível:
+        // 2027-01-01. Anuncia-se até 7 dias antes (faixa e `?versao=proxima`; prática interna), e define-se só com o
+        // texto final.
         'terms_responsibility_effective_from' => env('LAPIS_LEGAL_TERMS_RESPONSIBILITY_DATE'),
 
         // UMA NOVA ACEITAÇÃO, NA MESMA CAIXA, POR UMA ALTERAÇÃO FUTURA DOS TERMOS OU DO ACORDO (AAAA-MM-DD): quem aceitou

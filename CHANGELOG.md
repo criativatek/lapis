@@ -49,6 +49,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Testes da IA: `AiProviderListingTest` compara a regra com a lista publicada, data a data. `AiPhaseThreeExclusionsTest` cobre a análise dos resultados do período, a sugestão de estratégias e o aperfeiçoamento de uma secção de relatório, uma a uma: ligar uma não abre as outras; turma de apoio, ensino superior (turma ou contexto) e pedido sem turma nunca chegam ao motor, pela porta nem pela rota; uma conta excecionada também não passa as exclusões.
 - Publicação: confirmar antes, só em leitura, que a lista de subcontratantes em vigor identifica o fornecedor em uso. Se não o identificar, a IA fica indisponível a partir da publicação (falha fechada).
 
+## [0.335.21] — 2026-12-31
+
+> **A declaração de responsabilidade do utilizador pode entrar em vigor a 1 de janeiro de 2027, na mesma versão dos Termos para todos.** Sem migrações.
+
+### Termos de Utilização
+- Na versão dos Termos com a declaração (ainda não em vigor), o aviso de alterações que exijam nova aceitação passa a ser dado com uma antecedência adequada e razoável, respeitando os prazos legalmente aplicáveis, em vez de um número fixo de dias.
+
+### Interno
+- A primeira data admissível da versão dos Termos com a declaração passa a 2027-01-01. O anúncio na aplicação continua a começar até 7 dias antes, como prática interna. Os textos em vigor não mudam.
+
 ## [0.335.20] — 2026-12-31
 
 > **Uma página e uma folha para apresentar o Lapispro à escola, descritores pessoais e conteúdo por questão nas grelhas, e avisos claros antes do fim do período experimental Pro.** O encerramento de uma conta passa a eliminar também os nomes dos alunos guardados em pautas e documentos de momento. Migrações aditivas.

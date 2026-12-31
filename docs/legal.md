@@ -1135,7 +1135,7 @@ resultados) e o que cabe à HORIZONLEVEL. O documento das condições específic
 
 **Mecanismo.** `lapis.legal.terms_responsibility_effective_from` (`LAPIS_LEGAL_TERMS_RESPONSIBILITY_DATE`), **vazia
 por defeito**. Sem data, com uma data futura fora do anúncio, inválida ou anterior a
-`PrivacyVersion::TERMS_RESPONSIBILITY_FIRST_DATE` (2027-01-08, recusada com aviso no registo) tudo fica byte a byte
+`PrivacyVersion::TERMS_RESPONSIBILITY_FIRST_DATE` (2027-01-01, recusada com aviso no registo) tudo fica byte a byte
 como estava — documentos, versões, registo, props (`TermsResponsibilityLegalVersionTest`, `TransversalAcceptanceTest`).
 
 - **Anúncio de 7 dias** (`PrivacyVersion::ADVANCE_NOTICE_DAYS`): a faixa diz a data (`privacy_notice_terms_responsibility`,
@@ -1235,9 +1235,9 @@ garante a ordem). Mudar o texto da remissão obriga a mudar o sufixo (`the_remis
 - *Sala de Aula* (desligada em produção): uma alteração recusada por condições por aceitar fica na fila e diz o motivo,
   mas a Sala de Aula não tem ligação para as aceitar. Acrescentá-la é pré-requisito para a ligar.
 
-- *Nova aceitação por uma alteração futura dos Termos ou do Acordo* (`*_ACCEPTANCE_REQUIRED_FROM`): o anúncio de 7 dias
+- *Nova aceitação por uma alteração futura dos Termos ou do Acordo* (`*_ACCEPTANCE_REQUIRED_FROM`): o aviso prévio
   que os Termos prometem não é gerado por estas chaves. Antes de as usar: (1) publicar a versão nova do documento com a
-  sua data, com pelo menos 7 dias de antecedência e a faixa própria dessa versão; (2) adaptar o texto do ecrã de
+  sua data, com antecedência (por prática interna, pelo menos 7 dias) e a faixa própria dessa versão; (2) adaptar o texto do ecrã de
   reconfirmação (hoje fala só da declaração) para dizer o que mudou; (3) definir a chave com a data da versão, que só
   pede a aceitação quando essa versão entra em vigor.
 - *Mudança futura do texto da declaração*: é uma versão nova. Mudar o texto, mudar a data
@@ -1246,11 +1246,12 @@ garante a ordem). Mudar o texto da remissão obriga a mudar o sufixo (`the_remis
   a versão); por isso, uma mudança do texto deve vir com um mecanismo de versões da declaração antes de ser feita —
   fica como seguimento.
 
-**Data — procedimento.** A primeira data admissível é **2027-01-08** (`PrivacyVersion::TERMS_RESPONSIBILITY_FIRST_DATE`).
-A data define-se com pelo menos 7 dias completos de antecedência, para o anúncio os durar: definida no dia D-8 ou
-antes, o anúncio começa às 00:00 de D-7; definida mais tarde, a data é o dia da configuração + 8. O código recusa datas anteriores a 2027-01-08, mas não vê uma data que já esteja dentro dos 7 dias
-quando é definida: essa verificação é humana (como na Educação Especial). A data aplica-se fora do horário letivo e fora
-da janela das cópias.
+**Data — procedimento.** A primeira data admissível é **2027-01-01** (`PrivacyVersion::TERMS_RESPONSIBILITY_FIRST_DATE`):
+a partir dela, a versão dos Termos com a declaração pode entrar em vigor. O código recusa datas anteriores a 2027-01-01.
+O anúncio na aplicação começa `ADVANCE_NOTICE_DAYS` (7, prática interna) antes da data ou, se a data for definida mais
+perto, logo que é definida; o texto dos Termos com a declaração não fixa um número de dias («uma antecedência adequada
+e razoável, respeitando os prazos legalmente aplicáveis»). A data aplica-se fora do horário letivo e fora da janela das
+cópias.
 
 ## Pontos que continuam a exigir validação jurídica
 
