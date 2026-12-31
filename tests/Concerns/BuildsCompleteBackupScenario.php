@@ -235,11 +235,7 @@ trait BuildsCompleteBackupScenario
             $this->subscribeOrganizationTo($destination, 'pro');
         }
 
-        $response = $this->actingAs($user)->withSession(['organization_id' => $destination->id])->post('/data-imports', ['file' => $file]);
-        if (getenv('DEBUG_UPLOAD')) {
-            fwrite(STDERR, $response->status().' '.$response->headers->get('Location').' '.json_encode(session()->all()).' '.json_encode(DataImport::withoutGlobalScope('organization')->get(['id', 'organization_id', 'status'])).PHP_EOL);
-        }
-        $response->assertSessionHasNoErrors();
+        $this->actingAs($user)->withSession(['organization_id' => $destination->id])->post('/data-imports', ['file' => $file])->assertSessionHasNoErrors();
 
         return DataImport::withoutGlobalScope('organization')->where('organization_id', $destination->id)->latest('id')->firstOrFail();
     }
