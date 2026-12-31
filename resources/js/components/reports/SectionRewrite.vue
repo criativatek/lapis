@@ -10,7 +10,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
-import { personalAiSentence } from '@/lib/personalAi';
+import { writingAssistantUnavailableSentence } from '@/lib/writingAssistant';
 
 export type WritingModeOption = { value: string; label: string; description: string };
 
@@ -45,12 +45,6 @@ defineProps<{
 
 const emit = defineEmits<{ request: [mode: string] }>();
 
-const unavailableText: Record<string, string> = {
-    plan: 'O apoio à redação faz parte dos planos Pro e Institucional.',
-    provider: 'O apoio à redação não está configurado nesta instalação.',
-    off: 'O apoio à redação não está ativado nesta instalação.',
-    excluded: 'O apoio à redação não está disponível neste relatório.',
-};
 </script>
 
 <template>
@@ -59,9 +53,9 @@ const unavailableText: Record<string, string> = {
     <span
         v-else-if="!available"
         class="text-xs text-muted-foreground"
-        :title="unavailableText[reason ?? ''] ?? personalAiSentence(reason) ?? undefined"
+        :title="writingAssistantUnavailableSentence(reason) || undefined"
     >
-        {{ unavailableText[reason ?? ''] ?? personalAiSentence(reason) ?? '' }}
+        {{ writingAssistantUnavailableSentence(reason) }}
     </span>
 
     <DropdownMenu v-else>
