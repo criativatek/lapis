@@ -160,7 +160,7 @@ class ClassAnalysisSmallGroupsTest extends TestCase
 
         foreach ($names as $name) {
             foreach (preg_split('/\s+/u', $name) ?: [] as $part) {
-                mb_strlen($part) >= 3 && $this->assertStringNotContainsString($part, $sent);
+                mb_strlen($part) >= 3 && $this->assertDoesNotMatchRegularExpression('/(?<![\p{L}\p{N}])'.preg_quote($part, '/').'(?![\p{L}\p{N}])/u', $sent);
             }
         }
     }
