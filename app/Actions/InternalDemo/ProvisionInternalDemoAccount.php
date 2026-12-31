@@ -288,7 +288,7 @@ class ProvisionInternalDemoAccount
             'turma' => $class !== null,
             'alunos' => $class !== null && $class->enrollments()->exists(),
             'primeiro_elemento' => $class !== null && $class->instruments()->where('title', self::FIRST_INSTRUMENT)->exists(),
-            'elemento_periodo_em_curso' => $class !== null && $year !== null && $this->hasSecondInstrument($class, $this->currentPeriod($year)),
+            'elemento_periodo_em_curso' => $year !== null && $class !== null && $this->hasSecondInstrument($class, $this->currentPeriod($year)),
             'relatorio' => $class !== null && $this->draftReport($class) !== null,
         ];
     }
