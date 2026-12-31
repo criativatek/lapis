@@ -7,7 +7,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
 
 /**
- * «Atualizámos as condições de utilização do LÁPISPRO»: para quem já tinha conta, uma vez, na primeira
+ * «Atualizámos as condições de utilização do Lapispro»: para quem já tinha conta, uma vez, na primeira
  * utilização depois da entrada em vigor. A mesma caixa única do registo e «Aceitar e continuar».
  *
  * Quem não quer aceitar agora não fica preso: continua a consultar e exportar os seus dados, ou pede o
@@ -16,7 +16,7 @@ import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
  */
 defineOptions({
     layout: {
-        title: 'Atualizámos as condições de utilização do LÁPISPRO',
+        title: 'Atualizámos as condições de utilização do Lapispro',
         description:
             'Clarificámos as responsabilidades associadas à utilização da plataforma e à proteção dos dados pessoais. Pode consultar os documentos atualizados através das ligações abaixo.',
     },
