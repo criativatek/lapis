@@ -380,6 +380,28 @@ caso **não** entra: publica-se numa versão nova e chega a quem a contratar. Se
 incluir uma capacidade alargada, quem só a tinha por alargamento deixa de a ter — nunca foi parte do que
 contratou.
 
+## Adenda — o restauro em todos os planos
+
+**O caso.** `data_backup_restore` fechava duas linhas da Matriz ao mesmo tempo: o restauro de uma cópia e o
+histórico das cópias. O restauro passou a existir em todos os planos e o histórico ficou no Pro e no
+Institucional.
+
+**Como se fez, dentro desta adenda.** Uma chave nova, `data_backup_history`, para o histórico, e a migração
+`2027_04_05_000100`, que publica a versão seguinte de cada plano: o Base com `data_backup_restore`, o Pro e o
+Institucional com `data_backup_history`. As duas chaves entram em `ExtendedToEarlierVersions` porque passam no
+critério: alargam o plano sem tirar nada a ninguém. Um Base contratado antes passa a restaurar; um Pro
+contratado antes continua a ver o histórico, que antes lhe chegava por `data_backup_restore`.
+
+**As exceções e as concessões.** Quem tinha `data_backup_restore` por uma exceção da organização ou por uma
+concessão temporária (e não pelo plano) tinha também o histórico. A migração dá a cada uma dessas exceções, e
+a cada concessão, voucher ou modelo de concessão, a chave `data_backup_history` com o mesmo sentido e as
+mesmas datas, para a separação não tirar o histórico a ninguém.
+
+**Os limites do Base.** Abrir o restauro ao Base tornou alcançável um caminho que nunca consultava os limites
+de turmas e de alunos ativos (o Pro e o Institucional não têm limite). O restauro passou a respeitá-los: a
+pré-visualização recusa o que já se sabe que os ultrapassa, e a confirmação mede o uso antes e depois de
+gravar e desfaz tudo se o restauro o fizer passar do limite.
+
 ## Fora de âmbito, deliberadamente
 
 **A migração em massa de subscritores.** O `to(PlanVersion)` torna possível

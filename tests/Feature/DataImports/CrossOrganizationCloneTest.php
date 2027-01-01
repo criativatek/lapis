@@ -542,7 +542,7 @@ class CrossOrganizationCloneTest extends PedagogicalRoundTripTest
         // realignment (Matriz §7). This test is about what a clone DOES, so
         // the destination is put on a plan that reaches the wizard; the gate
         // itself is asserted in DataImportEntitlementTest.
-        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_history')) {
             $this->subscribeOrganizationTo($destination, 'pro');
         }
 

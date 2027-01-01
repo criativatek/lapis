@@ -19,6 +19,7 @@ use App\Services\Assessment\Moments\ConvertLegacyAssessmentRecords;
 use App\Services\Audit\AuditLog;
 use App\Services\Classes\ClassTeachingHistory;
 use App\Services\Import\Backup\BuildImportPlan;
+use App\Services\Import\Backup\RestoreLimits;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
 use App\Support\Import\Backup\ImportNoLongerConfirmableException;
@@ -96,6 +97,7 @@ class ExecuteDataImport
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
+        private readonly RestoreLimits $restoreLimits,
     ) {}
 
     /**
@@ -179,6 +181,10 @@ class ExecuteDataImport
             if ($plan['subject_pending'] > 0) {
                 throw new RestoreBlockedException([(string) __('Há disciplinas com o mesmo nome nesta cópia e não é possível saber, com segurança, a qual pertencem algumas turmas, perfis ou domínios. Indique a correspondência em «Disciplinas com o mesmo nome».')]);
             }
+
+            // The plan's limits, measured for real: the usage before any writer, compared
+            // with the usage after the last one (`RestoreLimits`).
+            $usageBefore = $this->restoreLimits->usage($organization);
 
             // After the blocking check, before any writer: the recovered records are back
             // by the time their dependents are written, and every writer sees them as
@@ -421,6 +427,15 @@ class ExecuteDataImport
                 $classModels['byUlid'], $enrollmentSummary['byUlid'], $structure['periodsByUlid'],
                 $this->recordsWriter->evidenceRecordUlids,
             );
+
+            // After the last writer, inside the transaction: if this restore made the active
+            // classes or students grow past the plan's limit, nothing of it stays. Like the
+            // lesson numbers, a refusal and not a failure — the import stays confirmable.
+            $overLimit = $this->restoreLimits->exceededAfter($organization, $usageBefore);
+
+            if ($overLimit !== []) {
+                throw new RestoreBlockedException($overLimit);
+            }
 
             $summary = [
                 'classes' => $this->tally($rows['classes'], $classModels['createdCount']),

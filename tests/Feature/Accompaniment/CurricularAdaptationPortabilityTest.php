@@ -109,7 +109,7 @@ class CurricularAdaptationPortabilityTest extends TestCase
         $destination = $actor->personalOrganization();
         $this->grantAccompaniment($destination);
 
-        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_history')) {
             $this->subscribeOrganizationTo($destination, 'pro');
         }
 

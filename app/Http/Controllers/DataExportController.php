@@ -33,8 +33,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * and a copy of their data. So the two rows are honoured separately: a Base
  * organization always sees what it can still download, and the LIST OF PAST
  * EXPORTS — including the expired ones, which are a record of backups taken
- * rather than a way to obtain data — is the part `data_backup_restore` gates.
- * Restoring one of them is gated on the route (routes/web.php, data-imports).
+ * rather than a way to obtain data — is the part `data_backup_history` gates.
+ * Restoring one of them is gated on the route (routes/web.php, data-imports,
+ * `data_backup_restore`), which every plan holds.
  *
  * `download()` streams binary bytes, which an Inertia XHR response cannot
  * represent — so this page never triggers it via `router.post()`. Generating
@@ -58,7 +59,7 @@ class DataExportController extends Controller
         $organization = $this->currentOrganization->get();
         $user = $this->user();
 
-        $keepsHistory = $this->entitlements->allows('data_backup_restore');
+        $keepsHistory = $this->entitlements->allows('data_backup_history');
 
         return Inertia::render('data-exports/Index', [
             'exports' => DataExport::query()

@@ -581,6 +581,7 @@
         "modules": [
             "collaboration",
             "collaboration_initiate",
+            "data_backup_history",
             "assessment_profiles",
             "classes",
             "students",
@@ -1023,6 +1024,7 @@
         "modules": [
             "collaboration",
             "collaboration_initiate",
+            "data_backup_history",
             "assessment_profiles",
             "classes",
             "students",
@@ -1355,6 +1357,7 @@
             "student_progress",
             "reports",
             "calendar",
+            "data_backup_restore",
             "help_assistant"
         ],
         "readOnlyModules": []

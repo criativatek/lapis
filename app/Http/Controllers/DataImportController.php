@@ -15,6 +15,7 @@ use App\Services\Import\Backup\SubjectAmbiguity;
 use App\Services\Import\Backup\ValidateBackupPayload;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
+use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Conditions;
 use App\Support\Import\Backup\BackupValidationException;
 use App\Support\Import\Backup\ImportNoLongerConfirmableException;
@@ -84,6 +85,25 @@ class DataImportController extends Controller
      */
     private const array RECOVERABLE_DOMAINS = ['evidence_records', 'interventions', 'instruments', 'assessment_profiles'];
 
+    /**
+     * The areas behind a capability of their own, and the backup domains that live in each
+     * (a trailing `*` is a prefix). See `areaNotices()`.
+     *
+     * @var array<string, array{0: string, 1: list<string>}>
+     */
+    private const array AREAS = [
+        'lessons' => ['Aulas e Sumários', [
+            'class_groups', 'class_group_memberships', 'recurring_lesson_slots', 'cancelled_lesson_occurrences',
+            'lessons', 'lesson_summaries', 'lesson_plans', 'lesson_attendances', 'lesson_reminders',
+            'lesson_outcome_rectifications', 'lesson_sequences', 'timetable_activities', 'timetable_activity_occurrences',
+        ]],
+        'accompaniment' => ['Educação Especial e Inclusão', [
+            'accompaniment*', 'student_goals', 'diary_tags', 'student_pedagogical_profiles',
+            'student_notebook_entries', 'pedagogical_resources',
+        ]],
+        'higher_education' => ['Ensino Superior', ['higher_education_*']],
+    ];
+
     public function __construct(
         protected DataImportTempStorage $storage,
         protected ReadBackupUpload $reader,
@@ -93,6 +113,7 @@ class DataImportController extends Controller
         protected CurrentOrganization $currentOrganization,
         protected RetentionPolicy $retentionPolicy,
         protected AuditLog $audit,
+        protected Entitlements $entitlements,
     ) {}
 
     public function create(): Response
@@ -207,7 +228,42 @@ class DataImportController extends Controller
             ],
             'destination' => ['name' => $organization->name, 'type' => $organization->type->value],
             'plan' => $plan,
+            'areaNotices' => $plan === null ? [] : $this->areaNotices($plan['counts']),
         ]);
+    }
+
+    /**
+     * The areas this restore writes into that the organization's plan does not open. The
+     * rows are written all the same — a backup restores whole, and what it brings is the
+     * teacher's — but the teacher is told where they will not see them (since the restore
+     * is open to every plan, a Base account restoring a Pro copy is the ordinary case).
+     *
+     * @param  array<string, array<string, int>>  $counts
+     * @return list<string>
+     */
+    protected function areaNotices(array $counts): array
+    {
+        $notices = [];
+
+        foreach (self::AREAS as $module => [$label, $domains]) {
+            if ($this->entitlements->canRead($module)) {
+                continue;
+            }
+
+            $new = 0;
+
+            foreach ($counts as $domain => $tally) {
+                if (in_array($domain, $domains, true) || collect($domains)->contains(fn (string $prefix): bool => str_ends_with($prefix, '*') && str_starts_with($domain, rtrim($prefix, '*')))) {
+                    $new += (int) ($tally['new'] ?? 0);
+                }
+            }
+
+            if ($new > 0) {
+                $notices[] = __('«:area» não faz parte do plano desta conta: :count registo(s) desta área ficam guardados e voltam a sair nas exportações, mas só aparecem quando a área estiver disponível.', ['area' => $label, 'count' => (string) $new]);
+            }
+        }
+
+        return $notices;
     }
 
     public function confirm(Request $request, DataImport $dataImport, UsageRecorder $usage, CurrentOrganization $currentOrganization): RedirectResponse

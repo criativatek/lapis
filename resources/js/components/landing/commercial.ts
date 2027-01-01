@@ -78,7 +78,7 @@ export const PLAN_COPY: Record<string, PlanCommercial> = {
             'Relatórios essenciais',
             'Calendário do ano letivo, com acontecimentos manuais',
             'Aceitar convites, receber e responder a pedidos de colaboração, e preparar pedidos para enviar por fora',
-            'Exportação dos próprios dados',
+            'Exportação dos próprios dados e restauro de uma cópia de segurança',
         ],
         boundary: 'Base regista e mostra.',
     },
@@ -112,7 +112,7 @@ export const PLAN_COPY: Record<string, PlanCommercial> = {
             'Ligações para os alunos fazerem a autoavaliação',
             'Preenchimento da grelha do INOVAR',
             'Convidar colegas, iniciar pedidos diretos e partilhar a configuração de avaliação',
-            'Cópia de segurança completa, restauro e histórico de backups',
+            'Registo das cópias de segurança anteriores',
         ],
         aiFeatures: [
             'IA pedagógica: sugere estratégias e ajuda a aperfeiçoar relatórios',
@@ -329,13 +329,18 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
         modules: ['ai_assistance', 'report_pedagogical_analysis'],
         ai: 'reports',
     },
-    // The half of §7 that IS paid. Exporting your own data has no row at all
-    // and no key behind it — §20 makes portability a property of the platform
-    // — so the label names restoring and the history, never «exportação», and
-    // LandingCompare's footnote says the other half is in every plan.
+    // §7, row by row. Exporting your own data has no row at all and no key
+    // behind it — §20 makes portability a property of the platform. Restoring
+    // a backup is in every plan and says so; the history of past backups is
+    // the half that stays Pro. Neither label names «exportação», and
+    // LandingCompare's footnote says the export is in every plan.
     {
-        label: 'Restauro de cópia de segurança e histórico de backups',
+        label: 'Restauro de cópia de segurança',
         modules: ['data_backup_restore'],
+    },
+    {
+        label: 'Registo das cópias de segurança anteriores',
+        modules: ['data_backup_history'],
     },
     { label: 'Gestão de vários professores', modules: ['institution_admin'] },
     { label: 'Gestão de licenças', modules: [], planned: ['institutional'] },

@@ -64,9 +64,10 @@ class PlanVersionRollbackSafetyTest extends TestCase
         $this->assertFalse(Schema::hasColumn('organization_subscriptions', 'plan_version_id'));
 
         // And the composition really is back, not merely the empty tables.
-        // (14 and 30 since 0.242.0: a fresh installation's version 1 carries the collaboration capabilities.)
-        $this->assertSame(14, DB::table('module_plan')->where('plan_id', $this->planId('base'))->count());
-        $this->assertSame(30, DB::table('module_plan')->where('plan_id', $this->planId('pro'))->count());
+        // (14 and 30 since 0.242.0: a fresh installation's version 1 carries the collaboration capabilities;
+        // 15 and 31 since the restore is in every plan and the history of the copies has its own Pro key.)
+        $this->assertSame(15, DB::table('module_plan')->where('plan_id', $this->planId('base'))->count());
+        $this->assertSame(31, DB::table('module_plan')->where('plan_id', $this->planId('pro'))->count());
 
         // Re-applicable, which is what makes it a rollback rather than a
         // one-way door.
