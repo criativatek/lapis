@@ -92,7 +92,7 @@ class RestoreLimits
 
             // Só uma cópia antiga não diz que turmas estavam arquivadas.
             if (($canonical['classes_say_archived'] ?? false) !== true) {
-                $reasons[0] .= ' '.__('Esta cópia é anterior e não diz que turmas estavam arquivadas: depois de a restaurar, arquive as de anos anteriores, que deixam de contar para os limites.');
+                $reasons[0] .= ' '.__('Esta cópia é anterior e não diz que turmas estavam arquivadas: pode restaurá-la num plano com mais lugares e, depois, arquivar as de anos anteriores, que deixam de contar para os limites.');
             }
         }
 

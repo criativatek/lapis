@@ -161,7 +161,7 @@ class RestoreOnBasePlanTest extends TestCase
         $this->actingAs($teacher)->withSession(['organization_id' => $destination->id])
             ->get("/data-imports/{$import->ulid}")
             ->assertInertia(fn ($page) => $page->where('plan.blocking', fn ($blocking): bool => str_contains((string) collect($blocking)->first(), 'A cópia tem 3 turma(s) ativa(s).')
-                && str_contains((string) collect($blocking)->first(), 'arquive as de anos anteriores')));
+                && str_contains((string) collect($blocking)->first(), 'arquivar as de anos anteriores')));
     }
 
     /** A mesma cópia como a escrevia uma versão anterior: turmas sem `archived_at`. */
