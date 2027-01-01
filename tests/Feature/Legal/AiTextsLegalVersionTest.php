@@ -21,7 +21,7 @@ use Tests\TestCase;
  * Uma data, vazia por defeito: `lapis.legal.ai_texts_effective_from`. Sem ela (ou com uma data futura, inválida ou
  * anterior à primeira admissível) os documentos são byte a byte os de antes. Com ela, e só com a versão que identifica
  * o fornecedor também em vigor:
- *   - a Política muda cinco parágrafos da secção «Inteligência artificial» e acrescenta um;
+ *   - a Política muda cinco parágrafos da secção «Inteligência artificial» e acrescenta dois;
  *   - o Acordo acrescenta um parágrafo ao objeto e outro aos subcontratantes;
  *   - os Termos acrescentam os limites de utilização da IA;
  *   - a lista de subcontratantes completa a entrada da Anthropic.
@@ -43,12 +43,13 @@ class AiTextsLegalVersionTest extends TestCase
                 ],
                 'A) NO CONTEXTO QUE O LAPISPRO MONTA, informação pedagógica pode ser enviada ao fornecedor de IA. Conforme a funcionalidade, isso pode incluir resultados já calculados pelo Lapispro, classificações e outros resultados estruturados quando são o objeto da análise, os nomes dos domínios e critérios de avaliação, indicadores de evolução e de tendência, a autoavaliação registada por um aluno em forma estruturada, contagens de registos por tipo, e o tipo, o estado e outras características estruturadas das estratégias e intervenções, pela designação do catálogo. Sem esses dados, estas funcionalidades não teriam objeto.' => [
                     'A) NO CONTEXTO QUE O LAPISPRO MONTA, informação pedagógica pode ser enviada ao fornecedor de IA. Conforme a funcionalidade, isso pode incluir resultados já calculados pelo Lapispro, classificações e outros resultados estruturados quando são o objeto da análise, os domínios de avaliação — pelo nome, quando é uma designação curricular habitual, e como «Domínio 1», «Domínio 2» nos restantes casos —, indicadores de evolução e de tendência, a autoavaliação registada por um aluno em forma estruturada e a família genérica das estratégias já aplicadas, como «Apoio pedagógico». As medidas que revelam uma necessidade específica — por exemplo, as seletivas e adicionais, as de natureza psicológica ou psicopedagógica e as adaptações ao processo de avaliação — não são enviadas nem contadas, e o pedido não indica que existem. Sem esses dados, estas funcionalidades não teriam objeto.',
+                    'Na análise da estatística da turma são enviados apenas valores agregados da turma, sem qualquer linha por aluno; quando uma contagem é pequena, o grupo a que pertence não é enviado ou segue apenas como «menos de 3».',
                 ],
                 'TAMBÉM NÃO É INCLUÍDO NESSE CONTEXTO o texto livre que o professor escreveu sobre um aluno em registos já guardados: a descrição de um registo de acompanhamento, o título, o objetivo e a descrição de uma estratégia ou intervenção, e observações equivalentes. É nesses campos que, na prática, pode aparecer informação sensível — saúde, acompanhamento clínico, necessidades específicas, contexto familiar ou social — e por isso a síntese de acompanhamento e a sugestão de estratégias recebem em vez disso categorias, estados e contagens. É uma limitação deliberada destas funcionalidades.' => [
                     'TAMBÉM NÃO É INCLUÍDO NESSE CONTEXTO o texto livre que o professor escreveu sobre um aluno em registos já guardados: a descrição de um registo de acompanhamento, o título, o objetivo e a descrição de uma estratégia ou intervenção, e observações equivalentes. É nesses campos que, na prática, pode aparecer informação sensível — saúde, acompanhamento clínico, necessidades específicas, contexto familiar ou social — e por isso a sugestão de estratégias recebe em vez disso apenas a família genérica das estratégias já aplicadas. É uma limitação deliberada desta funcionalidade.',
                 ],
                 'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — por exemplo, a pergunta ao assistente, o objetivo de uma sugestão de estratégia, o corpo de uma secção de relatório ou o rascunho da descrição de uma ocorrência — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Nesses campos mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos.' => [
-                    'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — por exemplo, a pergunta ao assistente, o objetivo de uma sugestão de estratégia ou o corpo de uma secção de relatório — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Na pergunta ao assistente e no objetivo de uma estratégia mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos. Numa secção de relatório, que fala de alunos pelo nome, não lhe pedimos que os retire: os nomes que a aplicação conhece são substituídos antes do envio, como se descreve a seguir.',
+                    'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — por exemplo, a pergunta ao assistente, o objetivo de uma sugestão de estratégia ou o corpo de uma secção de relatório — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Nesses campos mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos. Numa secção de relatório, os nomes que a aplicação conhece são substituídos antes do envio, como se descreve a seguir.',
                 ],
                 'O aperfeiçoamento da redação — de uma secção de relatório ou da descrição de uma ocorrência — tem, além do descrito acima, uma proteção própria e mais restritiva, porque aí a IA não precisa de saber número nenhum: o que sai é apenas o texto que está a ser reescrito, com os números, as datas e as horas desse texto substituídos por marcadores, e sem os restantes dados do relatório ou do registo. O que volta é comparado com o que saiu e é recusado se algum valor tiver sido alterado. No caso de uma ocorrência, o que é enviado é o rascunho que está a escrever, antes de ser guardado; as descrições de registos já guardados não são enviadas. Esta proteção é destas funcionalidades e não descreve as restantes.' => [
                     'O aperfeiçoamento da redação de uma secção de relatório tem, além do descrito acima, uma proteção própria e mais restritiva, porque aí a IA não precisa de saber número nenhum: o que sai é apenas o texto da secção que está a ser reescrita, com os números, as datas e as horas desse texto substituídos por marcadores, e sem os restantes dados do relatório. O que volta é comparado com o que saiu e é recusado se algum valor tiver sido alterado. Esta proteção é desta funcionalidade e não descreve as restantes.',
@@ -283,6 +284,21 @@ class AiTextsLegalVersionTest extends TestCase
             $this->assertSame($expected, $this->sections($after[$document]), "«{$document}» mudou mais (ou menos) do que o aprovado.");
             $this->assertSame(array_diff_key($built, ['sections' => true, 'effective_from' => true]), array_diff_key($after[$document], ['sections' => true, 'effective_from' => true]));
         }
+    }
+
+    /** A frase do modo só agregado é da análise da estatística da turma e de mais nenhuma funcionalidade. */
+    #[Test]
+    public function the_aggregate_only_sentence_is_scoped_to_the_class_statistics_analysis(): void
+    {
+        $this->date(self::DATE);
+
+        $ai = implode(' ', $this->sections(LegalDocuments::privacy())['Inteligência artificial']);
+
+        $this->assertSame(1, substr_count($ai, 'apenas valores agregados'));
+        $this->assertSame(1, substr_count($ai, 'Na análise da estatística da turma são enviados apenas valores agregados da turma'));
+
+        $this->date(null);
+        $this->assertStringNotContainsString('apenas valores agregados', implode(' ', $this->sections(LegalDocuments::privacy())['Inteligência artificial']));
     }
 
     #[Test]
