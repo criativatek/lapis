@@ -518,6 +518,48 @@ errada levantava um aviso do PHP que a aplicação transformava numa página de 
 do ficheiro: uma alteração feita à mão que mantenha o JSON válido passa pela validação linha a linha (lista
 branca, tipos, limites, referências, âmbito), mas não é detetada como alteração.
 
+## Cópia protegida com palavra-passe (invólucro, sem mudança de esquema)
+
+A cifra é um **invólucro** à volta da cópia normal: o `backup-lapis.json` e o resto do ZIP
+não mudam, e o esquema também não. Está em `App\Support\Backup\EncryptedBackup`.
+
+**Formato aberto, que se abre sem o Lapispro.** ZIP com AES-256 (WinZip AE-2), que o
+7-Zip, o PeaZip, o WinZip, o Keka e o `7z` de Linux abrem. O ficheiro descarregado é um
+ZIP **sem cifra** com três entradas:
+
+| Entrada | O que é |
+|---|---|
+| `LEIA-ME.txt` | como abrir, sem dados pessoais |
+| `copia-cifrada.zip` | ZIP com AES-256 cuja palavra-passe é a **chave de recuperação**; uma só entrada, `copia-lapispro.zip`, que é a cópia normal inteira (folha de cálculo, JSON, PDF, README), para que nem os nomes dos ficheiros de dentro fiquem à vista |
+| `abrir-com-palavra-passe.zip` | ZIP com AES-256 cuja palavra-passe é a do **professor**; leva `chave-de-recuperacao.txt` |
+
+- **Duas portas, uma cifra dos dados.** Com a chave de recuperação abre-se
+  `copia-cifrada.zip`; com a palavra-passe abre-se `abrir-com-palavra-passe.zip`, lê-se a
+  chave e abre-se `copia-cifrada.zip` com ela.
+- **Chave de recuperação:** 40 símbolos base32 de Crockford em oito grupos de cinco — 38 ao
+  acaso (190 bits) e 2 de controlo (uma chave mal escrita é recusada em 1023 de cada 1024 casos) —, gerada no momento ou
+  trazida de uma cópia anterior, mostrada uma vez e nunca guardada. Sendo a palavra-passe dos
+  dados, a derivação fraca do formato (PBKDF2-SHA1, 1000 iterações) não a enfraquece.
+  Reutilizada em várias cópias, a palavra-passe mais fraca dessas cópias abre-as todas.
+- **Palavra-passe do professor:** 12 a 99 caracteres ASCII imprimíveis, com pelo menos cinco
+  diferentes. Sem acentos nem «ç» e até 99 porque o 7-Zip para Windows lê a palavra-passe na
+  página de códigos do sistema e corta-a aos 99; com outra regra a cópia deixaria de abrir
+  fora do Lapispro. Os espaços nas pontas contam (não passam pelo `TrimStrings`). A porta que
+  abre é tão forte como ela.
+- **Integridade e forma:** o AE-2 autentica cada entrada (HMAC-SHA1); o ZIP exterior tem CRC.
+  Só se aceita a forma exata que a aplicação escreve: três entradas exteriores sem cifra, os dois
+  ZIP guardados sem compressão e não maiores do que o pacote (nada se expande antes de o segredo
+  ser verificado) e, dentro de cada um, uma só entrada com AES-256 (nunca em claro nem com a
+  cifra antiga do ZIP; a da chave com 1 KB no máximo). O resto é «danificado».
+- **Nunca em claro por engano:** a cópia é selada antes de a exportação ficar pronta; uma falha
+  deixa a exportação falhada e nada no disco.
+- **Nada se guarda:** a palavra-passe e a chave passam pela memória do servidor ao cifrar e
+  ao restaurar; não vão para a base de dados, para os registos nem para a sessão
+  (`dontFlash`). O ZIP em claro é apagado logo a seguir a ser cifrado; no restauro, a cópia
+  aberta é um ficheiro temporário apagado no fim da leitura.
+- **Compatibilidade:** uma cópia sem proteção, de qualquer versão, restaura como antes. A
+  cópia protegida é reconhecida pelas entradas, não pelo nome.
+
 ## O que nunca é importado
 
 Além do que já está documentado em [docs/data-import.md](data-import.md#o-que-nunca-é-importado):

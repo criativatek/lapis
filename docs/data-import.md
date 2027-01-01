@@ -79,6 +79,19 @@ antigo é o que torna o mesmo backup seguro de importar duas vezes, e o que
 fecha a corrida de dois pedidos de confirmação em simultâneo — o segundo
 encontra `canBeConfirmed() === false` sob o mesmo bloqueio e recusa.
 
+## Cópias protegidas com palavra-passe
+
+O carregamento aceita também a cópia protegida (`EncryptedBackup`, descrita em
+[backup-schema.md](backup-schema.md)). O campo `secret` leva a palavra-passe **ou** a chave
+de recuperação: um valor com a forma de uma chave é tentado primeiro como chave e, se não
+abrir, como palavra-passe. Sem segredo, ou com um que não abre a cópia, a resposta é um erro
+no campo do segredo; uma cópia alterada é «danificada». A cópia aberta é um ficheiro
+temporário ao lado do carregamento, lido como qualquer outra cópia e apagado logo a seguir;
+o ficheiro guardado até ao fim da importação é o protegido, e a análise do ficheiro
+(`canonical_snapshot`) fica, como em qualquer restauro, cifrada com a chave da aplicação até
+confirmar, cancelar ou expirar. O evento `data_import.uploaded` diz se a cópia vinha
+protegida.
+
 ## Segurança de ficheiro
 
 `App\Services\Import\Backup\ReadBackupUpload` nunca chama
@@ -505,7 +518,9 @@ Deliberadamente fora do âmbito desta fatia (ver §101 do briefing original):
 - Assinatura criptográfica do backup (o ZIP só tem a soma de verificação de
   cada entrada: deteta um ficheiro danificado, não uma alteração feita à mão
   que mantenha o JSON válido)
-- Cifra do ficheiro da cópia (hoje leva texto sobre alunos em claro)
+- A cópia protegida com palavra-passe usa a derivação do formato ZIP (PBKDF2-SHA1, 1000
+  iterações) na porta da palavra-passe: é tão forte como a palavra-passe escolhida (mínimo
+  de 12 caracteres); a chave de recuperação, aleatória, não tem essa fraqueza
 - Restauro com substituição só para pontuações, comentários sobre alunos e o
   texto dos registos; o resto de um registo alterado depois da cópia continua a
   ficar como está

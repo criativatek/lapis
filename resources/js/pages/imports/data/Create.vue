@@ -3,8 +3,21 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
-const form = useForm<{ file: File | null }>({ file: null });
+const form = useForm<{ file: File | null; secret: string }>({
+    file: null,
+    secret: '',
+});
+
+// A protected copy is recognised by the server; the field shows up with the
+// file, and stays open once the server asked for it.
+const askSecret = computed(
+    () =>
+        (form.file !== null && form.file.name.toLowerCase().endsWith('.zip')) ||
+        Boolean(form.errors.secret),
+);
 
 const fileName = computed(() => form.file?.name ?? null);
 
@@ -28,7 +41,10 @@ function onFile(event: Event): void {
 }
 
 function submit(): void {
-    form.post('/data-imports', { forceFormData: true });
+    form.post('/data-imports', {
+        forceFormData: true,
+        onFinish: () => form.reset('secret'),
+    });
 }
 </script>
 
@@ -95,8 +111,8 @@ function submit(): void {
                 </p>
 
                 <p id="import-file-hint" class="text-xs text-muted-foreground">
-                    Aceita o ZIP completo de uma exportação do Lapispro, ou apenas
-                    o ficheiro backup-lapis.json. O ficheiro é guardado
+                    Aceita o ZIP completo de uma exportação do Lapispro, ou
+                    apenas o ficheiro backup-lapis.json. O ficheiro é guardado
                     temporariamente em privado e eliminado após a importação ou
                     cancelamento.
                 </p>
@@ -106,6 +122,39 @@ function submit(): void {
                     class="text-sm text-destructive"
                 >
                     {{ form.errors.file }}
+                </p>
+            </div>
+
+            <div v-if="askSecret" class="space-y-1.5">
+                <Label for="import-secret"
+                    >Palavra-passe ou chave de recuperação</Label
+                >
+                <Input
+                    id="import-secret"
+                    v-model="form.secret"
+                    type="password"
+                    autocomplete="one-time-code"
+                    spellcheck="false"
+                    :aria-describedby="
+                        form.errors.secret
+                            ? 'import-secret-error'
+                            : 'import-secret-hint'
+                    "
+                />
+                <p
+                    id="import-secret-hint"
+                    class="text-xs text-muted-foreground"
+                >
+                    Só para cópias protegidas com palavra-passe. Escreva a
+                    palavra-passe que escolheu ao exportar, ou a chave de
+                    recuperação (oito grupos de cinco letras e números).
+                </p>
+                <p
+                    v-if="form.errors.secret"
+                    id="import-secret-error"
+                    class="text-sm text-destructive"
+                >
+                    {{ form.errors.secret }}
                 </p>
             </div>
 

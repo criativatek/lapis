@@ -174,7 +174,7 @@ O estado de cada linha está na última coluna. «Em produção» só se escreve
 | Reforçar a barreira de texto livre | R8 | **em produção desde a 0.293.0** |
 | Mínimo de alunos por grupo ou arredondamento nas análises de turma | R7 | proposto |
 | Procedimento ensaiado de rotação da chave da aplicação e do índice cego | R3, R4 | proposto |
-| Opção de cifrar os relatórios no ficheiro de exportação | R13 | proposto |
+| Cópia pessoal protegida com palavra-passe (ZIP com AES-256, marcada por omissão, com chave de recuperação; abre-se também sem a aplicação) | R13 | desenvolvido, por publicar |
 | Verificação de irreversibilidade dos mecanismos de anonimização | R7, R10 | proposto |
 | Execução automática do fim de conservação (pedagógica e institucional) | R10 | decisão de produto por tomar |
 | Área reservada de informação clínica com cifragem por utilizador | R2, R5, R6 | **em estudo**, só depois de validação jurídica |

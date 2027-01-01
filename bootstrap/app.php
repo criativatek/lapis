@@ -47,6 +47,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // The password of a protected copy and the secret that opens one are used byte for byte
+        // by 7-Zip outside the Lapispro: spaces at the ends are part of them, never trimmed.
+        $middleware->trimStrings(except: ['backup_password', 'backup_password_confirmation', 'secret']);
+
         $middleware->web(append: [
             HandleAppearance::class,
             // Signed-in pages stay out of the browser caches and encrypted in its history, so
@@ -139,6 +143,9 @@ return Application::configure(basePath: dirname(__DIR__))
          * than replacing them.
          */
         $exceptions->dontFlash('ai_credential');
+        // A palavra-passe de uma cópia protegida, a chave de recuperação e o segredo com que se
+        // abre uma cópia no restauro: nunca guardados, também não numa validação falhada.
+        $exceptions->dontFlash(['backup_password', 'backup_password_confirmation', 'recovery_key', 'secret']);
 
         // Uma GRAVAÇÃO do Inertia com a sessão terminada não se redireciona para a entrada: o
         // ecrã de login substituía a página e levava o que o professor tinha escrito. Com 401,
