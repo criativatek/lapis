@@ -15,6 +15,7 @@ type Export = {
     ready: boolean;
     evaluation_sheets_omitted: boolean;
     encrypted?: boolean;
+    too_big_to_restore?: boolean;
 };
 
 const props = withDefaults(
@@ -24,11 +25,13 @@ const props = withDefaults(
         keepsHistory: boolean;
         protectionAvailable?: boolean;
         minPasswordLength?: number;
+        restoreLimitLabel?: string;
         /** Só na resposta ao pedido de uma cópia protegida: a chave aparece uma vez. */
         sealed?: {
             recovery_key: string;
             reused: boolean;
             evaluation_sheets_omitted: boolean;
+            too_big_to_restore?: boolean;
         } | null;
     }>(),
     { protectionAvailable: true, minPasswordLength: 12, sealed: null },
@@ -42,6 +45,8 @@ const exportError = computed(
 // Protected by default: the copy carries data about students, most of them minors.
 const form = useForm({
     protect: props.protectionAvailable,
+    // Off by default: the photos of students, most of them minors, would travel in the file.
+    include_images: false,
     backup_password: '',
     backup_password_confirmation: '',
     recovery_key: '',
@@ -55,7 +60,7 @@ function requestExport(): void {
                   ...data,
                   recovery_key: reuseKey.value ? data.recovery_key : '',
               }
-            : { protect: false },
+            : { protect: false, include_images: data.include_images },
     ).post('/data-exports', {
         preserveScroll: true,
         // A copy asked for WITHOUT protection: the panel of an earlier protected one must not
@@ -183,6 +188,16 @@ async function copyKey(): Promise<void> {
                 <Link href="/help/data.encrypted-backup" class="underline"
                     >Ver a ajuda</Link
                 >.
+            </p>
+            <p
+                v-if="sealed.too_big_to_restore"
+                class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                data-test="sealed-too-big"
+            >
+                Esta cópia é maior do que o que este servidor aceita no restauro
+                (até {{ props.restoreLimitLabel }}): não poderá ser reposta pelo
+                carregamento do Lapispro. Continua a abrir fora do Lapispro;
+                para a poder repor aqui, exporte sem fotografias.
             </p>
             <p
                 v-if="sealed.evaluation_sheets_omitted"
@@ -313,6 +328,43 @@ async function copyKey(): Promise<void> {
                 </div>
             </div>
 
+            <div class="space-y-2 border-t border-border pt-3">
+                <div class="flex items-start gap-2">
+                    <Checkbox
+                        id="include-images"
+                        data-test="include-images"
+                        :model-value="form.include_images"
+                        @update:model-value="
+                            (checked) =>
+                                (form.include_images = checked === true)
+                        "
+                    />
+                    <Label
+                        for="include-images"
+                        class="leading-snug font-normal"
+                    >
+                        Incluir as fotografias dos alunos inscritos e o logótipo
+                        da escola
+                    </Label>
+                </div>
+                <p
+                    v-if="form.include_images"
+                    class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                    data-test="images-warning"
+                >
+                    As fotografias dos alunos, muitos deles menores, passam a
+                    circular no ficheiro, e o ficheiro fica maior.
+                    <template v-if="form.protect"
+                        >Vão protegidas com a mesma palavra-passe.</template
+                    >
+                    <strong v-else
+                        >Sem palavra-passe, quem tiver o ficheiro vê as
+                        fotografias.</strong
+                    >
+                    O logótipo só vai se for o responsável da conta.
+                </p>
+            </div>
+
             <Button :disabled="form.processing" @click="requestExport">
                 <Lock v-if="form.protect" class="size-4" />
                 {{
@@ -361,6 +413,16 @@ async function copyKey(): Promise<void> {
                             >expirada</span
                         >
                     </div>
+                    <p
+                        v-if="item.too_big_to_restore"
+                        class="mt-1 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                        data-test="too-big-to-restore"
+                    >
+                        Maior do que o que este servidor aceita no restauro (até
+                        {{ props.restoreLimitLabel }}): não poderá ser reposta
+                        pelo carregamento do Lapispro, mas abre-se fora dele.
+                        Para a poder repor aqui, exporte sem fotografias.
+                    </p>
                     <p
                         v-if="item.evaluation_sheets_omitted"
                         class="mt-1 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"

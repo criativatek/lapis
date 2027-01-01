@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\DataImports\ExecuteDataImport;
+use App\Actions\DataImports\WriteBackupImages;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\DataImport;
 use App\Models\DataImportStatus;
@@ -16,7 +17,9 @@ use App\Services\Import\Backup\SubjectAmbiguity;
 use App\Services\Import\Backup\ValidateBackupPayload;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
+use App\Support\Backup\BackupImages;
 use App\Support\Backup\EncryptedBackup;
+use App\Support\Backup\UploadLimit;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Conditions;
 use App\Support\Import\Backup\BackupValidationException;
@@ -32,6 +35,7 @@ use App\Support\Usage\UsageRecorder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -80,6 +84,27 @@ class DataImportController extends Controller
     public const string VALIDATION_ISSUES_KEY = 'validation_issues';
 
     /**
+     * The images read out of the upload (`BackupImages::extract()`): where each photo was kept,
+     * by student ulid, the logo, and how many were refused. Paths on the private disk, never
+     * the bytes; a key no backup collection uses, read only by `ExecuteDataImport`.
+     */
+    public const string IMAGES_KEY = 'backup_images';
+
+    /**
+     * A ZIP with the optional images: the 50 MB the reader allows the rest of the copy, plus the
+     * images' own total (the copy is stored, so compressed and uncompressed sizes are close).
+     */
+    public const int MAX_UPLOAD_KILOBYTES = 51200 + BackupImages::MAX_TOTAL_BYTES / 1024;
+
+    /** A `backup-lapis.json` on its own keeps the limit it always had. */
+    public const int MAX_JSON_KILOBYTES = 20480;
+
+    /** Query string set when the server refused a restore request too big to read. */
+    public const string TOO_LARGE_QUERY = 'erro';
+
+    public const string TOO_LARGE_VALUE = 'tamanho';
+
+    /**
      * The domains whose records, deleted in the destination after the export, may
      * be brought back by express choice.
      *
@@ -119,11 +144,53 @@ class DataImportController extends Controller
         protected BuildReplacementPlan $replacementPlanner,
     ) {}
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         Gate::authorize('create', DataImport::class);
 
-        return Inertia::render('imports/data/Create');
+        return Inertia::render('imports/data/Create', [
+            // The largest copy this server lets through (`UploadLimit`): the page says it before
+            // sending, instead of a file that never reaches the application.
+            'maxUploadBytes' => UploadLimit::bytes(),
+            'maxUploadLabel' => UploadLimit::label(),
+            // Set by the handler of a request bigger than the server takes (bootstrap/app.php).
+            // The page forgets it once another file is chosen, and the next send's own error wins.
+            'tooLarge' => $request->query(self::TOO_LARGE_QUERY) === self::TOO_LARGE_VALUE ? $this->tooLargeMessage() : null,
+        ]);
+    }
+
+    private function uploadedSize(Request $request): ?int
+    {
+        $file = $request->file('file');
+        $size = $file instanceof UploadedFile ? $file->getSize() : false;
+
+        return is_int($size) ? $size : null;
+    }
+
+    /**
+     * A file PHP did not keep. Only a file over `upload_max_filesize` is a copy too big for this
+     * server; an interrupted send or a server that could not write the file is not, and asking
+     * the teacher to export again without photographs would send them the wrong way.
+     */
+    private function uploadFailedMessage(Request $request): string
+    {
+        $file = $request->file('file');
+        $error = $file instanceof UploadedFile ? $file->getError() : UPLOAD_ERR_OK;
+
+        return in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+            ? $this->tooLargeMessage()
+            : (string) __('O carregamento da cópia não terminou. Tente novamente.');
+    }
+
+    /** What a teacher is told about a copy bigger than this server takes, whatever stopped it. */
+    public function tooLargeMessage(?int $size = null): string
+    {
+        return (string) __(
+            $size === null
+                ? 'Esta cópia é maior do que o que este servidor aceita no restauro (até :limit). Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro (veja a ajuda «Exportar os seus dados»).'
+                : 'Esta cópia tem :size e este servidor só aceita cópias até :limit no restauro. Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro (veja a ajuda «Exportar os seus dados»).',
+            ['limit' => UploadLimit::label(), 'size' => $size === null ? '' : UploadLimit::label($size, roundUp: true)],
+        );
     }
 
     /**
@@ -140,13 +207,19 @@ class DataImportController extends Controller
             'file' => [
                 'required',
                 'file',
-                'max:20480',
+                // With the optional images the copy grows: the application's limit, or the
+                // server's if smaller (`UploadLimit`).
+                'max:'.UploadLimit::kilobytes(),
                 'extensions:zip,json',
                 'mimetypes:application/zip,application/x-zip-compressed,application/json,text/plain',
             ],
             // A copy protected with a password (`EncryptedBackup`): its password or its recovery
             // key, in one field. Used here, to open the file, and never stored (`dontFlash`).
             'secret' => ['nullable', 'string', 'max:200'],
+        ], [
+            'file.max' => $this->tooLargeMessage($this->uploadedSize($request)),
+            // PHP dropped the file: over `upload_max_filesize`, or a send that did not finish.
+            'file.uploaded' => $this->uploadFailedMessage($request),
         ]);
 
         $upload = $data['file'];
@@ -163,16 +236,38 @@ class DataImportController extends Controller
         $absolute = $this->storage->absolutePath($storedPath);
         $encrypted = $extension === 'zip' && EncryptedBackup::isPackage($absolute);
 
-        try {
-            $rawJson = match (true) {
-                $encrypted => $this->readProtected($absolute, (string) ($data['secret'] ?? '')),
-                $extension === 'zip' => $this->reader->readZip($absolute),
-                default => $this->reader->readJson($absolute),
-            };
+        $images = ['photos' => [], 'logo' => null, 'refused' => 0];
+        $validated = null;
 
-            $validated = $this->validator->validate($rawJson);
-        } catch (BackupValidationException $exception) {
+        // A ZIP is read while its plain form exists (the upload itself, or the protected copy
+        // opened for a moment): the JSON, and then the images it carries (`BackupImages`), into a
+        // private directory next to the upload that goes with it.
+        $readZip = function (string $plainZip) use (&$validated, &$images, $storedPath): void {
+            $validated = $this->validator->validate($this->reader->readZip($plainZip));
+            $images = BackupImages::extract($plainZip, $this->storage->imagesDirectory($storedPath), $this->studentUlids($validated['canonical']));
+        };
+
+        try {
+            // A JSON file on its own is read whole into memory: it keeps the limit it always had.
+            if ($extension !== 'zip' && (int) $upload->getSize() > self::MAX_JSON_KILOBYTES * 1024) {
+                throw BackupValidationException::tooLarge();
+            }
+
+            match (true) {
+                $encrypted => $this->readProtected($absolute, (string) ($data['secret'] ?? ''), $readZip),
+                $extension === 'zip' => $readZip($absolute),
+                default => $validated = $this->validator->validate($this->reader->readJson($absolute)),
+            };
+        } catch (Throwable $unexpected) {
+            // Whatever went wrong, nothing of the upload stays: not the file, not the photographs
+            // read out of it (`DataImportTempStorage::delete` takes the images folder too).
             $this->storage->delete($storedPath);
+
+            if (! $unexpected instanceof BackupValidationException) {
+                throw $unexpected;
+            }
+
+            $exception = $unexpected;
 
             // A missing or wrong password is said beside the password field, the rest beside the file.
             $field = $encrypted && in_array($exception->getMessage(), [BackupValidationException::secretRequired()->getMessage(), BackupValidationException::wrongSecret()->getMessage()], true) ? 'secret' : 'file';
@@ -180,32 +275,55 @@ class DataImportController extends Controller
             return back()->withErrors([$field => $exception->getMessage()]);
         }
 
-        $dataImport = DataImport::create([
-            'status' => DataImportStatus::Validated->value,
-            'original_filename' => $originalName,
-            'stored_path' => $storedPath,
-            'file_sha256' => $hash,
-            'file_size' => $upload->getSize(),
-            'source_schema_version' => $validated['canonical']['schema_version'],
-            'source_app_version' => $validated['canonical']['app_version'],
-            'source_generated_at' => $validated['canonical']['generated_at'],
-            'source_organization' => $validated['canonical']['organization'],
-            'canonical_snapshot' => $validated['canonical'] + [
-                self::VALIDATION_ISSUES_KEY => $this->storableIssues($validated['rowIssues']),
-            ],
-            'requested_by' => $request->user()->getKey(),
-            'expires_at' => now()->addHours($this->retentionPolicy->dataExportAvailabilityHours()),
-        ]);
+        if ($validated === null) {
+            $this->storage->delete($storedPath);
+
+            return back()->withErrors(['file' => BackupValidationException::notAZipOrJson()->getMessage()]);
+        }
+
+        try {
+            $dataImport = $this->createImport($request, $validated, $images, $originalName, $storedPath, $hash, (int) $upload->getSize());
+        } catch (Throwable $exception) {
+            // The row that would have pointed at the upload and its images was never saved.
+            $this->storage->delete($storedPath);
+
+            throw $exception;
+        }
 
         $this->audit->record(
             'data_import.uploaded',
             $dataImport,
             causer: $request->user(),
             summary: __('Carregou um backup de dados para restauro.'),
-            properties: ['fingerprint' => substr($hash, 0, 12), 'source_schema_version' => $dataImport->source_schema_version, 'protected' => $encrypted],
+            properties: ['fingerprint' => substr($hash, 0, 12), 'source_schema_version' => $dataImport->source_schema_version, 'protected' => $encrypted, 'images' => $this->imagesSummary($images)],
         );
 
         return to_route('data-imports.edit', $dataImport);
+    }
+
+    /**
+     * @param  array{canonical: array<string, mixed>, rowIssues: list<array{domain: string, ulid: string|null, reason: string}>}  $validated
+     * @param  array<string, mixed>  $images
+     */
+    protected function createImport(Request $request, array $validated, array $images, string $originalName, string $storedPath, string $hash, int $size): DataImport
+    {
+        return DataImport::create([
+            'status' => DataImportStatus::Validated->value,
+            'original_filename' => $originalName,
+            'stored_path' => $storedPath,
+            'file_sha256' => $hash,
+            'file_size' => $size,
+            'source_schema_version' => $validated['canonical']['schema_version'],
+            'source_app_version' => $validated['canonical']['app_version'],
+            'source_generated_at' => $validated['canonical']['generated_at'],
+            'source_organization' => $validated['canonical']['organization'],
+            'canonical_snapshot' => $validated['canonical'] + [
+                self::VALIDATION_ISSUES_KEY => $this->storableIssues($validated['rowIssues']),
+                self::IMAGES_KEY => $images,
+            ],
+            'requested_by' => $request->user()->getKey(),
+            'expires_at' => now()->addHours($this->retentionPolicy->dataExportAvailabilityHours()),
+        ]);
     }
 
     /**
@@ -215,9 +333,8 @@ class DataImportController extends Controller
      *
      * @throws BackupValidationException
      */
-    protected function readProtected(string $packagePath, #[\SensitiveParameter] string $secret): string
+    protected function readProtected(string $packagePath, #[\SensitiveParameter] string $secret, callable $read): void
     {
-
         if ($secret === '') {
             throw BackupValidationException::secretRequired();
         }
@@ -238,7 +355,7 @@ class DataImportController extends Controller
                 EncryptedBackup::open($packagePath, $plain, $secret, null);
             }
 
-            return $this->reader->readZip($plain);
+            $read($plain);
         } finally {
             if (is_file($plain)) {
                 @unlink($plain);
@@ -262,6 +379,20 @@ class DataImportController extends Controller
         $plan = $dataImport->status === DataImportStatus::Validated
             ? $this->planner->build($dataImport->canonical_snapshot ?? [], $organization, $request->user(), $this->storedIssues($dataImport))
             : null;
+        $images = null;
+
+        if ($plan !== null) {
+            $stored = (array) ($dataImport->canonical_snapshot[self::IMAGES_KEY] ?? []);
+            $images = $this->imagesSummary($stored) === null ? null : [
+                ...app(WriteBackupImages::class)->eligibility($stored, $plan['rows'], $dataImport->canonical_snapshot ?? [], $organization, $request->user()),
+                'refused' => (int) ($stored['refused'] ?? 0),
+            ];
+
+            // A restore that only brings photos (a photo lost since the copy) is a restore.
+            if ($images !== null && ($images['photos'] > 0 || $images['logo']) && $plan['blocking'] === []) {
+                $plan['can_confirm'] = true;
+            }
+        }
 
         return Inertia::render('imports/data/Preview', [
             'dataImport' => [
@@ -285,6 +416,9 @@ class DataImportController extends Controller
             'replacement' => $plan === null ? null : BuildReplacementPlan::forPreview(
                 $this->replacementPlanner->build($dataImport->canonical_snapshot ?? [], $plan['rows'], $organization, $request->user()),
             ),
+            // The images the copy carries (read at upload), by the rules of the restore: how many
+            // go in, how many stay out and why — never which.
+            'images' => $images,
             'areaNotices' => $plan === null ? [] : $this->areaNotices($plan['counts']),
         ]);
     }
@@ -672,6 +806,36 @@ class DataImportController extends Controller
         }
 
         return $issues;
+    }
+
+    /**
+     * @param  array<string, mixed>  $images
+     * @return array{photos: int, logo: bool, refused: int}|null
+     */
+    private function imagesSummary(array $images): ?array
+    {
+        $photos = is_array($images['photos'] ?? null) ? count($images['photos']) : 0;
+        $logo = is_string($images['logo'] ?? null);
+        $refused = (int) ($images['refused'] ?? 0);
+
+        return $photos === 0 && ! $logo && $refused === 0 ? null : ['photos' => $photos, 'logo' => $logo, 'refused' => $refused];
+    }
+
+    /**
+     * @param  array<string, mixed>  $canonical
+     * @return array<string, true>
+     */
+    private function studentUlids(array $canonical): array
+    {
+        $ulids = [];
+
+        foreach (is_array($canonical['students'] ?? null) ? $canonical['students'] : [] as $student) {
+            if (is_array($student) && is_string($student['ulid'] ?? null)) {
+                $ulids[$student['ulid']] = true;
+            }
+        }
+
+        return $ulids;
     }
 
     /** Se a cópia traz anos ou registos do ensino superior. */

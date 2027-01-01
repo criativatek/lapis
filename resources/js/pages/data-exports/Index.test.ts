@@ -160,4 +160,17 @@ describe('Exportar os meus dados', () => {
 
         expect(wrapper.find('[data-test="recovery-key"]').exists()).toBe(false);
     });
+
+    it('deixa as fotografias de fora por omissão e avisa quando se incluem', async () => {
+        const wrapper = mountIndex(false);
+
+        expect(wrapper.find('[data-test="images-warning"]').exists()).toBe(
+            false,
+        );
+        await wrapper.find('[data-test="include-images"]').trigger('click');
+
+        const warning = wrapper.find('[data-test="images-warning"]').text();
+        expect(warning).toContain('muitos deles menores');
+        expect(warning).toContain('Vão protegidas com a mesma palavra-passe');
+    });
 });

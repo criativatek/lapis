@@ -136,7 +136,7 @@ class BackupTableCoverageTest extends TestCase
         'instrument_origins' => 'ponteiro de uma partilha entre contas',
         'legal_acceptances' => 'prova do contrato de uma conta',
         'material_shares' => 'relação entre membros',
-        'organization_identities' => 'cabeçalho e logótipo da escola: ficheiro de imagem, por decidir',
+        'organization_identities' => 'cabeçalho da escola; o logótipo viaja só por escolha expressa (imagens/, BackupImages)',
         'organization_invitations' => 'convites',
         'organization_memberships' => 'membros',
         'organization_module_overrides' => 'comercial',

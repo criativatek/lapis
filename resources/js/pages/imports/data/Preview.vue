@@ -317,6 +317,26 @@ const summaryGroups: {
     items: { key: string; label: string; tally?: boolean; unit?: string }[];
 }[] = [
     {
+        title: 'Fotografias e logótipo',
+        items: [
+            {
+                key: 'student_photos_restored',
+                label: 'Fotografias de alunos',
+                unit: 'reposta(s)',
+            },
+            {
+                key: 'school_logo_restored',
+                label: 'Logótipo da escola',
+                unit: 'reposto',
+            },
+            {
+                key: 'student_photos_kept',
+                label: 'Fotografias que ficaram de fora',
+                unit: 'não reposta(s)',
+            },
+        ],
+    },
+    {
         title: 'Substituídos pelos valores da cópia',
         items: [
             {
@@ -675,6 +695,14 @@ const props = defineProps<{
     areaNotices?: string[];
     /** O restauro com substituição: o que mudaria, sem os valores. */
     replacement?: Replacement | null;
+    /** As fotografias e o logótipo que a cópia traz: quantos, nunca quais. */
+    images?: {
+        photos: number;
+        kept: { reason: string; count: number }[];
+        logo: boolean;
+        logo_in_file: boolean;
+        refused: number;
+    } | null;
 }>();
 
 const blocking = computed(() => props.plan?.blocking ?? []);
@@ -1095,6 +1123,13 @@ const replacementTotal = computed(() =>
     chosenReplacements.value.reduce((sum, domain) => sum + domain.count, 0),
 );
 const replacing = computed(() => replacementTotal.value > 0);
+
+// A restore that brings only photos or the logo (nothing new otherwise): the dialog says that.
+const imagesOnly = computed(
+    () =>
+        totalNew.value === 0 &&
+        ((props.images?.photos ?? 0) > 0 || props.images?.logo === true),
+);
 
 // «Repor 1 pontuação» / «Repor 3 pontuações»: the noun of each domain.
 const replaceNouns: Record<string, [string, string]> = {
@@ -1931,6 +1966,48 @@ const headingDescription = computed(() => {
             </div>
 
             <div
+                v-if="props.images"
+                class="space-y-1 rounded-lg border border-border p-4 text-sm"
+                data-test="restore-images"
+            >
+                <h2 class="font-medium">Fotografias e logótipo</h2>
+                <p class="text-muted-foreground">
+                    <template v-if="props.images.photos > 0"
+                        >{{ props.images.photos === 1 ? 'Entra' : 'Entram' }}
+                        {{ props.images.photos }}
+                        {{
+                            props.images.photos === 1
+                                ? 'fotografia de um aluno que ainda não tem fotografia'
+                                : 'fotografias de alunos que ainda não têm fotografia'
+                        }}.</template
+                    >
+                    <template v-else>Nenhuma fotografia entra.</template>
+                    <template v-if="props.images.logo_in_file">
+                        {{
+                            props.images.logo
+                                ? 'Entra também o logótipo da escola.'
+                                : 'O logótipo da cópia não entra: a escola já tem um, ou só o responsável da conta o pode repor.'
+                        }}
+                    </template>
+                    As imagens que já existem não mudam.
+                </p>
+                <ul
+                    v-if="
+                        props.images.kept.length > 0 || props.images.refused > 0
+                    "
+                    class="space-y-0.5 text-xs text-muted-foreground"
+                >
+                    <li v-for="entry in props.images.kept" :key="entry.reason">
+                        Ficam de fora: {{ entry.count }} — {{ entry.reason }}
+                    </li>
+                    <li v-if="props.images.refused > 0">
+                        Ficam de fora: {{ props.images.refused }} — não eram
+                        imagens válidas ou não correspondiam à cópia.
+                    </li>
+                </ul>
+            </div>
+
+            <div
                 v-if="areaNotices.length > 0"
                 class="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950"
                 data-test="area-notices"
@@ -2165,7 +2242,9 @@ const headingDescription = computed(() => {
                                 <template
                                     v-if="
                                         totalNew > 0 ||
-                                        (selectedCount === 0 && !replacing)
+                                        (selectedCount === 0 &&
+                                            !replacing &&
+                                            !imagesOnly)
                                     "
                                     >{{
                                         totalNew === 1
@@ -2176,6 +2255,16 @@ const headingDescription = computed(() => {
                                     <strong>{{ destination.name }}</strong
                                     >.
                                 </template>
+                                <template v-if="(props.images?.photos ?? 0) > 0"
+                                    >{{
+                                        props.images?.photos === 1
+                                            ? 'Entra 1 fotografia de um aluno. '
+                                            : `Entram ${props.images?.photos} fotografias de alunos. `
+                                    }}
+                                </template>
+                                <template v-if="props.images?.logo">{{
+                                    'Entra o logótipo da escola. '
+                                }}</template>
                                 <template v-if="selectedCount > 0"
                                     >{{
                                         selectedCount === 1

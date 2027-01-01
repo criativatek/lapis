@@ -427,6 +427,12 @@ por checksum acima.
   são **sempre** compilados localmente e enviados em `public/build` — ver nota no fim.
 - **Document root** do site = `<APP_DIR>/public` (Laravel serve
   a partir de `public/`, não da raiz).
+- **Limite de carregamento das cópias.** O restauro aceita até 350 MB (cópias com fotografias),
+  mas o limite que vale é o menor entre esse, o `upload_max_filesize` e o `post_max_size` do PHP
+  (lidos em tempo de execução) e o `client_max_body_size` do nginx. O PHP não vê o do nginx: se
+  for menor do que o do PHP, ponha-o em `LAPIS_WEB_SERVER_MAX_UPLOAD_MB` (em MB), senão um ficheiro
+  entre os dois passa a verificação da página e recebe o 413 do nginx. Depois de mudar qualquer um
+  deles, ensaie com um ficheiro logo abaixo e outro logo acima do limite que «Importar dados» mostra.
 
 ## O MySQL é partilhado com outros 74 sites — e já encheu uma vez
 

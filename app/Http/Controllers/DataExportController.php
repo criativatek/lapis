@@ -8,6 +8,7 @@ use App\Models\DataExport;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Backup\EncryptedBackup;
+use App\Support\Backup\UploadLimit;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
@@ -85,6 +86,9 @@ class DataExportController extends Controller
                     'ready' => $export->isReady() && ! $export->isExpired(),
                     'evaluation_sheets_omitted' => $export->evaluation_sheets_omitted,
                     'encrypted' => $export->encrypted,
+                    // Bigger than this server lets through on a restore (`UploadLimit`): the list
+                    // says so. The copy still opens outside the application.
+                    'too_big_to_restore' => $export->byte_size !== null && $export->byte_size > UploadLimit::bytes(),
                 ])
                 // Without the backup capability this is not a history, it is
                 // the download link for what was just asked for: everything
@@ -94,6 +98,7 @@ class DataExportController extends Controller
             'keepsHistory' => $keepsHistory,
             'organizationName' => $organization->name,
             'protectionAvailable' => EncryptedBackup::supported(),
+            'restoreLimitLabel' => UploadLimit::label(),
             'minPasswordLength' => EncryptedBackup::MIN_PASSWORD_LENGTH,
         ];
     }
@@ -115,6 +120,8 @@ class DataExportController extends Controller
 
         $data = $request->validate([
             'protect' => ['sometimes', 'boolean'],
+            // The photos of the students and the school logo, by express choice (off by default).
+            'include_images' => ['sometimes', 'boolean'],
             // Printable ASCII only, and at most 99 characters: 7-Zip for Windows reads the password
             // in the system's code page and cuts it at 99, so «ç», «ã» or a longer phrase would
             // seal a copy that no longer opens outside the Lapispro.
@@ -134,6 +141,7 @@ class DataExportController extends Controller
         ]);
 
         $protect = (bool) ($data['protect'] ?? false);
+        $includeImages = (bool) ($data['include_images'] ?? false);
         $reusedKey = null;
 
         if ($protect) {
@@ -161,6 +169,7 @@ class DataExportController extends Controller
                 $organization,
                 $user,
                 $recoveryKey === null ? null : fn (string $plainPath): string => $this->seal($plainPath, (string) $password, $recoveryKey),
+                $includeImages,
             );
         } catch (\Throwable $exception) {
             report($exception);
@@ -193,8 +202,18 @@ class DataExportController extends Controller
 
             return Inertia::render('data-exports/Index', [
                 ...$this->indexProps(),
-                'sealed' => ['recovery_key' => $recoveryKey, 'reused' => $reusedKey !== null, 'evaluation_sheets_omitted' => $export->evaluation_sheets_omitted],
+                'sealed' => ['recovery_key' => $recoveryKey, 'reused' => $reusedKey !== null, 'evaluation_sheets_omitted' => $export->evaluation_sheets_omitted, 'too_big_to_restore' => $this->tooBigToRestore($export)],
             ]);
+        }
+
+        // A copy too big for this server's restore upload: said before anything else, with the
+        // way out (export without the photographs). The copy itself is fine and opens outside.
+        if ($this->tooBigToRestore($export)) {
+            // Persistent: a long warning the teacher must be able to read to the end. The list
+            // still marks the export when it also left the saved Pautas out.
+            Inertia::flash('toast', ['type' => 'warning', 'persistent' => true, 'message' => __('Exportação gerada, mas com :size esta cópia é maior do que o que este servidor aceita no restauro (até :limit): não poderá ser reposta pelo carregamento do Lapispro. Continua a abrir fora do Lapispro; para a poder repor aqui, exporte sem fotografias.', ['size' => UploadLimit::label((int) $export->byte_size, roundUp: true), 'limit' => UploadLimit::label()])]);
+
+            return to_route('data-exports.index');
         }
 
         // An export that left the saved Pautas out is never presented as a whole
@@ -204,6 +223,11 @@ class DataExportController extends Controller
             : ['type' => 'success', 'message' => __('Exportação gerada. O transferível fica disponível durante 24 horas.')]);
 
         return to_route('data-exports.index');
+    }
+
+    private function tooBigToRestore(DataExport $export): bool
+    {
+        return $export->byte_size !== null && $export->byte_size > UploadLimit::bytes();
     }
 
     /**

@@ -518,6 +518,33 @@ errada levantava um aviso do PHP que a aplicação transformava numa página de 
 do ficheiro: uma alteração feita à mão que mantenha o JSON válido passa pela validação linha a linha (lista
 branca, tipos, limites, referências, âmbito), mas não é detetada como alteração.
 
+## Fotografias e logótipo (entradas próprias, sem mudança de esquema)
+
+Por escolha expressa ao exportar («Incluir as fotografias dos alunos e o logótipo da escola»,
+desligada por omissão, com o aviso de que as fotografias de menores passam a circular no
+ficheiro). Estão em `App\Support\Backup\BackupImages`, fora do `backup-lapis.json`:
+
+| Entrada | O que é |
+|---|---|
+| `imagens/indice.json` | que fotografia é de que aluno (`student_ulid`), e o logótipo, cada um com o SHA-256 dos bytes |
+| `imagens/alunos/<ulid>.jpg\|png\|webp` | uma por aluno que a cópia leva, tal como foi carregada |
+| `imagens/logotipo.jpg\|png\|webp` | o logótipo, só na cópia do responsável da organização |
+
+- **Limites:** as imagens contam à parte dos 50 MB do resto do ficheiro — 5 MB por fotografia
+  e 2 MB o logótipo (os limites dos carregamentos), 300 MB e 1500 fotografias no total. O
+  carregamento do restauro aceita até 20 MB mais esse total. A exportação nunca escreve o que o
+  restauro recusaria: o que não couber fica de fora e o README diz quantas.
+- **Leitura:** no carregamento, cada imagem só é lida se o índice a nomear, com um nome do
+  padrão fechado, dentro do limite (verificado antes de ler), com o SHA-256 certo e se os bytes
+  forem mesmo JPEG, PNG ou WebP; o logótipo também com 32 a 4000 píxeis de lado. As imagens
+  aceites ficam numa pasta privada junto ao carregamento, apagada com ele (confirmação,
+  cancelamento, falha ou expiração).
+- **Restauro:** só acrescenta — uma fotografia num aluno que ficou sem ela, por quem pode gerir
+  a lista de uma turma onde o aluno está; o logótipo numa escola sem logótipo, só pelo
+  responsável. Se o restauro falhar, os ficheiros escritos são apagados.
+- **Com a cópia protegida,** as imagens vão dentro de `copia-lapispro.zip`, cifradas como o resto.
+- **Compatibilidade:** uma versão anterior da aplicação recusa uma cópia com imagens (conta-as nos seus limites de tamanho e de entradas); uma cópia sem imagens não muda. Numa reposição de código para uma versão anterior, as cópias com fotografias só voltam a restaurar-se com esta.
+
 ## Cópia protegida com palavra-passe (invólucro, sem mudança de esquema)
 
 A cifra é um **invólucro** à volta da cópia normal: o `backup-lapis.json` e o resto do ZIP
@@ -607,10 +634,8 @@ plataforma — esta fatia também nunca escreve:
   inscrição tardia é derivada das datas, §11.4); não há nada a levar.
 - A configuração pessoal da Sala de Aula (`classroom_settings`, `classroom_items`): preferências do ecrã, ficam
   fora das cópias da organização (já o dizia o *docblock* da migração).
-- As fotografias dos alunos (`student_identities.photo_path`, até 5 MB cada, guardadas tal como foram carregadas) e
-  o cabeçalho e o logótipo da escola (`organization_identities`): ficheiros de imagem que não cabem nos limites do
-  restauro (20 MB por entrada, 50 MB no total) sem mudar o formato do ficheiro; fica para decisão (ver «Dívida
-  futura»).
+- O cabeçalho da escola (`organization_identities`, os textos). As fotografias dos alunos e o logótipo viajam só
+  por escolha expressa ao exportar (ver «Fotografias e logótipo»).
 - O número de aluno fora do Ensino Superior (`students[].school_number`, v56): decisão anterior, mantida.
 - As aceitações e os pedidos das áreas experimentais viajam só como CSV de consulta
   (`configuracao/areas-experimentais.csv`) e não se restauram.
@@ -2020,8 +2045,5 @@ causa de um restauro.
 - `enrollment_instrument_applicability` (exceções à regra derivada de
   inscrição tardia) — sem nenhum ponto de escrita na aplicação (verificado na
   v62); não é exportada
-- Fotografias dos alunos e logótipo da escola — exigem levar ficheiros no ZIP e
-  repô-los no restauro; as fotografias não cabem nos limites atuais (ver «O que
-  nunca é importado»). Por decidir
-- Cifrar o ficheiro da cópia — por decidir (o ficheiro leva texto sobre alunos
-  em claro)
+- Fotografias e logótipo: só se acrescentam (uma fotografia existente não é
+  substituída pela da cópia)

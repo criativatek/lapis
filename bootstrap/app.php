@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DataImportController;
 use App\Http\Middleware\EndDueClassSubstitutions;
 use App\Http\Middleware\EnforceInternalDemoSession;
 use App\Http\Middleware\EnforceSupportSessionAccountBoundaries;
@@ -180,6 +181,16 @@ return Application::configure(basePath: dirname(__DIR__))
             $session->setId($request->cookies->get($session->getName()));
             $session->start();
             $request->setLaravelSession($session);
+
+            // A backup copy bigger than the server takes: back to the import page, which says why
+            // and what to do (`DataImportController::tooLargeMessage`), never a 413.
+            if ($request->is('data-imports')) {
+                // In the address, not the session: this handler runs before the cookies are
+                // decrypted, so a session flashed here would not be the teacher's.
+                $session->save();
+
+                return redirect()->route('data-imports.create', [DataImportController::TOO_LARGE_QUERY => DataImportController::TOO_LARGE_VALUE]);
+            }
 
             Inertia::flash('toast', [
                 'type' => 'error',

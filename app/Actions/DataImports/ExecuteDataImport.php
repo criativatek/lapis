@@ -3,6 +3,7 @@
 namespace App\Actions\DataImports;
 
 use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
+use App\Http\Controllers\DataImportController;
 use App\Models\AssessmentProfile;
 use App\Models\ClassTeachingStartReason;
 use App\Models\DataImport;
@@ -105,6 +106,7 @@ class ExecuteDataImport
         private readonly RestoreLimits $restoreLimits,
         private readonly BuildReplacementPlan $replacementPlanner,
         private readonly ApplyReplacements $replacements,
+        private readonly WriteBackupImages $imagesWriter,
     ) {}
 
     /**
@@ -137,7 +139,27 @@ class ExecuteDataImport
 
         $recover = array_filter(array_map(fn (array $ulids): array => array_values(array_unique($ulids)), $recover), fn (array $ulids): bool => $ulids !== []);
 
-        $finished = DB::transaction(function () use ($import, $actor, $recover, $expectedFingerprint, $replace): DataImport {
+        try {
+            $finished = $this->transaction($import, $actor, $recover, $expectedFingerprint, $replace);
+        } catch (Throwable $exception) {
+            // The images are files, outside the transaction that was just rolled back.
+            $this->imagesWriter->discardWritten();
+
+            throw $exception;
+        }
+
+        $this->integrateLegacyAssessmentRecords($finished);
+
+        return $finished;
+    }
+
+    /**
+     * @param  array<string, list<string>>  $recover
+     * @param  array<string, string>  $replace
+     */
+    private function transaction(DataImport $import, User $actor, array $recover, ?string $expectedFingerprint, array $replace): DataImport
+    {
+        return DB::transaction(function () use ($import, $actor, $recover, $expectedFingerprint, $replace): DataImport {
             $lockedImport = DataImport::query()->whereKey($import->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $lockedImport->status->canBeConfirmed()) {
@@ -233,6 +255,13 @@ class ExecuteDataImport
             $classModels = $this->writeClasses($rows['classes'], $organization, $actor, $structure['academicYearsByUlid'], $structure['subjectsByUlid'], $structure['profileVersionsByUlid']);
             $studentModels = $this->writeStudents($rows['students'], $organization);
             $enrollmentSummary = $this->writeEnrollments($rows['enrollments'], $classModels, $studentModels);
+
+            // The optional images (photos and logo), read and checked at upload: insert-only, by
+            // the rules of the uploads — after the enrolments, whose classes say who may put a
+            // student's photo. Their files are discarded if this transaction fails.
+            $imageCounts = $this->imagesWriter->write(
+                (array) ($canonical[DataImportController::IMAGES_KEY] ?? []), $studentModels['byUlid'], $organization, $actor,
+            );
 
             // O1, à escrita: nenhum dado de modelo escolar cai num ano ou numa unidade do Ensino Superior, lido o
             // nível real do destino — mesmo que um plano o deixasse passar. Antes de qualquer escritor escolar.
@@ -584,6 +613,9 @@ class ExecuteDataImport
                     ->count(),
                 // The restore with replacement: how many rows took the backup's values, by domain.
                 'replaced' => $replacedCounts,
+                'student_photos_restored' => $imageCounts['photos_restored'],
+                'student_photos_kept' => $imageCounts['photos_kept'],
+                'school_logo_restored' => $imageCounts['logo_restored'] ? 1 : 0,
             ];
 
             // The snapshot goes in the same write that makes the session final: once
@@ -630,10 +662,6 @@ class ExecuteDataImport
 
             return $lockedImport;
         });
-
-        $this->integrateLegacyAssessmentRecords($finished);
-
-        return $finished;
     }
 
     /**
