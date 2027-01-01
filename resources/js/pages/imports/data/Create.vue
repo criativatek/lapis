@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,15 +51,35 @@ const tooBig = computed(
         form.file.size > props.maxUploadBytes,
 );
 
-const sizeError = computed(() =>
-    tooBig.value
-        ? `Esta cópia é maior do que o que este servidor aceita no restauro (até ${props.maxUploadLabel}). Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro.`
-        : props.tooLarge,
+const tooLargeText = computed(
+    () =>
+        `Esta cópia é maior do que o que este servidor aceita no restauro${props.maxUploadLabel ? ` (até ${props.maxUploadLabel})` : ''}. Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro.`,
 );
+
+// What the server said about the last send: refused before the application by the PHP limit
+// (the page was reloaded with the explanation) or by the web server in front of it (a 413 that
+// never reaches the application). Both are forgotten once another file is chosen.
+const serverTooLarge = ref<string | null>(props.tooLarge);
+const refusedBySize = ref(false);
+
+const sizeError = computed(() => {
+    if (tooBig.value) {
+        return tooLargeText.value;
+    }
+
+    // The answer to the last send wins over an older explanation.
+    if (form.errors.file) {
+        return null;
+    }
+
+    return refusedBySize.value ? tooLargeText.value : serverTooLarge.value;
+});
 
 function onFile(event: Event): void {
     const input = event.target as HTMLInputElement;
     form.file = input.files?.[0] ?? null;
+    serverTooLarge.value = null;
+    refusedBySize.value = false;
     // Same reasoning as the correction-import wizard: re-selecting an
     // export saved over an identical path/name would otherwise not fire
     // a change event at all.
@@ -67,8 +87,21 @@ function onFile(event: Event): void {
 }
 
 function submit(): void {
+    refusedBySize.value = false;
     form.post('/data-imports', {
         forceFormData: true,
+        onHttpException: (response?: { status?: number }) => {
+            // The web server refused a file bigger than it takes: said here, in pt-PT, with the
+            // way out, instead of its own error page.
+            if (response?.status === 413) {
+                serverTooLarge.value = null;
+                refusedBySize.value = true;
+
+                return false;
+            }
+
+            return true;
+        },
         onFinish: () => form.reset('secret'),
     });
 }

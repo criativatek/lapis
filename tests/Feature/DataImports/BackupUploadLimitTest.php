@@ -51,7 +51,8 @@ class BackupUploadLimitTest extends TestCase
 
         UploadLimit::fakeIni(['upload_max_filesize' => '100M', 'post_max_size' => '100M']);
         $this->assertSame(100 * 1024 * 1024 - 64 * 1024, UploadLimit::bytes(), 'O post_max_size deixa espaço para o resto do formulário.');
-        $this->assertSame('100 MB', UploadLimit::label());
+        $this->assertSame('99 MB', UploadLimit::label(), 'Um limite arredonda-se para baixo: nunca se promete mais do que passa.');
+        $this->assertSame('100 MB', UploadLimit::label(100 * 1024 * 1024 - 1, roundUp: true), 'O tamanho de um ficheiro arredonda-se para cima.');
 
         UploadLimit::fakeIni(['upload_max_filesize' => '40M', 'post_max_size' => '100M']);
         $this->assertSame(40 * 1024 * 1024, UploadLimit::bytes());
@@ -71,7 +72,41 @@ class BackupUploadLimitTest extends TestCase
         [$user, $organization] = $this->teacher();
 
         $this->actingAs($user)->withSession(['organization_id' => $organization->id])->get('/data-imports/create')
-            ->assertInertia(fn ($page) => $page->where('maxUploadBytes', UploadLimit::bytes())->where('maxUploadLabel', '100 MB')->where('tooLarge', null));
+            ->assertInertia(fn ($page) => $page->where('maxUploadBytes', UploadLimit::bytes())->where('maxUploadLabel', '99 MB')->where('tooLarge', null));
+    }
+
+    /** At the boundary the two numbers never read the same. */
+    #[Test]
+    public function a_copy_just_over_the_limit_never_reads_as_the_limit(): void
+    {
+        UploadLimit::fakeIni(['upload_max_filesize' => '100M', 'post_max_size' => '100M']);
+        [$user, $organization] = $this->teacher();
+
+        $file = UploadedFile::fake()->create('copia.zip', 100 * 1024, 'application/zip');
+
+        $this->actingAs($user)->withSession(['organization_id' => $organization->id])
+            ->post('/data-imports', ['file' => $file])
+            ->assertSessionHasErrors(['file' => 'Esta cópia tem 100 MB e este servidor só aceita cópias até 99 MB no restauro. Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro (veja a ajuda «Exportar os seus dados»).']);
+    }
+
+    /** Only a file over `upload_max_filesize` is «too big»: an interrupted send is asked again, as it is. */
+    #[Test]
+    public function a_send_that_did_not_finish_is_not_called_too_big(): void
+    {
+        [$user, $organization] = $this->teacher();
+        $path = tempnam(sys_get_temp_dir(), 'parcial');
+        file_put_contents($path, 'PK');
+
+        foreach ([UPLOAD_ERR_PARTIAL, UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE] as $error) {
+            $this->actingAs($user)->withSession(['organization_id' => $organization->id])
+                ->post('/data-imports', ['file' => new UploadedFile($path, 'copia.zip', 'application/zip', $error, true)])
+                ->assertSessionHasErrors(['file' => 'O carregamento da cópia não terminou. Tente novamente.']);
+        }
+
+        $this->actingAs($user)->withSession(['organization_id' => $organization->id])
+            ->post('/data-imports', ['file' => new UploadedFile($path, 'copia.zip', 'application/zip', UPLOAD_ERR_INI_SIZE, true)])
+            ->assertSessionHasErrors('file');
+        $this->assertStringContainsString('exporte-a de novo sem fotografias', (string) session('errors')?->first('file'));
     }
 
     #[Test]
@@ -84,7 +119,7 @@ class BackupUploadLimitTest extends TestCase
 
         $this->actingAs($user)->withSession(['organization_id' => $organization->id])
             ->post('/data-imports', ['file' => $file])
-            ->assertSessionHasErrors(['file' => 'Esta cópia tem 2 MB e este servidor só aceita cópias até 1 MB no restauro. Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro (veja a ajuda «Cópias de segurança com palavra-passe»).']);
+            ->assertSessionHasErrors(['file' => 'Esta cópia tem 2 MB e este servidor só aceita cópias até 1 MB no restauro. Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro (veja a ajuda «Exportar os seus dados»).']);
 
         $this->assertSame(0, DataImport::withoutGlobalScope('organization')->count());
     }
@@ -98,10 +133,15 @@ class BackupUploadLimitTest extends TestCase
 
         $this->actingAs($user)->withSession(['organization_id' => $organization->id])
             ->call('POST', '/data-imports', [], [], [], ['CONTENT_LENGTH' => (string) $tooBig])
-            ->assertRedirect(route('data-imports.create', ['erro' => 'tamanho']));
+            ->assertRedirect(route('data-imports.create'))
+            ->assertSessionHas(DataImportController::TOO_LARGE_FLASH, true);
 
-        $this->actingAs($user)->withSession(['organization_id' => $organization->id])->get('/data-imports/create?erro=tamanho')
+        $this->actingAs($user)->withSession(['organization_id' => $organization->id])->get('/data-imports/create')
             ->assertInertia(fn ($page) => $page->where('tooLarge', fn (?string $message): bool => $message !== null && str_contains($message, 'exporte-a de novo sem fotografias')));
+
+        // Said once: the next visit (a later error sent back to this page) does not repeat it.
+        $this->actingAs($user)->withSession(['organization_id' => $organization->id])->get('/data-imports/create')
+            ->assertInertia(fn ($page) => $page->where('tooLarge', null));
     }
 
     #[Test]

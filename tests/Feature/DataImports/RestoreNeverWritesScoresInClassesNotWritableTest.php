@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\DataImports;
 
+use App\Models\DataImportStatus;
 use App\Models\Instrument;
 use App\Models\Organization;
 use App\Models\StudentItemScore;
@@ -40,6 +41,8 @@ class RestoreNeverWritesScoresInClassesNotWritableTest extends TestCase
 
         $import = $this->uploadBackup(new UploadedFile($path, 'backup.json', 'application/json', null, true), $organization, $actor);
         $this->actingAs($actor)->withSession(['organization_id' => $organization->id])->post("/data-imports/{$import->ulid}/confirm", []);
+        // The restore itself ran: a count of zero proves nothing if something refused it earlier.
+        $this->assertSame(DataImportStatus::Imported, $this->inOrganization($organization, fn () => $import->fresh()?->status), 'O restauro correu.');
 
         return $this->inOrganization($organization, fn (): int => StudentItemScore::query()->count());
     }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DataImportController;
 use App\Http\Middleware\EndDueClassSubstitutions;
 use App\Http\Middleware\EnforceInternalDemoSession;
 use App\Http\Middleware\EnforceSupportSessionAccountBoundaries;
@@ -184,9 +185,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // A backup copy bigger than the server takes: back to the import page, which says why
             // and what to do (`DataImportController::tooLargeMessage`), never a 413.
             if ($request->is('data-imports')) {
+                $session->flash(DataImportController::TOO_LARGE_FLASH, true);
                 $session->save();
 
-                return redirect()->route('data-imports.create', ['erro' => 'tamanho']);
+                return redirect()->route('data-imports.create');
             }
 
             Inertia::flash('toast', [

@@ -209,7 +209,9 @@ class DataExportController extends Controller
         // A copy too big for this server's restore upload: said before anything else, with the
         // way out (export without the photographs). The copy itself is fine and opens outside.
         if ($this->tooBigToRestore($export)) {
-            Inertia::flash('toast', ['type' => 'warning', 'message' => __('Exportação gerada, mas com :size esta cópia é maior do que o que este servidor aceita no restauro (até :limit): não poderá ser reposta pelo carregamento do Lapispro. Continua a abrir fora do Lapispro; para a poder repor aqui, exporte sem fotografias.', ['size' => UploadLimit::label((int) $export->byte_size), 'limit' => UploadLimit::label()])]);
+            // Persistent: a long warning the teacher must be able to read to the end. The list
+            // still marks the export when it also left the saved Pautas out.
+            Inertia::flash('toast', ['type' => 'warning', 'persistent' => true, 'message' => __('Exportação gerada, mas com :size esta cópia é maior do que o que este servidor aceita no restauro (até :limit): não poderá ser reposta pelo carregamento do Lapispro. Continua a abrir fora do Lapispro; para a poder repor aqui, exporte sem fotografias.', ['size' => UploadLimit::label((int) $export->byte_size, roundUp: true), 'limit' => UploadLimit::label()])]);
 
             return to_route('data-exports.index');
         }

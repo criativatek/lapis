@@ -50,14 +50,18 @@ final class UploadLimit
         return intdiv(self::bytes(), 1024);
     }
 
-    /** «100 MB», for a person. */
-    public static function label(?int $bytes = null): string
+    /**
+     * «99 MB», for a person. A limit is rounded down and the size of a file rounded up
+     * (`$roundUp`), so that a file over the limit never reads as the same number as the limit.
+     */
+    public static function label(?int $bytes = null, bool $roundUp = false): string
     {
         $bytes ??= self::bytes();
+        $round = $roundUp ? ceil(...) : floor(...);
 
         return $bytes >= 1024 * 1024
-            ? number_format($bytes / (1024 * 1024), 0, ',', ' ').' MB'
-            : number_format(max(1, $bytes / 1024), 0, ',', ' ').' KB';
+            ? number_format($round($bytes / (1024 * 1024)), 0, ',', ' ').' MB'
+            : number_format(max(1, $round($bytes / 1024)), 0, ',', ' ').' KB';
     }
 
     /**

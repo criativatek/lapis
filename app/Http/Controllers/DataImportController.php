@@ -98,6 +98,9 @@ class DataImportController extends Controller
     /** A `backup-lapis.json` on its own keeps the limit it always had. */
     public const int MAX_JSON_KILOBYTES = 20480;
 
+    /** Session flash set when the server refused a restore request too big to read. */
+    public const string TOO_LARGE_FLASH = 'data_import_too_large';
+
     /**
      * The domains whose records, deleted in the destination after the export, may
      * be brought back by express choice.
@@ -147,8 +150,9 @@ class DataImportController extends Controller
             // sending, instead of a file that never reaches the application.
             'maxUploadBytes' => UploadLimit::bytes(),
             'maxUploadLabel' => UploadLimit::label(),
-            // Set by the handler of a request bigger than the server takes (bootstrap/app.php).
-            'tooLarge' => $request->query('erro') === 'tamanho' ? $this->tooLargeMessage() : null,
+            // Flashed by the handler of a request bigger than the server takes (bootstrap/app.php):
+            // said once, on the page the teacher lands on, and gone on the next visit.
+            'tooLarge' => $request->session()->get(self::TOO_LARGE_FLASH) === true ? $this->tooLargeMessage() : null,
         ]);
     }
 
@@ -160,14 +164,29 @@ class DataImportController extends Controller
         return is_int($size) ? $size : null;
     }
 
+    /**
+     * A file PHP did not keep. Only a file over `upload_max_filesize` is a copy too big for this
+     * server; an interrupted send or a server that could not write the file is not, and asking
+     * the teacher to export again without photographs would send them the wrong way.
+     */
+    private function uploadFailedMessage(Request $request): string
+    {
+        $file = $request->file('file');
+        $error = $file instanceof UploadedFile ? $file->getError() : UPLOAD_ERR_OK;
+
+        return in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+            ? $this->tooLargeMessage()
+            : (string) __('O carregamento da cópia não terminou. Tente novamente.');
+    }
+
     /** What a teacher is told about a copy bigger than this server takes, whatever stopped it. */
     public function tooLargeMessage(?int $size = null): string
     {
         return (string) __(
             $size === null
-                ? 'Esta cópia é maior do que o que este servidor aceita no restauro (até :limit). Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro (veja a ajuda «Cópias de segurança com palavra-passe»).'
-                : 'Esta cópia tem :size e este servidor só aceita cópias até :limit no restauro. Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro (veja a ajuda «Cópias de segurança com palavra-passe»).',
-            ['limit' => UploadLimit::label(), 'size' => $size === null ? '' : UploadLimit::label($size)],
+                ? 'Esta cópia é maior do que o que este servidor aceita no restauro (até :limit). Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro (veja a ajuda «Exportar os seus dados»).'
+                : 'Esta cópia tem :size e este servidor só aceita cópias até :limit no restauro. Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro (veja a ajuda «Exportar os seus dados»).',
+            ['limit' => UploadLimit::label(), 'size' => $size === null ? '' : UploadLimit::label($size, roundUp: true)],
         );
     }
 
@@ -196,8 +215,8 @@ class DataImportController extends Controller
             'secret' => ['nullable', 'string', 'max:200'],
         ], [
             'file.max' => $this->tooLargeMessage($this->uploadedSize($request)),
-            // The file passed the web server but not `upload_max_filesize`: PHP dropped it.
-            'file.uploaded' => $this->tooLargeMessage(),
+            // PHP dropped the file: over `upload_max_filesize`, or a send that did not finish.
+            'file.uploaded' => $this->uploadFailedMessage($request),
         ]);
 
         $upload = $data['file'];

@@ -3,6 +3,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, reactive } from 'vue';
 import Create from './Create.vue';
 
+type PostOptions = {
+    onHttpException?: (response?: { status?: number }) => boolean | void;
+};
+
+const state = vi.hoisted(() => ({
+    form: null as null | {
+        errors: Record<string, string>;
+        post: ReturnType<typeof vi.fn>;
+    },
+}));
+
 vi.mock('@inertiajs/vue3', () => ({
     Head: { render: () => null },
     Link: defineComponent({
@@ -11,14 +22,18 @@ vi.mock('@inertiajs/vue3', () => ({
             () =>
                 h('a', slots.default?.()),
     }),
-    useForm: (data: Record<string, unknown>) =>
-        reactive({
+    useForm: (data: Record<string, unknown>) => {
+        const form = reactive({
             ...data,
             processing: false,
-            errors: {},
+            errors: {} as Record<string, string>,
             post: vi.fn(),
             reset: vi.fn(),
-        }),
+        });
+        state.form = form;
+
+        return form;
+    },
 }));
 
 function choose(
@@ -72,5 +87,51 @@ describe('Importar dados — o limite do servidor', () => {
         expect(wrapper.find('[data-test="import-too-large"]').text()).toBe(
             'Esta cópia é maior do que o que este servidor aceita.',
         );
+    });
+
+    it('esquece a explicação anterior quando se escolhe outro ficheiro, e cede ao erro do envio', async () => {
+        const wrapper = mount(Create, {
+            props: {
+                maxUploadBytes: 1024 * 1024,
+                maxUploadLabel: '1 MB',
+                tooLarge:
+                    'Esta cópia é maior do que o que este servidor aceita.',
+            },
+        });
+
+        state.form!.errors = {
+            file: 'O ficheiro não contém backup-lapis.json.',
+        };
+        await nextTick();
+        expect(wrapper.find('[data-test="import-too-large"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.text()).toContain(
+            'O ficheiro não contém backup-lapis.json.',
+        );
+
+        state.form!.errors = {};
+        await choose(wrapper, 1024);
+        expect(wrapper.find('[data-test="import-too-large"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it('explica em português um 413 do servidor web, sem a página de erro dele', async () => {
+        const wrapper = mount(Create, {
+            props: { maxUploadBytes: 1024 * 1024, maxUploadLabel: '1 MB' },
+        });
+
+        await choose(wrapper, 1024);
+        await wrapper.find('form').trigger('submit');
+
+        const options = state.form!.post.mock.calls[0][1] as PostOptions;
+        expect(options.onHttpException?.({ status: 413 })).toBe(false);
+        await nextTick();
+        expect(wrapper.find('[data-test="import-too-large"]').text()).toContain(
+            'exporte-a de novo sem fotografias',
+        );
+
+        expect(options.onHttpException?.({ status: 500 })).toBe(true);
     });
 });
