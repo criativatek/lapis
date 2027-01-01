@@ -545,6 +545,7 @@ capabilities que nunca controlou.
 | `PedagogicalAnalysis` | `ai_pedagogical_analysis` |
 | `AssessmentAnalysis` | `ai_assessment` |
 | `FollowupSynthesis` | `ai_followup` |
+| `IndividualResultsAnalysis` | `ai_followup` |
 | `PedagogicalStrategySuggestion` | `ai_strategies` |
 | `ReportSectionRewrite` | `ai_reports` |
 | `EvidenceDescriptionRewrite` | `ai_reports` |
@@ -571,6 +572,7 @@ delas a um motor.
 | `PedagogicalAnalysis` | **só valores agregados da turma** (`ClassAnalysisContext`): disciplina por `SubjectLabels`, ano, «Período N», tipo e tamanho da escala, níveis por menção habitual ou «Nível N», médias, distribuição, evolução e valores por domínio («Domínio N»). Mínimo de 5 alunos com resultado; um domínio ou a evolução só com 5 resultados. Se uma contagem de um grupo (distribuição e sucesso, juntos; evolução; sucesso por domínio) — ou o seu complemento, ou a diferença entre os totais que descrevem os mesmos alunos — for 1 ou 2, nenhum número do grupo segue («não mostrada (há contagens pequenas)»), nem o nível mais frequente; uma contagem isolada pequena → «menos de 3»; cada média com 5 alunos por trás; valores 0–100 à unidade | qualquer linha por aluno, mínimos e máximos individuais, nome da turma, da escola, do período ou da escala, datas, identificadores, qualquer indicação de medida, adaptação ou perfil |
 | `AssessmentAnalysis` | resultados do período, por domínio e instrumento, pseudonimizados | idem |
 | `FollowupSynthesis` | disciplina, ano, período, resultados e evolução, resultados por domínio (nome do domínio filtrado), autoavaliação (direção, nunca a diferença), contagem de registos **só dos tipos que se podem nomear** (sem «Apoio» nem «Contacto») e o seu total, e, por intervenção **autorizada** (as excluídas não existem para o pedido, nem nos totais), a **família genérica** do tipo, domínio, estado, **mês** de início, eficácia registada e nº de revisões; as frases factuais construídas para o motor (`forAi()`), sem título de intervenção | descrição de registos, título, objetivo, motivo ou notas de uma intervenção, a designação de qualquer medida, o nível legal, as adaptações da avaliação, objetivos, acompanhamento, colaboração, perfil pedagógico, caderno |
+| `IndividualResultsAnalysis` | factos numerados sobre os resultados **de um aluno** (`BuildResultsEvidence`): disciplina e ano normalizados, «Momento N», «Domínio N» ou designação habitual, «Aprendizagem N», «Elemento N» com o tipo de sistema, valores e variações já calculados e as limitações. Só a pedido do professor, a média da turma, com pelo menos 5 alunos com resultado nesse valor, arredondada e sem contagens | nome ou pseudónimo, turma, datas, títulos, texto das questões, rótulos escritos pela escola, registos, medidas, intervenções, autoavaliação, classificação, outros alunos |
 | `PedagogicalStrategySuggestion` | domínio (filtrado), finalidade, uma frase factual, as **famílias genéricas** das estratégias já aplicadas (nada sobre as excluídas, nem que existem), e o objetivo do professor (texto livre protegido, ou recusado) | título e objetivo de estratégias anteriores, a designação do catálogo, o aluno |
 | `ReportSectionRewrite` | o texto de uma secção rescrevível, com valores e nomes em marcadores e passada a `FreeTextGuard` (a designação de uma medida retirada recusa o pedido) | as secções de medidas, de síntese de acompanhamento e de passagem de testemunho nunca são rescrevíveis, nem `interventions_summary`, `student_records`, `class_records`, `records_summary` e `records_distribution`, que compõem contagens de medidas ou de registos por tipo, incluindo disciplinares, apoio e contacto (`SectionCatalogue::NOT_REWRITABLE`) |
 | `EvidenceDescriptionRewrite` | a descrição de uma ocorrência, com nomes em marcadores e passada a `FreeTextGuard` | o resto do registo |
@@ -711,7 +713,9 @@ desligado.** Grava-se em Admin → Inteligência Artificial (só `platform-admin
 
 - reescrita da descrição de ocorrências e síntese de acompanhamento (`AiUseCase::exclusion()`);
 - qualquer turma ou pedido do Ensino Superior;
-- turmas de apoio e acompanhamento especializado.
+- turmas de apoio e acompanhamento especializado;
+- `IndividualResultsAnalysis` fora da organização de demonstração interna (`AiUseCase::isInternalDemoOnly()`),
+  ligado ou não o interruptor.
 
 **Quem acrescentar um serviço que lê uma turma passa `class:` no `AiAsk`** — é o que a exclusão lê.
 Um ecrã pergunta `isAvailableFor($useCase, $class)`, não `isAvailable($capability)`.

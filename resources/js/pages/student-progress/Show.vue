@@ -36,6 +36,7 @@ import CurricularAdaptationBlock from '@/components/interventions/CurricularAdap
 import MeasureGoals from '@/components/interventions/MeasureGoals.vue';
 import StudentRecordIndicatorsCard from '@/components/records/StudentRecordIndicatorsCard.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
+import IndividualAnalysisCard from '@/components/student-progress/IndividualAnalysisCard.vue';
 import YearReadingSection from '@/components/student-progress/YearReading.vue';
 import { Button } from '@/components/ui/button';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
@@ -51,6 +52,7 @@ import type { TooltipContent } from '@/lib/chartTheme';
 import type { LinkedDirectRequest } from '@/lib/collaborationRequests';
 import type { CurricularAdaptation, MeasureGoal } from '@/lib/curricularAdaptation';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
+import type { IndividualAnalysisPanel } from '@/lib/individualAnalysis';
 import { formatLessonNumber } from '@/lib/lessons';
 import { notApplicableLabel } from '@/lib/notApplicable';
 import type { FullAbsenceState } from '@/lib/participation';
@@ -429,6 +431,8 @@ const props = defineProps<{
     /** «Ao longo do ano» (Pro): AUSENTE para o Base — a chave nem existe. */
     yearReading?: YearReading;
     ai: { available: boolean; reason: string | null };
+    /** «Analisar evolução com IA». Ausente quando não está disponível para esta turma. */
+    individualAnalysis?: IndividualAnalysisPanel;
     /**
      * «Síntese de acompanhamento (IA)» — a SEPARATE capability from the
      * strategy suggester below, and therefore a separate availability block.
@@ -864,6 +868,20 @@ const synthesisUnavailableMessage = computed(() => {
     );
 });
 
+const individualAnalysisUnavailableMessage = computed(() => {
+    const reason = props.individualAnalysis?.reason ?? null;
+
+    if (reason === 'plan') {
+        return 'A análise da evolução com IA não está incluída no plano desta organização.';
+    }
+
+    if (reason === 'off') {
+        return 'A análise da evolução com IA não está ativada nesta instalação.';
+    }
+
+    return personalAiSentence(reason) ?? 'A análise da evolução com IA não está configurada nesta instalação.';
+});
+
 // ------------------------------------------------------- sugestão de estratégia (IA)
 
 const suggestion = ref(props.aiSuggestion);
@@ -1045,6 +1063,13 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                     >
                         <Printer class="size-3.5" />
                         {{ printLabel }}
+                    </a>
+                </Button>
+
+                <Button v-if="individualAnalysis" as-child variant="outline" size="sm">
+                    <a href="#analise-evolucao" data-test="individual-analysis-link">
+                        <Sparkles class="size-3.5" />
+                        Analisar evolução com IA
                     </a>
                 </Button>
 
@@ -1973,6 +1998,12 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                  «Factos a assinalar», «Pontos fortes», the domains, the
                  records and the interventions. An interpretation shown before
                  its own evidence is an interpretation nobody can check. -->
+            <IndividualAnalysisCard
+                v-if="individualAnalysis"
+                :panel="individualAnalysis"
+                :unavailable-message="individualAnalysisUnavailableMessage"
+            />
+
             <!-- Fechada nesta fase (ou numa turma sem IA): não se anuncia o que não existe. -->
             <div v-if="aiSynthesis.reason !== 'excluded'" :class="CARD">
                 <AiReadingPanel

@@ -35,6 +35,7 @@ use App\Services\Interventions\Ai\InterventionStrategySuggester;
 use App\Services\Interventions\AnchoredMeasuresForClass;
 use App\Services\Interventions\AssessmentAdaptations;
 use App\Services\Lessons\StudentAttendanceHistory;
+use App\Services\Progress\Ai\Results\IndividualAnalysisPanel;
 use App\Services\Progress\Ai\StudentFollowupSynthesist;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Support\Accompaniment\CollaborationRequestAccess;
@@ -415,6 +416,9 @@ class StudentProgressController extends Controller
                     $this->entitlements->canRead('lessons'),
                 )),
             ] : []),
+            // «Analisar evolução com IA». AUSENTE enquanto a funcionalidade estiver
+            // excluída para esta turma: as páginas das escolas não mudam.
+            ...$this->individualAnalysisProps($request, $class, $enrollment),
             // GATED ON THE SERVER. A Base organization's props simply do not
             // contain this key — never computed and hidden with v-if, because
             // that would still ship the interpretation to the browser.
@@ -1081,6 +1085,14 @@ class StudentProgressController extends Controller
             'excluded' => 'A síntese de acompanhamento com IA não está disponível nesta fase.',
             default => 'A síntese de acompanhamento com IA não está configurada nesta instalação.',
         };
+    }
+
+    /** @return array<string, mixed> */
+    protected function individualAnalysisProps(Request $request, SchoolClass $class, Enrollment $enrollment): array
+    {
+        $panel = app(IndividualAnalysisPanel::class)->for($request, $class, $enrollment);
+
+        return $panel === null ? [] : ['individualAnalysis' => $panel];
     }
 
     protected function user(): User

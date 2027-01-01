@@ -260,6 +260,9 @@ class BuildAssessmentTimelineTest extends TestCase
             // E17, P3: só a chave do módulo; a rota está atrás de `module:advanced_analytics` e o
             // serviço volta a verificá-la para o painel ao lado da revisão.
             'app/Services/Interventions/MeasureDomainComparison.php',
+            // «Analisar evolução com IA»: one student's moments, only for an organization that holds
+            // `advanced_analytics` (`IndividualResultsAnalyst::unavailableReason()` and the panel).
+            'app/Services/Progress/Ai/Results/BuildResultsEvidence.php',
         ], $users);
 
         // The student page is a Base page with a Pro section: its one call to the timeline sits inside the

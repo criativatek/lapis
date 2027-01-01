@@ -153,6 +153,7 @@ use App\Http\Controllers\StudentNotebookController;
 use App\Http\Controllers\StudentPedagogicalProfileController;
 use App\Http\Controllers\StudentPhotoController;
 use App\Http\Controllers\StudentProgressController;
+use App\Http\Controllers\StudentResultsAnalysisController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\SubjectParticipationController;
 use App\Http\Controllers\SupportClassStudentController;
@@ -1796,6 +1797,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // accepts a synthesis back.
         Route::post('classes/{class}/evolucao/{enrollment}/sintese-ia', [StudentProgressController::class, 'synthesise'])
             ->name('student-progress.synthesise');
+
+        // «Analisar evolução com IA» — one student's assessment results. A POST
+        // for the same reasons; it writes nothing.
+        Route::post('classes/{class}/evolucao/{enrollment}/analise-ia', StudentResultsAnalysisController::class)
+            ->name('student-progress.analyse-results');
     });
 
     // Records — the teacher's logbook (§14). Qualitative evidence, never a grade.

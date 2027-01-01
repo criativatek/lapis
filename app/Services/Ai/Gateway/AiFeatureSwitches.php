@@ -3,6 +3,7 @@
 namespace App\Services\Ai\Gateway;
 
 use App\Models\PlatformSetting;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -28,12 +29,21 @@ class AiFeatureSwitches
     public function anyOn(AiCapability $capability): bool
     {
         foreach (AiUseCase::cases() as $useCase) {
-            if ($useCase->capability() === $capability && $this->isOn($useCase)) {
+            // Uma funcionalidade só de demonstração não faz a capacidade parecer aberta às escolas.
+            if ($useCase->capability() === $capability && $this->isOn($useCase) && $this->opensCapability($useCase)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private function opensCapability(AiUseCase $useCase): bool
+    {
+        $tenancy = app(CurrentOrganization::class);
+
+        return ! $useCase->isInternalDemoOnly()
+            || ($tenancy->isResolved() && $tenancy->get()->isInternalDemo());
     }
 
     /**

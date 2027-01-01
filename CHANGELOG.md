@@ -25,6 +25,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.25] — 2027-01-01
+
+> **Analisar evolução com IA, em preparação.** Por agora só existe na organização de demonstração interna, com dados
+> fictícios. Para as escolas, nada muda.
+
+### Acrescentado
+- Na Evolução do aluno, «Analisar evolução com IA»: uma leitura dos resultados de avaliação do próprio aluno, sem
+  número mínimo de alunos na turma e com o alcance dado pela evidência existente. Síntese, progressos, aspetos a
+  consolidar, evidências, estratégias sugeridas e limitações; o professor edita, copia ou descarta, e nada é gravado.
+- Os cálculos são do Lapispro. O pedido leva factos numerados sem nome, turma, datas, texto escrito pelo professor,
+  registos, medidas ou intervenções; a média da turma só segue se for pedida e houver pelo menos 5 alunos com
+  resultado, arredondada e sem contagens.
+- Caso de uso próprio, com interruptor próprio, fechado a todas as organizações exceto a de demonstração interna. A
+  síntese de acompanhamento continua fechada.
+- Conta de demonstração: turmas 8.º A (três momentos) e 8.º B (um só aluno), acrescentadas ao correr de novo o comando.
+
 ## [0.335.23] — 2027-01-01
 
 > **A cópia dos seus dados passa a levar tudo o que regista, e um restauro dá os mesmos resultados.** A análise com IA da estatística da turma envia só valores agregados da turma. A ativação autónoma do Ensino Superior só abre quando os textos que a descrevem estão em vigor, e a IA pode ser desligada numa organização, a pedido. Um relatório finalizado deixa de avisar de alterações por guardar ao descarregar. Uma migração aditiva.

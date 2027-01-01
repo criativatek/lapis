@@ -201,7 +201,7 @@ class GlobalAiSwitchContainmentTest extends TestCase
         Http::assertNothingSent();
 
         // A customer's use case leaves one `blocked` row; the administrator's two leave none.
-        $this->assertCount(10, AiUseCase::cases());
+        $this->assertCount(11, AiUseCase::cases());
 
         foreach (AiUseCase::cases() as $useCase) {
             $events = AiUsageEvent::query()->where('use_case', $useCase->value);

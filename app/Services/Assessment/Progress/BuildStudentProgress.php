@@ -1102,14 +1102,14 @@ class BuildStudentProgress
      *
      * @return list<array<string, mixed>>
      */
-    protected function recentInstruments(SchoolClass $class, Enrollment $enrollment): array
+    public function recentInstruments(SchoolClass $class, Enrollment $enrollment, ?int $limit = 8): array
     {
         $instruments = Instrument::query()
             ->where('class_id', $class->getKey())
             ->with(['type', 'items.domainAllocations'])
             ->orderByDesc('applied_on')
             ->orderByDesc('id')
-            ->limit(8)
+            ->when($limit !== null, fn (Builder $query) => $query->limit((int) $limit))
             ->get();
 
         $outcomes = $this->calculator->forInstruments($class, $enrollment, $instruments);

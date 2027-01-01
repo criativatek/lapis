@@ -72,6 +72,7 @@ class AiOutboundPrivacyRegressionTest extends TestCase
         'pedagogical_analysis' => 'pedagogical_analysis_sends_no_identifying_data',
         'assessment_analysis' => 'assessment_analysis_sends_no_identifying_data',
         'followup_synthesis' => 'followup_synthesis_sends_no_free_text_and_no_identifying_data',
+        'individual_results_analysis' => 'individual_results_analysis_sends_nothing_from_a_school',
         'pedagogical_strategy_suggestion' => 'strategy_suggestion_sends_catalogue_types_only_and_protects_the_objective',
         'report_section_rewrite' => 'report_rewrite_protects_names_returns_them_and_refuses_special_categories',
         'evidence_description_rewrite' => 'incident_rewrite_protects_names_returns_them_and_refuses_special_categories',
@@ -222,6 +223,31 @@ class AiOutboundPrivacyRegressionTest extends TestCase
         $this->assertNoStudentNames($sent);
         $this->assertNoIdentifiers($sent);
         $this->assertStringContainsString('Aluno A', $sent);
+    }
+
+    // ----------------------------------------------- individual_results_analysis
+
+    /**
+     * Closed to every organization but the internal demonstration one: from a
+     * school nothing leaves at all. What leaves from the demonstration account is
+     * asserted in `IndividualResultsAnalysisTest`.
+     */
+    #[Test]
+    public function individual_results_analysis_sends_nothing_from_a_school(): void
+    {
+        $this->dirtyUpTheFixture();
+        $engine = $this->engine(null);
+
+        $class = $this->schoolClass();
+        $enrollment = $this->enrollment(1);
+
+        $this->actingAs($this->teacher)
+            ->from("/classes/{$class->ulid}/evolucao/{$enrollment->ulid}")
+            ->post("/classes/{$class->ulid}/evolucao/{$enrollment->ulid}/analise-ia")
+            ->assertRedirect()
+            ->assertSessionHas('aiResultsError');
+
+        $this->assertSame([], $engine->received);
     }
 
     // -------------------------------------------------------- 4. followup_synthesis
