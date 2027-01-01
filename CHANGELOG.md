@@ -25,6 +25,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.25] — 2027-01-01
+
+> **Os atos da equipa da plataforma aparecem «por Lapispro».** Quem usa a conta continua identificado.
+
+### Alterado
+
+- **Autor na auditoria da organização.** Pagamentos registados, anulados ou reembolsados, condição comercial, lugares e códigos, alterações de plano e de subscrição e a restante administração da conta feita pela plataforma aparecem «por Lapispro»; o início e o fim de um acesso técnico, «por Suporte técnico Lapispro». O autor real continua registado no trilho e no Backoffice. Os utilizadores e responsáveis da organização continuam identificados pelo nome. Sem migrações.
+
 ## [0.335.23] — 2027-01-01
 
 > **A cópia dos seus dados passa a levar tudo o que regista, e um restauro dá os mesmos resultados.** A análise com IA da estatística da turma envia só valores agregados da turma. A ativação autónoma do Ensino Superior só abre quando os textos que a descrevem estão em vigor, e a IA pode ser desligada numa organização, a pedido. Um relatório finalizado deixa de avisar de alterações por guardar ao descarregar. Uma migração aditiva.

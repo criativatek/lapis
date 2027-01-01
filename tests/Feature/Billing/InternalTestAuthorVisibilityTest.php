@@ -36,7 +36,8 @@ use ZipArchive;
  * Fora do Backoffice — a auditoria da organização e a exportação dos dados da
  * conta — a marca e as libertações que ela origina aparecem «por Lapispro»: nem
  * o nome, nem o email, nem o id do administrador. No Backoffice o autor real
- * continua à vista. Os outros eventos comerciais não mudam.
+ * continua à vista. Os restantes atos da plataforma seguem a mesma regra
+ * (`PlatformAuthorVisibilityTest`).
  */
 class InternalTestAuthorVisibilityTest extends TestCase
 {
@@ -99,19 +100,19 @@ class InternalTestAuthorVisibilityTest extends TestCase
     }
 
     #[Test]
-    public function other_commercial_events_keep_their_author(): void
+    public function an_ordinary_void_by_the_platform_also_reads_lapispro(): void
     {
         [$organization, $owner] = $this->institutionalOrganization();
         $admin = $this->admin();
         $request = $this->pendingRequestWithSeat($organization);
 
-        // Uma anulação comum, fora desta regra: continua com o nome de quem a fez.
+        // Uma anulação comum, que não é um teste interno.
         app(CorrectSubscriptionPayment::class)->void($request, $organization, $admin, 'Registado em duplicado.');
 
         $events = collect($this->actingAs($owner)->withSession(['organization_id' => $organization->id])
             ->get('/activity/organization')->viewData('page')['props']['events']);
 
-        $this->assertSame(self::ADMIN_NAME, $events->firstWhere('event', 'commercial.payment_voided')['causer']);
+        $this->assertSame(InternalTestAudit::PLATFORM_AUTHOR, $events->firstWhere('event', 'commercial.payment_voided')['causer']);
     }
 
     #[Test]
@@ -142,14 +143,14 @@ class InternalTestAuthorVisibilityTest extends TestCase
     }
 
     #[Test]
-    public function a_seat_released_for_another_reason_keeps_its_author(): void
+    public function a_seat_released_by_the_platform_for_another_reason_also_reads_lapispro(): void
     {
         [$organization, $owner] = $this->institutionalOrganization();
         $admin = $this->admin();
         $request = $this->pendingRequestWithSeat($organization);
 
         // Um primeiro ano de Fundador pago e depois reembolsado: o lugar é libertado
-        // por outra razão, e essa libertação não é um ato de teste interno.
+        // por outra razão que não um teste interno.
         $paid = app(ConfirmBankTransferRequest::class)->confirm($request, $organization, $admin, 2990, Carbon::now());
         app(CorrectSubscriptionPayment::class)->refund($paid, $organization, $admin, 'Livre resolução.');
 
@@ -158,7 +159,7 @@ class InternalTestAuthorVisibilityTest extends TestCase
         $released = $events->firstWhere('event', 'commercial.founder_seat_released');
 
         $this->assertNotNull($released);
-        $this->assertSame(self::ADMIN_NAME, $released['causer']);
+        $this->assertSame(InternalTestAudit::PLATFORM_AUTHOR, $released['causer']);
     }
 
     #[Test]
