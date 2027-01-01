@@ -65,12 +65,13 @@ function requestExport(): void {
                 sealed.value = null;
             }
         },
-        onFinish: () =>
-            form.reset(
-                'backup_password',
-                'backup_password_confirmation',
-                'recovery_key',
-            ),
+        // Emptied by hand, never `form.reset()`: after a success `useForm` makes the values just
+        // sent the new defaults, and a reset would put the password back in the fields.
+        onFinish: () => {
+            form.backup_password = '';
+            form.backup_password_confirmation = '';
+            form.recovery_key = '';
+        },
     });
 }
 
