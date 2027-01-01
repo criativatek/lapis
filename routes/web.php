@@ -1927,6 +1927,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('data-imports', [DataImportController::class, 'store'])->name('data-imports.store');
         Route::get('data-imports/{data_import}', [DataImportController::class, 'edit'])->name('data-imports.edit');
         Route::post('data-imports/{data_import}/confirm', [DataImportController::class, 'confirm'])->name('data-imports.confirm');
+        Route::post('data-imports/{data_import}/subject-choices', [DataImportController::class, 'subjectChoices'])->name('data-imports.subject-choices');
         Route::delete('data-imports/{data_import}', [DataImportController::class, 'destroy'])->name('data-imports.destroy');
     });
 

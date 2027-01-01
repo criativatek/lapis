@@ -430,7 +430,7 @@ leciona) e, para o que é pessoal, só o que é do próprio exportador.
 | `interventions[].include_in_report` | booleano | «Destacar no relatório» de uma estratégia ou medida da turma (os relatórios só citam as destacadas). Ausente num ficheiro anterior ⇒ não destacada, como esse código a restaurava. |
 | `interventions[]`: `intervention_type_label`, `purpose`, `frequency`, `tracking_indicator`, `origin` | texto (≤255, ≤200, ≤300) ou valor do vocabulário | O que o formulário da estratégia regista (as medidas ancoradas já os levavam). Um valor inválido ou ausente ⇒ sem valor; nunca recusa a linha. |
 | `subjects[]` (âmbito) | a mesma forma | Numa conta **pessoal** viajam todas as disciplinas da conta, também as que ainda não têm turma, perfil nem sequência (antes perdiam-se). Numa instituição as disciplinas são da escola e só viajam as que a cópia usa. Restaurar numa **instituição** não cria as disciplinas sem uso (`unsupported`, com o motivo). |
-| `classes[].subject_ulid`, `assessment_profiles[].subject_ulid`, `domains[].subject_ulid` | ulid ou `null` | A referência estável da disciplina: o nome não é único na conta (o formulário não o exige e o Ensino Superior cria de propósito uma disciplina com o nome de outra). Com ela, a linha resolve só pela referência. Sem ela (até à v61, e as turmas, perfis e domínios das cópias v62 escritas antes desta correção), pelo nome, como sempre: num nome repetido, a última (`SubjectReference`). **Limitação anterior:** nesses ficheiros, duas disciplinas homónimas ambas em uso continuam ambíguas. Uma disciplina conta como usada se uma linha a aponta pela referência ou se uma linha sem referência traz o seu nome. |
+| `classes[].subject_ulid`, `assessment_profiles[].subject_ulid`, `domains[].subject_ulid` | ulid ou `null` | A referência estável da disciplina: o nome não é único na conta (o formulário não o exige e o Ensino Superior cria de propósito uma disciplina com o nome de outra). Com ela, a linha resolve só pela referência. Sem ela (até à v61, e as turmas, perfis e domínios das cópias v62 escritas antes desta correção), pelo nome, como sempre: num nome repetido, nunca ao acaso: ver «Disciplinas com o mesmo nome numa cópia sem referência estável», abaixo. Uma disciplina conta como usada se uma linha a aponta pela referência ou se uma linha sem referência traz o seu nome. |
 | `classes[].identity_tone` | cor do vocabulário ou `null` | A cor que o exportador deu à turma. Ausente ou desconhecida ⇒ escolhe-se uma, como antes. |
 | `classes[].archived_at` | instante ISO 8601 ou `null` | Uma turma arquivada volta arquivada (antes voltava ativa). Uma data futura, anterior a 1970 ou inválida ⇒ não arquivada. Consequência: como a turma arquivada não aceita escrita (papel na turma, #565), uma **segunda** restauração que traga linhas novas para essa turma recusa-as — para as recuperar, reativa-se a turma antes de restaurar. |
 | `instruments[]`: `internal_notes` (≤20000), `cancellation_reason` (≤255), `cancelled_at`, `status_before_cancellation`, `completed_at` | texto, instante ISO 8601 ou estado | As notas internas, a anulação e a data da correção concluída. Quem anulou e quem concluiu não viajam. Um elemento anulado de um ficheiro sem `status_before_cancellation` restaura-se com «em correção» como estado a que a reversão volta (antes ficava sem estado, e reverter a anulação falhava): nunca entra nas estatísticas oficiais sem o professor o rever. Datas anteriores a 1970 ou futuras ⇒ sem data. |
@@ -449,6 +449,33 @@ agora essa marca, que antes ficava sempre desligada. O que o ensaio viu não vol
 no teste, com o motivo; o que o cenário não preenche (aulas e sumários, presenças, planos, lembretes, horário,
 materiais, etiquetas do diário, seguimentos de registos, âncoras de leitura, exceções de adaptação, correções do
 superior) tem os seus próprios testes de ida e volta, mas não foi comparado campo a campo neste ensaio.
+
+**Disciplinas com o mesmo nome numa cópia sem referência estável** (`SubjectAmbiguity`). Numa cópia em que as
+turmas, os perfis ou os domínios apontam a disciplina só pelo nome (v60, v61 e as v62 escritas antes de
+`subject_ulid`), o restauro nunca escolhe «a primeira» nem «a última»:
+
+- **Deteção, antes do restauro.** Um nome é ambíguo quando o ficheiro o dá a duas ou mais disciplinas (ou a
+  nenhuma, tendo a conta duas ou mais com esse nome). Com uma só disciplina desse nome no ficheiro, não há nada a
+  decidir e nada muda. As candidatas são essas disciplinas do ficheiro e as da conta com o mesmo nome que nenhuma
+  delas já é (para se poder juntar o trabalho a uma disciplina que a conta já tem).
+- **Conjuntos.** Uma turma, o perfil da sua versão e os domínios desse perfil (e um domínio e o seu pai) têm a
+  mesma disciplina: resolvem-se juntos.
+- **Regras automáticas, só as provadamente inequívocas.** (1) Se elementos do conjunto já existem na conta
+  (o mesmo ulid) e apontam todos para a mesma disciplina, e ela é exatamente uma das candidatas, o conjunto é dela.
+  (2) Por exclusão: estas cópias só levavam disciplinas usadas; se, depois da regra 1, sobra um só conjunto por
+  resolver e uma só disciplina do ficheiro que nenhuma sequência aponta e nenhum conjunto resolvido usa, é dela.
+  O código da disciplina nas linhas e a regra «só uma das homónimas tem turmas» seriam seguros, mas estas cópias
+  não têm essa informação: não se inventam.
+- **O professor, só quando é indispensável.** A pré-visualização mostra «Disciplinas com o mesmo nome» e uma
+  janela com cada conjunto por resolver (turmas com o ano e o número de alunos, perfis, domínios) e as candidatas
+  (com o código e, se já existem na conta, as suas turmas). Escolhe uma disciplina ou «não restaurar estes
+  elementos». A escolha fica no instantâneo da importação (`subject_choices`, validada contra a análise atual) e
+  entra na impressão digital do plano: se o destino ou a escolha mudarem depois da pré-visualização, a confirmação
+  é recusada.
+- **Nunca ao acaso, e nada a meio.** Enquanto houver um conjunto por decidir, o restauro inteiro fica bloqueado
+  (`subject_pending`; o executor recusa antes de escrever). Um conjunto «não restaurar» fica recusado com o motivo;
+  o resto restaura-se. Cancelar a importação não deixa nada gravado.
+- **Sem passo a mais** para quem não tem disciplinas homónimas, e uma cópia com `subject_ulid` nunca pergunta.
 
 **O papel na turma conta também para o que já existe.** Uma inscrição ou uma turma que já existe no destino só
 recebe estas linhas se quem restaura puder escrever nela: a mesma recusa das turmas do ficheiro (arquivada, só

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Import\Backup\BuildImportPlan;
 use App\Services\Import\Backup\ReadBackupUpload;
+use App\Services\Import\Backup\SubjectAmbiguity;
 use App\Services\Import\Backup\ValidateBackupPayload;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
@@ -335,6 +336,46 @@ class DataImportController extends Controller
         }
 
         return $total;
+    }
+
+    /**
+     * A correspondência que o professor indicou para as disciplinas homónimas de uma cópia sem referência
+     * estável nas linhas (SubjectAmbiguity). Só guarda: nada pedagógico é escrito aqui. Cada escolha é
+     * validada contra a análise atual — só grupos, conjuntos e disciplinas que ela mostra, ou «não
+     * restaurar» —, fica no instantâneo da importação e entra na impressão digital do plano.
+     */
+    public function subjectChoices(Request $request, DataImport $dataImport): RedirectResponse
+    {
+        Gate::authorize('confirm', $dataImport);
+        $this->refuseDuringImpersonation($request);
+
+        if ($dataImport->status !== DataImportStatus::Validated) {
+            return back()->withErrors(['subject_choices' => __('Esta importação já não pode ser alterada.')]);
+        }
+
+        $validated = $request->validate([
+            'choices' => ['required', 'array', 'max:200'],
+            'choices.*' => ['array', 'max:500'],
+            'choices.*.*' => ['string', 'max:80'],
+        ]);
+
+        $snapshot = $dataImport->canonical_snapshot ?? [];
+        $withoutChoices = $snapshot;
+        unset($withoutChoices[SubjectAmbiguity::CHOICES_KEY]);
+        $plan = $this->planner->build($withoutChoices, $this->currentOrganization->get(), $request->user(), []);
+        $accepted = SubjectAmbiguity::acceptedChoices($plan['subject_ambiguities'], $validated['choices']);
+
+        $dataImport->forceFill(['canonical_snapshot' => [...$snapshot, SubjectAmbiguity::CHOICES_KEY => $accepted]])->save();
+
+        $this->audit->record(
+            'data_import.subject_choices',
+            $dataImport,
+            causer: $request->user(),
+            summary: __('Indicou a correspondência das disciplinas com o mesmo nome de um backup.'),
+            properties: ['sets' => array_sum(array_map('count', $accepted))],
+        );
+
+        return to_route('data-imports.edit', $dataImport);
     }
 
     public function destroy(Request $request, DataImport $dataImport): RedirectResponse

@@ -397,7 +397,7 @@ class BuildAssessmentStructurePlan
             if (! $subjectResolvable) {
                 return [
                     'ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'invalid',
-                    'reason' => $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => $row['subject']]),
+                    'reason' => SubjectReference::refusal($row) ?? $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => $row['subject']]),
                     'parent_domain_ulid' => $row['parent_domain_ulid'],
                 ];
             }
@@ -485,7 +485,7 @@ class BuildAssessmentStructurePlan
                     'ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'invalid',
                     'reason' => ! $academicYearResolvable
                         ? $this->t('O ano letivo «:label» ainda não existe nesta organização.', ['label' => (string) $row['academic_year']])
-                        : $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => (string) $row['subject']]),
+                        : (SubjectReference::refusal($row) ?? $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => (string) $row['subject']])),
                 ];
             }
 

@@ -1018,3 +1018,133 @@ describe('imports/data/Preview — o que muda nos resultados (v62)', () => {
         );
     });
 });
+
+describe('imports/data/Preview — disciplinas com o mesmo nome', () => {
+    function mountWith(plan: Record<string, unknown>) {
+        const wrapper = mount(Preview, {
+            props: {
+                dataImport: {
+                    ulid: '01J0000000000000000000000A',
+                    status: 'pending',
+                    status_label: 'Por confirmar',
+                    original_filename: 'backup.json',
+                    source_schema_version: 61,
+                    source_app_version: null,
+                    source_generated_at: null,
+                    source_organization: null,
+                    summary: null,
+                    failure_reason: null,
+                },
+                destination: { name: 'Org fictícia', type: 'personal' },
+                plan: {
+                    rows: {
+                        classes: [
+                            {
+                                classification: 'new',
+                                reason: null,
+                                label: '7.º A',
+                            },
+                        ],
+                    },
+                    counts: { classes: tally({ new: 1 }) },
+                    can_confirm: true,
+                    ...plan,
+                },
+            },
+        });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    const pendingGroup = {
+        key: 'subject-g1',
+        name: 'Matemática',
+        needs_decision: true,
+        candidates: [
+            {
+                key: 'file:A',
+                ulid: 'A',
+                code: 'MAT7',
+                origin: 'file',
+                in_destination: false,
+                destination_classes: [],
+            },
+            {
+                key: 'file:B',
+                ulid: 'B',
+                code: 'MAT8',
+                origin: 'file',
+                in_destination: false,
+                destination_classes: [],
+            },
+        ],
+        components: [
+            {
+                key: 'elements-1',
+                automatic: null,
+                choice: null,
+                classes: [
+                    { label: '7.º A', academic_year: '2026/2027', students: 2 },
+                ],
+                profiles: [],
+                domains: [],
+            },
+        ],
+    };
+
+    it('sem disciplinas homónimas não há nenhum passo a mais', () => {
+        const wrapper = mountWith({
+            subject_ambiguities: [],
+            subject_pending: 0,
+        });
+
+        expect(wrapper.find('[data-test="subject-homonyms"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.text()).toContain('Importar dados');
+    });
+
+    it('um grupo resolvido sem o professor também não pede nada', () => {
+        const wrapper = mountWith({
+            subject_ambiguities: [
+                {
+                    ...pendingGroup,
+                    needs_decision: false,
+                    components: [
+                        {
+                            ...pendingGroup.components[0],
+                            automatic: 'existing',
+                            choice: 'file:A',
+                        },
+                    ],
+                },
+            ],
+            subject_pending: 0,
+        });
+
+        expect(wrapper.find('[data-test="subject-homonyms"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it('com uma decisão por tomar, explica, oferece a janela e não deixa importar', () => {
+        const wrapper = mountWith({
+            subject_ambiguities: [pendingGroup],
+            subject_pending: 1,
+            can_confirm: false,
+        });
+        const card = wrapper.get('[data-test="subject-homonyms"]');
+
+        expect(card.text()).toContain(
+            'mais do que uma disciplina «Matemática»',
+        );
+        expect(card.text()).toContain('nada é restaurado');
+        expect(wrapper.get('[data-test="subject-homonyms-open"]').text()).toBe(
+            'Indicar a correspondência',
+        );
+        expect(wrapper.text()).toContain(
+            'Indique a correspondência das disciplinas',
+        );
+    });
+});

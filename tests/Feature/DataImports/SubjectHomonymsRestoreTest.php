@@ -1,0 +1,504 @@
+<?php
+
+namespace Tests\Feature\DataImports;
+
+use App\Models\AcademicPeriod;
+use App\Models\AcademicYear;
+use App\Models\DataExport;
+use App\Models\DataImport;
+use App\Models\Domain;
+use App\Models\InstrumentType;
+use App\Models\LessonSequence;
+use App\Models\Organization;
+use App\Models\Scale;
+use App\Models\SchoolClass;
+use App\Models\StudentItemScore;
+use App\Models\Subject;
+use App\Models\User;
+use App\Services\Assessment\ActivateProfileVersion;
+use App\Services\Assessment\InstrumentBuilder;
+use App\Services\Assessment\ProfileBuilder;
+use App\Services\Assessment\RecordScores;
+use App\Services\Import\Backup\BuildImportPlan;
+use App\Services\Import\Backup\SubjectAmbiguity;
+use App\Services\StudentEnrollmentService;
+use App\Support\Entitlements\Entitlements;
+use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\SubscribesOrganizations;
+use Tests\TestCase;
+use ZipArchive;
+
+/**
+ * Disciplinas com o mesmo nome numa cópia que não leva a referência estável nas linhas (v60, v61 e as v62
+ * escritas antes de `subject_ulid`). O restauro nunca escolhe «a primeira» nem «a última»: resolve sozinho
+ * só o que é certo, pergunta ao professor o resto e, até ele decidir, não grava nada.
+ *
+ * O restauro com substituição vive noutra frente: o cenário correspondente corre quando ela existir.
+ *
+ * Só dados fictícios.
+ */
+class SubjectHomonymsRestoreTest extends TestCase
+{
+    use RefreshDatabase;
+    use SubscribesOrganizations;
+
+    /** The collections schema 62 adds (a v61 file has none of them). */
+    private const array V62_COLLECTIONS = [
+        'enrollment_characterisations', 'class_characterisations', 'domain_appreciation_decisions', 'subject_participations',
+        'external_subject_results', 'calendar_events', 'academic_calendar_exceptions', 'lesson_sequences', 'student_distinctions',
+    ];
+
+    private User $teacher;
+
+    private Organization $source;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+        $this->travelTo(Carbon::parse('2027-03-15 10:00:00'));
+        $this->teacher = User::factory()->create(['name' => 'Professora Fictícia', 'email' => 'homonimas@exemplo.test']);
+        $this->source = $this->teacher->personalOrganization();
+        $this->subscribeOrganizationTo($this->source, 'pro');
+        app(Entitlements::class)->flush();
+    }
+
+    // ------------------------------------------------------------------ cenários
+
+    /** @return array<string, array{string}> */
+    public static function olderFormats(): array
+    {
+        return ['cópia v62 sem subject_ulid (0.335.23)' => ['62'], 'cópia v61' => ['61']];
+    }
+
+    #[Test]
+    #[DataProvider('olderFormats')]
+    public function two_homonyms_both_in_use_are_asked_and_nothing_is_written_until_the_teacher_decides(string $format): void
+    {
+        $this->bothInUse();
+        $file = $this->older($this->export(), (int) $format);
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($file, $owner, $destination);
+
+        $plan = $this->plan($import, $owner, $destination);
+        $this->assertFalse($plan['can_confirm'], 'Sem decisão, o restauro fica bloqueado.');
+        $this->assertSame(2, $plan['subject_pending']);
+        $this->assertCount(1, $plan['subject_ambiguities']);
+        $group = $plan['subject_ambiguities'][0];
+        $this->assertSame('Matemática', $group['name']);
+        $this->assertSame(['MAT7', 'MAT8'], collect($group['candidates'])->pluck('code')->sort()->values()->all());
+        $this->assertCount(2, $group['components']);
+        $this->assertTrue($group['needs_decision']);
+        $this->assertSame(['7.º A', '8.º C'], collect($group['components'])->flatMap(fn (array $set): array => array_column($set['classes'], 'label'))->sort()->values()->all());
+        // O que ajuda a decidir: o ano, o número de alunos, o perfil e os domínios — nunca o nome de um aluno.
+        $seventh = collect($group['components'])->first(fn (array $set): bool => $set['classes'][0]['label'] === '7.º A');
+        $this->assertSame([['label' => '7.º A', 'academic_year' => '2026/2027', 'students' => 2]], $seventh['classes']);
+        $this->assertSame('Matemática 7.º ano', $seventh['profiles'][0]['name']);
+        $this->assertSame(['Conhecimentos', 'Raciocínio'], collect($seventh['domains'])->sort()->values()->all());
+        $this->assertStringNotContainsString('Aluno', (string) json_encode($group));
+
+        // Confirmar sem decidir: recusado, e nada é gravado.
+        $this->actingAs($owner)->withSession(['organization_id' => $destination->id])
+            ->post("/data-imports/{$import->ulid}/confirm", ['plan_fingerprint' => $plan['fingerprint']])->assertSessionHasErrors('import');
+        $this->assertSame(0, $this->rowsIn($destination, 'classes'));
+        $this->assertSame(0, $this->rowsIn($destination, 'subjects'));
+
+        // A professora indica a correspondência: cada turma volta com a SUA disciplina (e o seu perfil e domínios).
+        $this->choose($import, $owner, $destination, $group, ['7.º A' => 'MAT7', '8.º C' => 'MAT8']);
+        $plan = $this->plan($import, $owner, $destination);
+        $this->assertTrue($plan['can_confirm']);
+        $this->confirm($import, $owner, $destination, $plan['fingerprint']);
+
+        $this->assertSame(['7.º A' => 'MAT7', '8.º C' => 'MAT8'], $this->classSubjects($destination));
+        $this->assertSame(['Matemática 7.º ano' => 'MAT7', 'Matemática 8.º ano' => 'MAT8'], $this->profileSubjects($destination));
+        $this->assertSame(['Conhecimentos' => 'MAT7', 'Números' => 'MAT8', 'Raciocínio' => 'MAT7'], $this->domainSubjects($destination));
+    }
+
+    #[Test]
+    public function only_one_homonym_in_use_by_the_rows_is_resolved_by_exclusion_without_asking(): void
+    {
+        // A «Matemática» MAT8 só vai na cópia por causa de uma sequência de aulas; a turma só pode ser da outra.
+        $this->bothInUse(withEighth: false, sequenceOn: 'MAT8');
+        $file = $this->older($this->export(), 62);
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($file, $owner, $destination);
+        $plan = $this->plan($import, $owner, $destination);
+
+        $this->assertFalse(collect($plan['subject_ambiguities'])->contains('needs_decision', true), 'Sem passo para o professor.');
+        $this->assertSame('elimination', $plan['subject_ambiguities'][0]['components'][0]['automatic']);
+        $this->confirm($import, $owner, $destination, $plan['fingerprint']);
+        $this->assertSame(['7.º A' => 'MAT7'], $this->classSubjects($destination));
+    }
+
+    #[Test]
+    public function homonyms_of_different_years_with_different_classes_criteria_and_weights_keep_each_set_together(): void
+    {
+        $this->bothInUse(eighthYear: '2025/2026');
+        $file = $this->older($this->export(), 61);
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($file, $owner, $destination);
+        $group = $this->plan($import, $owner, $destination)['subject_ambiguities'][0];
+
+        $years = collect($group['components'])->mapWithKeys(fn (array $set): array => [$set['classes'][0]['label'] => $set['classes'][0]['academic_year']])->sortKeys()->all();
+        $this->assertSame(['7.º A' => '2026/2027', '8.º C' => '2025/2026'], $years, 'O ano ajuda a decidir, mas não decide: continua a perguntar.');
+        $this->assertTrue($group['needs_decision']);
+
+        // A escolha contrária à origem também é respeitada — é o professor que decide — e cada conjunto fica inteiro.
+        $this->choose($import, $owner, $destination, $group, ['7.º A' => 'MAT8', '8.º C' => 'MAT7']);
+        $plan = $this->plan($import, $owner, $destination);
+        $this->confirm($import, $owner, $destination, $plan['fingerprint']);
+        $this->assertSame(['7.º A' => 'MAT8', '8.º C' => 'MAT7'], $this->classSubjects($destination));
+        $this->assertSame(['Matemática 7.º ano' => 'MAT8', 'Matemática 8.º ano' => 'MAT7'], $this->profileSubjects($destination));
+        $weights = $this->inOrganization($destination, fn (): array => DB::table('profile_version_domains')
+            ->join('domains', 'domains.id', '=', 'profile_version_domains.domain_id')->orderBy('domains.name')->pluck('weight_percent', 'domains.name')->map(fn ($weight): string => str_contains((string) $weight, '.') ? rtrim(rtrim((string) $weight, '0'), '.') : (string) $weight)->all());
+        $this->assertSame(['Conhecimentos' => '60', 'Números' => '100', 'Raciocínio' => '40'], $weights);
+    }
+
+    #[Test]
+    public function not_restoring_a_set_leaves_it_out_and_restores_the_rest(): void
+    {
+        $this->bothInUse();
+        $file = $this->older($this->export(), 62);
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($file, $owner, $destination);
+        $group = $this->plan($import, $owner, $destination)['subject_ambiguities'][0];
+
+        $this->choose($import, $owner, $destination, $group, ['7.º A' => 'MAT7', '8.º C' => SubjectAmbiguity::SKIP]);
+        $plan = $this->plan($import, $owner, $destination);
+        $eighth = collect($plan['rows']['classes'])->firstWhere('label', '8.º C');
+        $this->assertSame('invalid', $eighth['classification']);
+        $this->assertStringContainsString('escolheu não associar', (string) $eighth['reason']);
+        $this->confirm($import, $owner, $destination, $plan['fingerprint']);
+        $this->assertSame(['7.º A' => 'MAT7'], $this->classSubjects($destination));
+    }
+
+    #[Test]
+    public function into_an_account_with_data_a_homonym_of_the_account_is_offered_and_the_account_keeps_its_own(): void
+    {
+        $this->bothInUse();
+        $file = $this->older($this->export(), 62);
+        [$owner, $destination] = $this->emptyAccount();
+        // A conta já tem a sua «Matemática» (outro código) com uma turma.
+        $this->inOrganization($destination, function () use ($owner): void {
+            $year = AcademicYear::create(['label' => '2026/2027', 'starts_on' => '2026-09-14', 'ends_on' => '2027-06-30', 'status' => 'active', 'country_code' => 'PT']);
+            $mine = Subject::create(['name' => 'Matemática', 'code' => 'MAT']);
+            $class = SchoolClass::create(['academic_year_id' => $year->id, 'subject_id' => $mine->id, 'label' => '9.º X', 'status' => 'active']);
+            $class->teachers()->attach($owner, ['role' => 'owner']);
+        });
+        $import = $this->upload($file, $owner, $destination);
+        $group = $this->plan($import, $owner, $destination)['subject_ambiguities'][0];
+
+        $existing = collect($group['candidates'])->firstWhere('code', 'MAT');
+        $this->assertSame('destination', $existing['origin']);
+        $this->assertSame(['9.º X'], $existing['destination_classes'], 'Mostra o que a conta já tem com essa disciplina.');
+
+        // O 8.º C junta-se à disciplina que a conta já tem; o 7.º A fica com a da cópia.
+        $this->choose($import, $owner, $destination, $group, ['7.º A' => 'MAT7', '8.º C' => 'MAT']);
+        $plan = $this->plan($import, $owner, $destination);
+        $this->confirm($import, $owner, $destination, $plan['fingerprint']);
+        $this->assertSame(['7.º A' => 'MAT7', '8.º C' => 'MAT', '9.º X' => 'MAT'], $this->classSubjects($destination));
+        $this->assertSame(1, $this->inOrganization($destination, fn (): int => Subject::query()->where('code', 'MAT')->count()), 'A disciplina da conta não é duplicada.');
+    }
+
+    #[Test]
+    public function restoring_into_the_account_that_has_the_sets_resolves_them_by_what_it_already_has(): void
+    {
+        $this->bothInUse();
+        $file = $this->older($this->export(), 62);
+        $import = $this->upload($file, $this->teacher, $this->source);
+        $plan = $this->plan($import, $this->teacher, $this->source);
+
+        $this->assertNotEmpty($plan['subject_ambiguities']);
+        $this->assertFalse(collect($plan['subject_ambiguities'])->contains('needs_decision', true), 'O que já existe decide: sem passo para o professor.');
+        $this->assertSame(['existing', 'existing'], collect($plan['subject_ambiguities'][0]['components'])->pluck('automatic')->all());
+        $this->assertSame(0, $plan['subject_pending']);
+    }
+
+    #[Test]
+    public function a_changed_choice_after_the_preview_refuses_the_confirmation_of_that_preview(): void
+    {
+        $this->bothInUse();
+        $file = $this->older($this->export(), 62);
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($file, $owner, $destination);
+        $group = $this->plan($import, $owner, $destination)['subject_ambiguities'][0];
+        $this->choose($import, $owner, $destination, $group, ['7.º A' => 'MAT7', '8.º C' => 'MAT8']);
+        $seen = $this->plan($import, $owner, $destination)['fingerprint'];
+
+        // Noutro separador, a escolha muda.
+        $this->choose($import, $owner, $destination, $group, ['7.º A' => 'MAT8', '8.º C' => 'MAT7']);
+        $this->actingAs($owner)->withSession(['organization_id' => $destination->id])
+            ->post("/data-imports/{$import->ulid}/confirm", ['plan_fingerprint' => $seen])->assertSessionHasErrors('import');
+        $this->assertSame(0, $this->rowsIn($destination, 'classes'));
+    }
+
+    #[Test]
+    public function a_choice_the_analysis_does_not_offer_is_ignored(): void
+    {
+        $this->bothInUse();
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($this->older($this->export(), 62), $owner, $destination);
+        $group = $this->plan($import, $owner, $destination)['subject_ambiguities'][0];
+
+        $this->actingAs($owner)->withSession(['organization_id' => $destination->id])->post("/data-imports/{$import->ulid}/subject-choices", [
+            'choices' => [$group['key'] => [$group['components'][0]['key'] => 'file:01ARZ3NDEKTSV4RRFFQ69G5FAV'], 'grupo-inventado' => ['x' => 'skip']],
+        ])->assertRedirect();
+
+        $this->assertSame([], $import->fresh()->canonical_snapshot[SubjectAmbiguity::CHOICES_KEY] ?? null);
+        $this->assertFalse($this->plan($import, $owner, $destination)['can_confirm']);
+    }
+
+    #[Test]
+    public function without_homonyms_an_older_backup_restores_with_no_additional_step(): void
+    {
+        $this->bothInUse(withEighth: false);
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($this->older($this->export(), 61), $owner, $destination);
+        $plan = $this->plan($import, $owner, $destination);
+
+        $this->assertSame([], $plan['subject_ambiguities']);
+        $this->assertTrue($plan['can_confirm']);
+        $this->confirm($import, $owner, $destination, $plan['fingerprint']);
+        $this->assertSame(['7.º A' => 'MAT7'], $this->classSubjects($destination));
+    }
+
+    #[Test]
+    public function the_new_schema_never_asks_even_with_homonyms(): void
+    {
+        $this->bothInUse();
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($this->export(), $owner, $destination);
+        $plan = $this->plan($import, $owner, $destination);
+
+        $this->assertSame([], $plan['subject_ambiguities'], 'Com subject_ulid não há nada a decidir.');
+        $this->confirm($import, $owner, $destination, $plan['fingerprint']);
+        $this->assertSame(['7.º A' => 'MAT7', '8.º C' => 'MAT8'], $this->classSubjects($destination));
+    }
+
+    #[Test]
+    public function the_restore_with_replacement_keeps_the_teachers_correspondence(): void
+    {
+        if (! class_exists('App\\Services\\Import\\Backup\\BuildReplacementPlan')) {
+            $this->markTestSkipped('O restauro com substituição ainda não está neste ramo (feat/restauro-com-substituicao). Este cenário corre quando entrar.');
+        }
+
+        // Restauro por substituição para a conta que já tem as duas turmas: a correspondência resolve-se pelo que
+        // já existe (sem passo), substituir repõe a pontuação alterada depois da cópia, e nunca muda a disciplina
+        // de uma turma para a homónima.
+        $this->bothInUse();
+        $score = $this->inOrganization($this->source, function (): StudentItemScore {
+            $class = SchoolClass::query()->where('label', '7.º A')->sole();
+            $domain = Domain::query()->where('name', 'Conhecimentos')->sole();
+            $instrument = app(InstrumentBuilder::class)->create($class, [
+                'academic_period_id' => AcademicPeriod::create(['academic_year_id' => $class->academic_year_id, 'label' => '1.º Período', 'kind' => 'trimester', 'sequence' => 1, 'starts_on' => '2026-09-14', 'ends_on' => '2026-12-18', 'status' => 'open'])->id,
+                'instrument_type_id' => InstrumentType::where('code', 'TEST')->firstOrFail()->id, 'title' => 'Ficha fictícia', 'applied_on' => '2026-10-20',
+                'status' => 'in_correction', 'counts_toward_classification' => true, 'purpose' => 'summative', 'total_points' => 10,
+            ], [['code' => 'Q1', 'label' => 'Questão', 'points_possible' => 10, 'domains' => [['domain_id' => $domain->id, 'allocation_percent' => 100]]]]);
+            $enrollment = $class->enrollments()->orderBy('class_number')->firstOrFail();
+            app(RecordScores::class)->save($instrument, [['enrollment_id' => $enrollment->id, 'instrument_item_id' => $instrument->items()->sole()->id, 'result_state' => 'assessed', 'points_earned' => 7]], $this->teacher);
+
+            return StudentItemScore::query()->sole();
+        });
+        $file = $this->older($this->export(), 62);
+        // Depois da cópia, a pontuação muda por engano.
+        $this->inOrganization($this->source, fn () => $score->fresh()->forceFill(['points_earned' => 2])->save());
+
+        $import = $this->upload($file, $this->teacher, $this->source);
+        $props = $this->actingAs($this->teacher)->withSession(['organization_id' => $this->source->id])->get("/data-imports/{$import->ulid}")->viewData('page')['props'];
+        $this->assertFalse(collect($props['plan']['subject_ambiguities'])->contains('needs_decision', true));
+        $replace = collect($props['replacement']['domains'] ?? [])->mapWithKeys(fn (array $domain): array => [$domain['domain'] => $domain['fingerprint']])->all();
+        $this->assertArrayHasKey('student_item_scores', $replace);
+
+        $this->actingAs($this->teacher)->withSession(['organization_id' => $this->source->id])->post("/data-imports/{$import->ulid}/confirm", [
+            'plan_fingerprint' => $props['plan']['fingerprint'], 'replace' => $replace, 'replace_confirmed' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('7', rtrim(rtrim((string) $this->inOrganization($this->source, fn () => $score->fresh()->points_earned), '0'), '.'));
+        $this->assertSame(['7.º A' => 'MAT7', '8.º C' => 'MAT8'], $this->classSubjects($this->source));
+    }
+
+    // ------------------------------------------------------------------ a origem
+
+    /**
+     * Duas «Matemática» na conta de origem: MAT7 (turma 7.º A, perfil com Conhecimentos 60 / Raciocínio 40) e,
+     * em uso ou não, MAT8 (turma 8.º C, perfil com Números 100).
+     */
+    private function bothInUse(bool $withEighth = true, string $eighthYear = '2026/2027', ?string $sequenceOn = null): void
+    {
+        $this->inOrganization($this->source, function () use ($withEighth, $eighthYear, $sequenceOn): void {
+            $years = [];
+            $year = function (string $label) use (&$years): AcademicYear {
+                return $years[$label] ??= AcademicYear::create([
+                    'label' => $label, 'starts_on' => substr($label, 0, 4).'-09-14', 'ends_on' => substr($label, 5, 4).'-06-30', 'status' => 'active', 'country_code' => 'PT',
+                ]);
+            };
+            $subjects = ['MAT7' => Subject::create(['name' => 'Matemática', 'code' => 'MAT7']), 'MAT8' => Subject::create(['name' => 'Matemática', 'code' => 'MAT8'])];
+            $current = $year('2026/2027');
+            $this->classWithProfile($current, $subjects['MAT7'], '7.º A', 'Matemática 7.º ano', [['name' => 'Conhecimentos', 'weight' => 60], ['name' => 'Raciocínio', 'weight' => 40]], ['Aluno Fictício Um', 'Aluno Fictício Dois']);
+
+            if ($withEighth) {
+                $this->classWithProfile($eighthYear === '2026/2027' ? $current : $year($eighthYear), $subjects['MAT8'], '8.º C', 'Matemática 8.º ano', [['name' => 'Números', 'weight' => 100]], ['Aluno Fictício Três']);
+            }
+
+            if ($sequenceOn !== null) {
+                (new LessonSequence)->forceFill([
+                    'organization_id' => $this->source->id, 'user_id' => $this->teacher->id, 'subject_id' => $subjects[$sequenceOn]->id,
+                    'academic_year_id' => $current->id, 'grade_level' => '8', 'name' => 'Sequência fictícia',
+                ])->save();
+            }
+        });
+    }
+
+    /**
+     * @param  list<array{name: string, weight: int}>  $domains
+     * @param  list<string>  $students
+     */
+    private function classWithProfile(AcademicYear $year, Subject $subject, string $label, string $profileName, array $domains, array $students): void
+    {
+        $profile = app(ProfileBuilder::class)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id, 'name' => $profileName], Scale::where('name', 'Escala 1 a 5')->firstOrFail()->id, $domains);
+        $version = app(ActivateProfileVersion::class)->activate($profile->draftVersion(), $this->teacher);
+        $class = SchoolClass::create(['academic_year_id' => $year->id, 'subject_id' => $subject->id, 'label' => $label, 'status' => 'active', 'assessment_profile_version_id' => $version->id]);
+        $class->teachers()->attach($this->teacher, ['role' => 'owner']);
+
+        foreach ($students as $index => $name) {
+            app(StudentEnrollmentService::class)->enrollNew($class, ['name' => $name, 'class_number' => $index + 1, 'enrolled_on' => $year->starts_on->toDateString()]);
+        }
+    }
+
+    // ------------------------------------------------------------------ ficheiros e pedidos
+
+    /** @return array<string, mixed> */
+    private function export(): array
+    {
+        $this->actingAs($this->teacher)->withSession(['organization_id' => $this->source->id])->post('/data-exports')->assertRedirect();
+        $export = DataExport::withoutGlobalScope('organization')->where('requested_by', $this->teacher->id)->latest('id')->firstOrFail();
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open(Storage::disk('local')->path((string) $export->disk_path)));
+        $json = json_decode((string) $zip->getFromName('backup-lapis.json'), true);
+        $zip->close();
+
+        return $json;
+    }
+
+    /**
+     * The file as an earlier version wrote it: only the subjects something uses, no `subject_ulid` in the rows,
+     * and — for 61 — none of what 62 adds.
+     *
+     * @param  array<string, mixed>  $json
+     * @return array<string, mixed>
+     */
+    private function older(array $json, int $version): array
+    {
+        // Como as versões anteriores: só as disciplinas que uma turma, um perfil, um domínio ou uma sequência usam.
+        $used = collect(['classes', 'assessment_profiles', 'domains', 'lesson_sequences'])
+            ->flatMap(fn (string $collection): array => array_column($json[$collection] ?? [], 'subject_ulid'))->filter()->flip();
+        $json['subjects'] = array_values(array_filter($json['subjects'], fn (array $row): bool => $used->has($row['ulid'])));
+
+        foreach (['classes', 'assessment_profiles', 'domains'] as $collection) {
+            foreach ($json[$collection] as $index => $row) {
+                unset($json[$collection][$index]['subject_ulid']);
+            }
+        }
+
+        if ($version === 61) {
+            $json['schema_version'] = 61;
+
+            foreach (self::V62_COLLECTIONS as $collection) {
+                unset($json[$collection]);
+            }
+        }
+
+        return $json;
+    }
+
+    /** @return array{User, Organization} */
+    private function emptyAccount(): array
+    {
+        $owner = User::factory()->create(['name' => 'Professora Fictícia']);
+        $organization = $owner->personalOrganization();
+        $this->subscribeOrganizationTo($organization, 'pro');
+        app(Entitlements::class)->flush();
+
+        return [$owner, $organization];
+    }
+
+    /** @param  array<string, mixed>  $json */
+    private function upload(array $json, User $actor, Organization $destination): DataImport
+    {
+        $path = tempnam(sys_get_temp_dir(), 'lapis-homonimas-').'.json';
+        file_put_contents($path, (string) json_encode($json));
+        $this->actingAs($actor)->withSession(['organization_id' => $destination->id])
+            ->post('/data-imports', ['file' => new UploadedFile($path, 'backup.json', 'application/json', null, true)])->assertSessionHasNoErrors();
+
+        return DataImport::withoutGlobalScope('organization')->where('organization_id', $destination->id)->latest('id')->firstOrFail();
+    }
+
+    /** @return array<string, mixed> */
+    private function plan(DataImport $import, User $actor, Organization $destination): array
+    {
+        return $this->inOrganization($destination, fn (): array => app(BuildImportPlan::class)->build($import->fresh()->canonical_snapshot ?? [], $destination, $actor, []));
+    }
+
+    /**
+     * @param  array<string, mixed>  $group
+     * @param  array<string, string>  $byClass  class label => subject code (or SubjectAmbiguity::SKIP)
+     */
+    private function choose(DataImport $import, User $actor, Organization $destination, array $group, array $byClass): void
+    {
+        $candidateByCode = collect($group['candidates'])->mapWithKeys(fn (array $candidate): array => [(string) $candidate['code'] => $candidate['key']]);
+        $choices = [];
+
+        foreach ($group['components'] as $set) {
+            $wanted = $byClass[$set['classes'][0]['label']];
+            $choices[$group['key']][$set['key']] = $wanted === SubjectAmbiguity::SKIP ? $wanted : $candidateByCode[$wanted];
+        }
+
+        $this->actingAs($actor)->withSession(['organization_id' => $destination->id])
+            ->post("/data-imports/{$import->ulid}/subject-choices", ['choices' => $choices])->assertRedirect()->assertSessionHasNoErrors();
+    }
+
+    private function confirm(DataImport $import, User $actor, Organization $destination, string $fingerprint): void
+    {
+        $this->actingAs($actor)->withSession(['organization_id' => $destination->id])
+            ->post("/data-imports/{$import->ulid}/confirm", ['plan_fingerprint' => $fingerprint])->assertRedirect()->assertSessionHasNoErrors();
+    }
+
+    // ------------------------------------------------------------------ leituras
+
+    /** @return array<string, string> class label => subject code */
+    private function classSubjects(Organization $organization): array
+    {
+        return $this->inOrganization($organization, fn (): array => SchoolClass::query()->with('subject')->orderBy('label')->get()->mapWithKeys(fn (SchoolClass $class): array => [$class->label => (string) $class->subject?->code])->all());
+    }
+
+    /** @return array<string, string> */
+    private function profileSubjects(Organization $organization): array
+    {
+        return $this->inOrganization($organization, fn (): array => DB::table('assessment_profiles')->join('subjects', 'subjects.id', '=', 'assessment_profiles.subject_id')
+            ->where('assessment_profiles.organization_id', $organization->id)->orderBy('assessment_profiles.name')->pluck('subjects.code', 'assessment_profiles.name')->all());
+    }
+
+    /** @return array<string, string> */
+    private function domainSubjects(Organization $organization): array
+    {
+        return $this->inOrganization($organization, fn (): array => Domain::query()->with('subject')->orderBy('name')->get()->mapWithKeys(fn (Domain $domain): array => [$domain->name => (string) $domain->subject?->code])->all());
+    }
+
+    private function rowsIn(Organization $organization, string $table): int
+    {
+        return DB::table($table)->where('organization_id', $organization->id)->count();
+    }
+
+    private function inOrganization(Organization $organization, callable $callback): mixed
+    {
+        return app(CurrentOrganization::class)->runFor($organization, $callback);
+    }
+}

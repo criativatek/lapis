@@ -169,6 +169,11 @@ class ExecuteDataImport
                 throw new RestoreBlockedException($plan['blocking']);
             }
 
+            // Disciplinas homónimas por decidir: nunca se restaura «ao acaso», e nada é gravado.
+            if ($plan['subject_pending'] > 0) {
+                throw new RestoreBlockedException([(string) __('Há disciplinas com o mesmo nome nesta cópia e não é possível saber, com segurança, a qual pertencem algumas turmas, perfis ou domínios. Indique a correspondência em «Disciplinas com o mesmo nome».')]);
+            }
+
             // After the blocking check, before any writer: the recovered records are back
             // by the time their dependents are written, and every writer sees them as
             // `existing`.

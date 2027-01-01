@@ -1,0 +1,318 @@
+<script setup lang="ts">
+import { useForm } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+
+/**
+ * Disciplinas com o mesmo nome numa cópia antiga (sem a referência estável nas linhas): para cada
+ * conjunto que o restauro não consegue atribuir com segurança, o professor indica a disciplina — ou
+ * que não o quer restaurar. Só aparece quando há mesmo uma decisão a tomar.
+ */
+export type SubjectCandidate = {
+    key: string;
+    ulid: string;
+    code: string | null;
+    origin: 'file' | 'destination';
+    in_destination: boolean;
+    destination_classes: string[];
+};
+
+export type SubjectSet = {
+    key: string;
+    automatic: 'existing' | 'elimination' | null;
+    choice: string | null;
+    classes: {
+        label: string;
+        academic_year: string | null;
+        students: number;
+    }[];
+    profiles: { name: string; academic_year: string | null }[];
+    domains: string[];
+};
+
+export type SubjectAmbiguityGroup = {
+    key: string;
+    name: string;
+    candidates: SubjectCandidate[];
+    components: SubjectSet[];
+    needs_decision: boolean;
+};
+
+const SKIP = 'skip';
+
+const props = defineProps<{
+    importUlid: string;
+    groups: SubjectAmbiguityGroup[];
+}>();
+
+const open = defineModel<boolean>('open', { default: false });
+
+const decisionGroups = computed(() =>
+    props.groups.filter((group) => group.needs_decision),
+);
+
+function initialChoices(): Record<string, Record<string, string>> {
+    const choices: Record<string, Record<string, string>> = {};
+
+    for (const group of decisionGroups.value) {
+        choices[group.key] = {};
+
+        for (const set of group.components) {
+            if (set.automatic === null && set.choice !== null) {
+                choices[group.key][set.key] = set.choice;
+            }
+        }
+    }
+
+    return choices;
+}
+
+const choices = ref(initialChoices());
+watch(
+    () => props.groups,
+    () => {
+        choices.value = initialChoices();
+    },
+);
+
+const pendingCount = computed(
+    () =>
+        decisionGroups.value.flatMap((group) =>
+            group.components.filter(
+                (set) =>
+                    set.automatic === null &&
+                    !choices.value[group.key]?.[set.key],
+            ),
+        ).length,
+);
+
+function candidateLabel(
+    group: SubjectAmbiguityGroup,
+    candidate: SubjectCandidate,
+): string {
+    const code = candidate.code
+        ? ` (código ${candidate.code})`
+        : ' (sem código)';
+
+    return `${group.name}${code}`;
+}
+
+function candidateHint(candidate: SubjectCandidate): string {
+    if (!candidate.in_destination) {
+        return 'Vem nesta cópia; ainda não existe nesta conta.';
+    }
+
+    const classes = candidate.destination_classes;
+    const where =
+        classes.length > 0
+            ? ` — turmas ${classes.join(', ')}`
+            : ', ainda sem turmas';
+
+    return candidate.origin === 'file'
+        ? `Vem nesta cópia e já existe nesta conta${where}.`
+        : `Já existe nesta conta${where}.`;
+}
+
+function studentsLabel(count: number): string {
+    return count === 1 ? '1 aluno' : `${count} alunos`;
+}
+
+function setTitle(set: SubjectSet): string {
+    const classes = set.classes.map((item) => item.label);
+
+    if (classes.length > 0) {
+        return classes.length === 1
+            ? `Turma ${classes[0]}`
+            : `Turmas ${classes.join(', ')}`;
+    }
+
+    if (set.profiles.length > 0) {
+        return `Perfil «${set.profiles[0].name}»`;
+    }
+
+    return `Domínios ${set.domains.join(', ')}`;
+}
+
+const form = useForm<{ choices: Record<string, Record<string, string>> }>({
+    choices: {},
+});
+
+function save(): void {
+    form.choices = JSON.parse(JSON.stringify(choices.value));
+    form.post(`/data-imports/${props.importUlid}/subject-choices`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            open.value = false;
+        },
+    });
+}
+</script>
+
+<template>
+    <Dialog v-model:open="open">
+        <DialogContent
+            class="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+            data-test="subject-homonyms-dialog"
+        >
+            <DialogHeader>
+                <DialogTitle>Disciplinas com o mesmo nome</DialogTitle>
+                <DialogDescription>
+                    Esta cópia foi feita por uma versão anterior e tem mais do
+                    que uma disciplina com o mesmo nome. Indique a que
+                    disciplina pertence cada turma. Nada é restaurado até
+                    decidir, e pode sempre cancelar o restauro.
+                </DialogDescription>
+            </DialogHeader>
+
+            <section
+                v-for="group in decisionGroups"
+                :key="group.key"
+                class="space-y-4"
+                :data-test="`subject-group-${group.key}`"
+            >
+                <p class="text-sm font-medium">
+                    «{{ group.name }}»:
+                    {{ group.candidates.length }} disciplinas com este nome
+                </p>
+
+                <fieldset
+                    v-for="set in group.components"
+                    :key="set.key"
+                    class="space-y-2 rounded-md border p-3"
+                    :data-test="`subject-set-${set.key}`"
+                >
+                    <legend class="px-1 text-sm font-medium">
+                        {{ setTitle(set) }}
+                    </legend>
+                    <ul class="text-sm text-muted-foreground">
+                        <li
+                            v-for="item in set.classes"
+                            :key="`c-${item.label}`"
+                        >
+                            <template v-if="set.classes.length > 1"
+                                >Turma {{ item.label }}, </template
+                            ><template v-if="item.academic_year"
+                                >{{ item.academic_year }}, </template
+                            >{{ studentsLabel(item.students) }}
+                        </li>
+                        <li
+                            v-for="item in set.profiles"
+                            :key="`p-${item.name}`"
+                        >
+                            Perfil de avaliação «{{ item.name }}»<template
+                                v-if="item.academic_year"
+                                >, {{ item.academic_year }}</template
+                            >
+                        </li>
+                        <li v-if="set.domains.length > 0">
+                            Domínios: {{ set.domains.join(', ') }}
+                        </li>
+                    </ul>
+
+                    <p v-if="set.automatic !== null" class="text-sm">
+                        Resolvido sem precisar de si:
+                        {{
+                            set.automatic === 'existing'
+                                ? 'estes elementos já existem nesta conta, com a sua disciplina.'
+                                : 'é a única disciplina da cópia que só estes elementos podem usar.'
+                        }}
+                    </p>
+
+                    <div
+                        v-else
+                        class="space-y-1"
+                        role="radiogroup"
+                        :aria-label="`Disciplina de ${setTitle(set)}`"
+                    >
+                        <label
+                            v-for="candidate in group.candidates"
+                            :key="candidate.key"
+                            class="flex min-h-11 cursor-pointer items-start gap-2 rounded-md px-2 py-2 hover:bg-muted/60"
+                        >
+                            <input
+                                v-model="choices[group.key][set.key]"
+                                type="radio"
+                                class="mt-1 size-4"
+                                :name="`${group.key}-${set.key}`"
+                                :value="candidate.key"
+                                :data-test="`subject-choice-${set.key}-${candidate.key}`"
+                            />
+                            <span class="text-sm">
+                                {{ candidateLabel(group, candidate) }}
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ candidateHint(candidate) }}</span
+                                >
+                            </span>
+                        </label>
+                        <label
+                            class="flex min-h-11 cursor-pointer items-start gap-2 rounded-md px-2 py-2 hover:bg-muted/60"
+                        >
+                            <input
+                                v-model="choices[group.key][set.key]"
+                                type="radio"
+                                class="mt-1 size-4"
+                                :name="`${group.key}-${set.key}`"
+                                :value="SKIP"
+                                :data-test="`subject-choice-${set.key}-skip`"
+                            />
+                            <span class="text-sm">
+                                Não restaurar estes elementos
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                    >Ficam de fora deste restauro; o resto
+                                    restaura-se.</span
+                                >
+                            </span>
+                        </label>
+                    </div>
+                </fieldset>
+            </section>
+
+            <p
+                v-if="form.errors && Object.keys(form.errors).length > 0"
+                class="text-sm text-destructive"
+                role="alert"
+            >
+                Não foi possível guardar a correspondência. Reveja as escolhas e
+                tente de novo.
+            </p>
+
+            <p
+                class="text-sm text-muted-foreground"
+                aria-live="polite"
+                data-test="subject-homonyms-remaining"
+            >
+                {{
+                    pendingCount === 0
+                        ? 'Tudo indicado.'
+                        : pendingCount === 1
+                          ? 'Falta 1 escolha.'
+                          : `Faltam ${pendingCount} escolhas.`
+                }}
+            </p>
+
+            <DialogFooter class="gap-2">
+                <Button variant="outline" type="button" @click="open = false"
+                    >Fechar</Button
+                >
+                <Button
+                    type="button"
+                    :disabled="form.processing || pendingCount > 0"
+                    data-test="subject-homonyms-save"
+                    @click="save"
+                >
+                    Guardar a correspondência
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+</template>
