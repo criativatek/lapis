@@ -311,6 +311,26 @@ const summaryGroups: {
     items: { key: string; label: string; tally?: boolean; unit?: string }[];
 }[] = [
     {
+        title: 'Substituídos pelos valores da cópia',
+        items: [
+            {
+                key: 'replaced.student_item_scores',
+                label: 'Pontuações por questão',
+                unit: 'substituídas',
+            },
+            {
+                key: 'replaced.instrument_student_comments',
+                label: 'Comentários sobre alunos',
+                unit: 'substituídos',
+            },
+            {
+                key: 'replaced.evidence_records',
+                label: 'Texto de registos',
+                unit: 'substituídos',
+            },
+        ],
+    },
+    {
         title: 'Estrutura',
         items: [
             { key: 'classes', label: 'Turmas', tally: true },
@@ -611,6 +631,18 @@ const summaryGroups: {
     },
 ];
 
+type Replacement = {
+    total: number;
+    fingerprint: string;
+    domains: {
+        domain: string;
+        label: string;
+        count: number;
+        examples: { label: string; current: string; backup: string }[];
+        refused: { reason: string; count: number }[];
+    }[];
+};
+
 const props = defineProps<{
     dataImport: {
         ulid: string;
@@ -634,6 +666,8 @@ const props = defineProps<{
     plan: Plan | null;
     /** Áreas que o plano da conta não abre e que este restauro grava na mesma. */
     areaNotices?: string[];
+    /** O restauro com substituição: o que mudaria, sem os valores. */
+    replacement?: Replacement | null;
 }>();
 
 const blocking = computed(() => props.plan?.blocking ?? []);
@@ -685,7 +719,12 @@ function summaryTallyOf(key: string): { created: number; skipped: number } {
 
 function summaryCountOf(key: string): number {
     const summary = props.dataImport.summary as Record<string, unknown> | null;
-    const value = summary?.[key];
+    // `replaced.<domain>`: the restore with replacement keeps its counts in one object.
+    const [head, tail] = key.split('.');
+    const value =
+        tail === undefined
+            ? summary?.[key]
+            : (summary?.[head] as Record<string, unknown> | undefined)?.[tail];
 
     return typeof value === 'number' ? value : 0;
 }
@@ -1020,9 +1059,26 @@ watch(
     },
 );
 
+// The restore with replacement — an express option, off by default, with its own box.
+const replacementTotal = computed(() => props.replacement?.total ?? 0);
+const replaceOptIn = ref(false);
+
+watch(
+    () => props.replacement?.fingerprint,
+    () => {
+        replaceOptIn.value = false;
+    },
+);
+
+const replacing = computed(
+    () => replaceOptIn.value && replacementTotal.value > 0,
+);
+
 const canSubmit = computed(
     () =>
-        (props.plan?.can_confirm === true || selectedCount.value > 0) &&
+        (props.plan?.can_confirm === true ||
+            selectedCount.value > 0 ||
+            replacing.value) &&
         blocking.value.length === 0,
 );
 
@@ -1041,15 +1097,18 @@ function conflictOf(counts: Counts | undefined): number {
 const confirmForm = useForm<{
     plan_fingerprint: string | null;
     recover: RecoverPayload;
+    replace_fingerprint?: string;
+    replace_confirmed?: boolean;
 }>({ plan_fingerprint: null, recover: emptyRecover() });
 
 // The error a refused confirmation comes back with, under `import`: a failed
 // restore, or restores suspended while the self-assessment is read-only.
-const importError = computed(
-    () =>
-        (confirmForm.errors as Record<string, string | undefined> | undefined)
-            ?.import ?? null,
-);
+const importError = computed(() => {
+    const errors = confirmForm.errors as
+        Record<string, string | undefined> | undefined;
+
+    return errors?.import ?? errors?.replace_confirmed ?? null;
+});
 function confirmImport(): void {
     confirmForm.plan_fingerprint = props.plan?.fingerprint ?? null;
     confirmForm.recover = {
@@ -1058,6 +1117,18 @@ function confirmImport(): void {
         instruments: [...recoverSelection.value.instruments],
         assessment_profiles: [...recoverSelection.value.assessment_profiles],
     };
+    confirmForm.transform((data) =>
+        replacing.value && props.replacement
+            ? {
+                  ...data,
+                  replace_fingerprint: props.replacement.fingerprint,
+                  replace_confirmed: true,
+              }
+            : {
+                  plan_fingerprint: data.plan_fingerprint,
+                  recover: data.recover,
+              },
+    );
     confirmForm.post(`/data-imports/${props.dataImport.ulid}/confirm`);
 }
 
@@ -1813,6 +1884,101 @@ const headingDescription = computed(() => {
                 </p>
             </div>
 
+            <!-- Restauro com substituição: opção expressa, desligada por omissão.
+                 Só aparece quando há registos alterados depois da cópia que a
+                 substituição repõe; nunca mostra os valores de texto. -->
+            <div
+                v-if="replacement && replacement.domains.length > 0"
+                class="space-y-3 rounded-lg border border-border p-4 text-sm"
+                data-test="restore-replace"
+            >
+                <h2 class="font-medium">Registos alterados depois da cópia</h2>
+                <p class="text-muted-foreground">
+                    Por omissão, o restauro só acrescenta o que falta e deixa
+                    ficar o que está hoje na conta. Se alterou alguma coisa por
+                    engano depois de fazer a cópia, pode também repor os valores
+                    da cópia nestes registos.
+                </p>
+                <div
+                    v-for="domain in replacement.domains"
+                    :key="domain.domain"
+                    class="space-y-1.5"
+                    data-test="replace-domain"
+                >
+                    <h3 class="font-medium">
+                        {{ domain.label }}:
+                        <strong>{{ domain.count }}</strong>
+                        a repor
+                    </h3>
+                    <ul
+                        v-if="domain.examples.length > 0"
+                        class="list-inside list-disc space-y-0.5 text-muted-foreground"
+                    >
+                        <li
+                            v-for="(example, index) in domain.examples"
+                            :key="index"
+                        >
+                            {{ example.label }} — hoje
+                            <strong class="text-foreground">{{
+                                example.current
+                            }}</strong
+                            >; na cópia
+                            <strong class="text-foreground">{{
+                                example.backup
+                            }}</strong>
+                        </li>
+                    </ul>
+                    <p
+                        v-if="domain.count > domain.examples.length"
+                        class="text-xs text-muted-foreground"
+                    >
+                        E mais {{ domain.count - domain.examples.length }}.
+                    </p>
+                    <ul
+                        v-if="domain.refused.length > 0"
+                        class="space-y-0.5 text-xs text-muted-foreground"
+                    >
+                        <li
+                            v-for="refusal in domain.refused"
+                            :key="refusal.reason"
+                        >
+                            Ficam como estão: {{ refusal.count }} —
+                            {{ refusal.reason }}
+                        </li>
+                    </ul>
+                </div>
+                <template v-if="replacementTotal > 0">
+                    <div class="flex items-start gap-2 pt-1">
+                        <Checkbox
+                            id="replace-opt-in"
+                            data-test="replace-opt-in"
+                            :model-value="replaceOptIn"
+                            @update:model-value="
+                                (checked) => (replaceOptIn = checked === true)
+                            "
+                        />
+                        <Label for="replace-opt-in" class="leading-snug"
+                            >Quero substituir estes
+                            {{ replacementTotal }} registo(s) pelos valores da
+                            cópia</Label
+                        >
+                    </div>
+                    <p
+                        v-if="replaceOptIn"
+                        class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                        data-test="replace-warning"
+                    >
+                        Os valores de hoje destes registos são trocados pelos da
+                        cópia e só os recupera com uma cópia feita antes. Se
+                        quiser guardá-los, faça primeiro uma cópia em
+                        <Link href="/data-exports" class="underline"
+                            >Exportar os meus dados</Link
+                        >. Se alguma coisa falhar durante o restauro, nada é
+                        gravado.
+                    </p>
+                </template>
+            </div>
+
             <!-- Why a confirmation did not import: a failure, or restores
                  suspended while the self-assessment is read-only. -->
             <p
@@ -1842,7 +2008,10 @@ const headingDescription = computed(() => {
                             <DialogTitle>Importar dados</DialogTitle>
                             <DialogDescription>
                                 <template
-                                    v-if="totalNew > 0 || selectedCount === 0"
+                                    v-if="
+                                        totalNew > 0 ||
+                                        (selectedCount === 0 && !replacing)
+                                    "
                                     >{{
                                         totalNew === 1
                                             ? 'Será criado 1 registo'
@@ -1862,7 +2031,16 @@ const headingDescription = computed(() => {
                                     <strong>{{ destination.name }}</strong
                                     >.
                                 </template>
-                                Os dados existentes não serão substituídos.
+                                <template v-if="replacing"
+                                    >Serão substituídos
+                                    {{ replacementTotal }} registo(s) pelos
+                                    valores da cópia; o resto dos dados
+                                    existentes não muda.</template
+                                >
+                                <template v-else
+                                    >Os dados existentes não serão
+                                    substituídos.</template
+                                >
                             </DialogDescription>
                         </DialogHeader>
                         <DialogFooter class="gap-2">
@@ -1876,7 +2054,9 @@ const headingDescription = computed(() => {
                                 {{
                                     confirmForm.processing
                                         ? 'A importar…'
-                                        : 'Confirmar importação'
+                                        : replacing
+                                          ? 'Confirmar e substituir'
+                                          : 'Confirmar importação'
                                 }}
                             </Button>
                         </DialogFooter>
