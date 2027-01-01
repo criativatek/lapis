@@ -400,10 +400,17 @@ class FullTeacherRecoveryTest extends TestCase
         $this->assertSame('new', $classification($previous, 'subjects', 'name', 'Ciências Naturais'));
         $this->assertSame('new', $classification($previous, 'classes', 'label', '6.º A'));
 
-        // 3. Uma referência estável que o ficheiro não leva nunca se resolve pelo nome.
+        // 3. Uma referência estável que o ficheiro não leva nunca se resolve pelo nome. Numa conta pessoal, onde
+        // «Ciências Naturais» entra de qualquer forma, o recurso ao nome daria uma turma nova: tem de ficar recusada.
         $forged = $json;
         $forged['classes'][0]['subject_ulid'] = (string) Str::ulid();
-        $this->assertSame('invalid', $classification($plan($forged), 'classes', 'label', '6.º A'));
+        $otherTeacher = User::factory()->create();
+        $personalDestination = $otherTeacher->personalOrganization();
+        $this->subscribeOrganizationTo($personalDestination, 'pro');
+        $forgedImport = $this->upload($this->withJson($file, $forged), $otherTeacher, $personalDestination);
+        $personalPlan = $this->inTenant($personalDestination, fn (): array => app(BuildImportPlan::class)->build($forgedImport->canonical_snapshot ?? [], $personalDestination, $otherTeacher, []));
+        $this->assertSame('new', $classification($personalPlan, 'subjects', 'name', 'Ciências Naturais'));
+        $this->assertSame('invalid', $classification($personalPlan, 'classes', 'label', '6.º A'));
     }
 
     /** @return array<string, mixed> */

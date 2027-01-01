@@ -1116,11 +1116,8 @@ class BuildImportPlan
         $byName = collect();
 
         foreach ($all as $row) {
-            // Pelo nome, como sempre (a última): é o recurso das linhas sem referência estável, e os ficheiros sem
-            // ela só levavam disciplinas usadas. A única diferença: uma disciplina sem uso nunca tira o nome a outra.
-            if (! isset($byName[$row['name']]) || ! $isUnused($row)) {
-                $byName[$row['name']] = $row;
-            }
+            // Pelo nome, como sempre (a última): só o consulta uma linha sem referência estável.
+            $byName[$row['name']] = $row;
 
             // Pela referência estável (v62), que nunca é ambígua.
             if (is_string($row['ulid'] ?? null)) {

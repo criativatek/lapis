@@ -14,9 +14,8 @@ use Illuminate\Support\Collection;
  *
  * Linhas sem a referência (até à v61, e as turmas, perfis e domínios das cópias v62 escritas antes desta
  * correção): pelo nome, como sempre — com dois nomes iguais no ficheiro, a última. Essas cópias só levavam
- * disciplinas usadas; a única regra nova é que uma disciplina que a cópia leva sem uso nunca tira o nome a
- * outra. LIMITAÇÃO conhecida, anterior: nesses ficheiros, duas disciplinas homónimas ambas em uso continuam
- * ambíguas e as linhas vão para a última.
+ * disciplinas usadas. LIMITAÇÃO conhecida, anterior: nesses ficheiros, duas disciplinas homónimas ambas em
+ * uso continuam ambíguas e as linhas vão para a última.
  *
  * A coleção que o plano das disciplinas devolve (`byName`) tem uma entrada por nome e outra por
  * `ulid:<ulid>`; esta classe escolhe a certa.
