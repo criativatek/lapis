@@ -10,6 +10,7 @@ use App\Models\EducationLevel;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Import\Backup\BuildImportPlan;
+use App\Services\Import\Backup\BuildReplacementPlan;
 use App\Services\Import\Backup\ReadBackupUpload;
 use App\Services\Import\Backup\SubjectAmbiguity;
 use App\Services\Import\Backup\ValidateBackupPayload;
@@ -114,6 +115,7 @@ class DataImportController extends Controller
         protected RetentionPolicy $retentionPolicy,
         protected AuditLog $audit,
         protected Entitlements $entitlements,
+        protected BuildReplacementPlan $replacementPlanner,
     ) {}
 
     public function create(): Response
@@ -228,6 +230,11 @@ class DataImportController extends Controller
             ],
             'destination' => ['name' => $organization->name, 'type' => $organization->type->value],
             'plan' => $plan,
+            // The restore with replacement, offered only when there is something to replace:
+            // counts, neutral examples and the refusals — never the values themselves.
+            'replacement' => $plan === null ? null : BuildReplacementPlan::forPreview(
+                $this->replacementPlanner->build($dataImport->canonical_snapshot ?? [], $plan['rows'], $organization, $request->user()),
+            ),
             'areaNotices' => $plan === null ? [] : $this->areaNotices($plan['counts']),
         ]);
     }
@@ -295,6 +302,15 @@ class DataImportController extends Controller
             'recover' => ['nullable', 'array:'.implode(',', self::RECOVERABLE_DOMAINS)],
             'recover.*' => ['array', 'max:2000'],
             'recover.*.*' => ['string', 'ulid', 'distinct'],
+            // The restore with replacement: the domains chosen, each with the fingerprint of its
+            // part of the replacement preview, and the explicit confirmation. Without both,
+            // nothing is replaced.
+            'replace' => ['nullable', 'array:'.implode(',', BuildReplacementPlan::DOMAINS)],
+            'replace.*' => ['string', 'max:128'],
+            'replace_confirmed' => ['exclude_without:replace', 'required', 'accepted'],
+        ], [
+            'replace_confirmed.required' => __('Confirme que quer substituir os registos pelos valores da cópia.'),
+            'replace_confirmed.accepted' => __('Confirme que quer substituir os registos pelos valores da cópia.'),
         ]);
 
         /** @var array<string, list<string>> $recover */
@@ -305,7 +321,7 @@ class DataImportController extends Controller
         }
 
         try {
-            $imported = $this->executor->execute($dataImport, $request->user(), $recover, $validated['plan_fingerprint'] ?? null);
+            $imported = $this->executor->execute($dataImport, $request->user(), $recover, $validated['plan_fingerprint'] ?? null, $validated['replace'] ?? []);
         } catch (SelfAssessmentReadOnlyException $exception) {
             // The mode was switched on between the check above and the write:
             // the same refusal, and still not a failure.
@@ -418,7 +434,9 @@ class DataImportController extends Controller
         $total = 0;
 
         foreach ($summary as $key => $value) {
-            if (is_array($value) && is_int($value['created'] ?? null)) {
+            if ($key === 'replaced' && is_array($value)) {
+                $total += array_sum(array_filter($value, 'is_int'));
+            } elseif (is_array($value) && is_int($value['created'] ?? null)) {
                 $total += $value['created'];
             } elseif (is_int($value) && (str_ends_with($key, '_created') || str_ends_with($key, '_recovered'))) {
                 $total += $value;

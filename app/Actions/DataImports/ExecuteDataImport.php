@@ -19,6 +19,7 @@ use App\Services\Assessment\Moments\ConvertLegacyAssessmentRecords;
 use App\Services\Audit\AuditLog;
 use App\Services\Classes\ClassTeachingHistory;
 use App\Services\Import\Backup\BuildImportPlan;
+use App\Services\Import\Backup\BuildReplacementPlan;
 use App\Services\Import\Backup\RestoreLimits;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
@@ -49,7 +50,11 @@ use Throwable;
  *
  * Only rows classified `new` by the plan are ever written. `existing`,
  * `conflict`, `invalid` and `unsupported` are all skipped — never merged,
- * never overwritten (§12).
+ * never overwritten (§12). The ONE exception is the restore with replacement,
+ * an express choice confirmed against its own preview: then, and only for the
+ * `conflict` rows `BuildReplacementPlan` names (scores, comments on a student,
+ * the text of a record), the backup's values are written over the current ones
+ * by `ApplyReplacements`, inside this same transaction.
  *
  * Fatia 6.1+ (schema_version 5, docs/backup-schema.md) delegates the
  * pedagogical tiers to three collaborators, run in the same dependency
@@ -98,6 +103,8 @@ class ExecuteDataImport
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
         private readonly RestoreLimits $restoreLimits,
+        private readonly BuildReplacementPlan $replacementPlanner,
+        private readonly ApplyReplacements $replacements,
     ) {}
 
     /**
@@ -116,8 +123,9 @@ class ExecuteDataImport
     /**
      * @param  array<string, list<string>>  $recover  the deleted records to bring back, by domain
      * @param  string|null  $expectedFingerprint  the fingerprint of the preview the teacher confirmed (`BuildImportPlan`); mandatory when $recover is not empty
+     * @param  array<string, string>  $replace  the restore WITH REPLACEMENT the teacher chose and confirmed: domain => the fingerprint of that domain in the replacement preview (`BuildReplacementPlan`); empty = insert only, the default
      */
-    public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null): DataImport
+    public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null, array $replace = []): DataImport
     {
         // A backup restored during a recovery would write self-assessments,
         // templates and answers while the self-assessment is read-only. Refused
@@ -129,7 +137,7 @@ class ExecuteDataImport
 
         $recover = array_filter(array_map(fn (array $ulids): array => array_values(array_unique($ulids)), $recover), fn (array $ulids): bool => $ulids !== []);
 
-        $finished = DB::transaction(function () use ($import, $actor, $recover, $expectedFingerprint): DataImport {
+        $finished = DB::transaction(function () use ($import, $actor, $recover, $expectedFingerprint, $replace): DataImport {
             $lockedImport = DataImport::query()->whereKey($import->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $lockedImport->status->canBeConfirmed()) {
@@ -146,6 +154,7 @@ class ExecuteDataImport
             // destination changed since — something deleted or edited — the choice they
             // confirmed no longer describes it, and nothing is written.
             $plan = $this->planner->build($canonical, $organization, $actor, []);
+            $basePlanRows = $plan['rows'];
 
             if ($expectedFingerprint !== null && ! hash_equals($plan['fingerprint'], $expectedFingerprint)) {
                 throw RestoreBlockedException::staleAnalysis();
@@ -164,6 +173,28 @@ class ExecuteDataImport
 
                 $plan = $this->planner->build($canonical, $organization, $actor, [], $recover);
                 $this->assertSelectionHonoured($plan['rows'], $recover);
+            }
+
+            // The replacement is computed against the plan WITHOUT a recovery selection — the
+            // one the replacement preview was computed on — and only for the domains the teacher
+            // chose, each against its own fingerprint. The fingerprint carries what each row
+            // holds now, so a row edited, deleted or moved since the preview changes it and
+            // nothing is written; `ApplyReplacements` re-reads every row under a lock as well.
+            $replacementChanges = [];
+
+            if ($replace !== []) {
+                $replacement = $this->replacementPlanner->build($canonical, $basePlanRows, $organization, $actor);
+                $byDomain = collect($replacement['domains'])->keyBy('domain');
+
+                foreach ($replace as $domain => $fingerprint) {
+                    $current = $byDomain->get($domain);
+
+                    if ($current === null || $current['count'] === 0 || ! hash_equals($current['fingerprint'], $fingerprint)) {
+                        throw RestoreBlockedException::staleAnalysis();
+                    }
+                }
+
+                $replacementChanges = array_values(array_filter($replacement['changes'], fn (array $change): bool => array_key_exists($change['domain'], $replace)));
             }
 
             $rows = $plan['rows'];
@@ -431,6 +462,10 @@ class ExecuteDataImport
             // After the last writer, inside the transaction: if this restore made the active
             // classes or students grow past the plan's limit, nothing of it stays. Like the
             // lesson numbers, a refusal and not a failure — the import stays confirmable.
+            // The replacement, last and in the same transaction: a failure in it — or anywhere
+            // before — rolls back everything this confirmation wrote, inserts included.
+            $replacedCounts = $replacementChanges === [] ? [] : $this->replacements->apply($replacementChanges, $lockedImport, $actor);
+
             $overLimit = $this->restoreLimits->exceededAfter($organization, $usageBefore);
 
             if ($overLimit !== []) {
@@ -547,6 +582,8 @@ class ExecuteDataImport
                 'rectifications_without_original_author' => collect($rows['classifications'])
                     ->filter(fn (array $row): bool => $row['classification'] === 'new' && ($row['rectifier_unidentified'] ?? false) === true)
                     ->count(),
+                // The restore with replacement: how many rows took the backup's values, by domain.
+                'replaced' => $replacedCounts,
             ];
 
             // The snapshot goes in the same write that makes the session final: once
@@ -577,6 +614,8 @@ class ExecuteDataImport
                     // E06: a recuperação seletiva num só evento agregado — quantos
                     // por domínio, nunca quais nem o seu conteúdo.
                     'recovered_by_domain' => array_filter($recoveredCounts),
+                    // Restauro com substituição: só as contagens por domínio.
+                    'replaced_by_domain' => array_filter($replacedCounts),
                     'skipped_count' => $summary['classes']['skipped'] + $summary['students']['skipped'] + $summary['enrollments']['skipped'],
                     'conflict_count' => ($plan['counts']['classes']['conflict'] ?? 0) + ($plan['counts']['students']['conflict'] ?? 0) + ($plan['counts']['enrollments']['conflict'] ?? 0),
                     'rectifications_without_original_author' => $summary['rectifications_without_original_author'],

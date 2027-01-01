@@ -192,10 +192,63 @@ de turma diferente, código de aluno diferente, estado de inscrição
 diferente), é classificada `conflict`. (Uma inscrição que só difere no estado,
 e uma turma ou um aluno com a mesma identidade e dados alterados, têm regra
 própria, descrita abaixo.) A pré-visualização mostra-a; a
-confirmação **nunca a escreve** — nem substitui o registo existente, nem
-cria um duplicado. As únicas ações possíveis sobre um conflito, hoje, são
-ignorá-lo (não confirmar essa linha) ou cancelar a importação inteira. Não
-existe mesclagem de campo a campo nesta fatia.
+confirmação **não a escreve por omissão** — nem substitui o registo existente,
+nem cria um duplicado. Não existe mesclagem de campo a campo. A única exceção é
+o restauro com substituição, uma opção expressa descrita a seguir.
+
+### Restauro com substituição (opção expressa)
+
+Por omissão o restauro só acrescenta. Quando o ficheiro traz registos que o
+professor alterou **depois** da cópia, a pré-visualização mostra uma secção
+«Registos alterados depois da cópia» e oferece repor os valores da cópia.
+
+- **Domínios:** só três, os registos que se alteram por engano e se repõem sem
+  arrastar mais nada (`BuildReplacementPlan`):
+  - pontuações por questão (`student_item_scores`), escritas por `RecordScores`,
+    o serviço da grelha, com as mesmas regras (estado do elemento, cotação
+    máxima, aluno que já não frequentava na data do elemento);
+  - comentários sobre um aluno num elemento (`instrument_student_comments`),
+    quando é o mesmo par elemento–aluno;
+  - o texto de um registo (`evidence_records.description`), quando é o mesmo
+    registo: o mesmo aluno, a mesma turma e o mesmo tipo que na cópia (um
+    texto nunca passa para o registo de outro aluno).
+- **Só o que é do próprio:** uma pontuação lançada, um comentário escrito ou um
+  registo criado por outro professor da turma fica como está, com o motivo.
+- **Escolha por domínio:** uma caixa por domínio, desligada; a secção diz a data
+  da cópia.
+- **Ficam de fora:** as classificações confirmadas (corrigem-se por
+  retificação, que guarda a história), os relatórios finalizados, a estrutura
+  (perfis, elementos, questões, turmas, alunos) e tudo o que não é um registo
+  do professor.
+- **Pré-visualização:** contagens por domínio e até cinco exemplos com rótulos
+  neutros (elemento, questão, turma e número do aluno; nunca nomes nem texto
+  livre: um texto aparece como «texto atual» / «texto da cópia»), e as linhas
+  que ficam como estão, com o motivo.
+- **Confirmação explícita:** a caixa «Quero substituir estes N registo(s) pelos
+  valores da cópia», um aviso de que os valores de hoje só se recuperam com uma
+  cópia anterior (com a ligação para exportar uma antes), e a confirmação no
+  diálogo («Confirmar e substituir»). O servidor exige `replace_confirmed` e,
+  por domínio escolhido, a impressão digital dessa parte da pré-visualização
+  (`replace[domínio]`). A impressão digital leva também o estado de hoje de cada
+  linha (versão, resumo do texto, data da última alteração): uma edição feita
+  depois da pré-visualização recusa a confirmação, e ao escrever cada linha é
+  relida trancada e comparada. Nada é gravado; a importação continua
+  confirmável.
+- **Autorização por turma:** cada registo só é substituível se quem restaura
+  puder escrever nessa turma agora — `SchoolClassPolicy::assess` para
+  pontuações e comentários, `writeRecords` para registos (titular ou
+  coprofessor; nunca observador nem turma arquivada). O plano só reconhece
+  registos da organização de destino: nunca se substitui nada de outra conta.
+- **Recuperação em caso de falha:** a substituição corre na mesma transação do
+  restauro, depois dos outros escritores. Uma falha em qualquer ponto desfaz
+  tudo o que a confirmação escreveu, inserções incluídas, e a conta fica como
+  estava. Não há ficheiros nem serviços externos envolvidos, por isso não é
+  precisa uma cópia prévia para repor.
+- **Auditoria:** `data_import.replaced`, com as contagens por domínio e os ids
+  das linhas substituídas (nunca os valores nem os textos), e
+  `replaced_by_domain` em `data_import.completed`; as pontuações deixam também
+  o `scores.recorded` da grelha. O resumo do restauro mostra quantos foram
+  substituídos.
 
 ### Inscrição cujo estado mudou desde a exportação (issue #189)
 
@@ -453,8 +506,9 @@ Deliberadamente fora do âmbito desta fatia (ver §101 do briefing original):
   cada entrada: deteta um ficheiro danificado, não uma alteração feita à mão
   que mantenha o JSON válido)
 - Cifra do ficheiro da cópia (hoje leva texto sobre alunos em claro)
-- Restauro com substituição: o restauro é só de inserção, não repõe um valor
-  alterado ou apagado por engano depois da cópia
+- Restauro com substituição só para pontuações, comentários sobre alunos e o
+  texto dos registos; o resto de um registo alterado depois da cópia continua a
+  ficar como está
 
 Dívida futura específica do esquema pedagógico (`ReportTemplate`,
 `calculation_snapshot_id` histórico, `enrollment_instrument_applicability`)
