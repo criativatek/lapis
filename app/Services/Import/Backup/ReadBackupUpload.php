@@ -2,6 +2,7 @@
 
 namespace App\Services\Import\Backup;
 
+use App\Support\Backup\BackupImages;
 use App\Support\Import\Backup\BackupValidationException;
 use ZipArchive;
 
@@ -72,11 +73,16 @@ class ReadBackupUpload
     {
         $entries = $zip->numFiles;
 
-        if ($entries > self::MAX_ENTRIES) {
+        // The images (up to `BackupImages::MAX_PHOTOS` photographs, the logo and their index)
+        // are on top of the entries of the copy itself, which are counted in the loop.
+        if ($entries > self::MAX_ENTRIES + BackupImages::MAX_PHOTOS + 2) {
             throw BackupValidationException::tooManyEntries();
         }
 
+        $copyEntries = 0;
+
         $totalUncompressed = 0;
+        $imagesUncompressed = 0;
         $entryFound = false;
 
         for ($index = 0; $index < $entries; $index++) {
@@ -96,6 +102,31 @@ class ReadBackupUpload
             // Anything under the Pauta directory has to be a block with a name of the closed pattern.
             if (str_starts_with($name, self::SHEET_BLOCK_DIRECTORY) && preg_match(self::SHEET_BLOCK_PATTERN, $name) !== 1) {
                 throw BackupValidationException::unsafeZipEntry();
+            }
+
+            // The optional images (`BackupImages`) count apart, each within the limit of its own
+            // upload and all of them within their own total: a closed set of names, never mixed
+            // with the 50 MB of the spreadsheet, the JSON and the PDF.
+            if (BackupImages::isImageEntry($name)) {
+                if (! BackupImages::isAllowedName($name)) {
+                    throw BackupValidationException::unsafeZipEntry();
+                }
+
+                if ($size > BackupImages::maxBytesOf($name)) {
+                    throw BackupValidationException::tooLarge();
+                }
+
+                $imagesUncompressed += $size;
+
+                if ($imagesUncompressed > BackupImages::MAX_TOTAL_BYTES) {
+                    throw BackupValidationException::tooLarge();
+                }
+
+                continue;
+            }
+
+            if (++$copyEntries > self::MAX_ENTRIES) {
+                throw BackupValidationException::tooManyEntries();
             }
 
             if ($size > self::MAX_ENTRY_UNCOMPRESSED_BYTES) {

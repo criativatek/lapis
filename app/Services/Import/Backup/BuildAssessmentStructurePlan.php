@@ -391,13 +391,13 @@ class BuildAssessmentStructurePlan
                 ];
             }
 
-            $subject = $row['subject'] !== null ? $subjectsByName->get($row['subject']) : null;
-            $subjectResolvable = $row['subject'] === null || ($subject !== null && in_array($subject['classification'], ['new', 'existing'], true));
+            $subject = SubjectReference::find($subjectsByName, $row);
+            $subjectResolvable = ! SubjectReference::names($row) || ($subject !== null && in_array($subject['classification'], ['new', 'existing'], true));
 
             if (! $subjectResolvable) {
                 return [
                     'ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'invalid',
-                    'reason' => $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => $row['subject']]),
+                    'reason' => SubjectReference::refusal($row) ?? $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => $row['subject']]),
                     'parent_domain_ulid' => $row['parent_domain_ulid'],
                 ];
             }
@@ -405,7 +405,7 @@ class BuildAssessmentStructurePlan
             $subjectId = $subject['existing_id'] ?? null;
 
             if ($lookups['elsewhere']->has($row['ulid'])) {
-                $match = ($row['subject'] === null || $subjectId !== null) ? $byBusinessKey->get(($subjectId ?? 'null').":{$row['code']}") : null;
+                $match = (! SubjectReference::names($row) || $subjectId !== null) ? $byBusinessKey->get(($subjectId ?? 'null').":{$row['code']}") : null;
 
                 if ($match !== null) {
                     $diverges = $match->name !== $row['name'] || $match->code !== $row['code'];
@@ -416,7 +416,7 @@ class BuildAssessmentStructurePlan
                 return ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'new', 'reason' => null, 'preserve_ulid' => false, 'code' => $row['code'], 'subject_ulid' => $subject['ulid'] ?? null, 'subject_id' => $subjectId, 'sequence' => $row['sequence'], 'is_active' => $row['is_active'], 'parent_domain_ulid' => $row['parent_domain_ulid']];
             }
 
-            $businessKeyConflict = ($row['subject'] === null || $subjectId !== null)
+            $businessKeyConflict = (! SubjectReference::names($row) || $subjectId !== null)
                 && Domain::query()->where('organization_id', $destination->getKey())->where('subject_id', $subjectId)->where('code', $row['code'])->exists();
 
             if ($businessKeyConflict) {
@@ -476,16 +476,16 @@ class BuildAssessmentStructurePlan
             }
 
             $academicYear = $row['academic_year'] !== null ? YearReference::find($academicYearsByLabel, $row) : null;
-            $subject = $row['subject'] !== null ? $subjectsByName->get($row['subject']) : null;
+            $subject = SubjectReference::find($subjectsByName, $row);
             $academicYearResolvable = $row['academic_year'] === null || ($academicYear !== null && in_array($academicYear['classification'], ['new', 'existing'], true));
-            $subjectResolvable = $row['subject'] === null || ($subject !== null && in_array($subject['classification'], ['new', 'existing'], true));
+            $subjectResolvable = ! SubjectReference::names($row) || ($subject !== null && in_array($subject['classification'], ['new', 'existing'], true));
 
             if (! $academicYearResolvable || ! $subjectResolvable) {
                 return [
                     'ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'invalid',
                     'reason' => ! $academicYearResolvable
                         ? $this->t('O ano letivo «:label» ainda não existe nesta organização.', ['label' => (string) $row['academic_year']])
-                        : $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => (string) $row['subject']]),
+                        : (SubjectReference::refusal($row) ?? $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => (string) $row['subject']])),
                 ];
             }
 
@@ -497,13 +497,15 @@ class BuildAssessmentStructurePlan
                 sort($rowGradeLevelList);
                 $rowGradeLevels = implode(',', $rowGradeLevelList);
                 $key = ($academicYearId ?? 'null').':'.($subjectId ?? 'null').":{$rowGradeLevels}:{$row['name']}";
-                $match = (($row['academic_year'] === null || $academicYearId !== null) && ($row['subject'] === null || $subjectId !== null)) ? $byBusinessKey->get($key) : null;
+                $match = (($row['academic_year'] === null || $academicYearId !== null) && (! SubjectReference::names($row) || $subjectId !== null)) ? $byBusinessKey->get($key) : null;
 
                 if ($match !== null && $match->trashed()) {
                     return $this->deletedRow($match, $row['ulid'], $recover, $actor, $destination, ['name' => $row['name']]);
                 }
 
-                if ($match !== null) {
+                // Um perfil que o professor levou para uma disciplina homónima da conta nunca se funde, pelo nome, com
+                // um perfil que lá já existe: a guarda da identidade, abaixo, deixa-o em conflito.
+                if ($match !== null && ! isset($row['subject_joined'])) {
                     $diverges = $match->name !== $row['name'];
 
                     return ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => $diverges ? 'conflict' : 'existing', 'reason' => $diverges ? $this->conflictReason() : null, 'existing_id' => $match->getKey()];
@@ -518,6 +520,16 @@ class BuildAssessmentStructurePlan
             $identitySubjectId = $subject['existing_id'] ?? null;
 
             if ($identityYearId !== null && $identitySubjectId !== null) {
+                // Um perfil VIVO com a mesma identidade (outro ulid — por exemplo, a disciplina homónima escolhida na
+                // pré-visualização, ou uma cópia de outra instalação): não se associa nem se duplica.
+                $live = AssessmentProfile::query()->where('organization_id', $destination->getKey())
+                    ->where('academic_year_id', $identityYearId)->where('subject_id', $identitySubjectId)->where('name', $row['name'])->first();
+
+                if ($live !== null) {
+                    return ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'conflict',
+                        'reason' => $this->t('Já existe nesta conta outro perfil com o mesmo nome, no mesmo ano e na mesma disciplina. Não é associado automaticamente: o que dele depende neste backup não é restaurado.')];
+                }
+
                 $sameIdentity = AssessmentProfile::onlyTrashed()->where('organization_id', $destination->getKey())
                     ->where('academic_year_id', $identityYearId)->where('subject_id', $identitySubjectId)->where('name', $row['name'])->first();
 

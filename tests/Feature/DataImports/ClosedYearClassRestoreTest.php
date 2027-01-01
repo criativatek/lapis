@@ -71,7 +71,7 @@ class ClosedYearClassRestoreTest extends TestCase
         $backup = $this->backupOf($source);
 
         $destination = Organization::factory()->withMember($this->teacher)->create(['owner_id' => $this->teacher->id, 'name' => 'Destino vazio']);
-        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_history')) {
             $this->subscribeOrganizationTo($destination, 'pro');
         }
 

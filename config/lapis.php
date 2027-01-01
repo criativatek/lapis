@@ -358,6 +358,10 @@ return [
     'backup' => [
         'max_uncompressed_bytes' => null,
         'sheet_block_bytes' => null,
+        // O limite de carregamento do servidor web (ex.: `client_max_body_size` do nginx), em MB,
+        // quando é MENOR do que o do PHP: o PHP não o consegue ler. Vazio = não limita. Entra no
+        // limite efetivo das cópias (`App\Support\Backup\UploadLimit`).
+        'web_server_max_upload_mb' => env('LAPIS_WEB_SERVER_MAX_UPLOAD_MB'),
     ],
 
     // Local e demonstração apenas: de quem é a conta que o `DemoDataSeeder`

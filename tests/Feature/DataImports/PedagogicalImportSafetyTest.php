@@ -507,7 +507,7 @@ class PedagogicalImportSafetyTest extends TestCase
         // what the wizard DOES, so the destination is put on a plan that
         // reaches it — the gate itself is asserted in
         // tests/Feature/DataImports/DataImportEntitlementTest.php.
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 

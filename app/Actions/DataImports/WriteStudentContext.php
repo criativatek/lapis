@@ -121,6 +121,7 @@ class WriteStudentContext
                     'support_measure_level' => $measure['support_measure_level'],
                     'support_measure_code' => $measure['support_measure_code'],
                     'raw_token' => $measure['original_code'],
+                    'legal_framework_code' => $measure['legal_framework_code'] ?? null,
                     'unresolved_annotations' => $measure['unresolved_annotations'],
                     // The import batch is operational history and does not travel; the confirmation stays only
                     // when its author is the account that restores (like every other author field).

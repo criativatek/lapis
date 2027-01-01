@@ -32,6 +32,13 @@ readonly class CodeResolution
          * be confident about the family and still have nowhere to store it.
          */
         public ?CatalogueFamily $family = null,
+        /**
+         * The statement names a measure (by letter or by name) that the
+         * wording it was read by does not have — a measure of another
+         * wording, or a letter no measure holds at that level. Never stored,
+         * never moved onto another measure; said as such in the preview.
+         */
+        public bool $withoutEquivalent = false,
     ) {}
 
     /**
@@ -100,6 +107,7 @@ readonly class CodeResolution
         ?SupportMeasureLevel $level = null,
         array $unresolvedAnnotations = [],
         ?string $note = null,
+        bool $withoutEquivalent = false,
     ): self {
         return new self(
             rawToken: $rawToken,
@@ -108,6 +116,7 @@ readonly class CodeResolution
             unresolvedAnnotations: $unresolvedAnnotations,
             scope: $level !== null ? AcronymScope::National : AcronymScope::Institutional,
             note: $note,
+            withoutEquivalent: $withoutEquivalent,
         );
     }
 
@@ -115,12 +124,14 @@ readonly class CodeResolution
         string $rawToken,
         AcronymScope $scope = AcronymScope::Institutional,
         ?string $note = null,
+        bool $withoutEquivalent = false,
     ): self {
         return new self(
             rawToken: $rawToken,
             confidence: CodeConfidence::Unrecognised,
             scope: $scope,
             note: $note,
+            withoutEquivalent: $withoutEquivalent,
         );
     }
 
@@ -162,6 +173,7 @@ readonly class CodeResolution
             // Said plainly, because the preview has to. A resource is
             // understood and still has nowhere to be kept.
             'has_structured_destination' => $this->isStorable(),
+            'without_equivalent' => $this->withoutEquivalent,
         ];
     }
 }

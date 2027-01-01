@@ -50,4 +50,12 @@ interface LegalCodeResolver
      * caller must treat it as a refusal, not as something to fill in.
      */
     public function levelFor(SupportMeasureCode $code, ?CarbonInterface $on = null): ?SupportMeasureLevel;
+
+    /**
+     * Whether the text names a measure in words — by the catalogue's label or
+     * by the designation any wording of the regime gives it — as opposed to
+     * by an acronym or a letter. Used to keep a measure's name attached to the
+     * letter written beside it, whatever wording the file is read by.
+     */
+    public function namesAMeasure(string $text): bool;
 }

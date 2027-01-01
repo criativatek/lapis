@@ -23,6 +23,22 @@ class BackupValidationException extends RuntimeException
         return new self(__('O backup está danificado.'));
     }
 
+    /** An encrypted copy uploaded without its password or recovery key. */
+    public static function secretRequired(): self
+    {
+        return new self(__('Esta cópia está protegida com palavra-passe: escreva a palavra-passe ou a chave de recuperação.'));
+    }
+
+    public static function wrongSecret(): self
+    {
+        return new self(__('A palavra-passe ou a chave de recuperação não abre esta cópia. Confirme maiúsculas, minúsculas e hífenes, e tente de novo.'));
+    }
+
+    public static function encryptionUnavailable(): self
+    {
+        return new self(__('Neste momento não é possível abrir cópias protegidas com palavra-passe. Tente mais tarde ou contacte o suporte.'));
+    }
+
     public static function missingBackupEntry(): self
     {
         return new self(__('Este ficheiro não é uma exportação válida do Lapispro — não contém backup-lapis.json.'));

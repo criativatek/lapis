@@ -199,6 +199,9 @@ class BuildAssessmentDataPlan
                 'instrument_type' => $row['instrument_type'], 'purpose' => $row['purpose'],
                 'counts_toward_classification' => $row['counts_toward_classification'], 'total_points' => $row['total_points'],
                 'scale' => $row['scale'], 'weight' => $row['weight'], 'allow_bonus' => $row['allow_bonus'],
+                'internal_notes' => $row['internal_notes'] ?? null, 'cancellation_reason' => $row['cancellation_reason'] ?? null,
+                'cancelled_at' => $row['cancelled_at'] ?? null, 'status_before_cancellation' => $row['status_before_cancellation'] ?? null,
+                'completed_at' => $row['completed_at'] ?? null,
             ];
         })->values()->all();
     }

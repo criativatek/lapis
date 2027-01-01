@@ -90,6 +90,41 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
         return $framework->levelFor($code);
     }
 
+    public function namesAMeasure(string $text): bool
+    {
+        if (! $this->organization->isResolved()) {
+            return false;
+        }
+
+        $haystack = $this->fold($text);
+        $singular = $this->singularise($haystack);
+        $names = [];
+
+        foreach (SupportMeasureCode::cases() as $case) {
+            $names[] = $case->label();
+        }
+
+        foreach ($this->frameworks->versionsFor($this->organization->get()) as $version) {
+            foreach (SupportMeasureCode::cases() as $case) {
+                $designation = $version->legalReferenceFor($case)?->designation;
+
+                if ($designation !== null) {
+                    $names[] = $designation;
+                }
+            }
+        }
+
+        foreach ($names as $name) {
+            $needle = $this->fold($name);
+
+            if ($needle !== '' && (str_contains($haystack, $needle) || str_contains($singular, $this->singularise($needle)))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * The framework in force on the applicable date.
      *
@@ -136,6 +171,16 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
         $annotations = $this->extractAnnotations($statement);
         $codes = $this->extractCodes($statement, $framework);
         $statedLevel = $this->extractLevel($statement) ?? $columnLevel;
+
+        // A level, letters AND measures named outright, in one statement
+        // («MU a) b) — acomodações curriculares», «MS b) + ACNS»). Every letter
+        // is read by its alínea; every name has to be one of those readings.
+        if ($codes !== [] && $statedLevel !== null && $annotations !== []) {
+            return array_merge(
+                $this->lettersWithNames($statement, $statedLevel, $annotations, $codes, $framework),
+                $this->extractUnknownAcronyms($statement, $framework),
+            );
+        }
 
         if ($codes !== []) {
             return array_map(
@@ -195,6 +240,69 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
     }
 
     /**
+     * Letters and names written together. When every name is the measure one
+     * of the letters holds in this wording, each letter is read by its alínea
+     * — a name beside its own letter adds nothing and loses nothing. When a
+     * name is NOT what any of the letters holds here — a measure of another
+     * wording («MU a) Diferenciação pedagógica» read in 2027), or another
+     * measure of this one («MU b) Acomodações curriculares» read in 2027) —
+     * the statement disagrees with itself in this wording: nothing in it is
+     * resolved, and it is shown as a question rather than guessed at.
+     *
+     * @param  list<string>  $letters
+     * @param  list<SupportMeasureCode>  $codes
+     * @return list<CodeResolution>
+     */
+    private function lettersWithNames(
+        string $statement,
+        SupportMeasureLevel $level,
+        array $letters,
+        array $codes,
+        InterventionLegalFramework $framework,
+    ): array {
+        $byLetter = array_map(
+            fn (string $letter) => $this->forSubparagraph($statement, $level, $letter, $framework),
+            $letters,
+        );
+
+        $letterCodes = array_values(array_filter(array_map(
+            fn (CodeResolution $resolution) => $resolution->isStorable() ? $resolution->code : null,
+            $byLetter,
+        )));
+
+        $unaccounted = array_values(array_filter(
+            $codes,
+            fn (SupportMeasureCode $code) => ! in_array($code, $letterCodes, true),
+        ));
+
+        if ($unaccounted === []) {
+            return $byLetter;
+        }
+
+        $withoutEquivalent = false;
+        $names = [];
+
+        foreach ($unaccounted as $code) {
+            if ($framework->levelFor($code) === null) {
+                $withoutEquivalent = true;
+                $names[] = '«'.$code->label().'»';
+            } else {
+                $names[] = '«'.$framework->measureLabel($code).'»';
+            }
+        }
+
+        return [CodeResolution::ambiguous(
+            rawToken: $statement,
+            level: $level,
+            unresolvedAnnotations: $letters,
+            note: (string) __('O texto nomeia :names, que nesta redação não corresponde às alíneas indicadas. Não foi associada a nenhuma medida.', [
+                'names' => implode(', ', $names),
+            ]),
+            withoutEquivalent: $withoutEquivalent,
+        )];
+    }
+
+    /**
      * The measure this framework names at a level under a given alínea.
      */
     private function forSubparagraph(
@@ -223,12 +331,33 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
             }
         }
 
+        if ($matches === []) {
+            // The letter names nothing at this level in THIS wording — a
+            // measure of another wording (the PIT, revoked; a measure the
+            // later wording added), or no measure at all. Said as such, and
+            // never moved onto whichever measure now holds a nearby letter.
+            return CodeResolution::ambiguous(
+                rawToken: $statement,
+                level: $level,
+                unresolvedAnnotations: [$letter],
+                withoutEquivalent: true,
+                note: (string) __('A alínea :letter não tem equivalente nas medidas :level desta redação. Não foi associada a nenhuma medida.', [
+                    'letter' => $letter,
+                    'level' => match ($level) {
+                        SupportMeasureLevel::Universal => __('universais'),
+                        SupportMeasureLevel::Selective => __('seletivas'),
+                        SupportMeasureLevel::Additional => __('adicionais'),
+                    },
+                ]),
+            );
+        }
+
         if (count($matches) !== 1) {
             return CodeResolution::ambiguous(
                 rawToken: $statement,
                 level: $level,
                 unresolvedAnnotations: [$letter],
-                note: (string) __('O enquadramento em vigor não identifica uma medida única para :letter neste nível.', ['letter' => $letter]),
+                note: (string) __('Esta redação não identifica uma medida única para :letter neste nível.', ['letter' => $letter]),
             );
         }
 
@@ -236,7 +365,7 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
             rawToken: $statement,
             code: $matches[0],
             level: $level,
-            note: (string) __('Resolvido pela alínea :letter do enquadramento em vigor.', ['letter' => $letter]),
+            note: (string) __('Resolvido pela alínea :letter da redação aplicada.', ['letter' => $letter]),
         );
     }
 
@@ -258,7 +387,8 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
             return CodeResolution::unrecognised(
                 rawToken: $statement,
                 scope: AcronymScope::National,
-                note: (string) __('O enquadramento aplicável nesta data não nomeia esta medida.'),
+                note: (string) __('Esta medida não tem equivalente nesta redação. Não foi associada a nenhuma medida.'),
+                withoutEquivalent: true,
             );
         }
 
@@ -308,13 +438,74 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
     /**
      * Sub-paragraph letters, e.g. "a)" or "b)".
      *
+     * Inside parentheses a letter counts only when what precedes it there is
+     * a level (MU, MS, MA), other alíneas, or nothing at all — «(MU a) b) e)»,
+     * «Medidas (MS b)», «(b)». Anything else — «(aluno do 7.º B)», «(10.º C)»,
+     * «(ANEXO C)» — makes the «x)» the end of an aside, not an alínea, and
+     * reading it as one would add a measure nobody wrote.
+     *
      * @return list<string>
      */
     private function extractAnnotations(string $statement): array
     {
-        preg_match_all('/\b([a-z])\)/u', mb_strtolower($statement), $matches);
+        preg_match_all('/\b([a-z])\)|\(|\)/ui', $statement, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 
-        return array_values(array_unique(array_map(fn (string $letter) => $letter.')', $matches[1])));
+        $letters = [];
+        $opened = [];
+
+        foreach ($matches as $match) {
+            [$token, $offset] = $match[0];
+
+            if ($token === '(') {
+                $opened[] = $offset;
+
+                continue;
+            }
+
+            if ($token === ')') {
+                array_pop($opened);
+
+                continue;
+            }
+
+            $lastOpen = end($opened);
+
+            if ($lastOpen !== false && ! $this->holdsOnlyCodes(substr($statement, $lastOpen + 1, $offset - $lastOpen - 1))) {
+                // Closes an aside, not an alínea.
+                array_pop($opened);
+
+                continue;
+            }
+
+            $letter = $match[1][0] ?? '';
+
+            if ($letter !== '') {
+                $letters[] = mb_strtolower($letter).')';
+            }
+        }
+
+        return array_values(array_unique($letters));
+    }
+
+    /**
+     * Whether a stretch of text holds nothing but measure levels, alíneas and
+     * the connectors between them.
+     */
+    private function holdsOnlyCodes(string $text): bool
+    {
+        foreach (preg_split('/\s+/u', trim($text)) ?: [] as $word) {
+            if ($word === '' || in_array(mb_strtolower($word), ['mu', 'ms', 'ma', 'e', '+', ',', ';'], true)) {
+                continue;
+            }
+
+            if (preg_match('/^\(?[a-z]\)[),;]*$/ui', $word) === 1) {
+                continue;
+            }
+
+            return false;
+        }
+
+        return true;
     }
 
     /**
