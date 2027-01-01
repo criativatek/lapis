@@ -135,15 +135,15 @@ describe('classes/Show — o que se oferece a quem só consulta', () => {
         expect(wrapper.text()).not.toContain('Guardar N.º de processo');
     });
 
-    it('numa turma arquivada o titular vê «Restaurar turma» e um observador não', () => {
+    it('numa turma arquivada a página não repete o «Reativar turma» da faixa', () => {
         const archived = { archived: true, archived_at: '2026-12-01' };
 
         const titular = mountPage(classAccess({ archived: true, canUpdate: false, canManageRoster: false, canAssess: false }), archived);
-        expect(titular.text()).toContain('Restaurar turma');
+        expect(titular.text()).not.toContain('Reativar turma');
         expect(titular.find('[data-test="add-students-section"]').exists()).toBe(false);
 
         const observer = mountPage(classAccess({ archived: true, observer: true, canUpdate: false, canManageRoster: false, canAssess: false, canRestore: false }), archived);
-        expect(observer.text()).not.toContain('Restaurar turma');
+        expect(observer.text()).not.toContain('Reativar turma');
     });
 
     it('o observador lê o horário e os grupos, sem os editores', () => {
@@ -172,7 +172,7 @@ describe('classes/Show — o que se oferece a quem só consulta', () => {
         expect(wrapper.find('#horario').exists()).toBe(false);
         expect(wrapper.find('#grupos').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('Editar turma');
-        expect(wrapper.text()).toContain('Restaurar turma');
+        expect(wrapper.text()).not.toContain('Restaurar turma');
     });
 
     it('sem `classAccess` (página sem turma em vista) nada se esconde', () => {

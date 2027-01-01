@@ -94,11 +94,11 @@ describe('roster-imports/Preview — reactivation quota (limit) error', () => {
         const wrapper = mountPage();
 
         confirmForm().errors.limit =
-            'Atingiu o limite de 300 alunos ativos do seu plano. Os dados existentes são mantidos — para inscrever outro, reduza primeiro o número de alunos ativos.';
+            'Atingiu o limite de 300 alunos ativos do seu plano. Os dados existentes são mantidos — para inscrever outro, arquive primeiro uma turma que já não leciona ou mude de plano.';
         await wrapper.vm.$nextTick();
 
         expect(wrapper.text()).toContain(
-            'Atingiu o limite de 300 alunos ativos do seu plano. Os dados existentes são mantidos — para inscrever outro, reduza primeiro o número de alunos ativos.',
+            'Atingiu o limite de 300 alunos ativos do seu plano. Os dados existentes são mantidos — para inscrever outro, arquive primeiro uma turma que já não leciona ou mude de plano.',
         );
     });
 });

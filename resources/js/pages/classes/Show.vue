@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArchiveRestore, ClipboardList, Ellipsis, FileUp, Footprints, Pencil, Trash2, TriangleAlert, UserPlus } from '@lucide/vue';
+import { Archive, ClipboardList, Ellipsis, FileUp, Footprints, Pencil, Trash2, TriangleAlert, UserPlus } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, useId } from 'vue';
 import ClassGroupsSection from '@/components/classes/ClassGroupsSection.vue';
 import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
@@ -240,7 +240,7 @@ const props = defineProps<{
 }>();
 
 // O que o servidor diz que esta pessoa pode fazer na turma (observador, arquivada).
-const { canUpdate, canManageRoster, canRestore } = useClassAccess();
+const { canUpdate, canManageRoster } = useClassAccess();
 const weekdayNames = ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo'];
 
 /**
@@ -433,12 +433,19 @@ function cancelChangeProfile(): void {
     profileForm.clearErrors();
 }
 
+// O plano pode não ter lugar para ativar a turma: a razão fica junto ao botão.
+const activationRefusal = ref<string | null>(null);
+
 function activateClass(): void {
+    activationRefusal.value = null;
     router.post(
         `/classes/${props.schoolClass.ulid}/activate`,
         {},
         {
             preserveScroll: true,
+            onError: (errors) => {
+                activationRefusal.value = errors.limit ?? null;
+            },
         },
     );
 }
@@ -446,17 +453,13 @@ function activateClass(): void {
 function archiveClass(): void {
     if (
         !confirm(
-            'Arquivar esta turma?\n\nDeixará de aparecer nas turmas ativas, mas todos os dados serão preservados e poderá restaurá-la mais tarde.',
+            'Arquivar esta turma?\n\nDeixará de aparecer nas turmas ativas, mas todos os dados serão preservados e poderá reativá-la mais tarde.',
         )
     ) {
         return;
     }
 
     router.post(`/classes/${props.schoolClass.ulid}/archive`, {}, { preserveScroll: true });
-}
-
-function restoreClass(): void {
-    router.delete(`/classes/${props.schoolClass.ulid}/archive`, { preserveScroll: true });
 }
 
 const deleteClassDialogOpen = ref(false);
@@ -1093,9 +1096,6 @@ const shortcutGroups = computed(() =>
                         </DropdownMenu>
                     </template>
                     <template v-else>
-                        <Button v-if="canRestore" type="button" variant="outline" size="sm" class="min-h-11 sm:min-h-9" @click="restoreClass">
-                            <ArchiveRestore class="size-4" /> Restaurar turma
-                        </Button>
                         <Button
                             v-if="schoolClass.is_eligible_for_deletion"
                             type="button"
@@ -1113,6 +1113,14 @@ const shortcutGroups = computed(() =>
                         schoolClass.status_label
                     }}</Badge>
                 </div>
+                <p
+                    v-if="activationRefusal"
+                    role="alert"
+                    class="max-w-xs text-right text-sm text-destructive"
+                    data-test="activation-refusal"
+                >
+                    {{ activationRefusal }}
+                </p>
                 <p
                     v-if="!schoolClass.archived && schoolClass.status === 'preparation'"
                     class="max-w-xs text-right text-xs text-muted-foreground"

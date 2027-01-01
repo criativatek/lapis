@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Archive, ArchiveRestore, ArrowLeft, CalendarPlus, Pencil, Plus, Users } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
@@ -55,8 +55,19 @@ const description = computed(() => {
 
 const canShowAllYears = computed(() => !props.viewingArchived && !!props.yearFilter && !props.yearFilter.showingAll);
 
+// O plano pode não ter lugar para a turma: a razão aparece no próprio cartão.
+const restoreRefusal = ref<{ ulid: string; message: string } | null>(null);
+
 function restoreClass(schoolClass: SchoolClass): void {
-    router.delete(`/classes/${schoolClass.ulid}/archive`, { preserveScroll: true });
+    restoreRefusal.value = null;
+    router.delete(`/classes/${schoolClass.ulid}/archive`, {
+        preserveScroll: true,
+        onError: (errors) => {
+            if (errors.limit) {
+                restoreRefusal.value = { ulid: schoolClass.ulid, message: errors.limit };
+            }
+        },
+    });
 }
 
 /** «Substituto(a) até 30/01/2027» — o fim previsto não retira o acesso, e por isso diz-se de outra forma. */
@@ -164,8 +175,8 @@ function formatDate(iso: string): string {
                         <button
                             v-else-if="viewingArchived && schoolClass.can_update !== false"
                             type="button"
-                            title="Restaurar turma"
-                            :aria-label="`Restaurar turma ${schoolClass.label}`"
+                            title="Reativar turma"
+                            :aria-label="`Reativar turma ${schoolClass.label}`"
                             class="relative z-10 flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                             @click="restoreClass(schoolClass)"
                         >
@@ -179,6 +190,14 @@ function formatDate(iso: string): string {
                 <Badge v-if="schoolClass.substitution" variant="outline" class="mt-2" data-test="class-substitution">
                     {{ substitutionLabel(schoolClass.substitution) }}
                 </Badge>
+                <p
+                    v-if="restoreRefusal?.ulid === schoolClass.ulid"
+                    role="alert"
+                    class="relative z-10 mt-2 text-sm text-destructive"
+                    data-test="restore-refusal"
+                >
+                    {{ restoreRefusal.message }}
+                </p>
                 <p class="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
                     <Users class="size-4" /> {{ schoolClass.students_count }} {{ schoolClass.students_count === 1 ? 'aluno' : 'alunos' }}
                 </p>

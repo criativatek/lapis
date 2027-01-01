@@ -153,6 +153,9 @@ class ValidateBackupPayload
         $canonical = [
             'schema_version' => (int) $decoded['schema_version'],
             'app_version' => is_string($decoded['app_version'] ?? null) ? $decoded['app_version'] : null,
+            // O esquema 62 começou sem `archived_at` nas turmas: só a presença do campo distingue essas cópias.
+            'classes_say_archived' => collect(is_array($decoded['classes'] ?? null) ? $decoded['classes'] : [])
+                ->contains(fn (mixed $class): bool => is_array($class) && array_key_exists('archived_at', $class)),
             'generated_at' => is_string($decoded['generated_at'] ?? null) ? $decoded['generated_at'] : null,
             'organization' => $organization,
             // Schema v25 — the export left the saved Pautas and the moments out, whole, because they

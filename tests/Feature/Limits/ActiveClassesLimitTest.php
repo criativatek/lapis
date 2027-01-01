@@ -8,6 +8,7 @@ use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Organizations\ChangeOrganizationPlan;
+use App\Services\StudentEnrollmentService;
 use App\Support\Limits\LimitKey;
 use App\Support\Limits\Limits;
 use App\Support\Tenancy\CurrentOrganization;
@@ -117,6 +118,7 @@ class ActiveClassesLimitTest extends TestCase
         $this->assertStringContainsString('8', $messages[0], 'quotes the real configured limit');
         $this->assertStringContainsString('turmas', $messages[0]);
         $this->assertStringContainsString('mantidos', $messages[0], 'confirms existing data is kept');
+        $this->assertStringContainsString('arquive', $messages[0], 'says what frees a place');
 
         // ...and the blocked attempt really did create nothing: usage and
         // the raw row count agree, in the SAME test as the message check.
@@ -144,6 +146,183 @@ class ActiveClassesLimitTest extends TestCase
         });
 
         $this->assertSame(3, $this->activeClassCount());
+    }
+
+    // ------------------------------------------ turmas arquivadas e restauro
+
+    /** @param  array<string, mixed>  $attributes */
+    protected function ownedClass(array $attributes = []): SchoolClass
+    {
+        $organization = $this->user->personalOrganization();
+
+        return app(CurrentOrganization::class)->runFor($organization, function () use ($organization, $attributes): SchoolClass {
+            $class = SchoolClass::factory()->recycle($organization)->create(['status' => 'active', ...$attributes]);
+            $class->teachers()->attach($this->user, ['role' => 'owner']);
+
+            return $class;
+        });
+    }
+
+    protected function isArchived(SchoolClass $class): bool
+    {
+        return SchoolClass::withoutGlobalScope('organization')->whereKey($class->id)->whereNotNull('archived_at')->exists();
+    }
+
+    #[Test]
+    public function an_archived_class_does_not_count_towards_usage(): void
+    {
+        $this->seedActiveClasses(3);
+        $this->ownedClass(['archived_at' => now()]);
+        $this->ownedClass(['status' => 'preparation', 'archived_at' => now()]);
+
+        $this->assertSame(3, $this->activeClassCount());
+    }
+
+    #[Test]
+    public function archiving_a_class_at_the_limit_frees_a_place(): void
+    {
+        $this->seedActiveClasses(7);
+        $class = $this->ownedClass();
+        $context = $this->context();
+
+        $this->postClass($context, '7.º A')->assertSessionHasErrors('limit');
+
+        $this->actingAs($this->user)->post("/classes/{$class->ulid}/archive")->assertSessionHasNoErrors();
+        $this->postClass($context, '7.º A')->assertSessionHasNoErrors();
+
+        $this->assertSame(8, $this->activeClassCount());
+    }
+
+    #[Test]
+    public function restoring_an_archived_class_without_room_is_refused_and_says_why(): void
+    {
+        $this->seedActiveClasses(8);
+        $class = $this->ownedClass(['label' => '7.º R', 'archived_at' => now()]);
+
+        $this->actingAs($this->user)->delete("/classes/{$class->ulid}/archive")->assertSessionHasErrors('limit');
+
+        $message = $this->limitErrorMessages()[0];
+        $this->assertStringContainsString('7.º R', $message);
+        $this->assertStringContainsString('8', $message);
+        $this->assertStringContainsString('continua arquivada', $message);
+        $this->assertTrue($this->isArchived($class));
+        $this->assertSame(8, $this->activeClassCount());
+        $this->assertDatabaseMissing('audit_events', ['event' => 'class.restored']);
+    }
+
+    #[Test]
+    public function restoring_an_archived_class_with_room_succeeds(): void
+    {
+        $this->seedActiveClasses(7);
+        $class = $this->ownedClass(['archived_at' => now()]);
+
+        $this->actingAs($this->user)->delete("/classes/{$class->ulid}/archive")->assertSessionHasNoErrors();
+
+        $this->assertFalse($this->isArchived($class));
+        $this->assertSame(8, $this->activeClassCount());
+    }
+
+    #[Test]
+    public function an_unlimited_plan_restores_any_number_of_archived_classes(): void
+    {
+        app(ChangeOrganizationPlan::class)->to($this->user->personalOrganization()->fresh(), Plan::where('key', 'pro')->firstOrFail());
+        $this->seedActiveClasses(20);
+        $class = $this->ownedClass(['archived_at' => now()]);
+
+        $this->actingAs($this->user)->delete("/classes/{$class->ulid}/archive")->assertSessionHasNoErrors();
+
+        $this->assertSame(21, $this->activeClassCount());
+    }
+
+    /** @return array{SchoolClass, SchoolClass} uma turma ativa com um aluno e uma arquivada com outro */
+    protected function classesWithStudents(int $studentLimit): array
+    {
+        $organization = $this->user->personalOrganization();
+        $active = $this->ownedClass();
+        $archived = $this->ownedClass(['label' => '7.º R']);
+
+        app(CurrentOrganization::class)->runFor($organization->fresh(), function () use ($active, $archived): void {
+            app(StudentEnrollmentService::class)->enrollNew($active, ['name' => 'Aluno Fictício Um']);
+            app(StudentEnrollmentService::class)->enrollNew($archived, ['name' => 'Aluno Fictício Dois']);
+        });
+        SchoolClass::withoutGlobalScope('organization')->whereKey($archived->id)->update(['archived_at' => now()]);
+        // O limite em prova contrata-se depois: as duas inscrições fazem-se com as turmas ativas.
+        $this->contractNewLimitsFor($organization, 'base', ['active_students' => $studentLimit]);
+
+        return [$active, $archived->fresh()];
+    }
+
+    protected function activeStudentCount(): int
+    {
+        return app(Limits::class)->usageFor($this->user->personalOrganization()->fresh(), LimitKey::ActiveStudents);
+    }
+
+    #[Test]
+    public function students_only_in_archived_classes_do_not_count(): void
+    {
+        $this->classesWithStudents(2);
+
+        $this->assertSame(1, $this->activeStudentCount());
+    }
+
+    #[Test]
+    public function archiving_a_class_frees_places_for_new_students(): void
+    {
+        [$active] = $this->classesWithStudents(2);
+        $organization = $this->user->personalOrganization()->fresh();
+
+        // Com o aluno da turma arquivada fora da contagem, cabe mais um — e só mais um.
+        app(CurrentOrganization::class)->runFor($organization, function () use ($active): void {
+            app(StudentEnrollmentService::class)->enrollNew($active->fresh(), ['name' => 'Aluno Fictício Três']);
+        });
+
+        $this->assertSame(2, $this->activeStudentCount());
+    }
+
+    #[Test]
+    public function restoring_a_class_without_room_for_its_students_is_refused(): void
+    {
+        [, $archived] = $this->classesWithStudents(1);
+
+        $this->actingAs($this->user)->delete("/classes/{$archived->ulid}/archive")->assertSessionHasErrors('limit');
+
+        $message = $this->limitErrorMessages()[0];
+        $this->assertStringContainsString('7.º R', $message);
+        $this->assertStringContainsString('alunos ativos', $message);
+        $this->assertStringContainsString('continua arquivada', $message);
+        $this->assertTrue($this->isArchived($archived));
+        $this->assertSame(1, $this->activeStudentCount());
+    }
+
+    #[Test]
+    public function restoring_a_class_with_room_for_its_students_succeeds(): void
+    {
+        [, $archived] = $this->classesWithStudents(2);
+
+        $this->actingAs($this->user)->delete("/classes/{$archived->ulid}/archive")->assertSessionHasNoErrors();
+
+        $this->assertSame(2, $this->activeStudentCount());
+    }
+
+    #[Test]
+    public function activating_a_class_that_already_counts_is_never_refused_by_the_limit(): void
+    {
+        $this->seedActiveClasses(12);
+        $class = $this->ownedClass(['status' => 'preparation']);
+
+        $this->actingAs($this->user)->post("/classes/{$class->ulid}/activate")->assertSessionHasNoErrors();
+    }
+
+    #[Test]
+    public function activating_a_closed_class_without_room_is_refused(): void
+    {
+        $this->seedActiveClasses(8);
+        $class = $this->ownedClass(['status' => 'closed']);
+
+        $this->actingAs($this->user)->post("/classes/{$class->ulid}/activate")->assertSessionHasErrors('limit');
+
+        $this->assertSame('closed', SchoolClass::withoutGlobalScope('organization')->findOrFail($class->id)->status->value);
+        $this->assertSame(8, $this->activeClassCount());
     }
 
     // ------------------------------------------------- 4 / 5: acima do limite

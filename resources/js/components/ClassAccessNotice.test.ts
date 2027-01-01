@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { reactive } from 'vue';
+import { nextTick, reactive } from 'vue';
 import ClassAccessNotice from './ClassAccessNotice.vue';
 
 const mocks = vi.hoisted(() => ({
@@ -80,7 +80,22 @@ describe('ClassAccessNotice', () => {
 
         await restore.trigger('click');
 
-        expect(mocks.router.delete).toHaveBeenCalledWith('/classes/class-1/archive', { preserveScroll: true });
+        expect(mocks.router.delete).toHaveBeenCalledWith('/classes/class-1/archive', expect.objectContaining({ preserveScroll: true }));
+    });
+
+    it('diz na faixa porque é que a turma não foi reativada', async () => {
+        const message = 'Não é possível reativar a turma «7.º R»: o plano permite 8 turmas.';
+        mocks.router.delete.mockImplementation((_url: string, options?: { onError?: (errors: Record<string, string>) => void }) => {
+            options?.onError?.({ limit: message });
+        });
+        const wrapper = mountNotice(access({ archived: true }));
+
+        expect(wrapper.find('[data-test="restore-refusal"]').exists()).toBe(false);
+
+        await wrapper.get('[data-test="class-access-restore"]').trigger('click');
+        await nextTick();
+
+        expect(wrapper.get('[data-test="restore-refusal"]').text()).toBe(message);
     });
 
     it('não oferece reativar a um observador de uma turma arquivada', () => {
