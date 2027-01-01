@@ -229,7 +229,7 @@ class ImportCorrectionGrid
             return [];
         }
 
-        $instrument = Instrument::find($mapping->instrumentId);
+        $instrument = $import->schoolClass->instruments()->find($mapping->instrumentId);
         $snapshot = $import->canonical_snapshot;
 
         if ($instrument === null || ! is_array($snapshot)) {

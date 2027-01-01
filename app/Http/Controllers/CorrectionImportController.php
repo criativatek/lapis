@@ -276,7 +276,9 @@ class CorrectionImportController extends Controller
 
         $mapping = new ImportMapping(
             mode: $data['mode'],
-            instrumentId: $data['instrument_id'] ?? null,
+            // Only an element of this import's class: one of another class is never stored, so the preview never
+            // reads its date or its states to decide who is paired (the confirmation already refused it).
+            instrumentId: $this->sanitiseInstrument($data['instrument_id'] ?? null, $import),
             students: $this->sanitiseStudents($data['students'] ?? [], $import),
             items: $this->sanitiseItems($data['items'] ?? [], $import),
             points: array_map(fn ($value): string => (string) $value, $data['points'] ?? []),
@@ -550,6 +552,15 @@ class CorrectionImportController extends Controller
      * own. Same rule as every other id in this controller: a request is not a
      * source of truth about what belongs to whom.
      */
+    protected function sanitiseInstrument(mixed $instrumentId, CorrectionImport $import): ?int
+    {
+        if ($instrumentId === null || $instrumentId === '') {
+            return null;
+        }
+
+        return $import->schoolClass->instruments()->whereKey((int) $instrumentId)->exists() ? (int) $instrumentId : null;
+    }
+
     protected function sanitiseOverallItem(mixed $itemId, CorrectionImport $import): ?int
     {
         if ($itemId === null || $itemId === '') {

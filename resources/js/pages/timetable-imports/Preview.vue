@@ -43,7 +43,7 @@ type UnassociatedRow = {
     class_raw: string | null;
     room_raw: string | null;
     raw_text: string;
-    reason: 'not_found' | 'ambiguous' | 'not_curricular';
+    reason: 'not_found' | 'ambiguous' | 'not_curricular' | 'not_writable';
     candidates: ClassOption[];
 };
 
@@ -67,6 +67,7 @@ const reasonLabels: Record<UnassociatedRow['reason'], string> = {
     not_found: 'Turma não encontrada',
     ambiguous: 'Turma ambígua',
     not_curricular: 'Não é uma aula de turma',
+    not_writable: 'Turma só observada ou arquivada',
 };
 
 const form = useForm({

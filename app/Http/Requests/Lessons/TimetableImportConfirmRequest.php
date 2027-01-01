@@ -87,9 +87,9 @@ class TimetableImportConfirmRequest extends FormRequest
     /**
      * The distinct turmas this payload wants to write to.
      *
-     * Non-numeric ids are skipped rather than queried: rules() rejects them
-     * cleanly as validation errors, and a string reaching a query on an integer
-     * key is never worth the risk.
+     * Every id rules() would accept as an integer is collected, in whatever
+     * spelling it came; anything else is not an integer, and rules() rejects it
+     * as a validation error.
      *
      * @param  array<mixed>  $rows
      * @return list<int>
@@ -103,10 +103,12 @@ class TimetableImportConfirmRequest extends FormRequest
                 continue;
             }
 
-            $classId = $row['class_id'];
+            // Exactly what rules() accepts as an integer (and the controller then casts): «+5», « 5», `true`…
+            // must be authorised like «5», never skipped — skipping them let a payload through unauthorised.
+            $classId = is_scalar($row['class_id']) ? filter_var($row['class_id'], FILTER_VALIDATE_INT) : false;
 
-            if (is_int($classId) || (is_string($classId) && ctype_digit($classId))) {
-                $ids[(int) $classId] = true;
+            if (is_int($classId)) {
+                $ids[$classId] = true;
             }
         }
 
