@@ -3,6 +3,7 @@
 namespace App\Actions\Classes;
 
 use App\Models\SchoolClass;
+use App\Services\ClassService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -16,11 +17,14 @@ use Illuminate\Support\Facades\DB;
  * listas por omissão. Quem decide que já não há aulas nem avaliações a
  * lançar é o professor, não esta ação.
  *
- * O RESTAURAR é o mesmo botão ao contrário e também não verifica nada —
- * voltar a mostrar a turma não estraga nada do que já foi escrito.
+ * ARQUIVAR LIBERTA UM LUGAR no limite de turmas do plano; RESTAURAR volta a
+ * ocupá-lo e por isso verifica se há lugar (`ClassService::reopening()`).
+ * Recusado, a turma fica arquivada, com tudo o que tem.
  */
 class ArchiveSchoolClass
 {
+    public function __construct(private readonly ClassService $classes) {}
+
     public function execute(SchoolClass $class): void
     {
         DB::transaction(function () use ($class): void {
@@ -37,6 +41,10 @@ class ArchiveSchoolClass
 
     public function restore(SchoolClass $class): void
     {
-        $class->update(['archived_at' => null]);
+        $this->classes->reopening(
+            $class,
+            fn () => $class->update(['archived_at' => null]),
+            'Não é possível restaurar a turma «:label»: o plano permite :limit turmas (ativas ou em preparação) e esse número já foi atingido. A turma continua arquivada, com todos os dados. Para a restaurar, arquive primeiro outra turma.',
+        );
     }
 }

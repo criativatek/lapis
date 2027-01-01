@@ -755,7 +755,11 @@ class ClassController extends Controller
 
         $wasActive = $class->status === ClassStatus::Active;
 
-        $class->update(['status' => ClassStatus::Active]);
+        $this->service->reopening(
+            $class,
+            fn () => $class->update(['status' => ClassStatus::Active]),
+            'Não é possível ativar a turma «:label»: o plano permite :limit turmas (ativas ou em preparação) e esse número já foi atingido. Os dados da turma mantêm-se. Para a ativar, arquive primeiro outra turma.',
+        );
 
         if (! $wasActive) {
             $this->audit->record(

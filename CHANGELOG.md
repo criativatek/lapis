@@ -25,6 +25,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.25] — 2027-01-01
+
+> **As turmas arquivadas deixam de contar para o limite de turmas do plano.** Restaurar uma turma verifica se há lugar.
+
+### Turmas
+- As turmas arquivadas não contam para o limite de turmas do plano, como a informação dos planos já dizia. Arquivar uma turma liberta um lugar para criar outra.
+- Restaurar uma turma arquivada sem lugar no plano é recusado: a turma continua arquivada, com todos os dados, e a mensagem diz o que fazer.
+- A mesma verificação aplica-se a ativar uma turma que ainda não contava para o limite.
+
 ## [0.335.23] — 2027-01-01
 
 > **A cópia dos seus dados passa a levar tudo o que regista, e um restauro dá os mesmos resultados.** A análise com IA da estatística da turma envia só valores agregados da turma. A ativação autónoma do Ensino Superior só abre quando os textos que a descrevem estão em vigor, e a IA pode ser desligada numa organização, a pedido. Um relatório finalizado deixa de avisar de alterações por guardar ao descarregar. Uma migração aditiva.

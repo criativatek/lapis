@@ -11,7 +11,9 @@ use App\Services\Classes\ClassTeachingHistory;
 use App\Support\Limits\LimitKey;
 use App\Support\Limits\Limits;
 use App\Support\Tenancy\CurrentOrganization;
+use Closure;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Creates a class and records its creator as the owning teacher (class_teachers),
@@ -19,9 +21,9 @@ use Illuminate\Support\Facades\DB;
  * "only my classes" principle.
  *
  * This is the ONE product path that creates a turma (§Lote 3), so the
- * `active_classes` quota is enforced here and nowhere else needs to repeat
- * it: `ClassController::activate()` (Preparation→Active) never grows usage,
- * since both statuses already count via `SchoolClass::scopeCountingTowardsLimit()`.
+ * `active_classes` quota is enforced here. The other way usage can grow is a
+ * turma that did not count starting to count (restored from the archive, or
+ * activated from a closed status): those go through `reopening()`.
  */
 class ClassService
 {
@@ -64,6 +66,45 @@ class ClassService
 
             return $class;
         });
+    }
+
+    /**
+     * Uma alteração que pode fazer uma turma voltar a contar para o limite (restaurar do arquivo,
+     * ativar). Se passar a contar e o plano não tiver lugar, a alteração é desfeita e recusada.
+     * Uma turma que já contava não é verificada: uma conta acima do limite não fica presa.
+     *
+     * @param  Closure(): void  $change
+     */
+    public function reopening(SchoolClass $class, Closure $change, string $refusal): void
+    {
+        DB::transaction(function () use ($class, $change, $refusal): void {
+            // O mesmo bloqueio de `create()`: dois pedidos em simultâneo não ocupam o mesmo lugar.
+            $organization = Organization::query()
+                ->whereKey($this->currentOrganization->id())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $counted = $this->countsTowardsLimit($class);
+
+            $change();
+
+            if ($counted || ! $this->countsTowardsLimit($class)) {
+                return;
+            }
+
+            $limit = $this->limits->limitFor($organization, LimitKey::ActiveClasses);
+
+            if (! $limit->isUnlimited() && $this->limits->usageFor($organization, LimitKey::ActiveClasses) > $limit->value()) {
+                throw ValidationException::withMessages([
+                    'limit' => __($refusal, ['label' => $class->label, 'limit' => (string) $limit->value()]),
+                ]);
+            }
+        });
+    }
+
+    private function countsTowardsLimit(SchoolClass $class): bool
+    {
+        return SchoolClass::query()->whereKey($class->getKey())->countingTowardsLimit()->exists();
     }
 
     /**

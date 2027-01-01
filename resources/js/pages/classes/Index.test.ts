@@ -1,13 +1,15 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, nextTick } from 'vue';
 import Index from './Index.vue';
 import type { SchoolClass } from './Index.vue';
+
+const routerMock = vi.hoisted(() => ({ delete: vi.fn() }));
 
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
-    router: { delete: vi.fn() },
+    router: routerMock,
 }));
 
 function mountIndex(classes: SchoolClass[] = [], viewingArchived = false, extra: Record<string, unknown> = {}) {
@@ -144,5 +146,35 @@ describe('classes/Index — ano letivo e horários (E11)', () => {
     it('só oferece «Configurar horários» com o módulo das aulas', () => {
         expect(mountIndex([], false, { canConfigureSchedules: false }).text()).not.toContain('Configurar horários');
         expect(mountIndex([], false, { canConfigureSchedules: true }).text()).toContain('Configurar horários');
+    });
+});
+
+describe('classes/Index — restaurar sem lugar no plano', () => {
+    it('diz no cartão porque é que a turma continua arquivada', async () => {
+        const archived: SchoolClass = {
+            ulid: 'c9',
+            label: '7.º R',
+            subject: 'Matemática',
+            academic_year: '2026/2027',
+            grade_level: '7',
+            status_label: 'Ativa',
+            status: 'active',
+            students_count: 20,
+            can_update: true,
+        };
+        const message = 'Não é possível restaurar a turma «7.º R»: o plano permite 8 turmas.';
+
+        routerMock.delete.mockImplementation((_url: string, options?: { onError?: (errors: Record<string, string>) => void }) => {
+            options?.onError?.({ limit: message });
+        });
+
+        const wrapper = mountIndex([archived], true);
+
+        expect(wrapper.find('[data-test="restore-refusal"]').exists()).toBe(false);
+
+        await wrapper.get('button[aria-label="Restaurar turma 7.º R"]').trigger('click');
+        await nextTick();
+
+        expect(wrapper.get('[data-test="restore-refusal"]').text()).toBe(message);
     });
 });

@@ -80,10 +80,10 @@ class SchoolClass extends Model
     /**
      * Turmas that count towards the `active_classes` quota (§Lote 3):
      * `Preparation` and `Active` together — the same "still open" cluster
-     * `scopeNeedingReassignment()` above already groups, which is the
-     * precedent this scope reuses rather than inventing a second grouping.
-     * `Closed`/`Archived` never count, though no code path reaches either
-     * status yet — both are reserved for a future archive workflow.
+     * `scopeNeedingReassignment()` above already groups — and not archived.
+     * Archiving is `archived_at` (orthogonal to `status`): an archived turma
+     * keeps its status and stops counting; restoring it asks for room again
+     * (`ClassService::reopening()`). `Closed`/`Archived` statuses never count.
      *
      * @param  Builder<SchoolClass>  $query
      * @return Builder<SchoolClass>
@@ -96,6 +96,7 @@ class SchoolClass extends Model
         // e um id de ano é único entre organizações — só se pergunta o nível.
         return $query
             ->whereIn('status', [ClassStatus::Preparation, ClassStatus::Active])
+            ->whereNull($query->qualifyColumn('archived_at'))
             ->whereNotIn(
                 $query->qualifyColumn('academic_year_id'),
                 AcademicYear::query()->withoutGlobalScopes()->where('education_level', EducationLevel::Higher)->select('id'),

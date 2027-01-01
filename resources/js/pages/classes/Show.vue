@@ -433,12 +433,19 @@ function cancelChangeProfile(): void {
     profileForm.clearErrors();
 }
 
+// O plano pode não ter lugar para a turma: a razão fica junto ao botão.
+const restoreRefusal = ref<string | null>(null);
+
 function activateClass(): void {
+    restoreRefusal.value = null;
     router.post(
         `/classes/${props.schoolClass.ulid}/activate`,
         {},
         {
             preserveScroll: true,
+            onError: (errors) => {
+                restoreRefusal.value = errors.limit ?? null;
+            },
         },
     );
 }
@@ -456,7 +463,13 @@ function archiveClass(): void {
 }
 
 function restoreClass(): void {
-    router.delete(`/classes/${props.schoolClass.ulid}/archive`, { preserveScroll: true });
+    restoreRefusal.value = null;
+    router.delete(`/classes/${props.schoolClass.ulid}/archive`, {
+        preserveScroll: true,
+        onError: (errors) => {
+            restoreRefusal.value = errors.limit ?? null;
+        },
+    });
 }
 
 const deleteClassDialogOpen = ref(false);
@@ -1113,6 +1126,14 @@ const shortcutGroups = computed(() =>
                         schoolClass.status_label
                     }}</Badge>
                 </div>
+                <p
+                    v-if="restoreRefusal"
+                    role="alert"
+                    class="max-w-xs text-right text-sm text-destructive"
+                    data-test="restore-refusal"
+                >
+                    {{ restoreRefusal }}
+                </p>
                 <p
                     v-if="!schoolClass.archived && schoolClass.status === 'preparation'"
                     class="max-w-xs text-right text-xs text-muted-foreground"
