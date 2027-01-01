@@ -108,7 +108,11 @@ function submit(): void {
             serverTooLarge.value =
                 (page.props.tooLarge as string | null | undefined) ?? null;
         },
-        onFinish: () => form.reset('secret'),
+        // Emptied by hand, never `form.reset()`: after a success (also the redirect of a request
+        // the server refused) `useForm` makes the values just sent the new defaults.
+        onFinish: () => {
+            form.secret = '';
+        },
     });
 }
 </script>

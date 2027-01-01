@@ -11,7 +11,9 @@ type PostOptions = {
 const state = vi.hoisted(() => ({
     form: null as null | {
         errors: Record<string, string>;
+        secret: string;
         post: ReturnType<typeof vi.fn>;
+        reset: ReturnType<typeof vi.fn>;
     },
 }));
 
@@ -25,6 +27,7 @@ vi.mock('@inertiajs/vue3', () => ({
     }),
     useForm: (data: Record<string, unknown>) => {
         const form = reactive({
+            secret: '',
             ...data,
             processing: false,
             errors: {} as Record<string, string>,
@@ -155,5 +158,22 @@ describe('Importar dados — o limite do servidor', () => {
         expect(wrapper.find('[data-test="import-too-large"]').text()).toBe(
             'Esta cópia é maior do que o que este servidor aceita.',
         );
+    });
+
+    it('esvazia o campo da palavra-passe depois do envio, também quando a página fica', async () => {
+        const wrapper = mount(Create, {
+            props: { maxUploadBytes: 1024 * 1024, maxUploadLabel: '1 MB' },
+        });
+
+        await choose(wrapper, 1024);
+        state.form!.secret = 'frase longa e secreta';
+        await wrapper.find('form').trigger('submit');
+
+        const options = state.form!.post.mock.calls.at(-1)![1] as {
+            onFinish?: () => void;
+        };
+        options.onFinish?.();
+        expect(state.form!.secret).toBe('');
+        expect(state.form!.reset).not.toHaveBeenCalled();
     });
 });
