@@ -83,10 +83,17 @@ class RestoreLimits
             $this->exceeds($destination, LimitKey::ActiveStudents, count($countingStudents)),
         ]));
 
-        // Uma cópia antiga não diz que turmas estavam arquivadas: explica-se o caminho que resulta.
         if ($reasons !== []) {
-            $total = $classesIn->reject(fn (mixed $class): bool => is_array($class) && $this->inHigherYear($class, $higherYears))->count();
-            $reasons[0] .= ' '.__('A cópia tem :total turma(s). Se inclui turmas de anos anteriores, pode restaurá-la num plano com mais lugares e arquivá-las depois: as turmas arquivadas e os seus alunos não contam para os limites.', ['total' => (string) $total]);
+            // Quantas turmas a cópia tem em uso: as arquivadas não contam para o limite.
+            $active = $classesIn->filter(fn (mixed $class): bool => is_array($class) && blank($class['archived_at'] ?? null)
+                && in_array($class['status'] ?? null, [ClassStatus::Preparation->value, ClassStatus::Active->value], true)
+                && ! $this->inHigherYear($class, $higherYears))->count();
+            $reasons[0] .= ' '.__('A cópia tem :active turma(s) ativa(s).', ['active' => (string) $active]);
+
+            // Só uma cópia antiga não diz que turmas estavam arquivadas.
+            if (($canonical['classes_say_archived'] ?? false) !== true) {
+                $reasons[0] .= ' '.__('Esta cópia é anterior e não diz que turmas estavam arquivadas: depois de a restaurar, arquive as de anos anteriores, que deixam de contar para os limites.');
+            }
         }
 
         return $reasons;
@@ -154,8 +161,8 @@ class RestoreLimits
         }
 
         return match ($key) {
-            LimitKey::ActiveClasses => (string) __('A conta tem :used turma(s) ativa(s), o limite do plano é :limit e este restauro acrescenta :adds. Para restaurar, reduza primeiro o número de turmas ativas, ou restaure a cópia numa conta com outro plano.', ['used' => (string) $used, 'adds' => (string) $adds, 'limit' => (string) $limit]),
-            LimitKey::ActiveStudents => (string) __('A conta tem :used aluno(s) ativo(s), o limite do plano é :limit e este restauro acrescenta :adds. Para restaurar, reduza primeiro o número de alunos ativos, ou restaure a cópia numa conta com outro plano.', ['used' => (string) $used, 'adds' => (string) $adds, 'limit' => (string) $limit]),
+            LimitKey::ActiveClasses => (string) __('A conta tem :used turma(s) ativa(s), o limite do plano é :limit e este restauro acrescenta :adds. Para restaurar, arquive primeiro uma turma, ou restaure a cópia numa conta com outro plano.', ['used' => (string) $used, 'adds' => (string) $adds, 'limit' => (string) $limit]),
+            LimitKey::ActiveStudents => (string) __('A conta tem :used aluno(s) ativo(s), o limite do plano é :limit e este restauro acrescenta :adds. Para restaurar, arquive primeiro uma turma que já não leciona, ou restaure a cópia numa conta com outro plano.', ['used' => (string) $used, 'adds' => (string) $adds, 'limit' => (string) $limit]),
         };
     }
 

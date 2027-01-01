@@ -175,8 +175,8 @@ function formatDate(iso: string): string {
                         <button
                             v-else-if="viewingArchived && schoolClass.can_update !== false"
                             type="button"
-                            title="Restaurar turma"
-                            :aria-label="`Restaurar turma ${schoolClass.label}`"
+                            title="Reativar turma"
+                            :aria-label="`Reativar turma ${schoolClass.label}`"
                             class="relative z-10 flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                             @click="restoreClass(schoolClass)"
                         >

@@ -75,7 +75,7 @@ class ClassService
      *
      * @param  Closure(): void  $change
      */
-    public function reopening(SchoolClass $class, Closure $change, string $classRefusal, string $studentRefusal): void
+    public function reopening(SchoolClass $class, Closure $change, string $classRefusal, ?string $studentRefusal = null): void
     {
         DB::transaction(function () use ($class, $change, $classRefusal, $studentRefusal): void {
             // O mesmo bloqueio de `create()`: dois pedidos em simultâneo não ocupam o mesmo lugar.
@@ -85,7 +85,7 @@ class ClassService
                 ->firstOrFail();
 
             $counted = $this->countsTowardsLimit($class);
-            $studentsBefore = $this->limits->usageFor($organization, LimitKey::ActiveStudents);
+            $studentsBefore = $studentRefusal === null ? null : $this->limits->usageFor($organization, LimitKey::ActiveStudents);
 
             $change();
 
@@ -99,7 +99,12 @@ class ClassService
                 }
             }
 
-            // Os alunos que só estavam nesta turma passam a contar outra vez.
+            // Só reativar do arquivo muda quem conta: os alunos que só estavam nesta turma voltam a contar.
+            // Ativar não muda essa contagem, e por isso não traz mensagem para ela.
+            if ($studentRefusal === null) {
+                return;
+            }
+
             $students = $this->limits->usageFor($organization, LimitKey::ActiveStudents);
             $studentLimit = $this->limits->limitFor($organization, LimitKey::ActiveStudents);
 

@@ -118,6 +118,7 @@ class ActiveClassesLimitTest extends TestCase
         $this->assertStringContainsString('8', $messages[0], 'quotes the real configured limit');
         $this->assertStringContainsString('turmas', $messages[0]);
         $this->assertStringContainsString('mantidos', $messages[0], 'confirms existing data is kept');
+        $this->assertStringContainsString('arquive', $messages[0], 'says what frees a place');
 
         // ...and the blocked attempt really did create nothing: usage and
         // the raw row count agree, in the SAME test as the message check.

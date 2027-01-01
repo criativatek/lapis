@@ -27,14 +27,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.335.25] — 2027-01-01
 
-> **Turmas e alunos arquivados deixam de contar para os limites do plano.** Restaurar uma turma verifica se há lugar.
+> **Turmas e alunos arquivados deixam de contar para os limites do plano.** Reativar uma turma verifica se há lugar.
 
 ### Turmas
 - As turmas arquivadas não contam para o limite de turmas do plano, como a informação dos planos já dizia. Arquivar uma turma liberta um lugar para criar outra.
-- Restaurar uma turma arquivada sem lugar no plano é recusado: a turma continua arquivada, com todos os dados, e a mensagem diz o que fazer.
+- Reativar uma turma arquivada sem lugar no plano é recusado: a turma continua arquivada, com todos os dados, e a mensagem diz o que fazer.
+- Numa turma arquivada há agora uma só ação, «Reativar turma», na faixa do topo e na lista de arquivadas.
 - A mesma verificação aplica-se a ativar uma turma que ainda não contava para o limite.
-- Os alunos que só estão em turmas arquivadas não contam para o limite de alunos. Ao restaurar uma turma, verifica-se também o lugar para os alunos que voltam a contar.
+- Os alunos que só estão em turmas arquivadas não contam para o limite de alunos. Ao reativar uma turma, verifica-se também o lugar para os alunos que voltam a contar.
 - Quando a reposição de uma cópia é recusada pelos limites, a mensagem diz quantas turmas a cópia tem e como proceder com as de anos anteriores.
+
 ## [0.335.24] — 2027-01-01
 
 > **Repor uma cópia de segurança passa a estar disponível em todos os planos.** Quando a cópia traz registos alterados depois de ser feita, pode escolher repor os valores da cópia. As cópias podem ser protegidas com palavra-passe e levar, por escolha expressa, as fotografias dos alunos e o logótipo da escola. Na importação de caracterizações, as letras das medidas são lidas pela redação que o documento usa. Três migrações.

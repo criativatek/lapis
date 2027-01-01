@@ -27,6 +27,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\PublishesPlanVersions;
 use Tests\Concerns\SubscribesOrganizations;
 use Tests\TestCase;
+use ZipArchive;
 
 /**
  * O restauro numa conta Base, de ponta a ponta: carregar, pré-visualizar, confirmar e ver os
@@ -137,13 +138,45 @@ class RestoreOnBasePlanTest extends TestCase
             ->get("/data-imports/{$import->ulid}")
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('plan.can_confirm', false)
-                ->where('plan.blocking', fn ($blocking): bool => collect($blocking)->contains(fn (string $reason): bool => str_contains($reason, 'A conta tem 2 turma(s) ativa(s), o limite do plano é 4 e este restauro acrescenta 3') && str_contains($reason, 'A cópia tem 3 turma(s).') && str_contains($reason, 'arquivá-las depois'))));
+                ->where('plan.blocking', fn ($blocking): bool => collect($blocking)->contains(fn (string $reason): bool => str_contains($reason, 'A conta tem 2 turma(s) ativa(s), o limite do plano é 4 e este restauro acrescenta 3') && str_contains($reason, 'A cópia tem 3 turma(s) ativa(s).') && ! str_contains($reason, 'anos anteriores'))));
 
         $this->actingAs($teacher)->withSession(['organization_id' => $destination->id])
             ->post("/data-imports/{$import->ulid}/confirm")->assertRedirect()->assertSessionHasErrors('import');
 
         $this->assertSame(2, $this->classCount($destination));
         $this->assertSame(DataImportStatus::Validated, $import->fresh()->status, 'Uma recusa não é uma falha: a importação continua confirmável.');
+    }
+
+    #[Test]
+    public function an_older_copy_that_does_not_say_which_classes_were_archived_explains_what_to_do(): void
+    {
+        [$source, $sourceOrganization] = $this->teacherOn('pro');
+        $this->activeClasses($sourceOrganization, $source, 3, '9.º');
+        $file = $this->withoutArchiveState($this->backupOf($sourceOrganization, $source));
+
+        [$teacher, $destination] = $this->teacherOn('base');
+        $this->contractNewLimitsFor($destination, 'base', ['active_classes' => 2]);
+        $import = $this->upload($destination, $teacher, $file);
+
+        $this->actingAs($teacher)->withSession(['organization_id' => $destination->id])
+            ->get("/data-imports/{$import->ulid}")
+            ->assertInertia(fn ($page) => $page->where('plan.blocking', fn ($blocking): bool => str_contains((string) collect($blocking)->first(), 'A cópia tem 3 turma(s) ativa(s).')
+                && str_contains((string) collect($blocking)->first(), 'arquive as de anos anteriores')));
+    }
+
+    /** A mesma cópia como a escrevia uma versão anterior: turmas sem `archived_at`. */
+    private function withoutArchiveState(UploadedFile $file): UploadedFile
+    {
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($file->getPathname()));
+        $json = json_decode((string) $zip->getFromName('backup-lapis.json'), true);
+        $zip->close();
+
+        foreach ($json['classes'] as $index => $class) {
+            unset($json['classes'][$index]['archived_at']);
+        }
+
+        return UploadedFile::fake()->createWithContent('backup-lapis.json', (string) json_encode($json, JSON_UNESCAPED_UNICODE));
     }
 
     #[Test]

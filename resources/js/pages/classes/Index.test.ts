@@ -149,7 +149,7 @@ describe('classes/Index — ano letivo e horários (E11)', () => {
     });
 });
 
-describe('classes/Index — restaurar sem lugar no plano', () => {
+describe('classes/Index — reativar sem lugar no plano', () => {
     it('diz no cartão porque é que a turma continua arquivada', async () => {
         const archived: SchoolClass = {
             ulid: 'c9',
@@ -162,7 +162,7 @@ describe('classes/Index — restaurar sem lugar no plano', () => {
             students_count: 20,
             can_update: true,
         };
-        const message = 'Não é possível restaurar a turma «7.º R»: o plano permite 8 turmas.';
+        const message = 'Não é possível reativar a turma «7.º R»: o plano permite 8 turmas.';
 
         routerMock.delete.mockImplementation((_url: string, options?: { onError?: (errors: Record<string, string>) => void }) => {
             options?.onError?.({ limit: message });
@@ -172,7 +172,7 @@ describe('classes/Index — restaurar sem lugar no plano', () => {
 
         expect(wrapper.find('[data-test="restore-refusal"]').exists()).toBe(false);
 
-        await wrapper.get('button[aria-label="Restaurar turma 7.º R"]').trigger('click');
+        await wrapper.get('button[aria-label="Reativar turma 7.º R"]').trigger('click');
         await nextTick();
 
         expect(wrapper.get('[data-test="restore-refusal"]').text()).toBe(message);

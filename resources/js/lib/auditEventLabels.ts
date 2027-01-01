@@ -28,7 +28,7 @@ const labels: Record<string, string> = {
     'class.created': 'Turma criada',
     'class.updated': 'Turma atualizada',
     'class.archived': 'Turma arquivada',
-    'class.restored': 'Turma restaurada',
+    'class.restored': 'Turma reativada',
     'class.activated': 'Turma ativada',
     'class.deleted': 'Turma eliminada',
     'enrollment.created': 'Aluno inscrito',
