@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\DataImports;
 
+use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
@@ -9,15 +10,21 @@ use App\Models\DataExport;
 use App\Models\DataImport;
 use App\Models\DataImportStatus;
 use App\Models\Domain;
+use App\Models\Enrollment;
+use App\Models\Instrument;
+use App\Models\InstrumentItem;
+use App\Models\ItemDomainAllocation;
 use App\Models\Organization;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\ProfileVersionDomain;
 use App\Models\Scale;
 use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Models\Subject;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
+use App\Services\StudentEnrollmentService;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -73,6 +80,12 @@ class RestoreEffectivePermissionsTest extends TestCase
                 'academic_year_id' => $year->id, 'subject_id' => $subject->id, 'label' => '7.º F', 'assessment_profile_version_id' => $version->id,
             ]);
             $class->teachers()->attach($teacher, ['role' => 'owner']);
+            app(StudentEnrollmentService::class)->enrollNew($class, ['name' => 'Aluno Fictício']);
+            $period = AcademicPeriod::factory()->recycle($organization)->create(['academic_year_id' => $year->id]);
+            $instrument = Instrument::factory()->recycle($organization)->create(['class_id' => $class->id, 'academic_period_id' => $period->id]);
+            $group = $instrument->groups()->create(['label' => null, 'sequence' => 1]);
+            $item = InstrumentItem::factory()->recycle($organization)->create(['instrument_id' => $instrument->id, 'instrument_group_id' => $group->id]);
+            ItemDomainAllocation::query()->create(['instrument_item_id' => $item->id, 'domain_id' => $domain->id, 'allocation_percent' => 100]);
         });
 
         $this->actingAs($teacher)->withSession(['organization_id' => $organization->id])->post('/data-exports')->assertRedirect();
@@ -95,7 +108,7 @@ class RestoreEffectivePermissionsTest extends TestCase
     {
         $counts = [];
 
-        foreach ([AcademicYear::class, Subject::class, Domain::class, AssessmentProfile::class, Scale::class, SchoolClass::class] as $model) {
+        foreach ([AcademicYear::class, Subject::class, Domain::class, AssessmentProfile::class, Scale::class, SchoolClass::class, Student::class, Enrollment::class, Instrument::class] as $model) {
             $counts[class_basename($model)] = $model::withoutGlobalScopes()->where('organization_id', $organization->id)->count();
         }
 
@@ -139,6 +152,9 @@ class RestoreEffectivePermissionsTest extends TestCase
         $this->assertSame(1, $counts['Domain']);
         $this->assertSame(1, $counts['AssessmentProfile']);
         $this->assertSame(1, $counts['SchoolClass']);
+        $this->assertSame(1, $counts['Student']);
+        $this->assertSame(1, $counts['Enrollment']);
+        $this->assertSame(1, $counts['Instrument']);
     }
 
     #[Test]
@@ -162,5 +178,37 @@ class RestoreEffectivePermissionsTest extends TestCase
         $this->assertSame(0, $counts['AssessmentProfile']);
         $this->assertSame(0, $counts['Domain']);
         $this->assertSame(1, $counts['SchoolClass']);
+        $this->assertSame(1, $counts['Student']);
+        $this->assertSame(1, $counts['Enrollment']);
+        // O domínio não existe e o membro não o cria: o elemento que o usa não entra sem ele.
+        $this->assertSame(0, $counts['Instrument']);
+    }
+
+    #[Test]
+    public function the_head_restores_no_student_of_a_class_they_do_not_teach(): void
+    {
+        [$institution, $head] = $this->institution();
+        $member = User::factory()->create();
+        $institution->members()->attach($member, ['joined_at' => now()]);
+        $file = $this->personalBackup($head);
+        // A turma do ficheiro já existe na instituição (mesmo ano, disciplina e designação), lecionada por um colega.
+        app(CurrentOrganization::class)->runFor($institution, function () use ($institution, $head, $member): void {
+            $source = $head->personalOrganization();
+            $year = AcademicYear::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
+            $subject = Subject::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
+            $class = SchoolClass::factory()->recycle($institution)->create([
+                'academic_year_id' => AcademicYear::factory()->recycle($institution)->create(['label' => $year->label, 'starts_on' => $year->starts_on, 'ends_on' => $year->ends_on, 'status' => $year->status])->id,
+                'subject_id' => Subject::factory()->recycle($institution)->create(['name' => $subject->name, 'code' => $subject->code])->id,
+                'label' => '7.º F',
+            ]);
+            $class->teachers()->attach($member, ['role' => 'owner']);
+        });
+
+        $this->restore($file, $head, $institution);
+
+        $counts = $this->structureOf($institution);
+        $this->assertSame(0, $counts['Student']);
+        $this->assertSame(0, $counts['Enrollment']);
+        $this->assertSame(0, $counts['Instrument']);
     }
 }

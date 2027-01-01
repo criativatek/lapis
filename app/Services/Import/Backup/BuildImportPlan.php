@@ -148,7 +148,12 @@ class BuildImportPlan
         $academicYears = $this->classifyAcademicYears($canonical['academic_years'] ?? [], $academicYearLabels, $destination, (int) ($canonical['schema_version'] ?? 0));
         // Numa instituição, quem não é o responsável não cria estrutura pelo restauro (StructureAuthority).
         $mayCreateStructure = StructureAuthority::mayCreate($destination, $actor);
-        $authorise = fn (array $row): array => StructureAuthority::refuseNew($row, $mayCreateStructure);
+        $authorise =
+            /**
+             * @param  array<string, mixed>  $row
+             * @return array<string, mixed>
+             */
+            fn (array $row): array => StructureAuthority::refuseNew($row, $mayCreateStructure);
         $academicYears = ['rows' => array_map($authorise, $academicYears['rows']), 'byLabel' => $academicYears['byLabel']->map($authorise)];
         // O que o ficheiro usa, para saber que disciplinas leva sem uso: pela referência estável onde a linha a tem
         // (v62: turmas, perfis, domínios e sequências) e pelo nome nas linhas que não a têm (ficheiros anteriores, e
@@ -568,9 +573,10 @@ class BuildImportPlan
 
         // O restauro respeita as turmas que quem restaura pode escrever, também no que nelas se escreve por
         // outras vias (uma inscrição, um elemento, um item ou uma aula que já existem): uma linha que cairia numa
-        // turma arquivada, só observada ou — numa instituição, sem ser o responsável — não lecionada não se
+        // turma arquivada, só observada ou — numa instituição, responsável incluído — não lecionada não se
         // escreve, com o motivo da turma (WritableClasses). O que já existe continua `existing`.
         $rows = (new WritableClasses($destination, $actor))->enforce($rows, $canonical, $locatableClasses, $locatableEnrollments);
+        $rows = $this->refuseStudentsWithoutEnrolment($rows, $destination);
 
         $rows = $this->noticeLegacyYearReferences($rows, $canonical, $academicYears['byLabel']);
         $rows = $this->explainHigherEducationRefusals($rows, $canonical, $unitClassUlids, $unitEnrollmentUlids, $academicYears['byLabel'], $isHigherYear, $higherEducationClassesByUlid, $higherEducationEnrollmentsByUlid);
@@ -637,6 +643,29 @@ class BuildImportPlan
             'subject_ambiguities' => $ambiguity['groups'],
             'subject_pending' => $ambiguity['pending'],
         ];
+    }
+
+    /**
+     * Numa instituição um aluno só se cria inscrevendo-o numa turma onde se escreve. Um aluno novo cuja inscrição
+     * não vai entrar (turma recusada ou por criar) ficaria solto na organização: a linha é recusada com o motivo.
+     * Numa conta pessoal há alunos sem turma (acompanhamentos e apoios) e nada muda.
+     *
+     * @param  array<string, array<int, array<string, mixed>>>  $rows
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function refuseStudentsWithoutEnrolment(array $rows, Organization $destination): array
+    {
+        if ($destination->isPersonal()) {
+            return $rows;
+        }
+
+        $enrolled = collect($rows['enrollments'])->where('classification', 'new')->pluck('student_ulid')->flip();
+
+        $rows['students'] = array_map(fn (array $row): array => ($row['classification'] ?? null) === 'new' && ! $enrolled->has($row['ulid'])
+            ? [...$row, 'classification' => 'invalid', 'reason' => $this->t('A inscrição deste aluno não pode ser restaurada: numa instituição, um aluno não é criado sem turma.')]
+            : $row, $rows['students']);
+
+        return $rows;
     }
 
     /**
@@ -1200,7 +1229,7 @@ class BuildImportPlan
         $existingByUlid = SchoolClass::query()->where('organization_id', $destination->getKey())->whereIn('ulid', $ulids)->get()->keyBy('ulid');
         $elsewhere = $this->ulidOrganizationsElsewhere(SchoolClass::class, $ulids, $destination->getKey());
         // O restauro respeita o papel na turma: quem lá está só a observar, quem a não leciona
-        // (numa instituição, e não sendo o responsável) e uma turma arquivada não recebem dados.
+        // (numa instituição, responsável incluído) e uma turma arquivada não recebem dados.
         $rolesByClass = DB::table('class_teachers')->where('user_id', $actor->getKey())->pluck('role', 'class_id')->all();
         $restrictToTeachers = WritableClasses::restrictsToTeachers($destination);
         $byBusinessKey = SchoolClass::query()->where('organization_id', $destination->getKey())->get()

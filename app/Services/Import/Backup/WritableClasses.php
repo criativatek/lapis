@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * O restauro respeita as turmas que quem restaura pode escrever — na turma e em tudo o que nela se escreve.
  *
  * `BuildImportPlan::classifyClasses` já recusava uma turma do ficheiro que existe no destino e que quem restaura
- * não pode escrever: arquivada, só observada, ou — numa instituição, por quem não é o responsável — não
+ * não pode escrever: arquivada, só observada, ou — numa instituição, responsável incluído — não
  * lecionada (product-direction §9.1 e §9.2). Mas o que se escreve nessa turma chega também por outras vias: uma
  * inscrição, um elemento de avaliação, um item ou uma aula que já existem no destino pela sua identidade.
  *

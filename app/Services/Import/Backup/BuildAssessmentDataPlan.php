@@ -80,13 +80,21 @@ class BuildAssessmentDataPlan
         array $instrumentTypeResolution,
         array $recoverInstruments = [],
     ): array {
+        // Um elemento com cotação num domínio que quem restaura não pode criar não entra: sem a alocação, ficaria a
+        // não contar em nenhum domínio e com resultados diferentes dos da cópia (StructureAuthority).
+        $refusedDomains = $domainsByUlid->filter(fn (array $domain): bool => ($domain['structure_refused'] ?? false) === true);
+        $itemsOnRefused = collect($itemDomainAllocationsIn)->filter(fn (array $row): bool => $refusedDomains->has($row['domain_ulid']))->pluck('item_ulid')->flip();
+        $instrumentsOnRefused = collect($instrumentItemsIn)->filter(fn (array $row): bool => $itemsOnRefused->has($row['ulid']))->pluck('instrument_ulid')->flip();
         $instrumentRows = $this->classifyInstruments($instrumentsIn, $destination, $classesByUlid, $periodsByUlid, $instrumentTypeResolution, $scaleResolution, $actor, $recoverInstruments);
+        $instrumentRows = $this->withoutRefusedDomain($instrumentRows, $instrumentsOnRefused);
         $instrumentsByUlid = collect($instrumentRows)->keyBy('ulid');
 
         $instrumentGroupRows = $this->classifyInstrumentGroups($instrumentGroupsIn, $destination, $instrumentsByUlid);
         $instrumentGroupsByUlid = collect($instrumentGroupRows)->keyBy('ulid');
 
         $instrumentItemRows = $this->classifyInstrumentItems($instrumentItemsIn, $destination, $instrumentsByUlid, $instrumentGroupsByUlid, $scaleResolution);
+        // Também um item novo num elemento que já existe.
+        $instrumentItemRows = $this->withoutRefusedDomain($instrumentItemRows, $itemsOnRefused);
         $instrumentItemsByUlid = collect($instrumentItemRows)->keyBy('ulid');
 
         $itemDomainAllocationRows = $this->classifyItemDomainAllocations($itemDomainAllocationsIn, $instrumentItemsByUlid, $domainsByUlid);
@@ -119,6 +127,18 @@ class BuildAssessmentDataPlan
                 'self_assessment_responses' => $selfAssessmentResponseRows,
             ],
         ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     * @param  Collection<array-key, mixed>  $refused  os ulids (como chaves) que ficam de fora
+     * @return array<int, array<string, mixed>>
+     */
+    private function withoutRefusedDomain(array $rows, Collection $refused): array
+    {
+        return array_map(fn (array $row): array => ($row['classification'] ?? null) === 'new' && $refused->has($row['ulid'])
+            ? ['ulid' => $row['ulid'], 'classification' => 'invalid', 'reason' => $this->t('Este elemento de avaliação usa um domínio que não existe nesta organização e que só o responsável pode criar: não é restaurado.')]
+            : $row, $rows);
     }
 
     /**

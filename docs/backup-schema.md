@@ -492,11 +492,16 @@ turmas, os perfis ou os domínios apontam a disciplina só pelo nome (v60, v61 e
 
 **O papel na turma conta também para o que já existe.** Uma inscrição ou uma turma que já existe no destino só
 recebe estas linhas se quem restaura puder escrever nela: a mesma recusa das turmas do ficheiro (arquivada, só
-observada, ou — numa instituição, por quem não é o responsável — não lecionada) aplicada à turma real do
+observada, ou — numa instituição, responsável incluído — não lecionada) aplicada à turma real do
 destino. As marcas «são alunos diferentes» cabem ao responsável da organização, como a fusão de alunos: só entram quando
 quem restaura é o responsável do destino. Numa inscrição que já existe aplicam-se também, no plano, as regras de
 coerência da aplicação (domínio e nível do perfil da turma; período e nível de um resultado externo do perfil da
 turma; início de um período sem frequência dentro do ano letivo); na escrita voltam a verificar-se para tudo.
+
+**O restauro não dá mais do que as permissões de quem o faz.** Numa instituição, quem não é o responsável não cria
+anos letivos, períodos, disciplinas, escalas, domínios nem perfis de avaliação (o que já existe serve de
+referência); um elemento de avaliação com cotação num domínio por criar não entra; e um aluno novo só é criado
+quando a sua inscrição numa turma também entra.
 
 As sequências de aulas são uma ferramenta escolar: não entram num ano do Ensino Superior. As exceções do
 calendário entram em qualquer ano (a aplicação também as aceita num ano do superior).

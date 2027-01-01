@@ -64,7 +64,12 @@ class BuildAssessmentStructurePlan
         array $recoverProfiles = [],
     ): array {
         $mayCreate = StructureAuthority::mayCreate($destination, $actor);
-        $authorise = fn (array $row): array => StructureAuthority::refuseNew($row, $mayCreate);
+        $authorise =
+            /**
+             * @param  array<string, mixed>  $row
+             * @return array<string, mixed>
+             */
+            fn (array $row): array => StructureAuthority::refuseNew($row, $mayCreate);
 
         $periodRows = array_map($authorise, $this->classifyAcademicPeriods($periodsIn, $destination, $academicYearsByLabel));
         $periodsByUlid = collect($periodRows)->keyBy('ulid');
@@ -75,7 +80,7 @@ class BuildAssessmentStructurePlan
             // As escalas por criar (destino 0) deixam de servir de referência ao que as usaria.
             $scaleResolution = [
                 'rows' => array_map($authorise, $scaleResolution['rows']),
-                'byRef' => $scaleResolution['byRef']->reject(fn (array $scale): bool => $scale['destination_id'] === 0),
+                'byRef' => $scaleResolution['byRef']->except($scaleResolution['byRef']->filter(fn (array $scale): bool => $scale['destination_id'] === 0)->keys()->all()),
             ];
         }
 

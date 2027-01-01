@@ -252,6 +252,8 @@ class RestoreRespectsWritableClassesTest extends TestCase
         // Another institution, where the same person restores: everything is a clone there.
         [$other] = $this->institution();
         $other->members()->attach($teacher, ['joined_at' => now()]);
+        // Numa instituição só o responsável cria a estrutura que o ficheiro leva.
+        $other->forceFill(['owner_id' => $teacher->id])->save();
         $import = $this->upload($file, $teacher, $other);
         $this->confirm($import, $teacher, $other);
 

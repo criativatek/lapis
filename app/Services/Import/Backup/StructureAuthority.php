@@ -36,7 +36,9 @@ final class StructureAuthority
         return [
             ...$row,
             'classification' => 'invalid',
-            'reason' => (string) __('Só o responsável da organização pode criar este elemento: o restauro não o cria. Peça ao responsável que o crie ou que faça o restauro.'),
+            // Distingue esta recusa das outras: o que dependa de um domínio assim recusado também não entra.
+            'structure_refused' => true,
+            'reason' => (string) __('Só o responsável da organização pode criar este elemento: o restauro não o cria. Peça ao responsável que o crie e volte a carregar a cópia.'),
         ];
     }
 }

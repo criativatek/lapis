@@ -25,6 +25,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.25] — 2027-01-01
+
+> **Repor uma cópia numa escola respeita as permissões de quem a repõe.**
+
+### Cópia de segurança dos seus dados
+- Numa instituição, quem não é o responsável deixa de criar anos letivos, períodos, disciplinas, escalas, domínios ou perfis de avaliação ao repor uma cópia. A pré-visualização diz o que fica de fora; um elemento de avaliação que use um domínio por criar também não entra.
+- Numa instituição, o restauro só escreve numa turma de quem a leciona, o responsável incluído, como no resto da aplicação.
+- Numa instituição, um aluno só é criado quando a sua inscrição numa turma também entra.
+
 ## [0.335.24] — 2027-01-01
 
 > **Repor uma cópia de segurança passa a estar disponível em todos os planos.** Quando a cópia traz registos alterados depois de ser feita, pode escolher repor os valores da cópia. As cópias podem ser protegidas com palavra-passe e levar, por escolha expressa, as fotografias dos alunos e o logótipo da escola. Na importação de caracterizações, as letras das medidas são lidas pela redação que o documento usa. Três migrações.
