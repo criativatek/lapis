@@ -1,0 +1,245 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import type { IndividualAnalysisPanel } from '@/lib/individualAnalysis';
+import IndividualAnalysisCard from './IndividualAnalysisCard.vue';
+
+const post = vi.fn();
+const reload = vi.fn();
+
+vi.mock('@inertiajs/vue3', () => ({
+    router: { post: (...args: unknown[]) => post(...args), reload: (...args: unknown[]) => reload(...args) },
+}));
+
+const evidence = {
+    groups: [{ title: 'Resultado global', facts: [{ id: 'F1', text: 'Resultado global no 1.º Semestre: 61,0 %, no nível positivo.' }] }],
+    limitations: ['Não há dois momentos comparáveis: não há base para falar de progressos ou regressões.'],
+    elements: [{ reference: 'Elemento 1', title: 'Teste', type: 'Teste global', applied_on: '2026-10-02', result: '61,0 %' }],
+    reach: 'Há um elemento com resultado: só é possível uma leitura descritiva desse elemento.',
+    has_evidence: true,
+    scope: 'Todo o ano, todos os domínios, sem média da turma',
+};
+
+function panel(over: Partial<IndividualAnalysisPanel> = {}): IndividualAnalysisPanel {
+    return {
+        available: true,
+        reason: null,
+        enrollment_ulid: 'e1',
+        action: '/analise',
+        periods: [
+            { ulid: 'p1', label: '1.º Semestre' },
+            { ulid: 'p2', label: '2.º Semestre' },
+        ],
+        domains: [],
+        choice: { period: '', domains: [], with_class: false },
+        preview: evidence,
+        result: null,
+        error: null,
+        ...over,
+    };
+}
+
+const reading = {
+    enrollment_ulid: 'e1',
+    analysis: {
+        summary: 'Há um resultado no nível positivo.',
+        progress: [],
+        to_consolidate: [{ text: 'Confirmar com um segundo elemento.', facts: ['F1'] }],
+        strategies: ['Recolher um segundo elemento curto.'],
+        withheld: 0,
+        progress_withheld: false,
+        consolidate_withheld: false,
+    },
+    evidence,
+};
+
+const mountCard = (value: IndividualAnalysisPanel) =>
+    mount(IndividualAnalysisCard, { props: { panel: value, unavailableMessage: 'Não está ativada.' } });
+
+const clipboard = (writeText: unknown) => Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+describe('IndividualAnalysisCard', () => {
+    it('asks only on click, with the teacher’s choice and no class comparison by default', async () => {
+        const card = mountCard(panel());
+        expect(post).not.toHaveBeenCalled();
+
+        await card.get('[data-test="individual-analysis-run"]').trigger('click');
+
+        expect(post).toHaveBeenCalledWith('/analise', { period: null, domains: [], with_class: false }, expect.anything());
+    });
+
+    it('asks the server to describe a new choice, without asking the engine', async () => {
+        const card = mountCard(panel());
+        post.mockClear();
+
+        expect(card.get('[data-test="individual-analysis-reach"]').text()).toContain('Vai ler: Todo o ano');
+
+        await card.get('[data-test="individual-analysis-period"]').setValue('p2');
+
+        expect(reload).toHaveBeenCalledWith(
+            expect.objectContaining({
+                only: ['individualAnalysis'],
+                replace: true,
+                data: { analise_periodo: 'p2', analise_dominios: '', analise_turma: '0' },
+            }),
+        );
+
+        await card.get('[data-test="individual-analysis-class"]').setValue(true);
+
+        expect(reload).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ analise_turma: '1' }) }));
+        expect(post).not.toHaveBeenCalled();
+    });
+
+    it('cancels the request on its way and asks again when the choice goes back', async () => {
+        const cancel = vi.fn();
+        reload.mockReset();
+        reload.mockImplementation((options: { onCancelToken: (token: { cancel: () => void }) => void; onFinish: () => void }) => {
+            options.onCancelToken({ cancel });
+        });
+        const card = mountCard(panel());
+        const select = card.get('[data-test="individual-analysis-period"]');
+
+        await select.setValue('p2');
+        expect(card.get('[data-test="individual-analysis-reach"]').text()).toContain('A atualizar');
+        expect(card.find('[data-test="individual-analysis-run"]').exists()).toBe(false);
+
+        // Back to the whole year while p2 is still on its way.
+        await select.setValue('');
+
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(reload).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ analise_periodo: '' }) }));
+
+        // The cancelled request finishing does not end the wait for the latest one.
+        reload.mock.calls[0][0].onFinish();
+        await flushPromises();
+        expect(card.get('[data-test="individual-analysis-reach"]').text()).toContain('A atualizar');
+
+        reload.mock.calls[1][0].onFinish();
+        await flushPromises();
+        expect(card.get('[data-test="individual-analysis-reach"]').text()).toContain('Vai ler:');
+        reload.mockReset();
+    });
+
+    it('has no period selector when there is only one period', () => {
+        const card = mountCard(panel({ periods: [{ ulid: 'p1', label: '1.º Semestre' }] }));
+
+        expect(card.find('[data-test="individual-analysis-period"]').exists()).toBe(false);
+    });
+
+    it('offers no button when the chosen selection has nothing to read', () => {
+        const card = mountCard(panel({ preview: { ...evidence, groups: [], has_evidence: false } }));
+
+        expect(card.find('[data-test="individual-analysis-run"]').exists()).toBe(false);
+    });
+
+    it('shows the evidence and no button when unavailable', () => {
+        const card = mountCard(panel({ available: false, reason: 'off' }));
+
+        expect(card.text()).toContain('Não está ativada.');
+        expect(card.text()).toContain('Resultado global no 1.º Semestre');
+        expect(card.find('[data-test="individual-analysis-run"]').exists()).toBe(false);
+    });
+
+    it('marks the answer as generated, says what each line rests on and shows no fact codes', async () => {
+        const card = mountCard(panel({ result: reading }));
+        const result = card.get('[data-test="individual-analysis-result"]');
+
+        expect(result.attributes('data-ai-generated')).toBe('true');
+        expect(result.text()).toContain('Interpretação possível');
+        expect(result.text()).toContain('Com base em: Resultado global no 1.º Semestre');
+        expect(result.text()).not.toMatch(/\bF1\b/);
+        expect(result.text()).toContain('Sugestão');
+        expect(result.text()).toContain('6. Limitações');
+
+        await card.get('[data-test="individual-analysis-discard"]').trigger('click');
+
+        expect(card.find('[data-test="individual-analysis-result"]').exists()).toBe(false);
+    });
+
+    it('says what the reading is of, and when a block is empty because lines were removed', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        clipboard(writeText);
+        const card = mountCard(panel({ result: { ...reading, analysis: { ...reading.analysis, progress_withheld: true } } }));
+
+        expect(card.get('[data-test="individual-analysis-scope"]').text()).toContain('Leitura de: Todo o ano');
+        expect(card.text()).toContain('Algumas frases foram retiradas');
+        expect(card.text()).not.toContain('Sem progressos');
+
+        await card.get('[data-test="individual-analysis-copy"]').trigger('click');
+        await flushPromises();
+        expect(writeText.mock.calls[0][0]).toContain('Leitura de: Todo o ano');
+        expect(writeText.mock.calls[0][0]).toContain('Algumas frases foram retiradas');
+    });
+
+    it('keeps edits unless the teacher agrees to lose them, and copies what was edited', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        clipboard(writeText);
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const card = mountCard(panel({ result: reading }));
+
+        await card.get('[data-test="individual-analysis-edit"]').trigger('click');
+        const text = card.get('textarea');
+        expect((text.element as HTMLTextAreaElement).value).toContain('Sugestão: Recolher um segundo elemento curto.');
+        await text.setValue('O meu texto.');
+
+        post.mockClear();
+        await card.get('[data-test="individual-analysis-run"]').trigger('click');
+        await card.get('[data-test="individual-analysis-discard"]').trigger('click');
+
+        expect(confirm).toHaveBeenCalledTimes(2);
+        expect(post).not.toHaveBeenCalled();
+        await card.get('[data-test="individual-analysis-copy"]').trigger('click');
+        await flushPromises();
+        expect(writeText).toHaveBeenCalledWith('O meu texto.');
+        expect(card.text()).toContain('Copiado');
+        confirm.mockRestore();
+    });
+
+    it('does not throw edits away while the new request has not succeeded', async () => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+        const card = mountCard(panel({ result: reading }));
+
+        await card.get('[data-test="individual-analysis-edit"]').trigger('click');
+        await card.get('textarea').setValue('O meu texto.');
+        await card.get('[data-test="individual-analysis-run"]').trigger('click');
+        await card.setProps({ panel: panel({ result: null, error: { message: 'Falhou.' } }) });
+
+        expect((card.get('textarea').element as HTMLTextAreaElement).value).toBe('O meu texto.');
+        confirm.mockRestore();
+    });
+
+    it('says it could not copy instead of claiming it did', async () => {
+        clipboard(vi.fn().mockRejectedValue(new Error('no')));
+        const card = mountCard(panel({ result: reading }));
+
+        await card.get('[data-test="individual-analysis-copy"]').trigger('click');
+        await flushPromises();
+
+        expect(card.text()).toContain('Não foi possível copiar');
+        expect(card.text()).not.toContain('Copiado');
+    });
+
+    it('keeps the previous reading when a new request fails', async () => {
+        const card = mountCard(panel({ result: reading }));
+
+        await card.setProps({ panel: panel({ result: null, error: { message: 'Falhou.' } }) });
+
+        expect(card.text()).toContain('Falhou.');
+        expect(card.text()).toContain('Há um resultado no nível positivo.');
+    });
+
+    it('does not repeat the evidence under a reading of the same choice', async () => {
+        const card = mountCard(panel({ result: reading }));
+
+        expect(card.find('[data-test="individual-analysis-preview"]').exists()).toBe(false);
+
+        await card.setProps({ panel: panel({ result: reading, preview: { ...evidence, scope: 'Todo o ano, Álgebra, sem média da turma' } }) });
+
+        expect(card.find('[data-test="individual-analysis-preview"]').exists()).toBe(true);
+    });
+
+    it('never shows a reading of another enrolment', () => {
+        const card = mountCard(panel({ result: { ...reading, enrollment_ulid: 'outro' } }));
+
+        expect(card.find('[data-test="individual-analysis-result"]').exists()).toBe(false);
+    });
+});

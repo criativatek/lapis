@@ -49,6 +49,17 @@ enum AiUseCase: string
     /** Synthesising one student's Evolução — what the record shows, and what changed. */
     case FollowupSynthesis = 'followup_synthesis';
 
+    /**
+     * «Analisar evolução com IA»: one student's assessment results over time, and
+     * nothing else — no records, measures or interventions.
+     *
+     * NOT `FollowupSynthesis`, which reads the whole of a student's follow-up and
+     * stays closed. Same capability, its own switch and its own lock, so opening
+     * one never opens the other. FOR NOW IT ANSWERS ONLY IN THE PLATFORM'S
+     * INTERNAL DEMONSTRATION ORGANIZATION (`isInternalDemoOnly()`).
+     */
+    case IndividualResultsAnalysis = 'individual_results_analysis';
+
     /** Proposing strategies for a teacher to consider, accept or ignore. */
     case PedagogicalStrategySuggestion = 'pedagogical_strategy_suggestion';
 
@@ -125,6 +136,16 @@ enum AiUseCase: string
         };
     }
 
+    /**
+     * Casos de uso que, ligados, respondem só na organização de demonstração
+     * interna (dados fictícios). Para todas as outras contam como excluídos,
+     * esteja o que estiver ligado — ver `AiExclusions`.
+     */
+    public function isInternalDemoOnly(): bool
+    {
+        return $this === self::IndividualResultsAnalysis;
+    }
+
     /** A exclusão em pt-PT, para o ecrã do operador. */
     public function exclusionSentence(): ?string
     {
@@ -146,6 +167,7 @@ enum AiUseCase: string
             self::PedagogicalAnalysis,
             self::AssessmentAnalysis,
             self::FollowupSynthesis,
+            self::IndividualResultsAnalysis,
             self::PedagogicalStrategySuggestion,
             self::ReportSectionRewrite,
             self::EvidenceDescriptionRewrite => true,
@@ -177,7 +199,8 @@ enum AiUseCase: string
 
             self::AssessmentAnalysis => AiCapability::Assessment,
 
-            self::FollowupSynthesis => AiCapability::Followup,
+            self::FollowupSynthesis,
+            self::IndividualResultsAnalysis => AiCapability::Followup,
 
             self::PedagogicalStrategySuggestion => AiCapability::Strategies,
 
@@ -204,7 +227,8 @@ enum AiUseCase: string
      * the provider — so what reaches the wire is still decided by the
      * installation, never by whoever called.
      *
-     * ONLY THE SYNTHESIS SETS ONE, and it is the reason this method exists. Its
+     * THE TWO READINGS OF ONE STUDENT SET ONE. The synthesis is the reason this
+     * method exists, and the results analysis has the same shape. The synthesis's
      * instruction asks for SIX labelled sections, four of them lists of up to
      * four sentences each, and it is the only reading in the product whose
      * parser refuses a partial answer outright. The installation default of
@@ -220,6 +244,7 @@ enum AiUseCase: string
             // synthesis's budget — a probe with more room than the feature it
             // stands for would pass while the feature fails.
             self::FollowupSynthesis,
+            self::IndividualResultsAnalysis,
             self::AdminCapabilityProbe => 3072,
 
             default => null,
@@ -235,6 +260,7 @@ enum AiUseCase: string
             self::PedagogicalAnalysis => 'Análise da estatística da turma',
             self::AssessmentAnalysis => 'Análise dos resultados do período',
             self::FollowupSynthesis => 'Síntese de acompanhamento do aluno',
+            self::IndividualResultsAnalysis => 'Análise da evolução do aluno (só na conta de demonstração)',
             self::PedagogicalStrategySuggestion => 'Sugestão de estratégias',
             self::ReportSectionRewrite => 'Aperfeiçoamento de redação (relatórios)',
             self::EvidenceDescriptionRewrite => 'Aperfeiçoamento de redação (registos)',

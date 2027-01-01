@@ -85,6 +85,7 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         'records.followup.undo' => 'writeRecords — RecordFollowupConfirmationTest',
         // Leitura e análise: não escrevem dados da turma (continuam com `view`).
         'student-progress.synthesise' => 'análise por IA, só lê — `view`',
+        'student-progress.analyse-results' => 'análise por IA, só lê — `view`',
         'student-progress.suggest-strategy' => 'sugestão por IA, só lê — `view`',
         'exports.inovar.store' => 'pré-visualização da exportação, só lê — `view`',
         'evaluation-sheets.inovar.store' => 'pré-visualização da exportação da pauta — `view`',

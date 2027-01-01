@@ -1,0 +1,413 @@
+<script setup lang="ts">
+import { router } from '@inertiajs/vue3';
+import { Copy, Pencil, RotateCcw, Sparkles, Trash2 } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
+import AiDisclosure from '@/components/ai/AiDisclosure.vue';
+import AiNotice from '@/components/ai/AiNotice.vue';
+import { Button } from '@/components/ui/button';
+import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { Textarea } from '@/components/ui/textarea';
+import type { IndividualAnalysisEvidence, IndividualAnalysisPanel } from '@/lib/individualAnalysis';
+
+/**
+ * «Analisar evolução com IA» — one student's assessment results, read over time.
+ *
+ * SIX BLOCKS, TWO AUTHORS. Summary, progress, what to consolidate and
+ * suggestions come from the engine and are labelled as interpretation or
+ * suggestion; the evidence and the limitations are the application's own and are
+ * readable before anything is asked. Nothing is saved, so nothing the teacher
+ * has on screen is thrown away without being asked: a new request and a discard
+ * both confirm when there are edits, and a failed request keeps the last reading.
+ */
+const props = defineProps<{ panel: IndividualAnalysisPanel; unavailableMessage: string }>();
+
+type Reading = NonNullable<IndividualAnalysisPanel['result']>;
+
+const own = (result: IndividualAnalysisPanel['result']): Reading | null =>
+    result?.enrollment_ulid === props.panel.enrollment_ulid ? result : null;
+
+const running = ref(false);
+const period = ref(props.panel.choice.period);
+const domains = ref<string[]>([...props.panel.choice.domains]);
+const withClass = ref(props.panel.choice.with_class);
+const reading = ref<Reading | null>(own(props.panel.result));
+const draft = ref<string | null>(null);
+const editing = ref(false);
+const copyState = ref<'idle' | 'copied' | 'failed'>('idle');
+
+function reset(): void {
+    draft.value = null;
+    editing.value = false;
+    copyState.value = 'idle';
+}
+
+watch(
+    () => props.panel.enrollment_ulid,
+    () => {
+        reading.value = own(props.panel.result);
+        asked.value = serverKey();
+        period.value = props.panel.choice.period;
+        domains.value = [...props.panel.choice.domains];
+        withClass.value = props.panel.choice.with_class;
+        reset();
+    },
+);
+
+watch(
+    () => props.panel.result,
+    (result) => {
+        // A request that failed flashes no result: the reading on screen stays.
+        const fresh = own(result);
+
+        if (fresh !== null) {
+            reading.value = fresh;
+            reset();
+        }
+    },
+);
+
+/**
+ * The evidence on screen is the server's reading of the choice, asked for again
+ * whenever it changes. Compared with what was LAST ASKED, not with what the
+ * server last answered (going back to a choice while another is still on its way
+ * must ask again), and the request in flight is cancelled so that a late answer
+ * can never describe a choice that is no longer on screen.
+ */
+const keyOf = (chosenPeriod: string, chosenDomains: string[], chosenClass: boolean) => `${chosenPeriod}|${chosenDomains.join(',')}|${chosenClass ? '1' : '0'}`;
+const serverKey = () => keyOf(props.panel.choice.period, props.panel.choice.domains, props.panel.choice.with_class);
+const asked = ref(serverKey());
+const loading = ref(false);
+let inFlight: { cancel: () => void } | null = null;
+
+watch([period, domains, withClass], () => {
+    const key = keyOf(period.value, domains.value, withClass.value);
+
+    if (key === asked.value) {
+        return;
+    }
+
+    asked.value = key;
+    inFlight?.cancel();
+    loading.value = true;
+    let own: { cancel: () => void } | null = null;
+
+    router.reload({
+        only: ['individualAnalysis'],
+        data: { analise_periodo: period.value, analise_dominios: domains.value.join(','), analise_turma: withClass.value ? '1' : '0' },
+        replace: true,
+        onCancelToken: (token) => {
+            own = token;
+            inFlight = token;
+        },
+        onFinish: () => {
+            // Only the latest request ends the waiting.
+            if (inFlight === own) {
+                inFlight = null;
+                loading.value = false;
+            }
+        },
+    });
+});
+
+const canRun = computed(() => props.panel.available && !loading.value && (props.panel.preview?.has_evidence ?? false));
+
+const BLOCKED = 'Algumas frases foram retiradas por não cumprirem as regras.';
+
+const blocks = computed(() => {
+    const analysis = reading.value?.analysis;
+
+    if (!analysis) {
+        return [];
+    }
+
+    return [
+        {
+            title: '2. Progressos',
+            lines: analysis.progress,
+            empty: analysis.progress_withheld ? BLOCKED : 'Sem progressos a assinalar nesta seleção.',
+        },
+        {
+            title: '3. Aspetos a consolidar',
+            lines: analysis.to_consolidate,
+            empty: analysis.consolidate_withheld ? BLOCKED : 'Nada a assinalar nesta seleção.',
+        },
+    ];
+});
+
+const factText = (evidence: IndividualAnalysisEvidence, id: string): string =>
+    evidence.groups.flatMap((group) => group.facts).find((fact) => fact.id === id)?.text ?? '';
+
+/** The whole reading as plain text, with the same blocks and the same labels as on screen. */
+const plainText = computed(() => {
+    const value = reading.value;
+
+    if (!value) {
+        return '';
+    }
+
+    const { analysis, evidence } = value;
+    const cited = (block: (typeof blocks.value)[number]) =>
+        block.lines.length === 0
+            ? [block.empty]
+            : block.lines.flatMap((line) => [`- Interpretação possível: ${line.text}`, ...line.facts.map((id) => `  Com base em: ${factText(evidence, id)}`)]);
+
+    return [
+        `Leitura de: ${evidence.scope}`,
+        '',
+        '1. Síntese do desempenho',
+        analysis.summary ? `Interpretação possível: ${analysis.summary}` : 'Sem síntese.',
+        '',
+        ...blocks.value.flatMap((block) => [block.title, ...cited(block), '']),
+        '4. Evidências que fundamentam (factos calculados pelo Lapispro)',
+        ...evidence.groups.flatMap((group) => [`${group.title}:`, ...group.facts.map((fact) => `- ${fact.text}`)]),
+        '',
+        '5. Estratégias sugeridas',
+        ...(analysis.strategies.length ? analysis.strategies.map((line) => `- Sugestão: ${line}`) : ['Sem sugestões.']),
+        '',
+        '6. Limitações',
+        ...evidence.limitations.map((line) => `- ${line}`),
+        '',
+        'Texto produzido com apoio de inteligência artificial.',
+    ].join('\n');
+});
+
+const edited = computed(() => draft.value !== null && draft.value !== plainText.value);
+
+function mayLoseEdits(): boolean {
+    return !edited.value || window.confirm('As alterações que fez ao texto vão perder-se. Continuar?');
+}
+
+function run(): void {
+    if (!canRun.value || running.value || !mayLoseEdits()) {
+        return;
+    }
+
+    // Edits stay on screen until a new reading actually arrives.
+    router.post(
+        props.panel.action,
+        { period: period.value || null, domains: domains.value, with_class: withClass.value },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (running.value = true),
+            onFinish: () => (running.value = false),
+        },
+    );
+}
+
+function edit(): void {
+    draft.value ??= plainText.value;
+    editing.value = true;
+}
+
+function restore(): void {
+    if (mayLoseEdits()) {
+        reset();
+    }
+}
+
+async function copy(): Promise<void> {
+    try {
+        if (!navigator.clipboard) {
+            throw new Error('clipboard unavailable');
+        }
+
+        await navigator.clipboard.writeText(draft.value ?? plainText.value);
+        copyState.value = 'copied';
+    } catch {
+        copyState.value = 'failed';
+    }
+}
+
+function discard(): void {
+    if (mayLoseEdits()) {
+        reading.value = null;
+        reset();
+    }
+}
+
+const TOUCH = 'min-h-11 sm:min-h-0';
+const SUMMARY = 'cursor-pointer py-3 text-xs font-medium sm:py-1';
+const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground uppercase';
+</script>
+
+<template>
+    <section
+        id="analise-evolucao"
+        aria-labelledby="analise-evolucao-titulo"
+        class="scroll-mt-20 rounded-lg border border-border p-4"
+        data-test="individual-analysis"
+    >
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+                <h2 id="analise-evolucao-titulo" class="flex items-center gap-2 text-sm font-semibold">
+                    <Sparkles aria-hidden="true" class="size-4" />
+                    Analisar evolução com IA
+                </h2>
+                <p class="mt-0.5 text-xs text-muted-foreground">
+                    Uma leitura dos resultados de avaliação deste aluno ao longo do tempo. O pedido não leva o nome do
+                    aluno, registos, medidas nem texto escrito por si. Nada é guardado.
+                </p>
+                <AiNotice v-if="panel.available" class="mt-0.5" />
+            </div>
+            <Button v-if="canRun" type="button" variant="outline" class="shrink-0" :class="TOUCH" :disabled="running" data-test="individual-analysis-run" @click="run">
+                <Sparkles aria-hidden="true" class="size-3.5" />
+                {{ running ? 'A analisar…' : reading ? 'Pedir de novo' : 'Analisar' }}
+            </Button>
+        </div>
+
+        <p v-if="!panel.available" class="mt-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
+            {{ unavailableMessage }}
+        </p>
+
+        <template v-if="panel.preview">
+            <label v-if="panel.periods.length > 1" class="mt-3 block max-w-xs space-y-1 text-xs">
+                <span class="font-medium">O que analisar</span>
+                <NativeSelect v-model="period" class="h-11 sm:h-9" data-test="individual-analysis-period">
+                    <option value="">Todo o ano</option>
+                    <option v-for="choice in panel.periods" :key="choice.ulid" :value="choice.ulid">{{ choice.label }}</option>
+                </NativeSelect>
+            </label>
+
+            <p class="mt-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground" data-test="individual-analysis-reach">
+                <template v-if="loading">A atualizar a seleção…</template>
+                <template v-else>{{ panel.preview.reach }} Vai ler: {{ panel.preview.scope }}.</template>
+            </p>
+
+            <details v-if="panel.available" class="mt-2 text-sm">
+                <summary :class="SUMMARY">Opções: domínios e turma</summary>
+                <div class="mt-2 space-y-3">
+                    <fieldset v-if="panel.domains.length > 1">
+                        <legend class="text-xs">Domínios (nenhum assinalado: todos)</legend>
+                        <div class="mt-1 flex flex-wrap gap-x-4">
+                            <label v-for="domain in panel.domains" :key="domain.ulid" class="flex items-center gap-2 text-xs" :class="TOUCH">
+                                <input v-model="domains" type="checkbox" :value="domain.ulid" class="size-4 accent-primary" />
+                                {{ domain.name }}
+                            </label>
+                        </div>
+                    </fieldset>
+                    <label class="flex items-center gap-2 text-xs" :class="TOUCH">
+                        <input v-model="withClass" type="checkbox" class="size-4 shrink-0 accent-primary" data-test="individual-analysis-class" />
+                        <span>
+                            Incluir a média da turma. Só segue quando há pelo menos 5 alunos com resultado, sem contagens.
+                        </span>
+                    </label>
+                </div>
+            </details>
+        </template>
+
+        <div aria-live="polite" :aria-busy="running">
+            <div v-if="running" class="mt-4 space-y-3">
+                <div class="h-3 w-2/3 animate-pulse rounded bg-muted"></div>
+                <div class="h-3 w-full animate-pulse rounded bg-muted"></div>
+                <p class="pt-1 text-xs text-muted-foreground">A ler os resultados deste aluno…</p>
+            </div>
+
+            <div v-else-if="panel.error" class="mt-4 rounded-lg bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-400">
+                <p>{{ panel.error.message }}</p>
+                <p v-if="reading">A leitura anterior continua em baixo.</p>
+                <button v-if="canRun && panel.error.retryable !== false" type="button" class="mt-1 min-h-11 font-medium underline underline-offset-2 sm:min-h-0" @click="run">
+                    Tentar novamente
+                </button>
+            </div>
+
+            <div v-if="reading" class="mt-4 space-y-5 border-t border-border/60 pt-4" data-ai-generated="true" data-test="individual-analysis-result">
+                <p class="text-xs text-muted-foreground" data-test="individual-analysis-scope">Leitura de: {{ reading.evidence.scope }}</p>
+
+                <!-- Once edited, the edited text IS the reading: the blocks would show something a copy no longer carries. -->
+                <div v-if="editing || edited" class="space-y-2">
+                    <label class="text-xs font-medium" for="analise-evolucao-texto">Texto da análise (é este que é copiado)</label>
+                    <Textarea id="analise-evolucao-texto" v-model="draft as string" rows="18" />
+                </div>
+
+                <template v-else>
+                    <div>
+                        <h3 :class="HEADING">1. Síntese do desempenho</h3>
+                        <template v-if="reading.analysis.summary">
+                            <p class="mt-1 text-xs text-muted-foreground">Interpretação possível</p>
+                            <p class="text-sm">{{ reading.analysis.summary }}</p>
+                        </template>
+                        <p v-else class="mt-1 text-sm text-muted-foreground">Sem síntese nesta resposta.</p>
+                    </div>
+
+                    <div v-for="block in blocks" :key="block.title">
+                        <h3 :class="HEADING">{{ block.title }}</h3>
+                        <p v-if="block.lines.length === 0" class="mt-1 text-sm text-muted-foreground">{{ block.empty }}</p>
+                        <ul v-else class="mt-1 space-y-2">
+                            <li v-for="(line, index) in block.lines" :key="index" class="text-sm">
+                                <p><span class="text-xs text-muted-foreground">Interpretação possível · </span>{{ line.text }}</p>
+                                <p v-for="id in line.facts" :key="id" class="text-xs text-muted-foreground">Com base em: {{ factText(reading.evidence, id) }}</p>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <details>
+                        <summary class="cursor-pointer py-3 sm:py-1" :class="HEADING">4. Evidências que fundamentam</summary>
+                        <details v-for="group in reading.evidence.groups" :key="group.title" class="ml-2">
+                            <summary :class="SUMMARY">{{ group.title }} ({{ group.facts.length }})</summary>
+                            <ul class="space-y-1">
+                                <li v-for="fact in group.facts" :key="fact.id" class="text-xs">{{ fact.text }}</li>
+                            </ul>
+                        </details>
+                    </details>
+
+                    <div>
+                        <h3 :class="HEADING">5. Estratégias sugeridas</h3>
+                        <p class="mt-1 text-xs text-muted-foreground">Sugestão, para o professor considerar</p>
+                        <ul class="mt-1 space-y-1">
+                            <li v-for="(strategy, index) in reading.analysis.strategies" :key="index" class="text-sm">— {{ strategy }}</li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <h3 :class="HEADING">6. Limitações</h3>
+                        <ul class="mt-1 space-y-1">
+                            <li v-for="(limitation, index) in reading.evidence.limitations" :key="index" class="text-sm">— {{ limitation }}</li>
+                        </ul>
+                        <p v-if="reading.analysis.withheld > 0" class="mt-1 text-xs text-muted-foreground">
+                            Algumas frases da resposta foram retiradas por não respeitarem as regras desta análise.
+                        </p>
+                    </div>
+                </template>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <Button v-if="!editing && !edited" type="button" size="sm" variant="outline" :class="TOUCH" data-test="individual-analysis-edit" @click="edit">
+                        <Pencil aria-hidden="true" class="size-3.5" />
+                        Editar
+                    </Button>
+                    <Button v-else type="button" size="sm" variant="outline" :class="TOUCH" data-test="individual-analysis-restore" @click="restore">
+                        <RotateCcw aria-hidden="true" class="size-3.5" />
+                        {{ edited ? 'Repor o texto original' : 'Ver por blocos' }}
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" :class="TOUCH" data-test="individual-analysis-copy" @click="copy">
+                        <Copy aria-hidden="true" class="size-3.5" />
+                        {{ copyState === 'copied' ? 'Copiado' : 'Copiar' }}
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" :class="TOUCH" data-test="individual-analysis-discard" @click="discard">
+                        <Trash2 aria-hidden="true" class="size-3.5" />
+                        Descartar
+                    </Button>
+                </div>
+                <p v-if="copyState === 'failed'" class="text-xs text-amber-800 dark:text-amber-400">
+                    Não foi possível copiar. Use «Editar» e copie o texto à mão.
+                </p>
+
+                <AiDisclosure />
+            </div>
+        </div>
+
+        <!-- Beside a reading only when the choice now on screen is not the one that was read. -->
+        <details v-if="panel.preview && reading?.evidence.scope !== panel.preview.scope" class="mt-2" data-test="individual-analysis-preview">
+            <summary :class="SUMMARY">Ver as evidências e as limitações desta seleção (sem IA)</summary>
+            <details v-for="group in panel.preview.groups" :key="group.title" class="ml-2">
+                <summary :class="SUMMARY">{{ group.title }} ({{ group.facts.length }})</summary>
+                <ul class="space-y-1">
+                    <li v-for="fact in group.facts" :key="fact.id" class="text-xs">{{ fact.text }}</li>
+                </ul>
+            </details>
+            <ul class="mt-2 space-y-1 border-t border-border/60 pt-2">
+                <li v-for="(limitation, index) in panel.preview.limitations" :key="index" class="text-xs text-muted-foreground">{{ limitation }}</li>
+            </ul>
+        </details>
+    </section>
+</template>
