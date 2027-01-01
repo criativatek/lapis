@@ -311,6 +311,8 @@ class AdaptationExceptionTest extends ClassAccessTestCase
             'Services/Import/Backup/BuildImportPlan.php',
             'Services/Import/Backup/ValidateAdaptationExceptionRows.php',
             'Services/Import/Backup/ValidateBackupPayload.php',
+            // O restauro não escreve uma exceção numa turma que quem restaura não pode escrever (só o nome do domínio).
+            'Services/Import/Backup/WritableClasses.php',
             'Services/Interventions/AdaptationExceptions.php',
             'Services/Interventions/ElementAdaptations.php',
             // E17, P5: ao lado da revisão da medida, só a quem lê os resultados da turma.

@@ -215,6 +215,10 @@ class BuildImportPlan
         // already there: the history comes back, the state does not move. Only the
         // collaborators see this view; `rows['enrollments']` keeps the real classification.
         $enrollmentsByUlid = collect($enrollmentRows)->keyBy('ulid')->map($this->asExisting(...));
+        // Where each class and enrolment of the file lands in the destination, before the views below refuse some
+        // to the school or higher education plans (WritableClasses reads them).
+        $locatableClasses = $classesByUlid;
+        $locatableEnrollments = $enrollmentsByUlid;
 
         // O1: as unidades do superior (e as suas inscrições), recusadas a todos os planos escolares.
         [$unitClassUlids, $unitEnrollmentUlids] = $this->higherEducationUnits($classRows, $enrollmentRows, $academicYears['byLabel'], $isHigherYear, $destination);
@@ -518,6 +522,12 @@ class BuildImportPlan
             $personalPlanning['rows'],
             $recordFollowups['rows'],
         );
+
+        // O restauro respeita as turmas que quem restaura pode escrever, também no que nelas se escreve por
+        // outras vias (uma inscrição, um elemento, um item ou uma aula que já existem): uma linha que cairia numa
+        // turma arquivada, só observada ou — numa instituição, sem ser o responsável — não lecionada não se
+        // escreve, com o motivo da turma (WritableClasses). O que já existe continua `existing`.
+        $rows = (new WritableClasses($destination, $actor))->enforce($rows, $canonical, $locatableClasses, $locatableEnrollments);
 
         $rows = $this->noticeLegacyYearReferences($rows, $canonical, $academicYears['byLabel']);
         $rows = $this->explainHigherEducationRefusals($rows, $canonical, $unitClassUlids, $unitEnrollmentUlids, $academicYears['byLabel'], $isHigherYear, $higherEducationClassesByUlid, $higherEducationEnrollmentsByUlid);
@@ -1125,19 +1135,15 @@ class BuildImportPlan
                     return null;
                 }
 
-                $role = $rolesByClass[$class->getKey()] ?? null;
-                $reason = match (true) {
-                    $class->isArchived() => $this->t('Turma arquivada: reative-a antes de restaurar dados para ela.'),
-                    $role === 'observer' => $this->t('Só observa esta turma: não pode restaurar dados para ela.'),
-                    $role === null && $restrictToTeachers => $this->t('Não leciona esta turma: não pode restaurar dados para ela.'),
-                    default => null,
-                };
+                $reason = WritableClasses::refusal($class, $rolesByClass[$class->getKey()] ?? null, $restrictToTeachers);
 
                 return $reason === null ? null : [
                     'ulid' => $row['ulid'],
                     'label' => $row['label'],
                     'classification' => 'invalid',
                     'reason' => $reason,
+                    // Where the class is here, so what would land in it through another way is refused too (WritableClasses).
+                    'refused_class_id' => $class->getKey(),
                 ];
             };
 
