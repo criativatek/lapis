@@ -149,6 +149,8 @@ const labels: Record<string, string> = {
     'intervention.ai_suggestion_requested':
         'Sugestão de estratégias pedida à IA',
     'evidence.rewrite_suggested': 'Sugestão de descrição pedida à IA',
+    'student-progress.ai_results_requested':
+        'Análise da evolução pedida à IA',
     'student-progress.ai_synthesis_requested':
         'Síntese de acompanhamento pedida à IA',
     'help.ai_answer_requested': 'Pergunta ao assistente do Centro de Ajuda',

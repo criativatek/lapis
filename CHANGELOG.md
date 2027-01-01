@@ -25,6 +25,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.26] — 2027-01-01
+
+> **«Analisar evolução com IA», ainda só na organização de demonstração interna: as conclusões passam a poder ser conferidas.** Para as escolas, muda apenas o nome de um registo de atividade. Sem migrações.
+
+### Inteligência artificial (demonstração interna)
+- Tabela de evidências calculada pelo Lapispro, sem IA: cada elemento com a data de realização, a data da última gravação, as questões e a ligação para o abrir; cada conclusão aponta para os elementos em que assenta.
+- Uma aprendizagem é lida dentro do seu elemento: designações iguais noutro elemento deixam de ser somadas e são assinaladas como não confirmadas.
+- Rótulos automáticos de importação («Item 1», «Resultado global», nome do grupo, texto da pergunta) não contam como aprendizagens.
+- Deixam de seguir só as aprendizagens de resultado mais baixo e mais alto: seguem até 30, o professor pode escolhê-las e o que fica de fora é dito.
+- Suficiência por domínio e por aprendizagem: «Evidência limitada», «A confirmar» ou «Evidência consistente».
+- Quando os resultados dos elementos sobem e descem, não se fala em progressão contínua.
+- A tabela, os nomes, os títulos e as datas não fazem parte do pedido enviado à IA.
+
+### Registo de atividade
+- O pedido desta análise passa a aparecer como «Análise da evolução pedida à IA».
+
 ## [0.335.25] — 2027-01-01
 
 > **A análise da turma protege melhor as contagens pequenas, as sugestões da IA lembram que ela pode errar e as turmas arquivadas deixam de contar para os limites do plano.** Repor uma cópia numa escola respeita as permissões de quem a repõe. «Analisar evolução com IA» está em preparação, só na organização de demonstração interna. Sem migrações.

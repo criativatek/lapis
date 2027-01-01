@@ -56,6 +56,9 @@ class IndividualResultsParser
 
     private const TREND = '/\b(tend[eê]ncia|consistente\w*|de forma cont[ií]nua|sempre a (subir|descer))\b/iu';
 
+    /** Refused when the elements go up and down, whatever the moments show. */
+    private const UNBROKEN = '/\b((progress[aã]o|evolu[cç][aã]o|melhoria|subida) cont[ií]nua|de forma cont[ií]nua|continuamente|sempre a (subir|melhorar))\b/iu';
+
     /** In a suggestion, what only the class figure may speak of. */
     private const CLASS_COMPARISON = '/(m[eé]dia d[ao] turma|(acima|abaixo|ao n[ií]vel) d[ao]s? (turma|colegas))/iu';
 
@@ -624,6 +627,9 @@ class IndividualResultsParser
             if (preg_match(self::CLASSMATES, $sentence) === 1
                 || preg_match(self::CAUSE, self::withoutResultSources($sentence, $evidence)) === 1
                 || (! $evidence->allowsTrend() && preg_match(self::TREND, $claims) === 1)
+                || ($evidence->oscillates && preg_match(self::UNBROKEN, $claims) === 1)
+                // A learning is read inside one element: it has no «before» to have changed from.
+                || (preg_match('/\bAprendizagem \d+/iu', $claims) === 1 && preg_match(self::CHANGE, $claims) === 1)
                 || (! $evidence->mentionsClass() && preg_match('/\bturma\b/iu', $sentence) === 1)
                 || ! self::coherent($claims, $evidence)
                 || ! self::attributed($sentence, $evidence)) {

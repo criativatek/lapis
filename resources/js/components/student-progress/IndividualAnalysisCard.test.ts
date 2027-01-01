@@ -11,7 +11,51 @@ vi.mock('@inertiajs/vue3', () => ({
 }));
 
 const evidence = {
-    groups: [{ title: 'Resultado global', facts: [{ id: 'F1', text: 'Resultado global no 1.º Semestre: 61,0 %, no nível positivo.' }] }],
+    groups: [
+        {
+            title: 'Resultado global',
+            facts: [{ id: 'F1', text: 'Resultado global no 1.º Semestre: 61,0 %, no nível positivo.', sources: ['01ELEMENTO'] }],
+        },
+    ],
+    table: {
+        elements: [
+            {
+                ulid: '01ELEMENTO',
+                url: '/instruments/01ELEMENTO',
+                title: 'Teste',
+                type: 'Teste global',
+                applied_on: '2026-10-02',
+                saved_on: '2026-10-09',
+                moment: '1.º Semestre',
+                initial_assessment: false,
+                result: '61,0 %',
+                questions: [
+                    { code: 'Q1', label: 'Equações', domains: [], state: 'assessed', state_label: 'Avaliado', points: '0', possible: '5', bonus: false },
+                    { code: 'Q2', label: null, domains: [], state: 'absent', state_label: 'Ausente', points: null, possible: '5', bonus: false },
+                ],
+            },
+        ],
+        domains: [],
+        learnings: ['Equações', 'Potências'].map((name, index) => ({
+            key: `k${index}`,
+            element: '01ELEMENTO',
+            element_title: 'Teste',
+            applied_on: '2026-10-02',
+            value: '61',
+            codes: [`Q${index + 1}`],
+            same_name_elsewhere: index === 0,
+            sent: index === 0,
+            name,
+            level: 'limited' as const,
+            label: 'Evidência limitada',
+            reason: 'Recolhida num só dia.',
+            days: 1,
+            questions: 1,
+            elements: ['01ELEMENTO'],
+            first_on: '2026-10-02',
+            last_on: '2026-10-02',
+        })),
+    },
     limitations: ['Não há dois momentos comparáveis: não há base para falar de progressos ou regressões.'],
     elements: [{ reference: 'Elemento 1', title: 'Teste', type: 'Teste global', applied_on: '2026-10-02', result: '61,0 %' }],
     reach: 'Há um elemento com resultado: só é possível uma leitura descritiva desse elemento.',
@@ -30,7 +74,7 @@ function panel(over: Partial<IndividualAnalysisPanel> = {}): IndividualAnalysisP
             { ulid: 'p2', label: '2.º Semestre' },
         ],
         domains: [],
-        choice: { period: '', domains: [], with_class: false },
+        choice: { period: '', domains: [], with_class: false, learnings: [] },
         preview: evidence,
         result: null,
         error: null,
@@ -64,7 +108,7 @@ describe('IndividualAnalysisCard', () => {
 
         await card.get('[data-test="individual-analysis-run"]').trigger('click');
 
-        expect(post).toHaveBeenCalledWith('/analise', { period: null, domains: [], with_class: false }, expect.anything());
+        expect(post).toHaveBeenCalledWith('/analise', { period: null, domains: [], with_class: false, learnings: [] }, expect.anything());
     });
 
     it('asks the server to describe a new choice, without asking the engine', async () => {
@@ -79,7 +123,7 @@ describe('IndividualAnalysisCard', () => {
             expect.objectContaining({
                 only: ['individualAnalysis'],
                 replace: true,
-                data: { analise_periodo: 'p2', analise_dominios: '', analise_turma: '0' },
+                data: { analise_periodo: 'p2', analise_dominios: '', analise_turma: '0', analise_aprendizagens: '' },
             }),
         );
 
@@ -241,5 +285,32 @@ describe('IndividualAnalysisCard', () => {
         const card = mountCard(panel({ result: { ...reading, enrollment_ulid: 'outro' } }));
 
         expect(card.find('[data-test="individual-analysis-result"]').exists()).toBe(false);
+    });
+
+    it('shows the evidence with its dates and links, and says what is not asked about', () => {
+        const table = mountCard(panel()).get('[data-test="individual-evidence-table"]');
+
+        expect(table.text()).toContain('realizado em 02/10/2026 · gravado em 09/10/2026');
+        // A marked zero is a result; an absence is said, never shown as a number.
+        expect(table.text()).toContain('0 de 5');
+        expect(table.text()).toContain('Ausente');
+        expect(table.text()).toContain('não confirmada como a mesma aprendizagem');
+        expect(table.text()).toContain('Não entra no pedido à IA.');
+        expect(table.get('a').attributes()).toMatchObject({ href: '/instruments/01ELEMENTO', target: '_blank' });
+    });
+
+    it('points each line of a reading at the elements it rests on', () => {
+        const card = mountCard(panel({ result: reading }));
+
+        expect(card.get('[data-test="individual-analysis-result"]').text()).toContain('Teste (02/10/2026)');
+    });
+
+    it('lets the teacher choose which learnings are asked about', async () => {
+        const card = mountCard(panel());
+        const box = card.get('input[type="checkbox"][value="k1"]');
+
+        await box.setValue(true);
+
+        expect(reload).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ analise_aprendizagens: 'k1' }) }));
     });
 });

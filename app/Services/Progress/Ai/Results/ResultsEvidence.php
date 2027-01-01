@@ -37,6 +37,9 @@ final readonly class ResultsEvidence
      * @param  list<array{reference: string, title: string, type: string, applied_on: string, result: string|null}>  $elements
      * @param  bool  $filtered  the teacher restricted the periods or domains
      * @param  string  $scope  what was chosen, in the teacher's words; never sent
+     * @param  array{elements: list<array<string, mixed>>, domains: list<array<string, mixed>>, learnings: list<array<string, mixed>>}  $table  the checkable evidence; never sent
+     * @param  array<string, list<string>>  $sources  fact id => element ulids; never sent
+     * @param  bool  $oscillates  the elements go up and down: nothing is «continuous»
      */
     public function __construct(
         public ?string $subject,
@@ -49,6 +52,9 @@ final readonly class ResultsEvidence
         public int $comparableMoments,
         public bool $filtered = false,
         public string $scope = '',
+        public array $table = ['elements' => [], 'domains' => [], 'learnings' => []],
+        public array $sources = [],
+        public bool $oscillates = false,
     ) {}
 
     /** One element with a result is enough for a descriptive reading. */
@@ -153,7 +159,7 @@ final readonly class ResultsEvidence
      * What the screen shows, with or without an answer from an engine: the
      * facts grouped by what they are about.
      *
-     * @return array{groups: list<array{title: string, facts: list<array{id: string, text: string}>}>, limitations: list<string>, elements: list<array{reference: string, title: string, type: string, applied_on: string, result: string|null}>, reach: string, has_evidence: bool, scope: string}
+     * @return array{table: array<string, mixed>, groups: list<array{title: string, facts: list<array{id: string, text: string, sources: list<string>}>}>, limitations: list<string>, elements: list<array{reference: string, title: string, type: string, applied_on: string, result: string|null}>, reach: string, has_evidence: bool, scope: string}
      */
     public function forScreen(): array
     {
@@ -165,7 +171,7 @@ final readonly class ResultsEvidence
         $learnings = [];
 
         foreach ($this->facts as $id => $text) {
-            $fact = ['id' => $id, 'text' => $this->reveal($text)];
+            $fact = ['id' => $id, 'text' => $this->reveal($text), 'sources' => $this->sources[$id] ?? []];
             $subject = $this->subjectOf($id);
 
             match (true) {
@@ -193,6 +199,7 @@ final readonly class ResultsEvidence
             'groups' => $shown,
             'limitations' => array_map($this->reveal(...), $this->limitations),
             'elements' => $this->elements,
+            'table' => $this->table,
             'reach' => $this->reach(),
             'has_evidence' => $this->hasEvidence(),
             'scope' => $this->scope,

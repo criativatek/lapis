@@ -4,10 +4,12 @@ import { Copy, Pencil, RotateCcw, Sparkles, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import AiDisclosure from '@/components/ai/AiDisclosure.vue';
 import AiNotice from '@/components/ai/AiNotice.vue';
+import IndividualEvidenceTable from '@/components/student-progress/IndividualEvidenceTable.vue';
 import { Button } from '@/components/ui/button';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { Textarea } from '@/components/ui/textarea';
 import type { IndividualAnalysisEvidence, IndividualAnalysisPanel } from '@/lib/individualAnalysis';
+import { shortDate } from '@/lib/individualAnalysis';
 
 /**
  * «Analisar evolução com IA» — one student's assessment results, read over time.
@@ -30,6 +32,7 @@ const running = ref(false);
 const period = ref(props.panel.choice.period);
 const domains = ref<string[]>([...props.panel.choice.domains]);
 const withClass = ref(props.panel.choice.with_class);
+const learnings = ref<string[]>([...props.panel.choice.learnings]);
 const reading = ref<Reading | null>(own(props.panel.result));
 const draft = ref<string | null>(null);
 const editing = ref(false);
@@ -49,6 +52,7 @@ watch(
         period.value = props.panel.choice.period;
         domains.value = [...props.panel.choice.domains];
         withClass.value = props.panel.choice.with_class;
+        learnings.value = [...props.panel.choice.learnings];
         reset();
     },
 );
@@ -73,14 +77,15 @@ watch(
  * must ask again), and the request in flight is cancelled so that a late answer
  * can never describe a choice that is no longer on screen.
  */
-const keyOf = (chosenPeriod: string, chosenDomains: string[], chosenClass: boolean) => `${chosenPeriod}|${chosenDomains.join(',')}|${chosenClass ? '1' : '0'}`;
-const serverKey = () => keyOf(props.panel.choice.period, props.panel.choice.domains, props.panel.choice.with_class);
+const keyOf = (chosenPeriod: string, chosenDomains: string[], chosenClass: boolean, chosenLearnings: string[]) =>
+    `${chosenPeriod}|${chosenDomains.join(',')}|${chosenClass ? '1' : '0'}|${chosenLearnings.join(',')}`;
+const serverKey = () => keyOf(props.panel.choice.period, props.panel.choice.domains, props.panel.choice.with_class, props.panel.choice.learnings);
 const asked = ref(serverKey());
 const loading = ref(false);
 let inFlight: { cancel: () => void } | null = null;
 
-watch([period, domains, withClass], () => {
-    const key = keyOf(period.value, domains.value, withClass.value);
+watch([period, domains, withClass, learnings], () => {
+    const key = keyOf(period.value, domains.value, withClass.value, learnings.value);
 
     if (key === asked.value) {
         return;
@@ -93,7 +98,7 @@ watch([period, domains, withClass], () => {
 
     router.reload({
         only: ['individualAnalysis'],
-        data: { analise_periodo: period.value, analise_dominios: domains.value.join(','), analise_turma: withClass.value ? '1' : '0' },
+        data: { analise_periodo: period.value, analise_dominios: domains.value.join(','), analise_turma: withClass.value ? '1' : '0', analise_aprendizagens: learnings.value.join(',') },
         replace: true,
         onCancelToken: (token) => {
             own = token;
@@ -134,8 +139,17 @@ const blocks = computed(() => {
     ];
 });
 
-const factText = (evidence: IndividualAnalysisEvidence, id: string): string =>
-    evidence.groups.flatMap((group) => group.facts).find((fact) => fact.id === id)?.text ?? '';
+const factOf = (evidence: IndividualAnalysisEvidence, id: string) =>
+    evidence.groups.flatMap((group) => group.facts).find((fact) => fact.id === id);
+const factText = (evidence: IndividualAnalysisEvidence, id: string): string => factOf(evidence, id)?.text ?? '';
+
+/** The elements a fact was read from, as the application names them. */
+const sourcesOf = (evidence: IndividualAnalysisEvidence, id: string) =>
+    (factOf(evidence, id)?.sources ?? []).flatMap((ulid) => evidence.table.elements.filter((element) => element.ulid === ulid));
+const sourceText = (evidence: IndividualAnalysisEvidence, id: string): string =>
+    sourcesOf(evidence, id)
+        .map((element) => `${element.title} (${shortDate(element.applied_on)})`)
+        .join('; ');
 
 /** The whole reading as plain text, with the same blocks and the same labels as on screen. */
 const plainText = computed(() => {
@@ -149,7 +163,13 @@ const plainText = computed(() => {
     const cited = (block: (typeof blocks.value)[number]) =>
         block.lines.length === 0
             ? [block.empty]
-            : block.lines.flatMap((line) => [`- Interpretação possível: ${line.text}`, ...line.facts.map((id) => `  Com base em: ${factText(evidence, id)}`)]);
+            : block.lines.flatMap((line) => [
+                  `- Interpretação possível: ${line.text}`,
+                  ...line.facts.flatMap((id) => [
+                      `  Com base em: ${factText(evidence, id)}`,
+                      ...(sourceText(evidence, id) ? [`  Elementos: ${sourceText(evidence, id)}`] : []),
+                  ]),
+              ]);
 
     return [
         `Leitura de: ${evidence.scope}`,
@@ -185,7 +205,7 @@ function run(): void {
     // Edits stay on screen until a new reading actually arrives.
     router.post(
         props.panel.action,
-        { period: period.value || null, domains: domains.value, with_class: withClass.value },
+        { period: period.value || null, domains: domains.value, with_class: withClass.value, learnings: learnings.value },
         {
             preserveScroll: true,
             preserveState: true,
@@ -275,7 +295,7 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
             </p>
 
             <details v-if="panel.available" class="mt-2 text-sm">
-                <summary :class="SUMMARY">Opções: domínios e turma</summary>
+                <summary :class="SUMMARY">Opções: domínios, aprendizagens e turma</summary>
                 <div class="mt-2 space-y-3">
                     <fieldset v-if="panel.domains.length > 1">
                         <legend class="text-xs">Domínios (nenhum assinalado: todos)</legend>
@@ -283,6 +303,15 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                             <label v-for="domain in panel.domains" :key="domain.ulid" class="flex items-center gap-2 text-xs" :class="TOUCH">
                                 <input v-model="domains" type="checkbox" :value="domain.ulid" class="size-4 accent-primary" />
                                 {{ domain.name }}
+                            </label>
+                        </div>
+                    </fieldset>
+                    <fieldset v-if="panel.preview.table.learnings.length > 1">
+                        <legend class="text-xs">Aprendizagens (nenhuma assinalada: todas as que cabem)</legend>
+                        <div class="mt-1 max-h-48 overflow-y-auto">
+                            <label v-for="learning in panel.preview.table.learnings" :key="learning.key" class="flex items-center gap-2 text-xs" :class="TOUCH">
+                                <input v-model="learnings" type="checkbox" :value="learning.key" class="size-4 shrink-0 accent-primary" />
+                                <span>{{ learning.name }} · {{ learning.element_title }}</span>
                             </label>
                         </div>
                     </fieldset>
@@ -336,7 +365,19 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                         <ul v-else class="mt-1 space-y-2">
                             <li v-for="(line, index) in block.lines" :key="index" class="text-sm">
                                 <p><span class="text-xs text-muted-foreground">Interpretação possível · </span>{{ line.text }}</p>
-                                <p v-for="id in line.facts" :key="id" class="text-xs text-muted-foreground">Com base em: {{ factText(reading.evidence, id) }}</p>
+                                <p v-for="id in line.facts" :key="id" class="text-xs text-muted-foreground">
+                                    Com base em: {{ factText(reading.evidence, id) }}
+                                    <a
+                                        v-for="element in sourcesOf(reading.evidence, id)"
+                                        :key="element.ulid"
+                                        :href="element.url"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="mr-2 inline-block py-2 underline underline-offset-2 sm:py-0"
+                                    >
+                                        {{ element.title }} ({{ shortDate(element.applied_on) }})
+                                    </a>
+                                </p>
                             </li>
                         </ul>
                     </div>
@@ -349,6 +390,7 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                                 <li v-for="fact in group.facts" :key="fact.id" class="text-xs">{{ fact.text }}</li>
                             </ul>
                         </details>
+                        <IndividualEvidenceTable :table="reading.evidence.table" class="ml-2" />
                     </details>
 
                     <div>
@@ -405,6 +447,7 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                     <li v-for="fact in group.facts" :key="fact.id" class="text-xs">{{ fact.text }}</li>
                 </ul>
             </details>
+            <IndividualEvidenceTable :table="panel.preview.table" class="ml-2" />
             <ul class="mt-2 space-y-1 border-t border-border/60 pt-2">
                 <li v-for="(limitation, index) in panel.preview.limitations" :key="index" class="text-xs text-muted-foreground">{{ limitation }}</li>
             </ul>

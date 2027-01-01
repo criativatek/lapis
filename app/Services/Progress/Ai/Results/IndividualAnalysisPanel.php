@@ -44,7 +44,7 @@ class IndividualAnalysisPanel
         // unless the plan does not include the comparison it is built on.
         $readable = $reason !== 'plan' && $this->entitlements->allows('advanced_analytics');
         $options = ['periods' => [], 'domains' => []];
-        $choice = ['period' => '', 'domains' => [], 'with_class' => false];
+        $choice = ['period' => '', 'domains' => [], 'with_class' => false, 'learnings' => []];
         $preview = null;
 
         if ($readable) {
@@ -62,6 +62,7 @@ class IndividualAnalysisPanel
                 $choice['period'] === '' ? null : $choice['period'],
                 $choice['domains'],
                 $choice['with_class'],
+                $choice['learnings'],
             )->forScreen();
         }
 
@@ -83,12 +84,13 @@ class IndividualAnalysisPanel
      * The choice the screen asked to preview, reduced to what really exists for this class.
      *
      * @param  array{periods: list<array{ulid: string, label: string}>, domains: list<array{ulid: string, name: string}>}  $options
-     * @return array{period: string, domains: list<string>, with_class: bool}
+     * @return array{period: string, domains: list<string>, with_class: bool, learnings: list<string>}
      */
     private function choice(Request $request, array $options): array
     {
         $period = $request->query('analise_periodo');
         $domains = $request->query('analise_dominios');
+        $learnings = $request->query('analise_aprendizagens');
 
         return [
             'period' => is_string($period) && in_array($period, array_column($options['periods'], 'ulid'), true) ? $period : '',
@@ -96,6 +98,9 @@ class IndividualAnalysisPanel
                 ? array_values(array_intersect(array_column($options['domains'], 'ulid'), explode(',', $domains)))
                 : [],
             'with_class' => $request->query('analise_turma') === '1',
+            'learnings' => is_string($learnings) && $learnings !== ''
+                ? array_slice(explode(',', $learnings), 0, BuildResultsEvidence::MAX_LEARNINGS)
+                : [],
         ];
     }
 }
