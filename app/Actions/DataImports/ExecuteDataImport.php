@@ -121,9 +121,9 @@ class ExecuteDataImport
     /**
      * @param  array<string, list<string>>  $recover  the deleted records to bring back, by domain
      * @param  string|null  $expectedFingerprint  the fingerprint of the preview the teacher confirmed (`BuildImportPlan`); mandatory when $recover is not empty
-     * @param  string|null  $replaceFingerprint  the restore WITH REPLACEMENT the teacher chose and confirmed, by the fingerprint of the replacement preview (`BuildReplacementPlan`); null = insert only, the default
+     * @param  array<string, string>  $replace  the restore WITH REPLACEMENT the teacher chose and confirmed: domain => the fingerprint of that domain in the replacement preview (`BuildReplacementPlan`); empty = insert only, the default
      */
-    public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null, ?string $replaceFingerprint = null): DataImport
+    public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null, array $replace = []): DataImport
     {
         // A backup restored during a recovery would write self-assessments,
         // templates and answers while the self-assessment is read-only. Refused
@@ -135,7 +135,7 @@ class ExecuteDataImport
 
         $recover = array_filter(array_map(fn (array $ulids): array => array_values(array_unique($ulids)), $recover), fn (array $ulids): bool => $ulids !== []);
 
-        $finished = DB::transaction(function () use ($import, $actor, $recover, $expectedFingerprint, $replaceFingerprint): DataImport {
+        $finished = DB::transaction(function () use ($import, $actor, $recover, $expectedFingerprint, $replace): DataImport {
             $lockedImport = DataImport::query()->whereKey($import->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $lockedImport->status->canBeConfirmed()) {
@@ -152,6 +152,7 @@ class ExecuteDataImport
             // destination changed since — something deleted or edited — the choice they
             // confirmed no longer describes it, and nothing is written.
             $plan = $this->planner->build($canonical, $organization, $actor, []);
+            $basePlanRows = $plan['rows'];
 
             if ($expectedFingerprint !== null && ! hash_equals($plan['fingerprint'], $expectedFingerprint)) {
                 throw RestoreBlockedException::staleAnalysis();
@@ -167,17 +168,26 @@ class ExecuteDataImport
                 $this->assertSelectionHonoured($plan['rows'], $recover);
             }
 
-            // The replacement is computed against the BASE plan, the one the preview showed, and
-            // only applies when it still describes the account: a row edited, deleted or moved
-            // since the preview changes the fingerprint and nothing is written.
-            $replacement = null;
+            // The replacement is computed against the plan WITHOUT a recovery selection — the
+            // one the replacement preview was computed on — and only for the domains the teacher
+            // chose, each against its own fingerprint. The fingerprint carries what each row
+            // holds now, so a row edited, deleted or moved since the preview changes it and
+            // nothing is written; `ApplyReplacements` re-reads every row under a lock as well.
+            $replacementChanges = [];
 
-            if ($replaceFingerprint !== null) {
-                $replacement = $this->replacementPlanner->build($canonical, $plan['rows'], $organization, $actor);
+            if ($replace !== []) {
+                $replacement = $this->replacementPlanner->build($canonical, $basePlanRows, $organization, $actor);
+                $byDomain = collect($replacement['domains'])->keyBy('domain');
 
-                if ($replacement['total'] === 0 || ! hash_equals($replacement['fingerprint'], $replaceFingerprint)) {
-                    throw RestoreBlockedException::staleAnalysis();
+                foreach ($replace as $domain => $fingerprint) {
+                    $current = $byDomain->get($domain);
+
+                    if ($current === null || $current['count'] === 0 || ! hash_equals($current['fingerprint'], $fingerprint)) {
+                        throw RestoreBlockedException::staleAnalysis();
+                    }
                 }
+
+                $replacementChanges = array_values(array_filter($replacement['changes'], fn (array $change): bool => array_key_exists($change['domain'], $replace)));
             }
 
             $rows = $plan['rows'];
@@ -442,7 +452,7 @@ class ExecuteDataImport
             // lesson numbers, a refusal and not a failure — the import stays confirmable.
             // The replacement, last and in the same transaction: a failure in it — or anywhere
             // before — rolls back everything this confirmation wrote, inserts included.
-            $replacedCounts = $replacement === null ? [] : $this->replacements->apply($replacement['changes'], $lockedImport, $actor);
+            $replacedCounts = $replacementChanges === [] ? [] : $this->replacements->apply($replacementChanges, $lockedImport, $actor);
 
             $overLimit = $this->restoreLimits->exceededAfter($organization, $usageBefore);
 

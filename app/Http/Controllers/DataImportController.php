@@ -301,10 +301,12 @@ class DataImportController extends Controller
             'recover' => ['nullable', 'array:'.implode(',', self::RECOVERABLE_DOMAINS)],
             'recover.*' => ['array', 'max:2000'],
             'recover.*.*' => ['string', 'ulid', 'distinct'],
-            // The restore with replacement: the fingerprint of the replacement preview and the
-            // explicit confirmation of the box beside it. Without both, nothing is replaced.
-            'replace_fingerprint' => ['nullable', 'string', 'max:128'],
-            'replace_confirmed' => ['exclude_without:replace_fingerprint', 'required', 'accepted'],
+            // The restore with replacement: the domains chosen, each with the fingerprint of its
+            // part of the replacement preview, and the explicit confirmation. Without both,
+            // nothing is replaced.
+            'replace' => ['nullable', 'array:'.implode(',', BuildReplacementPlan::DOMAINS)],
+            'replace.*' => ['string', 'max:128'],
+            'replace_confirmed' => ['exclude_without:replace', 'required', 'accepted'],
         ], [
             'replace_confirmed.required' => __('Confirme que quer substituir os registos pelos valores da cópia.'),
             'replace_confirmed.accepted' => __('Confirme que quer substituir os registos pelos valores da cópia.'),
@@ -318,7 +320,7 @@ class DataImportController extends Controller
         }
 
         try {
-            $imported = $this->executor->execute($dataImport, $request->user(), $recover, $validated['plan_fingerprint'] ?? null, $validated['replace_fingerprint'] ?? null);
+            $imported = $this->executor->execute($dataImport, $request->user(), $recover, $validated['plan_fingerprint'] ?? null, $validated['replace'] ?? []);
         } catch (SelfAssessmentReadOnlyException $exception) {
             // The mode was switched on between the check above and the write:
             // the same refusal, and still not a failure.

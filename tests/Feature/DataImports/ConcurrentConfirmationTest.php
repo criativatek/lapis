@@ -46,7 +46,7 @@ class ConcurrentConfirmationTest extends TestCase
         {
             public function __construct(private readonly ExecuteDataImport $real) {}
 
-            public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null): DataImport
+            public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null, array $replace = []): DataImport
             {
                 $this->real->execute($import, $actor, $recover, $expectedFingerprint);
 
@@ -77,7 +77,7 @@ class ConcurrentConfirmationTest extends TestCase
         {
             public function __construct(private readonly ExecuteDataImport $real) {}
 
-            public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null): DataImport
+            public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null, array $replace = []): DataImport
             {
                 $this->real->execute($import, $actor, $recover, $expectedFingerprint);
 
@@ -129,7 +129,7 @@ class ConcurrentConfirmationTest extends TestCase
         {
             public function __construct() {}
 
-            public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null): DataImport
+            public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null, array $replace = []): DataImport
             {
                 throw new \RuntimeException('Falha técnica fictícia.');
             }

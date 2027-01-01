@@ -642,7 +642,9 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
             { instruments: tally({ conflict: 1, changed: 1 }) },
         );
 
-        expect(wrapper.text()).toContain('Alterado (fica a versão atual)');
+        expect(wrapper.text()).toContain(
+            'Alterado (fica a versão atual, salvo o que escolher repor)',
+        );
         expect(wrapper.text()).toContain('Os dados diferem.');
     });
 

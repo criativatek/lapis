@@ -161,25 +161,51 @@ class RestoreWithReplacementTest extends TestCase
     public function with_the_option_and_the_confirmation_the_backup_values_come_back_and_are_audited(): void
     {
         $import = $this->uploadBackup($this->backup, $this->organization, $this->teacher);
-        $fingerprint = $this->preview($import)['replacement']['fingerprint'];
+        $fingerprint = collect($this->preview($import)['replacement']['domains'])->pluck('fingerprint', 'domain')->all();
 
-        $this->confirm($import, ['replace_fingerprint' => $fingerprint, 'replace_confirmed' => '1'])->assertSessionHasNoErrors();
+        $this->confirm($import, ['replace' => $fingerprint, 'replace_confirmed' => '1'])->assertSessionHasNoErrors();
 
         $this->assertSame(['points' => '8', 'comment' => 'Resolveu a Q2 com um método próprio.', 'record' => 'Explicou a resolução ao grupo.'], $this->current());
         $this->assertSame(DataImportStatus::Imported, $import->fresh()->status);
-        $this->assertSame(['student_item_scores' => 1, 'instrument_student_comments' => 1, 'evidence_records' => 1], $import->fresh()->summary['replaced']);
+        $this->assertEquals(['student_item_scores' => 1, 'instrument_student_comments' => 1, 'evidence_records' => 1], $import->fresh()->summary['replaced'], 'O MySQL reordena as chaves JSON.');
 
         $event = AuditEvent::withoutGlobalScope('organization')->where('event', 'data_import.replaced')->firstOrFail();
-        $this->assertSame(['student_item_scores' => 1, 'instrument_student_comments' => 1, 'evidence_records' => 1], $event->properties['replaced']);
+        $this->assertEquals(['student_item_scores' => 1, 'instrument_student_comments' => 1, 'evidence_records' => 1], $event->properties['replaced']);
+    }
+
+    /** One box per domain: choosing the scores leaves the comment and the record as they are. */
+    #[Test]
+    public function only_the_chosen_domains_are_replaced(): void
+    {
+        $import = $this->uploadBackup($this->backup, $this->organization, $this->teacher);
+        $fingerprints = collect($this->preview($import)['replacement']['domains'])->pluck('fingerprint', 'domain')->all();
+
+        $this->confirm($import, ['replace' => ['student_item_scores' => $fingerprints['student_item_scores']], 'replace_confirmed' => '1'])->assertSessionHasNoErrors();
+
+        $this->assertSame(['points' => '8', 'comment' => 'Texto escrito por cima.', 'record' => 'Apagado sem querer.'], $this->current());
+        $this->assertEquals(['student_item_scores' => 1, 'instrument_student_comments' => 0, 'evidence_records' => 0], $import->fresh()->summary['replaced'], 'O MySQL reordena as chaves JSON.');
+    }
+
+    /** A fingerprint of another domain, or a domain the preview did not offer, is refused. */
+    #[Test]
+    public function a_fingerprint_that_does_not_belong_to_the_domain_is_refused(): void
+    {
+        $import = $this->uploadBackup($this->backup, $this->organization, $this->teacher);
+        $fingerprints = collect($this->preview($import)['replacement']['domains'])->pluck('fingerprint', 'domain')->all();
+
+        $this->confirm($import, ['replace' => ['student_item_scores' => $fingerprints['evidence_records']], 'replace_confirmed' => '1'])->assertSessionHasErrors('import');
+        $this->confirm($import, ['replace' => ['classifications' => 'x'], 'replace_confirmed' => '1'])->assertSessionHasErrors('replace');
+
+        $this->assertSame('2', $this->current()['points']);
     }
 
     #[Test]
     public function the_option_without_the_explicit_confirmation_is_refused_and_nothing_changes(): void
     {
         $import = $this->uploadBackup($this->backup, $this->organization, $this->teacher);
-        $fingerprint = $this->preview($import)['replacement']['fingerprint'];
+        $fingerprint = collect($this->preview($import)['replacement']['domains'])->pluck('fingerprint', 'domain')->all();
 
-        $this->confirm($import, ['replace_fingerprint' => $fingerprint])->assertSessionHasErrors('replace_confirmed');
+        $this->confirm($import, ['replace' => $fingerprint])->assertSessionHasErrors('replace_confirmed');
 
         $this->assertSame(['points' => '2', 'comment' => 'Texto escrito por cima.', 'record' => 'Apagado sem querer.'], $this->current());
         $this->assertSame(DataImportStatus::Validated, $import->fresh()->status);
@@ -189,12 +215,12 @@ class RestoreWithReplacementTest extends TestCase
     public function a_preview_that_no_longer_describes_the_account_is_refused(): void
     {
         $import = $this->uploadBackup($this->backup, $this->organization, $this->teacher);
-        $fingerprint = $this->preview($import)['replacement']['fingerprint'];
+        $fingerprint = collect($this->preview($import)['replacement']['domains'])->pluck('fingerprint', 'domain')->all();
 
         // Entre a pré-visualização e a confirmação, o professor corrige o comentário à mão.
         $this->inOrganization($this->organization, fn () => InstrumentStudentComment::query()->firstOrFail()->update(['body' => 'Resolveu a Q2 com um método próprio.']));
 
-        $this->confirm($import, ['replace_fingerprint' => $fingerprint, 'replace_confirmed' => '1'])->assertSessionHasErrors('import');
+        $this->confirm($import, ['replace' => $fingerprint, 'replace_confirmed' => '1'])->assertSessionHasErrors('import');
 
         $this->assertSame('2', $this->current()['points']);
         $this->assertSame(DataImportStatus::Validated, $import->fresh()->status);
@@ -205,19 +231,19 @@ class RestoreWithReplacementTest extends TestCase
     public function a_failure_halfway_through_the_replacement_puts_everything_back(): void
     {
         $import = $this->uploadBackup($this->backup, $this->organization, $this->teacher);
-        $fingerprint = $this->preview($import)['replacement']['fingerprint'];
+        $fingerprint = collect($this->preview($import)['replacement']['domains'])->pluck('fingerprint', 'domain')->all();
         $before = $this->tenantState($this->organization);
 
         // As pontuações já foram substituídas quando o registo falha.
         $this->app->bind(ApplyReplacements::class, fn ($app) => new class($app->make(RecordScores::class), $app->make(AuditLog::class)) extends ApplyReplacements
         {
-            protected function record(int $id, string $description): void
+            protected function record(int $id, string $description, array $expected): void
             {
                 throw new RuntimeException('Falha simulada a meio da substituição.');
             }
         });
 
-        $this->confirm($import, ['replace_fingerprint' => $fingerprint, 'replace_confirmed' => '1'])->assertSessionHasErrors('import');
+        $this->confirm($import, ['replace' => $fingerprint, 'replace_confirmed' => '1'])->assertSessionHasErrors('import');
 
         $this->assertSame(['points' => '2', 'comment' => 'Texto escrito por cima.', 'record' => 'Apagado sem querer.'], $this->current());
         $this->assertSame($before, $this->tenantState($this->organization));
@@ -229,11 +255,11 @@ class RestoreWithReplacementTest extends TestCase
     public function a_failure_after_the_replacement_puts_everything_back(): void
     {
         $import = $this->uploadBackup($this->backup, $this->organization, $this->teacher);
-        $fingerprint = $this->preview($import)['replacement']['fingerprint'];
+        $fingerprint = collect($this->preview($import)['replacement']['domains'])->pluck('fingerprint', 'domain')->all();
 
         $this->mock(WritePersonalPlanning::class, fn ($mock) => $mock->shouldReceive('write')->andThrow(new RuntimeException('Falha simulada depois da substituição.')));
 
-        $this->confirm($import, ['replace_fingerprint' => $fingerprint, 'replace_confirmed' => '1'])->assertSessionHasErrors('import');
+        $this->confirm($import, ['replace' => $fingerprint, 'replace_confirmed' => '1'])->assertSessionHasErrors('import');
 
         $this->assertSame(['points' => '2', 'comment' => 'Texto escrito por cima.', 'record' => 'Apagado sem querer.'], $this->current());
     }
@@ -313,7 +339,7 @@ class RestoreWithReplacementTest extends TestCase
         $this->assertFalse($props['plan']['can_confirm']);
         $this->assertSame(3, $props['replacement']['total']);
 
-        $this->confirm($second, ['replace_fingerprint' => $props['replacement']['fingerprint'], 'replace_confirmed' => '1'])->assertSessionHasNoErrors();
+        $this->confirm($second, ['replace' => collect($props['replacement']['domains'])->pluck('fingerprint', 'domain')->all(), 'replace_confirmed' => '1'])->assertSessionHasNoErrors();
         $this->assertSame('8', $this->current()['points']);
         $this->assertSame(ResultState::Assessed, $this->inOrganization($this->organization, fn () => $this->anaScoreOn('Q1')->result_state));
     }

@@ -316,17 +316,17 @@ const summaryGroups: {
             {
                 key: 'replaced.student_item_scores',
                 label: 'Pontuações por questão',
-                unit: 'substituídas',
+                unit: 'substituída(s)',
             },
             {
                 key: 'replaced.instrument_student_comments',
                 label: 'Comentários sobre alunos',
-                unit: 'substituídos',
+                unit: 'substituído(s)',
             },
             {
                 key: 'replaced.evidence_records',
                 label: 'Texto de registos',
-                unit: 'substituídos',
+                unit: 'substituído(s)',
             },
         ],
     },
@@ -638,6 +638,7 @@ type Replacement = {
         domain: string;
         label: string;
         count: number;
+        fingerprint: string;
         examples: { label: string; current: string; backup: string }[];
         refused: { reason: string; count: number }[];
     }[];
@@ -1059,20 +1060,44 @@ watch(
     },
 );
 
-// The restore with replacement — an express option, off by default, with its own box.
-const replacementTotal = computed(() => props.replacement?.total ?? 0);
-const replaceOptIn = ref(false);
+// The restore with replacement — an express option, off by default, one box per domain.
+const replaceSelection = ref<Record<string, boolean>>({});
 
 watch(
     () => props.replacement?.fingerprint,
     () => {
-        replaceOptIn.value = false;
+        replaceSelection.value = {};
     },
 );
 
-const replacing = computed(
-    () => replaceOptIn.value && replacementTotal.value > 0,
+const chosenReplacements = computed(() =>
+    (props.replacement?.domains ?? []).filter(
+        (domain) =>
+            domain.count > 0 && replaceSelection.value[domain.domain] === true,
+    ),
 );
+const replacementTotal = computed(() =>
+    chosenReplacements.value.reduce((sum, domain) => sum + domain.count, 0),
+);
+const replacing = computed(() => replacementTotal.value > 0);
+
+function setReplace(domain: string, checked: boolean | 'indeterminate'): void {
+    replaceSelection.value = {
+        ...replaceSelection.value,
+        [domain]: checked === true,
+    };
+}
+
+const backupDate = computed(() => {
+    const iso = props.dataImport.source_generated_at;
+
+    return iso
+        ? new Date(iso).toLocaleString('pt-PT', {
+              dateStyle: 'short',
+              timeStyle: 'short',
+          })
+        : null;
+});
 
 const canSubmit = computed(
     () =>
@@ -1097,7 +1122,7 @@ function conflictOf(counts: Counts | undefined): number {
 const confirmForm = useForm<{
     plan_fingerprint: string | null;
     recover: RecoverPayload;
-    replace_fingerprint?: string;
+    replace?: Record<string, string>;
     replace_confirmed?: boolean;
 }>({ plan_fingerprint: null, recover: emptyRecover() });
 
@@ -1118,10 +1143,15 @@ function confirmImport(): void {
         assessment_profiles: [...recoverSelection.value.assessment_profiles],
     };
     confirmForm.transform((data) =>
-        replacing.value && props.replacement
+        replacing.value
             ? {
                   ...data,
-                  replace_fingerprint: props.replacement.fingerprint,
+                  replace: Object.fromEntries(
+                      chosenReplacements.value.map((domain) => [
+                          domain.domain,
+                          domain.fingerprint,
+                      ]),
+                  ),
                   replace_confirmed: true,
               }
             : {
@@ -1503,7 +1533,8 @@ const headingDescription = computed(() => {
                     </li>
                     <li>
                         <strong>Alterados:</strong> já existem na conta com
-                        dados diferentes; mantém-se a versão atual.
+                        dados diferentes; mantém-se a versão atual, salvo o que
+                        escolher repor abaixo.
                     </li>
                     <li>
                         <strong>Eliminados:</strong> foram eliminados na conta
@@ -1871,7 +1902,8 @@ const headingDescription = computed(() => {
                     >
                         <strong>{{ issueLabel(entry) }}</strong> —
                         <template v-if="entry.row.changed"
-                            >Alterado (fica a versão atual) ·
+                            >Alterado (fica a versão atual, salvo o que escolher
+                            repor) ·
                         </template>
                         {{ entry.row.reason }}
                     </li>
@@ -1895,21 +1927,38 @@ const headingDescription = computed(() => {
                 <h2 class="font-medium">Registos alterados depois da cópia</h2>
                 <p class="text-muted-foreground">
                     Por omissão, o restauro só acrescenta o que falta e deixa
-                    ficar o que está hoje na conta. Se alterou alguma coisa por
-                    engano depois de fazer a cópia, pode também repor os valores
-                    da cópia nestes registos.
+                    ficar o que está hoje na conta.
+                    <template v-if="backupDate"
+                        >Esta cópia é de {{ backupDate }}.</template
+                    >
+                    Se alterou alguma coisa por engano desde então, pode repor
+                    os valores da cópia, escolhendo o que quer repor.
                 </p>
                 <div
                     v-for="domain in replacement.domains"
                     :key="domain.domain"
-                    class="space-y-1.5"
+                    class="space-y-1.5 border-t border-border pt-3"
                     data-test="replace-domain"
                 >
-                    <h3 class="font-medium">
-                        {{ domain.label }}:
-                        <strong>{{ domain.count }}</strong>
-                        a repor
-                    </h3>
+                    <div v-if="domain.count > 0" class="flex items-start gap-2">
+                        <Checkbox
+                            :id="`replace-${domain.domain}`"
+                            :data-test="`replace-opt-in-${domain.domain}`"
+                            :model-value="
+                                replaceSelection[domain.domain] === true
+                            "
+                            @update:model-value="
+                                (checked) => setReplace(domain.domain, checked)
+                            "
+                        />
+                        <Label
+                            :for="`replace-${domain.domain}`"
+                            class="leading-snug"
+                            >{{ domain.label }}: repor os valores da cópia em
+                            {{ domain.count }}</Label
+                        >
+                    </div>
+                    <h3 v-else class="font-medium">{{ domain.label }}</h3>
                     <ul
                         v-if="domain.examples.length > 0"
                         class="list-inside list-disc space-y-0.5 text-muted-foreground"
@@ -1918,14 +1967,20 @@ const headingDescription = computed(() => {
                             v-for="(example, index) in domain.examples"
                             :key="index"
                         >
-                            {{ example.label }} — hoje
-                            <strong class="text-foreground">{{
-                                example.current
-                            }}</strong
-                            >; na cópia
-                            <strong class="text-foreground">{{
-                                example.backup
-                            }}</strong>
+                            {{ example.label }}
+                            <template v-if="example.current !== ''">
+                                — hoje
+                                <strong class="text-foreground">{{
+                                    example.current
+                                }}</strong
+                                >; na cópia
+                                <strong class="text-foreground">{{
+                                    example.backup
+                                }}</strong>
+                            </template>
+                            <template v-else>
+                                — o texto de hoje é diferente do da cópia
+                            </template>
                         </li>
                     </ul>
                     <p
@@ -1947,36 +2002,25 @@ const headingDescription = computed(() => {
                         </li>
                     </ul>
                 </div>
-                <template v-if="replacementTotal > 0">
-                    <div class="flex items-start gap-2 pt-1">
-                        <Checkbox
-                            id="replace-opt-in"
-                            data-test="replace-opt-in"
-                            :model-value="replaceOptIn"
-                            @update:model-value="
-                                (checked) => (replaceOptIn = checked === true)
-                            "
-                        />
-                        <Label for="replace-opt-in" class="leading-snug"
-                            >Quero substituir estes
-                            {{ replacementTotal }} registo(s) pelos valores da
-                            cópia</Label
-                        >
-                    </div>
-                    <p
-                        v-if="replaceOptIn"
-                        class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
-                        data-test="replace-warning"
+                <p
+                    v-if="replacing"
+                    class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                    data-test="replace-warning"
+                >
+                    Os valores de hoje do que escolheu são trocados pelos da
+                    cópia, incluindo correções que tenha feito de propósito
+                    desde então, e só os recupera com uma cópia feita antes. Se
+                    quiser guardá-los, faça primeiro uma cópia em
+                    <a
+                        href="/data-exports"
+                        target="_blank"
+                        rel="noopener"
+                        class="underline"
+                        >Exportar os meus dados</a
                     >
-                        Os valores de hoje destes registos são trocados pelos da
-                        cópia e só os recupera com uma cópia feita antes. Se
-                        quiser guardá-los, faça primeiro uma cópia em
-                        <Link href="/data-exports" class="underline"
-                            >Exportar os meus dados</Link
-                        >. Se alguma coisa falhar durante o restauro, nada é
-                        gravado.
-                    </p>
-                </template>
+                    (abre noutro separador). Se alguma coisa falhar durante o
+                    restauro, nada é gravado.
+                </p>
             </div>
 
             <!-- Why a confirmation did not import: a failure, or restores
@@ -2032,10 +2076,10 @@ const headingDescription = computed(() => {
                                     >.
                                 </template>
                                 <template v-if="replacing"
-                                    >Serão substituídos
-                                    {{ replacementTotal }} registo(s) pelos
-                                    valores da cópia; o resto dos dados
-                                    existentes não muda.</template
+                                    >Serão repostos os valores da cópia em
+                                    {{ replacementTotal }} registo(s) que
+                                    escolheu; o resto dos dados existentes não
+                                    muda.</template
                                 >
                                 <template v-else
                                     >Os dados existentes não serão

@@ -88,6 +88,7 @@ const REPLACEMENT = {
             domain: 'student_item_scores',
             label: 'Pontuações por questão',
             count: 1,
+            fingerprint: 'fp-scores',
             examples: [
                 {
                     label: '«Ficha», questão Q1, 7.º A, aluno n.º 1',
@@ -101,11 +102,12 @@ const REPLACEMENT = {
             domain: 'evidence_records',
             label: 'Texto de registos',
             count: 1,
+            fingerprint: 'fp-records',
             examples: [
                 {
-                    label: 'Observação de 21/10/2025, 7.º A',
-                    current: 'texto atual',
-                    backup: 'texto da cópia',
+                    label: 'Observação de 21/10/2025, 7.º A, aluno n.º 1',
+                    current: '',
+                    backup: '',
                 },
             ],
             refused: [{ reason: 'Turma arquivada.', count: 2 }],
@@ -126,8 +128,13 @@ describe('restore with replacement', () => {
         const wrapper = mountWith(REPLACEMENT);
         const section = wrapper.find('[data-test="restore-replace"]');
 
-        expect(section.text()).toContain('Pontuações por questão: 1 a repor');
+        expect(section.text()).toContain(
+            'Pontuações por questão: repor os valores da cópia em 1',
+        );
         expect(section.text()).toContain('hoje 2 pontos; na cópia 8 pontos');
+        expect(section.text()).toMatch(
+            /aluno n\.º 1\s+— o texto de hoje é diferente do da cópia/,
+        );
         expect(section.text()).toContain(
             'Ficam como estão: 2 — Turma arquivada.',
         );
@@ -143,7 +150,9 @@ describe('restore with replacement', () => {
     it('needs the explicit box, then warns and sends the fingerprint with the confirmation', async () => {
         const wrapper = mountWith(REPLACEMENT);
 
-        await wrapper.find('[data-test="replace-opt-in"]').trigger('click');
+        await wrapper
+            .find('[data-test="replace-opt-in-student_item_scores"]')
+            .trigger('click');
         await nextTick();
 
         expect(wrapper.find('[data-test="replace-warning"]').text()).toContain(
@@ -167,15 +176,17 @@ describe('restore with replacement', () => {
         );
         expect(confirm).toBeDefined();
         expect(document.body.textContent).toContain(
-            'Serão substituídos 2 registo(s) pelos valores da cópia',
+            'Serão repostos os valores da cópia em 1 registo(s) que escolheu',
         );
         confirm!.click();
 
         expect(form.post).toHaveBeenCalledOnce();
         expect(
             form.transformer({ plan_fingerprint: 'base', recover: {} }),
-        ).toMatchObject({
-            replace_fingerprint: 'abc',
+        ).toEqual({
+            plan_fingerprint: 'base',
+            recover: {},
+            replace: { student_item_scores: 'fp-scores' },
             replace_confirmed: true,
         });
     });
@@ -186,7 +197,7 @@ describe('restore with replacement', () => {
             (candidate) => 'plan_fingerprint' in candidate,
         )!;
 
-        expect(form.replace_fingerprint).toBeUndefined();
+        expect(form.replace).toBeUndefined();
         expect(form.replace_confirmed).toBeUndefined();
     });
 });

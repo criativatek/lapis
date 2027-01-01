@@ -209,7 +209,13 @@ professor alterou **depois** da cópia, a pré-visualização mostra uma secçã
     máxima, aluno que já não frequentava na data do elemento);
   - comentários sobre um aluno num elemento (`instrument_student_comments`),
     quando é o mesmo par elemento–aluno;
-  - o texto de um registo (`evidence_records.description`).
+  - o texto de um registo (`evidence_records.description`), quando é o mesmo
+    registo: o mesmo aluno, a mesma turma e o mesmo tipo que na cópia (um
+    texto nunca passa para o registo de outro aluno).
+- **Só o que é do próprio:** uma pontuação lançada, um comentário escrito ou um
+  registo criado por outro professor da turma fica como está, com o motivo.
+- **Escolha por domínio:** uma caixa por domínio, desligada; a secção diz a data
+  da cópia.
 - **Ficam de fora:** as classificações confirmadas (corrigem-se por
   retificação, que guarda a história), os relatórios finalizados, a estrutura
   (perfis, elementos, questões, turmas, alunos) e tudo o que não é um registo
@@ -221,9 +227,13 @@ professor alterou **depois** da cópia, a pré-visualização mostra uma secçã
 - **Confirmação explícita:** a caixa «Quero substituir estes N registo(s) pelos
   valores da cópia», um aviso de que os valores de hoje só se recuperam com uma
   cópia anterior (com a ligação para exportar uma antes), e a confirmação no
-  diálogo («Confirmar e substituir»). O servidor exige `replace_confirmed` e a
-  impressão digital da pré-visualização da substituição (`replace_fingerprint`);
-  se a conta mudou entretanto, recusa e nada é gravado.
+  diálogo («Confirmar e substituir»). O servidor exige `replace_confirmed` e,
+  por domínio escolhido, a impressão digital dessa parte da pré-visualização
+  (`replace[domínio]`). A impressão digital leva também o estado de hoje de cada
+  linha (versão, resumo do texto, data da última alteração): uma edição feita
+  depois da pré-visualização recusa a confirmação, e ao escrever cada linha é
+  relida trancada e comparada. Nada é gravado; a importação continua
+  confirmável.
 - **Autorização por turma:** cada registo só é substituível se quem restaura
   puder escrever nessa turma agora — `SchoolClassPolicy::assess` para
   pontuações e comentários, `writeRecords` para registos (titular ou
@@ -234,7 +244,8 @@ professor alterou **depois** da cópia, a pré-visualização mostra uma secçã
   tudo o que a confirmação escreveu, inserções incluídas, e a conta fica como
   estava. Não há ficheiros nem serviços externos envolvidos, por isso não é
   precisa uma cópia prévia para repor.
-- **Auditoria:** `data_import.replaced`, com as contagens por domínio, e
+- **Auditoria:** `data_import.replaced`, com as contagens por domínio e os ids
+  das linhas substituídas (nunca os valores nem os textos), e
   `replaced_by_domain` em `data_import.completed`; as pontuações deixam também
   o `scores.recorded` da grelha. O resumo do restauro mostra quantos foram
   substituídos.

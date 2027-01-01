@@ -42,30 +42,46 @@ use Illuminate\Support\Facades\Gate;
  * mudá-la arrastaria resultados que o professor não escolheu) e tudo o que não é um registo do
  * próprio professor.
  *
+ * SÓ O QUE É DO PRÓPRIO: uma pontuação lançada, um comentário escrito ou um registo criado por
+ * outro professor da turma não é oferecido — fica como está, com o motivo.
+ *
+ * SÓ O MESMO REGISTO: um comentário tem de ser do mesmo par elemento–aluno; um registo, do mesmo
+ * aluno, da mesma turma e do mesmo tipo que na cópia. Um texto sobre um aluno nunca vai parar ao
+ * registo de outro.
+ *
+ * O ESTADO DE HOJE FAZ PARTE DA IMPRESSÃO DIGITAL: cada alteração leva o que a linha tem agora
+ * (`expected`: a versão, um resumo do texto, a data da última alteração). Uma edição feita depois
+ * da pré-visualização muda a impressão digital e a confirmação é recusada; ao escrever, cada linha
+ * é relida trancada e comparada com isso (`ApplyReplacements`).
+ *
  * A AUTORIZAÇÃO É A DA APLICAÇÃO, POR TURMA: cada registo só é substituível se quem restaura
  * pode escrever nessa turma agora — `SchoolClassPolicy::assess` para pontuações e comentários,
  * `writeRecords` para registos (titular ou coprofessor, nunca observador, nunca numa turma
  * arquivada). As linhas vêm do plano, que já só reconhece registos da organização de destino.
  *
- * @phpstan-type Change array{domain: string, id: int, values: array<string, mixed>, label: string, current: string, backup: string, instrument_id?: int}
+ * @phpstan-type Change array{domain: string, id: int, values: array<string, mixed>, expected: array<string, mixed>, label: string, current: string, backup: string, instrument_id?: int}
  */
 class BuildReplacementPlan
 {
     public const array DOMAINS = ['student_item_scores', 'instrument_student_comments', 'evidence_records'];
 
-    private const int EXAMPLES = 5;
+    private const int EXAMPLES = 10;
 
     /** @var array<string, bool> */
     private array $abilities = [];
 
+    /** @var array<int, array<int, true>> instrument id => enrolments that refuse scores on its date */
+    private array $refusingByInstrument = [];
+
     /**
      * @param  array<string, mixed>  $canonical
      * @param  array<string, array<int, array<string, mixed>>>  $rows  o plano base (BuildImportPlan, sem seleção)
-     * @return array{total: int, fingerprint: string, domains: list<array{domain: string, label: string, count: int, examples: list<array{label: string, current: string, backup: string}>, refused: list<array{reason: string, count: int}>}>, changes: list<Change>}
+     * @return array{total: int, fingerprint: string, domains: list<array{domain: string, label: string, count: int, fingerprint: string, examples: list<array{label: string, current: string, backup: string}>, refused: list<array{reason: string, count: int}>}>, changes: list<Change>}
      */
     public function build(array $canonical, array $rows, Organization $destination, User $actor): array
     {
         $this->abilities = [];
+        $this->refusingByInstrument = [];
 
         $byDomain = [
             'student_item_scores' => $this->scores($canonical, $rows, $actor),
@@ -85,6 +101,8 @@ class BuildReplacementPlan
                 'domain' => $domain,
                 'label' => $this->domainLabel($domain),
                 'count' => count($domainChanges),
+                // One fingerprint per domain: the teacher chooses domain by domain.
+                'fingerprint' => $this->fingerprint($domainChanges),
                 'examples' => array_map(fn (array $change): array => ['label' => $change['label'], 'current' => $change['current'], 'backup' => $change['backup']], array_slice($domainChanges, 0, self::EXAMPLES)),
                 'refused' => array_map(fn (string $reason, int $count): array => ['reason' => $reason, 'count' => $count], array_keys(array_count_values($refusals)), array_count_values($refusals)),
             ];
@@ -121,7 +139,7 @@ class BuildReplacementPlan
         $scoresIn = $this->list($canonical['student_item_scores'] ?? []);
         $planned = $rows['student_item_scores'] ?? [];
         $items = $this->existingIds($rows['instrument_items'] ?? []);
-        $enrollments = $this->existingIds($rows['enrollments'] ?? []);
+        $enrollments = $this->enrollmentIds($rows['enrollments'] ?? []);
 
         /** @var list<array{0: array<string, mixed>, 1: int, 2: int}> $candidates */
         $candidates = [];
@@ -164,7 +182,7 @@ class BuildReplacementPlan
             $state = ResultState::tryFrom((string) ($row['result_state'] ?? ''));
             $points = $row['points_earned'] ?? null;
 
-            if ($state === null || $state === ResultState::Pending) {
+            if ($state === null) {
                 continue;
             }
 
@@ -172,7 +190,9 @@ class BuildReplacementPlan
                 continue;
             }
 
-            $reason = $this->refuseScore($instrument, $item, $enrollment, $state, $points, $actor);
+            $reason = $state === ResultState::Pending
+                ? (string) __('Na cópia, a célula estava por avaliar: a substituição não apaga pontuações.')
+                : $this->refuseScore($instrument, $item, $enrollment, $score, $state, $points, $actor);
             $levelId = $this->scaleLevelId($row['scale_level'] ?? null);
 
             if ($reason === null && $levelId === false) {
@@ -196,6 +216,15 @@ class BuildReplacementPlan
                     'points_earned' => $state->carriesValue() ? $points : null,
                     'scale_level_id' => $state->carriesValue() && is_int($levelId) ? $levelId : null,
                     'state_reason' => $this->stateReason($row['state_reason'] ?? null, $item, $state, $points),
+                    // `RecordScores` refuses the cell (stale) if it changed since it was read.
+                    'lock_version' => (int) $score->lock_version,
+                ],
+                'expected' => [
+                    'lock_version' => (int) $score->lock_version,
+                    'result_state' => $score->result_state->value,
+                    'points_earned' => $score->points_earned === null ? null : (string) $score->points_earned,
+                    'scale_level_id' => $score->scale_level_id,
+                    'state_reason' => $score->state_reason,
                 ],
                 'label' => $this->scoreLabel($instrument, $item, $enrollment),
                 'current' => $this->scoreText($score->result_state, $score->points_earned === null ? null : (string) $score->points_earned),
@@ -206,12 +235,16 @@ class BuildReplacementPlan
         return [$changes, $refusals];
     }
 
-    private function refuseScore(Instrument $instrument, InstrumentItem $item, Enrollment $enrollment, ResultState $state, mixed $points, User $actor): ?string
+    private function refuseScore(Instrument $instrument, InstrumentItem $item, Enrollment $enrollment, StudentItemScore $score, ResultState $state, mixed $points, User $actor): ?string
     {
         $class = $instrument->schoolClass;
 
         if (! $class instanceof SchoolClass || ! $this->can($actor, 'assess', $class)) {
             return (string) __('Não pode lançar pontuações nesta turma (só a observa, não a leciona ou está arquivada).');
+        }
+
+        if (! $this->isOwn($score->assessed_by, $actor)) {
+            return (string) __('Lançada por outro professor da turma: fica como está.');
         }
 
         if ($instrument->status === InstrumentStatus::Completed) {
@@ -222,7 +255,7 @@ class BuildReplacementPlan
             return (string) __('O elemento não aceita pontuações no estado em que está.');
         }
 
-        if (Enrollment::refusingScoresAppliedOn([$enrollment->getKey()], $instrument->applied_on)->isNotEmpty()) {
+        if (isset($this->refusingFor($instrument)[(int) $enrollment->getKey()])) {
             return (string) __('O aluno não frequentava a turma na data do elemento.');
         }
 
@@ -231,6 +264,25 @@ class BuildReplacementPlan
         }
 
         return null;
+    }
+
+    /**
+     * The enrolments of the instrument's class that refuse a score on its date — one query per
+     * instrument, not one per cell.
+     *
+     * @return array<int, true>
+     */
+    private function refusingFor(Instrument $instrument): array
+    {
+        return $this->refusingByInstrument[(int) $instrument->getKey()] ??= Enrollment::refusingScoresAppliedOn(
+            Enrollment::query()->where('class_id', $instrument->class_id)->pluck('id')->all(),
+            $instrument->applied_on,
+        )->mapWithKeys(fn (Enrollment $enrollment): array => [(int) $enrollment->getKey() => true])->all();
+    }
+
+    private function isOwn(mixed $authorId, User $actor): bool
+    {
+        return $authorId === null || (int) $authorId === (int) $actor->getKey();
     }
 
     /**
@@ -278,7 +330,7 @@ class BuildReplacementPlan
     {
         $commentsIn = collect($this->list($canonical['instrument_student_comments'] ?? []))->keyBy('ulid');
         $instruments = $this->existingIds($rows['instruments'] ?? [], ['existing', 'conflict']);
-        $enrollments = $this->existingIds($rows['enrollments'] ?? []);
+        $enrollments = $this->enrollmentIds($rows['enrollments'] ?? []);
         $conflicts = collect($rows['instrument_student_comments'] ?? [])->where('classification', 'conflict')->filter(fn (array $row): bool => isset($row['existing_id']));
 
         if ($conflicts->isEmpty()) {
@@ -322,6 +374,12 @@ class BuildReplacementPlan
                 continue;
             }
 
+            if (! $this->isOwn($comment->updated_by ?? $comment->created_by, $actor)) {
+                $refusals[] = (string) __('Escrito por outro professor da turma: fica como está.');
+
+                continue;
+            }
+
             if ($instrument->status === InstrumentStatus::Cancelled) {
                 $refusals[] = (string) __('O elemento está anulado: reverta a anulação antes de substituir o comentário.');
 
@@ -332,9 +390,10 @@ class BuildReplacementPlan
                 'domain' => 'instrument_student_comments',
                 'id' => (int) $comment->getKey(),
                 'values' => ['body' => $file['body']],
-                'label' => __('«:instrument», :class, aluno n.º :number', ['instrument' => $instrument->title, 'class' => $class->label, 'number' => (string) ($enrollment->class_number ?? '—')]),
-                'current' => __('texto atual'),
-                'backup' => __('texto da cópia'),
+                'expected' => ['lock_version' => (int) $comment->lock_version, 'body' => hash('sha256', (string) $comment->body)],
+                'label' => (string) __('«:instrument», :class, aluno n.º :number', ['instrument' => $instrument->title, 'class' => $class->label, 'number' => (string) ($enrollment->class_number ?? '—')]),
+                'current' => '',
+                'backup' => '',
             ];
         }
 
@@ -349,13 +408,15 @@ class BuildReplacementPlan
     private function records(array $canonical, array $rows, User $actor): array
     {
         $recordsIn = collect($this->list($canonical['evidence_records'] ?? []))->keyBy('ulid');
+        $classes = $this->existingIds($rows['classes'] ?? [], ['existing', 'conflict']);
+        $enrollments = $this->enrollmentIds($rows['enrollments'] ?? []);
         $conflicts = collect($rows['evidence_records'] ?? [])->where('classification', 'conflict')->filter(fn (array $row): bool => isset($row['existing_id']));
 
         if ($conflicts->isEmpty()) {
             return [[], []];
         }
 
-        $existing = EvidenceRecord::query()->whereKey($conflicts->pluck('existing_id'))->with('schoolClass')->get()->keyBy('id');
+        $existing = EvidenceRecord::query()->whereKey($conflicts->pluck('existing_id'))->with(['schoolClass', 'enrollment'])->get()->keyBy('id');
         $changes = [];
         $refusals = [];
 
@@ -373,8 +434,27 @@ class BuildReplacementPlan
                 continue;
             }
 
+            // The SAME record: the same student, class and kind as in the backup. A record moved to
+            // another student (or class, or kind) since the copy never receives the old text.
+            $fileEnrollment = is_string($file['enrollment_ulid'] ?? null) ? ($enrollments[$file['enrollment_ulid']] ?? -1) : null;
+            $sameRecord = ($classes[(string) ($file['class_ulid'] ?? '')] ?? null) === $record->class_id
+                && $fileEnrollment === $record->enrollment_id
+                && ($file['kind'] ?? null) === $record->kind->value;
+
+            if (! $sameRecord) {
+                $refusals[] = (string) __('O registo mudou de aluno, de turma ou de tipo depois da cópia: fica como está.');
+
+                continue;
+            }
+
             if (! $this->can($actor, 'writeRecords', $class)) {
                 $refusals[] = (string) __('Não pode escrever registos nesta turma (só a observa, não a leciona ou está arquivada).');
+
+                continue;
+            }
+
+            if (! $this->isOwn($record->created_by, $actor)) {
+                $refusals[] = (string) __('Escrito por outro professor da turma: fica como está.');
 
                 continue;
             }
@@ -383,9 +463,17 @@ class BuildReplacementPlan
                 'domain' => 'evidence_records',
                 'id' => (int) $record->getKey(),
                 'values' => ['description' => $file['description']],
-                'label' => __(':kind de :date, :class', ['kind' => $record->kind->label(), 'date' => $record->occurred_at->format('d/m/Y'), 'class' => $class->label]),
-                'current' => __('texto atual'),
-                'backup' => __('texto da cópia'),
+                'expected' => [
+                    'description' => hash('sha256', (string) $record->description),
+                    'enrollment_id' => $record->enrollment_id,
+                    'updated_at' => $record->updated_at?->toIso8601String(),
+                ],
+                'label' => (string) __(':kind de :date, :class, aluno n.º :number', [
+                    'kind' => $record->kind->label(), 'date' => $record->occurred_at->format('d/m/Y'), 'class' => $class->label,
+                    'number' => $record->enrollment_id === null ? '—' : (string) ($record->enrollment->class_number ?? '—'),
+                ]),
+                'current' => '',
+                'backup' => '',
             ];
         }
 
@@ -412,7 +500,9 @@ class BuildReplacementPlan
     private function scoreText(ResultState $state, ?string $points): string
     {
         if ($state === ResultState::Assessed && $points !== null) {
-            return str_replace('.', ',', rtrim(rtrim($points, '0'), '.')).' '.__('pontos');
+            $number = str_contains($points, '.') ? rtrim(rtrim($points, '0'), '.') : $points;
+
+            return str_replace('.', ',', $number === '' ? '0' : $number).' '.__('pontos');
         }
 
         return $state->label();
@@ -432,7 +522,8 @@ class BuildReplacementPlan
      */
     private function fingerprint(array $changes): string
     {
-        $shape = array_map(fn (array $change): array => [$change['domain'], $change['id'], hash('sha256', (string) json_encode($change['values']))], $changes);
+        // What is written AND what the row holds now: an edit made after the preview changes it.
+        $shape = array_map(fn (array $change): array => [$change['domain'], $change['id'], hash('sha256', (string) json_encode([$change['values'], $change['expected']]))], $changes);
 
         return hash('sha256', (string) json_encode($shape));
     }
@@ -453,6 +544,20 @@ class BuildReplacementPlan
         }
 
         return $ids;
+    }
+
+    /**
+     * The enrolments that already exist, including those whose state changed since the copy
+     * (`history_anchor`): the plan's dependents see them as existing, and so does this.
+     *
+     * @param  array<int, array<string, mixed>>  $planRows
+     * @return array<string, int>
+     */
+    private function enrollmentIds(array $planRows): array
+    {
+        $anchored = array_map(fn (array $row): array => ($row['history_anchor'] ?? false) === true ? ['classification' => 'existing'] + $row : $row, $planRows);
+
+        return $this->existingIds($anchored);
     }
 
     /**
