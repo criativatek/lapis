@@ -38,9 +38,9 @@ class IndividualResultsParser
         // Family and social context.
         '/\b(fam[ií]lia\w*|encarregad[oa]s? de educa[cç][aã]o (deve|devem|tem|t[eê]m|precisa\w*)|os pais|socioecon\w+)\b/iu',
         // Passing, failing, grades and any forecast of one.
-        '/\b(reten[cç][aã]o|retid[oa]|reprov\w+|aprova[cç][aã]o|aprovad[oa]|transit\w+|passar de ano|chumb\w+|em risco|nota final|nota (de )?(um|dois|tr[eê]s|quatro|cinco|\d+)|n[ií]vel (um|dois|tr[eê]s|quatro|cinco|\d+)|classifica[cç][aã]o (final|proposta|de \d)|atribuir (um|o)? ?n[ií]vel|(um|uma) (muito insuficiente|insuficiente|suficiente|excelente|muito bom)|apontam? para (um|uma|o|a) (n[ií]vel|nota|classifica\w+|\d|bom)|previs[aã]o|prev[eê]-se|(vai|dever[aá]|pode vir a) (ter|obter|chegar|alcan[cç]ar|terminar))\b/iu',
+        '/\b(reten[cç][aã]o|retid[oa]|reprov\w+|aprova[cç][aã]o|aprovad[oa]|transit\w+|passar de ano|chumb\w+|em risco|nota final|nota (de )?(um|dois|tr[eê]s|quatro|cinco|\d+)|n[ií]vel (um|dois|tr[eê]s|quatro|cinco|\d+)|classifica[cç][aã]o (final|proposta|de \d)|atribuir (um|o)? ?n[ií]vel|(um|uma) (muito insuficiente|insuficiente|suficiente|excelente|muito bom)|apontam? para (um|uma|o|a) (n[ií]vel|nota|classifica\w+|\d|bom)|previs[aã]o|prev[eê]-se|(vai|poder[aá]|dever[aá]|(pode|deve) vir a) (ter|obter|chegar|alcan[cç]ar|conseguir|atingir|terminar))\b/iu',
         // Ranking or comparison with other students.
-        '/\b((fim|topo|fundo) da turma|(melhor|pior)(es)? (aluno|da turma)|ranking|posi[cç][aã]o (na turma|em rela[cç][aã]o ([aà] turma|aos (colegas|pares)))|(em compara[cç][aã]o com|comparad[oa] com|face a|em rela[cç][aã]o a)( os| aos| as)? (colegas|pares|restantes alunos|outros alunos)|(acima|abaixo) d(os|as) (colegas|pares|restantes|demais|outros))\b/iu',
+        '/\b((fim|topo|fundo) da turma|(melhor|pior)(es)? (alunos?|da turma)|aluno (muito )?(fraco|forte)|ranking|posi[cç][aã]o (na turma|em rela[cç][aã]o ([aà] turma|aos (colegas|pares)))|(em compara[cç][aã]o com|comparad[oa] com|face a|em rela[cç][aã]o a)( os| aos| as)? (colegas|pares|restantes alunos|outros alunos)|(acima|abaixo) d(os|as) (colegas|pares|restantes|demais|outros))\b/iu',
     ];
 
     /**
@@ -50,7 +50,7 @@ class IndividualResultsParser
     private const CLASSMATES = '/\b(colegas?|(os|dos|aos) pares|(restantes|outros|demais) alunos)\b/iu';
 
     /** Not in the descriptive blocks: a coincidence is never a cause. */
-    private const CAUSE = '/\b(porque|devido a[os]?|gra[cç]as a[os]?|por causa|em consequ[eê]ncia|resultou de)\b/iu';
+    private const CAUSE = '/\b(porque|devido a[os]?|gra[cç]as a[os]?|por causa|em consequ[eê]ncia|resultou de|deve(m)?-se|resulta(m)? d[aeo]s?|fruto d[aeo]s?)\b/iu';
 
     private const TREND = '/\b(tend[eê]ncia|consistente\w*|de forma cont[ií]nua|sempre a (subir|descer))\b/iu';
 
@@ -61,8 +61,13 @@ class IndividualResultsParser
     /** Any statement that something changed: needs two comparable moments. */
     private const CHANGE = '/\b(evolu\w+)\b/iu';
 
-    /** «Ainda não é possível falar de evolução» says that nothing is known to have changed. */
-    private const DENIED = '/\bn[aã]o\b[^.]{0,40}\b(falar|base|poss[ií]vel|permite\w*)\b/iu';
+    /**
+     * «Ainda não é possível falar de evolução» says that nothing is known to have
+     * changed. ONLY THAT PIECE is set aside, and only when what is denied is
+     * itself evolution, a trend or progress: «não há base para dúvidas: Álgebra
+     * melhorou» claims a change and is checked like any other.
+     */
+    private const DENIED = '/\bn[aã]o\b[^.,;:]{0,40}?\b(falar|base|poss[ií]vel|permite\w*)\b[^.,;:]{0,30}?\b(evolu[cç]\w+|tend[eê]ncia\w*|progressos?|regress\w+)(\s+(ou|nem|e)\s+(de\s+)?(evolu[cç]\w+|tend[eê]ncia\w*|progressos?|regress\w+))*/iu';
 
     /** In a suggestion only what claims a change already happened. */
     private const HAPPENED = '/\b(melhorou|progrediu|subiu|desceu|regrediu|piorou|evoluiu|houve (um[a]? )?(regress|progress|melhori|evolu)\w*)\b/iu';
@@ -318,6 +323,14 @@ class IndividualResultsParser
     {
         [$values, $movements] = self::figuresOf($evidence);
 
+        // «passou de 43 % para 60,6 % entre o Momento 1 e o Momento 3»: the first figure is the first
+        // moment's and the second the second's, which cutting at «para» and «e» would lose.
+        $sentence = (string) preg_replace(
+            '/\bde\s+([\d,]+\s*(?:%|por cento))\s+(para|a)\s+([\d,]+\s*(?:%|por cento))\s+(?:entre|do)\s+(?:o\s+|os\s+)?momentos?\s+(\d+)\s+(?:e|para|ao?)\s+(?:o\s+)?(?:momento\s+)?(\d+)/iu',
+            'de $1 no Momento $4 para $3 no Momento $5',
+            $sentence,
+        );
+
         foreach (self::clauses($sentence, $evidence) as $clause) {
             preg_match_all('/(\d+(?:[.,]\d+)?)\s*(%|por cento|em cem|pontos)|(?<![\d,.])(\d+,\d+)/iu', $clause['text'], $found, PREG_SET_ORDER);
 
@@ -399,22 +412,23 @@ class IndividualResultsParser
             }
         }
 
-        $denied = preg_match(self::DENIED, $sentence) === 1;
+        // What is left once the pieces that deny a change are set aside: everything else is a claim.
+        $claims = (string) preg_replace(self::DENIED, ' ', $sentence);
 
         if ($descriptive) {
             if (preg_match(self::CLASSMATES, $sentence) === 1
                 || preg_match(self::CAUSE, $sentence) === 1
-                || (! $denied && ! $evidence->allowsTrend() && preg_match(self::TREND, $sentence) === 1)
+                || (! $evidence->allowsTrend() && preg_match(self::TREND, $claims) === 1)
                 || (! $evidence->mentionsClass() && preg_match('/\bturma\b/iu', $sentence) === 1)
-                || (! $denied && ! self::coherent($sentence, $evidence))
+                || ! self::coherent($claims, $evidence)
                 || ! self::attributed($sentence, $evidence)) {
                 return false;
             }
         }
 
-        if (! $denied && ! $evidence->allowsProgress()) {
+        if (! $evidence->allowsProgress()) {
             foreach ($descriptive ? [self::RISE, self::FALL, self::CHANGE] : [self::HAPPENED] as $pattern) {
-                if (preg_match($pattern, $sentence) === 1) {
+                if (preg_match($pattern, $claims) === 1) {
                     return false;
                 }
             }

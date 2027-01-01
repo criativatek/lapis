@@ -71,17 +71,52 @@ describe('IndividualAnalysisCard', () => {
         const card = mountCard(panel());
         post.mockClear();
 
+        expect(card.get('[data-test="individual-analysis-reach"]').text()).toContain('Vai ler: Todo o ano');
+
         await card.get('[data-test="individual-analysis-period"]').setValue('p2');
 
-        expect(reload).toHaveBeenCalledWith({
-            only: ['individualAnalysis'],
-            data: { analise_periodo: 'p2', analise_dominios: '', analise_turma: '0' },
-        });
+        expect(reload).toHaveBeenCalledWith(
+            expect.objectContaining({
+                only: ['individualAnalysis'],
+                replace: true,
+                data: { analise_periodo: 'p2', analise_dominios: '', analise_turma: '0' },
+            }),
+        );
 
         await card.get('[data-test="individual-analysis-class"]').setValue(true);
 
         expect(reload).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ analise_turma: '1' }) }));
         expect(post).not.toHaveBeenCalled();
+    });
+
+    it('cancels the request on its way and asks again when the choice goes back', async () => {
+        const cancel = vi.fn();
+        reload.mockReset();
+        reload.mockImplementation((options: { onCancelToken: (token: { cancel: () => void }) => void; onFinish: () => void }) => {
+            options.onCancelToken({ cancel });
+        });
+        const card = mountCard(panel());
+        const select = card.get('[data-test="individual-analysis-period"]');
+
+        await select.setValue('p2');
+        expect(card.get('[data-test="individual-analysis-reach"]').text()).toContain('A atualizar');
+        expect(card.find('[data-test="individual-analysis-run"]').exists()).toBe(false);
+
+        // Back to the whole year while p2 is still on its way.
+        await select.setValue('');
+
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(reload).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ analise_periodo: '' }) }));
+
+        // The cancelled request finishing does not end the wait for the latest one.
+        reload.mock.calls[0][0].onFinish();
+        await flushPromises();
+        expect(card.get('[data-test="individual-analysis-reach"]').text()).toContain('A atualizar');
+
+        reload.mock.calls[1][0].onFinish();
+        await flushPromises();
+        expect(card.get('[data-test="individual-analysis-reach"]').text()).toContain('Vai ler:');
+        reload.mockReset();
     });
 
     it('has no period selector when there is only one period', () => {

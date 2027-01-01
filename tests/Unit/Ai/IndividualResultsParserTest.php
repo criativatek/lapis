@@ -323,6 +323,54 @@ class IndividualResultsParserTest extends TestCase
         $this->assertSame([$strategy], $analysis?->strategies);
     }
 
+    /** @return array<string, array{string}> */
+    public static function claimsBesideADenialAndOthers(): array
+    {
+        return [
+            'denial of something else, then a rise' => ['Não é possível ignorar que Álgebra subiu bastante.'],
+            'denial of concern, then a fall' => ['Embora não haja base para preocupação, o resultado global desceu no último momento.'],
+            'denial of doubt, then an improvement' => ['Não há base para dúvidas: Álgebra melhorou muito.'],
+            'denial of stagnation' => ['Não é possível falar de estagnação, pois Álgebra subiu.'],
+            'best students' => ['É um dos melhores alunos em Números e Operações.'],
+            'worst students' => ['É dos piores alunos em Álgebra.'],
+            'label' => ['É um aluno fraco em Álgebra.'],
+            'cause: owed to' => ['A descida em Álgebra deve-se à falta de bases.'],
+            'cause: results from' => ['Os erros em Álgebra resultam de uma preparação insuficiente.'],
+            'forecast: could reach' => ['Com este ritmo, poderá chegar ao Bom no final do ano.'],
+            'forecast: should get' => ['Deverá conseguir um Bom no final.'],
+            'forecast: reach the level' => ['Poderá alcançar o nível positivo se mantiver o ritmo.'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('claimsBesideADenialAndOthers')]
+    public function a_claim_is_checked_even_beside_a_denial(string $sentence): void
+    {
+        $analysis = IndividualResultsParser::parse('SINTESE: Há resultados em dois momentos. '.$sentence, $this->attributed());
+
+        $this->assertSame('Há resultados em dois momentos.', $analysis?->summary);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function fromToBetweenMoments(): array
+    {
+        return [
+            'a rise' => ['O resultado global passou de 50 % para 55 % entre o Momento 1 e o Momento 2.'],
+            'a fall' => ['Em Álgebra, desceu de 60 % para 40 % entre o Momento 1 e o Momento 2.'],
+            'plural' => ['O resultado global passou de 50 % para 55 % entre os Momentos 1 e 2.'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('fromToBetweenMoments')]
+    public function from_one_value_to_another_between_two_moments_is_read_in_order(string $sentence): void
+    {
+        $this->assertSame($sentence, IndividualResultsParser::parse('SINTESE: '.$sentence, $this->attributed())?->summary);
+        // The same figures the other way round are not what happened.
+        $swapped = strtr($sentence, ['Momento 1' => 'Momento 2', 'Momento 2' => 'Momento 1', 'Momentos 1 e 2' => 'Momentos 2 e 1']);
+        $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$swapped, $this->attributed()));
+    }
+
     #[Test]
     public function a_block_emptied_by_the_rules_says_so(): void
     {

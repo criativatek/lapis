@@ -480,7 +480,7 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->assertNotEmpty($lines);
 
         foreach ($lines as $line) {
-            $this->assertMatchesRegularExpression('/^Média da turma( em .+)? no Momento \d: \d+,\d %\. O resultado (global do aluno|do aluno neste domínio) está (acima|abaixo|ao nível) dessa média \(aluno: \d+,\d %\)\.$/u', $line);
+            $this->assertMatchesRegularExpression('/^Média da turma( em .+)? no Momento \d: \d+ %\. O resultado (global do aluno|do aluno neste domínio) está (acima|abaixo|ao nível) dessa média \(aluno: \d+ %\)\.$/u', $line);
         }
 
         $this->assertStringNotContainsString('Média da turma', implode(' ', $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1)->facts));

@@ -45,6 +45,7 @@ watch(
     () => props.panel.enrollment_ulid,
     () => {
         reading.value = own(props.panel.result);
+        asked.value = serverKey();
         period.value = props.panel.choice.period;
         domains.value = [...props.panel.choice.domains];
         withClass.value = props.panel.choice.with_class;
@@ -65,21 +66,50 @@ watch(
     },
 );
 
-// The evidence on screen is the server's reading of the choice: asked for again whenever it changes.
-watch([period, domains, withClass], () => {
-    const { choice } = props.panel;
+/**
+ * The evidence on screen is the server's reading of the choice, asked for again
+ * whenever it changes. Compared with what was LAST ASKED, not with what the
+ * server last answered (going back to a choice while another is still on its way
+ * must ask again), and the request in flight is cancelled so that a late answer
+ * can never describe a choice that is no longer on screen.
+ */
+const keyOf = (chosenPeriod: string, chosenDomains: string[], chosenClass: boolean) => `${chosenPeriod}|${chosenDomains.join(',')}|${chosenClass ? '1' : '0'}`;
+const serverKey = () => keyOf(props.panel.choice.period, props.panel.choice.domains, props.panel.choice.with_class);
+const asked = ref(serverKey());
+const loading = ref(false);
+let inFlight: { cancel: () => void } | null = null;
 
-    if (period.value === choice.period && withClass.value === choice.with_class && domains.value.join(',') === choice.domains.join(',')) {
+watch([period, domains, withClass], () => {
+    const key = keyOf(period.value, domains.value, withClass.value);
+
+    if (key === asked.value) {
         return;
     }
+
+    asked.value = key;
+    inFlight?.cancel();
+    loading.value = true;
+    let own: { cancel: () => void } | null = null;
 
     router.reload({
         only: ['individualAnalysis'],
         data: { analise_periodo: period.value, analise_dominios: domains.value.join(','), analise_turma: withClass.value ? '1' : '0' },
+        replace: true,
+        onCancelToken: (token) => {
+            own = token;
+            inFlight = token;
+        },
+        onFinish: () => {
+            // Only the latest request ends the waiting.
+            if (inFlight === own) {
+                inFlight = null;
+                loading.value = false;
+            }
+        },
     });
 });
 
-const canRun = computed(() => props.panel.available && (props.panel.preview?.has_evidence ?? false));
+const canRun = computed(() => props.panel.available && !loading.value && (props.panel.preview?.has_evidence ?? false));
 
 const BLOCKED = 'Algumas frases foram retiradas por não cumprirem as regras.';
 
@@ -240,7 +270,8 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
             </label>
 
             <p class="mt-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground" data-test="individual-analysis-reach">
-                {{ panel.preview.reach }} Leitura de: {{ panel.preview.scope }}.
+                <template v-if="loading">A atualizar a seleção…</template>
+                <template v-else>{{ panel.preview.reach }} Vai ler: {{ panel.preview.scope }}.</template>
             </p>
 
             <details v-if="panel.available" class="mt-2 text-sm">

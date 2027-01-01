@@ -9,7 +9,6 @@ use App\Models\SchoolClass;
 use App\Services\Assessment\Ai\ClassAnalysisContext;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Services\Assessment\BuildResultsProgression;
-use App\Support\Assessment\PercentageDisplay;
 use App\Support\Privacy\DomainLabels;
 
 /**
@@ -17,8 +16,7 @@ use App\Support\Privacy\DomainLabels;
  * far as the aggregate reading of a class would show it.
  *
  * THE SAME PROTECTIONS AS `ClassAnalysisContext`. An average travels only with
- * `MINIMUM_RESULTS_PER_FIGURE` students behind THAT figure, cut to one decimal
- * as the screens show it.
+ * `MINIMUM_RESULTS_PER_FIGURE` students behind THAT figure, rounded to the unit.
  * No count, no distribution, no level, no extreme and no difference travels, so
  * there is no cell for one classmate to stand alone in and nothing to subtract:
  * with two, three or four students there is simply no class figure at all.
@@ -54,9 +52,9 @@ class BuildClassReference
                 $sentences[] = sprintf(
                     'Média da turma no %s: %s %%. O resultado global do aluno está %s dessa média (aluno: %s %%).',
                     $student['moment'],
-                    $this->shown($summary['class_average']),
+                    $this->rounded($summary['class_average']),
                     $this->beside($student['overall'], (string) $summary['class_average']),
-                    $this->shown($student['overall']),
+                    $this->rounded($student['overall']),
                 );
             }
 
@@ -69,9 +67,9 @@ class BuildClassReference
                         'Média da turma em %s no %s: %s %%. O resultado do aluno neste domínio está %s dessa média (aluno: %s %%).',
                         $domains[$ulid],
                         $student['moment'],
-                        $this->shown($row['period_average']),
+                        $this->rounded($row['period_average']),
                         $this->beside($student['domains'][$ulid], (string) $row['period_average']),
-                        $this->shown($student['domains'][$ulid]),
+                        $this->rounded($student['domains'][$ulid]),
                     );
                 }
             }
@@ -95,9 +93,12 @@ class BuildClassReference
         return (int) $studentsWithResult >= ClassAnalysisContext::MINIMUM_RESULTS_PER_FIGURE && is_numeric($average);
     }
 
-    /** One decimal, cut as every screen cuts a result — for the student and the average alike. */
-    protected function shown(mixed $value): string
+    /**
+     * To the unit, as the aggregate reading of a class sends an average — and the
+     * student's figure beside it in the same unit, so the two compare like with like.
+     */
+    protected function rounded(mixed $value): string
     {
-        return str_replace('.', ',', (string) PercentageDisplay::truncate($value));
+        return (string) (int) round((float) $value);
     }
 }
