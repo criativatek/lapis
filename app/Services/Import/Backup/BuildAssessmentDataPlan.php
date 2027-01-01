@@ -137,7 +137,8 @@ class BuildAssessmentDataPlan
     private function withoutRefusedDomain(array $rows, Collection $refused): array
     {
         return array_map(fn (array $row): array => ($row['classification'] ?? null) === 'new' && $refused->has($row['ulid'])
-            ? ['ulid' => $row['ulid'], 'classification' => 'invalid', 'reason' => $this->t('Este elemento de avaliação usa um domínio que não existe nesta organização e que só o responsável pode criar: não é restaurado.')]
+            // O título e o rótulo ficam: a pré-visualização diz que elemento não entra.
+            ? [...array_intersect_key($row, ['title' => true, 'label' => true]), 'ulid' => $row['ulid'], 'classification' => 'invalid', 'reason' => $this->t('Este elemento de avaliação usa um domínio que não existe nesta organização e que só o responsável pode criar: não é restaurado.')]
             : $row, $rows);
     }
 
