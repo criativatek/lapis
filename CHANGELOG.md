@@ -60,6 +60,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - No perfil de avaliação, o texto diz que guardar deixa a versão em preparação até escolher «Tornar disponível» na lista de perfis.
 - Na apreciação de um domínio sem proposta, na pauta e no quadro síntese, sai o rodapé que não dizia nada. Na evolução do aluno, «Sem combinação inicial segura.» passa a «Sem domínio sugerido para esta finalidade.».
 - «Exportar os meus dados» tem título próprio no separador do navegador.
+- Na Estatística da turma, a taxa de sucesso diz sobre quantos alunos foi calculada (por exemplo, «2 de 2 classificações positivas · 2 de 9 alunos com classificação»), com um aviso quando a cobertura é parcial. A «Síntese final» do relatório leva a mesma ressalva.
+- «Publicar confirmadas» abre uma confirmação que diz quantas classificações vão ser publicadas e de que período, que depois de publicada uma classificação só se altera por retificação, o que fica por publicar e quando o momento final fica consolidado.
+- Um nome por destino: os atalhos «Análise de resultados» e «Análise da turma →» passam a «Acompanhamento da turma», como o título da página e o menu.
+- Do perfil de avaliação volta-se à turma: depois de «Tornar disponível», a faixa oferece associar o perfil à turma de onde se veio, num clique. Uma turma que só tem perfis de outras disciplinas mostra «Criar ou reutilizar um perfil».
 - Na importação de dados: «Selecionar ficheiro» e «Analisar ficheiro», «cópia» em vez de «backup», plurais certos («Será criado 1 registo», «18 registos criados», «1 ignorado»), e o subtítulo deixa de dizer «antes de confirmar» depois de a importação terminar.
 
 ### Interno
