@@ -32,7 +32,10 @@ class ReleaseVoucherRedemption
         protected CurrentOrganization $currentOrganization,
     ) {}
 
-    public function release(VoucherRedemption $redemption, Organization $organization, string $reason, ?User $actor = null): void
+    /**
+     * @param  array<string, mixed>  $context  o que quem liberta acrescenta ao trilho (ex.: o pedido de teste interno que a originou)
+     */
+    public function release(VoucherRedemption $redemption, Organization $organization, string $reason, ?User $actor = null, array $context = []): void
     {
         if ($redemption->isConfirmed()) {
             throw new LogicException(
@@ -40,7 +43,7 @@ class ReleaseVoucherRedemption
             );
         }
 
-        DB::transaction(function () use ($redemption, $organization, $reason, $actor): void {
+        DB::transaction(function () use ($redemption, $organization, $reason, $actor, $context): void {
             $voucher = $redemption->voucher()->firstOrFail();
 
             $redemption->delete();
@@ -55,7 +58,7 @@ class ReleaseVoucherRedemption
                     'voucher_id' => $voucher->getKey(),
                     'redemption_ulid' => $redemption->ulid,
                     'reason' => $reason,
-                ],
+                ] + $context,
             ));
         });
     }

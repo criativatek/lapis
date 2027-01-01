@@ -43,6 +43,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
 use App\Support\Retention\ResolveSelectedAcademicYear;
+use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
@@ -262,7 +263,8 @@ class ClassController extends Controller
         // E13, D7: quais alunos desta turma têm hoje um acompanhamento — só com a área e só
         // acompanhamentos VIGENTES (os terminados não se mostram à turma), numa consulta,
         // seja qual for o tamanho da turma. `null` sem a área: a página não muda.
-        $accompaniedStudents = $this->entitlements->allows('accompaniment')
+        // Numa sessão de suporte, a marca «acompanhado» não se mostra (área reservada).
+        $accompaniedStudents = $this->entitlements->allows('accompaniment') && ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)
             ? Accompaniment::query()->current()
                 ->whereIn('student_id', $class->activeEnrollments()->select('student_id'))
                 ->pluck('student_id')->flip()
@@ -753,7 +755,13 @@ class ClassController extends Controller
 
         $wasActive = $class->status === ClassStatus::Active;
 
-        $class->update(['status' => ClassStatus::Active]);
+        $this->service->reopening(
+            $class,
+            function () use ($class): void {
+                $class->update(['status' => ClassStatus::Active]);
+            },
+            'Não é possível ativar a turma «:label»: o plano permite :limit turmas (ativas ou em preparação) e esse número já foi atingido. Os dados da turma mantêm-se. Para a ativar, arquive primeiro outra turma.',
+        );
 
         if (! $wasActive) {
             $this->audit->record(
@@ -795,7 +803,7 @@ class ClassController extends Controller
             'class.restored',
             $class,
             $this->user(),
-            "Turma {$class->label} restaurada.",
+            "Turma {$class->label} reativada.",
             ['class_id' => $class->id],
         );
 
@@ -963,7 +971,7 @@ class ClassController extends Controller
             ['instruments', 'Novo elemento de avaliação', "/classes/{$ulid}/instruments/create", $canWrite && $writable('instruments')],
             ['classifications', 'Classificações', "/classes/{$ulid}/classifications", $readable('results')],
             ['evaluation-sheet', 'Pauta', "/classes/{$ulid}/pauta-avaliacao", $readable('results')],
-            ['results', 'Análise de resultados', "/classes/{$ulid}/results/estatistica", $readable('results')],
+            ['results', 'Acompanhamento da turma', "/classes/{$ulid}/results/estatistica", $readable('results')],
             ['records', 'Registos', "/classes/{$ulid}/records", $readable('records')],
             ['interventions', 'Estratégias e medidas', "/classes/{$ulid}/interventions", $readable('interventions')],
             ['self-assessments', 'Autoavaliação', "/classes/{$ulid}/self-assessments", $readable('self_assessments')],

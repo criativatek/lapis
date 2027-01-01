@@ -24,6 +24,8 @@ const reasons: Record<string, string> = {
     model_missing: 'Falta indicar o modelo.',
     fake_in_production: 'O fornecedor simulado não pode ser usado em produção.',
     provider_not_approved: 'O fornecedor em vigor não está aprovado.',
+    provider_not_listed:
+        'O fornecedor em vigor ainda não consta da lista de subcontratantes em vigor.',
 };
 
 const state = computed(() =>

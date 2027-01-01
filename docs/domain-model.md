@@ -415,6 +415,13 @@ avaliação». São a mesma coisa.
 - **`instrument_items`** (§4.2): as questões, com cotação, modo de pontuação,
   marca de bónus e `criterion_note` (comentário privado do professor sobre a
   questão; acompanha a grelha quando esta é copiada para outra turma).
+  **Conteúdo ou aprendizagem (P8.1, D1).** `label` (≤500, facultativo) é a
+  linha «Conteúdo» da grelha e do formulário: o conteúdo ou a aprendizagem que a
+  questão (ou critério de rubrica) avalia, em texto livre, sem lista nacional
+  fechada nem campo novo. Já alimenta a «Análise por questão» («Por conteúdo»),
+  a importação de grelhas e a cópia de segurança. As sugestões vêm da própria
+  turma e das outras turmas da mesma disciplina onde o professor leciona (não as
+  que só observa), na mesma organização.
   **Bónus no motor v1.2** (`CalculationEngine::VERSION`; adenda definitiva do
   bónus e DEC-RESP-20261224-C/D). O limite é por aluno × elemento × domínio: o
   bónus soma ao numerador, nunca ao denominador, e só até à margem
@@ -871,6 +878,22 @@ levar só designações. Os leitores são uma lista fechada, verificada por test
 - **`report_library_entries`**: biblioteca de dificuldades, estratégias e
   objetivos, partilhada com os Relatórios. A medida guarda cópia do texto
   escolhido, não uma ligação.
+  **Descritores pessoais (P8.2, D2).** A mesma tabela guarda a biblioteca
+  pessoal de descritores: `kind` `descriptor_consolidated`,
+  `descriptor_difficulty` ou `descriptor_guidance` (`DescriptorDimension`),
+  `user_id` (o dono; `cascade`), `label` (o texto, ≤200, em claro: um texto
+  pedagógico; uma guarda de melhor esforço contra nomes de alunos recusa o nome de
+  um aluno das turmas do autor escrito com maiúscula e pede confirmação quando a
+  palavra está em minúsculas), `descriptor_key` (o texto normalizado, com índice
+  único por organização, dono e tipo), `shared_at`
+  (partilhado com a escola, só numa instituição) e `archived_at` (arquivar nunca
+  apaga). Lê-se só por `descriptorsVisibleTo()` (os do próprio e os partilhados
+  por quem ainda é membro ativo da organização);
+  os leitores dos tipos antigos nunca os veem. O seletor rápido do editor da
+  observação de um aluno **copia** o texto para a observação: alterar ou arquivar
+  o descritor não muda o que já foi escrito. Cópia de segurança: esquema 61
+  (`descriptors`). Encerramento de uma conta pessoal: os descritores dessa conta
+  saem.
 
 O catálogo legal (hoje, as medidas do Decreto-Lei n.º 54/2018) **vive em código
 versionado, não em tabelas**: ver [legal-frameworks.md](legal-frameworks.md).
@@ -1199,6 +1222,15 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   secções alteradas.
 - **`enrollment_characterisation_source_measures`**: medidas reconhecidas numa
   importação.
+- A redação das letras das medidas: o lote (`characterisation_import_batches`)
+  e cada medida de origem guardam em `legal_framework_code` a redação do
+  DL 54/2018 pela qual o ficheiro foi lido. As letras das medidas universais
+  mudaram com o DL 208/2026 e um documento não diz de quando é: a
+  pré-visualização lê o ficheiro pelas duas redações e, se alguma linha muda de
+  medida, o professor indica de quando é o documento (sugere-se a redação do
+  início do ano letivo da turma). As medidas criadas ficam datadas pela data de
+  referência dessa redação. A confirmação recusa se a redação mudar desde a
+  pré-visualização. Nas importações anteriores a coluna fica a `NULL`.
 - **`class_notebook_entries`**: caderno da turma. Registos do professor sobre a
   turma enquanto grupo, com autor, eliminação lógica e `lock_version`.
 

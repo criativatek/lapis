@@ -24,11 +24,15 @@ describe('public navigation', () => {
         });
     });
 
-    it('links the footer to the resources index and all three guides', () => {
-        expect(RESOURCE_NAV).toHaveLength(4);
+    it('links the footer to the resources index, all three guides and the school presentation', () => {
+        expect(RESOURCE_NAV).toHaveLength(5);
         expect(RESOURCE_NAV[0]).toEqual({
             label: 'Todos os guias',
             href: '/recursos',
+        });
+        expect(RESOURCE_NAV.at(-1)).toEqual({
+            label: 'Apresentar à minha escola',
+            href: '/recursos/apresentar-a-minha-escola',
         });
     });
 });

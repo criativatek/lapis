@@ -159,7 +159,7 @@ class ResultsAnalysisNotesPortabilityTest extends TestCase
 
     private function uploadInto(UploadedFile $file, User $actor, Organization $organization): DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 
@@ -206,8 +206,8 @@ class ResultsAnalysisNotesPortabilityTest extends TestCase
 
         // Schema v14 added the class notebook on top; the v13 collection and
         // its documented shape are exactly what they were.
-        $this->assertSame(60, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(60, $backup['schema_version']);
+        $this->assertSame(62, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(62, $backup['schema_version']);
         $this->assertContains('results_analysis_notes', $backup['capabilities']);
         $this->assertNotEmpty($backup['results_analysis_notes']);
 

@@ -88,7 +88,10 @@ class CaptureEvaluationSheet
      *  - `$extraWarnings` — what was incomplete ABOUT THE EXPORT itself, in the
      *    same sentences the rest of the payload speaks, so `warning_count` goes
      *    on being exactly `count($payload['warnings'])` and history has nothing
-     *    to reconcile;
+     *    to reconcile. One exception: when a personal account is closed,
+     *    `AnonymiseClosedAccount` empties `payload.warnings` (each warning names
+     *    a student) and keeps `warning_count`, so the two no longer match on a
+     *    reduced sheet (`payload.erased`);
      *  - `$file` — where the produced file lives and the checksum of its bytes.
      *
      * @param  list<string>  $extraWarnings

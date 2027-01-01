@@ -18,7 +18,7 @@ class TeachingEntryTest extends TestCase
 
     private function prefer(?TeachingLevels $levels, bool $enabled = true): void
     {
-        config(['lapis.higher_education.self_service_enabled' => $enabled]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => $enabled]);
         $this->higherUnit(0);
         // Montar a UC deixou a sessão no superior: cada ensaio começa numa sessão nova.
         session()->forget(self::SESSION);
@@ -78,7 +78,7 @@ class TeachingEntryTest extends TestCase
 
     public function test_without_access_to_higher_education_nobody_is_redirected(): void
     {
-        config(['lapis.higher_education.self_service_enabled' => true]);
+        config(['lapis.legal.higher_education_effective_from' => '2020-01-01', 'lapis.higher_education.self_service_enabled' => true]);
         [$teacher, $organization] = $this->personalAccount('Docente Fictícia Sem Acesso');
         $teacher->forceFill(['teaching_levels' => TeachingLevels::Higher])->save();
         $this->actAs($teacher, $organization);

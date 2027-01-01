@@ -65,14 +65,13 @@ class ClassAnalyst
     }
 
     /**
-     * Whether this period has enough in it to be read — THE SAME MINIMUM AS
-     * THE RESULTS READING (`ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT`).
+     * Whether this period has enough in it to be read: at least
+     * `ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT` students with a result.
      *
-     * Two buttons over the same class cannot have two privacy floors. With one
-     * or two students with a result, the class average IS one student's result
-     * (or nearly), and the per-student lines are a pseudonym away from a child
-     * everybody in the room can name. The floor lives here, in the service, so
-     * no controller can forget it.
+     * HIGHER THAN THE RESULTS READING, ON PURPOSE. This reading sends only
+     * aggregated values of the class, and an aggregate of very few students is
+     * close to one student's result. The floor lives here, in the service, so no
+     * controller can forget it.
      *
      * @param  array<string, mixed>  $statistics  exactly what `BuildClassStatistics::for()` returned.
      */
@@ -81,7 +80,7 @@ class ClassAnalyst
         $summary = is_array($statistics['summary'] ?? null) ? $statistics['summary'] : [];
 
         return ($statistics['selected_period'] ?? null) !== null
-            && (int) ($summary['students_with_result'] ?? 0) >= ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT;
+            && (int) ($summary['students_with_result'] ?? 0) >= ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT;
     }
 
     /**
@@ -161,6 +160,8 @@ class ClassAnalyst
                 'field_count' => count($fields),
                 'parsed' => $parsed,
                 'prompt_version' => ClassAnalysisPrompt::VERSION,
+                // Only aggregated values of the class left: no student row.
+                'aggregated' => true,
                 // Whether the central pseudonymiser actually replaced
                 // something on the way out. Recorded because it is the claim
                 // this feature makes to the teacher, and a trail that records

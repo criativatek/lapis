@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Support\InternalDemo\InternalDemo;
 use App\Support\Privacy\BlindIndex;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -42,6 +43,9 @@ class StudentIdentity extends Model
         // Keep the blind index in step with the name automatically, so no caller
         // can forget it and leave the two out of sync.
         static::saving(function (self $identity): void {
+            // Na conta de demonstração interna só se gravam alunos fictícios (`InternalDemo`).
+            InternalDemo::assertFictitiousStudent($identity);
+
             if ($identity->isDirty('display_name')) {
                 $identity->display_name_index = BlindIndex::of($identity->display_name);
             }

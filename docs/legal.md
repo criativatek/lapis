@@ -178,10 +178,12 @@ por conta do responsável pelo tratamento.
 - **Não se guarda IP nem navegador.** Seria recolher dados de tráfego, com base
   legal mais frágil, para uma finalidade que duas colunas já cumprem. Há um
   teste a garantir que a tabela não ganha onde os pôr.
-- **Sem caixa de seleção.** Aceitar os Termos é condição do contrato, não uma
-  escolha separada; uma checkbox obrigatória não acrescenta consentimento
-  nenhum, só um passo. A página de registo diz o que se está a aceitar e liga
-  para os três documentos.
+- **Sem caixa de seleção — até à versão com a Declaração de Responsabilidade do
+  Utilizador.** Aceitar os Termos é condição do contrato, não uma escolha
+  separada; uma checkbox obrigatória não acrescenta consentimento nenhum, só um
+  passo. A página de registo diz o que se está a aceitar e liga para os três
+  documentos. **A partir da data dessa versão**, uma única caixa obrigatória,
+  desmarcada, antes de «Criar conta» — ver «Aceitação transversal», abaixo.
 - **Nulo é um estado legítimo**: contas anteriores à coluna, e contas
   provisionadas por um administrador no backoffice, ficam a `null`. Não se
   inventa uma aceitação que ninguém deu.
@@ -189,7 +191,9 @@ por conta do responsável pelo tratamento.
 > **Por fechar:** as contas provisionadas em `/admin/accounts/create` nunca
 > passam pelo formulário de registo e por isso nunca registam aceitação. São
 > raras e criadas com acompanhamento; o mecanismo de recolha para esse caminho
-> é uma fatia própria.
+> é uma fatia própria. **Com a versão da declaração em vigor fica fechado:** a
+> primeira utilização de uma conta provisionada passa pelo ecrã de reconfirmação
+> (`RequireCurrentLegalAcceptance`), como qualquer conta sem a aceitação.
 
 ## A auditoria que sustenta o texto
 
@@ -300,13 +304,17 @@ O que é factual e relevante para essa análise futura:
 - A IA **não** atribui, altera nem decide qualquer classificação. Todos os
   motores de cálculo são determinísticos (`ScaleProposalResolver` e
   companhia); o modelo nunca lhes toca.
-- São **seis** funcionalidades desde a 0.86.0, e a distinção entre elas é
-  relevante para esta análise. Uma não vê dados pedagógicos de todo (o
-  assistente do Centro de Ajuda). Três **interpretam** resultados que o motor
-  determinístico já produziu e devolvem texto (estatística da turma, resultados
-  do período, síntese de acompanhamento). Uma **propõe** estratégias que só o
-  professor pode criar. Uma **reescreve** texto que o Lapispro já compôs, e aí
-  o `RewriteGuard` recusa o retorno se um valor tiver sido alterado.
+- São **seis** funcionalidades desde a 0.86.0 (sete com a reescrita da
+  descrição de ocorrências), e a distinção entre elas é relevante para esta
+  análise. Uma não vê dados pedagógicos de todo (o assistente do Centro de
+  Ajuda). Três **interpretam** resultados que o motor determinístico já produziu
+  e devolvem texto (estatística da turma, resultados do período, síntese de
+  acompanhamento). Uma **propõe** estratégias que só o professor pode criar. Uma
+  **reescreve** texto que o Lapispro já compôs, e aí o `RewriteGuard` recusa o
+  retorno se um valor tiver sido alterado. Desde a ativação por funcionalidade,
+  a síntese de acompanhamento e a reescrita de ocorrências estão **fechadas no
+  código** (`AiUseCase::exclusion()`), e cada uma das restantes tem o seu
+  interruptor, desligado por omissão (`AiFeatureSwitches`).
 - Nenhuma delas escreve. `AiNonWriteTest` tira um checksum de todas as tabelas
   pedagógicas antes e depois de cada uma e falha se um byte mudar.
 - Não há decisões automatizadas com efeitos jurídicos ou significativos: nada do
@@ -315,9 +323,9 @@ O que é factual e relevante para essa análise futura:
   aprendizagem** e para **determinar acesso ou admissão**. Que o produto caia ou
   não nessa alínea depende de uma leitura que não é nossa — mas os três factos
   acima são o que a análise vai precisar, e estão verificados no código.
-- Antes de ativar um fornecedor real, esta análise tem de estar feita.
-  **Não foi, e o fornecedor está em utilização**: ver a atualização em «Versão
-  que identifica o fornecedor de IA».
+- Antes de ativar um fornecedor real, esta análise tem de estar feita. Foi
+  feita em dezembro de 2026, funcionalidade a funcionalidade; o texto público
+  continua sem qualquer classificação (o teste acima). Ver também «Versão que identifica o fornecedor de IA».
 
 ### Corrigido na fatia AI-complete — descrição factual, **redação por validar**
 
@@ -517,7 +525,9 @@ A partir da data:
 - o Acordo passa a falar de subcontratantes de IA no plural;
 - os Termos e a página de Segurança não mudam. Só a lista nomeia prestadores.
 
-O motor não deve ser ativado antes da data (ver «Subcontratantes: procedimento»).
+O motor não é ativado antes da data (ver «Subcontratantes: procedimento»): `AiProviderListing` só dá um
+fornecedor como listado com a versão da lista que o identifica em vigor, e até lá o motor fica indisponível
+(`provider_not_listed`) e o backoffice recusa ativá-lo.
 
 ### O que se afirma sobre o segundo prestador, e de onde vem
 
@@ -661,6 +671,7 @@ subcontratantes não muda de texto, mas a sua data segue a da Política (`Privac
 | Subscrição anual, pagamento por transferência, ativação depois de confirmada a entrada | `ConfirmBankTransferRequest` (período de um ano), a ativação do plano é um ato à parte |
 | Dados de faturação: nome, NIF, morada, email | `BillingProfile` |
 | Registo de pedidos e pagamentos | `SubscriptionPayment` |
+| Os dados de pagamento têm um prazo de validade, indicado no pedido | `subscription_payments.expires_at` (15 dias, `billing.bank_transfer.window_days`), mostrado em `settings/CheckoutPending` e em `BankTransferInstructionsMail`; os pedidos anteriores à coluna guardam-no em `metadata.expires_at` (`SubscriptionPayment::transferExpiresAt()`) |
 | Não há renovação automática nem cobranças recorrentes | não existe gateway nem comando agendado de cobrança |
 | Faturação como obrigação legal | já constava de «Com que fundamento…» |
 
@@ -926,7 +937,9 @@ não se promete. Os 15 dias de conclusão restrita não se anunciam (não existe
 **Condições no ecrã.** `config/higher_education_conditions.php` tem duas modalidades, `synthetic` e `real_data`
 com UMA só caixa de aceitação; os deveres de quem usa explicam-se nos documentos, sem segunda
 declaração. Cada aceitação (versão das condições, data de vigência dos Termos, do Acordo e da Política, e momento) fica em `higher_education_condition_acceptances` (só acrescenta) e no
-registo de atividade. Mudar um dos três documentos volta a pedir a adesão. Sem aceitar a versão em vigor, as rotas de escrita de `/superior` redirecionam para o ecrã;
+registo de atividade. Mudar um dos três documentos volta a pedir a adesão — até à versão dos Termos com a Declaração de
+Responsabilidade do Utilizador; a partir dela, a caixa só aceita as condições do superior e a adesão deixa de depender
+das versões dos documentos gerais (ver «Aceitação transversal»). Sem aceitar a versão em vigor, as rotas de escrita de `/superior` redirecionam para o ecrã;
 consulta e exportação continuam, e a faixa limita aos dados fictícios.
 
 «Dados reais» exige, ao mesmo tempo: autorização da conta (`LAPIS_HIGHER_EDUCATION_REAL_DATA_ORGANIZATIONS`, ids
@@ -1009,7 +1022,7 @@ aviso no registo (`warning`, uma vez por pedido ou job). A partir da data:
 - o **Acordo** acrescenta, em «Objeto, duração e natureza do tratamento», a natureza do tratamento na área, um
   parágrafo para **todas as organizações** (caracterização pedagógica e medidas da turma, que podem revelar categoria
   especial) e um parágrafo de titulares e categorias da área («quando disponível»), e uma frase em «As suas
-  instruções» (sem IA), em «Confidencialidade» (acesso técnico só de leitura) e em «Apoio ao responsável pelo
+  instruções» (sem IA), em «Confidencialidade» (o acesso técnico não inclui o conteúdo da área — nem leitura, nem alterações; ver a adenda abaixo) e em «Apoio ao responsável pelo
   tratamento» (informação para a avaliação de impacto);
 - os **Termos não mudam** (nem a sua versão);
 - a **faixa** aparece com o aviso próprio (`privacy_notice_topic = special_education`,
@@ -1037,7 +1050,7 @@ data.
    A antiga lista `AWAITING_GUARD` de `SupportSessionWriteGuardArchitectureTest` foi esvaziada e retirada: o teste
    exige a guarda em todas as rotas de escrita da área, sem exceções à espera, e exige que a pesquisa continue a
    encontrar as doze rotas que estiveram na lista. **A data continua a não poder ser definida enquanto essa correção
-   não estiver em produção**: a afirmação do acesso técnico só de leitura depende dela.
+   não estiver em produção**: a afirmação do acesso técnico sem alterações depende dela.
 2. **Aviso às organizações afetadas** antes de definir a data, a cargo do responsável pelo produto: as que usam a área
    e as que aderiram às condições do Ensino Superior (vão ter de as aceitar de novo).
 3. **A data define-se antes de chegar**, para um dia futuro, e a configuração aplica-se **fora do horário letivo** e
@@ -1091,6 +1104,217 @@ teste.
 **O que o texto deliberadamente não afirma.** Uma base do art. 9.º, n.º 2 (é do responsável); que a área é
 «experimental» ou «por concessão» (é estado comercial, não informação sobre o tratamento); prazos de conservação
 próprios (não há rotina que os aplique).
+
+## Avisos de fim do período experimental Pro
+
+O período experimental Pro tem quatro avisos: 7, 3 e 1 dia antes do fim e no
+próprio fim. Todos aparecem na aplicação (faixa no topo, cartão no Painel,
+Configurações › Plano); dois vão também por email — 7 dias antes e no fim.
+Código: `App\Support\Trial\TrialNotices`, `TrialReminderMessages`,
+`App\Mail\TrialReminderMail`; comando `trial:send-reminders`.
+
+**Os emails são de serviço.** Dizem a data do fim, que a conta regressa ao
+plano Base e que os registos se mantêm, com uma ligação para o Plano a partir
+de `config('app.url')`. Não levam preços, a condição Membro Fundador nem
+convites a aderir; isso fica na aplicação, sempre a partir da configuração
+comercial em vigor. `TrialReminderMail` recebe apenas a etapa e a data, e o
+teste `TrialRemindersTest::the_email_carries_only_service_information_and_a_link_built_from_the_app_url`
+falha se o email passar a conter «€», «Fundador», «Aderir», «Voltar ao Pro»,
+«apenas» ou «desconto». Sem dados de alunos e sem nome; só a contas com o email
+confirmado. A Política passa a nomear estes avisos de serviço na próxima revisão
+dos textos legais.
+
+## Aceitação transversal e Declaração de Responsabilidade do Utilizador
+
+Vale para todo o Lapispro — planos, experimentações, concessões, áreas e funcionalidades, incluindo as futuras.
+
+**O modelo.** Uma só caixa obrigatória no registo, desmarcada, imediatamente antes de «Criar conta», com a frase
+(`TransversalAcceptance::LABEL`): «Li e aceito os Termos de Utilização, o Acordo de Tratamento de Dados, quando
+aplicável, e a Declaração de Responsabilidade do Utilizador. Tomei conhecimento da Política de Privacidade.» Os quatro
+elementos são ligações (Termos, Acordo, a secção da Declaração em `/termos#declaracao-de-responsabilidade`, Política)
+que abrem num separador novo. Não é preciso abrir nenhum documento; não há temporizadores, percorrer até ao fim,
+confirmações individuais nem janelas obrigatórias; a declaração não aparece por extenso no formulário. Não se guarda
+rascunho no navegador: as ligações abrem num separador novo (e o leitor de ecrã anuncia-o), e o formulário fica como
+estava. As páginas legais têm «Imprimir ou guardar em PDF».
+
+**A declaração é uma secção dos Termos**, com âncora permanente (`LegalDocuments::DECLARATION_ANCHOR`), logo a seguir a
+«Proteção de dados: quem responde pelo quê» — não um documento contratual à parte. O texto vive em
+`LegalDocuments::responsibilityDeclarationParagraphs` e está preso à sua versão por um teste. Cobre: quem trabalha por
+conta própria e quem trabalha numa instituição; os poderes de representação só para quem aceita o Acordo em nome de
+uma entidade (a quem não os tem não se pedem); os deveres de minimização e confidencialidade; as responsabilidades da
+HORIZONLEVEL, que a declaração não exclui; e o caráter transversal (não volta a ser pedida em cada ação ou área).
+
+Na versão geral do Ensino Superior, os deveres de quem usa (`userDutiesParagraphs`) repetiam parte da declaração; nos
+Termos com a declaração ficam só os que ela não diz (campos de texto, informar os titulares, credenciais, confirmar
+resultados) e o que cabe à HORIZONLEVEL. O documento das condições específicas do superior não muda.
+
+**Mecanismo.** `lapis.legal.terms_responsibility_effective_from` (`LAPIS_LEGAL_TERMS_RESPONSIBILITY_DATE`), **vazia
+por defeito**. Sem data, com uma data futura fora do anúncio, inválida ou anterior a
+`PrivacyVersion::TERMS_RESPONSIBILITY_FIRST_DATE` (2027-01-01, recusada com aviso no registo) tudo fica byte a byte
+como estava — documentos, versões, registo, props (`TermsResponsibilityLegalVersionTest`, `TransversalAcceptanceTest`).
+
+- **Anúncio de 7 dias** (`PrivacyVersion::ADVANCE_NOTICE_DAYS`): a faixa diz a data (`privacy_notice_terms_responsibility`,
+  aviso próprio que nenhuma outra versão cala) e liga a `/termos?versao=proxima#declaracao-de-responsabilidade`; os Termos
+  e a Política em vigor dizem que vem uma versão nova. O Acordo não muda nem a anuncia.
+- **Na data**: os Termos passam a ter a declaração e a data (é a versão que se regista); a Política muda uma frase
+  («Dados do professor»: o registo das aceitações) e passa a ter a data; o Acordo e a lista de subcontratantes não mudam
+  de texto (a data da lista segue a da Política, como sempre).
+- **Registos novos**: a caixa única aplica-se desde a data (`CreateNewUser`, `TransversalAcceptance::rules`).
+- **Quem já tinha conta**: na primeira navegação depois da data, o ecrã «Atualizámos as condições de utilização do
+  LÁPISPRO» (`auth/ConditionsUpdate`), com a mesma caixa e «Aceitar e continuar». Uma vez: depois de aceite, nenhum
+  pedido se repete, nem com versões posteriores dos Termos que não mudem a declaração (a reconfirmação depende da
+  versão da declaração, `declaration_version`, e não da dos Termos). Nada se atribui retroativamente: uma conta antiga
+  fica com «aceitação pendente» até aceitar; `users.terms_version` continua a dizer o que se aceitou no registo.
+- **Quem não aceita** («Continuar só para consultar», uma vez por sessão): navega e lê tudo (incluindo mudar de ano
+  letivo e procurar alunos), exporta os seus dados (incluindo a exportação INOVAR e a partilha de configuração; não a
+  exportação INOVAR das pautas, cuja confirmação consolida o momento de avaliação), gere a segurança da
+  conta, retifica o perfil e opõe-se às métricas, pede ajuda ao suporte, recusa partilhas e convites (aceitá-los não),
+  retira acessos (membros e convites da equipa, substituições, cartões de autoavaliação, relações e convites de
+  colaboração, partilhas, terminar um acompanhamento, sair de uma organização), **apaga** (todos os DELETE: registos,
+  alunos, fotografias, medidas, importações, partilhas, a conta), usa as **saídas de privacidade** (deixar de ser
+  encontrável pelo nome, deixar de receber avisos por email ou convites, dispensar avisos, denunciar, recusar, anular ou
+  desistir de pedidos de colaboração), pede ou cancela o encerramento da conta e termina sessão. Só criar e alterar
+  informação fica suspenso até aceitar (`RequireCurrentLegalAcceptance`, lista do que é permitido;
+  `LegalAcceptanceRouteMatrixTest` percorre as rotas). Cada gravação recusada mostra o aviso (com um identificador fixo, substitui o anterior em vez de se empilhar); a
+  faixa de pendente substitui, enquanto durar, os avisos de versões. Nada é apagado, e a subscrição, os códigos, as concessões
+  e os acessos mantêm-se. A exportação das pautas para o INOVAR fica suspensa (confirma a pauta), e os DELETE que
+  repõem (turma ou grupo arquivados, a ajuda inicial) também. As páginas públicas nunca são interrompidas.
+- **Sem email generalizado**: o anúncio é a faixa, e a aceitação é o ecrã. Na data, a faixa deixa de falar desta versão
+  (`termsResponsibilityAnnouncementAt`), e aceitar **não** carimba `privacy_notice_dismissed_at`: outras versões
+  anunciadas continuam por ler.
+- **Uma página já aberta** quando a data chega: a gravação recusada volta à página com 303 (também em PUT e DELETE) e
+  o aviso, e a sessão passa a «só consulta», para o regresso não levar ao ecrã e o que se escreveu não se perder. Só as
+  navegações são encaminhadas (não imagens, ficheiros nem pedidos JSON).
+- **Convites para uma instituição** esperam pela aceitação: o link (ou o regresso depois de entrar) leva ao ecrã e,
+  aceite, volta ao convite.
+
+**Prova** (`legal_acceptances` + `legal_acceptance_texts`, só se acrescentam; `RecordLegalAcceptance`): pessoa,
+organização em vista, o seu tipo e a qualidade da pessoa nela (titular ou membro — contexto, não declaração de poderes),
+contexto (`registration` ou `reconfirmation`), data e hora, versões dos Termos, do Acordo, da Política e da Declaração,
+e o sha256 do texto apresentado (a frase da caixa, as versões, a identidade do responsável, os três documentos tal como
+as ligações os abrem e a lista de subcontratantes para que o Acordo remete), guardado uma vez por texto, com a string
+JSON exata. Uma aceitação por pessoa e por versão da declaração (índice único). O texto da declaração está preso à sua
+versão por um teste (`the_declaration_text_is_tied_to_its_version`): mudá-lo é uma versão nova, com data nova e nova
+aceitação de todos — a data é a versão, e mudá-la no ambiente volta a pedir a aceitação a toda a gente. **Atenção:** uma
+data futura desliga tudo até chegar (saem a secção, a caixa e as versões derivadas das áreas, e as adesões feitas nas
+derivadas deixam de contar até lá); nunca se recua nem se adia a data depois de estar em vigor.
+
+**Alterações futuras que exijam aceitação.** `lapis.legal.terms_acceptance_required_from` e
+`processing_acceptance_required_from` (`LAPIS_LEGAL_TERMS_ACCEPTANCE_REQUIRED_FROM`,
+`LAPIS_LEGAL_PROCESSING_ACCEPTANCE_REQUIRED_FROM`), vazias por defeito: quem aceitou uma versão dos Termos ou do Acordo
+anterior à data volta a aceitar, uma vez, na mesma caixa e no mesmo ecrã. Só valem quando a versão em vigor do
+documento já é igual ou posterior. É este o mecanismo que cumpre a promessa dos Termos («pedimos a aceitação uma única
+vez») e que torna dispensável a readesão do Superior às versões dos documentos gerais. Sem IP nem navegador. O formulário leva o
+hash do que apresentou; o servidor recalcula-o ao submeter e recusa se os documentos mudaram, e o formulário volta com
+a versão nova. As versões registadas são as do servidor, nunca as do pedido. **Não se duplica no registo de atividade**:
+uma linha aí, com a pessoa como causadora, impediria apagar uma conta que só aceitou as condições (`audit_events` é
+RESTRICT). Apagar uma conta (só possível sem dados) leva as suas aceitações (`cascadeOnDelete`); encerrá-la anonimiza
+a pessoa e a prova fica ligada à conta anonimizada, sem dados pessoais. O texto apresentado não é de ninguém e fica.
+
+**Consulta.** Configurações › Perfil › «Condições aceites» (`settings/condicoes-aceites`): o histórico, as versões e o
+texto exato de cada documento aceite, com «Imprimir ou guardar em PDF». No backoffice, na página da conta, só com a
+autorização **própria** `can_view_legal_acceptances` (`php artisan lapis:legal-acceptances-access <email>`; ser
+administrador não chega; revogar o estatuto de administrador revoga-a) e nunca numa sessão de suporte. Numa sessão de
+suporte, aceitar, adiar e consultar o histórico são recusados (`EnforceSupportSessionAccountBoundaries`) e o ecrã diz
+que só o titular aceita; a conta não aceita alterações até lá.
+
+**Redundâncias eliminadas** (a partir da data):
+
+| Onde | Antes | Depois |
+|---|---|---|
+| Registo | Frase «Ao criar conta aceita…», sem caixa | Caixa única com as quatro ligações; a frase antiga sai |
+| Condições do Ensino Superior (ecrã) | A caixa voltava a aceitar os Termos, o Acordo e a Política | Aceita só as condições do superior (versão derivada, `config/legal_acceptance.php`); as aceitações anteriores valem |
+| Condições do Ensino Superior (validade) | Qualquer mudança dos Termos, do Acordo ou da Política voltava a pedir a adesão | A versão da declaração não volta a pedir (`LegalDocuments::acceptableDocumentVersions`); uma aceitação da versão derivada, que já não aceita os documentos gerais, não depende das versões deles — uma alteração futura dos documentos gerais que exija aceitação pede-se na caixa única |
+| Condições da Educação Especial (`educacao-especial-experimental-3`) | Declaração de responsabilidade própria, na caixa e no texto | Remissão para a declaração dos Termos (versão derivada); as aceitações da v3 valem (`ExperimentalAreaConditions::isCurrent`) |
+| Termos (deveres do superior) | Dois deveres e «não equivale ao consentimento» repetiam a declaração | Ficam na declaração; os deveres dizem só o resto |
+
+Mantêm-se, por serem condições efetivamente distintas: as condições do Ensino Superior e da Educação Especial
+(experimentais, gratuitidade e datas, dados reais, 2FA, salvaguardas, medidas técnicas do R14), o consentimento do
+reporte de problema (`IssueConsent`, para a equipa ver dados de diagnóstico) e as confirmações de operações pedagógicas
+(retificar uma classificação publicada, uma exceção, substituir aulas), que não são declarações sobre a pessoa.
+
+**Versão derivada das condições das áreas.** Com a declaração em vigor, `ExperimentalAreaConditions::version()` e
+`Conditions::version()` passam a `<versão de base>` + `legal_acceptance.version_suffix`: o mesmo texto, com a
+declaração própria da área substituída pela remissão, e a frase da caixa sem a declaração nem os documentos gerais. Na
+Educação Especial (`educacao-especial-experimental-3`), a declaração está no bloco `declaration` junto à caixa e na
+secção com `id` `responsibility_declaration`: na derivada, o bloco passa a dizer a remissão (com o título «Declaração de
+Responsabilidade do Utilizador») e a secção é trocada pela da remissão; o resumo não ganha um ponto novo. Numa área sem
+declaração própria, a remissão entra como ponto do resumo e secção. A versão de base continua aceite: a diferença é
+só a remissão para uma declaração que toda a gente aceita na caixa única antes de qualquer escrita (o middleware
+garante a ordem). Mudar o texto da remissão obriga a mudar o sufixo (`the_remission_text_is_tied_to_its_version_suffix`).
+
+**Ordem dos middlewares.** No grupo web, `EnforceSupportSessionReservedAreas` vem antes de `RequireCurrentLegalAcceptance`.
+
+**Procedimentos de seguimento (ainda manuais).**
+
+- *Sala de Aula* (desligada em produção): uma alteração recusada por condições por aceitar fica na fila e diz o motivo,
+  mas a Sala de Aula não tem ligação para as aceitar. Acrescentá-la é pré-requisito para a ligar.
+
+- *Nova aceitação por uma alteração futura dos Termos ou do Acordo* (`*_ACCEPTANCE_REQUIRED_FROM`): o aviso prévio
+  que os Termos prometem não é gerado por estas chaves. Antes de as usar: (1) publicar a versão nova do documento com a
+  sua data, com antecedência (por prática interna, pelo menos 7 dias) e a faixa própria dessa versão; (2) adaptar o texto do ecrã de
+  reconfirmação (hoje fala só da declaração) para dizer o que mudou; (3) definir a chave com a data da versão, que só
+  pede a aceitação quando essa versão entra em vigor.
+- *Mudança futura do texto da declaração*: é uma versão nova. Mudar o texto, mudar a data
+  (`LAPIS_LEGAL_TERMS_RESPONSIBILITY_DATE`) para a nova entrada em vigor e atualizar o hash de
+  `the_declaration_text_is_tied_to_its_version`. Atenção: até à nova data, a declaração e a caixa desaparecem (a data é
+  a versão); por isso, uma mudança do texto deve vir com um mecanismo de versões da declaração antes de ser feita —
+  fica como seguimento.
+
+**Data — procedimento.** A primeira data admissível é **2027-01-01** (`PrivacyVersion::TERMS_RESPONSIBILITY_FIRST_DATE`):
+a partir dela, a versão dos Termos com a declaração pode entrar em vigor. O código recusa datas anteriores a 2027-01-01.
+O anúncio na aplicação começa `ADVANCE_NOTICE_DAYS` (7, prática interna) antes da data ou, se a data for definida mais
+perto, logo que é definida; o texto dos Termos com a declaração não fixa um número de dias («uma antecedência adequada
+e razoável, respeitando os prazos legalmente aplicáveis»). A data aplica-se fora do horário letivo e fora da janela das
+cópias.
+
+## Textos da inteligência artificial (ativação por funcionalidade)
+
+**O que mudou e porquê.** Desde a ativação por funcionalidade (`AiFeatureSwitches`, `AiExclusions`), o código faz menos
+do que a secção «Inteligência artificial» da Política descrevia: a reescrita da descrição de ocorrências e a síntese de
+acompanhamento estão fechadas no código (`AiUseCase::exclusion()`), e o que sai sobre domínios e estratégias é mais
+restrito (`DomainLabels`, `MeasureDisclosure`). Esta versão acerta o texto com o código, sem descrever nenhum tratamento
+novo. Data própria: `lapis.legal.ai_texts_effective_from` (`LAPIS_LEGAL_AI_TEXTS_DATE`), **vazia por defeito**; só vale
+com as versões que identificam o fornecedor e que descrevem o ensino superior também em vigor (`PrivacyVersion::aiTextsAt`):
+estes textos completam a segunda (a Google em prestadores anteriores, o mecanismo das transferências na Política).
+
+| Documento | O que muda | De onde vem cada frase |
+|---|---|---|
+| Política, «Inteligência artificial» | As finalidades deixam de citar o percurso de um aluno e a descrição de uma ocorrência; a reescrita é «de uma secção de relatório já composta» | `AiUseCase::exclusion()` (`free_text_occurrence`, `awaiting_legal_validation`); `ReportSectionRewrite` é o único caso de reescrita aberto |
+| idem | Parágrafo novo: cada funcionalidade é ativada separadamente; a IA não é usada com dados do ensino superior nem de turmas de apoio, nem na síntese de acompanhamento, nem para reescrever ocorrências | `AiFeatureSwitches` (tudo desligado por omissão); `AiExclusions::reasonFor` (`higher_education`, `special_education`, `use_case`) |
+| idem, «A) No contexto…» | Domínios pelo nome só quando é uma designação curricular habitual, e «Domínio N» nos restantes; família genérica das estratégias já aplicadas; as medidas que revelam uma necessidade específica não são enviadas nem contadas. Saem «critérios», «contagens de registos por tipo» e «pela designação do catálogo», que só a síntese (fechada) enviava | `DomainLabels::STANDARD`; `InterventionStrategySuggester` (`MeasureDisclosure::onlyVocabulary`); `MeasureDisclosure` (itens retidos sem linha, contagem nem total); `ResultsAnalysisContext` (autoavaliação estruturada) |
+| idem, parágrafo novo a seguir a «A) No contexto…» | Só na análise da estatística da turma: seguem apenas valores agregados, sem linha por aluno; com contagens de 1 ou 2, os números do grupo (distribuição e sucesso, evolução, sucesso de um domínio) não são enviados, e uma contagem isolada segue como «menos de 3» | `ClassAnalysisContext` (regras 1 a 3; mínimo de 5 alunos com resultado e por média, `SMALL_CELL = 3`), `ClassAnalyst::hasEnoughEvidence`. Não descreve as outras funcionalidades |
+| idem, «Também não é incluído…» | Só a sugestão de estratégias, que recebe a família genérica | `InterventionStrategySuggester::context` |
+| idem, «B) No texto…» e o parágrafo do aperfeiçoamento da redação | Sem o rascunho da ocorrência; a reescrita é só de uma secção de relatório. O aviso para não escrever nomes existe na pergunta ao assistente, no objetivo da estratégia e junto das secções de relatório que a IA pode reescrever; numa secção de relatório, os nomes que a aplicação conhece são substituídos antes do envio | `EvidenceDescriptionRewrite` fechado; `ReportSectionRewrite`, `RewriteGuard`; `HelpAssistantPanel.vue` (placeholder), `student-progress/Show.vue` (`AiTextPrivacyNotice`), `reports/Show.vue` (aviso `rewrite-privacy-notice`), `ReportWritingAssistant` (`PseudonymMap`, `FreeTextGuard::forRewrite`) |
+| Acordo, «Objeto, duração e natureza» | As funcionalidades são ativadas uma a uma pelo operador, desligadas por omissão, e não tratam dados do ensino superior nem de turmas de apoio | `AiFeatureSwitches`; `AiExclusions` |
+| Acordo, «Outros subcontratantes» | Quem se opuser a um prestador de IA pode pedir que as funcionalidades de IA fiquem desligadas na sua organização | Exceção de módulo por organização (`organization_module_overrides`, `enabled = false`) para todas as chaves da capacidade (`AiCapability::moduleKeys()`); `AiGateway::isEntitled` respeita-a também para as contas sem plano |
+| Termos, «Dados pedagógicos e decisões» | As funcionalidades de IA estão sujeitas a limites de utilização e à disponibilidade do serviço; atingido um limite, a funcionalidade fica temporariamente indisponível e o resto continua a funcionar | `AiQuota`, `AiMonthlyAllowance`, orçamento global (`AiBudgetLedger`, falha fechada). Sem valores: nenhum montante é publicado |
+| Lista de subcontratantes, Anthropic | A Anthropic não está certificada no Data Privacy Framework; a transferência assenta nas cláusulas contratuais-tipo, completadas pela nossa avaliação; a ligação passa a `trust.anthropic.com/subprocessors` | Registo oficial do DPF, DPA da Anthropic e página de subcontratantes (fontes em «O que se afirma sobre o segundo prestador»); a Política já o diz desde a versão geral do ensino superior |
+
+**Como se publica.**
+- Sem anúncio com antecedência, como a versão que identifica o fornecedor: não introduz um tratamento novo e descreve
+  menos do que a anterior. A faixa aparece no dia da data (`privacy_notice_topic = ai_texts`,
+  `privacy_notice_ai_texts`), uma vez.
+- **Não pede nova aceitação.** A data muda as versões dos Termos, do Acordo e da Política (e a da lista, que segue a
+  Política), mas nenhuma chave `*_acceptance_required_from` é definida: com a declaração em vigor, a aceitação
+  transversal e a adesão às condições do Ensino Superior continuam válidas (`AiTextsLegalVersionTest`,
+  `HigherEducationConditionsTest`).
+- A primeira data admissível é **2027-01-05** (`PrivacyVersion::AI_TEXTS_FIRST_DATE`), o dia seguinte ao da versão geral
+  do ensino superior, já anunciada: uma data anterior mudaria essa versão durante o anúncio ou juntaria textos que se
+  contradizem (transferências «em curso», dois prestadores). É ignorada, com um aviso no registo.
+- **Definir a data com antecedência** (pelo menos na véspera), e não no próprio dia: a faixa conta desde as 00:00 da
+  data, e quem a fechar nesse dia antes de a data estar no servidor não a volta a ver.
+- **Desligar a IA numa organização** (o que o Acordo passa a dizer): uma exceção de módulo por organização
+  (`organization_module_overrides`, `enabled = false`, sem data de fim) em cada chave de IA — `help_assistant` (o
+  assistente do Centro de Ajuda), `ai_pedagogical_analysis`, `ai_assessment`, `ai_followup`, `ai_strategies`,
+  `ai_reports` e a chave histórica `ai_assistance` (`AiCapability::moduleKeys()`). `Entitlements` dá-lhes o estado
+  `Locked` e `AiGateway::isEntitled` recusa o pedido (`not_entitled`), também às contas sem plano
+  (`isSwitchedOffFor`). Não há ecrã nem comando que a escreva: faz-se pela nossa equipa, com o motivo no campo
+  `reason`, e confirma-se no Backoffice › Comercial › organização (lista das exceções).
+- Na véspera, confirmar no registo oficial do Data Privacy Framework que a Anthropic continua sem certificação (se a
+  tiver obtido, a frase da lista muda antes da data).
+- A partir da data, o hash dos textos em vigor que os guiões de publicação verificam muda: recalculá-lo com a data
+  definida e passá-lo ao vigia.
 
 ## Pontos que continuam a exigir validação jurídica
 
@@ -1158,13 +1382,72 @@ Escritos de forma prudente, e por confirmar:
     com as fontes oficiais consultadas. Nada no repositório as dá por
     respondidas.
 
+## Versões por data (`?versao=AAAA-MM-DD`)
+
+Os Termos, a Política, o Acordo e a lista de subcontratantes leem-se em qualquer versão com data a partir de
+`LegalVersions::FIRST_DATE` (2026-12-31): a que vigorava nesse dia, a em vigor e as que já têm data definida e ainda não
+entraram em vigor — também as que não se anunciam com antecedência (partilha de materiais, Educação Especial), e também
+antes do anúncio das que o têm. A página de cada documento tem uma linha «Versões:» com as datas (anterior, em vigor,
+futura) quando há mais do que uma, e `?versao=AAAA-MM-DD` mostra essa versão: a futura diz «Versão que
+entra em vigor em …», a anterior diz até quando vigorou e liga à atual, e «Ver também» abre os outros documentos na
+versão desse dia. Uma data que não é de nenhuma versão mostra a em vigor. `?versao=proxima` (a ligação do anúncio, que
+faz parte do documento em vigor e por isso não muda) mostra a mesma página que a data anunciada.
+
+- **Uma versão reconstrói-se, não se guarda:** é o que o código atual, com a configuração atual, mostra no fim do dia em
+  que vigorava (`PrivacyVersion::asOf`). No fim, e não no início, porque uma versão pode começar a meio do dia (o corte
+  dos Membros Fundadores, `BILLING_FOUNDER_LEGACY_UNTIL`, tem hora). Se a reconstrução não der uma versão com a data
+  pedida, a página mostra a em vigor.
+- **O que o garante no código:** `LegalVersionsByDateTest` fixa o sha256 de cada versão publicada desde `FIRST_DATE`
+  (Termos, Política, Acordo e subcontratantes), com as datas de produção, e o hash do conjunto em vigor pela expressão
+  dos guiões de publicação — também as que uma data já definida cria e ainda não entraram em vigor (a da declaração, com
+  a sua data). Uma edição que mude uma dessas versões faz falhar o teste. **Cada versão nova acrescenta-se ao teste**,
+  com o seu hash, quando a sua data é definida.
+- **O que nada garante — a configuração de produção:** mudar um prazo (`config/retention.php`), um contacto, os valores
+  dos Membros Fundadores (`config/billing.php`) ou retirar uma data legal do `.env` muda ou faz desaparecer em silêncio
+  uma versão passada. Por isso: estes valores não se mudam enquanto uma versão publicada os cite sem uma data nova, e
+  uma data legal que já chegou não se retira.
+- **As datas escritas à mão** (`terms_`, `privacy_` e `processing_effective_from`) são a base de cada documento e não
+  dependem do relógio. Nada anterior a elas se reconstrói (`LegalVersions::floor`): se uma for subida, as versões
+  anteriores deixam de se oferecer — em vez de aparecerem com um texto que não vigorou. Ver «Quando o texto mudar».
+- **Não é prova do que alguém aceitou:** essa está nas aceitações (`legal_acceptance_texts`, com o hash do texto visto).
+- **Os documentos em vigor não mudam:** a lista das versões viaja numa prop própria (`versions`), fora de `document`, e
+  o hash dos textos em vigor (Termos, Política, Acordo, subcontratantes e identidade) e o da aceitação transversal são
+  iguais aos de antes.
+
 ## Quando o texto mudar
 
-Atualizar a data em `config('lapis.legal.terms_effective_from')`,
-`privacy_effective_from` ou `processing_effective_from`. São escritas à mão de
-propósito: uma alteração ao texto legal é um ato deliberado, não algo que deva
-mover-se sozinho a cada deploy.
+**Um texto já em vigor não se revê no próprio sítio.** Cada alteração tem a sua data própria em `config/lapis.php`
+(`LAPIS_LEGAL_*_DATE`), lida em `PrivacyVersion` e usada em `LegalDocuments` para escolher o texto: até à data, o texto
+anterior palavra por palavra; a partir dela, o novo. É isso que mantém legíveis as versões anteriores
+(«Versões por data») e que os guiões de publicação verificam pelo hash.
 
-**Mudar `terms_effective_from` muda a versão que é registada nas contas novas.**
-As contas já existentes continuam com a versão que aceitaram — o que é o
-comportamento correto, e é também o sinal de que é preciso pedir nova aceitação.
+**Não subir `terms_effective_from`, `privacy_effective_from` nem `processing_effective_from`** para publicar uma
+alteração. Essas datas são a base dos documentos, não dependem do relógio, e subi-las corta as versões anteriores
+(`LegalVersions::floor`) e põe a data nova num texto que ninguém viu chegar. O teste
+`the_written_dates_are_older_than_the_first_date_offered` falha se uma delas passar a ser posterior a
+`LegalVersions::FIRST_DATE`.
+
+**Mudar a data dos Termos muda a versão que é registada nas contas novas.** As contas já existentes continuam com a
+versão que aceitaram; uma nova aceitação, quando for necessária, pede-se com `terms_acceptance_required_from` ou
+`processing_acceptance_required_from` («Aceitação transversal»).
+
+### Adenda — Educação Especial e Inclusão: suporte sem leitura e declaração de responsabilidade
+
+- **Acesso técnico sem leitura da área.** Numa sessão de suporte técnico, as rotas da área
+  (`accompaniment.*` e `timetable-activities.*`) e os pedidos de colaboração (`collaboration.*`)
+  respondem 403 «Área reservada: em acesso técnico, o conteúdo desta área não é mostrado.» —
+  leituras, exportações, impressões e descarregamentos incluídos (`EnforceSupportSessionReservedAreas`,
+  antes da associação de modelos; `SupportSessionReservedAreaMatrixTest`). Nas outras páginas o
+  conteúdo da área não se serve: Painel, Horário e Aulas da semana (sem os apoios), sessões das
+  outras atividades (sem os apoios), ficha do aluno, página e mapa de medidas da turma (também em
+  PDF), adaptações à avaliação, Alunos, calendário (`ReservedAreas::canRead`; prova em
+  `SupportSessionReservedFragmentsTest`). Ainda não há autorização excecional. A Política
+  («Acesso técnico», na secção da área) e o Acordo («Confidencialidade») dizem-no na versão da
+  data da Educação Especial, que ainda não está em vigor; os textos em vigor não mudam.
+- **Condições v3** (`educacao-especial-experimental-3`): a declaração de responsabilidade passa a fazer parte das
+  condições (identificador estável `responsibility_declaration`: bloco próprio, com título, junto
+  à caixa no ecrã da adesão, e secção na página pública), aceite na mesma caixa única
+  («Li e aceito as condições específicas … e a declaração de responsabilidade.»). Funde o compromisso que antes vivia
+  em «Os dados dos alunos» (usar os dados no âmbito das funções e das regras da escola), e inclui quem exerce por
+  conta própria. Quando a declaração passar para os Termos, o item pode dar lugar a uma remissão; as aceitações da v3
+  continuam a provar o texto que se aceitou (`accepted_text` e `text_hash`).

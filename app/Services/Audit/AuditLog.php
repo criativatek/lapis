@@ -4,7 +4,10 @@ namespace App\Services\Audit;
 
 use App\Models\AuditEvent;
 use App\Models\User;
+use App\Support\Audit\PlatformAuthorship;
+use App\Support\InternalDemo\InternalDemoSession;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * Records the audit trail (§22.4). Callers name a namespaced event (e.g.
@@ -15,6 +18,18 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AuditLog
 {
+    /**
+     * `audit_events.summary` tem 255 caracteres, e um resumo que leve um motivo
+     * escrito por uma pessoa (que pode ter, ele próprio, 255) passava disso e
+     * fazia falhar, em MySQL estrito, a operação inteira que se queria registar.
+     * Corta-se o resumo, nunca o facto: o que chama guarda o texto integral em
+     * `properties`.
+     */
+    public static function fitSummary(?string $summary): ?string
+    {
+        return $summary === null ? null : Str::limit($summary, 254, '…');
+    }
+
     /**
      * @param  array<string, mixed>  $properties
      */
@@ -31,13 +46,25 @@ class AuditLog
             $causer = $this->attributeToImpersonator($causer, $properties);
         }
 
+        // Numa sessão de demonstração (conta interna, dados fictícios), cada ação leva a sessão em que
+        // foi feita: o rasto liga-a ao administrador que a abriu (`admin.demo_session_started`).
+        if (($demoSessionId = InternalDemoSession::currentId()) !== null) {
+            $properties['demo_session_id'] = $demoSessionId;
+        }
+
+        // Nos eventos que tanto o cliente como a plataforma executam, fica escrito
+        // de que lado veio este (ver `PlatformAuthorship`).
+        if (PlatformAuthorship::isShared($event)) {
+            $properties[PlatformAuthorship::MARK] = PlatformAuthorship::actsForPlatform($causer);
+        }
+
         return AuditEvent::create([
             'causer_id' => $causer?->getKey(),
             'event' => $event,
             'subject_type' => $subject === null ? null : class_basename($subject),
             'subject_id' => $subject?->getKey(),
             'subject_ulid' => $this->ulidOf($subject),
-            'summary' => $summary,
+            'summary' => self::fitSummary($summary),
             'properties' => $properties === [] ? null : $properties,
             'created_at' => now(),
         ]);
@@ -68,7 +95,7 @@ class AuditLog
             'subject_type' => $subject === null ? null : class_basename($subject),
             'subject_id' => $subject?->getKey(),
             'subject_ulid' => $this->ulidOf($subject),
-            'summary' => $summary,
+            'summary' => self::fitSummary($summary),
             'properties' => $properties === [] ? null : $properties,
             'created_at' => now(),
         ]);
@@ -169,7 +196,7 @@ class AuditLog
             'organization_id' => null,
             'causer_id' => $causer?->getKey(),
             'event' => $event,
-            'summary' => $summary,
+            'summary' => self::fitSummary($summary),
             'properties' => $properties === [] ? null : $properties,
             'created_at' => now(),
         ]);
@@ -216,7 +243,7 @@ class AuditLog
             'organization_id' => null,
             'causer_id' => null,
             'event' => $event,
-            'summary' => $summary,
+            'summary' => self::fitSummary($summary),
             'properties' => $properties === [] ? null : $properties,
             'created_at' => now(),
         ]);

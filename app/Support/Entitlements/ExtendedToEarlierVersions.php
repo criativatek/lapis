@@ -31,11 +31,15 @@ namespace App\Support\Entitlements;
  *   - `collaboration` — a entrada «Colaboração»: receber e responder a pedidos, acompanhar
  *     compromissos e a modalidade individual (decisão E14-1, 2026-12-12).
  *   - `collaboration_initiate` — iniciar pedidos diretos a outros profissionais.
+ *   - `data_backup_restore` — repor uma cópia de segurança, que passou a fazer parte do Base:
+ *     um Base contratado antes dessa versão passa a restaurar.
+ *   - `data_backup_history` — o histórico das cópias, separado do restauro na mesma versão:
+ *     um Pro contratado antes dela continua a ver o histórico que sempre viu.
  */
 final class ExtendedToEarlierVersions
 {
     /** @var list<string> */
-    public const KEYS = ['collaboration', 'collaboration_initiate'];
+    public const KEYS = ['collaboration', 'collaboration_initiate', 'data_backup_restore', 'data_backup_history'];
 
     public static function includes(string $moduleKey): bool
     {

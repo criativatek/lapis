@@ -2,6 +2,7 @@
 
 namespace App\Services\Import\Backup;
 
+use App\Support\Backup\BackupImages;
 use App\Support\Import\Backup\BackupValidationException;
 use ZipArchive;
 
@@ -72,11 +73,16 @@ class ReadBackupUpload
     {
         $entries = $zip->numFiles;
 
-        if ($entries > self::MAX_ENTRIES) {
+        // The images (up to `BackupImages::MAX_PHOTOS` photographs, the logo and their index)
+        // are on top of the entries of the copy itself, which are counted in the loop.
+        if ($entries > self::MAX_ENTRIES + BackupImages::MAX_PHOTOS + 2) {
             throw BackupValidationException::tooManyEntries();
         }
 
+        $copyEntries = 0;
+
         $totalUncompressed = 0;
+        $imagesUncompressed = 0;
         $entryFound = false;
 
         for ($index = 0; $index < $entries; $index++) {
@@ -98,6 +104,31 @@ class ReadBackupUpload
                 throw BackupValidationException::unsafeZipEntry();
             }
 
+            // The optional images (`BackupImages`) count apart, each within the limit of its own
+            // upload and all of them within their own total: a closed set of names, never mixed
+            // with the 50 MB of the spreadsheet, the JSON and the PDF.
+            if (BackupImages::isImageEntry($name)) {
+                if (! BackupImages::isAllowedName($name)) {
+                    throw BackupValidationException::unsafeZipEntry();
+                }
+
+                if ($size > BackupImages::maxBytesOf($name)) {
+                    throw BackupValidationException::tooLarge();
+                }
+
+                $imagesUncompressed += $size;
+
+                if ($imagesUncompressed > BackupImages::MAX_TOTAL_BYTES) {
+                    throw BackupValidationException::tooLarge();
+                }
+
+                continue;
+            }
+
+            if (++$copyEntries > self::MAX_ENTRIES) {
+                throw BackupValidationException::tooManyEntries();
+            }
+
             if ($size > self::MAX_ENTRY_UNCOMPRESSED_BYTES) {
                 throw BackupValidationException::tooLarge();
             }
@@ -117,13 +148,30 @@ class ReadBackupUpload
             throw BackupValidationException::missingBackupEntry();
         }
 
-        $json = $zip->getFromName(self::BACKUP_ENTRY_NAME);
+        $json = $this->entry($zip, self::BACKUP_ENTRY_NAME);
 
         if ($json === false) {
             throw BackupValidationException::corruptZip();
         }
 
         return $this->withSheetPayloads($zip, $json);
+    }
+
+    /**
+     * The bytes of one entry, or false when they cannot be read. An entry whose data no longer matches its
+     * checksum (a file damaged or altered after the export) makes ZipArchive raise a warning, which the
+     * framework would turn into an exception and an error page; here it is the same «danificado» as any
+     * other unreadable entry.
+     */
+    protected function entry(ZipArchive $zip, string $name): string|false
+    {
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            return $zip->getFromName($name);
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**
@@ -159,7 +207,7 @@ class ReadBackupUpload
             }
 
             if (! array_key_exists($name, $blocks)) {
-                $raw = $zip->getFromName($name);
+                $raw = $this->entry($zip, $name);
                 $parsed = $raw === false ? null : json_decode($raw, true);
                 $blocks[$name] = is_array($parsed) ? $parsed : [];
             }

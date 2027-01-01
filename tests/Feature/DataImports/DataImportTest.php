@@ -127,7 +127,7 @@ class DataImportTest extends TestCase
         // what the wizard DOES, so the destination is put on a plan that
         // reaches it — the gate itself is asserted in
         // tests/Feature/DataImports/DataImportEntitlementTest.php.
-        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_history')) {
             $this->subscribeOrganizationTo($destination, 'pro');
         }
 
@@ -326,6 +326,9 @@ class DataImportTest extends TestCase
         $this->actingAs($sourceOwner)->withSession(['organization_id' => $sourceOrg->id])
             ->post("/data-imports/{$firstImport->ulid}/confirm")->assertRedirect();
 
+        // A turma restaurada fica sem professor; só quem a leciona escreve nela, por isso atribui-se.
+        app(CurrentOrganization::class)->runFor($sourceOrg, fn () => $this->onlyClassIn($sourceOrg)->teachers()->attach($sourceOwner, ['role' => 'owner']));
+
         $this->assertSame(1, $this->classCount($sourceOrg));
         $this->assertSame(1, $this->studentCount($sourceOrg));
         $this->assertSame(1, $this->enrollmentCount($sourceOrg));
@@ -358,6 +361,9 @@ class DataImportTest extends TestCase
         $firstImport = $this->uploadInto($sourceOrg, $sourceOwner, $file);
         $this->actingAs($sourceOwner)->withSession(['organization_id' => $sourceOrg->id])
             ->post("/data-imports/{$firstImport->ulid}/confirm")->assertRedirect();
+
+        // A turma restaurada fica sem professor; só quem a leciona escreve nela, por isso atribui-se.
+        app(CurrentOrganization::class)->runFor($sourceOrg, fn () => $this->onlyClassIn($sourceOrg)->teachers()->attach($sourceOwner, ['role' => 'owner']));
 
         // Diverged locally after the restore.
         $this->onlyClassIn($sourceOrg)->update(['label' => 'Turma Diferente']);
@@ -499,6 +505,8 @@ class DataImportTest extends TestCase
         $duplicateStudent = $snapshot['students'][0];
         $duplicateStudent['ulid'] = (string) Str::ulid();
         $snapshot['students'][] = $duplicateStudent;
+        // Numa instituição um aluno só se cria com inscrição: o duplicado leva a sua.
+        $snapshot['enrollments'][] = [...$snapshot['enrollments'][0], 'ulid' => (string) Str::ulid(), 'student_ulid' => $duplicateStudent['ulid'], 'class_number' => 99];
         $import->forceFill(['canonical_snapshot' => $snapshot])->save();
 
         $this->actingAs($sourceOwner)->withSession(['organization_id' => $sourceOrg->id])
@@ -524,6 +532,8 @@ class DataImportTest extends TestCase
         $personal = $owner->personalOrganization();
         [$institutionA] = $this->institutionalOrganization();
         $institutionA->members()->attach($owner, ['joined_at' => now()]);
+        // Quem cria a estrutura numa instituição é o responsável.
+        $institutionA->forceFill(['owner_id' => $owner->id])->save();
 
         $import = $this->uploadInto($institutionA, $owner, $file);
 

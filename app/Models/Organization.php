@@ -32,6 +32,11 @@ use Illuminate\Support\Carbon;
  * @property bool $is_test_account An account that exists to try the product out, and
  *                                 to which nothing was ever promised. Says nothing
  *                                 about what it may do — see `SetTestAccount`.
+ * @property bool $is_internal_demo The platform's own demonstration account, with fictitious
+ *                                  data only: out of the commercial indicators, the usage
+ *                                  metrics and the automatic communications, and isolated from
+ *                                  every cross-account feature (`InternalDemo`). Written only
+ *                                  by `ProvisionInternalDemoAccount`.
  * @property string $usage_classification Para as métricas de utilização (`UsageClassification`);
  *                                        nasce `real` e só `SetUsageClassification` a escreve.
  * @property Carbon|null $usage_classified_at
@@ -45,7 +50,8 @@ use Illuminate\Support\Carbon;
 // `$request->all()`, not by a caller copying another organization's attributes.
 // It is written in exactly one place, `SetTestAccount`, which demands an
 // operator and leaves an audit trail. `usage_classification` and
-// `usage_classified_at` are absent for the same reason (`SetUsageClassification`).
+// `usage_classified_at` are absent for the same reason (`SetUsageClassification`),
+// and so is `is_internal_demo` (`ProvisionInternalDemoAccount`).
 #[Fillable(['name', 'type', 'owner_id', 'timezone', 'locale', 'jurisdiction'])]
 class Organization extends Model
 {
@@ -85,6 +91,7 @@ class Organization extends Model
         return [
             'type' => OrganizationType::class,
             'is_test_account' => 'boolean',
+            'is_internal_demo' => 'boolean',
             'usage_classified_at' => 'datetime',
             'closure_requested_at' => 'datetime',
             'scheduled_deletion_at' => 'datetime',
@@ -141,6 +148,16 @@ class Organization extends Model
     public function invitations(): HasMany
     {
         return $this->hasMany(OrganizationInvitation::class);
+    }
+
+    /**
+     * The platform's own demonstration account (fictitious data only). Read
+     * through `InternalDemo` everywhere a decision depends on it, so the rule
+     * stays the same for a model and for a query. Never inferred from the name.
+     */
+    public function isInternalDemo(): bool
+    {
+        return (bool) ($this->is_internal_demo ?? false);
     }
 
     /**

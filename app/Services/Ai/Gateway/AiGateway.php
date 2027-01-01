@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai\Gateway;
 
+use App\Actions\Ai\SwitchOrganizationAi;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\User;
@@ -20,6 +21,7 @@ use App\Services\Ai\Personal\PersonalConnections;
 use App\Services\Ai\Personal\PersonalProviderFactory;
 use App\Services\Ai\Personal\UnapprovedDestination;
 use App\Support\Entitlements\Entitlements;
+use App\Support\InternalDemo\InternalDemoSession;
 use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
 use Closure;
@@ -131,7 +133,11 @@ class AiGateway
         $user = $user instanceof User ? $user : null;
 
         if ($organization === null || ! $this->isEntitled($organization, $capability, $user)) {
-            return 'plan';
+            // Desligada a pedido da organização não é «o plano não inclui»: o
+            // professor tem de saber que comprar não resolve nada.
+            return $organization !== null && $this->switchedOffByOrganization($organization, $capability)
+                ? AiUnavailable::ORGANIZATION_OFF
+                : 'plan';
         }
 
         // Quem escolheu pagar com a sua conta é avaliado por ela, e só por ela.
@@ -226,6 +232,17 @@ class AiGateway
      * widens: an organization holding the current key is granted regardless of
      * what the legacy key says.
      */
+    /**
+     * A capacidade está fechada, em TODAS as chaves que a dão, pelo botão
+     * «Desligar a IA nesta organização» (`App\Actions\Ai\SwitchOrganizationAi`) —
+     * e não pela falta de plano nem por outra exceção administrativa, que
+     * continuam a ser «plano». Só corre quando o pedido já foi recusado.
+     */
+    protected function switchedOffByOrganization(Organization $organization, AiCapability $capability): bool
+    {
+        return app(SwitchOrganizationAi::class)->closesCapability($organization, $capability);
+    }
+
     protected function isEntitled(Organization $organization, AiCapability $capability, ?User $user): bool
     {
         foreach ($capability->moduleKeys() as $moduleKey) {
@@ -276,10 +293,16 @@ class AiGateway
 
         $this->refuseSupportSession($ask, $organization, $user);
 
+        // Numa sessão de demonstração (conta interna, dados fictícios), cada pedido fica no rasto,
+        // sem conteúdo. Não muda nada do que se segue: o caminho é o de um professor.
+        app(InternalDemoSession::class)->recordAiRequest($ask, $organization, $user);
+
         if ($organization === null || ! $this->isEntitled($organization, $capability, $user)) {
             $this->usage->blocked($ask, $organization, $user, 'not_entitled');
 
-            throw AiUnavailable::notEntitled($capability->value);
+            throw $organization !== null && $this->switchedOffByOrganization($organization, $capability)
+                ? AiUnavailable::organizationOff($capability->value)
+                : AiUnavailable::notEntitled($capability->value);
         }
 
         // QUEM PAGA, por escolha da pessoa (ADR-0024). Pela via pessoal o motor da
@@ -297,11 +320,14 @@ class AiGateway
         };
 
         if ($engine !== null) {
-            $this->usage->blocked($ask, $organization, $user, 'provider_unavailable');
+            // Fora da lista em vigor é dito como tal, e não como falta de motor ou de credencial.
+            $this->usage->blocked($ask, $organization, $user, $engine === 'provider_not_listed' ? 'provider_not_listed' : 'provider_unavailable');
 
-            throw $administration && $engine === 'credential_missing'
-                ? AiUnavailable::administrationCredential()
-                : AiUnavailable::notConfigured();
+            throw match (true) {
+                $engine === 'provider_not_listed' => AiUnavailable::notListed(),
+                $administration && $engine === 'credential_missing' => AiUnavailable::administrationCredential(),
+                default => AiUnavailable::notConfigured(),
+            };
         }
 
         // Excluído no código, nenhum interruptor o levanta.
@@ -467,12 +493,25 @@ class AiGateway
         // diagnostics test the production engine whoever presses the button.
         $administration ??= $ask->capability() !== null && $this->exemptAccounts()->includes($user);
 
-        if ($administration && $this->providers->administrationUnavailableReason() !== null) {
+        if ($administration && ($reason = $this->providers->administrationUnavailableReason()) !== null) {
+            $notListed = $reason === 'provider_not_listed';
+
             if ($ask->capability() !== null) {
-                $this->usage->blocked($ask, $organization, $user, 'provider_unavailable');
+                $this->usage->blocked($ask, $organization, $user, $notListed ? 'provider_not_listed' : 'provider_unavailable');
             }
 
-            throw AiUnavailable::administrationCredential();
+            // Fora da lista em vigor não é uma falha da credencial de administração.
+            throw $notListed ? AiUnavailable::notListed() : AiUnavailable::administrationCredential();
+        }
+
+        // O mesmo para a credencial de produção, também numa experiência de outro motor
+        // (`askCandidate`): o motivo é dito, e o diagnóstico da plataforma não deixa linha.
+        if (! $administration && $this->providers->unavailableReason() === 'provider_not_listed') {
+            if ($ask->capability() !== null) {
+                $this->usage->blocked($ask, $organization, $user, 'provider_not_listed');
+            }
+
+            throw AiUnavailable::notListed();
         }
 
         $provider = $administration ? $this->providers->makeForAdministration() : $this->providers->make();

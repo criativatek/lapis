@@ -38,6 +38,8 @@ type Account = {
     created_at: string | null;
     /** Exists to try the product out — nothing was ever promised to it. Grants nothing. */
     is_test_account: boolean;
+    /** A conta de demonstração interna: só dados fictícios, fora dos indicadores, sem emails e isolada. */
+    is_internal_demo: boolean;
     owner: {
         name: string | null;
         email: string | null;
@@ -76,6 +78,24 @@ const props = defineProps<{
         classified_at: string | null;
         options: { key: string; label: string; description: string }[];
     } | null;
+    /** O registo das aceitações das condições de utilização do titular: só com a autorização própria. */
+    legal_acceptances?: {
+        required: boolean;
+        current: boolean;
+        declaration_version: string | null;
+        registration: { terms_version: string; accepted_at: string | null } | null;
+        acceptances: {
+            ulid: string;
+            context_label: string;
+            accepted_at: string;
+            terms_version: string;
+            processing_version: string;
+            privacy_version: string;
+            declaration_version: string;
+            text_hash: string;
+            organization: string | null;
+        }[];
+    };
 }>();
 
 const base = computed(() => `/admin/accounts/${props.account.ulid}`);
@@ -139,6 +159,11 @@ const userForm = useForm({
 
 const memberForm = useForm({ email: '' });
 const resetPasswordForm = useForm({});
+const demoSessionForm = useForm({});
+
+function startDemoSession(): void {
+    demoSessionForm.post(`${base.value}/demo-session`);
+}
 const temporaryPasswordForm = useForm({});
 const supportAccessForm = useForm({
     category: '',
@@ -257,9 +282,27 @@ function destroy(): void {
                     {{ account.closure.eligible_for_deletion ? 'elegível para eliminação' : `${account.closure.days_remaining} dia(s) restantes` }}
                 </span>
             </p>
-            <p v-if="account.is_test_account" class="mt-1 text-sm">
-                <span class="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800 dark:bg-sky-950 dark:text-sky-300"> conta de teste </span>
+            <p v-if="account.is_test_account || account.is_internal_demo" class="mt-1 flex flex-wrap gap-2 text-sm">
+                <span v-if="account.is_test_account" class="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                    conta de teste
+                </span>
+                <span
+                    v-if="account.is_internal_demo"
+                    class="rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800 dark:bg-violet-950 dark:text-violet-300"
+                    data-test="internal-demo-badge"
+                >
+                    demonstração interna
+                </span>
             </p>
+            <div v-if="account.is_internal_demo" class="mt-2 max-w-3xl space-y-2" data-test="internal-demo-note">
+                <p class="text-sm text-muted-foreground">
+                    Conta de demonstração interna, só com dados fictícios. Para a usar como um professor, IA incluída, entre na sessão de
+                    demonstração: fica registada e termina sozinha.
+                </p>
+                <Button type="button" size="sm" :disabled="demoSessionForm.processing" data-test="demo-session-start" @click="startDemoSession">
+                    Entrar na conta de demonstração
+                </Button>
+            </div>
         </div>
 
         <p
@@ -324,7 +367,7 @@ function destroy(): void {
                 </span>
             </div>
 
-            <div class="space-y-3">
+            <div v-if="!account.is_internal_demo" class="space-y-3">
                 <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Dados do utilizador</h3>
                 <form class="space-y-3" @submit.prevent="saveUser">
                     <div class="grid gap-3 sm:grid-cols-2">
@@ -360,7 +403,7 @@ function destroy(): void {
                     >
                         Verificar email
                     </Button>
-                    <Dialog v-model:open="resetPasswordDialogOpen">
+                    <Dialog v-if="!account.is_internal_demo" v-model:open="resetPasswordDialogOpen">
                         <DialogTrigger as-child>
                             <Button variant="outline" size="sm" type="button">
                                 Repor palavra-passe
@@ -384,7 +427,7 @@ function destroy(): void {
                             </DialogFooter>
                         </DialogContent>
                     </Dialog>
-                    <Dialog v-model:open="temporaryPasswordDialogOpen">
+                    <Dialog v-if="!account.is_internal_demo" v-model:open="temporaryPasswordDialogOpen">
                         <DialogTrigger as-child>
                             <Button variant="outline" size="sm" type="button">
                                 Gerar palavra-passe temporária
@@ -405,7 +448,7 @@ function destroy(): void {
                             </DialogFooter>
                         </DialogContent>
                     </Dialog>
-                    <Button variant="outline" size="sm" type="button" @click="post('/toggle-admin')">
+                    <Button v-if="!account.is_internal_demo" variant="outline" size="sm" type="button" @click="post('/toggle-admin')">
                         {{ account.owner.is_platform_admin ? 'Revogar admin da plataforma' : 'Tornar admin da plataforma' }}
                     </Button>
                     <Dialog
@@ -634,8 +677,8 @@ function destroy(): void {
             </div>
         </section>
 
-        <!-- Conta de teste -->
-        <section class="space-y-3 rounded-lg border border-border p-4">
+        <!-- Conta de teste (fixa na conta de demonstração interna) -->
+        <section v-if="!account.is_internal_demo" class="space-y-3 rounded-lg border border-border p-4">
             <div class="flex flex-wrap items-center gap-2">
                 <h2 class="text-sm font-medium">Natureza da conta</h2>
                 <span
@@ -660,7 +703,7 @@ function destroy(): void {
         </section>
 
         <!-- Classificação para métricas de utilização -->
-        <section v-if="usage_classification" class="space-y-3 rounded-lg border border-border p-4">
+        <section v-if="usage_classification && !account.is_internal_demo" class="space-y-3 rounded-lg border border-border p-4">
             <div class="flex flex-wrap items-center gap-2">
                 <h2 class="text-sm font-medium">Classificação para métricas de utilização</h2>
                 <span class="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{{ classificationLabel }}</span>
@@ -695,6 +738,46 @@ function destroy(): void {
                 </p>
                 <Button type="submit" variant="outline" class="max-md:min-h-11" :disabled="classificationForm.processing">Guardar classificação</Button>
             </form>
+        </section>
+
+        <!-- Condições de utilização aceites (autorização própria; nunca numa sessão de suporte) -->
+        <section v-if="props.legal_acceptances" class="space-y-3 rounded-lg border border-border p-4" data-test="admin-legal-acceptances">
+            <div class="flex flex-wrap items-center gap-3">
+                <h2 class="text-sm font-medium">Condições de utilização aceites</h2>
+                <span
+                    v-if="props.legal_acceptances.required"
+                    class="rounded-full px-2 py-0.5 text-xs"
+                    :class="props.legal_acceptances.current ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300' : 'bg-muted text-muted-foreground'"
+                >
+                    {{ props.legal_acceptances.current ? 'versão em vigor aceite' : 'aceitação pendente' }}
+                </span>
+            </div>
+            <ul v-if="props.legal_acceptances.acceptances.length" class="space-y-2 text-sm">
+                <li v-for="acceptance in props.legal_acceptances.acceptances" :key="acceptance.ulid" class="rounded-md border border-border/70 p-3">
+                    <p class="font-medium">{{ acceptance.context_label }} — {{ acceptance.accepted_at }}</p>
+                    <p class="text-muted-foreground">
+                        Termos {{ acceptance.terms_version }} · Declaração {{ acceptance.declaration_version }} · Acordo
+                        {{ acceptance.processing_version }} · Política {{ acceptance.privacy_version }}<template v-if="acceptance.organization">
+                            · {{ acceptance.organization }}</template
+                        >
+                    </p>
+                    <p class="font-mono text-xs break-all text-muted-foreground">{{ acceptance.text_hash }}</p>
+                    <p class="flex flex-wrap gap-x-3">
+                        <a :href="`/admin/condicoes-aceites/${acceptance.text_hash}/terms`" target="_blank" rel="noopener" class="underline">Termos e declaração</a>
+                        <a :href="`/admin/condicoes-aceites/${acceptance.text_hash}/processing`" target="_blank" rel="noopener" class="underline">Acordo</a>
+                        <a :href="`/admin/condicoes-aceites/${acceptance.text_hash}/privacy`" target="_blank" rel="noopener" class="underline">Política</a>
+                        <a :href="`/admin/condicoes-aceites/${acceptance.text_hash}/subprocessors`" target="_blank" rel="noopener" class="underline">Subcontratantes</a>
+                    </p>
+                </li>
+            </ul>
+            <p v-if="props.legal_acceptances.registration" class="text-sm text-muted-foreground">
+                No registo: Termos {{ props.legal_acceptances.registration.terms_version }}<template v-if="props.legal_acceptances.registration.accepted_at">
+                    ({{ props.legal_acceptances.registration.accepted_at }})</template
+                >.
+            </p>
+            <p v-if="!props.legal_acceptances.acceptances.length && !props.legal_acceptances.registration" class="text-sm text-muted-foreground">
+                Sem aceitações registadas.
+            </p>
         </section>
 
         <!-- Métricas de utilização -->

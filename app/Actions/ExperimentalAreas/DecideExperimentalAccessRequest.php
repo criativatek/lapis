@@ -11,6 +11,7 @@ use App\Support\ExperimentalAreas\ExperimentalArea;
 use App\Support\ExperimentalAreas\ExperimentalAreaConditions;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -24,6 +25,9 @@ use Illuminate\Validation\ValidationException;
  * puder aderir (suspensa, a encerrar, bloqueada, revogada) ou a área estiver desligada, a aprovação é
  * recusada e o pedido fica pendente. Também fica pendente se as condições mudaram desde o pedido
  * (o professor volta a aceitar no mesmo pedido) ou se quem decide é o dono da conta.
+ *
+ * Uma recusa impede a ativação autónoma (`self_service`) até a administração a levantar
+ * (`liftDecline`): o pedido continua recusado, regista-se só quando e por quem foi levantada.
  *
  * Auditoria de plataforma, só com ids.
  */
@@ -93,6 +97,127 @@ class DecideExperimentalAccessRequest
     public function cancel(ExperimentalAccessRequest $request, User $admin): ExperimentalAccessRequest
     {
         return $this->close($request, $admin, ExperimentalAccessRequestStatus::Cancelled, 'experimental_area.request_cancelled', 'Pedido de acesso experimental encerrado sem decisão.');
+    }
+
+    /**
+     * Levantar a recusa: a conta volta a poder ativar a área pelo próprio (aceitando as condições em
+     * vigor), sem conceder nada. Levanta, de uma vez, TODAS as recusas desta conta e área que ainda
+     * contam (as do pedido escolhido e de outros recusados depois da última aprovação): com uma só
+     * por levantar, a conta continuaria bloqueada. Os pedidos continuam recusados — registam-se só a
+     * data e quem levantou, um a um. Não na própria conta (quatro olhos, como a aprovação). O mesmo
+     * bloqueio da organização que a ativação toma primeiro: as duas não se cruzam.
+     *
+     * @return int quantas recusas levantou
+     */
+    public function liftDecline(ExperimentalAccessRequest $request, User $admin, ?int $expected = null): int
+    {
+        $this->ensurePlatformAdmin($admin);
+
+        return DB::transaction(function () use ($request, $admin, $expected): int {
+            $organization = Organization::query()->whereKey($request->organization_id)->lockForUpdate()->firstOrFail();
+            $locked = ExperimentalAccessRequest::query()
+                ->withoutGlobalScope('organization')
+                ->whereKey($request->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->status !== ExperimentalAccessRequestStatus::Declined || $locked->decline_lifted_at !== null) {
+                throw ValidationException::withMessages(['request' => __('Este pedido não tem uma recusa por levantar.')]);
+            }
+
+            if ($admin->owns($organization)) {
+                throw ValidationException::withMessages(['request' => __('Não pode levantar a recusa da sua própria conta: peça a outra pessoa da plataforma.')]);
+            }
+
+            // O conjunto que o ecrã mostrou: as que contam e a própria linha. Se mudou entretanto,
+            // o operador volta a ver antes de levantar (como na aprovação em lote).
+            $set = self::declinesToLift($organization, $locked->module_key)->lockForUpdate()->get()->push($locked)->unique('id');
+
+            if ($expected !== null && $set->count() !== $expected) {
+                throw ValidationException::withMessages(['request' => __('As recusas desta conta mudaram entretanto. Veja a lista atualizada antes de levantar.')]);
+            }
+
+            foreach ($set as $declined) {
+                $declined->forceFill([
+                    'decline_lifted_at' => now(),
+                    'decline_lifted_by' => $admin->getKey(),
+                ])->save();
+
+                $this->audit->recordPlatform('experimental_area.request_decline_lifted', $admin, 'Recusa de um pedido de acesso experimental levantada.', [
+                    'organization_id' => $declined->organization_id,
+                    'experimental_access_request_id' => $declined->getKey(),
+                    'module_key' => $declined->module_key,
+                ]);
+            }
+
+            return $set->count();
+        });
+    }
+
+    /**
+     * Quantas recusas «Levantar a recusa» levantaria em cada linha recusada e por levantar: as que
+     * contam na conta e área mais a própria linha — o mesmo conjunto de `liftDecline`. Duas
+     * consultas para a página inteira.
+     *
+     * @param  iterable<ExperimentalAccessRequest>  $rows
+     * @return array<int, int> por id do pedido
+     */
+    public static function liftCounts(iterable $rows): array
+    {
+        $rows = collect($rows)->filter(fn (ExperimentalAccessRequest $row): bool => $row->status === ExperimentalAccessRequestStatus::Declined && $row->decline_lifted_at === null);
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $organizationIds = $rows->pluck('organization_id')->unique()->values()->all();
+        $lastApproved = ExperimentalAccessRequest::query()->withoutGlobalScope('organization')
+            ->whereIn('organization_id', $organizationIds)
+            ->where('status', ExperimentalAccessRequestStatus::Approved->value)
+            ->selectRaw('organization_id, module_key, max(id) as last_id')
+            ->groupBy('organization_id', 'module_key')
+            ->get()
+            ->mapWithKeys(fn (ExperimentalAccessRequest $row): array => [$row->organization_id.'|'.$row->module_key => (int) $row->getAttribute('last_id')]);
+        $declined = ExperimentalAccessRequest::query()->withoutGlobalScope('organization')
+            ->whereIn('organization_id', $organizationIds)
+            ->where('status', ExperimentalAccessRequestStatus::Declined->value)
+            ->whereNull('decline_lifted_at')
+            ->get(['id', 'organization_id', 'module_key'])
+            ->groupBy(fn (ExperimentalAccessRequest $row): string => $row->organization_id.'|'.$row->module_key);
+        $counts = [];
+
+        foreach ($rows as $row) {
+            $key = $row->organization_id.'|'.$row->module_key;
+            $after = (int) ($lastApproved[$key] ?? 0);
+            $ids = collect($declined[$key] ?? [])->filter(fn (ExperimentalAccessRequest $other): bool => $other->id > $after)->pluck('id')->push($row->id)->unique();
+            $counts[$row->id] = $ids->count();
+        }
+
+        return $counts;
+    }
+
+    /**
+     * As recusas desta conta e área que ainda impedem a ativação pelo próprio: recusadas, por
+     * levantar e depois da última aprovação (a mesma regra de `ExperimentalAreaActivation`).
+     *
+     * @return Builder<ExperimentalAccessRequest>
+     */
+    public static function declinesToLift(Organization $organization, string $moduleKey): Builder
+    {
+        $lastApproved = (int) ExperimentalAccessRequest::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('module_key', $moduleKey)
+            ->where('status', ExperimentalAccessRequestStatus::Approved->value)
+            ->max('id');
+
+        return ExperimentalAccessRequest::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('module_key', $moduleKey)
+            ->where('status', ExperimentalAccessRequestStatus::Declined->value)
+            ->whereNull('decline_lifted_at')
+            ->where('id', '>', $lastApproved);
     }
 
     /**

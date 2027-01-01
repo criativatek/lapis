@@ -95,7 +95,9 @@ class AccompanimentSupportController extends TimetableActivityController
                 'is_current' => $weekStart->equalTo($today->startOfWeek()),
             ],
             'today' => $today->toDateString(),
-            'defaultValidity' => $this->defaultValidity->forRequest($request),
+            // Sem ano letivo (quem só acompanha alunos, sem turmas), o apoio novo vale desde HOJE: sem
+            // isto, nascia «sem limite» e o Diário pedia logo sessões das semanas anteriores à adesão.
+            'defaultValidity' => $this->defaultValidity->forRequest($request) ?? $this->defaultValidity->fromToday(),
             'area' => ['organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()])],
             // Só quando a semana tem um apoio com participantes (como no Horário do Professor).
             ...($hasSupportOccurrence ? [

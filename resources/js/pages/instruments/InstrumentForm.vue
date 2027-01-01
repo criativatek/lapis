@@ -171,10 +171,16 @@ const props = defineProps<{
     alreadyPrepared?: boolean;
     // Só ao criar, numa turma sem perfil: o que falta e como se resolve aqui (F1).
     profileRequirement?: ProfileRequirement | null;
+    // P8.1 (D1): conteúdos/aprendizagens já usados nesta turma e nas da mesma disciplina onde o
+    // professor leciona — só texto pedagógico, sem dados de alunos. Sugestões, nunca obrigatórias.
+    contentSuggestions?: string[];
 }>();
 
 // A turma não tem perfil, e por isso não há domínios (F1).
 const missingProfile = computed(() => props.profileRequirement != null && !props.profileRequirement.has_profile);
+
+// P8.1: uma só lista de sugestões para todas as questões (o browser filtra-a ao escrever).
+const contentSuggestionListId = computed(() => ((props.contentSuggestions ?? []).length > 0 ? 'instrument-content-suggestions' : undefined));
 
 function pointsFromPercent(pointsPossible: number | null, allocationPercent: number): number {
     return Math.round(((Number(pointsPossible) || 0) * (Number(allocationPercent) || 0)) / 100 * 100) / 100;
@@ -1359,7 +1365,7 @@ const FIELD_LABELS: Record<string, string> = {
 
 const ITEM_FIELD_LABELS: Record<string, string> = {
     code: 'Código',
-    label: 'Enunciado',
+    label: 'Conteúdo',
     criterion_note: 'Critérios de correção',
     points_possible: 'Cotação',
     ulid: 'Identificação',
@@ -2390,8 +2396,9 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                                 v-model="item.label"
                                 class="mt-2 h-9"
                                 maxlength="500"
-                                placeholder="Conteúdo (opcional)"
+                                placeholder="Conteúdo ou aprendizagem (opcional)"
                                 :aria-label="`Conteúdo avaliado em ${item.code}`"
+                                :list="contentSuggestionListId"
                             />
                             <Textarea
                                 v-model="item.criterion_note"
@@ -2756,10 +2763,13 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                         />
                     </div>
                     <div class="grid gap-1.5">
-                        <Label class="text-xs">Enunciado (opcional)</Label>
+                        <Label class="text-xs">Conteúdo ou aprendizagem (opcional)</Label>
                         <Input
                             v-model="item.label"
+                            maxlength="500"
                             placeholder="Ex.: Compreensão do texto"
+                            :aria-label="`Conteúdo avaliado em ${item.code}`"
+                            :list="contentSuggestionListId"
                         />
                     </div>
                     <div class="grid gap-1.5">
@@ -3048,5 +3058,9 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+
+        <datalist v-if="contentSuggestionListId" :id="contentSuggestionListId" data-testid="instrument-content-suggestions">
+            <option v-for="suggestion in contentSuggestions" :key="suggestion" :value="suggestion" />
+        </datalist>
     </form>
 </template>

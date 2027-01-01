@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\StudentEnrollmentService;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -39,6 +40,10 @@ class CharacterisationImportLegalCandidateSeparationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // This class describes the 2018 wording of Decreto-Lei n.º 54/2018 (letters read by the regime in force
+        // on the day): the clock is frozen inside it. The 2027 reading has its own cases below.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
 
         $this->withoutVite();
 

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
 import InputError from '@/components/InputError.vue';
+import ConditionsAcceptance from '@/components/legal/ConditionsAcceptance.vue';
+import type { ConditionsAcceptanceProps } from '@/components/legal/ConditionsAcceptance.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
@@ -19,6 +21,8 @@ defineProps<{
     passwordRules: string;
     status?: string;
     prefillEmail?: string | null;
+    /** A caixa única de aceitação: só com a Declaração de Responsabilidade do Utilizador em vigor. */
+    acceptance?: ConditionsAcceptanceProps;
 }>();
 
 defineOptions({
@@ -27,6 +31,8 @@ defineOptions({
         description: 'Escreva os seus dados para criar a conta',
     },
 });
+
+// Consultar os documentos não custa o que já se escreveu: as ligações da caixa abrem num separador novo.
 </script>
 
 <template>
@@ -104,10 +110,18 @@ defineOptions({
                 <InputError :message="errors.password_confirmation" />
             </div>
 
+            <!-- A caixa única, imediatamente antes de «Criar conta». -->
+            <ConditionsAcceptance
+                v-if="acceptance"
+                :acceptance="acceptance"
+                :errors="errors"
+                :tabindex="5"
+            />
+
             <Button
                 type="submit"
                 class="mt-2 w-full"
-                tabindex="5"
+                :tabindex="acceptance ? 6 : 5"
                 :disabled="processing"
                 data-test="register-user-button"
             >
@@ -116,7 +130,10 @@ defineOptions({
             </Button>
         </div>
 
-        <p class="-mt-2 text-center text-xs leading-relaxed text-muted-foreground">
+        <p
+            v-if="!acceptance"
+            class="-mt-2 text-center text-xs leading-relaxed text-muted-foreground"
+        >
             Ao criar conta aceita os
             <TextLink :href="terms()" class="underline underline-offset-4"
                 >Termos de Utilização</TextLink
@@ -138,7 +155,7 @@ defineOptions({
             <TextLink
                 :href="login()"
                 class="inline-flex min-h-11 items-center px-1 font-medium text-foreground underline underline-offset-4"
-                :tabindex="6"
+                :tabindex="acceptance ? 7 : 6"
                 data-test="register-login-link"
                 >Entrar</TextLink
             >

@@ -133,7 +133,7 @@ Escala: **probabilidade** (P) e **gravidade** (G) em baixa / média / alta, ante
 | R10 | **Conservação excessiva** | média | média | eliminação por antiguidade não automatizada; cópias técnicas rodam |
 | R11 | **Partilha excessiva na colaboração** entre contas | baixa | média | identificação mínima por omissão; a ficha nunca viaja; o professor decide o que escreve |
 | R12 | **Dificuldade no exercício de direitos** por o titular não ter conta nem relação direta com a plataforma | média | média | depende da repartição de responsabilidades (§6) |
-| R13 | **Exportações e cópias em claro** (o ficheiro de exportação pessoal leva em claro o conteúdo que na base está cifrado) | média | média | a exportação é do próprio utilizador; o ficheiro fica sob a sua guarda |
+| R13 | **Exportações e cópias em claro** (o ficheiro de exportação pessoal leva em claro o conteúdo que na base está cifrado e, por escolha expressa, as fotografias dos alunos) | média | média | a exportação é do próprio utilizador; o ficheiro fica sob a sua guarda; as fotografias só vão por escolha expressa, desligada por omissão, com aviso; a cópia pode ir protegida com palavra-passe |
 
 ## 5. Medidas existentes e propostas
 
@@ -174,7 +174,8 @@ O estado de cada linha está na última coluna. «Em produção» só se escreve
 | Reforçar a barreira de texto livre | R8 | **em produção desde a 0.293.0** |
 | Mínimo de alunos por grupo ou arredondamento nas análises de turma | R7 | proposto |
 | Procedimento ensaiado de rotação da chave da aplicação e do índice cego | R3, R4 | proposto |
-| Opção de cifrar os relatórios no ficheiro de exportação | R13 | proposto |
+| Cópia pessoal protegida com palavra-passe (ZIP com AES-256, marcada por omissão, com chave de recuperação; abre-se também sem a aplicação) | R13 | desenvolvido, por publicar |
+| Fotografias dos alunos e logótipo na cópia só por escolha expressa, desligada por omissão, com aviso; as fotografias lidas num restauro ficam numa pasta privada apagada com o carregamento (e pela limpeza horária, se ficar órfã) | R13 | desenvolvido, por publicar |
 | Verificação de irreversibilidade dos mecanismos de anonimização | R7, R10 | proposto |
 | Execução automática do fim de conservação (pedagógica e institucional) | R10 | decisão de produto por tomar |
 | Área reservada de informação clínica com cifragem por utilizador | R2, R5, R6 | **em estudo**, só depois de validação jurídica |

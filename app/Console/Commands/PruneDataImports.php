@@ -11,6 +11,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -115,17 +116,29 @@ class PruneDataImports extends Command
         $cancelled = 0;
 
         foreach ($this->expiredWithFile([DataImportStatus::Uploaded, DataImportStatus::Validated], $now) as $import) {
-            if (! $this->removeFileOf($import)) {
-                continue;
-            }
+            // Re-read under the row lock: a confirmation running right now may have applied it. Only an import
+            // that is still open (and still expired) is cancelled.
+            $done = DB::transaction(function () use ($import, $now): bool {
+                $locked = DataImport::query()->withoutGlobalScope('organization')->whereKey($import->getKey())->lockForUpdate()->first();
 
-            $import->forceFill([
-                'stored_path' => null,
-                'status' => DataImportStatus::Cancelled,
-                'failure_reason' => __('Importação abandonada; o ficheiro carregado foi removido.'),
-            ] + $this->snapshotErasureFor($import))->save();
+                if ($locked === null || ! $locked->status->isOpen() || ($locked->expires_at !== null && $locked->expires_at->greaterThanOrEqualTo($now))) {
+                    return false;
+                }
 
-            $cancelled++;
+                if (! $this->removeFileOf($locked)) {
+                    return false;
+                }
+
+                $locked->forceFill([
+                    'stored_path' => null,
+                    'status' => DataImportStatus::Cancelled,
+                    'failure_reason' => __('Importação abandonada; o ficheiro carregado foi removido.'),
+                ] + $this->snapshotErasureFor($locked))->save();
+
+                return true;
+            });
+
+            $cancelled += $done ? 1 : 0;
         }
 
         return $cancelled;
@@ -354,6 +367,55 @@ class PruneDataImports extends Command
             }
 
             $this->noteFailure('data_import.prune.orphan_delete_failed', ['directory' => $root]);
+        }
+
+        return $removed + $this->pruneOrphanImageDirectories($known->keys()->map(fn (mixed $upload): string => (string) $upload)->values()->all(), $cutoff);
+    }
+
+    /**
+     * The folders of images read out of an upload (`BackupImages`, `<upload>-imagens/`) whose
+     * upload no import row names any more — a process that died between reading and saving, a
+     * row gone. Photographs of students in the clear: never left behind. Same cutoff as the files.
+     *
+     * @param  array<int, string>  $knownUploads
+     */
+    protected function pruneOrphanImageDirectories(array $knownUploads, int $cutoff): int
+    {
+        $disk = Storage::disk('local');
+        $known = array_flip(array_map(fn (string $upload): string => $this->storage->imagesDirectory($upload), $knownUploads));
+        $removed = 0;
+
+        try {
+            $directories = $disk->directories($this->storage->root());
+        } catch (\Throwable) {
+            $this->noteFailure('data_import.prune.orphan_delete_failed', ['directory' => $this->storage->root()]);
+
+            return 0;
+        }
+
+        foreach ($directories as $directory) {
+            if (! str_ends_with($directory, '-imagens') || isset($known[$directory])) {
+                continue;
+            }
+
+            try {
+                $files = $disk->allFiles($directory);
+                $newest = $files === [] ? 0 : max(array_map(fn (string $file): int => $disk->lastModified($file), $files));
+            } catch (\Throwable) {
+                continue;
+            }
+
+            if ($newest >= $cutoff) {
+                continue;
+            }
+
+            if ($disk->deleteDirectory($directory)) {
+                $removed++;
+
+                continue;
+            }
+
+            $this->noteFailure('data_import.prune.orphan_delete_failed', ['directory' => $this->storage->root()]);
         }
 
         return $removed;

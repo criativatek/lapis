@@ -12,6 +12,8 @@ export type FlashToast = {
     secondaryAction?: FlashToastAction;
     /** O aviso fica até o professor o fechar. */
     persistent?: boolean;
+    /** Um identificador fixo: um aviso novo com o mesmo `id` substitui o anterior em vez de se empilhar. */
+    id?: string;
 };
 
 export type FlashToastAction = {

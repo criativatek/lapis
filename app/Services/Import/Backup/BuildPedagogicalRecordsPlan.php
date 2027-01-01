@@ -27,6 +27,8 @@ use Illuminate\Support\Collection;
  * inputs — so they run last, needing only classes/enrollments/periods/
  * domains already resolved by `BuildImportPlan` and
  * `BuildAssessmentStructurePlan`.
+ *
+ * @phpstan-import-type ScaleResolution from ResolvesBackupReferences
  */
 class BuildPedagogicalRecordsPlan
 {
@@ -47,6 +49,7 @@ class BuildPedagogicalRecordsPlan
      * @param  list<string>  $recoverInterventions  the same for strategies
      * @param  list<string>  $momentUlidsInFile  the consolidation moments the same file carries (M5)
      * @param  array<string, string>  $momentClassUlidsInFile  the class ulid of each of those moments, by moment ulid
+     * @param  ScaleResolution|null  $scaleResolution  the scales this restore will find or write
      * @return array{rows: array<string, array<int, array<string, mixed>>>}
      */
     public function build(
@@ -66,11 +69,16 @@ class BuildPedagogicalRecordsPlan
         array $recoverInterventions = [],
         array $momentUlidsInFile = [],
         array $momentClassUlidsInFile = [],
+        ?array $scaleResolution = null,
     ): array {
         $interimRows = $this->classifyInterimAssessments($interimIn, $destination, $classesByUlid, $periodsByUlid, $actor);
         $interimByUlid = collect($interimRows)->keyBy('ulid');
 
         $evidenceRows = $this->classifyEvidenceRecords($evidenceIn, $destination, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor, $recoverEvidence);
+
+        if ($scaleResolution !== null) {
+            $evidenceRows = $this->noticeDroppedQuickRatings($evidenceRows, $scaleResolution);
+        }
 
         $interventionRows = $this->classifyInterventions($interventionsIn, $destination, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor, $recoverInterventions);
         $interventionsByUlid = collect($interventionRows)->keyBy('ulid');
@@ -144,6 +152,21 @@ class BuildPedagogicalRecordsPlan
                 'notice' => $authorId === null ? $this->unresolvedAuthorNotice('desta avaliação intercalar') : null,
             ];
         })->values()->all();
+    }
+
+    /**
+     * Um registo cuja escala não vai existir no destino entra sem a apreciação rápida: diz-se antes de confirmar.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @param  ScaleResolution  $scaleResolution
+     * @return array<int, array<string, mixed>>
+     */
+    private function noticeDroppedQuickRatings(array $rows, array $scaleResolution): array
+    {
+        return array_map(fn (array $row): array => ($row['classification'] ?? null) === 'new'
+            && ! $this->resolveScaleLevelRef($row['quick_rating_scale_level'] ?? null, $scaleResolution)['resolvable']
+            ? [...$row, 'quick_rating_dropped' => true, 'warning' => $this->t('A apreciação rápida deste registo não é reposta: a escala não está disponível.')]
+            : $row, $rows);
     }
 
     /**
@@ -333,7 +356,9 @@ class BuildPedagogicalRecordsPlan
                 'objective' => $row['objective'], 'domain_relation' => $row['domain_relation'], 'title' => $row['title'],
                 'description' => $row['description'], 'description_source' => $row['description_source'], 'status' => $row['status'],
                 'started_on' => $row['started_on'], 'expected_end_on' => $row['expected_end_on'], 'concluded_on' => $row['concluded_on'],
-                'review_on' => $row['review_on'], 'available_for_reports' => $row['available_for_reports'],
+                'review_on' => $row['review_on'], 'available_for_reports' => $row['available_for_reports'], 'include_in_report' => $row['include_in_report'] ?? false,
+                'intervention_type_label' => $row['intervention_type_label'] ?? null, 'purpose' => $row['purpose'] ?? null, 'frequency' => $row['frequency'] ?? null,
+                'tracking_indicator' => $row['tracking_indicator'] ?? null, 'origin' => $row['origin'] ?? null,
                 'support_measure_level' => $row['support_measure_level'], 'support_measure_code' => $row['support_measure_code'],
                 'evaluation_adaptation_code' => $row['evaluation_adaptation_code'], 'legal_mapping_source' => $row['legal_mapping_source'],
                 // Carried through the plan or the write never sees it: the

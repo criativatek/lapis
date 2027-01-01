@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Actions\Sharing\CrossAccountShares;
 use App\Models\AcademicYear;
+use App\Models\AccountClosureIncident;
 use App\Models\SchoolClass;
 use App\Models\SupportCategory;
 use App\Models\SupportRequest;
@@ -19,15 +20,19 @@ use App\Support\Help\LapisCharacterContext;
 use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\ExperimentNotice;
 use App\Support\HigherEducation\SelfService;
+use App\Support\InternalDemo\InternalDemoSession;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
+use App\Support\Legal\TransversalAcceptance;
 use App\Support\Navigation\ClassSwitcher;
 use App\Support\Navigation\HigherEducationContext;
 use App\Support\Navigation\NavigationBuilder;
 use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Sharing\MaterialSharing;
+use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
+use App\Support\Trial\TrialNotices;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -164,7 +169,9 @@ class HandleInertiaRequests extends Middleware
             // como eram. Preguiçosa: só se conta quando a página a lê.
             // Fora do backoffice: as páginas de administração da plataforma não leem dados
             // pedagógicos, nem para uma contagem.
+            // Numa sessão de suporte, nem a contagem (os pedidos são reservados: ReservedAreas).
             ...($user === null || ! $hasOrganization || $request->routeIs('admin.*') || ! app(Entitlements::class)->allows('collaboration')
+                || ! ReservedAreas::canRead(ReservedAreas::COLLABORATION, $request)
                 ? []
                 : ['collaborationRequestsAwaiting' => fn (): int => app(CollaborationRequestAccess::class)->awaitingCount($user)]),
             // Colaboração direta entre contas pessoais: a mesma regra — só uma contagem (convites e
@@ -187,9 +194,37 @@ class HandleInertiaRequests extends Middleware
             ...($user === null || ! $hasOrganization || ! LapisCharacterContext::enabled()
                 ? []
                 : ['lapisCharacter' => fn (): array => app(LapisCharacterContext::class)->props($request)]),
+            // O aviso de fim do período experimental Pro (faixa, Painel e Plano): a chave só existe
+            // para o responsável de uma conta pessoal, fora do backoffice e de uma sessão de suporte
+            // técnico, com os avisos ligados. Preguiçosa, e sem consultas próprias para quem não tem
+            // período experimental: lê as subscrições que a resolução dos direitos já leu.
+            ...($user === null || ! $hasOrganization || $request->routeIs('admin.*') || ! TrialNotices::enabled()
+                || ($request->hasSession() && $request->session()->has('impersonator_id'))
+                || ! $currentOrganization->get()->isPersonal() || ! $user->owns($currentOrganization->get())
+                ? []
+                : ['trialNotice' => fn (): ?array => app(TrialNotices::class)->safelyForViewer(
+                    $currentOrganization->get(),
+                    $user,
+                    // O aviso inteiro (pedido em validação, oferta, botões) só no Painel e no Plano;
+                    // nas outras páginas a faixa só precisa da linha e da dispensa.
+                    $request->routeIs('dashboard', 'settings.plan.edit'),
+                )]),
+            // O alerta do Backoffice: quantos encerramentos de conta pedem atenção (pendentes porque
+            // um ficheiro não saiu, ou resolvidos por confirmar). Só uma contagem, só nas páginas do
+            // backoffice e só para um administrador da plataforma: fora disso a chave não existe e as
+            // props partilhadas ficam byte a byte como eram.
+            ...($user === null || ! $request->routeIs('admin.*') || ! $user->isPlatformAdmin()
+                ? []
+                : ['adminAlerts' => fn (): array => ['closureIncidents' => AccountClosureIncident::query()->needingAttention()->count()]]),
             // A turma de demonstração: só a chave, e só ligada (`lapis.demo_class_enabled`).
             // Desligada, as props partilhadas ficam byte a byte como eram.
             ...(! RequireDemoClass::enabled() ? [] : ['demoClassEnabled' => true]),
+            // Se há condições de utilização por aceitar: a faixa que lembra que criar e alterar está suspenso. Vai sempre,
+            // verdadeiro ou falso, também nos recarregamentos parciais (`only: […]`): é como chega a uma página aberta à
+            // hora da data, e como a faixa sai depois de aceitar. Sem a data (ou sem sessão), a chave não existe.
+            ...($user === null || ! TransversalAcceptance::required()
+                ? []
+                : ['legalAcceptancePending' => Inertia::always(! TransversalAcceptance::isCurrent($user))]),
             'auth' => [
                 'user' => $user,
                 // The ONE thing the client is told about the backoffice: whether
@@ -269,10 +304,23 @@ class HandleInertiaRequests extends Middleware
                 ...($user === null || ! PrivacyVersion::pendingSpecialEducationNotice($user->privacy_notice_dismissed_at)
                     ? []
                     : ['privacy_notice_special_education' => true]),
+                // A versão que acerta os textos da inteligência artificial com a ativação por funcionalidade, ainda por
+                // ler: o mesmo.
+                ...($user === null || ! PrivacyVersion::pendingAiTextsNotice($user->privacy_notice_dismissed_at)
+                    ? []
+                    : ['privacy_notice_ai_texts' => true]),
                 // A versão dos Termos sobre a renovação dos Membros Fundadores, ainda por ler: o mesmo.
                 ...($user === null || ! PrivacyVersion::pendingFounderRenewalNotice($user->privacy_notice_dismissed_at)
                     ? []
                     : ['privacy_notice_founder_renewal' => true]),
+                // A versão dos Termos com a Declaração de Responsabilidade do Utilizador, anunciada com antecedência: a
+                // faixa diz a data e dá a ler a versão que vem. Só com uma data definida, e só enquanto estiver por ler.
+                ...($user === null || ! PrivacyVersion::pendingTermsResponsibilityNotice($user->privacy_notice_dismissed_at)
+                    ? []
+                    : ['privacy_notice_terms_responsibility' => [
+                        'effective_from' => (string) PrivacyVersion::termsResponsibilityDate()?->toDateString(),
+                        'in_force' => PrivacyVersion::describesTermsResponsibility(),
+                    ]]),
                 'organization' => $hasOrganization ? [
                     'ulid' => $currentOrganization->get()->ulid,
                     'name' => $currentOrganization->get()->name,
@@ -394,6 +442,9 @@ class HandleInertiaRequests extends Middleware
             'impersonating' => $request->session()->has('impersonator_id')
                 ? ['name' => $request->user()?->name]
                 : null,
+            // A sessão de demonstração (conta interna, dados fictícios) — a faixa e o «Sair». A chave só
+            // existe nessa sessão: as outras páginas ficam com as props exatamente como estavam.
+            ...(InternalDemoSession::isActive() ? ['demoSession' => InternalDemoSession::banner()] : []),
             // Fatia 5 (§13-§14): the recovery-window banners. Backend decides
             // recoverable/eligible — the client only ever displays what it is
             // told, never recomputes the boundary.

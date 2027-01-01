@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Billing\StoreCheckoutRequest;
 use App\Mail\BankTransferInstructionsMail;
 use App\Models\BillingProfile;
+use App\Models\PaymentStatus;
 use App\Models\Plan;
 use App\Models\SubscriptionPayment;
 use App\Models\VoucherBenefitType;
@@ -150,7 +151,9 @@ class CheckoutController extends Controller
     {
         Gate::authorize('subscribe', $this->currentOrganization->get());
 
-        $expira = $payment->metadata['expires_at'] ?? null;
+        // O prazo do pedido: a coluna nos pedidos novos, `metadata.expires_at` nos
+        // anteriores. É o «prazo de validade, indicado no pedido» dos Termos.
+        $expira = $payment->transferExpiresAt();
 
         return Inertia::render('settings/CheckoutPending', [
             'payment' => [
@@ -158,7 +161,8 @@ class CheckoutController extends Controller
                 'amount' => $this->money($payment->amount_cents),
                 'status' => $payment->status->value,
                 'statusLabel' => $payment->status->label(),
-                'expiresAt' => $expira,
+                'expiresAt' => $expira?->toDateTimeString(),
+                'expired' => $payment->status === PaymentStatus::Pending && $payment->transferWindowExpired(),
                 'requestedAt' => $payment->created_at?->toIso8601String(),
             ],
             'planName' => $this->proPlan()->name,

@@ -67,9 +67,10 @@ use RuntimeException;
  * checkout com um erro de chave duplicada não é nenhuma dessas coisas.
  *
  * O QUE ESTA CLASSE NÃO SABE FAZER: distinguir uma conta de teste de uma conta
- * real. O esquema não tem essa marca — não há `is_internal`, `is_demo` nem tipo
- * de organização que o diga — e inventá-la a partir do domínio do email seria
- * criar uma classificação que o produto não tem. O mecanismo existente é
+ * real. A única marca que lê é a da conta de demonstração interna
+ * (`is_internal_demo`, ver `insertNextSeat()`), que nunca ocupa lugar; para as
+ * outras contas de teste não há marca que o diga, e inventá-la a partir do
+ * domínio do email seria criar uma classificação que o produto não tem. O mecanismo existente é
  * `release()`, explícito e auditado: um operador que reconhece uma conta de
  * teste liberta o lugar com a razão registada. Ver o relatório da janela.
  */
@@ -244,9 +245,12 @@ class FounderSeats
      * fundador não gasta um dos 250, e os números continuam densos — que é o que
      * torna «restam N» aritmética simples em vez de uma consulta com buracos.
      */
-    public function release(Organization $organization, string $reason, ?User $actor = null): bool
+    /**
+     * @param  array<string, mixed>  $context  o que quem liberta acrescenta ao trilho (ex.: o pedido de teste interno que a originou)
+     */
+    public function release(Organization $organization, string $reason, ?User $actor = null, array $context = []): bool
     {
-        return DB::transaction(function () use ($organization, $reason, $actor): bool {
+        return DB::transaction(function () use ($organization, $reason, $actor, $context): bool {
             $seat = $this->seatOf($organization);
 
             if ($seat === null) {
@@ -265,7 +269,7 @@ class FounderSeats
                 'seat_number' => $number,
                 'reason' => $reason,
                 'was_confirmed' => $wasConfirmed,
-            ]);
+            ] + $context);
 
             return true;
         });
@@ -306,10 +310,14 @@ class FounderSeats
             $seat->delete();
 
             if ($organization !== null) {
-                $this->record('commercial.founder_seat_released', $organization, null, sprintf(
-                    'Lugar de Membro Fundador n.º %d libertado: reserva expirou sem pagamento confirmado.',
-                    $number,
-                ), ['seat_number' => $number, 'reason' => 'reservation_expired', 'was_confirmed' => false]);
+                // Sem autor: a limpeza corre dentro do pedido de outra pessoa, e
+                // `record()` atribuir-lhe-ia o ato.
+                $this->currentOrganization->runFor($organization, fn () => $this->audit->recordWithoutCauser(
+                    'commercial.founder_seat_released',
+                    $organization,
+                    sprintf('Lugar de Membro Fundador n.º %d libertado: reserva expirou sem pagamento confirmado.', $number),
+                    ['seat_number' => $number, 'reason' => 'reservation_expired', 'was_confirmed' => false],
+                ));
             }
         }
 
@@ -347,6 +355,12 @@ class FounderSeats
      */
     protected function insertNextSeat(Organization $organization, ?SubscriptionPayment $payment, ?User $actor): ?FounderSeat
     {
+        // A conta de demonstração interna nunca ocupa um dos lugares (`InternalDemo`): o ponto
+        // único por onde passam a reserva e a confirmação. Sem lugar, segue o preço de tabela.
+        if ($organization->isInternalDemo()) {
+            return null;
+        }
+
         $this->lockAllocation();
 
         for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
@@ -367,7 +381,7 @@ class FounderSeats
                     'price_cents' => $this->availability->priceCents(),
                     'currency' => (string) config('billing.currency'),
                     'claimed_at' => Carbon::now(),
-                    'reserved_until' => Carbon::now()->addDays($this->reservationDays()),
+                    'reserved_until' => $this->reservationEndsAt(),
                     'subscription_payment_id' => $payment?->getKey(),
                     'claimed_by' => $actor?->getKey(),
                 ]);
@@ -451,6 +465,16 @@ class FounderSeats
     protected function reservationDays(): int
     {
         return max(1, (int) config('billing.bank_transfer.window_days'));
+    }
+
+    /**
+     * Até quando a reserva se aguenta: o fim do mesmo dia civil em que acaba o
+     * prazo do pedido de transferência (`RequestBankTransferPayment`), que é a
+     * data que o comprador lê.
+     */
+    protected function reservationEndsAt(): Carbon
+    {
+        return Carbon::now()->addDays($this->reservationDays())->endOfDay();
     }
 
     /**

@@ -66,6 +66,7 @@ statistics.domain_statistics[].accumulated_average
 statistics.domain_statistics[].accumulated_students_with_result
 statistics.domain_statistics[].domain_id
 statistics.domain_statistics[].evolution_average
+statistics.domain_statistics[].evolution_comparable_count
 statistics.domain_statistics[].label
 statistics.domain_statistics[].partial_coverage_count
 statistics.domain_statistics[].period_average

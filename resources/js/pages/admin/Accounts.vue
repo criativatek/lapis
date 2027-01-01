@@ -15,6 +15,10 @@ type Row = {
     plan: string | null;
     status: string | null;
     created_at: string | null;
+    /** A conta de demonstração interna (dados fictícios). */
+    is_internal_demo: boolean;
+    /** O período experimental Pro, em resumo (o detalhe está em Comercial). */
+    trial: { ends_at: string; days_left: number | null; outcome_label: string; next: { label: string; at: string } | null } | null;
 };
 type Paginator = {
     data: Row[];
@@ -82,7 +86,10 @@ const statusClasses: Record<string, string> = {
                     <tr v-for="org in organizations.data" :key="org.ulid" class="hover:bg-muted/20">
                         <td class="px-3 py-2">
                             <Link :href="`/admin/accounts/${org.ulid}`" class="font-medium text-primary hover:underline">{{ org.name }}</Link>
-                            <div class="text-xs text-muted-foreground">{{ org.type === 'institutional' ? 'Institucional' : 'Pessoal' }}</div>
+                            <div class="text-xs text-muted-foreground">
+                                {{ org.type === 'institutional' ? 'Institucional' : 'Pessoal' }}
+                                <template v-if="org.is_internal_demo"> · demonstração interna</template>
+                            </div>
                         </td>
                         <td class="px-3 py-2">
                             <div>{{ org.owner ?? '—' }}</div>
@@ -92,6 +99,12 @@ const statusClasses: Record<string, string> = {
                         <td class="px-3 py-2">
                             <span v-if="org.status" class="rounded-full px-2 py-0.5 text-xs" :class="statusClasses[org.status] ?? 'bg-muted text-muted-foreground'">{{ org.status }}</span>
                             <span v-else class="text-xs text-muted-foreground">sem subscrição</span>
+                            <div v-if="org.trial" class="mt-1 text-xs text-muted-foreground" data-test="account-trial">
+                                Experiência até {{ org.trial.ends_at }}
+                                <template v-if="org.trial.days_left !== null"> · {{ org.trial.days_left === 1 ? 'falta 1 dia' : `faltam ${org.trial.days_left} dias` }}</template>
+                                <template v-else> · {{ org.trial.outcome_label }}</template>
+                                <div v-if="org.trial.next">Próximo aviso: {{ org.trial.next.label }}, {{ org.trial.next.at }}</div>
+                            </div>
                         </td>
                         <td class="px-3 py-2">
                             <span :class="org.active ? 'text-emerald-600' : 'text-red-600'">{{ org.active ? 'ativa' : 'desativada' }}</span>

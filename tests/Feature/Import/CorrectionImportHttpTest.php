@@ -456,6 +456,30 @@ class CorrectionImportHttpTest extends TestCase
         });
     }
 
+    #[Test]
+    public function an_element_of_another_class_is_never_stored_as_the_one_to_associate(): void
+    {
+        // Another class of the same teacher, with an element of its own: the import is about the first class.
+        [$otherClass, $otherPeriod] = $this->makeClass($this->organization, $this->teacher);
+        $foreign = app(CurrentOrganization::class)->runFor($this->organization, fn () => Instrument::factory()->recycle($this->organization)->create([
+            'class_id' => $otherClass->id, 'academic_period_id' => $otherPeriod->id,
+        ]));
+        $own = app(CurrentOrganization::class)->runFor($this->organization, fn () => Instrument::factory()->recycle($this->organization)->create([
+            'class_id' => $this->class->id, 'academic_period_id' => $this->period->id,
+        ]));
+
+        $import = $this->upload();
+
+        foreach ([$foreign->id => null, $own->id => $own->id] as $chosen => $expected) {
+            $mapping = ['mode' => ImportMapping::MODE_ASSOCIATE, 'instrument_id' => $chosen] + $this->completeMapping();
+            $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $mapping)->assertSessionHasNoErrors();
+
+            app(CurrentOrganization::class)->runFor($this->organization, function () use ($import, $expected): void {
+                $this->assertSame($expected, $import->fresh()->mapping_snapshot['instrument_id']);
+            });
+        }
+    }
+
     // ---------------------------------------------------------------- confirm
 
     #[Test]

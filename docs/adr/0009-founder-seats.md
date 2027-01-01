@@ -83,7 +83,9 @@ fundadoras. A promessa tem de fechar quando é feita a quem a lê.
 
 ### 4. Prazo da reserva — a mesma janela que o comprador vê
 
-`reserved_until = claimed_at + billing.bank_transfer.window_days` (14 dias).
+`reserved_until = claimed_at + billing.bank_transfer.window_days` (15 dias; eram 14
+até o prazo do pedido de transferência passar a ser guardado no próprio pedido,
+`subscription_payments.expires_at` — ver `docs/pagamentos-por-transferencia.md`).
 
 Reservar **sem** prazo entregaria a promessa a carrinhos abandonados: 250
 cliques bastariam para esgotar publicamente uma condição que ninguém pagou.

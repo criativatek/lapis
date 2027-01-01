@@ -34,6 +34,12 @@ class AdminImpersonateController extends Controller
             abort(403, __('Não é possível impersonar esta conta.'));
         }
 
+        // Uma conta com o encerramento por concluir não entra (`EnsureUserIsActive`): o pedido
+        // seguinte terminaria a sessão do próprio técnico, com o acesso por fechar.
+        if ($target->isClosurePending()) {
+            abort(403, __('Não é possível iniciar um acesso técnico a uma conta com o encerramento por concluir.'));
+        }
+
         // Audit FIRST, while the causer is still the admin: if the trail cannot
         // be written, nothing below happens. Then remember who we really are and
         // where the start was audited (the end is audited there too), and only
@@ -44,7 +50,7 @@ class AdminImpersonateController extends Controller
         $this->audit(
             $organization,
             'admin.impersonation_started',
-            EndSupportSession::summary('Impersonação iniciada de', $target->email),
+            EndSupportSession::summary('Acesso técnico iniciado à conta', $target->email),
             [
                 'category' => $validated['category'],
                 'ticket_reference' => $validated['ticket_reference'] ?? null,

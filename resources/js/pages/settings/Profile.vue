@@ -40,6 +40,16 @@ const user = computed(() => page.props.auth.user);
 // (o servidor recusa-o na mesma).
 const { supportSession, readOnlySentence } = useSupportSession();
 const closure = computed(() => page.props.closure as ClosureStatus | null);
+const legalAcceptances = computed(
+    () =>
+        (page.props.legalAcceptances as
+            | {
+                  current: boolean;
+                  last_accepted_at: string | null;
+                  href: string;
+              }
+            | undefined) ?? null,
+);
 
 // Mudar o email pede a palavra-passe atual (salvo uma confirmação recente, também com a chave de
 // acesso, aqui mesmo e sem perder o que foi escrito): o campo só aparece quando o endereço é outro.
@@ -75,8 +85,9 @@ function formatDate(iso: string): string {
 }
 
 // Exporting is every plan's (Matriz §7/§20: portability, not a paid feature).
-// Restoring a complete backup is Pro and Institucional, and the route now says
-// so — this only stops offering a card that could only answer 403.
+// Restoring a backup is every plan's too, but the route still checks the key
+// (a lapsed or suspended subscription, an explicit lock): this only stops
+// offering a card that could only answer 403.
 const canRestoreBackup = computed(() =>
     page.props.modules.includes('data_backup_restore'),
 );
@@ -289,6 +300,41 @@ const canRestoreBackup = computed(() =>
                             ? readOnlySentence
                             : 'Uma cópia dos dados a que a sua conta tem acesso.'
                     }}
+                </p>
+            </div>
+            <!-- «Condições aceites»: só com a Declaração de Responsabilidade do Utilizador em vigor ou com aceitações. -->
+            <div
+                v-if="legalAcceptances"
+                class="rounded-lg border border-border p-4 text-sm"
+                data-test="legal-acceptances-card"
+            >
+                <span
+                    v-if="supportSession"
+                    class="font-medium text-muted-foreground"
+                    aria-disabled="true"
+                    >Condições aceites</span
+                >
+                <Link
+                    v-else
+                    :href="legalAcceptances.href"
+                    class="font-medium text-primary hover:underline"
+                    >Condições aceites</Link
+                >
+                <p class="mt-1 text-muted-foreground">
+                    <template v-if="supportSession">{{
+                        readOnlySentence
+                    }}</template>
+                    <template v-else-if="!legalAcceptances.current"
+                        >Tem as condições de utilização atualizadas por
+                        aceitar.</template
+                    >
+                    <template v-else-if="legalAcceptances.last_accepted_at"
+                        >Aceites em {{ legalAcceptances.last_accepted_at }}. As
+                        versões e o texto exato de cada documento.</template
+                    >
+                    <template v-else
+                        >As versões e o texto exato de cada documento.</template
+                    >
                 </p>
             </div>
             <div

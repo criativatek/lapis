@@ -9,9 +9,11 @@ use App\Models\PaymentStatus;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
 use App\Models\VoucherRedemption;
+use App\Services\Audit\AuditLog;
 use App\Support\Commercial\CheckoutUnavailable;
 use App\Support\Commercial\FounderSeats;
 use App\Support\Commercial\FounderStanding;
+use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -44,9 +46,18 @@ class ConfirmBankTransferRequest
         protected FounderSeats $seats,
         protected RedeemVoucher $redemptions,
         protected FounderStanding $standing,
+        protected AuditLog $audit,
+        protected CurrentOrganization $currentOrganization,
     ) {}
 
     /**
+     * UM PEDIDO EXPIRADO AINDA SE CONFIRMA. O prazo diz até quando os dados
+     * valem para quem vai transferir; não apaga o dinheiro que chegue depois.
+     * Mas quem confirma tem de o fazer de olhos abertos: sem
+     * `$acknowledgeExpired`, um pedido cujo prazo já passou é recusado com a
+     * data à vista, e com ele a confirmação fica registada à parte no trilho
+     * (`commercial.expired_request_confirmed`) e no próprio pagamento.
+     *
      * @throws CheckoutUnavailable
      */
     public function confirm(
@@ -55,7 +66,14 @@ class ConfirmBankTransferRequest
         User $operator,
         int $amountCents,
         Carbon $paidAt,
+        bool $acknowledgeExpired = false,
     ): SubscriptionPayment {
+        // Um teste interno nunca se confirma: não houve compra, e confirmar
+        // seria inventar receita. Dito pelo nome, e não como mais um estado.
+        if ($request->status === PaymentStatus::InternalTest) {
+            throw new CheckoutUnavailable(__('Este pedido está marcado como teste interno e não pode ser confirmado como pago.'));
+        }
+
         if ($request->status !== PaymentStatus::Pending) {
             throw new CheckoutUnavailable(__('Só um pedido pendente pode ser confirmado. Este está :status.', [
                 'status' => mb_strtolower($request->status->label()),
@@ -66,7 +84,17 @@ class ConfirmBankTransferRequest
             throw new CheckoutUnavailable(__('Este registo não é um pedido de transferência bancária.'));
         }
 
-        return DB::transaction(function () use ($request, $organization, $operator, $amountCents, $paidAt): SubscriptionPayment {
+        $expiresAt = $request->transferExpiresAt();
+        $expired = $request->transferWindowExpired();
+
+        if ($expired && ! $acknowledgeExpired) {
+            throw new CheckoutUnavailable(__(
+                'Este pedido expirou a :date. Se a transferência entrou mesmo, assinale que confirma o pagamento de um pedido cujo prazo já passou e volte a registar.',
+                ['date' => $expiresAt?->format('d/m/Y')],
+            ));
+        }
+
+        return DB::transaction(function () use ($request, $organization, $operator, $amountCents, $paidAt, $expiresAt, $expired): SubscriptionPayment {
             $referencia = (string) $request->provider_reference;
 
             $this->corrections->void($request, $organization, $operator, __(
@@ -83,8 +111,7 @@ class ConfirmBankTransferRequest
             $founderAdhesion = $request->commercial_condition === CommercialCondition::Founder && ! $renewal;
 
             if ($founderAdhesion) {
-                $expiresAt = $request->metadata['expires_at'] ?? null;
-                $paidInTime = ! is_string($expiresAt) || $paidAt->lessThanOrEqualTo(Carbon::parse($expiresAt)->endOfDay());
+                $paidInTime = $expiresAt === null || $paidAt->lessThanOrEqualTo($expiresAt->copy()->endOfDay());
 
                 // Recusar aqui desfaz também a anulação do pedido.
                 if ($this->seats->claimForConfirmation($organization, $paidInTime, $operator) === null) {
@@ -121,6 +148,7 @@ class ConfirmBankTransferRequest
                 periodStartsAt: $periodStartsAt,
                 periodEndsAt: $periodStartsAt->copy()->addYear(),
                 metadata: ['confirmed_request_ulid' => $request->ulid]
+                    + ($expired ? ['confirmed_after_expiry' => true, 'request_expired_at' => $expiresAt?->toDateTimeString()] : [])
                     + ($renewal ? [FounderStanding::RENEWAL_FLAG => true] : [])
                     + ($founderAdhesion ? [FounderStanding::JOINED_AT_FLAG => $request->created_at?->toDateTimeString()] : []),
             );
@@ -141,8 +169,37 @@ class ConfirmBankTransferRequest
                 }
             }
 
+            // O PAGAMENTO TARDIO FICA DITO NO TRILHO, à parte do registo do
+            // dinheiro: quem, quando, sobre que pedido e com que prazo. É o que
+            // permite, um ano depois, distinguir «confirmado a tempo» de
+            // «aceite depois de o pedido ter caducado».
+            if ($expired) {
+                $this->currentOrganization->runFor($organization, fn () => $this->audit->record(
+                    'commercial.expired_request_confirmed',
+                    $organization,
+                    $operator,
+                    summary: sprintf(
+                        'Pagamento confirmado depois do prazo do pedido: referência %s, expirado a %s, dinheiro entrado a %s.',
+                        $request->provider_reference,
+                        $expiresAt?->format('d/m/Y') ?? '-',
+                        $paidAt->format('d/m/Y'),
+                    ),
+                    properties: [
+                        'request_ulid' => $request->ulid,
+                        'payment_ulid' => $paid->ulid,
+                        'reference' => $request->provider_reference,
+                        'expires_at' => $expiresAt?->toDateTimeString(),
+                        'paid_at' => $paidAt->toDateTimeString(),
+                        // O dinheiro entrou depois do prazo (pelo dia civil), ou só a
+                        // confirmação é que chega tarde.
+                        'paid_after_expiry' => $expiresAt !== null && $paidAt->copy()->startOfDay()->greaterThan($expiresAt->copy()->startOfDay()),
+                        'amount_cents' => $paid->amount_cents,
+                    ],
+                ));
+            }
+
             return $paid;
-        });
+        }, CorrectSubscriptionPayment::ATTEMPTS);
     }
 
     /** Até quando vai o que já foi pago: quem renova antes do fim não perde dias. */

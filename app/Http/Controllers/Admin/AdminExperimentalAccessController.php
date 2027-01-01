@@ -20,7 +20,7 @@ use Inertia\Response;
 
 /**
  * Admin > Áreas experimentais — os pedidos de acesso: ver, aprovar, recusar, encerrar sem decisão,
- * e aprovar em lote os pendentes (passagem à ativação autónoma).
+ * levantar uma recusa e aprovar em lote os pendentes (passagem à ativação autónoma).
  *
  * A fronteira de acesso é o middleware `platform-admin` (sem `organization`: a fila atravessa todas
  * as contas, por isso as consultas dizem `withoutGlobalScope('organization')`). Numa sessão de
@@ -41,12 +41,15 @@ class AdminExperimentalAccessController extends Controller
         $admin = $this->user($request);
         $requests = ExperimentalAccessRequest::query()
             ->withoutGlobalScope('organization')
-            ->with(['organization:id,ulid,name,owner_id,timezone', 'organization.owner:id,email', 'decider:id,name', 'capabilityGrant' => fn ($query) => $query->withoutGlobalScope('organization')])
+            ->with(['organization:id,ulid,name,owner_id,timezone', 'organization.owner:id,email', 'decider:id,name', 'declineLifter:id,name', 'capabilityGrant' => fn ($query) => $query->withoutGlobalScope('organization')])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->orderByDesc('id')
             ->paginate(50)
-            ->withQueryString()
-            ->through(function (ExperimentalAccessRequest $row) use ($admin): array {
+            ->withQueryString();
+        // As recusas que «Levantar a recusa» levantaria, por linha: duas consultas para a página.
+        $liftCounts = DecideExperimentalAccessRequest::liftCounts($requests->getCollection());
+        $requests = $requests
+            ->through(function (ExperimentalAccessRequest $row) use ($admin, $liftCounts): array {
                 $area = ExperimentalAreas::find($row->module_key);
                 // Porque não se pode aprovar um pendente com a área aberta, nos casos baratos de ver
                 // aqui (os outros, o servidor recusa com a mensagem): a conta do próprio operador, ou
@@ -80,6 +83,16 @@ class AdminExperimentalAccessController extends Controller
                     'createdAt' => $row->created_at->format('d/m/Y H:i'),
                     'decidedAt' => $row->decided_at?->format('d/m/Y H:i'),
                     'deciderName' => $row->decider?->name,
+                    // Uma recusa impede a ativação pelo próprio até ser levantada aqui (docs/backoffice.md).
+                    'canLiftDecline' => $row->status === ExperimentalAccessRequestStatus::Declined
+                        && $row->decline_lifted_at === null
+                        && $row->organization !== null
+                        && ! $admin->owns($row->organization),
+                    // Quantas recusas desta conta e área impedem hoje a ativação: «Levantar a recusa»
+                    // levanta-as todas de uma vez, e o ecrã di-lo quando são várias.
+                    'declinesToLift' => $liftCounts[$row->id] ?? 0,
+                    'declineLiftedAt' => $row->decline_lifted_at?->format('d/m/Y H:i'),
+                    'declineLifterName' => $row->declineLifter?->name,
                     'grantExpiresAt' => $row->capabilityGrant?->expires_at->setTimezone((string) config('app.timezone'))->format('d/m/Y H:i'),
                 ];
             });
@@ -128,6 +141,24 @@ class AdminExperimentalAccessController extends Controller
         $this->refuseDuringImpersonation($request);
         $this->decide->cancel($this->find($accessRequest), $this->user($request));
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Pedido encerrado sem decisão. O professor vê-o no ecrã do pedido e só pode voltar a pedir enquanto os pedidos estiverem abertos.')]);
+
+        return back();
+    }
+
+    /**
+     * Levantar a recusa de um pedido: a conta volta a poder ativar a área (aceitando as condições).
+     * O pedido continua recusado; a data e quem levantou ficam registados.
+     */
+    public function liftDecline(Request $request, string $accessRequest): RedirectResponse
+    {
+        $this->refuseDuringImpersonation($request);
+        // Quantas o operador viu (a própria linha incluída): se mudou entretanto, não se levanta.
+        $expected = (int) $request->validate(['expected' => ['required', 'integer', 'min:1', 'max:1000']])['expected'];
+        $lifted = $this->decide->liftDecline($this->find($accessRequest), $this->user($request), $expected);
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(
+            '{1} Recusa levantada. O professor pode voltar a aderir à área, aceitando as condições em vigor.|[2,*] :count recusas levantadas. O professor pode voltar a aderir à área, aceitando as condições em vigor.',
+            $lifted,
+        )]);
 
         return back();
     }

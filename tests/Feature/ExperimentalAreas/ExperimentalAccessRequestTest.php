@@ -227,7 +227,9 @@ class ExperimentalAccessRequestTest extends TestCase
             'A inteligência artificial não é usada no acompanhamento especializado',
             'apenas a profissionais autorizados',
             'Registe só o necessário',
-            'Nas sessões de suporte técnico, esta área não aceita alterações',
+            'Nas sessões de suporte técnico, o conteúdo desta área não é mostrado nem alterado',
+            'Declaro que exerço a minha atividade no âmbito das minhas funções profissionais',
+            'quando exerço por conta própria',
             'sem diagnósticos, relatórios clínicos nem dados de saúde',
             'Política de Privacidade e o Acordo de Tratamento de Dados',
             'Não há aceitação automática, pré-selecionada nem retroativa',
@@ -687,12 +689,12 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->assertTrue(ExperimentalAreaConditions::isCurrent($this->organization, $request->acceptance_id, $this->area()));
 
         // Uma versão nova das condições da área já não é a aceite.
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-3']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-4']);
         $this->assertNull(ExperimentalAreaConditions::currentAcceptance($this->organization, $this->teacher, $this->area()));
         $this->assertFalse(ExperimentalAreaConditions::isCurrent($this->organization, $request->acceptance_id, $this->area()));
 
         // De volta à versão aceite, a aprovação passa, com os documentos gerais antigos na aceitação.
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-3']);
         $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasNoErrors();
         $this->assertSame(ExperimentalAccessRequestStatus::Approved, $request->refresh()->status);
     }
@@ -751,7 +753,7 @@ class ExperimentalAccessRequestTest extends TestCase
         $this->assertNotSame($request->acceptance_id, $request->refresh()->acceptance_id);
 
         // Uma versão nova do texto tem o mesmo efeito.
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-3']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-4']);
         $this->actingAs($this->admin)->post("/admin/experimental-access/{$request->ulid}/approve")->assertSessionHasErrors('request');
         $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
 
@@ -883,7 +885,7 @@ class ExperimentalAccessRequestTest extends TestCase
     {
         $this->open();
         $this->requestAs($this->teacher, $this->organization)->assertSessionHasNoErrors();
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-3']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-4']);
 
         // Aberta: pede-se a nova aceitação, no mesmo pedido.
         $this->actAs($this->teacher, $this->organization)->get(self::REQUEST_URL)
@@ -1136,7 +1138,7 @@ class ExperimentalAccessRequestTest extends TestCase
 
         // Depois do fim: a página pública desaparece, mas quem aceitou lê o texto que aceitou.
         $this->travelTo(Carbon::parse('2027-07-01 00:00:00', 'Europe/Lisbon'));
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-3']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-4']);
         $this->app['auth']->guard('web')->logout();
         $this->get('/condicoes-educacao-especial')->assertNotFound();
         $this->actingAs($other)->get('/condicoes-educacao-especial')->assertNotFound();
@@ -1144,13 +1146,13 @@ class ExperimentalAccessRequestTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->component('legal/Document')
                 ->where('requestAccess', null)
                 ->where('document.accepted_copy', true)
-                ->where('document.version', 'educacao-especial-experimental-2')
+                ->where('document.version', 'educacao-especial-experimental-3')
                 ->where('document.sections', $text['sections']));
 
         // Com a área desligada, o mesmo; o ecrã do pedido abre para quem tem história, sem pedir.
         $this->travelBack();
         $this->freezeToday(self::TODAY);
-        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-2']);
+        config(['experimental_area_conditions.accompaniment.version' => 'educacao-especial-experimental-3']);
         $this->open(ExperimentalArea::OFF);
         $this->actingAs($this->teacher)->get('/condicoes-educacao-especial')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('requestAccess', null)->where('document.accepted_copy', true));
@@ -1300,10 +1302,36 @@ class ExperimentalAccessRequestTest extends TestCase
         unset($conditions['version']);
 
         $this->assertSame(
-            ['educacao-especial-experimental-2' => '7a94ccf7556dfc549b3d146015b5c6d743a639e890d4ca19cb8523c5755e592f'],
+            ['educacao-especial-experimental-3' => 'c596f21b2a41faf25820b4919149cb2aca5236323705f6d1e1b60ab5d7537384'],
             [$version => hash('sha256', (string) json_encode($conditions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))],
             'O texto das condições mudou: muda a `version`, atualiza aqui o hash e, depois da primeira aceitação, avisa com pelo menos 30 dias (docs/backoffice.md).',
         );
+    }
+
+    #[Test]
+    public function the_responsibility_declaration_has_a_stable_identifier_and_one_box(): void
+    {
+        $declaration = (string) config('experimental_area_conditions.accompaniment.responsibility_declaration');
+        $this->assertStringStartsWith('Declaro que exerço a minha atividade', $declaration);
+        $this->assertStringContainsString('por conta própria', $declaration);
+
+        /** @var list<array<string, mixed>> $sections */
+        $sections = (array) config('experimental_area_conditions.accompaniment.sections');
+        $this->assertCount(1, array_filter($sections, fn (array $section): bool => ($section['id'] ?? null) === 'responsibility_declaration'));
+
+        // Num bloco próprio, com título, junto à caixa — não como mais um ponto do resumo.
+        $text = ExperimentalAreaConditions::text($this->area(), 'Europe/Lisbon');
+        $this->assertSame(['title' => 'Declaração de responsabilidade', 'body' => $declaration], $text['declaration'] ?? null);
+        $this->assertNotContains($declaration, array_column($text['items'], 'body'));
+        $this->assertSame($text['declaration'], ExperimentalAreaConditions::summary($this->area(), 'Europe/Lisbon')['declaration']);
+
+        // O identificador não entra no texto mostrado nem no guardado (nem, por isso, no hash).
+        $this->assertStringNotContainsString('responsibility_declaration', ExperimentalAreaConditions::encode($text));
+        $this->assertStringContainsString($declaration, ExperimentalAreaConditions::encode($text));
+        // Uma só caixa, que refere a declaração.
+        $this->assertSame('Li e aceito as condições específicas da experimentação da Educação Especial e Inclusão e a declaração de responsabilidade.', $text['acceptance']);
+        // A declaração não repete o compromisso que antes vivia à parte.
+        $this->assertStringNotContainsString('regras da sua escola', ExperimentalAreaConditions::encode($text));
     }
 
     #[Test]
@@ -1345,7 +1373,7 @@ class ExperimentalAccessRequestTest extends TestCase
 
         $csv = $this->exportedFile($this->teacher, $this->organization, 'configuracao/areas-experimentais.csv');
         $this->assertIsString($csv);
-        foreach (['Aceitação das condições', 'Pedido de acesso experimental', 'Recusado', 'educacao-especial-experimental-2', '2027-06-30'] as $expected) {
+        foreach (['Aceitação das condições', 'Pedido de acesso experimental', 'Recusado', 'educacao-especial-experimental-3', '2027-06-30'] as $expected) {
             $this->assertStringContainsString($expected, $csv);
         }
         // Só metadados: nem o texto das condições, nem os pedidos de outra conta.

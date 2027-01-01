@@ -10,6 +10,7 @@ use App\Models\Subject;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Models\User;
+use App\Services\Characterisation\Import\CharacterisationImportRegime;
 use App\Services\StudentEnrollmentService;
 use App\Support\Characterisation\DecreeLaw54CodeResolver;
 use App\Support\Tenancy\CurrentOrganization;
@@ -159,9 +160,8 @@ class CharacterisationMeasures2027Test extends TestCase
     #[Test]
     public function the_import_frames_what_it_writes_by_the_day_it_is_confirmed(): void
     {
-        // The import writes measures that begin TODAY (2027-02-01), so it reads
-        // them under the 2027 wording: a measure only 2018 names is not
-        // recognised, one only 2027 names is.
+        // With nothing in the file that reads differently, the import reads it
+        // as before: by the wording in force today (2027-02-01), dated today.
         $resolver = app(DecreeLaw54CodeResolver::class);
 
         app(CurrentOrganization::class)->runFor($this->user->personalOrganization(), function () use ($resolver): void {
@@ -175,17 +175,9 @@ class CharacterisationMeasures2027Test extends TestCase
             );
         });
 
-        $confirmed = $this->actingAs($this->user)->post(
-            "/classes/{$this->class->ulid}/characterisation-imports",
-            ['source_kind' => 'paste', 'decisions' => [[
-                'enrollment_ulid' => $this->enrollment->ulid,
-                'measure_codes' => [SupportMeasureCode::PedagogicalDifferentiation->value, SupportMeasureCode::FlexibleAttendanceRegime->value],
-                'raw_tokens' => [
-                    SupportMeasureCode::PedagogicalDifferentiation->value => 'MU a)',
-                    SupportMeasureCode::FlexibleAttendanceRegime->value => 'MS f)',
-                ],
-            ]]],
-        );
+        $confirmed = $this->confirmImport([
+            SupportMeasureCode::FlexibleAttendanceRegime->value => 'MS f)',
+        ]);
         $confirmed->assertRedirect();
 
         $written = $this->interventions();
@@ -193,6 +185,46 @@ class CharacterisationMeasures2027Test extends TestCase
         $this->assertSame([SupportMeasureCode::FlexibleAttendanceRegime], $written->pluck('support_measure_code')->all());
         $this->assertSame('pt-inclusive-education-2027', $written->sole()->legal_framework_code);
         $this->assertSame('2027-02-01', $written->sole()->started_on->toDateString());
+    }
+
+    #[Test]
+    public function a_measure_the_wording_read_does_not_name_is_refused_not_dropped(): void
+    {
+        // It used to be dropped in silence, and the rest written. A code the
+        // preview could not have produced under this wording means the
+        // confirmation does not match the preview: it is refused whole.
+        $this->confirmImport([
+            SupportMeasureCode::PedagogicalDifferentiation->value => 'MU a)',
+            SupportMeasureCode::FlexibleAttendanceRegime->value => 'MS f)',
+        ])->assertSessionHasErrors('regime');
+
+        $this->assertCount(0, $this->interventions());
+    }
+
+    /**
+     * @param  array<string, string>  $rawTokensByCode
+     */
+    private function confirmImport(array $rawTokensByCode)
+    {
+        $regimes = app(CharacterisationImportRegime::class);
+        $framework = $regimes->inForceToday($this->class);
+        $this->assertNotNull($framework);
+        $date = Carbon::today()->toDateString();
+
+        return $this->actingAs($this->user)->post(
+            "/classes/{$this->class->ulid}/characterisation-imports",
+            [
+                'source_kind' => 'paste',
+                'decisions' => [[
+                    'enrollment_ulid' => $this->enrollment->ulid,
+                    'measure_codes' => array_keys($rawTokensByCode),
+                    'raw_tokens' => $rawTokensByCode,
+                ]],
+                'framework_code' => $framework->code(),
+                'reading_date' => $date,
+                'regime_token' => $regimes->token($this->class, $framework->code(), $date),
+            ],
+        );
     }
 
     #[Test]

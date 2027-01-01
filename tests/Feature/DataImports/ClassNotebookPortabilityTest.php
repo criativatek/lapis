@@ -237,7 +237,7 @@ class ClassNotebookPortabilityTest extends TestCase
 
     private function uploadInto(UploadedFile $file, User $actor, Organization $organization): DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 
@@ -312,8 +312,8 @@ class ClassNotebookPortabilityTest extends TestCase
 
         $backup = $this->backupJson($this->backupUpload($this->teacher, $organization));
 
-        $this->assertSame(60, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(60, $backup['schema_version']);
+        $this->assertSame(62, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(62, $backup['schema_version']);
         $this->assertContains('class_notebook_entries', $backup['capabilities']);
         $this->assertContains('results_analysis_notes', $backup['capabilities'], 'A coleção da v13 continua no backup.');
         $this->assertArrayHasKey('results_analysis_notes', $backup);
@@ -748,6 +748,9 @@ class ClassNotebookPortabilityTest extends TestCase
         );
         $this->assertEmpty(array_intersect($clones->pluck('ulid')->all(), collect($originals)->pluck('ulid')->all()));
         $this->assertSame(0, $clones->firstWhere('title', 'Combinado com a turma')?->lock_version);
+
+        // A turma restaurada numa instituição fica sem professor; só quem a leciona escreve nela, por isso atribui-se.
+        $this->inTenant($destination, fn () => SchoolClass::query()->firstOrFail()->teachers()->attach($this->teacher, ['role' => 'owner']));
 
         // Second restore of the same file: nothing to create.
         $second = $this->uploadInto($this->rewriteBackup($file, fn (array $json): array => $json), $this->teacher, $destination);

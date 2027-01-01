@@ -129,7 +129,7 @@ class CollaborationRequestPortabilityTest extends TestCase
 
     private function upload(Organization $organization, User $actor, UploadedFile $file): DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 
@@ -335,7 +335,7 @@ class CollaborationRequestPortabilityTest extends TestCase
         $upload = $this->backupUpload($this->owner, $this->personal);
         $backup = $this->backupJson($upload);
 
-        $this->assertSame(60, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(62, BackupSchemaCompatibility::CURRENT);
         $this->assertSame(BackupSchemaCompatibility::CURRENT, $backup['schema_version']);
 
         $row = collect($backup['collaboration_requests'])->firstWhere('ulid', $this->byClass->ulid);

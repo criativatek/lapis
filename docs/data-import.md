@@ -23,8 +23,25 @@ inferida, nunca escrita à força. O professor decide; o sistema propõe.
 O ficheiro carregado é ou o ZIP completo que `GenerateDataExport` produz
 (`technicalBackup()`), ou apenas o `backup-lapis.json` lá dentro,
 carregado isoladamente. Extensões aceites: `.zip`, `.json`. Limite de
-carregamento: 20 MB (`max:20480` no Form Request) — antes de qualquer leitura
-do conteúdo.
+carregamento, verificado antes de qualquer leitura do conteúdo: 50 MB mais o
+total das imagens facultativas para um ZIP
+(`DataImportController::MAX_UPLOAD_KILOBYTES`), 20 MB para um
+`backup-lapis.json` sozinho (`MAX_JSON_KILOBYTES`). Para as cópias com
+fotografias chegarem à aplicação, os limites de carregamento do PHP
+(`upload_max_filesize`, `post_max_size`) e do servidor web têm de aceitar pelo
+menos 350 MB, com tempos limite adequados.
+
+**O limite que vale é o do servidor** (`App\Support\Backup\UploadLimit`): o menor
+entre o da aplicação, o `upload_max_filesize` e o `post_max_size` lidos em tempo
+de execução e, quando configurado, o do servidor web
+(`LAPIS_WEB_SERVER_MAX_UPLOAD_MB`, que o PHP não consegue ler). A página de
+importação diz esse limite e recusa, antes de enviar, uma cópia maior; a
+validação usa-o, com uma mensagem clara; um pedido maior do que o `post_max_size`
+volta à página de importação com a explicação, nunca com um 413. Na exportação,
+uma cópia maior do que esse limite é assinalada antes de descarregar (no aviso,
+no painel da cópia protegida e na lista): não poderá ser reposta pelo
+carregamento da aplicação neste servidor, continua a abrir fora dela, e a saída
+é exportar sem fotografias.
 
 ## Schema version
 
@@ -79,6 +96,19 @@ antigo é o que torna o mesmo backup seguro de importar duas vezes, e o que
 fecha a corrida de dois pedidos de confirmação em simultâneo — o segundo
 encontra `canBeConfirmed() === false` sob o mesmo bloqueio e recusa.
 
+## Cópias protegidas com palavra-passe
+
+O carregamento aceita também a cópia protegida (`EncryptedBackup`, descrita em
+[backup-schema.md](backup-schema.md)). O campo `secret` leva a palavra-passe **ou** a chave
+de recuperação: um valor com a forma de uma chave é tentado primeiro como chave e, se não
+abrir, como palavra-passe. Sem segredo, ou com um que não abre a cópia, a resposta é um erro
+no campo do segredo; uma cópia alterada é «danificada». A cópia aberta é um ficheiro
+temporário ao lado do carregamento, lido como qualquer outra cópia e apagado logo a seguir;
+o ficheiro guardado até ao fim da importação é o protegido, e a análise do ficheiro
+(`canonical_snapshot`) fica, como em qualquer restauro, cifrada com a chave da aplicação até
+confirmar, cancelar ou expirar. O evento `data_import.uploaded` diz se a cópia vinha
+protegida.
+
 ## Segurança de ficheiro
 
 `App\Services\Import\Backup\ReadBackupUpload` nunca chama
@@ -92,7 +122,16 @@ encontra `canBeConfirmed() === false` sob o mesmo bloqueio e recusa.
   entrada; máximo 50 MB descomprimidos no total. Os limites são lidos do
   `stat` de cada entrada — nunca é preciso descomprimir para os aplicar.
 - Ficheiro corrompido, ou ZIP sem `backup-lapis.json` lá dentro: rejeitado
-  com uma mensagem em português, nunca um erro técnico.
+  com uma mensagem em português, nunca um erro técnico. Isto inclui uma
+  entrada cujos bytes já não batem certo com a soma de verificação do ZIP
+  (ficheiro alterado ou danificado depois da exportação): o aviso que o
+  `ZipArchive` levanta é tratado como «O backup está danificado.» (v62; antes
+  saía uma página de erro).
+- Os limites contam **todas** as entradas do ZIP — a folha de cálculo, os PDF
+  dos relatórios finalizados e os blocos das pautas, não só o
+  `backup-lapis.json`. É por isso que a exportação omite as pautas e os
+  momentos, inteiros, quando não cabem, e que as fotografias dos alunos não
+  viajam (ver [backup-schema.md](backup-schema.md#o-que-nunca-é-importado)).
 
 Depois disto, `App\Support\Import\Backup\SecretScanner` percorre o JSON
 descodificado **antes** de qualquer whitelisting, à procura de qualquer
@@ -132,7 +171,11 @@ decide quem lê um registo privado; ver a exceção em
 caso teve e as declarações «Registado no Inovar», ligadas aos registos por
 ULID e nunca por id; um restauro não cria alertas nem notificações, e uma
 declaração cujos registos não voltam entra como incompleta e diz-se assim
-(ver [docs/backup-schema.md](backup-schema.md#acompanhamento-dos-registos-schema-v15)). A referência coleção a coleção — o que cada uma
+(ver [docs/backup-schema.md](backup-schema.md#acompanhamento-dos-registos-schema-v15)). Desde a v62, também a
+caracterização do aluno e da turma, as decisões do professor por domínio, os períodos sem frequência de uma
+disciplina (que entram no cálculo), os resultados externos, os acontecimentos do calendário e as sequências de aulas
+do próprio, as exceções do calendário escolar, as marcas «são alunos diferentes» e a data de nascimento (ver
+[docs/backup-schema.md](backup-schema.md#cópia-completa-schema-v62)). A referência coleção a coleção — o que cada uma
 transporta e as regras de correspondência — está em
 [docs/backup-schema.md](backup-schema.md); este documento mantém-se ao
 nível do mecanismo.
@@ -179,10 +222,63 @@ de turma diferente, código de aluno diferente, estado de inscrição
 diferente), é classificada `conflict`. (Uma inscrição que só difere no estado,
 e uma turma ou um aluno com a mesma identidade e dados alterados, têm regra
 própria, descrita abaixo.) A pré-visualização mostra-a; a
-confirmação **nunca a escreve** — nem substitui o registo existente, nem
-cria um duplicado. As únicas ações possíveis sobre um conflito, hoje, são
-ignorá-lo (não confirmar essa linha) ou cancelar a importação inteira. Não
-existe mesclagem de campo a campo nesta fatia.
+confirmação **não a escreve por omissão** — nem substitui o registo existente,
+nem cria um duplicado. Não existe mesclagem de campo a campo. A única exceção é
+o restauro com substituição, uma opção expressa descrita a seguir.
+
+### Restauro com substituição (opção expressa)
+
+Por omissão o restauro só acrescenta. Quando o ficheiro traz registos que o
+professor alterou **depois** da cópia, a pré-visualização mostra uma secção
+«Registos alterados depois da cópia» e oferece repor os valores da cópia.
+
+- **Domínios:** só três, os registos que se alteram por engano e se repõem sem
+  arrastar mais nada (`BuildReplacementPlan`):
+  - pontuações por questão (`student_item_scores`), escritas por `RecordScores`,
+    o serviço da grelha, com as mesmas regras (estado do elemento, cotação
+    máxima, aluno que já não frequentava na data do elemento);
+  - comentários sobre um aluno num elemento (`instrument_student_comments`),
+    quando é o mesmo par elemento–aluno;
+  - o texto de um registo (`evidence_records.description`), quando é o mesmo
+    registo: o mesmo aluno, a mesma turma e o mesmo tipo que na cópia (um
+    texto nunca passa para o registo de outro aluno).
+- **Só o que é do próprio:** uma pontuação lançada, um comentário escrito ou um
+  registo criado por outro professor da turma fica como está, com o motivo.
+- **Escolha por domínio:** uma caixa por domínio, desligada; a secção diz a data
+  da cópia.
+- **Ficam de fora:** as classificações confirmadas (corrigem-se por
+  retificação, que guarda a história), os relatórios finalizados, a estrutura
+  (perfis, elementos, questões, turmas, alunos) e tudo o que não é um registo
+  do professor.
+- **Pré-visualização:** contagens por domínio e até cinco exemplos com rótulos
+  neutros (elemento, questão, turma e número do aluno; nunca nomes nem texto
+  livre: um texto aparece como «texto atual» / «texto da cópia»), e as linhas
+  que ficam como estão, com o motivo.
+- **Confirmação explícita:** a caixa «Quero substituir estes N registo(s) pelos
+  valores da cópia», um aviso de que os valores de hoje só se recuperam com uma
+  cópia anterior (com a ligação para exportar uma antes), e a confirmação no
+  diálogo («Confirmar e substituir»). O servidor exige `replace_confirmed` e,
+  por domínio escolhido, a impressão digital dessa parte da pré-visualização
+  (`replace[domínio]`). A impressão digital leva também o estado de hoje de cada
+  linha (versão, resumo do texto, data da última alteração): uma edição feita
+  depois da pré-visualização recusa a confirmação, e ao escrever cada linha é
+  relida trancada e comparada. Nada é gravado; a importação continua
+  confirmável.
+- **Autorização por turma:** cada registo só é substituível se quem restaura
+  puder escrever nessa turma agora — `SchoolClassPolicy::assess` para
+  pontuações e comentários, `writeRecords` para registos (titular ou
+  coprofessor; nunca observador nem turma arquivada). O plano só reconhece
+  registos da organização de destino: nunca se substitui nada de outra conta.
+- **Recuperação em caso de falha:** a substituição corre na mesma transação do
+  restauro, depois dos outros escritores. Uma falha em qualquer ponto desfaz
+  tudo o que a confirmação escreveu, inserções incluídas, e a conta fica como
+  estava. Não há ficheiros nem serviços externos envolvidos, por isso não é
+  precisa uma cópia prévia para repor.
+- **Auditoria:** `data_import.replaced`, com as contagens por domínio e os ids
+  das linhas substituídas (nunca os valores nem os textos), e
+  `replaced_by_domain` em `data_import.completed`; as pontuações deixam também
+  o `scores.recorded` da grelha. O resumo do restauro mostra quantos foram
+  substituídos.
 
 ### Inscrição cujo estado mudou desde a exportação (issue #189)
 
@@ -277,6 +373,17 @@ Uma segunda origem de "existente" independente do `ulid`: um aluno com o
 mesmo `pseudonym_code`, ou uma turma com a mesma combinação
 ano/disciplina/rótulo, também conta como conflito — não apenas duplicados
 por identidade técnica.
+
+## Plano
+
+O restauro existe em todos os planos: as rotas `data-imports.*` exigem
+`module:data_backup_restore`, que o Base, o Pro e o Institucional incluem
+(migração `2027_04_05_000100`, que publica a versão seguinte de cada plano sem
+alterar as anteriores; quem contratou uma versão anterior recebe a chave pela
+regra de `ExtendedToEarlierVersions`). A chave continua na rota para que uma
+subscrição caducada ou suspensa, ou um bloqueio explícito, fechem o assistente.
+O histórico das exportações anteriores é uma chave própria,
+`data_backup_history`, do Pro e do Institucional.
 
 ## Organização de destino, tenancy e autorização
 
@@ -425,7 +532,15 @@ Deliberadamente fora do âmbito desta fatia (ver §101 do briefing original):
 - Restauro de membros, convites, ou do dono da organização
 - Criação automática de contas de utilizador
 - Importação de backups de terceiros fora do formato do Lapispro
-- Assinatura criptográfica do backup
+- Assinatura criptográfica do backup (o ZIP só tem a soma de verificação de
+  cada entrada: deteta um ficheiro danificado, não uma alteração feita à mão
+  que mantenha o JSON válido)
+- A cópia protegida com palavra-passe usa a derivação do formato ZIP (PBKDF2-SHA1, 1000
+  iterações) na porta da palavra-passe: é tão forte como a palavra-passe escolhida (mínimo
+  de 12 caracteres); a chave de recuperação, aleatória, não tem essa fraqueza
+- Restauro com substituição só para pontuações, comentários sobre alunos e o
+  texto dos registos; o resto de um registo alterado depois da cópia continua a
+  ficar como está
 
 Dívida futura específica do esquema pedagógico (`ReportTemplate`,
 `calculation_snapshot_id` histórico, `enrollment_instrument_applicability`)

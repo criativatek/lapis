@@ -34,6 +34,15 @@ describe('flashToast', () => {
         expect(toast.success).toHaveBeenCalledWith('Guardado.', undefined);
     });
 
+    it('com um identificador fixo, um aviso novo substitui o anterior em vez de se empilhar', () => {
+        flash({ id: 'legal-acceptance-refusal', type: 'error', message: 'Aceite primeiro as condições.', persistent: true });
+        flash({ id: 'legal-acceptance-refusal', type: 'error', message: 'Aceite primeiro as condições.', persistent: true });
+
+        const calls = vi.mocked(toast.error).mock.calls;
+        expect(calls).toHaveLength(2);
+        calls.forEach(([, options]) => expect((options as { id?: string }).id).toBe('legal-acceptance-refusal'));
+    });
+
     it('com ação, o aviso traz um botão que visita o destino', () => {
         flash({ type: 'success', message: 'Ano letivo guardado.', action: { label: 'Seguinte: disciplinas →', href: '/subjects' } });
 
@@ -42,6 +51,14 @@ describe('flashToast', () => {
 
         options.action.onClick();
         expect(router.visit).toHaveBeenCalledWith('/subjects');
+    });
+
+    it('com um passo seguinte, o aviso fica o tempo de o ler e decidir', () => {
+        flash({ type: 'success', message: 'Ano letivo guardado.', action: { label: 'Seguinte: disciplinas →', href: '/subjects' } });
+
+        const options = vi.mocked(toast.success).mock.calls[0][1] as { duration?: number; closeButton?: boolean };
+        expect(options.duration).toBe(12000);
+        expect(options.closeButton).toBe(true);
     });
 
     it('«Desfazer» é um POST com os registos, e o aviso fica mais tempo', () => {

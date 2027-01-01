@@ -188,7 +188,7 @@ class HigherEducationBackupTest extends TestCase
         $zip->addFromString('backup-lapis.json', (string) json_encode($mutate === null ? $json : $mutate($json)));
         $zip->close();
 
-        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_history')) {
             $this->subscribeOrganizationTo($destination, 'pro');
         }
 
@@ -305,8 +305,8 @@ class HigherEducationBackupTest extends TestCase
         $file = $this->backupUpload($this->teacher, $this->organization);
         $backup = $this->backupJson($file);
 
-        $this->assertSame(60, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(60, $backup['schema_version']);
+        $this->assertSame(62, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(62, $backup['schema_version']);
         foreach (self::TABLES as $table) {
             $this->assertContains($table, $backup['capabilities']);
         }

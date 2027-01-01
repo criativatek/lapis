@@ -32,7 +32,7 @@ final class PrivacyVersion
      * Com quantos dias de antecedência uma versão anunciada (serviço letivo, segundo prestador de IA) aparece na
      * aplicação, antes de entrar em vigor. A Política promete «avisar através da aplicação ou por email antes de produzir efeitos»: a faixa
      * aparece a partir de (data − 7 dias), a dizer a data e a dar a ler a versão que vem, e só na data é que os
-     * documentos passam a ser os novos.
+     * documentos passam a ser os novos. É uma prática interna: nenhum texto legal fixa este número de dias.
      */
     public const ADVANCE_NOTICE_DAYS = 7;
 
@@ -41,7 +41,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationAt(), self::termsResponsibilityAt(), self::aiTextsAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -59,7 +59,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationNoticeAt(), self::founderRenewalAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationNoticeAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::higherEducationNoticeAt(), self::founderRenewalAt(), self::materialSharingAt(), self::materialSharingInvitationsAt(), self::specialEducationNoticeAt(), self::termsResponsibilityAnnouncementAt(), self::aiTextsAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -80,7 +80,12 @@ final class PrivacyVersion
      * `founder_renewal` (a versão dos Termos sobre a renovação dos Membros Fundadores) só muda os Termos: conta
      * para o aviso, não para a data da Política.
      *
-     * @return 'founder_renewal'|'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'|'higher_education'|'material_sharing'|'material_sharing_invitations'|'special_education'
+     * `terms_responsibility` é a versão dos Termos com a Declaração de Responsabilidade do Utilizador, anunciada ou
+     * já em vigor.
+     *
+     * `ai_texts` é a versão que acerta os textos da inteligência artificial com a ativação por funcionalidade.
+     *
+     * @return 'founder_renewal'|'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'|'higher_education'|'material_sharing'|'material_sharing_invitations'|'special_education'|'terms_responsibility'|'ai_texts'
      */
     public static function latestChange(): string
     {
@@ -100,6 +105,8 @@ final class PrivacyVersion
             'material_sharing' => self::materialSharingAt(),
             'material_sharing_invitations' => self::materialSharingInvitationsAt(),
             'special_education' => self::specialEducationNoticeAt(),
+            'terms_responsibility' => self::termsResponsibilityAnnouncementAt(),
+            'ai_texts' => self::aiTextsAt(),
         ];
         $winner = 'general';
         $latest = null;
@@ -628,22 +635,245 @@ final class PrivacyVersion
         return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : self::higherEducationAt();
     }
 
+    /**
+     * A primeira data admissível da versão dos Termos com a Declaração de Responsabilidade do Utilizador: a partir dela,
+     * essa versão pode entrar em vigor. Uma data anterior é ignorada, com um aviso no registo, como a da Educação
+     * Especial.
+     */
+    public const TERMS_RESPONSIBILITY_FIRST_DATE = '2027-01-01';
+
+    /**
+     * Enquanto verdadeiro, a versão dos Termos com a declaração conta como se não existisse (withoutTermsResponsibility):
+     * é assim que se sabe que versões dos documentos vigorariam sem ela, para não voltar a pedir a adesão às condições do
+     * Ensino Superior só por causa dela (LegalDocuments::acceptableDocumentVersions).
+     */
+    private static bool $ignoringTermsResponsibility = false;
+
+    /**
+     * A VERSÃO DOS TERMOS COM A DECLARAÇÃO DE RESPONSABILIDADE DO UTILIZADOR JÁ ESTÁ EM VIGOR: há uma data
+     * (`lapis.legal.terms_responsibility_effective_from`), não anterior a TERMS_RESPONSIBILITY_FIRST_DATE, e já chegou.
+     * A partir dela os Termos têm a secção da declaração, o registo tem uma caixa única e quem já tem conta aceita uma
+     * vez (`LegalAcceptance`). A Política muda uma frase (o que se regista da aceitação). Independente das outras datas.
+     *
+     * ANUNCIADA com antecedência (ADVANCE_NOTICE_DAYS, prática interna; o texto dos Termos não fixa um prazo), como a
+     * do ensino superior: o anúncio começa ADVANCE_NOTICE_DAYS antes da data, ou logo que a data é definida, se já
+     * estiver mais perto.
+     */
+    public static function describesTermsResponsibility(): bool
+    {
+        return self::termsResponsibilityAt() !== null;
+    }
+
+    /** O instante em que a versão com a declaração entra em vigor, ou nulo enquanto não vale. */
+    public static function termsResponsibilityAt(): ?CarbonImmutable
+    {
+        $at = self::termsResponsibilityDate();
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** Anunciada: dentro dos dias de antecedência e ainda sem estar em vigor. */
+    public static function announcesTermsResponsibility(): bool
+    {
+        return self::termsResponsibilityNoticeAt() !== null && self::termsResponsibilityAt() === null;
+    }
+
+    /** O início do anúncio (data − 7 dias), ou nulo sem data válida ou se ainda não começou. */
+    public static function termsResponsibilityNoticeAt(): ?CarbonImmutable
+    {
+        $at = self::termsResponsibilityDate()?->subDays(self::ADVANCE_NOTICE_DAYS);
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /**
+     * O início do anúncio, só ENQUANTO a versão está anunciada. Na data, a faixa deixa de falar desta versão: quem já
+     * tem conta vê o ecrã de reconfirmação (e, se adiar, a faixa própria da aceitação pendente), e aceitar não cala os
+     * avisos de outras versões.
+     */
+    public static function termsResponsibilityAnnouncementAt(): ?CarbonImmutable
+    {
+        return self::announcesTermsResponsibility() ? self::termsResponsibilityNoticeAt() : null;
+    }
+
+    /** Como pendingPersonalCollaborationNotice(): aviso próprio, durante o anúncio, para que nenhum cale o outro. */
+    public static function pendingTermsResponsibilityNotice(?CarbonInterface $dismissedAt): bool
+    {
+        $since = self::termsResponsibilityAnnouncementAt();
+
+        return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
+    }
+
+    /**
+     * A data configurada, válida, exata e não anterior a TERMS_RESPONSIBILITY_FIRST_DATE, já chegada ou não. Uma data
+     * anterior é recusada com um aviso no registo (uma vez por pedido ou job).
+     */
+    public static function termsResponsibilityDate(): ?CarbonImmutable
+    {
+        if (self::$ignoringTermsResponsibility) {
+            return null;
+        }
+
+        $at = self::configuredDate('lapis.legal.terms_responsibility_effective_from');
+
+        if ($at === null || $at->toDateString() >= self::TERMS_RESPONSIBILITY_FIRST_DATE) {
+            return $at;
+        }
+
+        $memo = app(PrivacyVersionMemo::class);
+
+        if (! $memo->termsResponsibilityRefusalLogged) {
+            $memo->termsResponsibilityRefusalLogged = true;
+            Log::warning('lapis.legal.terms_responsibility_effective_from ignorada: é anterior à primeira data admissível.', [
+                'configured' => $at->toDateString(),
+                'first_valid' => self::TERMS_RESPONSIBILITY_FIRST_DATE,
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * Corre `$callback` como se a versão com a declaração não existisse: as datas e as versões dos documentos são as que
+     * vigorariam sem ela. Só para comparar aceitações; nunca para mostrar um documento.
+     *
+     * @template TResult
+     *
+     * @param  \Closure(): TResult  $callback
+     * @return TResult
+     */
+    public static function withoutTermsResponsibility(\Closure $callback): mixed
+    {
+        $previous = self::$ignoringTermsResponsibility;
+        self::$ignoringTermsResponsibility = true;
+
+        try {
+            return $callback();
+        } finally {
+            self::$ignoringTermsResponsibility = $previous;
+        }
+    }
+
+    /**
+     * A primeira data que a versão dos textos da inteligência artificial pode ter: o dia seguinte ao da versão geral do
+     * ensino superior (2027-01-04), que estes textos completam (a Google em prestadores anteriores, o mecanismo das
+     * transferências na Política). Uma data anterior mudaria versões já publicadas ou anunciadas sem mudar a sua data, ou
+     * juntaria textos que se contradizem. Por isso é ignorada, com um aviso no registo.
+     */
+    public const AI_TEXTS_FIRST_DATE = '2027-01-05';
+
+    /**
+     * A VERSÃO QUE ACERTA OS TEXTOS DA INTELIGÊNCIA ARTIFICIAL JÁ ESTÁ EM VIGOR: há uma data
+     * (`lapis.legal.ai_texts_effective_from`), não anterior a AI_TEXTS_FIRST_DATE, que já chegou, e as versões que
+     * identificam o fornecedor de IA e que descrevem o ensino superior também estão em vigor — esta corrige a secção que
+     * a primeira escreveu e parte do que a segunda mudou. Vale a mais tardia das datas, como os convites de partilha. A partir dela a
+     * Política descreve só as funcionalidades que podem ser ligadas e o que fica de fora, o Acordo diz que se ativam uma
+     * a uma e como se pede que fiquem desligadas numa organização, os Termos dizem que a IA tem limites de utilização, e
+     * a lista de subcontratantes completa a entrada da Anthropic. Independente das outras datas.
+     *
+     * SEM ANÚNCIO COM ANTECEDÊNCIA, pela razão da versão que identifica o fornecedor: não introduz um tratamento novo,
+     * corrige a descrição dos que existem (descreve menos do que a versão anterior) e não pede nova aceitação. A faixa
+     * aparece no dia em que a versão vale.
+     */
+    public static function describesAiTexts(): bool
+    {
+        return self::aiTextsAt() !== null;
+    }
+
+    /** O instante em que a versão dos textos da inteligência artificial entra em vigor, ou nulo enquanto não vale. */
+    public static function aiTextsAt(): ?CarbonImmutable
+    {
+        if (! self::describesAiProvider() || ! self::describesHigherEducation()) {
+            return null;
+        }
+
+        $at = self::configuredDate('lapis.legal.ai_texts_effective_from');
+
+        if ($at === null || $at->greaterThan(self::now())) {
+            return null;
+        }
+
+        if ($at->toDateString() < self::AI_TEXTS_FIRST_DATE) {
+            // Uma vez por pedido ou job, e não por cada leitura: a página da Política pergunta-o várias vezes.
+            $memo = app(PrivacyVersionMemo::class);
+
+            if (! $memo->aiTextsRefusalLogged) {
+                $memo->aiTextsRefusalLogged = true;
+                Log::warning('lapis.legal.ai_texts_effective_from ignorada: é anterior à primeira data admissível.', [
+                    'configured' => $at->toDateString(),
+                    'first_valid' => self::AI_TEXTS_FIRST_DATE,
+                ]);
+            }
+
+            return null;
+        }
+
+        // Uma data anterior à do ensino superior não antecipa nada: estes textos valem com essa versão.
+        $higherEducation = self::higherEducationAt();
+
+        return $higherEducation !== null && $higherEducation->greaterThan($at) ? $higherEducation : $at;
+    }
+
+    /** Como pendingPersonalCollaborationNotice(): aviso próprio, para que nenhum cale o outro. */
+    public static function pendingAiTextsNotice(?CarbonInterface $dismissedAt): bool
+    {
+        $since = self::aiTextsAt();
+
+        return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
+    }
+
     /** Uma data de configuração (AAAA-MM-DD), válida e exacta, ou nulo. */
     private static function configuredDate(string $key): ?CarbonImmutable
     {
         $configured = config($key);
 
-        if (! is_string($configured) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $configured) !== 1) {
+        return is_string($configured) ? self::dayStart($configured) : null;
+    }
+
+    /**
+     * O instante em que se lê, enquanto se constrói uma versão por data (asOf). Nulo fora disso: vale o relógio.
+     */
+    private static ?CarbonImmutable $asOf = null;
+
+    /**
+     * Corre `$callback` como se fosse `$instant`: as datas configuradas e a ativação das métricas contam só se já tiverem
+     * chegado nesse instante, com o código e a configuração de agora. É assim que se lê uma versão por data
+     * (`LegalVersions`) e a versão anunciada (`?versao=proxima`). EXCEÇÃO: as datas escritas à mão (`terms_`, `privacy_`
+     * e `processing_effective_from`) não dependem do relógio — são a base de cada documento —, e por isso
+     * `LegalVersions` não reconstrói nada anterior a elas. Só para construir documentos; nunca para decidir o que vale
+     * agora.
+     *
+     * @template TResult
+     *
+     * @param  \Closure(): TResult  $callback
+     * @return TResult
+     */
+    public static function asOf(CarbonImmutable $instant, \Closure $callback): mixed
+    {
+        $previous = self::$asOf;
+        self::$asOf = $instant->setTimezone((string) config('app.timezone'));
+
+        try {
+            return $callback();
+        } finally {
+            self::$asOf = $previous;
+        }
+    }
+
+    /** O início de um dia (AAAA-MM-DD) em Lisboa, ou nulo se não for uma data válida e exata. */
+    public static function dayStart(string $date): ?CarbonImmutable
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
             return null;
         }
 
         try {
-            $at = CarbonImmutable::createFromFormat('Y-m-d', $configured, (string) config('app.timezone'));
+            $at = CarbonImmutable::createFromFormat('Y-m-d', $date, (string) config('app.timezone'));
         } catch (\Throwable) {
             return null;
         }
 
-        if ($at->toDateString() !== $configured) {
+        if ($at->toDateString() !== $date) {
             return null;
         }
 
@@ -652,7 +882,7 @@ final class PrivacyVersion
 
     private static function now(): CarbonImmutable
     {
-        return CarbonImmutable::now((string) config('app.timezone'));
+        return self::$asOf ?? CarbonImmutable::now((string) config('app.timezone'));
     }
 
     /** A data (AAAA-MM-DD) que a página mostra como «em vigor desde». */
@@ -692,6 +922,18 @@ final class PrivacyVersion
      * da vida de um worker conta no job seguinte.
      */
     private static function usageMetricsActivatedAt(): ?CarbonImmutable
+    {
+        $at = self::usageMetricsActivation();
+
+        // A ativação é sempre passada no relógio real; numa versão lida por data (asOf) anterior a ela, ainda não existia.
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /**
+     * O instante da primeira ativação das métricas, qualquer que seja o relógio: também ele começa uma versão da Política
+     * (LegalVersions conta-o entre os dias em que uma versão pode começar).
+     */
+    public static function usageMetricsActivation(): ?CarbonImmutable
     {
         $memo = app(PrivacyVersionMemo::class);
 

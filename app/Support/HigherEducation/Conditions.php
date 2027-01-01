@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
+use App\Support\Legal\TransversalAcceptance;
 use App\Support\Tenancy\CurrentOrganization;
 
 /**
@@ -77,7 +78,20 @@ final class Conditions
         return ['label' => __('Ver condições'), 'href' => route('higher-education.conditions')];
     }
 
+    /**
+     * A versão em vigor da modalidade. Com a Declaração de Responsabilidade do Utilizador nos Termos em vigor, é a
+     * DERIVADA (`config/legal_acceptance.php`): as mesmas condições, mas a frase da caixa deixa de voltar a aceitar os
+     * Termos, o Acordo e a Política, que se aceitam na caixa única. As aceitações da versão de base continuam a valer.
+     */
     public static function version(string $mode): string
+    {
+        $base = self::baseVersion($mode);
+
+        return $base !== '' && TransversalAcceptance::required() ? $base.config('legal_acceptance.version_suffix') : $base;
+    }
+
+    /** A versão escrita na configuração, antes da remissão para a caixa única. */
+    public static function baseVersion(string $mode): string
     {
         return (string) config("higher_education_conditions.{$mode}.version");
     }
@@ -105,13 +119,21 @@ final class Conditions
 
                 return ['title' => $body === $item['body'] ? $item['title'] : $item['title'].'.', 'body' => $body];
             }, $items),
-            'acceptance' => (string) config("higher_education_conditions.{$mode}.acceptance"),
+            'acceptance' => TransversalAcceptance::required()
+                ? (string) config("legal_acceptance.higher_education.acceptance.{$mode}", config("higher_education_conditions.{$mode}.acceptance"))
+                : (string) config("higher_education_conditions.{$mode}.acceptance"),
         ];
     }
 
     /**
      * Se esta pessoa, nesta organização, já aceitou a versão em vigor da modalidade aplicável COM os
      * documentos em vigor: mudar os Termos, o Acordo ou a Política volta a pedir a adesão.
+     *
+     * EXCEÇÃO, DE PROPÓSITO: a versão dos Termos com a Declaração de Responsabilidade do Utilizador não volta a pedir
+     * a adesão. Muda as datas dos Termos e da Política, mas o que traz aceita-se uma vez, na caixa única, e uma
+     * condição específica não o repete (`LegalDocuments::acceptableDocumentVersions`). Pela mesma razão, a versão de
+     * base das condições continua a valer ao lado da derivada; e uma aceitação da derivada, que já não aceita os
+     * documentos gerais, não depende das versões deles.
      */
     public static function accepted(Organization $organization, User $user): bool
     {
@@ -122,11 +144,29 @@ final class Conditions
     {
         $mode = self::mode($organization);
 
+        $current = self::version($mode);
+        $base = self::baseVersion($mode);
+        $documents = LegalDocuments::acceptableDocumentVersions();
+
         return app(CurrentOrganization::class)->runFor($organization, fn (): ?HigherEducationConditionAcceptance => HigherEducationConditionAcceptance::query()
             ->where('user_id', $user->getKey())
             ->where('mode', $mode)
-            ->where('version', self::version($mode))
-            ->where(LegalDocuments::documentVersions())
+            ->where(function ($query) use ($current, $base, $documents): void {
+                // A versão de base aceitava também os Termos, o Acordo e a Política: vale com as versões destes.
+                $query->where(function ($baseQuery) use ($base, $documents): void {
+                    $baseQuery->where('version', $base)->where(function ($match) use ($documents): void {
+                        foreach ($documents as $set) {
+                            $match->orWhere(fn ($versions) => $versions->where($set));
+                        }
+                    });
+                });
+
+                // A derivada só aceita as condições do superior: os documentos gerais aceitam-se na caixa única
+                // (TransversalAcceptance), e uma mudança deles não volta a pedir esta adesão.
+                if ($current !== $base) {
+                    $query->orWhere('version', $current);
+                }
+            })
             ->latest('id')
             ->first());
     }

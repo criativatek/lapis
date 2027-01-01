@@ -36,6 +36,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property bool $is_support_technician
  * @property bool $can_view_usage_insights
  * @property bool $can_control_usage_collection
+ * @property bool $can_view_legal_acceptances
  * @property Carbon|null $usage_opted_out_at
  * @property Carbon|null $usage_resumed_at
  * @property Carbon|null $deactivated_at
@@ -58,7 +59,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 #[Fillable(['name', 'email', 'password'])]
 // «Níveis em que leciono» não segue com `auth.user`: onde faz falta, vai por props próprias (e só
 // com a disponibilização ligada).
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'teaching_levels', 'teaching_levels_prompt', 'last_teaching_context', 'lapis_presence'])]
+// A autorização de consultar as aceitações no backoffice também não: não é coisa que o payload de um professor leve.
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'teaching_levels', 'teaching_levels_prompt', 'last_teaching_context', 'lapis_presence', 'can_view_legal_acceptances'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -79,6 +81,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'is_support_technician' => 'boolean',
             'can_view_usage_insights' => 'boolean',
             'can_control_usage_collection' => 'boolean',
+            'can_view_legal_acceptances' => 'boolean',
             'usage_opted_out_at' => 'datetime',
             'usage_resumed_at' => 'datetime',
             'deactivated_at' => 'datetime',
@@ -120,6 +123,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function canViewUsageInsights(): bool
     {
         return $this->isPlatformAdmin() && $this->can_view_usage_insights === true;
+    }
+
+    /**
+     * Pode consultar, no backoffice, o registo das aceitações das condições de utilização de uma conta. As DUAS
+     * condições, como as métricas: ser administrador da plataforma não chega, e a autorização própria não é concedida
+     * por omissão. Numa sessão de suporte nunca (o controlador recusa).
+     */
+    public function canViewLegalAcceptances(): bool
+    {
+        return $this->isPlatformAdmin() && $this->can_view_legal_acceptances === true;
     }
 
     /**
@@ -193,6 +206,24 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isClosureRequested(): bool
     {
         return $this->closure_requested_at !== null;
+    }
+
+    /**
+     * Se o encerramento definitivo desta conta está PENDENTE: a janela terminou, uma tentativa de
+     * o concluir deixou ficheiros por eliminar e a falha ainda não se resolveu
+     * (`AccountClosureIncident`, estado `pending`). Enquanto assim for, a conta não entra
+     * (`EnsureUserIsActive`). Só consulta a base de dados para quem pediu o encerramento.
+     */
+    public function isClosurePending(): bool
+    {
+        if ($this->closure_requested_at === null || $this->anonymized_at !== null) {
+            return false;
+        }
+
+        return AccountClosureIncident::query()
+            ->where('user_id', $this->getKey())
+            ->pending()
+            ->exists();
     }
 
     /**

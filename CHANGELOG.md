@@ -25,6 +25,193 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.25] — 2027-01-01
+
+> **A análise da turma protege melhor as contagens pequenas, as sugestões da IA lembram que ela pode errar e as turmas arquivadas deixam de contar para os limites do plano.** Repor uma cópia numa escola respeita as permissões de quem a repõe. «Analisar evolução com IA» está em preparação, só na organização de demonstração interna. Sem migrações.
+
+### Inteligência artificial
+- A análise da turma reforça a supressão de contagens pequenas, também por diferença entre valores.
+- Nas sugestões de estratégias pedagógicas (ficha de Evolução do aluno): «A IA apoia a escolha de estratégias e pode cometer erros. Avalie cada sugestão antes de a usar.»
+- Na sugestão de reescrita de uma secção de relatório: «A IA apoia a redação e pode cometer erros. Reveja o texto proposto antes de o usar.»
+- Em preparação, por agora só na organização de demonstração interna, com dados fictícios: «Analisar evolução com IA», na Evolução do aluno. É uma leitura dos resultados de avaliação do próprio aluno, com cálculos feitos pelo Lapispro; o pedido não leva nome, turma, datas nem texto escrito pelo professor; o professor edita, copia ou descarta, e nada é gravado. Para as escolas, nada muda.
+
+### Cópias e limites do plano
+- As turmas arquivadas não contam para o limite de turmas, como a informação dos planos já dizia; os alunos que só estão em turmas arquivadas não contam para o limite de alunos.
+- Reativar uma turma verifica se há lugar para ela e para os alunos que voltam a contar. Sem lugar, a turma continua arquivada, com todos os dados, e a mensagem diz o que fazer. Numa turma arquivada há uma só ação, «Reativar turma».
+- Quando a reposição de uma cópia é recusada pelos limites, a mensagem diz quantas turmas a cópia tem e como proceder com as de anos anteriores.
+- Numa instituição, o restauro respeita as permissões efetivas de quem o faz: quem não é o responsável não cria a estrutura comum (anos letivos, períodos, disciplinas, escalas, domínios e perfis de avaliação), e só se escreve numa turma existente de quem a leciona. A pré-visualização diz o que fica de fora, e porquê, antes de confirmar.
+
+### Atividade
+- Os atos da equipa da plataforma aparecem «por Lapispro»; o que é feito em acesso técnico aparece como «Suporte técnico Lapispro». Quem usa a conta continua identificado, e o autor real continua registado.
+- A libertação automática de um lugar ou de uma reserva caducada fica sem autor.
+
+### Interno
+- Caso de uso `individual_results_analysis`, com interruptor próprio desligado por omissão e excluído no código fora da organização de demonstração interna. A síntese de acompanhamento continua fechada.
+- Conta de demonstração: `lapis:demo-account:create --apply` acrescenta o que falta para experimentar a análise (turmas 8.º A, 8.º B e uma turma arquivada do ano letivo anterior).
+- Sem migrações, sem variáveis novas e sem alterações aos textos legais.
+
+## [0.335.24] — 2027-01-01
+
+> **Repor uma cópia de segurança passa a estar disponível em todos os planos.** Quando a cópia traz registos alterados depois de ser feita, pode escolher repor os valores da cópia. As cópias podem ser protegidas com palavra-passe e levar, por escolha expressa, as fotografias dos alunos e o logótipo da escola. Na importação de caracterizações, as letras das medidas são lidas pela redação que o documento usa. Três migrações.
+
+### Repor uma cópia de segurança
+- O restauro passa a existir em todos os planos, também no Base. O histórico das exportações anteriores continua no Pro e no Institucional. Nenhuma outra diferença entre planos muda.
+- No Base, os limites de turmas e de alunos ativos aplicam-se ao restauro: a pré-visualização assinala o que os ultrapassa e, nesse caso, nada é gravado. A pré-visualização diz também que áreas o plano não abre; esses registos ficam guardados e voltam a sair nas exportações.
+- Por omissão, repor uma cópia continua a só acrescentar. Quando há pontuações, comentários sobre um aluno ou textos de registos alterados depois da cópia, a secção «Registos alterados depois da cópia» permite repor os valores da cópia, com uma caixa e uma confirmação. Só nas turmas que o utilizador leciona; classificações confirmadas, relatórios finalizados e estrutura ficam como estão.
+- Em cópias antigas com duas disciplinas com o mesmo nome, quando não é possível saber a qual pertencem as turmas, os perfis ou os domínios, é pedida a correspondência antes de restaurar. Nada é atribuído ao acaso.
+
+### Cópia de segurança dos seus dados
+- A cópia pode ser protegida com palavra-passe (ZIP com AES-256), marcada por omissão, com uma chave de recuperação mostrada uma só vez. A palavra-passe e a chave não são guardadas. A cópia abre também fora do Lapispro, num programa de ZIP.
+- Por escolha expressa, desligada por omissão e com aviso, a cópia leva as fotografias dos alunos e o logótipo da escola. Ao repor, só entram nos alunos sem fotografia e numa escola sem logótipo.
+- A página «Importar dados» diz o tamanho máximo que o restauro aceita, e a exportação avisa quando a cópia o ultrapassa.
+- A cópia e o restauro passam a manter também o destaque de uma estratégia no relatório e os restantes campos do formulário, o arquivo, o ano de escolaridade e a cor da turma, a anulação de um elemento, a data de nascimento de um aluno sem turma e as disciplinas sem turma numa conta pessoal. Disciplinas homónimas deixam de ser confundidas.
+
+### Caracterização
+- Na importação de um documento, a pré-visualização diz a redação e a data de referência com que leu as letras das medidas. Quando a leitura difere entre a redação de 2018 e a atual, pergunta de quando é o documento. Uma letra sem equivalente na redação escolhida não é associada a nenhuma medida.
+
+### Textos legais
+- Textos legais da IA da versão seguinte: descrição da análise da turma só com valores agregados e do aviso nas secções de relatório; continuam inativos até à data configurada.
+
+### Interno
+- Planos: a migração de dados `2027_04_05_000100_publish_restore_in_every_plan` publica a versão seguinte de cada plano, sem alterar versões publicadas nem mover subscrições. `data_backup_restore` entra no Base; a chave nova `data_backup_history` fica no Pro e no Institucional e acompanha as exceções e concessões que nomeavam `data_backup_restore`.
+- Outras migrações: `2027_04_01_000100_add_legal_framework_code_to_characterisation_imports` e `2027_04_05_000200_add_encrypted_to_data_exports`, aditivas.
+- Variável nova, opcional: `LAPIS_WEB_SERVER_MAX_UPLOAD_MB` (vazia por omissão), para quando o limite de carregamento do servidor web é menor do que o do PHP. Publicação: confirmar no servidor a cifra AES-256 da libzip e os limites de carregamento (`docs/deployment.md`).
+- Cópia de segurança: o esquema mantém-se em 62; as imagens são entradas próprias do ficheiro, que uma versão anterior ignora se a cópia couber nos seus limites (500 entradas, 20 MB por entrada, 50 MB no total) e recusa se não couber. `docs/backup-schema.md` e `docs/data-import.md` atualizados.
+- Teste de recuperação integral do trabalho de um professor numa conta vazia, tabela a tabela.
+
+## [0.335.23] — 2027-01-01
+
+> **A cópia dos seus dados passa a levar tudo o que regista, e um restauro dá os mesmos resultados.** A análise com IA da estatística da turma envia só valores agregados da turma. A ativação autónoma do Ensino Superior só abre quando os textos que a descrevem estão em vigor, e a IA pode ser desligada numa organização, a pedido. Um relatório finalizado deixa de avisar de alterações por guardar ao descarregar. Uma migração aditiva.
+
+### Cópia de segurança dos seus dados
+- A exportação e o restauro passam a levar também: a caracterização de cada aluno (com as medidas de origem) e a da turma; as suas decisões por domínio; os períodos em que um aluno não frequenta a disciplina; os resultados obtidos fora do Lapispro; os acontecimentos do seu calendário; os feriados, interrupções e dias não letivos do ano; as sequências de aulas; as indicações «são alunos diferentes»; e a data de nascimento.
+- Um restauro passa a dar os mesmos resultados: um aluno que não frequenta a disciplina continua fora dos resultados, e a pauta mantém as decisões por domínio em vez de voltar à proposta.
+- Uma cópia feita com uma versão anterior restaura exatamente como antes.
+- Um ficheiro alterado ou danificado depois da exportação é recusado com a mensagem «O backup está danificado.», em vez de uma página de erro.
+- O `README.txt` da exportação diz o que a cópia não leva (por exemplo, fotografias e logótipo, trabalho de colegas e resultados calculados) e que o texto pedagógico vai em claro no ficheiro.
+- O restauro continua a só acrescentar: o que a conta já tem fica como está. O calendário e as sequências de aulas só voltam para a mesma conta.
+
+### Inteligência artificial
+- A análise com IA da Estatística da turma passa a enviar só valores agregados da turma: nenhuma linha por aluno, nenhum pseudónimo, nenhum identificador. O ecrã diz «São enviados apenas valores agregados da turma.», antes do pedido e por baixo da leitura.
+- Só é pedida com pelo menos 5 alunos com resultado no período (antes, 3), e cada média de um domínio só segue com 5 alunos por trás. Um grupo com um ou dois alunos, ou que deixe um ou dois de fora, não segue. Os valores seguem arredondados à unidade, sem nomes de turma, de escola, do período ou da escala, nem datas.
+- Centro de Ajuda: os artigos da análise da turma e da privacidade na IA descrevem o que passa a ser enviado.
+- Numa organização em que a IA foi desligada a pedido, todos os ecrãs de IA, incluindo o assistente da ajuda, dizem «A IA está desligada nesta organização, a pedido.», em vez de dizer que não está incluída no plano. O pedido é recusado no servidor. Na Atividade, o evento aparece «por Lapispro», sem motivo nem autor.
+
+### Ensino Superior
+- A ativação autónoma do Ensino Superior só abre com a versão dos documentos que a descreve em vigor, à meia-noite (hora de Lisboa) desse dia. Até lá, a ativação, o alternador «Escola | Ensino Superior», o cartão «Ativar o Ensino Superior», a página «Níveis em que leciono» e a pergunta do primeiro acesso não aparecem. O acesso atribuído pela plataforma não muda.
+
+### Segurança
+- O restauro e as importações respeitam as turmas que cada utilizador pode escrever.
+
+### Relatórios
+- Num relatório finalizado, descarregar o PDF ou o Word, ou sair da página, deixa de avisar de alterações por guardar que ninguém fez.
+- Sem o apoio à redação ativado, a frase que o diz aparece uma vez, por cima das secções, em vez de se repetir em cada uma.
+- Sem a identidade da escola configurada, o rascunho diz que o cabeçalho leva o nome da conta, como a pré-visualização e o documento finalizado, e que a identidade é preenchida por quem gere a conta.
+
+### Mais simples
+- Os avisos que propõem um passo seguinte, como «Ano letivo guardado — Seguinte: disciplinas →», ficam visíveis 12 segundos e têm botão de fechar.
+- Numa turma vazia, «Importar lista» continua disponível depois de escolher «Adicionar um a um», e sai o parágrafo sobre os modelos do Inovar que ficava entre o texto e o formulário.
+- No perfil de avaliação, o texto diz que guardar deixa a versão em preparação até escolher «Tornar disponível» na lista de perfis.
+- Na apreciação de um domínio sem proposta, na pauta e no quadro síntese, sai o rodapé que não dizia nada. Na evolução do aluno, «Sem combinação inicial segura.» passa a «Sem domínio sugerido para esta finalidade.».
+- «Exportar os meus dados» tem título próprio no separador do navegador.
+- Na Estatística da turma, a taxa de sucesso diz sobre quantos alunos foi calculada (por exemplo, «2 de 2 classificações positivas · 2 de 9 alunos com classificação»), com um aviso quando a cobertura é parcial. A «Síntese final» do relatório leva a mesma ressalva.
+- «Publicar confirmadas» abre uma confirmação que diz quantas classificações vão ser publicadas e de que período, que depois de publicada uma classificação só se altera por retificação, o que fica por publicar e quando o momento final fica consolidado.
+- Um nome por destino: os atalhos «Análise de resultados» e «Análise da turma →» passam a «Acompanhamento da turma», como o título da página e o menu.
+- Do perfil de avaliação volta-se à turma: depois de «Tornar disponível», a faixa oferece associar o perfil à turma de onde se veio, num clique. Uma turma que só tem perfis de outras disciplinas mostra «Criar ou reutilizar um perfil».
+- Na importação de dados: «Selecionar ficheiro» e «Analisar ficheiro», «cópia» em vez de «backup», plurais certos («Será criado 1 registo», «18 registos criados», «1 ignorado»), e o subtítulo deixa de dizer «antes de confirmar» depois de a importação terminar.
+
+### Interno
+- Ensino Superior: `SelfService::enabled()` exige `PrivacyVersion::describesHigherEducation()`; `SelfService::switchedOn()` diz só a chave. `lapis:higher-education-extend` avisa quando a chave está ligada antes da data. Testes: `SelfActivationLegalDateTest`. Publicação: confirmar antes, só em leitura, o valor de `LAPIS_HIGHER_EDUCATION_SELF_SERVICE_ENABLED` e que não há concessões com o motivo da ativação autónoma; com a chave ligada antes da data, o alternador e a página da preferência só aparecem nesse dia, e o acesso mantém-se.
+- Cópia de segurança, esquema 62 (`BackupSchemaCompatibility::CURRENT`). Teste de ida e volta (exportar, restaurar numa conta nova e comparar a leitura do motor e da pauta) e cópias de referência das versões 60 e 61. Uma soma de verificação que não bate certo dá «O backup está danificado.». As exceções do calendário só entram quando quem restaura é o responsável da organização, e uma decisão por domínio de uma conta que não se consegue associar não é atribuída a quem restaura. Uma versão anterior da aplicação recusa uma cópia 62. `docs/backup-schema.md` corrigido, com a secção «Cópia completa (schema v62)» e as exclusões intencionais; `docs/data-import.md` atualizado.
+- IA, análise da turma: prompt `lapis-class-analysis/4`, `ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT` e `MINIMUM_RESULTS_PER_FIGURE` a 5, chave aditiva `evolution_comparable_count` em `BuildClassStatistics`, auditoria com `aggregated=true`. Contrato do AI Core atualizado.
+- Conta de demonstração interna: marca `is_internal_demo` na organização (migração `2027_04_01_000100_add_is_internal_demo_to_organizations`), escrita só pela plataforma. `lapis:demo-account:create` (sem `--apply` só descreve; com `--apply` e `--operator-id` de um administrador da plataforma cria numa transação, com rasto, uma conta de professor com um endereço que não entrega, a organização no plano Pro, o ano letivo, um perfil, uma turma com seis alunos fictícios, dois elementos de avaliação e um relatório em rascunho; idempotente, nunca imprime nomes, endereços nem palavras-passe) e `lapis:demo-account:verify`, só de leitura. Entra-se pelo acesso técnico, auditado; o Backoffice mostra-a como «demonstração interna» e não permite repor a palavra-passe, mudar o nome ou o endereço, torná-la administradora nem retirar-lhe as marcas de teste.
+- A conta de demonstração fica fora dos indicadores comerciais (incluindo os lugares de Membro Fundador, que nunca ocupa, e os alertas de transferências), das métricas de utilização e de todas as comunicações automáticas (um ouvinte do envio cancela qualquer email e regista-o, sem o endereço). Não faz pedidos de pagamento, não resgata códigos nem inicia períodos experimentais, e fica isolada da pesquisa de colegas, dos convites, da partilha de materiais e das organizações. `docs/conta-demonstracao-interna.md`.
+- Sessão de demonstração no navegador: em Backoffice › conta de demonstração interna, «Entrar na conta de demonstração», só para um administrador da plataforma e só nessa conta. Não é um acesso técnico: em acesso técnico a IA continua recusada em todas as contas, esta incluída (`AiGateway::refuseSupportSession` não muda). Dura no máximo `LAPIS_INTERNAL_DEMO_SESSION_MINUTES` (60 por omissão), com a faixa «Sessão de demonstração — dados fictícios» e um aviso nos últimos 5 minutos. `EnforceInternalDemoSession`, antes da resolução da organização, confere em cada pedido o tempo, o administrador e as condições da conta, e fecha a sessão sem deixar ninguém autenticado se alguma falhar. Só «Sair da demonstração» volta ao Backoffice.
+- A sessão fica registada à entrada, à saída (com o motivo), em cada pedido de IA (funcionalidade, quem e quando, nunca o conteúdo) e nas ações feitas durante ela, que levam o identificador da sessão. Não deixa alterar a identidade nem as credenciais da conta, aceitar condições ou ativar áreas em nome dela, comprar, resgatar códigos, contactar o suporte nem ir ao Backoffice; a exportação e o restauro funcionam. Ninguém aceita condições pela conta de demonstração, e nela só se gravam alunos fictícios, sem fotografia nem data de nascimento.
+- Cenário de demonstração alargado, só com dados fictícios: turmas do 2.º ciclo (Matemática), do 3.º ciclo (Português) e do secundário (Biologia e Geologia), com perfis e ponderações diferentes; testes, questões-aula, trabalhos de grupo, grelhas de observação com descritores e relatórios laboratoriais; faltas, faltas justificadas, entradas tardias e «não aplicável», sem zeros; uma turma pequena, um aluno em PLNM e uma turma de apoio; caracterizações, medidas de suporte, descritores, um relatório em rascunho por turma e um relatório de aluno.
+- Restauro e importações: o restauro aplica às linhas de cada turma a mesma regra das turmas escrevíveis (`WritableClasses`); a importação do horário só propõe turmas escrevíveis (`not_writable` para as outras), e a das correções só associa elementos da turma da importação. A confirmação e o cancelamento de uma importação são atómicos (`ImportNoLongerConfirmableException`).
+- Orçamento da IA no Backoffice: o consumo da conta de demonstração interna aparece à parte («dos quais, conta de demonstração interna» e uma tabela por funcionalidade). É só uma vista: o consumo continua contado nos utilizadores regulares, no saldo e no total da plataforma (`AiBudgetReport`).
+- Verificações da IA pedagógica: `ClassAnalysisSmallGroupsTest` (1 a 4 alunos recusados com a frase dos 5 e sem envio, exatamente 5, turma de apoio, alunos de PLNM que não frequentam a disciplina, muitos alunos sem resultado e um só domínio); `AiPedagogicalLimitsTest` (plano, quotas, ritmo por minuto, quota mensal de tokens e orçamento nas quatro funcionalidades pedagógicas); `AiInternalDemoUsageTest`; e `AiNonWriteTest` passa a cobrir todas as tabelas e exige que o pedido tenha chegado ao motor.
+- Pedidos de teste interno: na auditoria da organização e na Atividade, a marca e as libertações que ela origina (lugar de Membro Fundador, reserva de voucher) aparecem «por Lapispro»; o autor real fica só no Backoffice. As libertações passam a levar `internal_test_payment_ulid`. O Backoffice lista a libertação da reserva de voucher nas alterações comerciais, e a Atividade ganha os rótulos das duas libertações. Os outros eventos comerciais mantêm o nome de quem os fez.
+- Textos legais da IA: versão nova da Política, do Acordo, dos Termos e da lista de subcontratantes atrás de `LAPIS_LEGAL_AI_TEXTS_DATE`, vazia por omissão, com primeira data admissível 2027-01-05 (`PrivacyVersion::AI_TEXTS_FIRST_DATE`). Sem a data, os documentos em vigor ficam byte a byte como estavam. Com a data, vale no próprio dia, sem anúncio prévio e com a faixa uma vez, e não pede nova aceitação. `AiTextsLegalVersionTest`; «Textos da inteligência artificial» em `docs/legal.md`.
+- IA desligada por organização: na ficha comercial da conta, «Desligar a IA nesta organização» e «Voltar a ligar a IA», só para administradores da plataforma e com motivo obrigatório. Desligar fecha numa só transação todas as chaves que dão acesso a um motor de IA (as seis capacidades e `ai_assistance`, derivadas do catálogo); ligar retira essas exceções e repõe as que lá estavam antes. É idempotente, e o estado mostrado deriva do que está aplicado (desligada, parcial ou a seguir o plano). Vale também para contas excecionadas e com concessões temporárias (`not_entitled` no registo de uso; motivo `AiUnavailable::ORGANIZATION_OFF`). `App\Actions\Ai\SwitchOrganizationAi`, eventos `ai.organization_switched_off` e `ai.organization_switched_on`, e o comando `lapis:organization-ai --organization=… --off|--on --reason=… [--operator-id=N] [--apply]`, sem dados pessoais na saída. Na Atividade, os resumos são «IA desligada nesta organização, a pedido» e «IA disponível outra vez nesta organização» (ou «Pedido de desligar a IA retirado», se outras exceções continuarem a fechar alguma chave).
+- Testes que dependiam do dia em que corriam passam a fixar o relógio: os do quadro legal de 2018 nas medidas e na caracterização (com casos novos para 2027), `HigherEducationConditionsTest` e `AiGlobalBudgetTest`.
+- Documentação da IA: `docs/ai-core-contract.md` e a nota interna do Regulamento da IA em `docs/legal.md` dizem que a síntese de acompanhamento e a reescrita de ocorrências estão fechadas no código, e o que já existe para desligar a IA numa organização.
+
+## [0.335.22] — 2027-01-01
+
+> **Os documentos legais passam a mostrar as suas versões, cada uma legível pela data, e um artigo novo do Centro de Ajuda explica porque pode a inteligência artificial errar.** Quando um ficheiro não pode ser eliminado no encerramento de uma conta, o encerramento fica pendente e a conta continua bloqueada até ficar concluído. Os dados de um pedido de pagamento por transferência passam a valer 15 dias. Três migrações aditivas.
+
+### Documentos legais
+- Os Termos, a Política de Privacidade, o Acordo de Tratamento de Dados e a lista de subcontratantes passam a indicar as suas versões no início de cada página, quando há mais do que uma: a anterior, a em vigor e as que já têm data e ainda não entraram em vigor. Cada uma lê-se pela data, antes de entrar em vigor e depois de ser substituída.
+- A versão anunciada de um documento («Ler a nova versão») passa a incluir também as alterações que entram em vigor antes dela.
+- O aviso das alterações à Política e ao Acordo sobre a área Educação Especial e Inclusão passa a dizer que, durante um acesso técnico da nossa equipa, o conteúdo da área não é mostrado, exportado, impresso nem descarregado.
+
+### Inteligência artificial
+- Centro de Ajuda: artigo novo «A inteligência artificial: porque pode errar». Explica o que a inteligência artificial faz e não faz, porque se pode enganar, como confirmar o que propõe, o que nunca se deve escrever nos campos que seguem para a IA e o que fica sempre de fora (Ensino Superior, turmas de apoio e Educação Especial, medidas reservadas, ocorrências e síntese de acompanhamento).
+- Um fornecedor de inteligência artificial só recebe pedidos a partir da data em que entra em vigor a versão da lista de subcontratantes que o identifica. Até lá, a inteligência artificial fica indisponível e nenhum pedido é enviado.
+
+### Privacidade
+- Se um ficheiro (a fotografia de um aluno ou o ficheiro de uma pauta exportada) não puder ser eliminado no encerramento de uma conta, o encerramento definitivo fica pendente até a falha se resolver, e a conta continua bloqueada: a sessão termina e não é possível voltar a entrar. Uma conta nunca é dada como encerrada com ficheiros por eliminar. Durante o prazo para cancelar o encerramento nada muda.
+
+### Pagamentos por transferência
+- Os dados de um pedido de pagamento por transferência novo valem 15 dias, até ao fim desse dia (eram 14). A data aparece no ecrã do pedido e no email; os pedidos anteriores mantêm o prazo que lhes foi comunicado.
+- Um pedido cujo prazo passou diz que os dados expiraram, deixa de mostrar o IBAN e oferece «Pedir dados novos». Um pagamento feito depois do prazo continua a poder ser confirmado pela nossa equipa.
+
+### Interno
+- Encerramento pendente: tabela `account_closure_incidents` (migração `2027_03_31_000100_create_account_closure_incidents_table`, aditiva, reversível enquanto estiver vazia), com os estados `pending`, `resolved` e `confirmed`. A passagem diária volta a tentar sem trabalho duplicado: um trinco por conta (`Cache::lock`) impede o agendamento e o Backoffice de tratarem a mesma conta ao mesmo tempo. A tentativa que elimina tudo conclui o encerramento normalmente, e nada é apagado para além do que o encerramento já apagava.
+- Backoffice › Encerramentos (`/admin/closures`), com um contador na navegação. Para cada caso mostra a causa técnica (por exemplo, «Ficheiro não eliminado: permissão negada»), o número de tentativas, a primeira e a última falha e o estado, sem caminhos, nomes de ficheiros, nomes de alunos nem dados do professor. Ações «Tentar novamente agora» e «Confirmar resolução»; a confirmação regista quem confirmou e quando, e só é possível depois de uma tentativa ter concluído o encerramento. Eventos de auditoria da plataforma para a falha, a nova tentativa, a resolução e a confirmação. Sem emails nem avisos a utilizadores.
+- Documentos legais: `?versao=AAAA-MM-DD` nas quatro páginas (`LegalVersions`), a partir de 2026-12-31. Cada versão é o que o código mostra no fim do dia em que vigora (`PrivacyVersion::asOf`); a lista viaja na prop `versions`, fora de `document`. `?versao=proxima` constrói-se no dia anunciado, em vez de juntar só as versões anunciadas. `LegalVersionsByDateTest` fixa o sha256 de cada versão publicada e das que a data da declaração de responsabilidade cria (2027-01-01: muda o texto dos Termos e da Política a 01/01 e a 04/01, sem um dia novo). Os textos em vigor não mudam: o hash da expressão dos guiões de publicação é igual ao da 0.335.21 nas datas de produção, com e sem a data da declaração.
+- IA: `AiProviderListing` aplica a regra «nenhum fornecedor antes da data da lista», com o motivo `provider_not_listed`, também na credencial de administração, no catálogo de modelos e na experiência de outro motor; a recusa fica registada com esse motivo. O Backoffice recusa ligar a IA ou mudar para um fornecedor que a lista em vigor ainda não identifica; com a IA já ligada, o resto das definições continua a gravar-se, e desligar é sempre possível.
+- Testes da IA: `AiProviderListingTest` compara a regra com a lista publicada, data a data. `AiPhaseThreeExclusionsTest` cobre a análise dos resultados do período, a sugestão de estratégias e o aperfeiçoamento de uma secção de relatório, uma a uma: ligar uma não abre as outras; turma de apoio, ensino superior (turma ou contexto) e pedido sem turma nunca chegam ao motor, pela porta nem pela rota; uma conta excecionada também não passa as exclusões.
+- Publicação: confirmar antes, só em leitura, que a lista de subcontratantes em vigor identifica o fornecedor em uso. Se não o identificar, a IA fica indisponível a partir da publicação (falha fechada).
+- Pagamentos, testes internos: na ficha comercial da conta, «Marcar como teste» passa um pedido de transferência pendente ao estado final `internal_test`, só para administradores da plataforma, com motivo obrigatório e a confirmação de que nenhum pagamento foi recebido. O pedido mantém o valor, a referência e o histórico; regista autor, instante e motivo, e o evento `commercial.payment_marked_internal_test`. Liberta o lugar de Membro Fundador por confirmar e a reserva de voucher que o pedido segurava. Nunca se confirma como pago, não se anula nem se reembolsa, e não envia emails.
+- O motivo fica só no Backoffice e nas propriedades do evento de auditoria. Fora do Backoffice (Atividade da organização, exportação dos dados da conta, ecrã do pedido) aparece apenas «Pedido de teste interno».
+- Os testes internos ficam fora de todos os indicadores comerciais (receita, pagamentos, contas pagantes, totais por conta, exportação, conversões dos períodos experimentais, lugares de Membro Fundador) e dos alertas de pagamentos pendentes. Comando `lapis:payments-mark-internal-test --reference=… --reason=… [--operator-id=N] [--apply]` para a mesma marca a partir do servidor; sem `--apply` só descreve, e nunca imprime nomes nem emails.
+- Pedidos expirados: saem do alerta «transferências por confirmar» e ficam numa lista recolhida «com o prazo passado». Continuam confirmáveis: a ficha mostra «Expirou a …», a confirmação pede «Confirmo o pagamento de um pedido cujo prazo já passou» e regista `commercial.expired_request_confirmed`. A validade fica em `subscription_payments.expires_at` (`billing.bank_transfer.window_days`, 15 por omissão).
+- Migrações aditivas e reversíveis: `2027_03_31_000100_add_expires_at_to_subscription_payments` (coluna `expires_at`) e `2027_03_31_000200_allow_internal_test_subscription_payments` (estado `internal_test` na regra de estados e regra `subscription_payments_internal_test_check`, só MySQL; a descida recusa-se havendo testes marcados). Depois de marcado o primeiro teste, só se reverte para uma versão que conheça o estado `internal_test` (`docs/pagamentos-por-transferencia.md`, «Reverter»).
+- `AuditLog` corta o resumo dos eventos a 255 caracteres (o texto integral fica em `properties`): um motivo longo deixava de fazer falhar, em MySQL, a operação que se queria registar.
+
+## [0.335.21] — 2026-12-31
+
+> **A declaração de responsabilidade do utilizador pode entrar em vigor a 1 de janeiro de 2027, na mesma versão dos Termos para todos.** Sem migrações.
+
+### Termos de Utilização
+- Na versão dos Termos com a declaração (ainda não em vigor), o aviso de alterações que exijam nova aceitação passa a ser dado com uma antecedência adequada e razoável, respeitando os prazos legalmente aplicáveis, em vez de um número fixo de dias.
+
+### Interno
+- A primeira data admissível da versão dos Termos com a declaração passa a 2027-01-01. O anúncio na aplicação continua a começar até 7 dias antes, como prática interna. Os textos em vigor não mudam.
+
+## [0.335.20] — 2026-12-31
+
+> **Uma página e uma folha para apresentar o Lapispro à escola, descritores pessoais e conteúdo por questão nas grelhas, e avisos claros antes do fim do período experimental Pro.** O encerramento de uma conta passa a eliminar também os nomes dos alunos guardados em pautas e documentos de momento. Migrações aditivas.
+
+### Apresentar o Lapispro à escola
+- Nova página pública «Apresentar o Lapispro à minha escola», com uma sugestão de mensagem para a Direção (assunto e texto, adaptáveis e copiáveis numa só ação) e uma apresentação institucional em PDF, de uma página, pronta a imprimir.
+- Em Configurações › «Apresentar à minha escola», a mesma sugestão já com o nome da conta na assinatura. A utilização é facultativa: o texto é montado apenas no navegador e não é guardado.
+- Artigo novo no Centro de Ajuda.
+
+### Grelhas e observações
+- Cada questão de um elemento de avaliação pode indicar o conteúdo ou a aprendizagem a que se refere, com sugestões das turmas da mesma disciplina.
+- Biblioteca pessoal de descritores (pontos fortes, dificuldades, sugestões), em «Descritores», com seleção rápida no editor da observação de cada aluno. Um descritor com o nome de um aluno é recusado ou pede confirmação. A biblioteca entra na cópia de segurança pessoal.
+
+### Período experimental Pro
+- Nos últimos dias do período experimental Pro, um aviso no Painel e na página do Plano diz quando termina, que os registos são preservados e como continuar. Há também um email de serviço 7 dias antes e no fim. Os avisos podem ser dispensados.
+
+### Colaboração
+- As mensagens da colaboração entre contas recusam também endereços disfarçados (por exemplo «[.]» ou «(dot)») e deixam de confundir abreviaturas como «Ex.mo», «Esc.Sec.de» ou «n.º» com endereços. A recusa indica o trecho em causa.
+
+### Privacidade
+- O encerramento de uma conta pessoal passa a eliminar também os nomes dos alunos e do autor nas pautas exportadas (e os respetivos ficheiros), nas avaliações intercalares, nos momentos de avaliação e nas pré-visualizações de mudança de perfil, mantendo os totais da turma. Se um ficheiro não puder ser removido, o encerramento dessa conta fica para a passagem seguinte.
+
+### Segurança
+- Em acesso técnico do suporte, o conteúdo da Educação Especial e Inclusão e os pedidos de colaboração não são mostrados em nenhuma página, e não se criam alunos.
+
+### Interno
+- Educação Especial e Inclusão: condições v3 com a declaração de responsabilidade junto à caixa de aceitação; uma restrição da administração não se ultrapassa ativando; levantar uma recusa levanta todas as que contam. A ativação autónoma continua desligada.
+- Aceitação transversal dos Termos de Utilização, do Acordo de Tratamento de Dados e da Declaração de Responsabilidade do Utilizador, com prova versionada do texto aceite, atrás de data própria por configurar.
+- `retention:status` mostra os encerramentos em atraso.
+
 ## [0.335.19] — 2026-12-30
 
 > **Quem leciona no Ensino Superior passa a encontrar logo as suas unidades curriculares, e mudar o email da conta fica mais seguro.** Uma migração aditiva. A experimentação da Educação Especial e Inclusão fica pronta para os pedidos e para a ativação pelo próprio professor, ainda desligada.

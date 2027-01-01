@@ -106,7 +106,7 @@ class AccompanimentPortabilityTest extends TestCase
 
     private function upload(Organization $organization, User $actor, UploadedFile $file, bool $expectOk = true): ?DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 
@@ -148,8 +148,8 @@ class AccompanimentPortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(60, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(60, $backup['schema_version']);
+        $this->assertSame(62, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(62, $backup['schema_version']);
         $this->assertContains('accompaniments', $backup['capabilities']);
         $this->assertCount(3, $backup['accompaniments']);
 

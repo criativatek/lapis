@@ -207,3 +207,49 @@ describe('reports/Show — proteção do texto das secções', () => {
         expect(exclude().attributes('disabled')).toBeUndefined();
     });
 });
+
+/** Ensaio transversal de 31/12/2026: o que o professor via num relatório real. */
+describe('reports/Show — ensaio transversal', () => {
+    const finalized = (body: string) => ({ ...section('x', 'Fixada', body), ulid: null });
+
+    it('um relatório finalizado não pede para guardar nada ao sair nem ao descarregar', async () => {
+        const report = { ...(mountPage().findComponent(Show).props('report') as object), status: 'finalized', status_label: 'Finalizado' };
+        wrapper!.unmount();
+        fake().reset();
+        mountPage({
+            report,
+            sections: [finalized('Texto fixado um.'), finalized('Texto fixado dois.')],
+            can: { update: false, finalize: false, delete: false, export: true, derive: true },
+        });
+
+        const unload = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(unload);
+        expect(unload.defaultPrevented).toBe(false);
+
+        fake().router.visit('/reports');
+        await flushPromises();
+        expect(dialog()).toBeNull();
+        expect(fake().visits).toHaveLength(1);
+    });
+
+    it('sem apoio à redação, a razão aparece uma vez e não em cada secção', () => {
+        const page = mountPage({
+            sections: [
+                { ...section('s1', 'Primeira', 'Texto um.'), can_rewrite: true },
+                { ...section('s2', 'Segunda', 'Texto dois.'), can_rewrite: true },
+            ],
+            ai: { available: false, reason: 'off', modes: [] },
+        });
+
+        const sentence = 'O apoio à redação não está ativado nesta instalação.';
+        expect(page.get('[data-testid="rewrite-unavailable"]').text()).toBe(sentence);
+        expect(page.text().split(sentence)).toHaveLength(2);
+    });
+
+    it('sem identidade da escola, o rascunho diz que o cabeçalho leva o nome da conta', () => {
+        const page = mountPage({ identity: { name: 'Docente', header_lines: [], footer_note: null, logo_url: null, is_configured: false } });
+
+        expect(page.get('[data-testid="identity-missing-draft"]').text()).toContain('leva o nome da conta');
+        expect(page.text()).not.toContain('leva apenas o nome e os contactos da escola');
+    });
+});

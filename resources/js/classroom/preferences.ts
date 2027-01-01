@@ -707,7 +707,7 @@ export function createClassroomStore(
     /** Põe um pedido na fila; um pedido igual ainda por começar não se repete. */
     function enqueue(
         key: string,
-        job: () => Promise<'done' | 'retry' | 'drop'>,
+        job: () => Promise<'done' | 'retry' | 'drop' | 'hold'>,
     ): Promise<void> {
         if (queuedKeys.has(key)) {
             return queue.idle();
@@ -719,8 +719,8 @@ export function createClassroomStore(
             queuedKeys.delete(key);
             const outcome = await job();
 
-            // A tentar de novo: fica outra vez marcado, para não se duplicar.
-            if (outcome === 'retry') {
+            // A tentar de novo, ou à espera na fila (condições por aceitar): fica outra vez marcado, para não se duplicar.
+            if (outcome === 'retry' || outcome === 'hold') {
                 queuedKeys.add(key);
             }
 
@@ -909,7 +909,7 @@ export function createClassroomStore(
                 return 'done';
             }
 
-            return queue.failure(result.status);
+            return queue.failure(result.status, result.data);
         });
     }
 
@@ -994,7 +994,7 @@ export function createClassroomStore(
     async function learnUlid(
         id: string,
         entry: TrackedItem,
-    ): Promise<'done' | 'retry' | 'drop' | 'known' | 'changed'> {
+    ): Promise<'done' | 'retry' | 'drop' | 'hold' | 'known' | 'changed'> {
         if (entry.ulid || !entry.clientKey || !entry.lastPayload) {
             return 'known';
         }
@@ -1022,7 +1022,7 @@ export function createClassroomStore(
             return 'changed';
         }
 
-        return queue.failure(result.status);
+        return queue.failure(result.status, result.data);
     }
 
     function inConflict(id: string): boolean {
@@ -1215,7 +1215,7 @@ export function createClassroomStore(
                 return 'done';
             }
 
-            return queue.failure(result.status);
+            return queue.failure(result.status, result.data);
         });
     }
 
@@ -1286,7 +1286,7 @@ export function createClassroomStore(
                 return 'done';
             }
 
-            return queue.failure(result.status);
+            return queue.failure(result.status, result.data);
         });
     }
 

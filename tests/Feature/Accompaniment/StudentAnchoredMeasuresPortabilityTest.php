@@ -115,7 +115,7 @@ class StudentAnchoredMeasuresPortabilityTest extends TestCase
 
     private function upload(Organization $organization, User $actor, UploadedFile $file): DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 
@@ -156,8 +156,8 @@ class StudentAnchoredMeasuresPortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload());
 
-        $this->assertSame(60, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(60, $backup['schema_version']);
+        $this->assertSame(62, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(62, $backup['schema_version']);
         $row = $backup['accompaniments'][0]['measures'][0];
         $this->assertSame($this->measure->ulid, $row['ulid']);
         $this->assertSame(self::GUIDANCE, $row['class_guidance']);

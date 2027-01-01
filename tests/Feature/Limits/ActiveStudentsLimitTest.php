@@ -15,7 +15,9 @@ use App\Services\StudentEnrollmentService;
 use App\Support\Limits\LimitKey;
 use App\Support\Limits\Limits;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
@@ -100,6 +102,26 @@ class ActiveStudentsLimitTest extends TestCase
     }
 
     // ------------------------------------------------------- 1 / 2: o limite
+
+    /** A mesma ordem de bloqueios de quem reativa uma turma: organização e só depois turma. */
+    #[Test]
+    public function enrolling_an_existing_student_locks_the_organization_before_the_class(): void
+    {
+        $class = $this->createClass();
+        $organization = $this->user->personalOrganization();
+        $student = app(CurrentOrganization::class)->runFor($organization, fn (): Student => Student::factory()->recycle($organization)->create());
+        $class = app(CurrentOrganization::class)->runFor($organization, fn (): SchoolClass => $class->fresh(['academicYear']));
+        $tables = [];
+        DB::listen(function (QueryExecuted $query) use (&$tables): void {
+            if (preg_match('/^select .*? from [`"](organizations|classes)[`"]/i', $query->sql, $match) === 1) {
+                $tables[] = $match[1];
+            }
+        });
+
+        app(CurrentOrganization::class)->runFor($organization, fn () => app(StudentEnrollmentService::class)->enrollExisting($class, $student));
+
+        $this->assertSame('organizations', $tables[0] ?? null);
+    }
 
     #[Test]
     public function base_with_299_active_students_admits_the_300th(): void

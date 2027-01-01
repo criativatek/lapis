@@ -27,7 +27,7 @@ use Throwable;
  * acesso a uma área experimental, da sua retirada pelo professor e da sua decisão pela plataforma
  * (`experimental-areas.request`, `experimental-areas.request.withdraw`, a ativação pelo próprio
  * `experimental-areas.activate`,
- * `admin.experimental-access.*`) e as de ALSO_COVERED (exceções à aplicação de adaptações, comentários e notas
+ * `admin.experimental-access.*`), da biblioteca pessoal de descritores (`descriptors.*`) e as de ALSO_COVERED (exceções à aplicação de adaptações, comentários e notas
  * dos elementos) recusa com 403 quando a sessão tem `impersonator_id`. As leituras de READS_COVERED
  * (texto de outra conta lido a pedido, em GET) recusam da mesma maneira.
  *
@@ -67,6 +67,8 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         'material-sharing.',
         'instruments.account-shares.',
         'admin.experimental-access.',
+        // P8.2: a biblioteca pessoal de descritores (criar, alterar, arquivar, reativar, partilhar).
+        'descriptors.',
     ];
 
     private const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
@@ -86,7 +88,7 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
      * avaliação, uma adaptação de uma medida (da turma ou ancorada no aluno); e o texto que o
      * professor escreve nos elementos e sobre os alunos (comentário por aluno, observações dos
      * resultados, notas das questões, comentário da grelha do superior); e inscrever numa turma um
-     * aluno que já existe (a partir da ficha do aluno acompanhado).
+     * aluno que já existe (a partir da ficha do aluno acompanhado); e criar alunos numa turma.
      *
      * @var list<string>
      */
@@ -97,6 +99,10 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         'instruments.items.notes',
         'higher-education.grids.comment.update',
         'classes.existing-students.store',
+        // Criar alunos numa turma (à mão ou pela importação da relação de turma): a deteção de
+        // parecidos não vê, em suporte, os que só existem pela Educação Especial e Inclusão.
+        'classes.students.store',
+        'classes.roster-imports.confirm',
         'experimental-areas.request',
         'experimental-areas.request.withdraw',
         'experimental-areas.activate',
@@ -174,6 +180,9 @@ class SupportSessionWriteRouteMatrixTest extends TestCase
         }
         foreach (['store', 'revoke'] as $accountShare) {
             $this->assertContains("instruments.account-shares.{$accountShare}", $checked);
+        }
+        foreach (['store', 'update', 'archive', 'restore', 'share'] as $descriptor) {
+            $this->assertContains("descriptors.{$descriptor}", $checked);
         }
         foreach (['approve', 'approve-pending', 'decline', 'cancel'] as $decision) {
             $this->assertContains("admin.experimental-access.{$decision}", $checked);

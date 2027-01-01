@@ -93,4 +93,94 @@ describe('legal/Document', () => {
         );
         expect(selfService.text()).not.toContain('envia o pedido');
     });
+
+    it('lista as versões do documento e não liga a que está a ser lida', () => {
+        const wrapper = mount(Document, {
+            props: {
+                document: {
+                    title: 'Política de ensaio',
+                    effective_from: '2027-01-01',
+                    intro: 'Introdução de ensaio.',
+                    sections: [],
+                    related: [],
+                    preview: true,
+                },
+                controller: {
+                    name: null,
+                    vat: null,
+                    address: null,
+                    privacy_email: null,
+                    complete: false,
+                },
+                versions: [
+                    {
+                        effective_from: '2026-12-24',
+                        href: '/politica',
+                        kind: 'current',
+                        viewing: false,
+                    },
+                    {
+                        effective_from: '2027-01-01',
+                        href: '/politica?versao=2027-01-01',
+                        kind: 'next',
+                        viewing: true,
+                    },
+                    {
+                        effective_from: '2027-01-04',
+                        href: '/politica?versao=2027-01-04',
+                        kind: 'next',
+                        viewing: false,
+                    },
+                ],
+            },
+            global: { stubs: { LandingHeader: true, LandingFooter: true } },
+        });
+
+        const versions = wrapper.find('[data-test="legal-versions"]');
+
+        expect(versions.text()).toContain('24 de dezembro de 2026 (em vigor)');
+        expect(versions.text()).toContain('1 de janeiro de 2027 (futura)');
+        expect(
+            versions.findAll('a').map((link) => link.attributes('href')),
+        ).toEqual(['/politica', '/politica?versao=2027-01-04']);
+        expect(versions.find('[aria-current="page"]').text()).toContain(
+            '1 de janeiro de 2027',
+        );
+        expect(wrapper.text()).toContain(
+            'Versão que entra em vigor em 1 de janeiro de 2027',
+        );
+    });
+
+    it('uma versão anterior diz até quando vigorou', () => {
+        const wrapper = mount(Document, {
+            props: {
+                document: {
+                    title: 'Política de ensaio',
+                    effective_from: '2027-01-01',
+                    intro: 'Introdução de ensaio.',
+                    sections: [],
+                    related: [],
+                    preview: false,
+                    superseded: { until: '2027-01-03' },
+                },
+                controller: {
+                    name: null,
+                    vat: null,
+                    address: null,
+                    privacy_email: null,
+                    complete: false,
+                },
+            },
+            global: { stubs: { LandingHeader: true, LandingFooter: true } },
+        });
+
+        expect(wrapper.text()).toContain(
+            'Versão anterior, em vigor de 1 de janeiro de 2027 a 3 de janeiro de 2027.',
+        );
+        expect(wrapper.text()).not.toContain('Em vigor desde');
+        // Com uma só versão não há lista.
+        expect(wrapper.find('[data-test="legal-versions"]').exists()).toBe(
+            false,
+        );
+    });
 });

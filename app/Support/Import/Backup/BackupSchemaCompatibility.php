@@ -7,7 +7,19 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (60) is what GenerateDataExport writes today. Version 60 (grelhas do Ensino Superior, entrega 2) adds,
+ * CURRENT (62) is what GenerateDataExport writes today. Version 62 (cópia completa) adds what the file used to
+ * leave out without a written reason: `enrollment_characterisations` (with `source_measures`), `class_characterisations`,
+ * `domain_appreciation_decisions`, `subject_participations`, `external_subject_results`, `calendar_events`,
+ * `academic_calendar_exceptions`, `lesson_sequences` (with `items`), `student_distinctions`, and `students[].birth_date`.
+ * All of them are absent in a backup ≤61 ⇒ none, and such a file plans and restores exactly as before. Earlier code
+ * refuses a v62 backup (`UnsupportedNewer`).
+ *
+ * Version 61 (P8.2, a biblioteca pessoal de descritores)
+ * adds the collection `descriptors` — the exporter's own descriptors (`ulid`, `author_email`, `dimension`, `text`,
+ * `shared`, `archived`), restored for the same account, private, in any destination (absent in a backup ≤60 ⇒
+ * none). Earlier code refuses a v61 backup.
+ *
+ * Version 60 (grelhas do Ensino Superior, entrega 2) adds,
  * inside `higher_education_grids`, `items[].criterion_note` and `students[].comment`/`comment_version` (both absent
  * in a backup ≤59 ⇒ null/0). Earlier code refuses a v60 backup.
  *
@@ -470,7 +482,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 60;
+    public const int CURRENT = 62;
 
     public const int MINIMUM_SUPPORTED = 2;
 

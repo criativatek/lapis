@@ -6,8 +6,11 @@ use App\Models\CommercialCondition;
 use App\Models\OrganizationSubscription;
 use App\Models\PaymentStatus;
 use App\Models\SubscriptionStatus;
+use App\Support\InternalDemo\InternalDemo;
+use App\Support\Trial\TrialBackoffice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -54,6 +57,9 @@ final class CommercialListing
         return OrganizationSubscription::query()
             ->withoutGlobalScope('organization')
             ->whereKey($currentIds)
+            // A conta de demonstração interna não é carteira (`InternalDemo`): fica fora
+            // da listagem e, por ser a mesma consulta, do CSV.
+            ->whereNotIn('organization_id', InternalDemo::organizationIds())
             ->with(['plan', 'organization.owner'])
             ->when($filters->planKey !== null, fn (Builder $query) => $query
                 ->whereHas('plan', fn (Builder $plan) => $plan->where('key', $filters->planKey)))
@@ -63,6 +69,7 @@ final class CommercialListing
             ->when($filters->from !== null, fn (Builder $query) => $query->where('starts_at', '>=', $filters->from))
             ->when($filters->to !== null, fn (Builder $query) => $query->where('starts_at', '<=', $filters->to))
             ->when($filters->payment !== null, fn (Builder $query) => $this->filterByPayment($query, $filters->payment))
+            ->when($filters->trialEnding !== null, fn (Builder $query) => $this->filterByTrialEnding($query, (string) $filters->trialEnding))
             ->when($filters->search !== '', fn (Builder $query) => $query
                 ->whereHas('organization', fn (Builder $organization) => $organization
                     ->where('name', 'like', "%{$filters->search}%")
@@ -158,5 +165,31 @@ final class CommercialListing
         return $payment === 'paid'
             ? $query->whereExists($exists)
             : $query->whereNotExists($exists);
+    }
+
+    /**
+     * O período experimental Pro EM VIGOR termina dentro da janela: nas
+     * próximas 24 horas, ou até ao fim do 3.º / 7.º dia civil (Lisboa) — a
+     * mesma contagem em dias dos avisos, para «7 dias» apanhar quem está na
+     * etapa dos 7 dias. Pela conta, não pela linha: a linha que fala pela conta
+     * durante o período experimental é ele próprio.
+     *
+     * @param  Builder<OrganizationSubscription>  $query
+     * @return Builder<OrganizationSubscription>
+     */
+    protected function filterByTrialEnding(Builder $query, string $window): Builder
+    {
+        $now = Carbon::now();
+        $until = TrialBackoffice::endingWindowUntil($window, $now);
+
+        return $query->whereExists(function (QueryBuilder $inner) use ($now, $until): void {
+            $inner->select(DB::raw(1))
+                ->from('organization_subscriptions as trials')
+                ->whereColumn('trials.organization_id', 'organization_subscriptions.organization_id')
+                ->where('trials.status', SubscriptionStatus::Trial->value)
+                ->where('trials.starts_at', '<=', $now)
+                ->where('trials.ends_at', '>', $now)
+                ->where('trials.ends_at', '<=', $until);
+        });
     }
 }

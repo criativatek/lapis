@@ -70,6 +70,8 @@ const props = defineProps<{
     helpArticles?: HelpArticle[];
     // A turma não tem perfil: o que falta e como se resolve no formulário (F1).
     profileRequirement?: ProfileRequirement | null;
+    // P8.1: conteúdos/aprendizagens já usados nesta turma e nas da mesma disciplina.
+    contentSuggestions?: string[];
 }>();
 
 const selectedClassUlid = ref<string | null>(props.classes?.[0]?.ulid ?? null);
@@ -104,6 +106,7 @@ function continueToClass(): void {
             :default-creation-mode="defaultCreationMode"
             :school-class="schoolClass"
             :profile-requirement="profileRequirement ?? null"
+            :content-suggestions="contentSuggestions ?? []"
             :submit-url="`/classes/${schoolClass.ulid}/instruments`"
             method="post"
         >

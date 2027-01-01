@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Ai\SwitchOrganizationAi;
 use App\Models\AuditEvent;
 use App\Models\User;
+use App\Support\Audit\PlatformAuthorship;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -60,13 +63,15 @@ class ActivityController extends Controller
      */
     protected function present(Builder $query, User $viewer): array
     {
+        $memberIds = PlatformAuthorship::memberIds(app(CurrentOrganization::class)->get());
+
         return $query
             ->with('causer')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(100)
             ->get()
-            ->map(function (AuditEvent $event) use ($viewer): array {
+            ->map(function (AuditEvent $event) use ($viewer, $memberIds): array {
                 // Feito pelo suporte técnico em nome de alguém (ADR-0014) e visto
                 // por quem não é o autor: nunca o nome, o email nem o id do
                 // administrador — só que foi o suporte. O próprio administrador
@@ -74,11 +79,25 @@ class ActivityController extends Controller
                 $technicalAccess = isset($event->properties['acting_as_user_id'])
                     && (int) $event->causer_id !== (int) $viewer->getKey();
 
+                // Atos da plataforma (`PlatformAuthorship`: os comerciais, os do Backoffice
+                // e um teste interno) e desligar ou voltar a ligar a IA da organização a
+                // pedido dela (`SwitchOrganizationAi`). Fora do Backoffice o autor é só
+                // «Lapispro», nunca o nome do administrador. Vale também para o próprio
+                // administrador que os leia aqui: é um ecrã do produto.
+                $platformAct = PlatformAuthorship::isPlatformAct($event, $memberIds)
+                    || in_array($event->event, SwitchOrganizationAi::AUDIT_EVENTS, true);
+
                 return [
                     'ulid' => $event->ulid,
                     'event' => $event->event,
-                    'summary' => $event->summary,
-                    'causer' => $technicalAccess ? 'Suporte técnico Lapispro' : $event->causer?->name,
+                    'summary' => PlatformAuthorship::visibleSummary($event),
+                    'causer' => match (true) {
+                        PlatformAuthorship::isAutomaticCleanup($event) => null,
+                        PlatformAuthorship::isSupportAccess($event),
+                        $technicalAccess => PlatformAuthorship::SUPPORT_AUTHOR,
+                        $platformAct => PlatformAuthorship::AUTHOR,
+                        default => $event->causer?->name,
+                    },
                     'technical_access' => $technicalAccess,
                     'subject_type' => $event->subject_type,
                     'at' => $event->created_at->toIso8601String(),

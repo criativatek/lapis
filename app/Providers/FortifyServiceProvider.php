@@ -8,6 +8,7 @@ use App\Http\Responses\LoginResponse;
 use App\Http\Responses\LogoutResponse;
 use App\Http\Responses\VerifyEmailResponse;
 use App\Models\User;
+use App\Support\Legal\TransversalAcceptance;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -135,6 +136,9 @@ class FortifyServiceProvider extends ServiceProvider
             // has no account yet — prefilled, never locked, so someone free
             // to use a different address for their account still can.
             'prefillEmail' => $request->session()->get('invitation_email'),
+            // A caixa única de aceitação, com as ligações e o hash do texto apresentado: só com a Declaração de
+            // Responsabilidade do Utilizador em vigor. Sem ela, as props ficam como eram.
+            ...(TransversalAcceptance::required() ? ['acceptance' => TransversalAcceptance::form()] : []),
         ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/TwoFactorChallenge'));

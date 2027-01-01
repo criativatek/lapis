@@ -22,7 +22,8 @@ import { useLightThemeLock } from '@/composables/useLightThemeLock';
  * pesquisa deve reconhecer o mesmo sítio, e deve conseguir sair para o produto.
  */
 
-type Section = { heading: string; body: string[] };
+/** `id`: a âncora permanente de uma secção (p. ex. `/termos#declaracao-de-responsabilidade`). */
+type Section = { heading: string; body: string[]; id?: string };
 
 type Related = { label: string; href: string };
 
@@ -37,6 +38,8 @@ type LegalDocument = {
     upcoming?: { effective_from: string; href: string } | null;
     /** Esta página É a versão anunciada (ainda não em vigor). */
     preview?: boolean;
+    /** Esta página é uma versão anterior, lida por data: `until` é o último dia em que vigorou. */
+    superseded?: { until: string } | null;
     /** A cópia que a pessoa aceitou (condições de uma área experimental): `effective_from` é o dia da aceitação. */
     accepted_copy?: boolean;
     /**
@@ -54,9 +57,22 @@ type Controller = {
     complete: boolean;
 };
 
+/**
+ * Uma versão do documento, lida por data (`?versao=AAAA-MM-DD`): a anterior, a em vigor ou uma
+ * que ainda não entrou em vigor. `viewing` é a que esta página mostra.
+ */
+type VersionLink = {
+    effective_from: string;
+    href: string;
+    kind: 'previous' | 'current' | 'next';
+    viewing: boolean;
+};
+
 const props = defineProps<{
     document: LegalDocument;
     controller: Controller;
+    /** As versões do documento, quando há mais do que uma (Termos, Política, Acordo, subcontratantes). */
+    versions?: VersionLink[];
     /** Só nas condições de uma área experimental com os pedidos abertos: o botão do pedido. */
     requestAccess?: {
         area: string;
@@ -69,7 +85,15 @@ const props = defineProps<{
 const page = usePage();
 const authenticated = computed(() => page.props.auth.user !== null);
 
+/** A página deste documento sem `?versao=…`: a versão em vigor. */
+const currentPath = computed(() => page.url.split('?')[0]);
+
 useLightThemeLock();
+
+/** Consultar, guardar e imprimir: o navegador imprime ou guarda em PDF a página tal como está. */
+function printDocument(): void {
+    window.print();
+}
 
 /** «27 de agosto de 2026», a partir de «2026-08-27». */
 function longDate(iso: string): string {
@@ -83,6 +107,18 @@ function longDate(iso: string): string {
               year: 'numeric',
           }).format(parsed);
 }
+
+const versionKind: Record<VersionLink['kind'], string> = {
+    previous: 'anterior',
+    current: 'em vigor',
+    next: 'futura',
+};
+
+const supersededUntil = computed(() =>
+    props.document.superseded
+        ? longDate(props.document.superseded.until)
+        : null,
+);
 
 const upcomingFrom = computed(() =>
     props.document.upcoming
@@ -148,7 +184,7 @@ const identity = computed(() =>
             Saltar para o conteúdo
         </a>
 
-        <LandingHeader :authenticated="authenticated" />
+        <LandingHeader class="print:hidden" :authenticated="authenticated" />
 
         <main
             id="documento"
@@ -169,7 +205,16 @@ const identity = computed(() =>
                         Versão que entra em vigor em {{ effectiveFrom }}. Até
                         lá, vale a
                         <a
-                            :href="$page.url.split('?')[0]"
+                            :href="currentPath"
+                            class="underline underline-offset-4"
+                            >versão atual</a
+                        >.
+                    </template>
+                    <template v-else-if="supersededUntil">
+                        Versão anterior, em vigor de {{ effectiveFrom }} a
+                        {{ supersededUntil }}. Hoje vale a
+                        <a
+                            :href="currentPath"
                             class="underline underline-offset-4"
                             >versão atual</a
                         >.
@@ -217,6 +262,49 @@ const identity = computed(() =>
                     </template>
                 </p>
 
+                <!-- As versões do documento: a anterior continua a ler-se depois de uma versão nova, e a
+                     que vem lê-se antes de entrar em vigor. -->
+                <p
+                    v-if="versions && versions.length > 1"
+                    class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground print:hidden"
+                    data-test="legal-versions"
+                >
+                    <span>Versões:</span>
+                    <template
+                        v-for="(version, index) in versions"
+                        :key="version.effective_from"
+                    >
+                        <span v-if="index > 0" aria-hidden="true">·</span>
+                        <span
+                            v-if="version.viewing"
+                            aria-current="page"
+                            class="font-medium text-foreground"
+                            >{{ longDate(version.effective_from) }} ({{
+                                versionKind[version.kind]
+                            }})</span
+                        >
+                        <a
+                            v-else
+                            :href="version.href"
+                            class="rounded underline underline-offset-4 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >{{ longDate(version.effective_from) }} ({{
+                                versionKind[version.kind]
+                            }})</a
+                        >
+                    </template>
+                </p>
+
+                <p class="mt-2 text-sm text-muted-foreground print:hidden">
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded underline underline-offset-4 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0"
+                        data-test="legal-print"
+                        @click="printDocument"
+                    >
+                        Imprimir ou guardar em PDF
+                    </button>
+                </p>
+
                 <p
                     class="mt-6 text-lg leading-relaxed text-pretty text-foreground"
                 >
@@ -225,8 +313,12 @@ const identity = computed(() =>
 
                 <section
                     v-for="section in document.sections"
+                    :id="section.id"
                     :key="section.heading"
-                    class="mt-12 border-t border-border/70 pt-8"
+                    class="mt-12 scroll-mt-24 border-t border-border/70 pt-8"
+                    :data-test="
+                        section.id ? `legal-section-${section.id}` : undefined
+                    "
                 >
                     <h2
                         class="text-xl font-semibold tracking-tight text-balance"
@@ -315,6 +407,6 @@ const identity = computed(() =>
             </article>
         </main>
 
-        <LandingFooter :authenticated="authenticated" />
+        <LandingFooter class="print:hidden" :authenticated="authenticated" />
     </div>
 </template>

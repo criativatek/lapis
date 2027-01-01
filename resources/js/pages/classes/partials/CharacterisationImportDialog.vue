@@ -19,17 +19,34 @@ import { computed, reactive, ref, watch } from 'vue';
 import FileInput from '@/components/FileInput.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+    Dialog,
+    DialogContent,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { Textarea } from '@/components/ui/textarea';
-import type { ExtractedCellPayload, ExtractedRowPayload, ExtractedTablePayload } from './characterisation-extracted-table';
-import { extractTableFromImage, ImageDecodeError  } from './characterisation-image-extraction';
-import type {OcrProgress} from './characterisation-image-extraction';
+import type {
+    ExtractedCellPayload,
+    ExtractedRowPayload,
+    ExtractedTablePayload,
+} from './characterisation-extracted-table';
+import {
+    extractTableFromImage,
+    ImageDecodeError,
+} from './characterisation-image-extraction';
+import type { OcrProgress } from './characterisation-image-extraction';
 import { resolvePastePayload } from './characterisation-paste-priority';
 
-type StudentOption = { ulid: string; name: string; class_number: number | null };
+type StudentOption = {
+    ulid: string;
+    name: string;
+    class_number: number | null;
+};
 
 // §19 — mirrors AcronymSuggestion::toArray(). Never itself a resolution: it
 // only names a dictionary token the raw text may have meant, for the teacher
@@ -54,6 +71,8 @@ type Resolution = {
     family: string | null;
     family_label: string | null;
     has_structured_destination: boolean;
+    // A redação lida não tem esta medida (ou esta letra, neste nível).
+    without_equivalent?: boolean;
     // §18 — EXTRACTION confidence ("did I read this cell right?"), never
     // CodeConfidence ("do I know what it means?" — that's `confidence`
     // above). Null for every source but OCR; see PreviewRow::extractionArray().
@@ -73,7 +92,12 @@ type MeasureResolution = Resolution & { already_active: boolean };
 // `action_label` já vem traduzido do servidor, não se reinventa aqui.
 type SectionMergeResult = {
     section: string;
-    action: 'add' | 'already_present' | 'review_required' | 'no_destination' | 'ignore';
+    action:
+        | 'add'
+        | 'already_present'
+        | 'review_required'
+        | 'no_destination'
+        | 'ignore';
     action_label: string;
     current_value: string | null;
     incoming_value: string | null;
@@ -119,6 +143,29 @@ type StructuralData = {
     rows: StructuralRow[];
 };
 
+// A redação pela qual as letras das medidas foram lidas — espelha
+// CharacterisationImportController::previewUnderRegime(). As letras («MU b)»)
+// não significam o mesmo em todas as redações e o documento não diz de quando
+// é: quando alguma linha se lê de forma diferente, o professor escolhe.
+type RegimeOption = { code: string; label: string };
+
+type Regime = {
+    code: string;
+    label: string;
+    wording: string;
+    reading_date: string;
+    reading_date_label: string;
+    needs_choice: boolean;
+    divergent_row_count: number;
+    suggested_code: string | null;
+    // Porque se sugere essa: o início do ano letivo da turma ou, se o ano
+    // ainda não começou, hoje.
+    suggested_because: 'school_year_start' | 'today';
+    options: RegimeOption[];
+    without_equivalent: { row_number: number; raw_token: string }[];
+    token: string;
+};
+
 type PreviewResponse = {
     preview: {
         columns: unknown[];
@@ -137,11 +184,18 @@ type PreviewResponse = {
     // source), but only READ when `show_structural_step` says to.
     structural: StructuralData;
     show_structural_step: boolean;
+    // Null só onde a organização não tem enquadramento legal com letras.
+    regime: Regime | null;
 };
 
 // Devolvido em vez de `preview` quando um .docx tem mais do que uma tabela
 // (§ item 3) — sem escolha nenhuma feita a adivinhar.
-type DocxTableChoice = { index: number; row_count: number; column_count: number; label: string };
+type DocxTableChoice = {
+    index: number;
+    row_count: number;
+    column_count: number;
+    label: string;
+};
 type TableChooserResponse = { tables: DocxTableChoice[] };
 
 const props = defineProps<{
@@ -172,7 +226,9 @@ const loadError = ref<string | null>(null);
 // browser (characterisation-image-extraction.ts) — nunca enviada ao
 // servidor. `error` fica preenchido só quando a leitura falha (imagem
 // inválida, demasiado grande, ou o reconhecimento em si).
-const imageDetected = ref<{ file: File | Blob; error: string | null } | null>(null);
+const imageDetected = ref<{ file: File | Blob; error: string | null } | null>(
+    null,
+);
 const ocrProgress = ref<OcrProgress | null>(null);
 const ocrExtractedTable = ref<ExtractedTablePayload | null>(null);
 let ocrAbortController: AbortController | null = null;
@@ -191,7 +247,11 @@ const tableChoices = ref<DocxTableChoice[] | null>(null);
 // the per-student preview is derived from it. `structuralRowStates` is keyed
 // by the row's own (stable) `number` from the server — never by array
 // index — so reordering never happens and a row's identity survives edits.
-type StructuralRowState = { row: StructuralRow; kind: StructuralRowKind | 'ignore'; cells: string[] };
+type StructuralRowState = {
+    row: StructuralRow;
+    kind: StructuralRowKind | 'ignore';
+    cells: string[];
+};
 const structuralHeaders = ref<string[]>([]);
 const structuralRowStates = reactive<Record<number, StructuralRowState>>({});
 // Column-level "Ignorar coluna" (§39) — index into structuralHeaders.
@@ -239,15 +299,64 @@ function isLowExtractionConfidence(confidence: number | null): boolean {
 // suggestion is never a client-side shortcut that fabricates a resolution.
 const corrections = reactive<Record<string, string>>({});
 
+// A data do documento escolhida pelo professor (o código da redação), quando
+// as redações divergem. Pertence à fonte, como `corrections`: sobrevive a
+// cada nova pré-visualização da mesma fonte e é limpa quando começa outra.
+const frameworkChoice = ref<string | null>(null);
+
+// O que os botões de opção mostram. Muda ao clicar e, se o pedido falhar,
+// volta à redação da pré-visualização que está no ecrã — nunca fica uma
+// opção marcada que não é a que a confirmação enviaria.
+const selectedFrameworkCode = ref<string | null>(null);
+
+// Ao mudar só a redação, as decisões que o professor já tomou em cada linha
+// (marcada ou não, aluno associado à mão, texto editado) passam para a nova
+// pré-visualização: a redação muda as medidas, não quem é cada linha.
+type CarriedRowDecision = Pick<
+    RowState,
+    'included' | 'enrollmentUlid' | 'sections'
+> & { rawName: string };
+let carriedRowDecisions: Map<number, CarriedRowDecision> | null = null;
+// Pedido em curso só por mudança de redação: as decisões copiam-se no último
+// momento antes de a pré-visualização anterior sair do ecrã.
+let carryRowDecisions = false;
+// O ciclo de chooseFramework() está a correr.
+let choosingFramework = false;
+// O professor escolheu outra data enquanto corria outro pedido (ex.: «Aceitar
+// correção»): quando esse acabar, lê-se pela escolha feita.
+let frameworkFollowUpPending = false;
+
+function snapshotRowDecisions(): Map<number, CarriedRowDecision> {
+    return new Map(
+        rows.value.map((state) => [
+            state.row.row_number,
+            {
+                rawName: state.row.raw_name,
+                included: state.included,
+                enrollmentUlid: state.enrollmentUlid,
+                sections: { ...state.sections },
+            },
+        ]),
+    );
+}
+
+// Um erro da confirmação (ex.: a leitura mudou desde a pré-visualização) —
+// mostrado junto ao botão, nunca engolido.
+const submitError = ref<string | null>(null);
+
 function cellKey(rowNumber: number, columnIndex: number): string {
     return `${rowNumber}:${columnIndex}`;
 }
 
 function clearStructuralState(): void {
     structuralHeaders.value = [];
-    Object.keys(structuralRowStates).forEach((key) => delete structuralRowStates[Number(key)]);
+    Object.keys(structuralRowStates).forEach(
+        (key) => delete structuralRowStates[Number(key)],
+    );
     ignoredColumns.clear();
-    Object.keys(structuralCellConfidence).forEach((key) => delete structuralCellConfidence[key]);
+    Object.keys(structuralCellConfidence).forEach(
+        (key) => delete structuralCellConfidence[key],
+    );
     editedStructuralCells.clear();
 }
 
@@ -267,6 +376,7 @@ watch(
 // submetível, sem nunca ter vindo da tabela que está agora em ecrã.
 function clearPreviewState(): void {
     previewData.value = null;
+    submitError.value = null;
     Object.keys(rowStates).forEach((key) => delete rowStates[Number(key)]);
     clearStructuralState();
     pendingSourceKind.value = null;
@@ -314,6 +424,8 @@ function resetToInput(): void {
     clearPreviewState();
     clearCorrections();
     clearSubmittedExtractedTable();
+    frameworkChoice.value = null;
+    frameworkFollowUpPending = false;
 }
 
 // Usada pelo "Escolher outro ficheiro" e pelo "Voltar" do seletor de tabelas
@@ -326,6 +438,8 @@ function backToInputStep(): void {
     clearPreviewState();
     clearCorrections();
     clearSubmittedExtractedTable();
+    frameworkChoice.value = null;
+    frameworkFollowUpPending = false;
 }
 
 function onFileChange(event: Event): void {
@@ -394,7 +508,10 @@ function discardPastedHtml(): void {
     pastedHtml.value = '';
 }
 
-function handleImage(imageFile: File | Blob, sourceKind: 'pasted_image' | 'image_upload'): void {
+function handleImage(
+    imageFile: File | Blob,
+    sourceKind: 'pasted_image' | 'image_upload',
+): void {
     imageDetected.value = { file: imageFile, error: null };
     ocrExtractedTable.value = null;
     ocrProgress.value = { status: 'a preparar', progress: 0 };
@@ -432,7 +549,9 @@ function handleImage(imageFile: File | Blob, sourceKind: 'pasted_image' | 'image
 }
 
 function csrfToken(): string {
-    return decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '');
+    return decodeURIComponent(
+        document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '',
+    );
 }
 
 /**
@@ -448,15 +567,18 @@ async function postPreview(body: FormData): Promise<void> {
     loadError.value = null;
 
     try {
-        const response = await fetch(`/classes/${props.classUlid}/characterisation-imports/preview`, {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-XSRF-TOKEN': csrfToken(),
+        const response = await fetch(
+            `/classes/${props.classUlid}/characterisation-imports/preview`,
+            {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-XSRF-TOKEN': csrfToken(),
+                },
+                body,
             },
-            body,
-        });
+        );
 
         const payload = await response.json();
 
@@ -489,6 +611,7 @@ async function postPreview(body: FormData): Promise<void> {
         // herdar linhas da anterior, mesmo que esta chamada não tenha passado
         // por resetToInput()/backToInputStep() (ex.: escolher uma tabela
         // diferente no seletor do .docx chama loadPreview() diretamente).
+        carriedRowDecisions = carryRowDecisions ? snapshotRowDecisions() : null;
         clearPreviewState();
         previewData.value = typedPayload;
 
@@ -504,7 +627,11 @@ async function postPreview(body: FormData): Promise<void> {
             structuralHeaders.value = typedPayload.structural.headers;
 
             typedPayload.structural.rows.forEach((row) => {
-                structuralRowStates[row.number] = { row, kind: row.kind, cells: [...row.cells] };
+                structuralRowStates[row.number] = {
+                    row,
+                    kind: row.kind,
+                    cells: [...row.cells],
+                };
             });
 
             populateStructuralCellConfidence(typedPayload.structural.rows);
@@ -519,12 +646,37 @@ async function postPreview(body: FormData): Promise<void> {
     } catch {
         loadError.value = 'Não foi possível ler o ficheiro.';
     } finally {
+        carriedRowDecisions = null;
         loading.value = false;
+
+        if (frameworkFollowUpPending && !choosingFramework) {
+            frameworkFollowUpPending = false;
+
+            if (
+                frameworkChoice.value !== null &&
+                previewData.value?.regime?.code !== frameworkChoice.value
+            ) {
+                void chooseFramework(frameworkChoice.value);
+            }
+        }
     }
 }
 
 function populateRowStates(rows: PreviewRow[]): void {
     rows.forEach((row) => {
+        const carried = carriedRowDecisions?.get(row.row_number);
+
+        if (carried !== undefined && carried.rawName === row.raw_name) {
+            rowStates[row.row_number] = {
+                row,
+                included: carried.included,
+                enrollmentUlid: carried.enrollmentUlid,
+                sections: { ...carried.sections },
+            };
+
+            return;
+        }
+
         rowStates[row.row_number] = {
             row,
             // Só as linhas pré-selecionadas pelo servidor começam marcadas —
@@ -534,6 +686,9 @@ function populateRowStates(rows: PreviewRow[]): void {
             sections: { ...row.sections },
         };
     });
+
+    selectedFrameworkCode.value =
+        frameworkChoice.value ?? previewData.value?.regime?.code ?? null;
 }
 
 /**
@@ -552,7 +707,9 @@ function populateStructuralCellConfidence(rows: StructuralRow[]): void {
         return;
     }
 
-    const ocrRowsByNumber = new Map(ocrExtractedTable.value.rows.map((row) => [row.index + 1, row]));
+    const ocrRowsByNumber = new Map(
+        ocrExtractedTable.value.rows.map((row) => [row.index + 1, row]),
+    );
 
     rows.forEach((row) => {
         const ocrRow = ocrRowsByNumber.get(row.number);
@@ -562,7 +719,8 @@ function populateStructuralCellConfidence(rows: StructuralRow[]): void {
         }
 
         ocrRow.cells.forEach((cell) => {
-            structuralCellConfidence[cellKey(row.number, cell.column)] = cell.confidence;
+            structuralCellConfidence[cellKey(row.number, cell.column)] =
+                cell.confidence;
         });
     });
 }
@@ -575,6 +733,10 @@ function populateStructuralCellConfidence(rows: StructuralRow[]): void {
 function appendCorrections(body: FormData): void {
     if (Object.keys(corrections).length > 0) {
         body.append('corrections', JSON.stringify(corrections));
+    }
+
+    if (frameworkChoice.value !== null) {
+        body.append('framework_code', frameworkChoice.value);
     }
 }
 
@@ -596,7 +758,10 @@ function buildPreviewBody(tableIndex: number | null): FormData {
     // all). Resubmitting the raw source here is exactly what threw away
     // every structural correction the moment a suggestion was accepted.
     if (submittedExtractedTable.value !== null) {
-        body.append('extracted_table', JSON.stringify(submittedExtractedTable.value));
+        body.append(
+            'extracted_table',
+            JSON.stringify(submittedExtractedTable.value),
+        );
         body.append('source_kind', submittedExtractedTable.value.source_type);
 
         if (pendingOriginalFilename.value !== null) {
@@ -655,7 +820,10 @@ async function loadPreview(tableIndex: number | null = null): Promise<void> {
  * (BuildCharacterisationPreview -> LegalCodeResolver) rather than the client
  * fabricating a resolved measure of its own.
  */
-async function acceptSuggestion(rawToken: string, acceptedToken: string): Promise<void> {
+async function acceptSuggestion(
+    rawToken: string,
+    acceptedToken: string,
+): Promise<void> {
     // F4: trimmed — the server matches this key against the cell text with a
     // `\b…\b`-bounded regex (BuildCharacterisationPreview::applyCorrections()),
     // and a boundary can never sit next to a space INSIDE the pattern. An
@@ -673,7 +841,10 @@ async function acceptSuggestion(rawToken: string, acceptedToken: string): Promis
 // ExtractedRowKind, plus 'ignore' (never sent as a row at all; see
 // applyStructuralCorrections()). Portuguese labels only exist here, in the
 // UI layer — the server keeps speaking its own enum values.
-const structuralKindOptions: { value: StructuralRowState['kind']; label: string }[] = [
+const structuralKindOptions: {
+    value: StructuralRowState['kind'];
+    label: string;
+}[] = [
     { value: 'header', label: 'Cabeçalho' },
     { value: 'data', label: 'Aluno (dados)' },
     { value: 'group', label: 'Agrupamento (não é aluno)' },
@@ -681,7 +852,11 @@ const structuralKindOptions: { value: StructuralRowState['kind']; label: string 
     { value: 'ignore', label: 'Ignorar linha' },
 ];
 
-const structuralRows = computed(() => Object.values(structuralRowStates).sort((a, b) => a.row.number - b.row.number));
+const structuralRows = computed(() =>
+    Object.values(structuralRowStates).sort(
+        (a, b) => a.row.number - b.row.number,
+    ),
+);
 
 function toggleIgnoredColumn(columnIndex: number, value: boolean): void {
     if (value) {
@@ -740,16 +915,22 @@ function applyStructuralCorrections(): void {
             // structuralKindOptions) — but the type is shared with the OCR
             // payload's own ExtractedRowPayload, which allows it.
             kind: state.kind as ExtractedRowPayload['kind'],
-            cells: keptColumnIndices.map((columnIndex, newColumnIndex): ExtractedCellPayload => ({
-                text: state.cells[columnIndex] ?? '',
-                row: rowIndex,
-                column: newColumnIndex,
-                colspan: 1,
-                rowspan: 1,
-                confidence: editedStructuralCells.has(cellKey(state.row.number, columnIndex))
-                    ? null
-                    : (structuralCellConfidence[cellKey(state.row.number, columnIndex)] ?? null),
-            })),
+            cells: keptColumnIndices.map(
+                (columnIndex, newColumnIndex): ExtractedCellPayload => ({
+                    text: state.cells[columnIndex] ?? '',
+                    row: rowIndex,
+                    column: newColumnIndex,
+                    colspan: 1,
+                    rowspan: 1,
+                    confidence: editedStructuralCells.has(
+                        cellKey(state.row.number, columnIndex),
+                    )
+                        ? null
+                        : (structuralCellConfidence[
+                              cellKey(state.row.number, columnIndex)
+                          ] ?? null),
+                }),
+            ),
         }));
 
     // Corrected resubmissions use their OWN source_type — never the real
@@ -788,7 +969,76 @@ function applyStructuralCorrections(): void {
         body.append('original_filename', pendingOriginalFilename.value);
     }
 
+    if (frameworkChoice.value !== null) {
+        body.append('framework_code', frameworkChoice.value);
+    }
+
     void postPreview(body);
+}
+
+/**
+ * A escolha da data do documento vale para a importação inteira: volta a
+ * pedir a pré-visualização da MESMA fonte, agora lida pela redação escolhida
+ * — é o servidor que lê as letras, nunca o cliente a trocar medidas.
+ */
+async function chooseFramework(code: string): Promise<void> {
+    selectedFrameworkCode.value = code;
+    frameworkChoice.value = code;
+
+    // Um pedido já a decorrer é seguido de outro com a última escolha —
+    // nunca dois em paralelo a chegar por ordem trocada: dentro deste ciclo
+    // (setas do teclado a passar pelas opções), ou no fim de outro pedido
+    // (postPreview() retoma a escolha pendente).
+    if (choosingFramework) {
+        return;
+    }
+
+    if (loading.value) {
+        frameworkFollowUpPending = true;
+
+        return;
+    }
+
+    if (previewData.value?.regime?.code === code) {
+        return;
+    }
+
+    choosingFramework = true;
+    carryRowDecisions = true;
+
+    try {
+        let requested: string | null = null;
+
+        while (
+            frameworkChoice.value !== requested &&
+            previewData.value?.regime?.code !== frameworkChoice.value
+        ) {
+            requested = frameworkChoice.value;
+            await postPreview(buildPreviewBody(null));
+
+            if (loadError.value !== null) {
+                break;
+            }
+        }
+    } finally {
+        carryRowDecisions = false;
+        choosingFramework = false;
+    }
+
+    // Se falhou, a escolha volta à redação da pré-visualização que está no
+    // ecrã — é essa que a confirmação enviaria.
+    const shown = previewData.value?.regime?.code ?? null;
+
+    if (shown !== frameworkChoice.value) {
+        frameworkChoice.value = shown;
+        selectedFrameworkCode.value = shown;
+    }
+}
+
+function isWithoutEquivalent(rowNumber: number, rawToken: string): boolean {
+    return (previewData.value?.regime?.without_equivalent ?? []).some(
+        (item) => item.row_number === rowNumber && item.raw_token === rawToken,
+    );
 }
 
 function chooseTable(index: number): void {
@@ -840,7 +1090,11 @@ function columnWidthFor(header: string): ColumnWidth {
         return { minWidth: '96px', width: '110px' };
     }
 
-    if (normalised.includes('observ') || normalised.includes('nota') || normalised.includes('descri')) {
+    if (
+        normalised.includes('observ') ||
+        normalised.includes('nota') ||
+        normalised.includes('descri')
+    ) {
         return { minWidth: '260px', width: '320px' };
     }
 
@@ -868,7 +1122,11 @@ function columnWidthStyle(header: string): Record<string, string> {
     };
 }
 
-const rows = computed(() => Object.values(rowStates).sort((a, b) => a.row.row_number - b.row.row_number));
+const rows = computed(() =>
+    Object.values(rowStates).sort(
+        (a, b) => a.row.row_number - b.row.row_number,
+    ),
+);
 
 // «possible» conta como por resolver, e tem de contar. É o estado que o
 // emparelhamento por subsequência produz: «Maria Santos» na folha encontra
@@ -881,7 +1139,9 @@ function needsManualMatch(state: RowState): boolean {
 }
 
 function candidatesFor(state: RowState): StudentOption[] {
-    return state.row.match.candidates.length > 0 ? state.row.match.candidates : props.students;
+    return state.row.match.candidates.length > 0
+        ? state.row.match.candidates
+        : props.students;
 }
 
 function canConfirm(state: RowState): boolean {
@@ -894,13 +1154,19 @@ function canConfirm(state: RowState): boolean {
 // concreto já é a decisão que a checkbox representa, por isso o próprio
 // gesto de escolher inclui a linha; voltar a «Escolher…» desinclui-a, porque
 // deixa de haver decisão nenhuma para confirmar.
-function onManualMatchChange(state: RowState, value: string | number | null): void {
+function onManualMatchChange(
+    state: RowState,
+    value: string | number | null,
+): void {
     state.enrollmentUlid = value === null ? null : String(value);
-    state.included = state.enrollmentUlid !== null && state.enrollmentUlid !== '';
+    state.included =
+        state.enrollmentUlid !== null && state.enrollmentUlid !== '';
 }
 
 const confirmableCount = computed(
-    () => rows.value.filter((state) => state.included && canConfirm(state)).length,
+    () =>
+        rows.value.filter((state) => state.included && canConfirm(state))
+            .length,
 );
 
 // F9 continued: «0 de 0» sozinho não diz se a tabela estava vazia ou se
@@ -970,6 +1236,9 @@ function submitImport(): void {
     }
 
     submitting.value = true;
+    submitError.value = null;
+
+    const regime = previewData.value.regime;
 
     router.post(
         `/classes/${props.classUlid}/characterisation-imports`,
@@ -977,10 +1246,25 @@ function submitImport(): void {
             source_kind: previewData.value.source_kind,
             original_filename: previewData.value.original_filename,
             decisions,
+            // A leitura que a pré-visualização mostrou, tal como o servidor a
+            // assinou. Se mudar até à confirmação, a confirmação recusa.
+            ...(regime
+                ? {
+                      framework_code: regime.code,
+                      reading_date: regime.reading_date,
+                      regime_token: regime.token,
+                  }
+                : {}),
         },
         {
             onSuccess: () => {
                 emit('update:open', false);
+            },
+            onError: (errors) => {
+                submitError.value =
+                    errors.regime ??
+                    Object.values(errors)[0] ??
+                    'Não foi possível confirmar a importação.';
             },
             onFinish: () => {
                 submitting.value = false;
@@ -1020,9 +1304,10 @@ function closeDialog(): void {
                      instead of dictating a wider one. -->
                 <div class="min-w-0 space-y-4 py-2">
                     <p class="text-sm text-muted-foreground">
-                        Cole uma tabela do Word, Excel ou Google Sheets, cole uma imagem da tabela ou escolha um
-                        ficheiro. Colar do Word ou do Excel funciona diretamente — não é preciso guardar como
-                        CSV primeiro.
+                        Cole uma tabela do Word, Excel ou Google Sheets, cole
+                        uma imagem da tabela ou escolha um ficheiro. Colar do
+                        Word ou do Excel funciona diretamente — não é preciso
+                        guardar como CSV primeiro.
                     </p>
                     <div class="grid gap-2">
                         <Label for="characterisation-paste">Colar tabela</Label>
@@ -1047,46 +1332,99 @@ function closeDialog(): void {
                             :disabled="file !== null || pastedHtml !== ''"
                             @paste="onPaste"
                         />
-                        <div v-if="pastedHtml !== ''" class="flex items-center justify-between gap-2 rounded-md border p-2 text-xs text-muted-foreground">
-                            <p>Tabela reconhecida na cola (com formatação) — pronta a pré-visualizar.</p>
-                            <Button type="button" variant="outline" size="sm" @click="discardPastedHtml">
+                        <div
+                            v-if="pastedHtml !== ''"
+                            class="flex items-center justify-between gap-2 rounded-md border p-2 text-xs text-muted-foreground"
+                        >
+                            <p>
+                                Tabela reconhecida na cola (com formatação) —
+                                pronta a pré-visualizar.
+                            </p>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                @click="discardPastedHtml"
+                            >
                                 Descartar formatação / usar texto
                             </Button>
                         </div>
                     </div>
-                    <div v-if="ocrProgress" class="flex items-center gap-2 rounded-md border p-2 text-sm">
+                    <div
+                        v-if="ocrProgress"
+                        class="flex items-center gap-2 rounded-md border p-2 text-sm"
+                    >
                         <Loader2 class="size-4 shrink-0 animate-spin" />
-                        <p class="flex-1">A reconhecer texto na imagem… ({{ Math.round(ocrProgress.progress * 100) }}%)</p>
-                        <Button type="button" variant="outline" size="sm" @click="cancelOcr">Cancelar</Button>
+                        <p class="flex-1">
+                            A reconhecer texto na imagem… ({{
+                                Math.round(ocrProgress.progress * 100)
+                            }}%)
+                        </p>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            @click="cancelOcr"
+                            >Cancelar</Button
+                        >
                     </div>
-                    <div v-else-if="ocrExtractedTable" class="flex items-start gap-2 rounded-md border p-2 text-sm">
-                        <ImageOff class="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <div
+                        v-else-if="ocrExtractedTable"
+                        class="flex items-start gap-2 rounded-md border p-2 text-sm"
+                    >
+                        <ImageOff
+                            class="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                        />
                         <p>
-                            Tabela reconhecida na imagem ({{ ocrExtractedTable.rows.length }} linhas) — pronta a
-                            pré-visualizar.
+                            Tabela reconhecida na imagem ({{
+                                ocrExtractedTable.rows.length
+                            }}
+                            linhas) — pronta a pré-visualizar.
                         </p>
                     </div>
-                    <div v-else-if="imageDetected" class="flex items-start gap-2 rounded-md border p-2 text-sm">
-                        <ImageOff class="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <div
+                        v-else-if="imageDetected"
+                        class="flex items-start gap-2 rounded-md border p-2 text-sm"
+                    >
+                        <ImageOff
+                            class="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                        />
                         <p>{{ imageDetected.error ?? 'Imagem detetada.' }}</p>
                     </div>
                     <div class="grid gap-2">
-                        <Label for="characterisation-file">Ou escolha um ficheiro</Label>
+                        <Label for="characterisation-file"
+                            >Ou escolha um ficheiro</Label
+                        >
                         <FileInput
                             id="characterisation-file"
                             accept=".csv,.xlsx,.docx,.png,.jpg,.jpeg,.webp"
-                            :disabled="pastedText.trim() !== '' || pastedHtml.trim() !== ''"
+                            :disabled="
+                                pastedText.trim() !== '' ||
+                                pastedHtml.trim() !== ''
+                            "
                             @change="onFileChange"
                         />
-                        <p class="text-xs text-muted-foreground">Word (.docx), Excel (.xlsx), CSV ou Imagem (.png, .jpg, .webp).</p>
+                        <p class="text-xs text-muted-foreground">
+                            Word (.docx), Excel (.xlsx), CSV ou Imagem (.png,
+                            .jpg, .webp).
+                        </p>
                     </div>
-                    <p v-if="loadError" class="flex items-center gap-1.5 text-sm text-destructive">
+                    <p
+                        v-if="loadError"
+                        class="flex items-center gap-1.5 text-sm text-destructive"
+                    >
                         <AlertTriangle class="size-4" /> {{ loadError }}
                     </p>
                 </div>
                 <DialogFooter>
-                    <Button type="button" variant="outline" @click="closeDialog">Cancelar</Button>
-                    <Button type="button" :disabled="loading || ocrProgress !== null" @click="() => loadPreview()">
+                    <Button type="button" variant="outline" @click="closeDialog"
+                        >Cancelar</Button
+                    >
+                    <Button
+                        type="button"
+                        :disabled="loading || ocrProgress !== null"
+                        @click="() => loadPreview()"
+                    >
                         <Loader2 v-if="loading" class="size-4 animate-spin" />
                         <FileUp v-else class="size-4" />
                         Pré-visualizar
@@ -1100,7 +1438,8 @@ function closeDialog(): void {
                      sizes to this div's max-content width. -->
                 <div class="min-w-0 space-y-3 py-2">
                     <p class="text-sm text-muted-foreground">
-                        Este documento tem mais do que uma tabela. Escolha qual delas é a caracterização a importar.
+                        Este documento tem mais do que uma tabela. Escolha qual
+                        delas é a caracterização a importar.
                     </p>
                     <ul class="space-y-2">
                         <li v-for="choice in tableChoices" :key="choice.index">
@@ -1115,7 +1454,12 @@ function closeDialog(): void {
                     </ul>
                 </div>
                 <DialogFooter>
-                    <Button type="button" variant="outline" @click="backToInputStep">Voltar</Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="backToInputStep"
+                        >Voltar</Button
+                    >
                 </DialogFooter>
             </template>
 
@@ -1135,14 +1479,24 @@ function closeDialog(): void {
                      off-screen instead of the table scrolling. -->
                 <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 py-2">
                     <p class="shrink-0 text-sm text-muted-foreground">
-                        Esta é a tabela tal como foi reconhecida. Corrija o que for preciso — o texto de uma célula,
-                        se uma linha é de alunos, um agrupamento ou uma legenda, ou se uma coluna deve ser ignorada —
-                        antes de continuar para a pré-visualização por aluno.
+                        Esta é a tabela tal como foi reconhecida. Corrija o que
+                        for preciso — o texto de uma célula, se uma linha é de
+                        alunos, um agrupamento ou uma legenda, ou se uma coluna
+                        deve ser ignorada — antes de continuar para a
+                        pré-visualização por aluno.
                     </p>
 
-                    <ul v-if="previewData?.warnings.length" class="shrink-0 space-y-1 rounded-md border p-2 text-xs text-muted-foreground">
-                        <li v-for="(warning, index) in previewData.warnings" :key="index" class="flex items-start gap-1.5">
-                            <AlertTriangle class="mt-0.5 size-3.5 shrink-0" /> {{ warning }}
+                    <ul
+                        v-if="previewData?.warnings.length"
+                        class="shrink-0 space-y-1 rounded-md border p-2 text-xs text-muted-foreground"
+                    >
+                        <li
+                            v-for="(warning, index) in previewData.warnings"
+                            :key="index"
+                            class="flex items-start gap-1.5"
+                        >
+                            <AlertTriangle class="mt-0.5 size-3.5 shrink-0" />
+                            {{ warning }}
                         </li>
                     </ul>
 
@@ -1158,21 +1512,50 @@ function closeDialog(): void {
                         <table class="w-full min-w-max border-collapse text-xs">
                             <thead>
                                 <tr>
-                                    <th class="sticky top-0 left-0 z-20 w-40 border-b bg-muted p-2 text-left font-medium">Linha</th>
                                     <th
-                                        v-for="(header, columnIndex) in structuralHeaders"
+                                        class="sticky top-0 left-0 z-20 w-40 border-b bg-muted p-2 text-left font-medium"
+                                    >
+                                        Linha
+                                    </th>
+                                    <th
+                                        v-for="(
+                                            header, columnIndex
+                                        ) in structuralHeaders"
                                         :key="columnIndex"
                                         class="sticky top-0 z-10 border-b bg-muted p-2 text-left font-medium"
                                         :style="columnWidthStyle(header)"
                                     >
                                         <div class="space-y-1">
-                                            <span class="block truncate" :class="{ 'line-through opacity-50': ignoredColumns.has(columnIndex) }">
-                                                {{ header || `Coluna ${columnIndex + 1}` }}
+                                            <span
+                                                class="block truncate"
+                                                :class="{
+                                                    'line-through opacity-50':
+                                                        ignoredColumns.has(
+                                                            columnIndex,
+                                                        ),
+                                                }"
+                                            >
+                                                {{
+                                                    header ||
+                                                    `Coluna ${columnIndex + 1}`
+                                                }}
                                             </span>
-                                            <label class="flex items-center gap-1.5 text-[11px] font-normal text-muted-foreground">
+                                            <label
+                                                class="flex items-center gap-1.5 text-[11px] font-normal text-muted-foreground"
+                                            >
                                                 <Checkbox
-                                                    :model-value="ignoredColumns.has(columnIndex)"
-                                                    @update:model-value="(value) => toggleIgnoredColumn(columnIndex, value === true)"
+                                                    :model-value="
+                                                        ignoredColumns.has(
+                                                            columnIndex,
+                                                        )
+                                                    "
+                                                    @update:model-value="
+                                                        (value) =>
+                                                            toggleIgnoredColumn(
+                                                                columnIndex,
+                                                                value === true,
+                                                            )
+                                                    "
                                                 />
                                                 Ignorar
                                             </label>
@@ -1185,14 +1568,27 @@ function closeDialog(): void {
                                     v-for="state in structuralRows"
                                     :key="state.row.number"
                                     class="border-b align-top"
-                                    :class="{ 'bg-muted/40 opacity-70': state.kind !== 'data' }"
+                                    :class="{
+                                        'bg-muted/40 opacity-70':
+                                            state.kind !== 'data',
+                                    }"
                                 >
                                     <td
                                         class="sticky left-0 z-10 bg-background p-2"
-                                        :class="{ 'bg-muted/40': state.kind !== 'data' }"
+                                        :class="{
+                                            'bg-muted/40':
+                                                state.kind !== 'data',
+                                        }"
                                     >
-                                        <NativeSelect v-model="state.kind" :aria-label="`Tipo da linha ${state.row.number}`">
-                                            <option v-for="option in structuralKindOptions" :key="option.value" :value="option.value">
+                                        <NativeSelect
+                                            v-model="state.kind"
+                                            :aria-label="`Tipo da linha ${state.row.number}`"
+                                        >
+                                            <option
+                                                v-for="option in structuralKindOptions"
+                                                :key="option.value"
+                                                :value="option.value"
+                                            >
                                                 {{ option.label }}
                                             </option>
                                         </NativeSelect>
@@ -1200,24 +1596,41 @@ function closeDialog(): void {
                                              ignorada — em texto, não só a
                                              opacidade (§51 avisos não só por
                                              cor). -->
-                                        <p v-if="state.kind === 'group'" class="mt-1 text-[11px] text-muted-foreground">
+                                        <p
+                                            v-if="state.kind === 'group'"
+                                            class="mt-1 text-[11px] text-muted-foreground"
+                                        >
                                             Agrupamento — não entra como aluno.
                                         </p>
-                                        <p v-else-if="state.kind === 'legend'" class="mt-1 text-[11px] text-muted-foreground">
+                                        <p
+                                            v-else-if="state.kind === 'legend'"
+                                            class="mt-1 text-[11px] text-muted-foreground"
+                                        >
                                             Legenda — ignorada.
                                         </p>
-                                        <p v-else-if="state.kind === 'ignore'" class="mt-1 text-[11px] text-muted-foreground">
+                                        <p
+                                            v-else-if="state.kind === 'ignore'"
+                                            class="mt-1 text-[11px] text-muted-foreground"
+                                        >
                                             Esta linha não será importada.
                                         </p>
-                                        <p v-else-if="state.kind === 'header'" class="mt-1 text-[11px] text-muted-foreground">
+                                        <p
+                                            v-else-if="state.kind === 'header'"
+                                            class="mt-1 text-[11px] text-muted-foreground"
+                                        >
                                             Título das colunas.
                                         </p>
                                     </td>
                                     <td
-                                        v-for="(header, columnIndex) in structuralHeaders"
+                                        v-for="(
+                                            header, columnIndex
+                                        ) in structuralHeaders"
                                         :key="columnIndex"
                                         class="p-2 align-top"
-                                        :class="{ 'opacity-40': ignoredColumns.has(columnIndex) }"
+                                        :class="{
+                                            'opacity-40':
+                                                ignoredColumns.has(columnIndex),
+                                        }"
                                         :style="columnWidthStyle(header)"
                                     >
                                         <!-- Defect (2026-09-20): a value
@@ -1237,21 +1650,40 @@ function closeDialog(): void {
                                              VERTICALLY (rows, wrapping text)
                                              rather than horizontally. -->
                                         <Textarea
-                                            v-if="cellHasNewline(state.row, columnIndex)"
+                                            v-if="
+                                                cellHasNewline(
+                                                    state.row,
+                                                    columnIndex,
+                                                )
+                                            "
                                             v-model="state.cells[columnIndex]"
-                                            :disabled="ignoredColumns.has(columnIndex)"
+                                            :disabled="
+                                                ignoredColumns.has(columnIndex)
+                                            "
                                             :aria-label="`Linha ${state.row.number}, coluna ${columnIndex + 1}`"
                                             rows="2"
                                             class="min-h-8 w-full min-w-0 resize-y text-xs"
-                                            @input="markCellEdited(state.row.number, columnIndex)"
+                                            @input="
+                                                markCellEdited(
+                                                    state.row.number,
+                                                    columnIndex,
+                                                )
+                                            "
                                         />
                                         <Input
                                             v-else
                                             v-model="state.cells[columnIndex]"
-                                            :disabled="ignoredColumns.has(columnIndex)"
+                                            :disabled="
+                                                ignoredColumns.has(columnIndex)
+                                            "
                                             :aria-label="`Linha ${state.row.number}, coluna ${columnIndex + 1}`"
                                             class="h-8 w-full min-w-0 text-xs"
-                                            @input="markCellEdited(state.row.number, columnIndex)"
+                                            @input="
+                                                markCellEdited(
+                                                    state.row.number,
+                                                    columnIndex,
+                                                )
+                                            "
                                         />
                                         <!-- §18: confiança de EXTRAÇÃO (li bem
                                              esta célula?) — só existe para OCR,
@@ -1262,15 +1694,38 @@ function closeDialog(): void {
                                              seguinte, por medida/recurso). -->
                                         <p
                                             v-if="
-                                                !editedStructuralCells.has(cellKey(state.row.number, columnIndex)) &&
-                                                structuralCellConfidence[cellKey(state.row.number, columnIndex)] !== undefined &&
-                                                structuralCellConfidence[cellKey(state.row.number, columnIndex)] !== null &&
-                                                structuralCellConfidence[cellKey(state.row.number, columnIndex)]! < 0.7
+                                                !editedStructuralCells.has(
+                                                    cellKey(
+                                                        state.row.number,
+                                                        columnIndex,
+                                                    ),
+                                                ) &&
+                                                structuralCellConfidence[
+                                                    cellKey(
+                                                        state.row.number,
+                                                        columnIndex,
+                                                    )
+                                                ] !== undefined &&
+                                                structuralCellConfidence[
+                                                    cellKey(
+                                                        state.row.number,
+                                                        columnIndex,
+                                                    )
+                                                ] !== null &&
+                                                structuralCellConfidence[
+                                                    cellKey(
+                                                        state.row.number,
+                                                        columnIndex,
+                                                    )
+                                                ]! < 0.7
                                             "
                                             class="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-500"
                                         >
-                                            <AlertTriangle class="size-3 shrink-0" />
-                                            Confiança de leitura baixa — confirme o texto.
+                                            <AlertTriangle
+                                                class="size-3 shrink-0"
+                                            />
+                                            Confiança de leitura baixa —
+                                            confirme o texto.
                                         </p>
                                     </td>
                                 </tr>
@@ -1284,8 +1739,17 @@ function closeDialog(): void {
                      back through a 15-column table — it is never part of the
                      scrollable table area above. -->
                 <DialogFooter class="shrink-0 border-t pt-3">
-                    <Button type="button" variant="outline" @click="backToInputStep">Escolher outro ficheiro</Button>
-                    <Button type="button" :disabled="loading" @click="applyStructuralCorrections">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="backToInputStep"
+                        >Escolher outro ficheiro</Button
+                    >
+                    <Button
+                        type="button"
+                        :disabled="loading"
+                        @click="applyStructuralCorrections"
+                    >
                         <Loader2 v-if="loading" class="size-4 animate-spin" />
                         Continuar
                     </Button>
@@ -1311,17 +1775,160 @@ function closeDialog(): void {
                      instead of dictating a wider one. -->
                 <div class="min-w-0 space-y-4 py-2">
                     <p class="text-sm text-muted-foreground">
-                        Reveja cada linha antes de confirmar. Só as linhas assinaladas serão gravadas —
-                        o que não for reconhecido não é guardado.
+                        Reveja cada linha antes de confirmar. Só as linhas
+                        assinaladas serão gravadas — o que não for reconhecido
+                        não é guardado.
                     </p>
+
+                    <!-- A data do documento. As letras das medidas mudaram com
+                         o DL 208/2026 e um documento de caracterização não diz
+                         de quando é: mostra-se SEMPRE por que redação e com que
+                         data de referência as letras foram lidas; só se
+                         pergunta quando alguma linha se lê de forma diferente
+                         (needs_choice), e a escolha vale para toda a
+                         importação. -->
+                    <section
+                        v-if="previewData.regime"
+                        aria-labelledby="characterisation-regime-title"
+                        class="space-y-2 rounded-md border p-3"
+                        :class="
+                            previewData.regime.needs_choice
+                                ? 'border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/30'
+                                : ''
+                        "
+                    >
+                        <template v-if="previewData.regime.needs_choice">
+                            <p
+                                id="characterisation-regime-title"
+                                class="flex items-start gap-1.5 text-sm font-medium"
+                            >
+                                <AlertTriangle
+                                    class="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-500"
+                                />
+                                As letras das medidas mudaram com o DL 208/2026.
+                                Indique de quando é o documento.
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {{
+                                    previewData.regime.divergent_row_count === 1
+                                        ? '1 linha deste ficheiro muda'
+                                        : `${previewData.regime.divergent_row_count} linhas deste ficheiro mudam`
+                                }}
+                                de medida conforme a data. A escolha vale para
+                                todo o ficheiro.
+                            </p>
+                            <fieldset class="grid gap-1.5" :aria-busy="loading">
+                                <legend class="sr-only">
+                                    Data do documento
+                                </legend>
+                                <label
+                                    v-for="option in previewData.regime.options"
+                                    :key="option.code"
+                                    class="flex cursor-pointer items-start gap-2 text-sm"
+                                >
+                                    <input
+                                        type="radio"
+                                        name="characterisation-regime"
+                                        class="mt-1"
+                                        :value="option.code"
+                                        :checked="
+                                            selectedFrameworkCode ===
+                                            option.code
+                                        "
+                                        @change="chooseFramework(option.code)"
+                                    />
+                                    <span>
+                                        {{ option.label }}
+                                        <span
+                                            v-if="
+                                                option.code ===
+                                                previewData.regime
+                                                    .suggested_code
+                                            "
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{
+                                                previewData.regime
+                                                    .suggested_because ===
+                                                'today'
+                                                    ? '— sugerido pela data de hoje'
+                                                    : '— sugerido pelo início do ano letivo da turma'
+                                            }}
+                                        </span>
+                                    </span>
+                                </label>
+                            </fieldset>
+                            <p
+                                v-if="loading"
+                                class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                            >
+                                <Loader2 class="size-3.5 animate-spin" /> A ler
+                                o ficheiro pela redação escolhida…
+                            </p>
+                            <p
+                                v-if="loadError"
+                                role="alert"
+                                class="text-xs text-destructive"
+                            >
+                                {{ loadError }}
+                            </p>
+                        </template>
+                        <p
+                            :id="
+                                previewData.regime.needs_choice
+                                    ? undefined
+                                    : 'characterisation-regime-title'
+                            "
+                            class="text-xs text-muted-foreground"
+                        >
+                            Medidas lidas pelo {{ previewData.regime.wording }},
+                            com data de referência
+                            {{ previewData.regime.reading_date_label }} — é a
+                            data de início das medidas importadas (para quem
+                            entrou na turma depois, a data de entrada).
+                        </p>
+                        <div
+                            v-if="
+                                previewData.regime.without_equivalent.length > 0
+                            "
+                            class="space-y-1 text-xs"
+                        >
+                            <p class="font-medium">
+                                Sem equivalente na redação escolhida — não serão
+                                gravadas:
+                            </p>
+                            <ul class="list-inside list-disc">
+                                <li
+                                    v-for="item in previewData.regime
+                                        .without_equivalent"
+                                    :key="`${item.row_number}|${item.raw_token}`"
+                                >
+                                    {{ item.raw_token }} (linha
+                                    {{ item.row_number }})
+                                </li>
+                            </ul>
+                            <p class="text-muted-foreground">
+                                Estas letras ou medidas não existem nesta
+                                redação e não foram associadas a outra medida.
+                            </p>
+                        </div>
+                    </section>
 
                     <!-- Avisos de leitura (§40): transmitidos em texto, não só
                          pela cor — uma legenda ou linha de grupo ignorada não
                          é um erro, mas o professor tem de saber que ficou de
                          fora. -->
-                    <ul v-if="previewData.warnings.length > 0" class="space-y-1 rounded-md border p-2 text-xs text-muted-foreground">
-                        <li v-for="(warning, index) in previewData.warnings" :key="index" class="flex items-start gap-1.5">
-                            <AlertTriangle class="mt-0.5 size-3.5 shrink-0" /> {{ warning }}
+                    <ul
+                        v-if="previewData.warnings.length > 0"
+                        class="space-y-1 rounded-md border p-2 text-xs text-muted-foreground"
+                    >
+                        <li
+                            v-for="(warning, index) in previewData.warnings"
+                            :key="index"
+                            class="flex items-start gap-1.5"
+                        >
+                            <AlertTriangle class="mt-0.5 size-3.5 shrink-0" />
+                            {{ warning }}
                         </li>
                     </ul>
 
@@ -1331,10 +1938,22 @@ function closeDialog(): void {
                          acima mesmo aqui, porque é precisamente aqui que eles
                          mais interessam: são normalmente a razão de 0 linhas
                          terem sobrevivido. -->
-                    <div v-if="rows.length === 0" class="space-y-3 rounded-md border p-4 text-center">
-                        <p class="text-sm font-medium">Nenhuma linha ficou pronta a importar.</p>
-                        <p class="text-xs text-muted-foreground">{{ zeroRowsReason }}</p>
-                        <Button type="button" variant="outline" @click="backToInputStep">Escolher outro ficheiro</Button>
+                    <div
+                        v-if="rows.length === 0"
+                        class="space-y-3 rounded-md border p-4 text-center"
+                    >
+                        <p class="text-sm font-medium">
+                            Nenhuma linha ficou pronta a importar.
+                        </p>
+                        <p class="text-xs text-muted-foreground">
+                            {{ zeroRowsReason }}
+                        </p>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="backToInputStep"
+                            >Escolher outro ficheiro</Button
+                        >
                     </div>
 
                     <!-- Empilhado em cartões a toda a largura, para caber sem scroll
@@ -1351,50 +1970,93 @@ function closeDialog(): void {
                                     <Checkbox
                                         :model-value="state.included"
                                         :disabled="!canConfirm(state)"
-                                        @update:model-value="(value) => (state.included = value === true)"
+                                        @update:model-value="
+                                            (value) =>
+                                                (state.included =
+                                                    value === true)
+                                        "
                                     />
                                     <div>
-                                        <p class="text-sm font-medium">{{ state.row.raw_name || '(sem nome)' }}</p>
-                                        <p class="text-xs text-muted-foreground">
-                                            Linha {{ state.row.row_number }} · {{ state.row.match.state_label }}
+                                        <p class="text-sm font-medium">
+                                            {{
+                                                state.row.raw_name ||
+                                                '(sem nome)'
+                                            }}
+                                        </p>
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            Linha {{ state.row.row_number }} ·
+                                            {{ state.row.match.state_label }}
                                         </p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div v-if="needsManualMatch(state)" class="mt-2 grid gap-1.5">
-                                <Label :for="`match-${state.row.row_number}`">Associar a aluno</Label>
+                            <div
+                                v-if="needsManualMatch(state)"
+                                class="mt-2 grid gap-1.5"
+                            >
+                                <Label :for="`match-${state.row.row_number}`"
+                                    >Associar a aluno</Label
+                                >
                                 <NativeSelect
                                     :id="`match-${state.row.row_number}`"
                                     :model-value="state.enrollmentUlid"
-                                    @update:model-value="(value) => onManualMatchChange(state, value)"
+                                    @update:model-value="
+                                        (value) =>
+                                            onManualMatchChange(state, value)
+                                    "
                                 >
                                     <option :value="null">Escolher…</option>
                                     <option
-                                        v-for="candidate in candidatesFor(state)"
+                                        v-for="candidate in candidatesFor(
+                                            state,
+                                        )"
                                         :key="candidate.ulid"
                                         :value="candidate.ulid"
                                     >
-                                        {{ candidate.class_number ?? '—' }} · {{ candidate.name }}
+                                        {{ candidate.class_number ?? '—' }} ·
+                                        {{ candidate.name }}
                                     </option>
                                 </NativeSelect>
-                                <p v-if="!canConfirm(state)" class="text-xs text-destructive">
-                                    Sem inscrição escolhida, esta linha não pode ser confirmada.
+                                <p
+                                    v-if="!canConfirm(state)"
+                                    class="text-xs text-destructive"
+                                >
+                                    Sem inscrição escolhida, esta linha não pode
+                                    ser confirmada.
                                 </p>
                             </div>
-                            <p v-else class="mt-1 text-xs text-muted-foreground">
+                            <p
+                                v-else
+                                class="mt-1 text-xs text-muted-foreground"
+                            >
                                 Associado a {{ state.row.match.matched_name }}
                             </p>
 
-                            <div v-if="Object.keys(state.sections).length > 0" class="mt-3 space-y-2">
-                                <p class="text-xs font-medium text-muted-foreground">Caracterização</p>
+                            <div
+                                v-if="Object.keys(state.sections).length > 0"
+                                class="mt-3 space-y-2"
+                            >
+                                <p
+                                    class="text-xs font-medium text-muted-foreground"
+                                >
+                                    Caracterização
+                                </p>
                                 <div
-                                    v-for="(sectionKey, index) in Object.keys(state.sections)"
+                                    v-for="(sectionKey, index) in Object.keys(
+                                        state.sections,
+                                    )"
                                     :key="index"
                                     class="grid gap-1"
                                 >
                                     <Label class="text-xs">
-                                        {{ previewData.sections.find((s) => s.key === sectionKey)?.label ?? sectionKey }}
+                                        {{
+                                            previewData.sections.find(
+                                                (s) => s.key === sectionKey,
+                                            )?.label ?? sectionKey
+                                        }}
                                     </Label>
                                     <!-- F6: o que a importação faria a esta secção já
                                          registada — nunca uma substituição (não há
@@ -1402,56 +2064,125 @@ function closeDialog(): void {
                                          ALREADY_PRESENT (reimportar a mesma tabela)
                                          fica explícito para não parecer que nada
                                          aconteceu por engano. -->
-                                    <template v-if="state.row.section_merges[sectionKey]">
+                                    <template
+                                        v-if="
+                                            state.row.section_merges[sectionKey]
+                                        "
+                                    >
                                         <p
-                                            v-if="state.row.section_merges[sectionKey].action === 'already_present'"
+                                            v-if="
+                                                state.row.section_merges[
+                                                    sectionKey
+                                                ].action === 'already_present'
+                                            "
                                             class="text-xs text-muted-foreground"
                                         >
-                                            Já registado — esta reimportação não acrescenta nada de novo.
+                                            Já registado — esta reimportação não
+                                            acrescenta nada de novo.
                                         </p>
-                                        <template v-else-if="state.row.section_merges[sectionKey].current_value">
-                                            <p class="text-xs text-muted-foreground">
-                                                <span class="font-medium">JÁ REGISTADO:</span>
-                                                {{ state.row.section_merges[sectionKey].current_value }}
+                                        <template
+                                            v-else-if="
+                                                state.row.section_merges[
+                                                    sectionKey
+                                                ].current_value
+                                            "
+                                        >
+                                            <p
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                <span class="font-medium"
+                                                    >JÁ REGISTADO:</span
+                                                >
+                                                {{
+                                                    state.row.section_merges[
+                                                        sectionKey
+                                                    ].current_value
+                                                }}
                                             </p>
-                                            <p class="text-xs text-muted-foreground">
-                                                <span class="font-medium">A ACRESCENTAR:</span>
-                                                {{ state.row.section_merges[sectionKey].incoming_value }}
+                                            <p
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                <span class="font-medium"
+                                                    >A ACRESCENTAR:</span
+                                                >
+                                                {{
+                                                    state.row.section_merges[
+                                                        sectionKey
+                                                    ].incoming_value
+                                                }}
                                             </p>
-                                            <p class="text-xs text-muted-foreground italic">
-                                                Será acrescentado à caracterização existente.
+                                            <p
+                                                class="text-xs text-muted-foreground italic"
+                                            >
+                                                Será acrescentado à
+                                                caracterização existente.
                                             </p>
                                         </template>
                                     </template>
-                                    <Textarea v-model="state.sections[sectionKey]" rows="2" />
+                                    <Textarea
+                                        v-model="state.sections[sectionKey]"
+                                        rows="2"
+                                    />
                                 </div>
                             </div>
 
-                            <div v-if="state.row.measures.length > 0" class="mt-3 space-y-1">
-                                <p class="text-xs font-medium text-muted-foreground">Medidas</p>
-                                <p v-for="measure in state.row.measures" :key="measure.raw_token" class="text-xs">
-                                    {{ [measure.level_label, measure.code_label].filter(Boolean).join(' · ') }}
+                            <div
+                                v-if="state.row.measures.length > 0"
+                                class="mt-3 space-y-1"
+                            >
+                                <p
+                                    class="text-xs font-medium text-muted-foreground"
+                                >
+                                    Medidas
+                                </p>
+                                <p
+                                    v-for="measure in state.row.measures"
+                                    :key="measure.raw_token"
+                                    class="text-xs"
+                                >
+                                    {{
+                                        [
+                                            measure.level_label,
+                                            measure.code_label,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')
+                                    }}
                                     <span class="text-muted-foreground italic">
-                                        — o ficheiro indicava: {{ measure.raw_token }}
+                                        — o ficheiro indicava:
+                                        {{ measure.raw_token }}
                                     </span>
                                     <!-- F6: idem às secções — o servidor já sabe se
                                          esta medida está ativa para o aluno; o
                                          cliente só lê, nunca decide (§29/§30). -->
-                                    <span v-if="measure.already_active" class="block text-muted-foreground">
+                                    <span
+                                        v-if="measure.already_active"
+                                        class="block text-muted-foreground"
+                                    >
                                         Já registada — não será duplicada.
                                     </span>
-                                    <span v-else class="block text-muted-foreground">
+                                    <span
+                                        v-else
+                                        class="block text-muted-foreground"
+                                    >
                                         Será adicionada a Estratégias e Medidas.
                                     </span>
                                     <!-- §18: confiança de EXTRAÇÃO — indicador
                                          visualmente distinto do domínio (acima),
                                          nunca combinado com ele. -->
                                     <span
-                                        v-if="isLowExtractionConfidence(measure.extraction_confidence)"
+                                        v-if="
+                                            isLowExtractionConfidence(
+                                                measure.extraction_confidence,
+                                            )
+                                        "
                                         class="mt-0.5 flex items-center gap-1 text-amber-700 not-italic dark:text-amber-500"
                                     >
-                                        <AlertTriangle class="size-3 shrink-0" />
-                                        Confiança de leitura baixa — confirme o texto lido.
+                                        <AlertTriangle
+                                            class="size-3 shrink-0"
+                                        />
+                                        Confiança de leitura baixa — confirme o
+                                        texto lido.
                                     </span>
                                 </p>
                             </div>
@@ -1461,35 +2192,80 @@ function closeDialog(): void {
                                  escrevê-lo em «Necessidades» porque essa coluna
                                  existe seria afirmar uma coisa que ninguém
                                  disse. Fica à vista, com nome, e não se grava. -->
-                            <div v-if="state.row.resources.length > 0" class="mt-3 space-y-1">
-                                <p class="text-xs font-medium text-muted-foreground">
-                                    Apoios e recursos — sem destino estruturado, não será gravado
+                            <div
+                                v-if="state.row.resources.length > 0"
+                                class="mt-3 space-y-1"
+                            >
+                                <p
+                                    class="text-xs font-medium text-muted-foreground"
+                                >
+                                    Apoios e recursos — sem destino estruturado,
+                                    não será gravado
                                 </p>
-                                <p v-for="resource in state.row.resources" :key="resource.raw_token" class="text-xs">
+                                <p
+                                    v-for="resource in state.row.resources"
+                                    :key="resource.raw_token"
+                                    class="text-xs"
+                                >
                                     {{ resource.raw_token }}
                                     <span class="text-muted-foreground italic">
-                                        — {{ resource.note ?? resource.family_label }}
+                                        —
+                                        {{
+                                            resource.note ??
+                                            resource.family_label
+                                        }}
                                     </span>
                                     <span
-                                        v-if="isLowExtractionConfidence(resource.extraction_confidence)"
+                                        v-if="
+                                            isLowExtractionConfidence(
+                                                resource.extraction_confidence,
+                                            )
+                                        "
                                         class="mt-0.5 flex items-center gap-1 text-amber-700 not-italic dark:text-amber-500"
                                     >
-                                        <AlertTriangle class="size-3 shrink-0" />
-                                        Confiança de leitura baixa — confirme o texto lido.
+                                        <AlertTriangle
+                                            class="size-3 shrink-0"
+                                        />
+                                        Confiança de leitura baixa — confirme o
+                                        texto lido.
                                     </span>
                                 </p>
                             </div>
 
-                            <div v-if="state.row.unresolved.length > 0" class="mt-3 space-y-1">
-                                <p class="text-xs font-medium text-muted-foreground">
+                            <div
+                                v-if="state.row.unresolved.length > 0"
+                                class="mt-3 space-y-1"
+                            >
+                                <p
+                                    class="text-xs font-medium text-muted-foreground"
+                                >
                                     Não reconhecido — não será gravado
                                 </p>
-                                <div v-for="unresolved in state.row.unresolved" :key="unresolved.raw_token" class="text-xs text-muted-foreground">
+                                <div
+                                    v-for="unresolved in state.row.unresolved"
+                                    :key="unresolved.raw_token"
+                                    class="text-xs text-muted-foreground"
+                                >
                                     <p>
                                         {{ unresolved.raw_token }}
                                         <!-- Confiança de DOMÍNIO ("percebo o que
                                              isto significa?") — já existia. -->
-                                        <span>({{ unresolved.confidence_label }})</span>
+                                        <span
+                                            >({{
+                                                unresolved.confidence_label
+                                            }})</span
+                                        >
+                                    </p>
+                                    <p
+                                        v-if="
+                                            isWithoutEquivalent(
+                                                state.row.row_number,
+                                                unresolved.raw_token,
+                                            )
+                                        "
+                                    >
+                                        Sem equivalente na redação escolhida —
+                                        não foi associada a nenhuma medida.
                                     </p>
                                     <!-- §18: confiança de EXTRAÇÃO ("li bem esta
                                          célula?") — indicador SEPARADO, nunca
@@ -1498,21 +2274,44 @@ function closeDialog(): void {
                                          reconhecida não é o mesmo problema que
                                          uma sigla mal lida. -->
                                     <p
-                                        v-if="isLowExtractionConfidence(unresolved.extraction_confidence)"
+                                        v-if="
+                                            isLowExtractionConfidence(
+                                                unresolved.extraction_confidence,
+                                            )
+                                        "
                                         class="mt-0.5 flex items-center gap-1 text-amber-700 dark:text-amber-500"
                                     >
-                                        <AlertTriangle class="size-3 shrink-0" />
-                                        Confiança de leitura baixa — pode ter sido mal lida.
+                                        <AlertTriangle
+                                            class="size-3 shrink-0"
+                                        />
+                                        Confiança de leitura baixa — pode ter
+                                        sido mal lida.
                                     </p>
                                     <!-- §19: sugestão explícita, nunca aplicada
                                          por omissão — o token original fica
                                          visível e inalterado até ser aceite. -->
-                                    <p v-if="unresolved.suggested_correction" class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                    <p
+                                        v-if="unresolved.suggested_correction"
+                                        class="mt-0.5 flex flex-wrap items-center gap-1.5"
+                                    >
                                         <span>
                                             Talvez quisesse dizer
-                                            <strong>{{ unresolved.suggested_correction.token }}</strong>
-                                            <template v-if="unresolved.suggested_correction.expansion">
-                                                ({{ unresolved.suggested_correction.expansion }})</template
+                                            <strong>{{
+                                                unresolved.suggested_correction
+                                                    .token
+                                            }}</strong>
+                                            <template
+                                                v-if="
+                                                    unresolved
+                                                        .suggested_correction
+                                                        .expansion
+                                                "
+                                            >
+                                                ({{
+                                                    unresolved
+                                                        .suggested_correction
+                                                        .expansion
+                                                }})</template
                                             >?
                                         </span>
                                         <Button
@@ -1521,7 +2320,14 @@ function closeDialog(): void {
                                             size="sm"
                                             class="h-6 px-2 text-[11px]"
                                             :disabled="loading"
-                                            @click="acceptSuggestion(unresolved.raw_token, unresolved.suggested_correction.token)"
+                                            @click="
+                                                acceptSuggestion(
+                                                    unresolved.raw_token,
+                                                    unresolved
+                                                        .suggested_correction
+                                                        .token,
+                                                )
+                                            "
                                         >
                                             Aceitar correção
                                         </Button>
@@ -1541,13 +2347,37 @@ function closeDialog(): void {
                     v-if="rows.length > 0"
                     class="min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between"
                 >
-                    <p class="text-xs text-muted-foreground">
-                        {{ confirmableCount }} de {{ rows.length }} linhas serão importadas.
-                    </p>
+                    <div class="space-y-1">
+                        <p class="text-xs text-muted-foreground">
+                            {{ confirmableCount }} de {{ rows.length }} linhas
+                            serão importadas.
+                        </p>
+                        <p
+                            v-if="submitError"
+                            role="alert"
+                            class="text-xs text-destructive"
+                        >
+                            {{ submitError }}
+                        </p>
+                    </div>
                     <div class="flex gap-2">
-                        <Button type="button" variant="outline" @click="backToInputStep">Escolher outro ficheiro</Button>
-                        <Button type="button" :disabled="submitting || confirmableCount === 0" @click="submitImport">
-                            <Loader2 v-if="submitting" class="size-4 animate-spin" />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="backToInputStep"
+                            >Escolher outro ficheiro</Button
+                        >
+                        <Button
+                            type="button"
+                            :disabled="
+                                submitting || loading || confirmableCount === 0
+                            "
+                            @click="submitImport"
+                        >
+                            <Loader2
+                                v-if="submitting"
+                                class="size-4 animate-spin"
+                            />
                             Confirmar importação
                         </Button>
                     </div>

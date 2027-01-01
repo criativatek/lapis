@@ -107,6 +107,17 @@ return [
         // Datas de entrada em vigor de cada documento (YYYY-MM-DD). Escritas à
         // mão porque uma alteração ao texto legal é um ato deliberado, não algo
         // que deva mover-se sozinho a cada deploy.
+        //
+        // EM TODAS AS DATAS DESTE BLOCO: uma data futura não muda a versão em
+        // vigor até chegar, mas a versão que ela cria fica pública desde o
+        // momento em que é definida, legível por data (`?versao=AAAA-MM-DD`,
+        // LegalVersions) — também antes do anúncio, quando o tem. Definir uma
+        // data é publicar o texto. E uma data que já chegou não se retira: a
+        // versão que criou deixava de se poder ler.
+        //
+        // As três seguintes são a base de cada documento. Não se sobem para
+        // rever um texto em vigor: cada alteração tem a sua data própria, mais
+        // abaixo (docs/legal.md, «Quando o texto mudar»).
         'terms_effective_from' => env('LAPIS_LEGAL_TERMS_DATE', '2026-09-03'),
 
         'privacy_effective_from' => env('LAPIS_LEGAL_PRIVACY_DATE', '2026-09-15'),
@@ -120,14 +131,14 @@ return [
         // anterior — o texto novo nunca aparece com uma data antiga. Definir esta data (YYYY-MM-DD) é o ato
         // deliberado de publicar a nova versão e depende da validação jurídica: a partir dela (e só dela) os dois
         // documentos mostram o texto novo, passam a ter esta data de entrada em vigor, e o aviso da Política volta
-        // a aparecer a quem já o tinha fechado. Uma data futura não muda nada até chegar.
+        // a aparecer a quem já o tinha fechado. Uma data futura não muda a versão em vigor até chegar (mas lê-se por data).
         'lesson_service_effective_from' => env('LAPIS_LEGAL_LESSON_SERVICE_DATE'),
 
         // A VERSÃO QUE IDENTIFICA O FORNECEDOR DE IA (Google, Gemini API) como subcontratante e descreve o que é
         // enviado e como é protegido. Vazia por defeito: sem data, a Política e o Acordo mostram o texto anterior
         // com a data anterior. Definir esta data (YYYY-MM-DD) é o ato deliberado de publicar a nova versão. A partir
         // dela os dois documentos mostram o texto novo com esta data, e o aviso da Política volta a aparecer a
-        // quem já o tinha fechado. Uma data futura não muda nada até chegar.
+        // quem já o tinha fechado. Uma data futura não muda a versão em vigor até chegar (mas lê-se por data).
         'ai_provider_effective_from' => env('LAPIS_LEGAL_AI_PROVIDER_DATE'),
 
         // A VERSÃO QUE ACRESCENTA O SEGUNDO PRESTADOR DE IA (Anthropic, API Claude): a lista de subcontratantes
@@ -209,10 +220,39 @@ return [
         // secção própria e corrige «Categorias especiais de dados» e «Dados dos alunos»; o Acordo nomeia as categorias
         // de dados e os titulares da área, a exclusão da IA e o acesso técnico só de leitura. Os Termos não mudam.
         // Independente das outras datas. Vazia por defeito: sem data (ou com uma data futura ou inválida) os documentos
-        // ficam byte a byte como estavam. Definir esta data (YYYY-MM-DD) é o ato deliberado de publicar a nova versão;
-        // vale no próprio dia, sem anúncio prévio (PrivacyVersion), com a faixa uma vez. Muda as versões da Política e
+        // em vigor ficam byte a byte como estavam (uma data futura válida já se lê por data). Definir esta data
+        // (YYYY-MM-DD) é o ato deliberado de publicar a nova versão; vale no próprio dia, sem anúncio prévio
+        // (PrivacyVersion), com a faixa uma vez. Muda as versões da Política e
         // do Acordo: quem usa o Ensino Superior volta a aceitar as condições (docs/legal.md).
         'special_education_effective_from' => env('LAPIS_LEGAL_SPECIAL_EDUCATION_DATE'),
+
+        // A VERSÃO DOS TERMOS COM A «DECLARAÇÃO DE RESPONSABILIDADE DO UTILIZADOR» (modelo transversal de aceitação,
+        // docs/legal.md): os Termos ganham a secção própria (`/termos#declaracao-de-responsabilidade`), o registo passa
+        // a ter UMA caixa de aceitação, e quem já tem conta aceita uma vez, na primeira utilização depois da data. A
+        // Política passa a descrever o registo da aceitação. Vazia por defeito: sem data (ou com uma data futura,
+        // inválida ou anterior a `PrivacyVersion::TERMS_RESPONSIBILITY_FIRST_DATE`) os documentos em vigor ficam byte a
+        // byte como estavam (uma data futura válida já se lê por data, antes do anúncio). Primeira data admissível:
+        // 2027-01-01. Anuncia-se até 7 dias antes (faixa e `?versao=proxima`; prática interna), e define-se só com o
+        // texto final.
+        'terms_responsibility_effective_from' => env('LAPIS_LEGAL_TERMS_RESPONSIBILITY_DATE'),
+
+        // A VERSÃO QUE ACERTA OS TEXTOS DA INTELIGÊNCIA ARTIFICIAL com o que o código faz desde a ativação por
+        // funcionalidade: a Política descreve só as funcionalidades que podem ser ligadas, diz o que fica de fora e o
+        // que sai exatamente (domínios, famílias genéricas das estratégias, medidas que nunca saem); o Acordo diz que as
+        // funcionalidades se ativam uma a uma e como se pede que fiquem desligadas numa organização; os Termos dizem
+        // que a IA tem limites de utilização; a lista de subcontratantes completa a entrada da Anthropic. Só com as
+        // versões que identificam o fornecedor de IA e que descrevem o ensino superior em vigor. Vazia por defeito: sem data (ou com uma data futura,
+        // inválida ou anterior a `PrivacyVersion::AI_TEXTS_FIRST_DATE`) os documentos em vigor ficam byte a byte como
+        // estavam (uma data futura válida já se lê por data). Vale no próprio dia, sem anúncio prévio, com a faixa
+        // uma vez; não pede nova aceitação. Define-se só depois de aprovado o texto (docs/legal.md).
+        'ai_texts_effective_from' => env('LAPIS_LEGAL_AI_TEXTS_DATE'),
+
+        // UMA NOVA ACEITAÇÃO, NA MESMA CAIXA, POR UMA ALTERAÇÃO FUTURA DOS TERMOS OU DO ACORDO (AAAA-MM-DD): quem aceitou
+        // uma versão anterior a esta data volta a aceitar, uma vez, na primeira utilização. Só vale quando a versão em
+        // vigor do documento já é igual ou posterior (uma data futura não pede nada antes de a versão existir). Vazias
+        // por defeito: só a versão da declaração pede a aceitação. Definir com o anúncio que os Termos prometem.
+        'terms_acceptance_required_from' => env('LAPIS_LEGAL_TERMS_ACCEPTANCE_REQUIRED_FROM'),
+        'processing_acceptance_required_from' => env('LAPIS_LEGAL_PROCESSING_ACCEPTANCE_REQUIRED_FROM'),
 
     ],
 
@@ -318,6 +358,10 @@ return [
     'backup' => [
         'max_uncompressed_bytes' => null,
         'sheet_block_bytes' => null,
+        // O limite de carregamento do servidor web (ex.: `client_max_body_size` do nginx), em MB,
+        // quando é MENOR do que o do PHP: o PHP não o consegue ler. Vazio = não limita. Entra no
+        // limite efetivo das cópias (`App\Support\Backup\UploadLimit`).
+        'web_server_max_upload_mb' => env('LAPIS_WEB_SERVER_MAX_UPLOAD_MB'),
     ],
 
     // Local e demonstração apenas: de quem é a conta que o `DemoDataSeeder`
@@ -921,6 +965,14 @@ return [
     'demo_class_enabled' => (bool) env('LAPIS_DEMO_CLASS_ENABLED', false),
 
     /*
+    | A conta de demonstração interna (docs/conta-demonstracao-interna.md): quanto dura, no máximo, uma
+    | sessão de demonstração aberta no Backoffice (entre 5 e 240 minutos).
+    */
+    'internal_demo' => [
+        'session_minutes' => (int) env('LAPIS_INTERNAL_DEMO_SESSION_MINUTES', 60),
+    ],
+
+    /*
     |--------------------------------------------------------------------------
     | Ensino Superior disponibilizado pelo próprio professor
     |--------------------------------------------------------------------------
@@ -929,6 +981,12 @@ return [
     | alternador e a ativação autónoma (DEC-RESP-20261226-P). DESLIGADA por
     | omissão: sem ela nada muda para ninguém. Ligar exige autorização de
     | publicação e ativação.
+    |
+    | Só produz efeito com a versão dos documentos que descreve o ensino
+    | superior em vigor (`lapis.legal.higher_education_effective_from`
+    | alcançada, com os textos presentes): antes dessa data, ou sem ela, tudo
+    | se comporta como com a chave desligada (`SelfService::enabled()`). O
+    | acesso concedido pela plataforma não depende desta chave nem da data.
     |
     */
 

@@ -263,13 +263,79 @@ class InstrumentItemLabelsTest extends TestCase
 
         $this->inTenant(function (): void {
             $instrument = $this->scenario();
-            // Outra turma da MESMA organização: fora do âmbito (as sugestões são da turma).
+            // Outra turma da MESMA organização, de OUTRA disciplina: fora do âmbito (P8.1).
             $this->scenario()->items()->orderBy('id')->firstOrFail()->update(['label' => 'Conteúdo de outra turma']);
             $instrument->items()->orderBy('id')->firstOrFail()->update(['label' => 'Da própria turma']);
 
             $this->actingAs($this->user)->get("/instruments/{$instrument->ulid}")
                 ->assertInertia(fn (AssertableInertia $page) => $page
                     ->where('contentSuggestions', ['Da própria turma']));
+        });
+    }
+
+    /**
+     * Um elemento numa turma nova da disciplina dada, onde `$teacher` tem o papel `$role`.
+     */
+    protected function instrumentInAnotherClass(Subject $subject, User $teacher, string $role, string $label): Instrument
+    {
+        $year = AcademicYear::factory()->recycle($this->organization)->create();
+        $period = AcademicPeriod::factory()->recycle($this->organization)->for($year)->create();
+        $class = SchoolClass::factory()->recycle($this->organization)->create([
+            'academic_year_id' => $year->id,
+            'subject_id' => $subject->id,
+        ]);
+        $class->teachers()->attach($teacher, ['role' => $role]);
+
+        $instrument = app(InstrumentBuilder::class)->create($class, [
+            'academic_period_id' => $period->id,
+            'instrument_type_id' => InstrumentType::where('code', 'TEST')->firstOrFail()->id,
+            'title' => 'Teste noutra turma',
+            'applied_on' => '2026-10-15',
+            'status' => 'prepared',
+            'counts_toward_classification' => true,
+            'purpose' => 'summative',
+            'total_points' => 100,
+        ], [['code' => 'C1', 'points_possible' => 100]]);
+        $instrument->items()->firstOrFail()->update(['label' => $label]);
+
+        return $instrument;
+    }
+
+    #[Test]
+    public function suggestions_include_the_teachers_other_classes_of_the_same_subject_but_not_observed_or_colleagues_classes(): void
+    {
+        $this->inTenant(function (): void {
+            $instrument = $this->scenario();
+            $subject = $instrument->schoolClass->subject()->firstOrFail();
+            $colleague = User::factory()->create();
+
+            $this->instrumentInAnotherClass($subject, $this->user, 'owner', 'Frações equivalentes');
+            $this->instrumentInAnotherClass($subject, $this->user, 'observer', 'Só observada');
+            $this->instrumentInAnotherClass($subject, $colleague, 'owner', 'Turma de um colega');
+            $this->instrumentInAnotherClass(Subject::factory()->recycle($this->organization)->create(), $this->user, 'owner', 'Outra disciplina');
+
+            $this->actingAs($this->user)->get("/instruments/{$instrument->ulid}")
+                ->assertInertia(fn (AssertableInertia $page) => $page
+                    ->where('contentSuggestions', ['Frações equivalentes']));
+        });
+    }
+
+    #[Test]
+    public function the_create_and_edit_forms_offer_the_same_suggestions_as_the_grid(): void
+    {
+        $this->inTenant(function (): void {
+            $instrument = $this->scenario();
+            $subject = $instrument->schoolClass->subject()->firstOrFail();
+            $instrument->items()->orderBy('id')->firstOrFail()->update(['label' => 'Da própria turma']);
+            $this->instrumentInAnotherClass($subject, $this->user, 'owner', 'Frações equivalentes');
+
+            $this->actingAs($this->user)->get("/classes/{$instrument->schoolClass->ulid}/instruments/create")
+                ->assertInertia(fn (AssertableInertia $page) => $page
+                    ->where('contentSuggestions', fn ($value): bool => collect($value)->sort()->values()->all() === ['Da própria turma', 'Frações equivalentes']));
+
+            $this->actingAs($this->user)->get("/instruments/{$instrument->ulid}/edit")
+                ->assertInertia(fn (AssertableInertia $page) => $page
+                    ->where('contentSuggestions', fn ($value): bool => collect($value)->sort()->values()->all() === ['Da própria turma', 'Frações equivalentes']));
         });
     }
 

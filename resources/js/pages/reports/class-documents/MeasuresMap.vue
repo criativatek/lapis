@@ -6,6 +6,7 @@ import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import ReportLetterhead from '@/components/reports/ReportLetterhead.vue';
+import ReservedContentNote from '@/components/support/ReservedContentNote.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
@@ -308,6 +309,7 @@ function studentHeading(student: StudentRow): string {
                     <p class="mt-1.5 text-sm text-muted-foreground">{{ document.subtitle }}</p>
                     <p class="mt-1 text-xs text-muted-foreground">{{ document.issued_label }}</p>
                     <p class="mt-4 text-sm font-semibold tabular-nums">{{ document.summary_line }}</p>
+                    <ReservedContentNote class="mt-2 print:hidden" />
                 </div>
 
                 <section v-if="classWideColumns.length > 0" class="mt-8 space-y-3">

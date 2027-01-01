@@ -85,7 +85,7 @@ class RestoreDuringSelfAssessmentReadOnlyTest extends TestCase
             $class->delete();
         });
 
-        if (! app(Entitlements::class)->allowsFor($this->organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($this->organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($this->organization, 'pro');
         }
 

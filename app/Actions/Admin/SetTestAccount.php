@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Says whether an organization exists to TRY the product, and nothing else.
@@ -54,6 +55,12 @@ class SetTestAccount
                 ->whereKey($organization->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            // A conta de demonstração interna é de teste por construção: a marca não se retira
+            // enquanto a de demonstração existir (`ProvisionInternalDemoAccount`).
+            if ($locked->isInternalDemo() && ! $isTestAccount) {
+                throw ValidationException::withMessages(['is_test_account' => (string) __('A conta de demonstração interna é sempre uma conta de teste.')]);
+            }
 
             $previous = (bool) $locked->is_test_account;
             $note = $note === null ? null : (trim($note) === '' ? null : trim($note));

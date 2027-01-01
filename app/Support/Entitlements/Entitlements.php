@@ -13,6 +13,7 @@ use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\RestrictedConclusion;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -37,8 +38,22 @@ class Entitlements
     /** @var array<int, array<string, AccessState>> Resolved access state per module key, per organization, for this request. */
     protected array $resolved = [];
 
+    /**
+     * @var array<int, EloquentCollection<int, OrganizationSubscription>> As subscrições que `resolve()` já leu,
+     *                                                                    por organização — para quem precisa delas no mesmo pedido não as voltar a pedir.
+     */
+    protected array $subscriptions = [];
+
     /** @var array<string, bool> Se cada área experimental tem alguma concessão (em qualquer organização), memorizado como `$resolved`. */
     protected array $experimentalAreaHasGrants = [];
+
+    /**
+     * Por organização: as chaves com uma exceção desligada em vigor, e o motivo
+     * dessa exceção. Uma consulta por organização e pedido (`switchedOffReasonsFor()`).
+     *
+     * @var array<int, array<string, string|null>>
+     */
+    protected array $switchedOffReasons = [];
 
     public function __construct(protected CurrentOrganization $currentOrganization) {}
 
@@ -83,6 +98,25 @@ class Entitlements
             ->whereHas('module', fn ($query) => $query->where('key', $moduleKey))
             ->get()
             ->contains(fn (OrganizationModuleOverride $override): bool => $override->isInForce());
+    }
+
+    /**
+     * As chaves com uma exceção desligada em vigor nesta organização, e o motivo
+     * de cada uma — calculado uma vez por pedido (até ao próximo `flush()`).
+     *
+     * @return array<string, string|null>
+     */
+    public function switchedOffReasonsFor(Organization $organization): array
+    {
+        return $this->switchedOffReasons[$organization->getKey()] ??= OrganizationModuleOverride::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('enabled', false)
+            ->with('module')
+            ->get()
+            ->filter(fn (OrganizationModuleOverride $override): bool => $override->isInForce())
+            ->mapWithKeys(fn (OrganizationModuleOverride $override): array => [$override->module->key => $override->reason])
+            ->all();
     }
 
     /**
@@ -181,13 +215,32 @@ class Entitlements
     }
 
     /**
+     * As subscrições da organização (as mais recentes primeiro), as MESMAS que a
+     * resolução dos direitos lê — e lê em quase todos os pedidos. Usar isto em
+     * vez de consultar de novo custa zero consultas quando os direitos já foram
+     * resolvidos neste pedido (ex.: o aviso do período experimental).
+     *
+     * @return EloquentCollection<int, OrganizationSubscription>
+     */
+    public function subscriptionsFor(Organization $organization): EloquentCollection
+    {
+        if (! array_key_exists($organization->getKey(), $this->subscriptions)) {
+            $this->resolved[$organization->getKey()] = $this->resolve($organization);
+        }
+
+        return $this->subscriptions[$organization->getKey()];
+    }
+
+    /**
      * Drop any memoized answer. Needed after changing a plan or an override
      * inside a single request or test.
      */
     public function flush(): void
     {
         $this->resolved = [];
+        $this->subscriptions = [];
         $this->experimentalAreaHasGrants = [];
+        $this->switchedOffReasons = [];
     }
 
     /**
@@ -334,6 +387,8 @@ class Entitlements
             ->latest('starts_at')
             ->latest('id')
             ->get();
+
+        $this->subscriptions[$organization->getKey()] = $subscriptions;
 
         $inForce = $subscriptions->first(fn (OrganizationSubscription $subscription) => $subscription->isInForce());
 

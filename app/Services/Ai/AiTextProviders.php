@@ -7,6 +7,7 @@ use App\Services\Ai\Providers\AnthropicProvider;
 use App\Services\Ai\Providers\ChatCompletionsProvider;
 use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Services\Ai\Providers\GeminiProvider;
+use App\Support\Legal\AiProviderListing;
 use Closure;
 use Illuminate\Contracts\Foundation\Application;
 
@@ -68,6 +69,17 @@ class AiTextProviders
     }
 
     /**
+     * Se a lista de subcontratantes em vigor hoje identifica o fornecedor
+     * (`AiProviderListing`). Um fornecedor aprovado só recebe pedidos a partir
+     * da data da versão da lista que o identifica: antes dela, ou sem data
+     * nenhuma, falha fechado. O motor simulado não é um fornecedor.
+     */
+    public function isListed(?string $provider): bool
+    {
+        return $provider === 'fake' || AiProviderListing::listsInForce($provider);
+    }
+
+    /**
      * Why there is no engine, as a slug a screen turns into a sentence — or
      * null when there is one.
      *
@@ -85,6 +97,11 @@ class AiTextProviders
         // Conhecido mas não aprovado: nada é construído nem enviado.
         if (in_array($configured, ['anthropic', 'gemini', 'chat-completions'], strict: true) && ! $this->isApproved($configured)) {
             return 'provider_not_approved';
+        }
+
+        // Aprovado, mas a lista de subcontratantes em vigor ainda não o identifica: também nada.
+        if (in_array($configured, ['anthropic', 'gemini', 'chat-completions'], strict: true) && ! $this->isListed($configured)) {
+            return 'provider_not_listed';
         }
 
         return match ($configured) {
@@ -138,6 +155,11 @@ class AiTextProviders
             // A mesma lista fechada de fornecedores aprovados das contas regulares.
             if (in_array($configured, ['gemini', 'chat-completions', 'anthropic'], strict: true) && ! $this->isApproved($configured)) {
                 return 'provider_not_approved';
+            }
+
+            // E a mesma regra da lista de subcontratantes em vigor.
+            if (in_array($configured, ['gemini', 'chat-completions', 'anthropic'], strict: true) && ! $this->isListed($configured)) {
+                return 'provider_not_listed';
             }
 
             // E a credencial é de um só fornecedor.

@@ -15,6 +15,7 @@ use App\Models\PersonalCollaborationSetting;
 use App\Models\User;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
+use App\Support\InternalDemo\InternalDemo;
 use App\Support\Privacy\BlindIndex;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
@@ -110,7 +111,10 @@ final class PersonalCollaboration
     /** Participa (vê a área, recebe, responde)? Com a chave ligada e `collaboration` na conta pessoal. */
     public function participates(User $user): bool
     {
-        return self::enabled() && ! self::inSupportSession() && $user->anonymized_at === null && $this->state($user) !== AccessState::Locked;
+        // A conta de demonstração interna não colabora com ninguém (`InternalDemo`).
+        return self::enabled() && ! self::inSupportSession() && $user->anonymized_at === null
+            && ! InternalDemo::involvesUser($user)
+            && $this->state($user) !== AccessState::Locked;
     }
 
     /** Pode aceitar convites e resgatar códigos (endereço verificado, capacidade com escrita). */

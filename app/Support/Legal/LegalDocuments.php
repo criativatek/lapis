@@ -5,7 +5,6 @@ namespace App\Support\Legal;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Commercial\CommercialOffer;
 use App\Support\Retention\RetentionPolicy;
-use Carbon\CarbonImmutable;
 
 /**
  * ⚠️ TEXTO TÉCNICO/FACTUAL — REQUER REVISÃO JURÍDICA ANTES DA DIVULGAÇÃO A
@@ -70,7 +69,7 @@ class LegalDocuments
 
     /**
      * A data de entrada em vigor dos Termos: a escrita à mão (`terms_effective_from`) ou, se for posterior, a da
-     * versão das condições comerciais (0.216.0), a da colaboração entre contas (0.259.0), a da pesquisa de colegas pelo nome (0.271.0) ou a do acesso do aluno à autoavaliação (0.285.0) ou as da partilha de materiais pedagógicos e dos seus convites, quando já estão em vigor. O texto novo nunca aparece com a data
+     * versão das condições comerciais (0.216.0), a da colaboração entre contas (0.259.0), a da pesquisa de colegas pelo nome (0.271.0) ou a do acesso do aluno à autoavaliação (0.285.0) ou as da partilha de materiais pedagógicos e dos seus convites, ou a da Declaração de Responsabilidade do Utilizador, ou a dos textos da inteligência artificial, quando já estão em vigor. O texto novo nunca aparece com a data
      * antiga, e uma conta criada depois da data regista a versão nova (`CreateNewUser`, `IssueConsent`).
      */
     public static function termsEffectiveFrom(): string
@@ -85,6 +84,8 @@ class LegalDocuments
             PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
             PrivacyVersion::materialSharingAt()?->toDateString() ?? '',
             PrivacyVersion::materialSharingInvitationsAt()?->toDateString() ?? '',
+            PrivacyVersion::termsResponsibilityAt()?->toDateString() ?? '',
+            PrivacyVersion::aiTextsAt()?->toDateString() ?? '',
         );
     }
 
@@ -133,6 +134,7 @@ class LegalDocuments
             PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
             PrivacyVersion::materialSharingAt()?->toDateString() ?? '',
             PrivacyVersion::specialEducationAt()?->toDateString() ?? '',
+            PrivacyVersion::aiTextsAt()?->toDateString() ?? '',
         );
     }
 
@@ -147,6 +149,66 @@ class LegalDocuments
             'terms_version' => self::termsEffectiveFrom(),
             'processing_version' => self::processingEffectiveFrom(),
             'privacy_version' => PrivacyVersion::effectiveDate(),
+        ];
+    }
+
+    /**
+     * As versões dos documentos que uma aceitação já feita pode ter para continuar a valer: as em vigor e, com a
+     * Declaração de Responsabilidade do Utilizador em vigor, as que vigorariam sem ela. A versão com a declaração muda
+     * as datas dos Termos e da Política, mas não pede outra vez o que as condições do Ensino Superior já pediram: a
+     * declaração aceita-se uma vez, na aceitação transversal (`LegalAcceptance`), e uma condição específica não a repete.
+     *
+     * @return list<array{terms_version: string, processing_version: string, privacy_version: string}>
+     */
+    public static function acceptableDocumentVersions(): array
+    {
+        $current = self::documentVersions();
+
+        if (! PrivacyVersion::describesTermsResponsibility()) {
+            return [$current];
+        }
+
+        $before = PrivacyVersion::withoutTermsResponsibility(fn (): array => self::documentVersions());
+
+        return $before === $current ? [$current] : [$current, $before];
+    }
+
+    /** A âncora permanente da Declaração de Responsabilidade do Utilizador nos Termos (`/termos#…`). */
+    public const DECLARATION_ANCHOR = 'declaracao-de-responsabilidade';
+
+    /**
+     * A versão da Declaração de Responsabilidade do Utilizador em vigor, ou nulo sem ela. É a data em que o seu texto
+     * entrou em vigor e só muda quando esse texto muda — não com cada versão dos Termos.
+     */
+    public static function declarationVersion(): ?string
+    {
+        return PrivacyVersion::termsResponsibilityAt()?->toDateString();
+    }
+
+    /** A declaração está nos Termos em vigor (ou na versão lida por data, `PrivacyVersion::asOf`). */
+    private static function describesTermsResponsibility(): bool
+    {
+        return PrivacyVersion::describesTermsResponsibility();
+    }
+
+    /**
+     * A secção «Declaração de Responsabilidade do Utilizador» dos Termos. Serve quem trabalha por conta própria e quem
+     * trabalha numa escola, agrupamento, instituição de ensino superior ou entidade formadora, pública ou privada. Não
+     * exclui responsabilidades da HORIZONLEVEL, não substitui o fundamento do tratamento, e não pede a ninguém que
+     * declare poderes de representação que não tem: o Acordo em representação só o aceita quem tem esses poderes.
+     *
+     * @return list<string>
+     */
+    private static function responsibilityDeclarationParagraphs(): array
+    {
+        return [
+            'Ao utilizar o Lapispro através da sua conta, o utilizador declara que o faz no exercício da sua atividade profissional — por conta própria ou ao serviço de uma escola, agrupamento, instituição de ensino superior, entidade formadora ou outra entidade — e que dispõe da legitimidade e das autorizações necessárias para utilizar a plataforma e para tratar os dados pessoais que nela introduzir ou a que tenha acesso, enquanto responsável pelo tratamento ou com a autorização do responsável pelo tratamento competente.',
+            'Quando aceita o Acordo de Tratamento de Dados em representação da entidade responsável pelo tratamento, declara dispor dos poderes necessários para o fazer. Não lhe é pedido que declare poderes que não tem: se atuar sob a autoridade de uma escola, agrupamento, instituição ou outra entidade sem poderes para a representar, a sua aceitação do Acordo não vincula essa entidade, que o pode aceitar diretamente ou celebrar connosco um acordo próprio. Um acordo já celebrado com a entidade prevalece e não é substituído nem duplicado pela aceitação individual.',
+            'O utilizador compromete-se a cumprir a legislação aplicável em matéria de proteção de dados pessoais, as orientações e normas da instituição em que exerce funções, quando aplicáveis, e os deveres de confidencialidade inerentes à sua atividade profissional.',
+            'Compromete-se a introduzir apenas os dados adequados, pertinentes e limitados ao que é necessário para as finalidades pedagógicas e profissionais a que se destinam, respeitando os direitos dos respetivos titulares.',
+            'Compromete-se ainda a assegurar que a informação que introduz, consulta, importa, exporta ou partilha através da plataforma é utilizada no âmbito das suas competências e das autorizações de que dispõe.',
+            'O utilizador é responsável pela utilização que faz da plataforma e pelo cumprimento das obrigações legais, profissionais e institucionais que lhe sejam aplicáveis, sem prejuízo das responsabilidades próprias da '.self::entity().', titular do Lapispro, que esta declaração não exclui nem transfere — designadamente as que lhe cabem enquanto responsável pelo tratamento dos dados da conta e enquanto subcontratante, nos termos do Acordo de Tratamento de Dados.',
+            'Esta declaração não substitui o fundamento jurídico do tratamento, que cabe ao responsável pelo tratamento, nem equivale ao consentimento dos titulares dos dados. Aplica-se a todas as funcionalidades, áreas e planos do Lapispro, incluindo os que venham a existir, e não volta a ser pedida em cada ação nem em cada área: as condições específicas de uma área remetem para ela.',
         ];
     }
 
@@ -238,21 +300,13 @@ class LegalDocuments
 
     /**
      * O texto do serviço letivo (aulas não realizadas, greve, correções) só aparece quando a versão que o descreve
-     * está EM VIGOR (PrivacyVersion::lessonServiceAt): com a data dessa versão e nunca com a anterior. A única
-     * excepção é a PRÉ-VISUALIZAÇÃO da versão anunciada (`?versao=proxima`), que a página diz ser a que vem.
+     * está EM VIGOR (PrivacyVersion::lessonServiceAt): com a data dessa versão e nunca com a anterior. A
+     * pré-visualização da versão anunciada (`?versao=proxima`) e as versões por data constroem-se no instante em que
+     * vigoram (`PrivacyVersion::asOf`), e por isso também passam por aqui.
      */
     private static function describesLessonService(): bool
     {
-        return PrivacyVersion::describesLessonService() || self::previewReaches(PrivacyVersion::lessonServiceDate());
-    }
-
-    /** A data da versão anunciada, só enquanto se constrói a sua pré-visualização. */
-    private static ?string $previewDate = null;
-
-    /** O que entra em vigor até à data da pré-visualização faz parte dela. */
-    private static function previewReaches(?CarbonImmutable $date): bool
-    {
-        return self::$previewDate !== null && $date !== null && $date->toDateString() <= self::$previewDate;
+        return PrivacyVersion::describesLessonService();
     }
 
     /**
@@ -273,8 +327,7 @@ class LegalDocuments
      */
     private static function describesAiSecondProvider(): bool
     {
-        return PrivacyVersion::describesAiSecondProvider()
-            || (self::describesAiProvider() && self::previewReaches(PrivacyVersion::aiSecondProviderDate()));
+        return PrivacyVersion::describesAiSecondProvider();
     }
 
     /**
@@ -283,7 +336,7 @@ class LegalDocuments
      */
     private static function describesAiUsageRecords(): bool
     {
-        return PrivacyVersion::describesAiUsageRecords() || self::previewReaches(PrivacyVersion::aiUsageRecordsDate());
+        return PrivacyVersion::describesAiUsageRecords();
     }
 
     /**
@@ -350,10 +403,20 @@ class LegalDocuments
     }
 
     /**
+     * A VERSÃO QUE ACERTA OS TEXTOS DA INTELIGÊNCIA ARTIFICIAL com a ativação por funcionalidade
+     * (`PrivacyVersion::aiTextsAt`). Só com a sua data alcançada; até lá os documentos ficam palavra por palavra como
+     * estavam. Cada afirmação tem a sua origem no código em docs/legal.md, «Textos da inteligência artificial».
+     */
+    private static function describesAiTexts(): bool
+    {
+        return PrivacyVersion::describesAiTexts();
+    }
+
+    /**
      * A secção «Educação Especial e Inclusão» da Política. O que se diz guardar é o que os modelos da área guardam; o
      * que se diz cifrado são os casts `encrypted` desses modelos; quem lê é `StudentAccess` com `StudentReadingTable`;
      * a exclusão da IA é `AccompanimentAiExclusionTest` e `AiSensitiveInformationArchitectureTest`; a sessão de suporte
-     * sem alterações é `RefusesDuringImpersonation` nos controladores da área. Os papéis são os que os documentos já
+     * sem leitura nem alterações é `EnforceSupportSessionReservedAreas` (e `RefusesDuringImpersonation` nos controladores). Os papéis são os que os documentos já
      * dizem: o fundamento para categorias especiais é do responsável pelo tratamento, e o texto não o inventa.
      *
      * @return list<string>
@@ -369,7 +432,7 @@ class LegalDocuments
             'Os professores das turmas do aluno sabem que ele é acompanhado, por quem e com que responsabilidade, e veem os apoios planeados (quando e em que modalidade), as medidas que se aplicam à turma, as adaptações que lhes compete aplicar e o que quem acompanha marcar, item a item, para partilhar com eles. O perfil pedagógico é um registo comum a quem trabalha hoje com o aluno, na turma ou no acompanhamento. Os professores das turmas não veem o diário nem as observações individuais e os próximos passos que não tenham sido marcados para partilha. As anotações privadas nunca são partilhadas. Numa escola ou agrupamento, a história do acompanhamento pertence à instituição: mantém a autoria original depois da saída do profissional, e quem passar a acompanhar o aluno lê dela o que lhe for permitido, nunca as anotações privadas.',
             'Cifra: os textos livres que o professor escreve sobre o aluno nesta área e na caracterização pedagógica são guardados cifrados na base de dados, tal como a identificação do aluno. A designação e o local dos apoios, as etiquetas do diário e os dados estruturados — por exemplo, a designação e o nível de uma medida, a área de um objetivo, as datas ou a presença numa sessão — não são cifrados: estão protegidos pelas autorizações verificadas no servidor e pelo isolamento entre organizações descritos em «Segurança».',
             'Inteligência artificial: nenhuma funcionalidade de inteligência artificial recebe os dados desta área — nem os acompanhamentos, os objetivos, os apoios e o diário, o perfil pedagógico, a caderneta, as sínteses ou a caracterização pedagógica, nem as medidas seletivas e adicionais, das quais não é comunicada sequer a existência. A exclusão está na própria arquitetura da aplicação e é verificada por testes automáticos: não depende de quem faz o pedido se lembrar de a aplicar. O texto que o professor decida escrever num pedido a uma funcionalidade de inteligência artificial, noutra parte da aplicação, segue o descrito na secção «Inteligência artificial».',
-            'Acesso técnico: quando a nossa equipa acede a uma conta, nos termos da secção «Acesso técnico da nossa equipa», pode ver nesta área o que o profissional vê, mas não pode alterar nada. Durante uma sessão de suporte técnico, a aplicação recusa criar, alterar ou eliminar acompanhamentos, objetivos, apoios, sessões do diário, medidas, perfis pedagógicos, registos da caderneta e sínteses.',
+            'Acesso técnico: quando a nossa equipa acede a uma conta, nos termos da secção «Acesso técnico da nossa equipa», não vê o conteúdo desta área nem o pode alterar. Durante uma sessão de suporte técnico, a aplicação não mostra, não exporta, não imprime nem descarrega o que a área regista — também noutras páginas, como o Painel, o horário, a ficha do aluno e as páginas e os documentos de medidas da turma —, e recusa criar, alterar ou eliminar acompanhamentos, objetivos, apoios, sessões do diário, medidas, perfis pedagógicos, registos da caderneta e sínteses.',
             'Conservação, exportação e apagamento: aplicam-se as regras descritas em «Durante quanto tempo» e em «Os seus direitos», com estas particularidades. Um acompanhamento não se apaga: termina e fica na história, com a autoria. A exportação dos seus dados inclui os acompanhamentos de que o próprio profissional é titular, com as medidas neles ancoradas e todas as revisões dessas medidas, e, do resto da área, apenas o que ele próprio registou. No encerramento de uma conta pessoal, decorrido o período de recuperação, os textos desta área e a identificação dos alunos acompanhados sem turma são eliminados com os restantes dados identificativos. Numa escola ou agrupamento, a saída do profissional termina os seus acompanhamentos, e a história fica na instituição.',
             'Quem responde pelo quê: nesta área, como no resto da aplicação, o responsável pelo tratamento dos dados dos alunos é o professor que exerça a atividade a título próprio, ou a escola ou agrupamento sob cuja autoridade atue, e a '.self::entity().' trata-os como subcontratante, por conta dele. Cabe ao responsável pelo tratamento assegurar que existe fundamento para tratar dados que possam revelar necessidades educativas específicas ou informação relacionada com deficiência ou saúde — incluindo, quando se trate de categorias especiais de dados, uma das condições do artigo 9.º, n.º 2, do Regulamento, no quadro do enquadramento legal da educação inclusiva aplicável à escola — e informar os titulares e quem os representa. O Lapispro não define esse fundamento nem o presume.',
             'Os direitos dos titulares sobre estes dados exercem-se perante o responsável pelo tratamento. O Lapispro presta a assistência necessária para lhes dar resposta, nos termos do Acordo de Tratamento de Dados.',
@@ -407,10 +470,10 @@ class LegalDocuments
         ];
     }
 
-    /** O texto do ensino superior: só em vigor, ou na pré-visualização anunciada (HigherEducationLegalTexts). */
+    /** O texto do ensino superior: só em vigor (HigherEducationLegalTexts), também numa versão lida por data. */
     private static function describesHigherEducation(): bool
     {
-        return PrivacyVersion::describesHigherEducation() || self::previewReaches(PrivacyVersion::higherEducationDate());
+        return PrivacyVersion::describesHigherEducation();
     }
 
     /**
@@ -488,8 +551,20 @@ class LegalDocuments
      *
      * @return list<string>
      */
-    private static function userDutiesParagraphs(string $accepted = 'estes Termos'): array
+    private static function userDutiesParagraphs(string $accepted = 'estes Termos', bool $declarationAbove = false): array
     {
+        if ($declarationAbove) {
+            // Nos Termos com a Declaração de Responsabilidade do Utilizador, o que ela já diz não se repete aqui.
+            return [
+                'O que lhe cabe a si, além do que declara na Declaração de Responsabilidade do Utilizador (secção seguinte), em poucas palavras:',
+                '— evitar, em campos de texto, informação desnecessária ou desadequada, como motivos de saúde ou situações familiares;',
+                '— informar os alunos ou estudantes, ou quem os represente, quando essa informação lhe competir;',
+                '— proteger as suas credenciais e os ficheiros que exporta ou descarrega;',
+                '— confirmar os resultados antes de os usar oficialmente: as propostas e os cálculos do Lapispro não substituem a sua decisão nem os registos oficiais.',
+                'O que nos cabe a nós: a segurança e a confidencialidade dos dados, a transparência sobre o que fazemos com eles e com quem, a assistência ao responsável pelo tratamento no exercício dos direitos dos titulares e em caso de incidente, e o cumprimento do Acordo de Tratamento de Dados. Estas obrigações são nossas e não passam para si por aceitar '.$accepted.'.',
+            ];
+        }
+
         return [
             'O que lhe cabe a si, em poucas palavras:',
             '— usar o Lapispro no âmbito das suas funções e competências, e de acordo com as regras e orientações aplicáveis à sua atividade e, quando for o caso, as da sua escola ou instituição;',
@@ -659,7 +734,7 @@ class LegalDocuments
      */
     public static function privacy(bool $upcoming = false): array
     {
-        return self::versioned(fn (): array => self::privacyDocument(), $upcoming, '/privacidade');
+        return self::versioned(fn (): array => self::privacyDocument(), $upcoming, '/privacidade', termsResponsibility: true);
     }
 
     /**
@@ -676,7 +751,7 @@ class LegalDocuments
      * @param  \Closure(): array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>}  $build
      * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>, upcoming: array{effective_from: string, href: string}|null, preview: bool}
      */
-    private static function versioned(\Closure $build, bool $upcoming, string $path, bool $lessonService = true, bool $higherEducation = true): array
+    private static function versioned(\Closure $build, bool $upcoming, string $path, bool $lessonService = true, bool $higherEducation = true, bool $termsResponsibility = false): array
     {
         // Havendo dois anúncios em curso, o que se anuncia e se pré-visualiza é o que entra primeiro.
         $dates = array_filter([
@@ -684,17 +759,15 @@ class LegalDocuments
             PrivacyVersion::announcesAiSecondProvider() ? PrivacyVersion::aiSecondProviderDate()?->toDateString() : null,
             // A lista de subcontratantes só muda com o ensino superior se a Google sair nessa versão.
             $higherEducation && PrivacyVersion::announcesHigherEducation() ? PrivacyVersion::higherEducationDate()?->toDateString() : null,
+            // A versão com a Declaração de Responsabilidade do Utilizador muda os Termos e uma frase da Política.
+            $termsResponsibility && PrivacyVersion::announcesTermsResponsibility() ? PrivacyVersion::termsResponsibilityDate()?->toDateString() : null,
         ]);
         $announced = $dates === [] ? null : min($dates);
         $preview = $upcoming && $announced !== null;
 
-        self::$previewDate = $preview ? $announced : null;
-
-        try {
-            $document = $build();
-        } finally {
-            self::$previewDate = null;
-        }
+        // A versão que vem é a que vigora na data anunciada, com tudo o que até lá entra em vigor — também as versões
+        // sem anúncio prévio, que a data anunciada já inclui.
+        $document = $preview ? self::buildAsOf($announced, $build) : $build();
 
         if ($preview) {
             // A versão que vem, com a SUA data — nunca a anterior.
@@ -709,6 +782,21 @@ class LegalDocuments
                 : null,
             'preview' => $preview,
         ];
+    }
+
+    /**
+     * Um documento tal como vigora no início do dia `$date` (AAAA-MM-DD).
+     *
+     * @template TDocument
+     *
+     * @param  \Closure(): TDocument  $build
+     * @return TDocument
+     */
+    private static function buildAsOf(string $date, \Closure $build): mixed
+    {
+        $at = PrivacyVersion::dayStart($date);
+
+        return $at === null ? $build() : PrivacyVersion::asOf($at, $build);
     }
 
     /*
@@ -735,8 +823,33 @@ class LegalDocuments
     /**
      * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>}
      */
-    public static function terms(): array
+    public static function terms(bool $upcoming = false): array
     {
+        // Sem a versão da Declaração de Responsabilidade do Utilizador anunciada ou em vigor, os Termos ficam byte a byte
+        // como eram — também sem as chaves do anúncio, que nunca tiveram.
+        if (PrivacyVersion::termsResponsibilityNoticeAt() === null) {
+            return self::termsDocument();
+        }
+
+        $announced = PrivacyVersion::announcesTermsResponsibility() ? PrivacyVersion::termsResponsibilityDate()?->toDateString() : null;
+        $preview = $upcoming && $announced !== null;
+
+        $document = $preview ? self::buildAsOf($announced, fn (): array => self::termsDocument()) : self::termsDocument();
+
+        return [
+            ...$document,
+            'upcoming' => $announced !== null && ! $preview ? ['effective_from' => $announced, 'href' => '/termos?versao=proxima'] : null,
+            'preview' => $preview,
+        ];
+    }
+
+    /**
+     * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>, id?: string}>, related: list<array{label: string, href: string}>}
+     */
+    private static function termsDocument(): array
+    {
+        $declaration = self::describesTermsResponsibility();
+
         return [
             'title' => 'Termos de Utilização',
             'effective_from' => self::termsEffectiveFrom(),
@@ -769,7 +882,13 @@ class LegalDocuments
                 ],
                 [
                     'heading' => 'Aceitação e versões destes Termos',
-                    'body' => [
+                    'body' => $declaration ? [
+                        'Ao criar conta, aceita estes Termos, incluindo a Declaração de Responsabilidade do Utilizador e, quando aplicável, o Acordo de Tratamento de Dados, numa única caixa de aceitação, e toma conhecimento da Política de Privacidade. Não precisa de abrir cada documento para aceitar: estão disponíveis através das ligações, para os consultar, guardar e imprimir antes e depois de aceitar.',
+                        'Cada aceitação fica registada na sua conta: a data e a hora, as versões dos Termos, do Acordo de Tratamento de Dados, da Política de Privacidade e da Declaração de Responsabilidade do Utilizador que lhe foram apresentadas, a organização em que estava e a sua qualidade nela, e uma impressão digital (hash) do texto apresentado, que permite demonstrar mais tarde que texto foi esse. Não guardamos o endereço IP nem o identificador do navegador. Pode consultar este registo em Configurações › Perfil, «Condições aceites».',
+                        'A versão de cada documento é a sua data de entrada em vigor, indicada no início da página. A Declaração de Responsabilidade do Utilizador tem versão própria, que só muda quando o seu texto muda.',
+                        'Se estes Termos forem alterados de forma que exija uma nova aceitação, avisamos através da aplicação antes de a nova versão produzir efeitos e pedimos a aceitação uma única vez, na primeira utilização depois dessa data, com a mesma caixa.',
+                        'Enquanto não aceitar uma versão que o exija, ficam suspensas a criação e a alteração de informação, incluindo a exportação das pautas para o INOVAR, que as confirma. Consultar, exportar e apagar os seus dados, retirar acessos e partilhas, recusar pedidos e convites, as opções de privacidade, a segurança da conta, o suporte e o pedido de encerramento da conta continuam disponíveis. Nada é apagado por esse motivo, e a subscrição, os códigos e os acessos que tenha mantêm-se.',
+                    ] : [
                         'Ao criar conta aceita a versão destes Termos em vigor nesse momento. Fica registado, na sua conta, qual a versão aceite e a data em que o foi — e nada mais: não guardamos o endereço IP nem o identificador do navegador com que o fez.',
                         'A versão de cada documento é a sua data de entrada em vigor, indicada no início da página. É essa data que fica registada na sua conta.',
                         'Se estes Termos forem materialmente alterados, procuraremos avisá-lo através da aplicação ou por email antes de a nova versão produzir efeitos, e voltar a registar a aceitação quando isso for necessário.',
@@ -788,6 +907,7 @@ class LegalDocuments
                         'O Lapispro calcula, organiza e propõe. Não decide.',
                         'A classificação final é sempre uma decisão do professor. O sistema apresenta uma proposta a partir do perfil de avaliação e do que está registado; a confirmação é sua, e se decidir de forma diferente da proposta, a diferença e a razão ficam registadas.',
                         'Quando as funcionalidades de inteligência artificial estão disponíveis, sugerem — nunca decidem, nunca atribuem ou alteram uma classificação, e nunca aplicam sozinhas uma estratégia. Cada sugestão é aceite, adaptada ou descartada por si.',
+                        ...(self::describesAiTexts() ? ['As funcionalidades de inteligência artificial incluídas no seu plano estão sujeitas a limites de utilização e à disponibilidade do serviço: não são ilimitadas. Quando um limite é atingido, a funcionalidade fica temporariamente indisponível e o resto do Lapispro continua a funcionar normalmente.'] : []),
                         'A responsabilidade pedagógica pelo que regista e pelo que decide continua a ser sua.',
                     ],
                 ],
@@ -798,10 +918,17 @@ class LegalDocuments
                         'Quanto aos dados da sua conta — nome, email, autenticação, plano, segurança e suporte — a '.self::entity().' é a responsável pelo tratamento. Está descrito na Política de Privacidade.',
                         self::withHigherEducation('Quanto aos dados dos alunos, quem os introduz no Lapispro deve fazê-lo enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável pelo tratamento competente. Isso abrange tanto o professor que exerce a atividade a título próprio e determina ele mesmo as finalidades, como o professor que atua sob a autoridade de uma escola ou agrupamento — caso em que a responsável é a instituição.', 'Quanto aos dados dos alunos, quem os introduz no Lapispro deve fazê-lo enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável pelo tratamento competente. Isso abrange tanto o professor que exerce a atividade a título próprio e determina ele mesmo as finalidades, como o professor que atua sob a autoridade de uma escola, agrupamento ou instituição de ensino superior — caso em que a responsável é a instituição.'),
                         'Quando a HORIZONLEVEL, LDA trata esses dados apenas para prestar o serviço, atua como subcontratante. As condições dessa relação estão no Acordo de Tratamento de Dados, que faz parte integrante destes Termos.',
-                        ...(self::describesHigherEducation() ? self::userDutiesParagraphs() : []),
+                        ...(self::describesHigherEducation() ? self::userDutiesParagraphs(declarationAbove: $declaration) : []),
                         'No âmbito da relação descrita no parágrafo anterior, a '.self::entity().' pode realizar acessos técnicos às contas quando necessário para prestar assistência, diagnosticar anomalias, fazer manutenção, proteger a segurança do serviço ou investigar incidentes — nos termos descritos na Política de Privacidade e no Acordo de Tratamento de Dados.',
                     ],
                 ],
+                // A declaração é uma secção dos Termos, com âncora permanente (`/termos#declaracao-de-responsabilidade`),
+                // e não um documento à parte.
+                ...($declaration ? [[
+                    'id' => self::DECLARATION_ANCHOR,
+                    'heading' => 'Declaração de Responsabilidade do Utilizador',
+                    'body' => self::responsibilityDeclarationParagraphs(),
+                ]] : []),
                 ...(self::describesPersonalCollaboration() ? [[
                     'heading' => 'Colaboração entre contas',
                     'body' => [
@@ -894,7 +1021,11 @@ class LegalDocuments
                     'heading' => 'Alterações a estes Termos',
                     'body' => [
                         'Estes Termos podem ser atualizados. A data de entrada em vigor da versão atual está indicada no início desta página, e é essa data que serve de versão.',
-                        'Quando a alteração for material, procuraremos avisar através da aplicação ou por email antes de produzir efeitos.',
+                        ...($declaration ? [
+                            'Quando uma alteração exigir uma nova aceitação, avisamos através da aplicação com uma antecedência adequada e razoável, respeitando os prazos legalmente aplicáveis, e damos a ler a nova versão antes de produzir efeitos; a aceitação segue o descrito em «Aceitação e versões destes Termos». Nas restantes alterações materiais, procuraremos avisar através da aplicação ou por email antes de produzirem efeitos.',
+                        ] : [
+                            'Quando a alteração for material, procuraremos avisar através da aplicação ou por email antes de produzir efeitos.',
+                        ]),
                     ],
                 ],
                 [
@@ -947,7 +1078,9 @@ class LegalDocuments
                         'A organização pessoal a que pertence, as suas configurações de avaliação e as suas preferências de interface.',
                         'O estado da sua conta e do seu plano, incluindo pedidos de encerramento e períodos experimentais.',
                         ...(self::describesCommercialTerms() ? ['Se subscrever um plano pago: os dados de faturação que indicar no pedido de subscrição — nome ou designação, NIF, morada e email de faturação — e o registo dos pedidos de subscrição e dos pagamentos recebidos. Não tratamos dados de cartões nem credenciais bancárias: o pagamento é feito por transferência bancária, fora da aplicação.'] : []),
-                        'A versão dos Termos que aceitou e a data em que o fez.',
+                        self::describesTermsResponsibility()
+                            ? 'O registo das aceitações das condições de utilização: a versão dos Termos que aceitou ao criar a conta e a data em que o fez e, desde a versão dos Termos com a Declaração de Responsabilidade do Utilizador, cada aceitação feita na caixa única de aceitação — a data e a hora, as versões dos Termos, do Acordo de Tratamento de Dados, da Política de Privacidade e da Declaração que lhe foram apresentadas, a organização em que estava e a sua qualidade nela, e uma impressão digital (hash) do texto apresentado. Não guardamos o endereço IP nem o identificador do navegador. Este registo conserva-se enquanto existir a conta, para demonstrar o que foi aceite; encerrada a conta, deixa de estar associado a uma pessoa identificável.'
+                            : 'A versão dos Termos que aceitou e a data em que o fez.',
                         self::describesLessonService()
                             ? 'Informação operacional relativa à atividade letiva que regista: o resultado de cada aula (dada, não dada por ausência do professor, turma em outra atividade letiva, ou prevista e não realizada) e, quando aplicável, a categoria de ausência que indicar. Essa categoria é escolhida entre opções operacionais fechadas (formação, serviço oficial, outro); não é pedido nem guardado texto livre sobre o motivo pessoal da ausência.'
                             : 'Informação operacional relativa à atividade letiva que regista: o resultado de cada aula (dada, não dada por ausência do professor, ou turma em outra atividade letiva) e, quando aplicável, a categoria de ausência que indicar. Essa categoria é escolhida entre opções operacionais fechadas (formação, serviço oficial, outro); não é pedido nem guardado texto livre sobre o motivo pessoal da ausência.',
@@ -1301,6 +1434,7 @@ class LegalDocuments
                             self::describesAiProvider() => 'O subcontratante de IA em utilização está identificado na lista de subcontratantes.',
                             default => 'Nesta data não está configurado qualquer fornecedor de IA e nenhum dado é transmitido por essa via.',
                         },
+                        ...(self::describesAiTexts() ? ['As funcionalidades de inteligência artificial são ativadas uma a uma pelo operador da plataforma e estão desligadas por omissão. Não tratam dados do ensino superior nem de turmas de apoio.'] : []),
                         ...(self::describesPersonalCollaboration() ? ['Quando a colaboração entre contas é utilizada, isso inclui ainda guardar e transmitir à conta de outro utilizador, por instrução de quem envia, o texto de um pedido de colaboração ou de uma resposta e, se quem pede a escrever, uma identificação mínima do aluno. É transmitido apenas o que quem envia escreveu; nenhum outro dado da conta é transmitido, e só as duas partes o leem. Cada profissional responde pela legitimidade dessa comunicação, nos termos das regras e instruções do responsável pelo tratamento. A secção «Colaboração entre contas» da Política de Privacidade descreve este tratamento e faz parte deste enquadramento.'] : []),
                         ...(self::describesSpecialEducation() ? ['Quando a área «Educação Especial e Inclusão» está disponível na organização, isso inclui ainda guardar e organizar os dados do acompanhamento individual dos alunos e mostrá-los apenas aos profissionais que a eles têm acesso, nos termos descritos na secção «Educação Especial e Inclusão» da Política de Privacidade, que faz parte deste enquadramento. Nenhum desses dados é transmitido a um subcontratante de inteligência artificial.'] : []),
                         'Duração: enquanto a conta existir, e depois durante o período de recuperação previsto nos Termos.',
@@ -1341,7 +1475,7 @@ class LegalDocuments
                         'O acesso aos dados está limitado a quem precisa dele para operar e manter o serviço, e essas pessoas estão vinculadas a um dever de confidencialidade.',
                         'A aplicação permite que pessoal técnico especificamente autorizado aceda a uma conta para prestar assistência, diagnosticar uma anomalia, fazer manutenção, proteger a segurança do serviço, investigar um incidente ou verificar o correto funcionamento. Esse acesso não depende de ter existido um pedido seu: pode ser iniciado pela nossa própria verificação técnica quando isso se justifique. Fica limitado ao necessário para essas finalidades e é feito apenas por quem foi especificamente autorizado para o efeito.',
                         'Esse acesso fica sempre registado no registo de atividade, identificado como acesso técnico e não como uma ação sua — e não altera a repartição de responsabilidades descrita neste acordo: continuamos subcontratantes quanto aos dados dos alunos, mesmo quando o acesso técnico implica vê-los para reproduzir ou verificar um problema.',
-                        ...(self::describesSpecialEducation() ? ['Na área «Educação Especial e Inclusão», o acesso técnico é só de leitura: durante uma sessão de suporte técnico, a aplicação recusa criar, alterar ou eliminar acompanhamentos, objetivos, apoios, sessões do diário, medidas, perfis pedagógicos, registos da caderneta e sínteses.'] : []),
+                        ...(self::describesSpecialEducation() ? ['Na área «Educação Especial e Inclusão», o acesso técnico não inclui o conteúdo da área: durante uma sessão de suporte técnico, a aplicação não o mostra, não o exporta nem o descarrega, e recusa criar, alterar ou eliminar acompanhamentos, objetivos, apoios, sessões do diário, medidas, perfis pedagógicos, registos da caderneta e sínteses.'] : []),
                     ],
                 ],
                 [
@@ -1362,6 +1496,7 @@ class LegalDocuments
                         self::describesAiProvider()
                             ? 'Ao aceitar este acordo autoriza-nos, de forma geral, a recorrer a esses prestadores e a substituí-los. Quando um for acrescentado ou substituído, a lista é atualizada e informamo-lo através da aplicação ou por email; pode opor-se, cessando a utilização do serviço se a alteração não lhe convier.'
                             : 'Ao aceitar este acordo autoriza-nos, de forma geral, a recorrer a esses prestadores e a substituí-los. Quando um for acrescentado ou substituído, a lista é atualizada nessa página e pode opor-se, cessando a utilização do serviço se a alteração não lhe convier.',
+                        ...(self::describesAiTexts() ? ['Se se opuser a um prestador de inteligência artificial, pode também pedir-nos, escrevendo para '.self::contact('privacy_email').', que as funcionalidades de inteligência artificial fiquem desligadas na sua organização, sem deixar de usar o resto do serviço.'] : []),
                         'Cada prestador fica vinculado a obrigações de proteção de dados não menos exigentes do que as deste acordo, e continuamos responsáveis perante si pelo que fizerem.',
                     ],
                 ],
@@ -1520,10 +1655,14 @@ class LegalDocuments
         return [
             'Anthropic, através da API Claude — funcionalidades de inteligência artificial, utilizadas apenas quando um professor pede uma delas e apenas com a informação descrita na secção «Inteligência artificial» da Política de Privacidade.',
             'A entidade contratante é a que os termos comerciais da Anthropic determinam em função da residência do cliente: para um cliente residente no Espaço Económico Europeu, é a Anthropic Ireland, Limited, com sede em Dublin, na Irlanda.',
-            'Segundo os termos comerciais e o acordo de tratamento de dados da Anthropic, na versão em vigor à data desta lista: a Anthropic atua como subcontratante; não pode treinar modelos com os pedidos nem com as respostas; e o acordo incorpora, para as transferências para países terceiros e na medida em que a legislação de proteção de dados o exija, as cláusulas contratuais-tipo aprovadas pela Comissão Europeia.',
+            self::describesAiTexts()
+                ? 'Segundo os termos comerciais e o acordo de tratamento de dados da Anthropic, na versão em vigor à data desta lista: a Anthropic atua como subcontratante; não pode treinar modelos com os pedidos nem com as respostas; e o acordo incorpora, para as transferências para países terceiros, as cláusulas contratuais-tipo aprovadas pela Comissão Europeia. A Anthropic não está certificada no quadro de privacidade de dados UE-EUA (Data Privacy Framework); a transferência assenta nessas cláusulas, completadas por uma avaliação feita por nós, que tem em conta a pseudonimização dos dados enviados e as garantias aplicáveis nos Estados Unidos da América.'
+                : 'Segundo os termos comerciais e o acordo de tratamento de dados da Anthropic, na versão em vigor à data desta lista: a Anthropic atua como subcontratante; não pode treinar modelos com os pedidos nem com as respostas; e o acordo incorpora, para as transferências para países terceiros e na medida em que a legislação de proteção de dados o exija, as cláusulas contratuais-tipo aprovadas pela Comissão Europeia.',
             'Segundo a política de conservação da Anthropic para a sua API, os pedidos e as respostas são eliminados dos seus sistemas no prazo de 30 dias após a receção ou a geração, salvo quando seja necessário conservá-los por mais tempo para fazer cumprir a política de utilização ou por obrigação legal. Se os sistemas automáticos de segurança da Anthropic assinalarem um pedido como violação dessa política, os pedidos e as respostas podem ser conservados até 2 anos, e as pontuações dessa classificação até 7 anos.',
             'A API da Anthropic não oferece uma opção de tratamento exclusivamente na União Europeia: o processamento dos pedidos pode ocorrer em qualquer região onde o serviço opere, e a única localização de armazenamento que a Anthropic disponibiliza é a dos Estados Unidos da América.',
-            'A lista dos subcontratantes da própria Anthropic é publicada por ela em anthropic.com/subprocessors.',
+            self::describesAiTexts()
+                ? 'A lista dos subcontratantes da própria Anthropic é publicada por ela em trust.anthropic.com/subprocessors.'
+                : 'A lista dos subcontratantes da própria Anthropic é publicada por ela em anthropic.com/subprocessors.',
         ];
     }
 
@@ -1598,20 +1737,42 @@ class LegalDocuments
      */
     private static function aiSectionWithProvider(): array
     {
+        // A versão dos textos da IA (`describesAiTexts`) acerta cinco parágrafos com a ativação por funcionalidade e
+        // acrescenta o da análise da estatística da turma;
+        // sem a sua data, a secção fica palavra por palavra como estava.
+        $texts = self::describesAiTexts();
+
         return [
             'A IA do Lapispro sugere. O professor decide. Nenhuma classificação é atribuída, alterada ou decidida por um modelo, nenhuma estratégia é aplicada automaticamente, nenhuma decisão pedagógica é gravada por uma sugestão, e o que a IA devolve é sempre revisto por quem o pediu antes de ter qualquer efeito.',
-            'Quando disponível, a IA é usada, sempre a pedido do professor, para: responder a perguntas sobre a utilização da aplicação a partir dos artigos do Centro de Ajuda; interpretar em palavras resultados que o Lapispro já calculou, como a estatística de uma turma, os resultados de um período ou o percurso de um aluno; propor estratégias pedagógicas; e aperfeiçoar a redação de textos que o professor está a escrever ou que a aplicação compôs, como uma secção de relatório ou a descrição de uma ocorrência. As funcionalidades concretas são as que a aplicação apresenta em cada momento, e o que cada uma devolve é apresentado como sugestão.',
+            ...($texts ? [
+                'Quando disponível, a IA é usada, sempre a pedido do professor, para: responder a perguntas sobre a utilização da aplicação a partir dos artigos do Centro de Ajuda; interpretar em palavras resultados que o Lapispro já calculou, como a estatística de uma turma ou os resultados de um período; propor estratégias pedagógicas; e aperfeiçoar a redação de uma secção de relatório já composta. As funcionalidades concretas são as que a aplicação apresenta em cada momento, e o que cada uma devolve é apresentado como sugestão.',
+                'Cada funcionalidade é ativada separadamente e pode não estar disponível. A inteligência artificial não é usada com dados do ensino superior nem de turmas de apoio, e não é usada na síntese de acompanhamento de um aluno nem para reescrever a descrição de uma ocorrência.',
+            ] : [
+                'Quando disponível, a IA é usada, sempre a pedido do professor, para: responder a perguntas sobre a utilização da aplicação a partir dos artigos do Centro de Ajuda; interpretar em palavras resultados que o Lapispro já calculou, como a estatística de uma turma, os resultados de um período ou o percurso de um aluno; propor estratégias pedagógicas; e aperfeiçoar a redação de textos que o professor está a escrever ou que a aplicação compôs, como uma secção de relatório ou a descrição de uma ocorrência. As funcionalidades concretas são as que a aplicação apresenta em cada momento, e o que cada uma devolve é apresentado como sugestão.',
+            ]),
             'HÁ DUAS SITUAÇÕES DIFERENTES, e o Lapispro pode prometer coisas diferentes sobre cada uma. A primeira é o contexto que a aplicação monta sozinha a partir dos seus dados. A segunda é o texto que o professor escreve à mão num campo destinado à IA. O que se segue distingue-as, porque o grau de garantia não é o mesmo.',
-            'A) NO CONTEXTO QUE O LAPISPRO MONTA, informação pedagógica pode ser enviada ao fornecedor de IA. Conforme a funcionalidade, isso pode incluir resultados já calculados pelo Lapispro, classificações e outros resultados estruturados quando são o objeto da análise, os nomes dos domínios e critérios de avaliação, indicadores de evolução e de tendência, a autoavaliação registada por um aluno em forma estruturada, contagens de registos por tipo, e o tipo, o estado e outras características estruturadas das estratégias e intervenções, pela designação do catálogo. Sem esses dados, estas funcionalidades não teriam objeto.',
+            $texts
+                ? 'A) NO CONTEXTO QUE O LAPISPRO MONTA, informação pedagógica pode ser enviada ao fornecedor de IA. Conforme a funcionalidade, isso pode incluir resultados já calculados pelo Lapispro, classificações e outros resultados estruturados quando são o objeto da análise, os domínios de avaliação — pelo nome, quando é uma designação curricular habitual, e como «Domínio 1», «Domínio 2» nos restantes casos —, indicadores de evolução e de tendência, a autoavaliação registada por um aluno em forma estruturada e a família genérica das estratégias já aplicadas, como «Apoio pedagógico». As medidas que revelam uma necessidade específica — por exemplo, as seletivas e adicionais, as de natureza psicológica ou psicopedagógica e as adaptações ao processo de avaliação — não são enviadas nem contadas, e o pedido não indica que existem. Sem esses dados, estas funcionalidades não teriam objeto.'
+                : 'A) NO CONTEXTO QUE O LAPISPRO MONTA, informação pedagógica pode ser enviada ao fornecedor de IA. Conforme a funcionalidade, isso pode incluir resultados já calculados pelo Lapispro, classificações e outros resultados estruturados quando são o objeto da análise, os nomes dos domínios e critérios de avaliação, indicadores de evolução e de tendência, a autoavaliação registada por um aluno em forma estruturada, contagens de registos por tipo, e o tipo, o estado e outras características estruturadas das estratégias e intervenções, pela designação do catálogo. Sem esses dados, estas funcionalidades não teriam objeto.',
+            // Só da análise da estatística da turma (`ClassAnalysisContext`): não descreve as outras funcionalidades.
+            ...($texts ? [
+                'Na análise da estatística da turma são enviados apenas valores agregados da turma, sem qualquer linha por aluno; quando uma contagem é pequena, o grupo a que pertence não é enviado ou segue apenas como «menos de 3».',
+            ] : []),
             'Nesse contexto NÃO SÃO INCLUÍDOS nomes reais de alunos, endereços de correio eletrónico, números de aluno e números de processo, contactos telefónicos, moradas, dados de encarregados de educação, nem identificadores internos da aplicação como ULID ou UUID. A identidade da escola e o nome do professor também não são incluídos quando não são necessários ao caso de uso — e não são necessários em nenhum deles.',
-            'TAMBÉM NÃO É INCLUÍDO NESSE CONTEXTO o texto livre que o professor escreveu sobre um aluno em registos já guardados: a descrição de um registo de acompanhamento, o título, o objetivo e a descrição de uma estratégia ou intervenção, e observações equivalentes. É nesses campos que, na prática, pode aparecer informação sensível — saúde, acompanhamento clínico, necessidades específicas, contexto familiar ou social — e por isso a síntese de acompanhamento e a sugestão de estratégias recebem em vez disso categorias, estados e contagens. É uma limitação deliberada destas funcionalidades.',
+            $texts
+                ? 'TAMBÉM NÃO É INCLUÍDO NESSE CONTEXTO o texto livre que o professor escreveu sobre um aluno em registos já guardados: a descrição de um registo de acompanhamento, o título, o objetivo e a descrição de uma estratégia ou intervenção, e observações equivalentes. É nesses campos que, na prática, pode aparecer informação sensível — saúde, acompanhamento clínico, necessidades específicas, contexto familiar ou social — e por isso a sugestão de estratégias recebe em vez disso apenas a família genérica das estratégias já aplicadas. É uma limitação deliberada desta funcionalidade.'
+                : 'TAMBÉM NÃO É INCLUÍDO NESSE CONTEXTO o texto livre que o professor escreveu sobre um aluno em registos já guardados: a descrição de um registo de acompanhamento, o título, o objetivo e a descrição de uma estratégia ou intervenção, e observações equivalentes. É nesses campos que, na prática, pode aparecer informação sensível — saúde, acompanhamento clínico, necessidades específicas, contexto familiar ou social — e por isso a síntese de acompanhamento e a sugestão de estratégias recebem em vez disso categorias, estados e contagens. É uma limitação deliberada destas funcionalidades.',
             'COMO É PREPARADO ESSE CONTEXTO. Cada funcionalidade declara, campo a campo, o que envia: nada é incluído por ser o conteúdo de um registo, apenas por ter sido nomeado. Os nomes de alunos que o Lapispro conhece são substituídos por designações genéricas — «Aluno A», «Aluno B» — no momento em que cada valor entra, e essa correspondência não é estável entre pedidos. Um nome próprio ou um apelido de um aluno que apareça sozinho noutro valor — por exemplo, no nome de um domínio — também é substituído, incluindo os curtos. Sobre o texto já montado corre depois uma limpeza que retira endereços de correio eletrónico, telefones, códigos postais, endereços de internet, números escritos na forma «n.º 12», identificadores internos e séries longas de algarismos. Só então o pedido é feito.',
             'Isto é pseudonimização e minimização, não anonimização: o professor, que tem a pauta à frente, reconhece a que aluno corresponde cada linha; quem recebe os dados do lado do fornecedor não o consegue.',
-            'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — por exemplo, a pergunta ao assistente, o objetivo de uma sugestão de estratégia, o corpo de uma secção de relatório ou o rascunho da descrição de uma ocorrência — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Nesses campos mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos.',
+            $texts
+                ? 'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — por exemplo, a pergunta ao assistente, o objetivo de uma sugestão de estratégia ou o corpo de uma secção de relatório — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Nesses campos mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos. Numa secção de relatório, os nomes que a aplicação conhece são substituídos antes do envio, como se descreve a seguir.'
+                : 'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — por exemplo, a pergunta ao assistente, o objetivo de uma sugestão de estratégia, o corpo de uma secção de relatório ou o rascunho da descrição de uma ocorrência — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Nesses campos mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos.',
             'Antes de enviar, o Lapispro procura nesse texto padrões objetivamente identificáveis — endereços de correio eletrónico, contactos telefónicos, códigos postais, números escritos na forma «n.º 12», identificadores internos e séries longas de algarismos. Quando encontra algum, o pedido não segue: é apresentada uma confirmação, o texto não é alterado, e continuar passa a ser uma escolha explícita de quem escreveu. Essa verificação é feita no seu navegador e não recorre a nenhum serviço externo.',
             'Depois, já no servidor do Lapispro e antes de qualquer envio, esse texto passa por três proteções. Os nomes completos dos alunos que a aplicação conhece nesse contexto são substituídos por designações genéricas. Os nomes próprios e os apelidos desses alunos que apareçam sozinhos, incluindo os curtos, e os nomes próprios mais comuns que a aplicação não reconheça, são retirados ou, nas reescritas, substituídos por um marcador que volta ao seu lugar na sugestão. E o texto é confrontado com uma lista de termos que indicam informação de saúde ou de outra natureza sensível: quando encontra algum, o pedido não é enviado e é-lhe pedido que retire essa informação.',
             'ESSA DETEÇÃO REDUZ O RISCO E NÃO O ELIMINA. Reconhece formatos, não pessoas, e reconhece as palavras das suas listas, não as situações. Um nome próprio invulgar, uma alcunha ou uma referência indireta não tem um formato que o distinga de qualquer outra palavra, e por isso não é detetado — nem prometemos que seja. Do mesmo modo, informação sensível descrita por palavras que não constem da lista não é reconhecida. No Centro de Ajuda a aplicação não vai buscar dados de alunos para verificar o texto, porque isso seria pior do que o problema que resolve: aí aplicam-se apenas a lista de nomes próprios comuns e a de termos sensíveis.',
-            'O aperfeiçoamento da redação — de uma secção de relatório ou da descrição de uma ocorrência — tem, além do descrito acima, uma proteção própria e mais restritiva, porque aí a IA não precisa de saber número nenhum: o que sai é apenas o texto que está a ser reescrito, com os números, as datas e as horas desse texto substituídos por marcadores, e sem os restantes dados do relatório ou do registo. O que volta é comparado com o que saiu e é recusado se algum valor tiver sido alterado. No caso de uma ocorrência, o que é enviado é o rascunho que está a escrever, antes de ser guardado; as descrições de registos já guardados não são enviadas. Esta proteção é destas funcionalidades e não descreve as restantes.',
+            $texts
+                ? 'O aperfeiçoamento da redação de uma secção de relatório tem, além do descrito acima, uma proteção própria e mais restritiva, porque aí a IA não precisa de saber número nenhum: o que sai é apenas o texto da secção que está a ser reescrita, com os números, as datas e as horas desse texto substituídos por marcadores, e sem os restantes dados do relatório. O que volta é comparado com o que saiu e é recusado se algum valor tiver sido alterado. Esta proteção é desta funcionalidade e não descreve as restantes.'
+                : 'O aperfeiçoamento da redação — de uma secção de relatório ou da descrição de uma ocorrência — tem, além do descrito acima, uma proteção própria e mais restritiva, porque aí a IA não precisa de saber número nenhum: o que sai é apenas o texto que está a ser reescrito, com os números, as datas e as horas desse texto substituídos por marcadores, e sem os restantes dados do relatório ou do registo. O que volta é comparado com o que saiu e é recusado se algum valor tiver sido alterado. No caso de uma ocorrência, o que é enviado é o rascunho que está a escrever, antes de ser guardado; as descrições de registos já guardados não são enviadas. Esta proteção é destas funcionalidades e não descreve as restantes.',
             'O assistente do Centro de Ajuda não recebe dados pedagógicos de espécie alguma: o que sai é a pergunta escrita e os artigos de documentação relevantes.',
             'Não existem decisões automatizadas com efeitos jurídicos ou significativos sobre uma pessoa: nenhum resultado de um modelo produz por si só um efeito na avaliação de um aluno.',
             'O QUE O LAPISPRO GUARDA SOBRE UM PEDIDO DE IA: que houve um pedido, de que funcionalidade, que motor respondeu, quanto custou em tokens, quanto tempo demorou e como terminou. Não guarda o texto da pergunta nem o da resposta — não existe sequer coluna onde isso coubesse. Não há memória entre pedidos nem histórico de conversa, e nenhum resultado de IA é gravado automaticamente como decisão pedagógica.',

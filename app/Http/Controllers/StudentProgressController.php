@@ -35,6 +35,7 @@ use App\Services\Interventions\Ai\InterventionStrategySuggester;
 use App\Services\Interventions\AnchoredMeasuresForClass;
 use App\Services\Interventions\AssessmentAdaptations;
 use App\Services\Lessons\StudentAttendanceHistory;
+use App\Services\Progress\Ai\Results\IndividualAnalysisPanel;
 use App\Services\Progress\Ai\StudentFollowupSynthesist;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Support\Accompaniment\CollaborationRequestAccess;
@@ -43,6 +44,7 @@ use App\Support\Interventions\CurricularAdaptationContent;
 use App\Support\Privacy\MeasureDisclosure;
 use App\Support\Privacy\Pseudonyms;
 use App\Support\Privacy\SensitiveFreeTextRefused;
+use App\Support\SupportSessions\ReservedAreas;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -201,6 +203,11 @@ class StudentProgressController extends Controller
      */
     private function collaborationProps(Request $request, Enrollment $enrollment): array
     {
+        // Numa sessão de suporte, nada dos pedidos de colaboração na ficha (reservados).
+        if (! ReservedAreas::canRead(ReservedAreas::COLLABORATION, $request)) {
+            return [];
+        }
+
         $access = app(CollaborationRequestAccess::class);
 
         /** @var User $user */
@@ -224,7 +231,8 @@ class StudentProgressController extends Controller
      */
     private function accompanimentProps(Request $request, Enrollment $enrollment): array
     {
-        if (! $this->entitlements->allows('accompaniment')) {
+        // Numa sessão de suporte, nada da Educação Especial e Inclusão na ficha (área reservada).
+        if (! $this->entitlements->allows('accompaniment') || ! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT, $request)) {
             return [];
         }
 
@@ -363,6 +371,9 @@ class StudentProgressController extends Controller
 
         $comments = $this->instrumentComments($class, $enrollment);
 
+        // Built once: «Ao longo do ano» and «Analisar evolução com IA» read the same one.
+        $timeline = $allowsAdvancedAnalytics ? $this->timeline->for($class) : null;
+
         return Inertia::render('student-progress/Show', [
             ...$this->factualPayload($progress, $allowsAdvancedAnalytics),
             // Deterministic, from the figures already in the payload. No AI is
@@ -408,6 +419,9 @@ class StudentProgressController extends Controller
                     $this->entitlements->canRead('lessons'),
                 )),
             ] : []),
+            // «Analisar evolução com IA». AUSENTE enquanto a funcionalidade estiver
+            // excluída para esta turma: as páginas das escolas não mudam.
+            ...$this->individualAnalysisProps($request, $class, $enrollment, $timeline),
             // GATED ON THE SERVER. A Base organization's props simply do not
             // contain this key — never computed and hidden with v-if, because
             // that would still ship the interpretation to the browser.
@@ -417,7 +431,7 @@ class StudentProgressController extends Controller
                 // discipline: the key does not exist for Base (nor for a suspended organization, for
                 // which `allows()` is false), and the timeline is not even built.
                 'yearReading' => $this->studentYear->for(
-                    $this->timeline->for($class),
+                    $timeline,
                     (string) $enrollment->ulid,
                     $validated['de'] ?? null,
                     $validated['para'] ?? null,
@@ -1074,6 +1088,17 @@ class StudentProgressController extends Controller
             'excluded' => 'A síntese de acompanhamento com IA não está disponível nesta fase.',
             default => 'A síntese de acompanhamento com IA não está configurada nesta instalação.',
         };
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $timeline
+     * @return array<string, mixed>
+     */
+    protected function individualAnalysisProps(Request $request, SchoolClass $class, Enrollment $enrollment, ?array $timeline): array
+    {
+        $panel = app(IndividualAnalysisPanel::class)->for($request, $class, $enrollment, $timeline);
+
+        return $panel === null ? [] : ['individualAnalysis' => $panel];
     }
 
     protected function user(): User

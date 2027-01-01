@@ -28,7 +28,7 @@ const labels: Record<string, string> = {
     'class.created': 'Turma criada',
     'class.updated': 'Turma atualizada',
     'class.archived': 'Turma arquivada',
-    'class.restored': 'Turma restaurada',
+    'class.restored': 'Turma reativada',
     'class.activated': 'Turma ativada',
     'class.deleted': 'Turma eliminada',
     'enrollment.created': 'Aluno inscrito',
@@ -194,6 +194,14 @@ const labels: Record<string, string> = {
         'Oposição à recolha de métricas retirada',
     'commercial.voucher_redeemed': 'Código promocional usado',
     'commercial.payment_requested': 'Pagamento por transferência pedido',
+    'commercial.founder_seat_released': 'Lugar de Membro Fundador libertado',
+    'commercial.voucher_reservation_released':
+        'Reserva de código promocional libertada',
+    'ai.organization_switched_off': 'IA desligada nesta organização, a pedido',
+    'ai.organization_switched_on': 'Pedido de desligar a IA retirado',
+    'commercial.payment_marked_internal_test': 'Pedido de teste interno',
+    'commercial.expired_request_confirmed':
+        'Pagamento confirmado depois do prazo do pedido',
     'capability.voucher_redeemed': 'Código de funcionalidade usado',
     'experimental_area.activated': 'Área experimental ativada',
     'experimental_area.granted': 'Área experimental concedida pela plataforma',

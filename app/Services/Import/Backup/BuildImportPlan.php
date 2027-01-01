@@ -17,6 +17,7 @@ use App\Support\HigherEducation\InstitutionKey;
 use App\Support\Retention\AcademicYearRetentionClassifier;
 use App\Support\Retention\RetentionByRegime;
 use App\Support\Students\AbsorbedStudents;
+use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -116,14 +117,18 @@ class BuildImportPlan
         private readonly BuildStudentNotebookEntriesPlan $studentNotebookPlan,
         private readonly BuildCollaborationRequestsPlan $collaborationRequestsPlan,
         private readonly BuildPedagogicalResourcesPlan $resourcesPlan,
+        private readonly BuildDescriptorsPlan $descriptorsPlan,
+        private readonly BuildStudentContextPlan $studentContextPlan,
+        private readonly BuildPersonalPlanningPlan $personalPlanningPlan,
         private readonly BuildHigherEducationPlan $higherEducationPlan,
+        private readonly RestoreLimits $restoreLimits,
     ) {}
 
     /**
      * @param  array<string, mixed>  $canonical
      * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
      * @param  array<string, list<string>>  $recover  the deleted records the teacher chose to bring back, by domain (`evidence_records`, `interventions`, `instruments`, `assessment_profiles`); nothing is recovered by omission
-     * @return array{rows: array<string, array<int, array<string, mixed>>>, counts: array<string, array<string, int>>, can_confirm: bool, blocking: list<string>, fingerprint: string}
+     * @return array{rows: array<string, array<int, array<string, mixed>>>, counts: array<string, array<string, int>>, can_confirm: bool, blocking: list<string>, fingerprint: string, subject_ambiguities: list<array<string, mixed>>, subject_pending: int}
      */
     public function build(array $canonical, Organization $destination, User $actor, array $rowIssues, array $recover = []): array
     {
@@ -142,7 +147,54 @@ class BuildImportPlan
             ->merge($this->pluckReferenced($canonical['assessment_profiles'] ?? [], 'subject'))
             ->merge($this->pluckReferenced($canonical['domains'] ?? [], 'subject'))->filter()->unique()->values();
         $academicYears = $this->classifyAcademicYears($canonical['academic_years'] ?? [], $academicYearLabels, $destination, (int) ($canonical['schema_version'] ?? 0));
-        $subjects = $this->classifySubjects($canonical['subjects'] ?? [], $subjectNames, $destination);
+        // Numa instituição, quem não é o responsável não cria estrutura pelo restauro (StructureAuthority).
+        $mayCreateStructure = StructureAuthority::mayCreate($destination, $actor);
+        $authorise = fn (string $kind): Closure =>
+            /**
+             * @param  array<string, mixed>  $row
+             * @return array<string, mixed>
+             */
+            fn (array $row): array => StructureAuthority::refuseNew($row, $mayCreateStructure, $kind);
+        $academicYears = ['rows' => array_map($authorise('academic_years'), $academicYears['rows']), 'byLabel' => $academicYears['byLabel']->map($authorise('academic_years'))];
+        // O que o ficheiro usa, para saber que disciplinas leva sem uso: pela referência estável onde a linha a tem
+        // (v62: turmas, perfis, domínios e sequências) e pelo nome nas linhas que não a têm (ficheiros anteriores, e
+        // as turmas, perfis e domínios das cópias v62 escritas antes desta correção) — o mesmo padrão dos anos.
+        $withoutSubjectReference = fn (mixed $rows): array => array_values(array_filter(is_array($rows) ? $rows : [], fn (mixed $row): bool => is_array($row) && ($row['subject_ulid'] ?? null) === null));
+        $subjectUlids = $this->pluckReferenced($classesIn, 'subject_ulid')
+            ->merge($this->pluckReferenced($canonical['assessment_profiles'] ?? [], 'subject_ulid'))
+            ->merge($this->pluckReferenced($canonical['domains'] ?? [], 'subject_ulid'))
+            ->merge($this->pluckReferenced($canonical['lesson_sequences'] ?? [], 'subject_ulid'))->filter()->unique()->values();
+        $subjectNamesWithoutReference = $this->pluckReferenced($withoutSubjectReference($classesIn), 'subject')
+            ->merge($this->pluckReferenced($withoutSubjectReference($canonical['assessment_profiles'] ?? []), 'subject'))
+            ->merge($this->pluckReferenced($withoutSubjectReference($canonical['domains'] ?? []), 'subject'))->filter()->unique()->values();
+        $subjects = $this->classifySubjects($canonical['subjects'] ?? [], $subjectNames, $destination, $subjectUlids, $subjectNamesWithoutReference);
+        $subjects = ['rows' => array_map($authorise('subjects'), $subjects['rows']), 'byName' => $subjects['byName']->map($authorise('subjects'))];
+
+        // Disciplinas homónimas numa cópia sem referência estável nas linhas: nunca «a primeira» nem «a última».
+        // As linhas de um nome ambíguo ficam com a disciplina que é certa (ou que o professor escolheu) ou não
+        // entram, e o restauro fica bloqueado até decidir (ver SubjectAmbiguity).
+        // As linhas recusadas na validação ficam no instantâneo (`validation_issues`): lê-se daí, para a
+        // pré-visualização e a confirmação decidirem o mesmo, seja quem for que constrói o plano.
+        $storedIssues = is_array($canonical['validation_issues'] ?? null) ? $canonical['validation_issues'] : [];
+        $fileComplete = collect([...$storedIssues, ...$rowIssues])->filter(fn (mixed $issue): bool => is_array($issue))
+            ->whereIn('domain', SubjectAmbiguity::COMPLETENESS_DOMAINS)->isEmpty();
+        $ambiguity = app(SubjectAmbiguity::class)->analyse($canonical, $destination, $actor, $subjects['rows'], $fileComplete);
+        $canonical = $ambiguity['canonical'];
+        $classesIn = $canonical['classes'] ?? [];
+
+        foreach ($ambiguity['synthetic'] as $key => $row) {
+            $subjects['byName'][$key] = $row;
+        }
+
+        // Uma disciplina homónima do ficheiro que, depois das escolhas, nenhuma linha usa não é criada.
+        $unusedSubjects = array_flip($ambiguity['unused_subject_ulids']);
+
+        foreach ($subjects['rows'] as $index => $row) {
+            if (isset($unusedSubjects[(string) ($row['ulid'] ?? '')]) && $row['classification'] === 'new') {
+                $subjects['rows'][$index] = ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'unsupported',
+                    'reason' => $this->t('Não é criada: nenhuma turma, perfil ou domínio desta cópia ficou associado a esta disciplina.')];
+            }
+        }
 
         // O1 — o sentido inverso da separação entre regimes: os dados de modelo ESCOLAR nunca entram num ano
         // nem numa unidade curricular do Ensino Superior. Decide-se pelo NÍVEL do ano de destino (o que já existe
@@ -212,6 +264,10 @@ class BuildImportPlan
         // already there: the history comes back, the state does not move. Only the
         // collaborators see this view; `rows['enrollments']` keeps the real classification.
         $enrollmentsByUlid = collect($enrollmentRows)->keyBy('ulid')->map($this->asExisting(...));
+        // Where each class and enrolment of the file lands in the destination, before the views below refuse some
+        // to the school or higher education plans (WritableClasses reads them).
+        $locatableClasses = $classesByUlid;
+        $locatableEnrollments = $enrollmentsByUlid;
 
         // O1: as unidades do superior (e as suas inscrições), recusadas a todos os planos escolares.
         [$unitClassUlids, $unitEnrollmentUlids] = $this->higherEducationUnits($classRows, $enrollmentRows, $academicYears['byLabel'], $isHigherYear, $destination);
@@ -296,6 +352,7 @@ class BuildImportPlan
             $recover['interventions'] ?? [],
             array_values(array_filter(array_column($canonical['assessment_moments'] ?? [], 'ulid'), 'is_string')),
             $this->momentClassUlids($canonical['assessment_moments'] ?? []),
+            $structure['scaleResolution'],
         );
 
         // Schema v25 (E08) — the saved Pautas and the consolidation moments: after the interim
@@ -443,6 +500,18 @@ class BuildImportPlan
         // only into a PERSONAL organization, for the same account. The references follow them.
         $resources = $this->resourcesPlan->build($canonical['pedagogical_resources'] ?? [], $destination, $actor);
 
+        // Schema v61 (P8.2) — the exporter's own descriptors: for the same account, private, in any destination.
+        $descriptors = $this->descriptorsPlan->build($canonical['descriptors'] ?? [], $destination, $actor);
+
+        // Schema v62 — what hangs from a student, an enrolment or a class (characterisations, decisions per
+        // domain, windows of non-attendance, external results, «different students» marks), after the
+        // enrolments and the structure; and the calendar and the lesson sequences, after the years and subjects.
+        $studentContext = $this->studentContextPlan->build(
+            $canonical, $destination, $actor, $classesByUlid, $enrollmentsByUlid, $studentsByUlid,
+            $structure['periodsByUlid'], $structure['domainsByUlid'], $structure['profileVersionsByUlid'], $structure['scaleResolution'],
+        );
+        $personalPlanning = $this->personalPlanningPlan->build($canonical, $destination, $actor, $classesByUlid, $academicYears['rows'], $subjects['rows']);
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -498,8 +567,18 @@ class BuildImportPlan
             $studentNotebook['rows'],
             $collaborationRequests['rows'],
             $resources['rows'],
+            $descriptors['rows'],
+            $studentContext['rows'],
+            $personalPlanning['rows'],
             $recordFollowups['rows'],
         );
+
+        // O restauro respeita as turmas que quem restaura pode escrever, também no que nelas se escreve por
+        // outras vias (uma inscrição, um elemento, um item ou uma aula que já existem): uma linha que cairia numa
+        // turma arquivada, só observada ou — numa instituição, responsável incluído — não lecionada não se
+        // escreve, com o motivo da turma (WritableClasses). O que já existe continua `existing`.
+        $rows = (new WritableClasses($destination, $actor))->enforce($rows, $canonical, $locatableClasses, $locatableEnrollments);
+        $rows = $this->refuseStudentsWithoutEnrolment($rows, $destination);
 
         $rows = $this->noticeLegacyYearReferences($rows, $canonical, $academicYears['byLabel']);
         $rows = $this->explainHigherEducationRefusals($rows, $canonical, $unitClassUlids, $unitEnrollmentUlids, $academicYears['byLabel'], $isHigherYear, $higherEducationClassesByUlid, $higherEducationEnrollmentsByUlid);
@@ -507,7 +586,7 @@ class BuildImportPlan
 
         // Computed BEFORE the validation issues join the rows: the executor never
         // gets them, and the two plans must hash the same thing.
-        $fingerprint = $this->fingerprint($rows);
+        $fingerprint = $this->fingerprint($rows, $ambiguity['signature']);
         $issuesByDomain = collect($rowIssues)->groupBy('domain');
 
         // Every domain, child rows included: a refused row of a flat child
@@ -548,15 +627,72 @@ class BuildImportPlan
             $counts[$domain] = $tally;
         }
 
+        // Os números de lição que colidem e, desde que o restauro existe no Base, os limites do
+        // plano (turmas e alunos ativos): o que já se sabe que os ultrapassa não se confirma.
+        $blocking = [...$lessons['blocking'], ...$this->restoreLimits->blocking($canonical, $rows, $destination)];
+
         return [
             'rows' => $rows,
             'counts' => $counts,
             // `blocking`: motivos que impedem o restauro INTEIRO (nada é gravado a
             // meio). Hoje, números de lição que colidem com aulas do destino.
-            'blocking' => $lessons['blocking'],
-            'can_confirm' => ($hasNew || $hasRecover) && $lessons['blocking'] === [],
+            'blocking' => $blocking,
+            // Também impede o restauro inteiro: conjuntos de disciplinas homónimas por decidir.
+            'can_confirm' => ($hasNew || $hasRecover) && $blocking === [] && $ambiguity['pending'] === 0,
             'fingerprint' => $fingerprint,
+            // Os grupos de disciplinas homónimas (só os de uma cópia sem referência estável nas linhas) e
+            // quantos conjuntos falta decidir.
+            'subject_ambiguities' => $ambiguity['groups'],
+            'subject_pending' => $ambiguity['pending'],
         ];
+    }
+
+    /**
+     * Numa instituição um aluno só se cria inscrevendo-o numa turma onde se escreve — ninguém, o responsável
+     * incluído, o cria solto (num acompanhamento só se criam alunos numa conta pessoal). Um aluno novo cuja
+     * inscrição não vai entrar fica de fora, com o motivo. Numa conta pessoal há alunos sem turma
+     * (acompanhamentos e apoios) e nada muda.
+     *
+     * @param  array<string, array<int, array<string, mixed>>>  $rows
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function refuseStudentsWithoutEnrolment(array $rows, Organization $destination): array
+    {
+        if ($destination->isPersonal()) {
+            return $rows;
+        }
+
+        $enrolled = collect($rows['enrollments'])->where('classification', 'new')->pluck('student_ulid')->flip();
+
+        $refused = [];
+
+        $rows['students'] = array_map(function (array $row) use ($enrolled, &$refused): array {
+            if (($row['classification'] ?? null) !== 'new' || $enrolled->has($row['ulid'])) {
+                return $row;
+            }
+
+            $refused[(string) $row['ulid']] = true;
+
+            return [...$row, 'classification' => 'invalid', 'reason' => $this->t('A inscrição deste aluno não é restaurada, e numa instituição um aluno não se cria sem turma.')];
+        }, $rows['students']);
+
+        // O que estava preso a um aluno recusado (por exemplo, «são alunos diferentes») deixa de aparecer como
+        // novo: a pré-visualização mostra o que se vai aplicar.
+        foreach ($rows as $domain => $domainRows) {
+            if ($domain === 'students' || $domain === 'enrollments') {
+                continue;
+            }
+
+            $rows[$domain] = array_map(function (array $row) use ($refused): array {
+                $students = [$row['student_ulid'] ?? null, ...($row['student_ulids'] ?? [])];
+
+                return ($row['classification'] ?? null) === 'new' && array_filter($students, fn (mixed $ulid): bool => is_string($ulid) && isset($refused[$ulid])) !== []
+                    ? [...$row, 'classification' => 'invalid', 'reason' => $this->t('O aluno a que isto diz respeito não é restaurado.')]
+                    : $row;
+            }, $domainRows);
+        }
+
+        return $rows;
     }
 
     /**
@@ -887,8 +1023,9 @@ class BuildImportPlan
      * classification and whether it can be recovered. Free text never enters.
      *
      * @param  array<string, array<int, array<string, mixed>>>  $rows
+     * @param  array<string, array<string, string>>  $subjectChoices
      */
-    private function fingerprint(array $rows): string
+    private function fingerprint(array $rows, array $subjectChoices = []): string
     {
         ksort($rows);
         $shape = [];
@@ -897,6 +1034,12 @@ class BuildImportPlan
             foreach (array_values($domainRows) as $index => $row) {
                 $shape[$domain][] = [$row['ulid'] ?? $index, $row['classification'], $row['recoverable'] ?? null];
             }
+        }
+
+        // A correspondência das disciplinas homónimas (a automática e a do professor): duas escolhas diferentes
+        // podem dar as mesmas classificações, e a confirmação tem de ser a da pré-visualização.
+        if ($subjectChoices !== []) {
+            $shape['@subject_choices'] = $subjectChoices;
         }
 
         return hash('sha256', (string) json_encode($shape));
@@ -1026,9 +1169,11 @@ class BuildImportPlan
     /**
      * @param  array<int, array<string, mixed>>  $rowsIn
      * @param  Collection<int, non-falsy-string>  $referencedNames
+     * @param  Collection<int, non-falsy-string>|null  $referencedUlids  the subjects some row of the file uses by `subject_ulid`
+     * @param  Collection<int, non-falsy-string>|null  $namesWithoutReference  the subject names of the rows that carry no `subject_ulid`
      * @return array{rows: array<int, array<string, mixed>>, byName: Collection<string, array<string, mixed>>}
      */
-    private function classifySubjects(array $rowsIn, Collection $referencedNames, Organization $destination): array
+    private function classifySubjects(array $rowsIn, Collection $referencedNames, Organization $destination, ?Collection $referencedUlids = null, ?Collection $namesWithoutReference = null): array
     {
         $lookups = $this->ulidLookups(Subject::class, collect($rowsIn)->pluck('ulid'), $destination);
         $existingByCode = Subject::query()->where('organization_id', $destination->getKey())
@@ -1036,7 +1181,13 @@ class BuildImportPlan
         $existingByName = Subject::query()->where('organization_id', $destination->getKey())
             ->whereIn('name', $referencedNames)->get()->groupBy('name');
 
-        $rows = collect($rowsIn)->map(function (array $row) use ($lookups, $existingByCode): array {
+        $usedUlids = array_flip(($referencedUlids ?? collect())->all());
+        $usedNames = array_flip(($namesWithoutReference ?? $referencedNames)->all());
+        $institutional = ! $destination->isPersonal();
+        // Usada é a que alguma linha aponta pela referência estável, ou cujo nome uma linha sem referência traz.
+        $isUnused = fn (array $row): bool => is_string($row['ulid'] ?? null) && ! isset($usedUlids[$row['ulid']]) && ! isset($usedNames[$row['name']]);
+
+        $rows = collect($rowsIn)->map(function (array $row) use ($lookups, $existingByCode, $isUnused, $institutional): array {
             $existing = $lookups['existing']->get($row['ulid']);
             $match = $existing ?? $existingByCode->get($row['code']);
             $diverges = $match !== null && ($match->name !== $row['name'] || $match->code !== $row['code']);
@@ -1047,6 +1198,13 @@ class BuildImportPlan
             }
             if (! $lookups['elsewhere']->has($row['ulid']) && $match !== null) {
                 return ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'conflict', 'reason' => $this->conflictReason()];
+            }
+
+            // Uma disciplina que nenhuma linha do ficheiro usa (uma conta pessoal leva-as todas, v62) não entra no
+            // catálogo de uma instituição: as disciplinas da escola são da escola.
+            if ($institutional && $isUnused($row)) {
+                return ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'unsupported',
+                    'reason' => $this->t('Disciplina sem turma, perfil nem sequência neste ficheiro: não é criada no catálogo da instituição.')];
             }
 
             $new = ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'new', 'reason' => null, 'code' => $row['code']];
@@ -1072,7 +1230,13 @@ class BuildImportPlan
         $byName = collect();
 
         foreach ($all as $row) {
+            // Pelo nome, como sempre (a última): só o consulta uma linha sem referência estável.
             $byName[$row['name']] = $row;
+
+            // Pela referência estável (v62), que nunca é ambígua.
+            if (is_string($row['ulid'] ?? null)) {
+                $byName['ulid:'.$row['ulid']] = $row;
+            }
         }
 
         return ['rows' => $all, 'byName' => $byName];
@@ -1092,9 +1256,9 @@ class BuildImportPlan
         $existingByUlid = SchoolClass::query()->where('organization_id', $destination->getKey())->whereIn('ulid', $ulids)->get()->keyBy('ulid');
         $elsewhere = $this->ulidOrganizationsElsewhere(SchoolClass::class, $ulids, $destination->getKey());
         // O restauro respeita o papel na turma: quem lá está só a observar, quem a não leciona
-        // (numa instituição, e não sendo o responsável) e uma turma arquivada não recebem dados.
+        // (numa instituição, responsável incluído) e uma turma arquivada não recebem dados.
         $rolesByClass = DB::table('class_teachers')->where('user_id', $actor->getKey())->pluck('role', 'class_id')->all();
-        $restrictToTeachers = ! $destination->isPersonal() && ! $actor->owns($destination);
+        $restrictToTeachers = WritableClasses::restrictsToTeachers($destination);
         $byBusinessKey = SchoolClass::query()->where('organization_id', $destination->getKey())->get()
             ->keyBy(fn (SchoolClass $class): string => "{$class->academic_year_id}:".($class->subject_id ?? 'null').":{$class->label}");
 
@@ -1107,19 +1271,15 @@ class BuildImportPlan
                     return null;
                 }
 
-                $role = $rolesByClass[$class->getKey()] ?? null;
-                $reason = match (true) {
-                    $class->isArchived() => $this->t('Turma arquivada: reative-a antes de restaurar dados para ela.'),
-                    $role === 'observer' => $this->t('Só observa esta turma: não pode restaurar dados para ela.'),
-                    $role === null && $restrictToTeachers => $this->t('Não leciona esta turma: não pode restaurar dados para ela.'),
-                    default => null,
-                };
+                $reason = WritableClasses::refusal($class, $rolesByClass[$class->getKey()] ?? null, $restrictToTeachers);
 
                 return $reason === null ? null : [
                     'ulid' => $row['ulid'],
                     'label' => $row['label'],
                     'classification' => 'invalid',
                     'reason' => $reason,
+                    // Where the class is here, so what would land in it through another way is refused too (WritableClasses).
+                    'refused_class_id' => $class->getKey(),
                 ];
             };
 
@@ -1156,9 +1316,9 @@ class BuildImportPlan
             }
 
             $academicYear = YearReference::find($academicYearsByLabel, $row);
-            $subject = $row['subject'] !== null ? $subjectsByName->get($row['subject']) : null;
+            $subject = SubjectReference::find($subjectsByName, $row);
             $academicYearResolvable = $academicYear !== null && in_array($academicYear['classification'], ['new', 'existing'], true);
-            $subjectResolvable = $row['subject'] === null || ($subject !== null && in_array($subject['classification'], ['new', 'existing'], true));
+            $subjectResolvable = ! SubjectReference::names($row) || ($subject !== null && in_array($subject['classification'], ['new', 'existing'], true));
 
             if (! $academicYearResolvable || ! $subjectResolvable) {
                 return [
@@ -1167,7 +1327,7 @@ class BuildImportPlan
                     'classification' => 'invalid',
                     'reason' => ! $academicYearResolvable
                         ? $this->t('O ano letivo «:label» ainda não existe nesta organização.', ['label' => $row['academic_year']])
-                        : $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => $row['subject']]),
+                        : (SubjectReference::refusal($row) ?? $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => $row['subject']])),
                 ];
             }
 
@@ -1179,7 +1339,7 @@ class BuildImportPlan
 
             $academicYearId = $academicYear['existing_id'] ?? null;
             $subjectId = $subject['existing_id'] ?? null;
-            $businessKeyConflict = $academicYearId !== null && ($row['subject'] === null || $subjectId !== null)
+            $businessKeyConflict = $academicYearId !== null && (! SubjectReference::names($row) || $subjectId !== null)
                 ? $byBusinessKey->get("{$academicYearId}:".($subjectId ?? 'null').":{$row['label']}")
                 : null;
 
@@ -1229,6 +1389,9 @@ class BuildImportPlan
                 'subject_ulid' => $subject['ulid'] ?? null,
                 'subject_id' => $subjectId,
                 'is_support_class' => $row['is_support_class'] ?? false,
+                'grade_level' => $row['grade_level'] ?? null,
+                'archived_at' => $row['archived_at'] ?? null,
+                'identity_tone' => $row['identity_tone'] ?? null,
                 'status' => $row['status'],
                 'assessment_profile_version_ulid' => $profileVersionId === null ? $profileVersionUlid : null,
                 'assessment_profile_version_id' => $profileVersionId,
@@ -1324,7 +1487,9 @@ class BuildImportPlan
                 'preserve_ulid' => ! $elsewhere->has($row['ulid']),
                 'display_name' => $row['display_name'],
                 'school_number' => $row['school_number'] ?? null,
-            ];
+            ]
+                // Schema v62 — only when the file says it: a file ≤61 plans exactly as before.
+                + (array_key_exists('birth_date', $row) ? ['birth_date' => $row['birth_date']] : []);
         })->values()->all();
     }
 

@@ -4,6 +4,7 @@ namespace App\Actions\Organizations;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\InternalDemo\InternalDemo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -27,6 +28,9 @@ class AddOrganizationMember
      */
     public function add(Organization $organization, User $user): bool
     {
+        // A conta de demonstração interna fica sozinha na sua organização, e ninguém dela entra noutra (`InternalDemo`).
+        InternalDemo::assertIsolated('email', users: [$user], organizations: [$organization]);
+
         if ($organization->members()->whereKey($user->getKey())->exists()) {
             return false;
         }

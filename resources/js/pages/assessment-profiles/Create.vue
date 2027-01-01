@@ -50,7 +50,7 @@ const subjectHint = classSubject ? `Preenchida a partir da turma ${props.classCo
     <div class="mx-auto w-full max-w-3xl space-y-6 p-4">
         <Heading
             title="Novo perfil de avaliação"
-            description="Defina domínios, ponderações e a escala. Guardar cria um rascunho."
+            description="Defina domínios, ponderações e a escala. O perfil fica em preparação até o tornar disponível."
         />
         <ContextualHelp :articles="helpArticles" />
         <ProfileForm

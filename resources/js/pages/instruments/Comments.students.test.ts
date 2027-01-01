@@ -76,6 +76,35 @@ describe('instruments/Comments — Por aluno', () => {
         expect(wrapper.get('[data-testid="student-picker"]').findAll('option').map((option) => option.text())).toEqual(['Escolher aluno', '3 · Aluno Três']);
     });
 
+    it('P8.2: um descritor escolhido no editor entra no texto tal como está e grava-se com «Guardar»', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+            descriptors: [{ ulid: 'd1', dimension: 'descriptor_difficulty', text: 'Interpreta enunciados com várias etapas', mine: true }],
+            dimensions: [{ value: 'descriptor_difficulty', label: 'Dificuldades' }],
+            manage_url: '/descritores',
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+        const wrapper = mount(Comments, { props: baseProps(), attachTo: document.body });
+        mocks.put.mockImplementation((_url: string, _data: unknown, options: { onSuccess?: () => void; onFinish?: () => void }) => {
+            options.onSuccess?.();
+            options.onFinish?.();
+        });
+
+        await wrapper.get('[data-testid="student-picker"]').setValue('e2');
+        await flushPromises();
+        document.body.querySelector<HTMLButtonElement>('[data-testid="descriptor-picker-toggle"]')!.click();
+        await flushPromises();
+        document.body.querySelector<HTMLButtonElement>('[data-testid="descriptor-option"]')!.click();
+        await flushPromises();
+
+        expect(document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!.value).toBe('Interpreta enunciados com várias etapas');
+        expect(mocks.put).not.toHaveBeenCalled();
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
+        await flushPromises();
+
+        expect(mocks.put.mock.calls[0][1]).toEqual({ body: 'Interpreta enunciados com várias etapas', lock_version: 0 });
+        vi.unstubAllGlobals();
+    });
+
     it('«Apagar» envia o texto vazio com a versão e tira o aluno da lista', async () => {
         const wrapper = mount(Comments, { props: baseProps(), attachTo: document.body });
         mocks.put.mockImplementation((_url: string, _data: unknown, options: { onSuccess?: () => void; onFinish?: () => void }) => {

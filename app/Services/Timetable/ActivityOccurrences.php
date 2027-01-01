@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\TimetableActivity;
 use App\Models\User;
 use App\Services\Lessons\ScheduleOccurrences;
+use App\Support\SupportSessions\ReservedAreas;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -53,7 +54,8 @@ final class ActivityOccurrences
         /** @var Collection<int, TimetableActivity> $activities */
         $activities = TimetableActivity::query()
             ->where('user_id', $teacher->getKey())
-            ->with('schoolClass')
+            // Numa sessão de suporte, os participantes também: decidem quais são apoios (sem N+1).
+            ->with(ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT) ? ['schoolClass'] : ['schoolClass', 'participants'])
             ->orderBy('day_of_week')
             ->orderBy('starts_at')
             ->orderBy('id')

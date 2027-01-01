@@ -107,7 +107,7 @@ class PlanDowngradeTest extends TestCase
             'ai_strategies',
             'ai_reports',
             'calendar_import',
-            'data_backup_restore',
+            'data_backup_history',
         ] as $key) {
             $this->assertSame(
                 AccessState::Locked,
@@ -115,6 +115,17 @@ class PlanDowngradeTest extends TestCase
                 "«{$key}» não devia sobreviver a um downgrade em estado nenhum.",
             );
         }
+    }
+
+    /** Restoring a backup is in every plan: a downgrade to Base keeps it; only the history goes. */
+    #[Test]
+    public function the_restore_survives_a_downgrade_to_base(): void
+    {
+        $organization = $this->organization();
+        $this->downgrade($organization);
+
+        $this->assertSame(AccessState::Allowed, $this->state($organization, 'data_backup_restore'));
+        $this->assertSame(AccessState::Locked, $this->state($organization, 'data_backup_history'));
     }
 
     // ------------------------------------------------------- §19, promise 3

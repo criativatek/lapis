@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Actions\Characterisation\ApplyCharacterisationImport;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\SchoolClass;
+use App\Models\SupportMeasureCode;
 use App\Services\Audit\AuditLog;
 use App\Services\Characterisation\Import\BuildCharacterisationPreview;
+use App\Services\Characterisation\Import\CharacterisationImportRegime;
+use App\Services\Characterisation\Import\CharacterisationPreview;
 use App\Services\Characterisation\Import\Extraction\DocxTableExtractor;
 use App\Services\Characterisation\Import\Extraction\ExtractedCell;
 use App\Services\Characterisation\Import\Extraction\ExtractedRow;
@@ -14,10 +17,13 @@ use App\Services\Characterisation\Import\Extraction\ExtractedRowKind;
 use App\Services\Characterisation\Import\Extraction\ExtractedTable;
 use App\Services\Characterisation\Import\Extraction\ExtractedTableSource;
 use App\Services\Characterisation\Import\ReadCharacterisationTable;
+use App\Services\Characterisation\Import\TableGrid;
 use App\Services\Import\Tabular\UnreadableSpreadsheet;
 use App\Support\Characterisation\CharacterisationSection;
+use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -74,6 +80,7 @@ class CharacterisationImportController extends Controller
         private readonly ApplyCharacterisationImport $importer,
         private readonly AuditLog $audit,
         private readonly DocxTableExtractor $docxExtractor,
+        private readonly CharacterisationImportRegime $regimes,
     ) {}
 
     /**
@@ -163,7 +170,23 @@ class CharacterisationImportController extends Controller
             // collision: whatever the token is, it round-trips as a plain
             // string key. Decoded and validated in parseCorrectionsPayload().
             'corrections' => ['nullable', 'string', 'max:8000'],
+            // The wording the teacher chose for the measure letters, when the
+            // file reads differently under each (see CharacterisationImportRegime).
+            // Absent on the first call: the server suggests one.
+            'framework_code' => ['nullable', 'string', 'max:64'],
         ]);
+
+        $requestedFramework = null;
+
+        if (filled($data['framework_code'] ?? null)) {
+            $requestedFramework = $this->regimes->find($class, (string) $data['framework_code']);
+
+            if ($requestedFramework === null) {
+                throw ValidationException::withMessages([
+                    'framework_code' => __('Escolha uma das datas de documento indicadas.'),
+                ]);
+            }
+        }
 
         $pastedHtml = $data['pasted_html'] ?? null;
         $pastedText = $data['pasted_text'] ?? null;
@@ -234,10 +257,15 @@ class CharacterisationImportController extends Controller
             ? []
             : $this->parseCorrectionsPayload((string) $data['corrections']);
 
-        $preview = $this->builder->build($class, $grid, $corrections);
+        [$preview, $regime] = $this->previewUnderRegime($class, $grid, $corrections, $requestedFramework);
 
         return response()->json([
             'preview' => $preview->toArray(),
+            // The wording the measure letters were read by, the date they
+            // were read on, and — when the file reads differently under each
+            // wording — the choice to offer. Null only where the organization
+            // has no legal framework with letters to read.
+            'regime' => $regime,
             'source_kind' => $sourceKind,
             'original_filename' => $request->file('file')?->getClientOriginalName() ?? ($data['original_filename'] ?? null),
             // Populated only on the pasted-HTML/.docx paths, which go through
@@ -287,6 +315,87 @@ class CharacterisationImportController extends Controller
                 CharacterisationSection::cases(),
             ),
         ]);
+    }
+
+    /**
+     * Reads the file by every wording of the law and decides which reading
+     * the teacher is shown.
+     *
+     * A characterisation document does not say when it was written, and the
+     * measure letters mean different measures in each wording. So the file is
+     * read by all of them and the rows compared:
+     *
+     *  - nothing reads differently → nothing is asked, and the file is read as
+     *    it always was: by the wording in force today, dated today;
+     *  - some row reads differently → the teacher chooses, for the whole
+     *    import, when the document is from; until then the wording in force at
+     *    the start of the class's school year is suggested and shown.
+     *
+     * Either way the answer says which wording and which date were used, and
+     * carries a token binding them to this class, which the confirmation must
+     * return unchanged.
+     *
+     * @param  array<string, string>  $corrections
+     * @return array{0: CharacterisationPreview, 1: array<string, mixed>|null}
+     */
+    private function previewUnderRegime(SchoolClass $class, TableGrid $grid, array $corrections, ?InterventionLegalFramework $requested): array
+    {
+        $versions = $this->regimes->versions($class);
+
+        if ($versions === []) {
+            return [$this->builder->build($class, $grid, $corrections), null];
+        }
+
+        $previews = [];
+
+        foreach ($versions as $version) {
+            $previews[$version->code()] = $this->builder->build(
+                $class,
+                $grid,
+                $corrections,
+                $this->regimes->readingDate($class, $version),
+            );
+        }
+
+        $divergentRows = $this->regimes->divergentRows($previews);
+        $needsChoice = $divergentRows !== [];
+        $suggested = $this->regimes->suggested($class) ?? $versions[array_key_last($versions)];
+        $today = CarbonImmutable::today();
+
+        if ($requested !== null) {
+            $chosen = $requested;
+            $readingDate = $this->regimes->readingDate($class, $chosen);
+        } elseif ($needsChoice) {
+            $chosen = $suggested;
+            $readingDate = $this->regimes->readingDate($class, $chosen);
+        } else {
+            $chosen = $this->regimes->inForceToday($class) ?? $suggested;
+            $readingDate = $chosen->coversDate($today) ? $today : $this->regimes->readingDate($class, $chosen);
+        }
+
+        $readingDateString = $readingDate->toDateString();
+
+        return [$previews[$chosen->code()], [
+            'code' => $chosen->code(),
+            'label' => $this->regimes->optionLabel($chosen),
+            'wording' => $chosen->wording(),
+            'reading_date' => $readingDateString,
+            'reading_date_label' => $readingDate->format('d/m/Y'),
+            'needs_choice' => $needsChoice,
+            'divergent_row_count' => count($divergentRows),
+            'suggested_code' => $needsChoice ? $suggested->code() : null,
+            // Why that one is suggested: the start of the class's school year,
+            // or — when the year has not begun yet — today.
+            'suggested_because' => $this->regimes->schoolYearHasStarted($class) ? 'school_year_start' : 'today',
+            'options' => $needsChoice
+                ? array_map(fn (InterventionLegalFramework $version): array => [
+                    'code' => $version->code(),
+                    'label' => $this->regimes->optionLabel($version),
+                ], $versions)
+                : [],
+            'without_equivalent' => $this->regimes->withoutEquivalent($previews[$chosen->code()]),
+            'token' => $this->regimes->token($class, $chosen->code(), $readingDateString),
+        ]];
     }
 
     /**
@@ -601,7 +710,14 @@ class CharacterisationImportController extends Controller
             'decisions.*.annotations' => ['nullable', 'array', 'max:20'],
             'decisions.*.annotations.*' => ['array', 'max:12'],
             'decisions.*.annotations.*.*' => ['string', 'max:16'],
+            // The reading the preview showed — wording, date and the token
+            // that binds them to this class. See confirmedReading().
+            'framework_code' => ['nullable', 'string', 'max:64'],
+            'reading_date' => ['nullable', 'date_format:Y-m-d'],
+            'regime_token' => ['nullable', 'string', 'max:128'],
         ]);
+
+        $reading = $this->confirmedReading($class, $data);
 
         $result = $this->importer->apply(
             class: $class,
@@ -609,6 +725,8 @@ class CharacterisationImportController extends Controller
             sourceKind: $data['source_kind'],
             originalFilename: $data['original_filename'] ?? null,
             confirmedBy: $request->user(),
+            framework: $reading['framework'] ?? null,
+            readingDate: $reading['date'] ?? null,
         );
 
         $this->audit->record(
@@ -620,6 +738,7 @@ class CharacterisationImportController extends Controller
                 'class_id' => $class->id,
                 'batch_ulid' => $result['batch']->ulid,
                 'source_kind' => $data['source_kind'],
+                'legal_framework_code' => $result['batch']->legal_framework_code,
                 // Counts, never contents. What was written about which child is
                 // in the characterisation and its history; repeating it here
                 // would be a second store of the same sentences.
@@ -636,5 +755,89 @@ class CharacterisationImportController extends Controller
         return redirect()
             ->route('classes.characterisation.show', $class)
             ->with('status', __('Caracterização importada para :count alunos.', ['count' => $result['written']]));
+    }
+
+    /**
+     * The wording and date the preview read the file by, exactly as it said
+     * them — or a refusal.
+     *
+     * The measure codes in `decisions` were resolved by the preview under one
+     * wording. Writing them under another would store a measure by the wrong
+     * reading of the letter the school wrote, so the confirmation has to name
+     * the wording the preview used, with the token the preview signed for this
+     * class. Any difference — a token that does not match, a wording that no
+     * longer exists, a date outside it, a code that wording does not name — is
+     * refused, and the teacher is asked to preview again. Nothing is read
+     * "as of today" in its place.
+     *
+     * An import that carries no measure at all has nothing to read by a
+     * wording, so it may arrive without one (the text is written as it always
+     * was). One that does carry measures may not.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{framework: InterventionLegalFramework, date: CarbonImmutable}|null
+     */
+    private function confirmedReading(SchoolClass $class, array $data): ?array
+    {
+        $refusal = ValidationException::withMessages([
+            'regime' => __('A leitura das medidas já não corresponde à pré-visualização. Volte a pré-visualizar o ficheiro antes de confirmar.'),
+        ]);
+
+        if ($this->regimes->versions($class) === []) {
+            // No wording to read letters by — but a preview that named one
+            // was made under a framework that is no longer there. Writing
+            // its measures now would drop them in silence.
+            if (filled($data['regime_token'] ?? null) || filled($data['framework_code'] ?? null)) {
+                throw $refusal;
+            }
+
+            return null;
+        }
+
+        $carriesMeasures = false;
+
+        foreach ($data['decisions'] as $decision) {
+            if (($decision['measure_codes'] ?? []) !== []) {
+                $carriesMeasures = true;
+
+                break;
+            }
+        }
+
+        $code = $data['framework_code'] ?? null;
+        $date = $data['reading_date'] ?? null;
+        $token = $data['regime_token'] ?? null;
+
+        if (blank($code) && blank($date) && blank($token) && ! $carriesMeasures) {
+            return null;
+        }
+
+        if (! is_string($code) || ! is_string($date) || ! is_string($token) || ! $this->regimes->verify($class, $code, $date, $token)) {
+            throw $refusal;
+        }
+
+        $framework = $this->regimes->find($class, $code);
+        $readingDate = CarbonImmutable::parse($date)->startOfDay();
+
+        if ($framework === null || ! $framework->coversDate($readingDate)) {
+            throw $refusal;
+        }
+
+        foreach ($data['decisions'] as $decision) {
+            foreach (($decision['measure_codes'] ?? []) as $rawCode) {
+                $measure = SupportMeasureCode::tryFrom((string) $rawCode);
+
+                if ($measure !== null && $framework->levelFor($measure) === null) {
+                    throw ValidationException::withMessages([
+                        'regime' => __('A medida «:measure» não existe na redação escolhida (:wording). Volte a pré-visualizar o ficheiro antes de confirmar.', [
+                            'measure' => $measure->label(),
+                            'wording' => $framework->wording(),
+                        ]),
+                    ]);
+                }
+            }
+        }
+
+        return ['framework' => $framework, 'date' => $readingDate];
     }
 }

@@ -13,6 +13,10 @@ use Illuminate\Foundation\Http\FormRequest;
  *
  * A DATA É OBRIGATÓRIA porque uma linha `paid` sem ela contaria para a receita
  * total e cairia fora de todos os totais por período.
+ *
+ * UM PEDIDO EXPIRADO pede uma terceira resposta, `acknowledge_expired`: quem
+ * confirma diz que sabe que o prazo do pedido já passou. Sem ela, a ação recusa
+ * e o ecrã mostra o aviso com a data.
  */
 class ConfirmTransferRequest extends FormRequest
 {
@@ -22,6 +26,7 @@ class ConfirmTransferRequest extends FormRequest
         return [
             'amount' => ['required', 'numeric', 'min:0.01', 'max:100000'],
             'paid_at' => ['required', 'date'],
+            'acknowledge_expired' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -31,7 +36,13 @@ class ConfirmTransferRequest extends FormRequest
         return [
             'amount' => __('valor recebido'),
             'paid_at' => __('data em que o dinheiro entrou'),
+            'acknowledge_expired' => __('confirmação do pagamento depois do prazo'),
         ];
+    }
+
+    public function acknowledgesExpired(): bool
+    {
+        return $this->boolean('acknowledge_expired');
     }
 
     public function amountCents(): int

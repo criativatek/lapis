@@ -5,6 +5,7 @@ namespace App\Services\Usage\Insights;
 use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\Plan;
+use App\Support\InternalDemo\InternalDemo;
 use App\Support\Retention\RetentionPolicy;
 use App\Support\Usage\UsageCoverage;
 use App\Support\Usage\UsageSegment;
@@ -67,6 +68,8 @@ final class InsightsChrome
     private function accountOptions(): array
     {
         $accounts = Organization::query()
+            // A conta de demonstração interna não é uma conta a acompanhar (`InternalDemo`).
+            ->where('is_internal_demo', false)
             ->with('owner:id,name')
             ->get(['ulid', 'name', 'type', 'owner_id', 'usage_classification'])
             ->map(fn (Organization $organization): array => [
@@ -106,7 +109,7 @@ final class InsightsChrome
 
         $notes = [];
 
-        $unclassified = Organization::query()->where('usage_classification', 'unclassified')->count();
+        $unclassified = Organization::query()->where('usage_classification', 'unclassified')->where('is_internal_demo', false)->count();
 
         if ($unclassified > 0) {
             $notes[] = $unclassified === 1
@@ -158,6 +161,7 @@ final class InsightsChrome
             ->whereNull('anonymized_at')
             ->whereNull('usage_opted_out_at')
             ->whereNull('closure_requested_at')
+            ->whereNotIn('id', InternalDemo::memberIds())
             ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('usage_user_states')->whereColumn('usage_user_states.user_id', 'users.id'))
             ->count();
 

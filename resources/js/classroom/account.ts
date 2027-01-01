@@ -180,6 +180,8 @@ export const SYNC_MESSAGES = {
     expired:
         'A sessão terminou: a alteração à Sala de Aula não foi guardada. Depois de voltar a entrar, é preciso repeti-la.',
     refused: 'A alteração à Sala de Aula não foi aceite e não ficou guardada.',
+    legalAcceptance:
+        'Para guardar alterações à Sala de Aula, aceite primeiro as condições de utilização atualizadas. A alteração fica por guardar.',
 } as const;
 
 /**
@@ -194,7 +196,9 @@ export function createSyncQueue(
     notify: (message: string) => void,
     delays: readonly number[] = [5_000, 15_000, 30_000, 60_000],
 ) {
-    type Job = () => Promise<'done' | 'retry' | 'drop'>;
+    // `hold`: fica à cabeça, sem novas tentativas sozinhas, até uma alteração nova ou uma chamada a `retry()` (a página
+    // chama-o quando a ligação volta). A Sala de Aula ainda não tem ligação para aceitar as condições (docs/legal.md).
+    type Job = () => Promise<'done' | 'retry' | 'drop' | 'hold'>;
     const jobs: Job[] = [];
     let current: Promise<void> | null = null;
     let blocked = false;
@@ -228,7 +232,7 @@ export function createSyncQueue(
 
     async function run(): Promise<void> {
         while (jobs.length > 0 && !blocked) {
-            let outcome: 'done' | 'retry' | 'drop';
+            let outcome: 'done' | 'retry' | 'drop' | 'hold';
 
             try {
                 outcome = await jobs[0]();
@@ -239,6 +243,11 @@ export function createSyncQueue(
             if (outcome === 'retry') {
                 blocked = true;
                 scheduleRetry();
+                break;
+            }
+
+            if (outcome === 'hold') {
+                blocked = true;
                 break;
             }
 
@@ -283,7 +292,19 @@ export function createSyncQueue(
             return jobs.length;
         },
         /** Classifica uma falha e avisa uma vez. */
-        failure(status: number): 'retry' | 'drop' {
+        failure(status: number, data?: unknown): 'retry' | 'drop' | 'hold' {
+            // As condições de utilização por aceitar: o pedido não se perde em silêncio — fica na fila e diz porquê.
+            if (
+                status === 403 &&
+                typeof data === 'object' &&
+                data !== null &&
+                (data as { reason?: unknown }).reason === 'legal_acceptance'
+            ) {
+                notify(SYNC_MESSAGES.legalAcceptance);
+
+                return 'hold';
+            }
+
             if (status === 0 || status >= 500) {
                 if (!notified) {
                     notified = true;

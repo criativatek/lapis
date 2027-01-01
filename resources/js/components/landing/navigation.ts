@@ -63,4 +63,9 @@ export const RESOURCE_NAV: readonly LandingNavItem[] = [
         label: 'Grelha por domínios',
         href: '/recursos/grelha-de-avaliacao-por-dominios',
     },
+    // Não é um guia: o recurso facultativo para apresentar a plataforma à Direção.
+    {
+        label: 'Apresentar à minha escola',
+        href: '/recursos/apresentar-a-minha-escola',
+    },
 ];

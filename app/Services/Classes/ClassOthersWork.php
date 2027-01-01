@@ -25,6 +25,7 @@ use App\Models\ReportStatus;
 use App\Models\ReportType;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Support\Audit\PlatformAuthorship;
 use App\Support\Entitlements\Entitlements;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,8 +41,8 @@ use Illuminate\Support\Facades\DB;
  * criação e a alteração de um elemento de avaliação, a publicação das classificações —, lê o
  * acontecimento correspondente do registo de auditoria (`audit_events`), que é a única fonte
  * fiável dessa autoria. Da auditoria só se usa QUEM, QUANDO e SOBRE QUE OBJETO DA TURMA: nunca
- * o texto nem as propriedades, com uma exceção contada (quantas classificações foram
- * publicadas e de que período), e nunca um acontecimento cujo objeto quem lê não abriria.
+ * o texto nem as propriedades, com duas exceções contadas (quantas classificações foram
+ * publicadas e de que período; e se foi em acesso técnico, caso em que o autor é o suporte), e nunca um acontecimento cujo objeto quem lê não abriria.
  *
  * SÓ O QUE QUEM LÊ JÁ LÊ. Chega aqui quem leciona a turma sem ser observador
  * (`SchoolClassPolicy::viewOthersWork`). Todos os blocos são dados DA TURMA (§12.2), que essa
@@ -84,7 +85,18 @@ class ClassOthersWork
     /** Os tipos de relatório que `ReportPolicy::view` abre a quem leciona a turma. */
     private const CLASS_REPORT_TYPES = [ReportType::SchoolClass, ReportType::Student, ReportType::Records, ReportType::ClassHandover];
 
+    /** O «autor» do que foi feito em acesso técnico: nenhum utilizador tem este id. */
+    private const SUPPORT_AUTHOR_ID = 0;
+
     public function __construct(protected Entitlements $entitlements) {}
+
+    /** O autor de um acontecimento, sem o id do administrador num acesso técnico. */
+    private static function authorOf(AuditEvent $event): int
+    {
+        return isset($event->properties['acting_as_user_id'])
+            ? self::SUPPORT_AUTHOR_ID
+            : (int) $event->causer_id;
+    }
 
     /**
      * As substituições temporárias da turma, da mais recente para a mais antiga, com o
@@ -275,7 +287,9 @@ class ClassOthersWork
         $authors = [];
 
         foreach (array_keys($authorIds) as $id) {
-            $authors[(string) $id] = $names[$id] ?? null;
+            $authors[(string) $id] = $id === self::SUPPORT_AUTHOR_ID
+                ? PlatformAuthorship::SUPPORT_AUTHOR
+                : $names[$id] ?? null;
         }
 
         return [
@@ -303,12 +317,12 @@ class ClassOthersWork
             ->whereNotNull('causer_id')
             ->where('causer_id', '<>', $me)
             ->whereBetween('created_at', [$start, $end])
-            ->get(['subject_id', 'causer_id', 'created_at']);
+            ->get(['subject_id', 'causer_id', 'created_at', 'properties']);
 
         $summaryByLesson = [];
 
         foreach ($summaryEvents as $event) {
-            $summaryByLesson[(int) $event->subject_id][(int) $event->causer_id] = true;
+            $summaryByLesson[(int) $event->subject_id][self::authorOf($event)] = true;
         }
 
         /** @var EloquentCollection<int, Lesson> $lessons */
@@ -380,12 +394,12 @@ class ClassOthersWork
             ->whereNotNull('causer_id')
             ->where('causer_id', '<>', $me)
             ->whereBetween('created_at', [$start, $end])
-            ->get(['subject_id', 'causer_id', 'event']);
+            ->get(['subject_id', 'causer_id', 'event', 'properties']);
 
         $edits = [];
 
         foreach ($events as $event) {
-            $edits[(int) $event->subject_id][$event->event === 'instrument.created' ? 'Criado' : 'Alterado'][(int) $event->causer_id] = true;
+            $edits[(int) $event->subject_id][$event->event === 'instrument.created' ? 'Criado' : 'Alterado'][self::authorOf($event)] = true;
         }
 
         $scores = DB::table('student_item_scores')
@@ -544,7 +558,8 @@ class ClassOthersWork
             $periodId = $event->properties['period_id'] ?? null;
             $period = is_numeric($periodId) ? $periods->get((int) $periodId) : null;
             $scope = (string) ($event->properties['scope'] ?? ClassificationScope::Period->value);
-            $key = "{$periodId}|{$scope}|published|{$event->causer_id}";
+            $authorId = self::authorOf($event);
+            $key = "{$periodId}|{$scope}|published|{$authorId}";
 
             $groups[$key] ??= [
                 'period' => (string) ($period->label ?? 'Período'),
@@ -552,7 +567,7 @@ class ClassOthersWork
                 'label' => 'Publicadas',
                 'enrollments' => [],
                 'count' => 0,
-                'author_id' => (int) $event->causer_id,
+                'author_id' => $authorId,
                 'order' => ($period?->starts_on?->toDateString() ?? '').'|published',
             ];
             $groups[$key]['count'] += (int) ($event->properties['published'] ?? 0);

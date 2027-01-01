@@ -16,6 +16,7 @@ use App\Models\Student;
 use App\Models\StudentItemScore;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\Enrollments\FormerStudentsPayload;
 use App\Services\StudentEnrollmentService;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -527,5 +528,22 @@ class EnrollmentExceptionsTest extends TestCase
             ->fillFromRoster($this->formerEnrollment->fresh(), ['situation' => ['status' => 'left', 'status_reason' => null]]));
 
         $this->assertTrue($this->formerEnrollment->fresh()->acceptsNewAssessments());
+    }
+
+    #[Test]
+    public function the_history_never_names_the_technician_who_acted_through_technical_access(): void
+    {
+        $technician = User::factory()->create(['name' => 'Técnica Distintiva']);
+        $technician->forceFill(['is_platform_admin' => true, 'is_support_technician' => true])->save();
+
+        $this->actingAs($this->teacher)->withSession(['impersonator_id' => $technician->id])
+            ->post($this->lateUrl(), $this->justification())
+            ->assertSessionHasNoErrors();
+
+        $history = $this->inTenant(fn (): array => app(FormerStudentsPayload::class)->history($this->class));
+
+        $this->assertNotEmpty($history);
+        $this->assertSame(['Suporte técnico Lapispro'], array_values(array_unique(array_column($history, 'by'))));
+        $this->assertSame($technician->id, $this->inTenant(fn () => AuditEvent::where('event', 'enrollment.late_assessment_authorized')->sole()->causer_id));
     }
 }

@@ -10,6 +10,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Students\StudentLikeness;
+use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -151,6 +152,15 @@ class PossibleStudents
     {
         $organization = $this->currentOrganization->get();
 
+        // Em acesso técnico, a Educação Especial e Inclusão é reservada: só os alunos que vêm de
+        // turmas. Nem os que se leem por um acompanhamento, nem os que só existem por terem um
+        // (criados fora de uma turma).
+        if (! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT)) {
+            return $this->ownsPersonalAccount($user, $organization)
+                ? Student::query()->whereHas('enrollments')
+                : Student::query()->whereIn('id', $this->teachingEnrollments($user)->select('student_id'));
+        }
+
         if ($this->ownsPersonalAccount($user, $organization)) {
             return Student::query();
         }
@@ -216,7 +226,7 @@ class PossibleStudents
             ->pluck('student_id')
             ->all()));
 
-        $accompanied = array_flip(array_map(intval(...), Accompaniment::query()
+        $accompanied = ! ReservedAreas::canRead(ReservedAreas::ACCOMPANIMENT) ? [] : array_flip(array_map(intval(...), Accompaniment::query()
             ->current()
             ->forProfessional($user)
             ->whereIn('student_id', $ids)

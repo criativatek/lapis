@@ -237,9 +237,10 @@ os alunos, mas a que é excluída continua excluída em todos os contextos indiv
 a classificação é pelos códigos, não pelo alvo. A contagem de ocorrências
 disciplinares e a gravidade máxima **não** são enviadas aos contextos de IA
 genéricos (síntese, alertas e pontos positivos) enquanto não houver fundamento
-específico aprovado (`MeasureDisclosure::EVIDENCE_KINDS`). A única exceção é o
-`EvidenceDescriptionRewrite`, que recebe o rascunho de uma ocorrência escrito
-pelo professor, a pedido, passado por `FreeTextGuard`;
+específico aprovado (`MeasureDisclosure::EVIDENCE_KINDS`). A única exceção prevista era o
+`EvidenceDescriptionRewrite`, que receberia o rascunho de uma ocorrência escrito
+pelo professor, a pedido, passado por `FreeTextGuard`; está fechado no código
+(`AiUseCase::exclusion()`, §5c) e não envia nada;
 o painel e o que o professor consulta não mudam. A auditoria da sugestão de
 estratégias já não regista nenhuma contagem de estratégias excluídas.
 
@@ -279,12 +280,12 @@ religiosa — não segue, e o contexto fica sem a linha «Disciplina», igual pa
 qualquer nome excluído. Na reescrita de relatórios, um nome de disciplina fora da
 lista segue como marcador.
 
-**Mínimo de evidência das análises de turma.** As duas análises de turma
-(Estatística e Resultados) exigem o mesmo mínimo — três alunos com resultado no
-período (`ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT`) —, verificado no serviço
-(`ClassAnalyst::hasEnoughEvidence`, `ResultsAnalyst::hasEnoughEvidence`). Abaixo
-dele nada é enviado: com um ou dois alunos, a média da turma é o resultado de um
-aluno.
+**Mínimo de evidência das análises de turma.** A análise dos Resultados exige três
+alunos com resultado no período (`ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT`); a da
+Estatística, que só envia valores agregados, exige cinco
+(`ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT`), e cada média dela só segue com
+cinco alunos por trás. Ambos verificados no serviço (`ClassAnalyst::hasEnoughEvidence`,
+`ResultsAnalyst::hasEnoughEvidence`). Abaixo do mínimo nada é enviado.
 
 **Secção «Comportamento e atitude» no relatório individual.** É um juízo sobre a
 conduta de um aluno concreto, com a observação livre do professor: não é
@@ -544,6 +545,7 @@ capabilities que nunca controlou.
 | `PedagogicalAnalysis` | `ai_pedagogical_analysis` |
 | `AssessmentAnalysis` | `ai_assessment` |
 | `FollowupSynthesis` | `ai_followup` |
+| `IndividualResultsAnalysis` | `ai_followup` |
 | `PedagogicalStrategySuggestion` | `ai_strategies` |
 | `ReportSectionRewrite` | `ai_reports` |
 | `EvidenceDescriptionRewrite` | `ai_reports` |
@@ -559,14 +561,18 @@ A regra comum: **só chega ao motor o que um `AiContext` nomeou campo a campo**,
 com nomes de alunos substituídos por «Aluno A», e **nada que revele uma
 necessidade, uma condição de saúde ou um contexto familiar** — nem em texto livre
 (recusa), nem em campos estruturados (generalização ou exclusão, ver §2). Esta
-tabela é a referência do que cada uma envia **desde a 0.293.0**.
+tabela é a referência do que cada uma envia **desde a 0.293.0**. As linhas de
+`FollowupSynthesis` e `EvidenceDescriptionRewrite` descrevem o contexto que o
+código monta, mas **ambas estão fechadas no código** (§5c): hoje não chega nada
+delas a um motor.
 
 | `AiUseCase` | O que sai | O que não sai |
 |---|---|---|
 | `HelpAnswer` | a pergunta (passou por `FreeTextGuard`: nomes, apelidos e palavras desconhecidas com maiúscula → `[nome removido]`; categoria especial → recusada) e até 3 artigos do Centro de Ajuda | nada sobre alunos, turmas ou medidas |
-| `PedagogicalAnalysis` | estatísticas agregadas da turma (distribuição, médias, até 30 linhas pseudonimizadas por resultado) | nomes, números de processo, qualquer indicação de medida, adaptação ou perfil |
+| `PedagogicalAnalysis` | **só valores agregados da turma** (`ClassAnalysisContext`): disciplina por `SubjectLabels`, ano, «Período N», tipo e tamanho da escala, níveis por menção habitual ou «Nível N», médias, distribuição, evolução e valores por domínio («Domínio N»). Mínimo de 5 alunos com resultado; um domínio ou a evolução só com 5 resultados. Se uma contagem de um grupo (distribuição e sucesso, juntos; evolução; sucesso por domínio) — ou o seu complemento, ou a diferença entre os totais que descrevem os mesmos alunos — for 1 ou 2, nenhum número do grupo segue («não mostrada (há contagens pequenas)»), nem o nível mais frequente; uma contagem isolada pequena → «menos de 3»; duas contagens dos mesmos alunos nunca seguem a 1 ou 2 de distância — os totais (com resultado, turma, níveis, sucesso e comparáveis) são comparados entre si; o «sem resultado» só segue para a turma, **nunca por domínio**; uma cobertura parcial de 1 ou 2 é omitida quando um domínio sem valores a fixaria; cada média com 5 alunos por trás; valores 0–100 à unidade, **exceto o sucesso por domínio**, que segue sempre num de quatro escalões («menos de 25%», «25 a 49%», «50 a 74%», «75% ou mais») e o «25 a 49%» não segue quando, com 5 alunos com resultado e «menos de 3» sem resultado, fixaria quantos são estes | qualquer linha por aluno, mínimos e máximos individuais, nome da turma, da escola, do período ou da escala, datas, identificadores, qualquer indicação de medida, adaptação ou perfil |
 | `AssessmentAnalysis` | resultados do período, por domínio e instrumento, pseudonimizados | idem |
 | `FollowupSynthesis` | disciplina, ano, período, resultados e evolução, resultados por domínio (nome do domínio filtrado), autoavaliação (direção, nunca a diferença), contagem de registos **só dos tipos que se podem nomear** (sem «Apoio» nem «Contacto») e o seu total, e, por intervenção **autorizada** (as excluídas não existem para o pedido, nem nos totais), a **família genérica** do tipo, domínio, estado, **mês** de início, eficácia registada e nº de revisões; as frases factuais construídas para o motor (`forAi()`), sem título de intervenção | descrição de registos, título, objetivo, motivo ou notas de uma intervenção, a designação de qualquer medida, o nível legal, as adaptações da avaliação, objetivos, acompanhamento, colaboração, perfil pedagógico, caderno |
+| `IndividualResultsAnalysis` | factos numerados sobre os resultados **de um aluno** (`BuildResultsEvidence`): disciplina e ano normalizados, «Momento N», «Domínio N» ou designação habitual, «Aprendizagem N», «Elemento N» com o tipo de sistema, valores e variações já calculados e as limitações. Só a pedido do professor, a média da turma, com pelo menos 5 alunos com resultado nesse valor, arredondada e sem contagens | nome ou pseudónimo, turma, datas, títulos, texto das questões, rótulos escritos pela escola, registos, medidas, intervenções, autoavaliação, classificação, outros alunos |
 | `PedagogicalStrategySuggestion` | domínio (filtrado), finalidade, uma frase factual, as **famílias genéricas** das estratégias já aplicadas (nada sobre as excluídas, nem que existem), e o objetivo do professor (texto livre protegido, ou recusado) | título e objetivo de estratégias anteriores, a designação do catálogo, o aluno |
 | `ReportSectionRewrite` | o texto de uma secção rescrevível, com valores e nomes em marcadores e passada a `FreeTextGuard` (a designação de uma medida retirada recusa o pedido) | as secções de medidas, de síntese de acompanhamento e de passagem de testemunho nunca são rescrevíveis, nem `interventions_summary`, `student_records`, `class_records`, `records_summary` e `records_distribution`, que compõem contagens de medidas ou de registos por tipo, incluindo disciplinares, apoio e contacto (`SectionCatalogue::NOT_REWRITABLE`) |
 | `EvidenceDescriptionRewrite` | a descrição de uma ocorrência, com nomes em marcadores e passada a `FreeTextGuard` | o resto do registo |
@@ -707,13 +713,19 @@ desligado.** Grava-se em Admin → Inteligência Artificial (só `platform-admin
 
 - reescrita da descrição de ocorrências e síntese de acompanhamento (`AiUseCase::exclusion()`);
 - qualquer turma ou pedido do Ensino Superior;
-- turmas de apoio e acompanhamento especializado.
+- turmas de apoio e acompanhamento especializado;
+- `IndividualResultsAnalysis` fora da organização de demonstração interna (`AiUseCase::isInternalDemoOnly()`),
+  ligado ou não o interruptor.
 
 **Quem acrescentar um serviço que lê uma turma passa `class:` no `AiAsk`** — é o que a exclusão lê.
 Um ecrã pergunta `isAvailableFor($useCase, $class)`, não `isAvailable($capability)`.
 
 **Fornecedores:** só os de `lapis.ai.approved_providers` (hoje, a Anthropic) recebem pedidos ou o catálogo;
-os outros dão `provider_not_approved` e não se podem escolher no backoffice. As exclusões acima não dependem
+os outros dão `provider_not_approved` e não se podem escolher no backoffice. Um fornecedor aprovado só recebe
+pedidos a partir da data da versão da lista de subcontratantes que o identifica (`AiProviderListing`, as mesmas
+condições que `LegalDocuments::subprocessors()`, sem a pré-visualização): antes dela, ou sem data, dá
+`provider_not_listed` (também na credencial de administração, no catálogo de modelos e na experiência de outro motor), a recusa fica registada com esse motivo, e o backoffice recusa ligar a IA ou mudar para esse fornecedor. O motor simulado
+não é um fornecedor. As exclusões acima não dependem
 do fornecedor, do modelo nem da configuração. O conteúdo clínico é recusado por `FreeTextGuard` e as medidas
 reservadas ficam fora dos contextos (`MeasureDisclosure`), antes de qualquer fornecedor.
 
@@ -828,9 +840,13 @@ Nenhuma deve ser tomada em código sem falar com o responsável do produto
    decisões comerciais por tomar. `AiPoolQuotaTest` prova que o mecanismo morde
    assim que alguém escrever um número.
 2. **Consentimento por organização.** Dívida herdada do ADR-0006 §2: configurar
-   o motor é decisão do operador da instalação; uma escola dentro dela não tem
-   forma de recusar. Continua por resolver, e a fatia AI-complete alargou o
-   número de funcionalidades a que se aplica.
+   o motor é decisão do operador da instalação. Uma organização pode hoje ficar
+   sem IA, a pedido, por uma exceção de módulo (`organization_module_overrides`,
+   `enabled = false`, escrita pela nossa equipa: não há ecrã nem comando para
+   isso) em todas as chaves de cada capacidade
+   (`AiCapability::moduleKeys()`); `AiGateway::isEntitled` respeita-a também para
+   as contas sem plano. O que continua por fazer é a escola poder fazê-lo sozinha,
+   num interruptor seu.
 3. **Validação jurídica da descrição da IA.** A secção «Inteligência
    artificial» da Política e duas passagens do Acordo de Tratamento de Dados
    foram reescritas na 0.86.0 para descreverem o comportamento real — ver
@@ -917,3 +933,36 @@ Exceção exclusivamente comercial e financeira, configurada só no servidor por
 **Aviso informativo.** Com `LAPIS_AI_BUDGET_EXEMPT_ALERT_CENTS`, um registo `ai.budget_exempt_alert` a 1×, 2×, … do valor, uma vez por múltiplo e por mês. Não bloqueia.
 
 **Limites conhecidos.** Os preços são os de tabela do ficheiro de configuração e têm de ser mantidos; escalões por volume de contexto não são modelados. A fatura do fornecedor segue o relógio e o câmbio dele; um limite de gasto na consola do fornecedor é uma segunda barreira recomendável. `isAvailable()` não consulta o orçamento: o botão aparece e o pedido é recusado com a mensagem.
+
+## Desligar a IA de uma organização, a pedido
+
+Uma organização pode pedir que a IA fique desligada. O efeito usa o que já existia: uma exceção
+`organization_module_overrides` com `enabled = false` numa chave de IA faz o `AiGateway::isEntitled` recusar o pedido
+(`not_entitled` no registo de uso), mesmo a uma conta excecionada e mesmo com uma concessão temporária. Quando TODAS as
+chaves de uma capacidade estão fechadas por exceções DESTE BOTÃO (motivo fixo), o motivo devolvido ao ecrã é `organization_off`
+(`AiUnavailable::ORGANIZATION_OFF`), e todos os ecrãs de IA mostram «A IA está desligada nesta organização, a pedido.» em
+vez de «não está incluída no plano».
+
+- **Onde:** Backoffice, ficha comercial da conta, «Inteligência artificial» → «Desligar a IA nesta organização» / «Voltar
+  a ligar a IA» (só administradores da plataforma; motivo obrigatório). No servidor:
+  `php artisan lapis:organization-ai --organization=<ULID ou id> --off|--on --reason="…" [--operator-id=N] [--apply]`
+  (sem `--apply` só descreve; nunca imprime nomes nem emails).
+- **O que escreve** (`App\Actions\Ai\SwitchOrganizationAi`): numa só transação, as exceções desligadas nas sete chaves que
+  dão acesso a um motor — `help_assistant`, `ai_pedagogical_analysis`, `ai_assessment`, `ai_followup`, `ai_strategies`,
+  `ai_reports` e a histórica `ai_assistance` —, com o motivo fixo «IA desligada a pedido da organização». As chaves de
+  administração (`ai_governance`, `ai_institutional_pool`) não mudam.
+- **O que havia antes volta.** Há uma exceção por módulo e organização; se já existia uma numa destas chaves (uma
+  concessão, uma exceção desligada à mão), o seu estado fica no evento de desligar e é reposto ao ligar; desligar outra
+  vez herda o que o desligar anterior guardou. As exceções que só existiam por esta ação são retiradas. As chaves derivam
+  do catálogo (`AiCapability::metered()`). Uma capacidade nova fica aberta nas organizações já desligadas (que aparecem
+  como «parcial») até se desligar outra vez: quem a acrescentar escreve também uma migração que a feche nelas.
+- **Estado no Backoffice**, derivado do que está aplicado: desligada por este botão (`off`), parcial (alguma chave fechada
+  por esta ação ou por outra exceção) ou a seguir o plano. Se, ao ligar, outras exceções continuarem a fechar alguma chave,
+  o aviso diz quantas e o trilho regista «Pedido de desligar a IA retirado», e não «IA disponível outra vez».
+- **Idempotente:** desligar o que já está desligado, ou ligar o que não foi desligado por aqui, não escreve nada.
+- **Auditoria:** `ai.organization_switched_off` e `ai.organization_switched_on`, com o motivo, o canal e as exceções
+  anteriores nas propriedades. O dono da conta lê só «IA desligada nesta organização, a pedido» (ou «IA disponível outra
+  vez nesta organização») na auditoria da organização, «por Lapispro», e nos ecrãs de IA a frase acima; o motivo e o autor
+  ficam no Backoffice. O motivo não deve ter nomes de pessoas: fica num trilho que não se anonimiza.
+- **Âmbito:** desliga a organização, não as pessoas — quem tiver também uma conta pessoal continua com a IA dela. A página
+  do Plano ainda mostra como ativas as concessões de IA que a exceção bloqueia.

@@ -57,7 +57,7 @@ class ManualLessonNumberPortabilityTest extends TestCase
 
         $backup = $this->backupUpload();
         $json = $this->backupJson($backup);
-        $this->assertSame(60, $json['schema_version']);
+        $this->assertSame(62, $json['schema_version']);
 
         $rows = collect($json['lessons'])->keyBy('lesson_number');
         $this->assertSame(12, $rows[11]['lesson_number_end']);
@@ -255,7 +255,7 @@ class ManualLessonNumberPortabilityTest extends TestCase
 
     private function uploadIntoAs(Organization $organization, User $actor, UploadedFile $file): DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 

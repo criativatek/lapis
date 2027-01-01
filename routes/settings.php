@@ -4,10 +4,13 @@ use App\Http\Controllers\Settings\AiConnectionController;
 use App\Http\Controllers\Settings\CheckoutController;
 use App\Http\Controllers\Settings\EducationLevelsController;
 use App\Http\Controllers\Settings\LapisPresenceController;
+use App\Http\Controllers\Settings\LegalAcceptancesController;
 use App\Http\Controllers\Settings\PlanController;
+use App\Http\Controllers\Settings\PresentToSchoolController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SchoolIdentityController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\TrialNoticeController;
 use App\Http\Controllers\Settings\UsageMetricsController;
 use App\Http\Middleware\EnsureEducationLevelsPage;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -18,6 +21,12 @@ Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+
+    // «Condições aceites»: o histórico das aceitações e o texto exato de cada uma (TransversalAcceptance).
+    Route::get('settings/condicoes-aceites', [LegalAcceptancesController::class, 'index'])->name('settings.legal-acceptances.index');
+    Route::get('settings/condicoes-aceites/{legalAcceptance}/{document}', [LegalAcceptancesController::class, 'show'])
+        ->whereIn('document', ['terms', 'processing', 'privacy', 'subprocessors'])
+        ->name('settings.legal-acceptances.show');
     // Contador próprio (prefixo): não partilha o limite com outras rotas de 6 por minuto.
     Route::patch('settings/profile', [ProfileController::class, 'update'])
         ->middleware('throttle:6,1,profile-update')
@@ -33,6 +42,10 @@ Route::middleware(['auth'])->group(function () {
     // como o encerramento: atua sempre sobre a pessoa autenticada. Sem
     // `verified`: opor-se nunca pode depender de confirmar o email.
     Route::put('settings/usage-metrics', [UsageMetricsController::class, 'update'])->name('settings.usage-metrics.update');
+
+    // «Apresentar o LÁPISPRO à minha escola»: facultativo, em todos os planos, só leitura. Sem
+    // `verified` nem módulo — é o mesmo recurso que a página pública dá a quem não tem conta.
+    Route::get('settings/apresentar-a-minha-escola', PresentToSchoolController::class)->name('settings.present-to-school');
 
     // A presença do «Lápis»: preferência da própria pessoa (404 com o interruptor desligado).
     Route::put('settings/lapis-presence', [LapisPresenceController::class, 'update'])->name('settings.lapis-presence.update');
@@ -53,6 +66,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // never one resolved from the URL.
     Route::get('settings/plan', [PlanController::class, 'edit'])->name('settings.plan.edit');
     Route::post('settings/plan/trial', [PlanController::class, 'activateTrial'])->name('settings.plan.activate-trial');
+    // «Dispensar» um aviso de fim do período experimental: só a etapa em vigor, sempre a da
+    // organização em curso. O aviso continua em Configurações › Plano.
+    Route::post('settings/plan/trial-notice/{stage}/dismissal', [TrialNoticeController::class, 'dismiss'])
+        ->whereIn('stage', ['seven_days', 'three_days', 'one_day', 'ended'])
+        ->middleware('throttle:20,1,trial-notice')
+        ->name('settings.plan.trial-notice.dismiss');
 
     // Resgatar um voucher `free_until` — o único tipo sem quantia, e por isso
     // sem checkout. O plano-alvo vem do corpo, explícito e validado; o código

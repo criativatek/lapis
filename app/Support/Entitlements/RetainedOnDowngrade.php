@@ -46,7 +46,7 @@ namespace App\Support\Entitlements;
  *     A read-only AI capability is a contradiction: there is nothing to read,
  *     only a call to make.
  *   - `calendar_import`, `correction_grid_import`, `inovar_export`,
- *     `template_sharing`, `self_assessment_links`, `data_backup_restore` —
+ *     `template_sharing`, `self_assessment_links`, `data_backup_history` —
  *     ways of getting data in or out, not places data lives. What each one
  *     produced (the calendar, the results, the self-assessments, the export
  *     file) is reached through a Base capability and is untouched by losing

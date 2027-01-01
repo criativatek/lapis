@@ -184,6 +184,10 @@ function run(): void {
         </div>
 
         <AiNotice v-if="ai.available" class="mt-2" />
+        <!-- Antes de pedir, e não só depois: diz o que vai sair. -->
+        <p v-if="ai.available" class="mt-1 text-xs text-muted-foreground" data-test="ai-aggregated-notice">
+            São enviados apenas valores agregados da turma.
+        </p>
 
         <p
             v-if="!ai.available"
@@ -198,7 +202,7 @@ function run(): void {
             data-test="ai-too-little-evidence"
         >
             Ainda não há resultados suficientes neste período para uma análise —
-            são necessários pelo menos 3 alunos com resultado.
+            são necessários pelo menos 5 alunos com resultado.
         </p>
 
         <div aria-live="polite" :aria-busy="analysing">
@@ -304,7 +308,7 @@ function run(): void {
                     </ul>
                 </div>
 
-                <AiDisclosure pseudonymised />
+                <AiDisclosure aggregated />
             </div>
         </div>
     </section>
