@@ -10,10 +10,12 @@ use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
 use App\Models\ClassCharacterisation;
+use App\Models\ClassificationScope;
 use App\Models\DescriptorDimension;
 use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\EnrollmentCharacterisation;
+use App\Models\EvaluationSheetExport;
 use App\Models\Instrument;
 use App\Models\InstrumentType;
 use App\Models\Intervention;
@@ -31,6 +33,7 @@ use App\Models\ReportType;
 use App\Models\ResultState;
 use App\Models\Scale;
 use App\Models\SchoolClass;
+use App\Models\SheetMomentKind;
 use App\Models\StudentIdentity;
 use App\Models\Subject;
 use App\Models\SubjectParticipation;
@@ -38,6 +41,7 @@ use App\Models\SubjectParticipationReason;
 use App\Models\SupportMeasureCode;
 use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
+use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\CurrentPeriod;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\ProfileBuilder;
@@ -50,6 +54,7 @@ use App\Services\StudentEnrollmentService;
 use App\Support\Interventions\InterventionAuditProperties;
 use App\Support\Interventions\LegalFrameworkResolver;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
 
 /**
  * O cenário pedagógico ALARGADO da conta de demonstração interna: o que se junta à «7.º A»
@@ -118,7 +123,26 @@ class InternalDemoScenario
         'turma_biologia_10', 'elementos_biologia_10', 'relatorio_biologia_10',
         'turma_pequena', 'elementos_turma_pequena', 'relatorio_turma_pequena', 'plnm',
         'turma_apoio', 'caracterizacoes', 'medidas_inclusao', 'descritores', 'relatorio_aluno',
+        'turma_evolucao', 'elementos_evolucao', 'turma_um_aluno', 'elementos_um_aluno',
+        'turma_ano_anterior', 'elementos_ano_anterior',
     ];
+
+    /**
+     * As turmas que mostram a leitura da evolução de um aluno: três momentos (duas intercalares
+     * guardadas e o período em curso) no 1.º período, e uma turma com um só aluno.
+     */
+    public const EVOLUTION_CLASS = '8.º A';
+
+    public const SINGLE_CLASS = '8.º B';
+
+    /**
+     * Uma turma do ano letivo ANTERIOR, já arquivada, com os dois semestres avaliados: é o que deixa
+     * ver a evolução ao longo de vários períodos sem inventar resultados em datas futuras.
+     */
+    public const PREVIOUS_CLASS = '7.º C';
+
+    /** As intercalares guardadas, pela ordem: uma depois do 1.º elemento, outra depois do 2.º. */
+    public const INTERIM_LABELS = ['Intercalar 1 (demonstração)', 'Intercalar 2 (demonstração)'];
 
     public function __construct(
         protected ClassService $classes,
@@ -155,6 +179,17 @@ class InternalDemoScenario
         $state['caracterizacoes'] = $this->characterisationsComplete($year);
         $state['medidas_inclusao'] = $this->measuresComplete($year);
         $state['descritores'] = $teacher !== null && $this->descriptorsComplete($teacher);
+
+        foreach ($this->evolutionSpecs() as $key => $spec) {
+            $class = $this->findClass($year, $spec['label'], $spec['subject_code']);
+            $state['turma_'.$key] = $class !== null && $class->enrollments()->exists();
+            $state['elementos_'.$key] = $class !== null && $this->missingInstruments($class, $year, $spec) === [];
+        }
+
+        $previous = AcademicYear::query()->where('label', $this->previousYearLabel($year))->first();
+        $past = $previous === null ? null : $this->findClass($previous, self::PREVIOUS_CLASS, 'MAT7');
+        $state['turma_ano_anterior'] = $past !== null && $past->enrollments()->exists();
+        $state['elementos_ano_anterior'] = $past !== null && $this->missingInstruments($past, $previous, $this->previousYearSpec()) === [];
 
         $math = $this->findClass($year, self::MATH_CLASS, 'MAT5');
         $student = $math === null ? null : $this->enrollmentAt($math, self::STUDENT_REPORT_POSITION);
@@ -196,6 +231,249 @@ class InternalDemoScenario
         if ($student !== null && $this->draftStudentReport($student) === null) {
             app(CreateReport::class)->forStudent(enrollment: $student, author: $teacher, period: $current, title: self::STUDENT_REPORT_TITLE);
         }
+
+        // Sempre no fim: a numeração dos alunos que já existiam não se mexe.
+        $this->evolution($year, $teacher);
+        $this->previousYear($year, $teacher);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // A evolução de um aluno
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Cada elemento novo é criado e, se for um dos dois primeiros, o momento é guardado logo a
+     * seguir, como um professor faria numa intercalar. Nada é acrescentado a uma turma já completa.
+     */
+    protected function evolution(AcademicYear $year, User $teacher): void
+    {
+        $period = $this->firstPeriod($year);
+
+        foreach ($this->evolutionSpecs() as $key => $spec) {
+            $class = $this->classWithStudents($year, $spec, $teacher);
+
+            foreach ($spec['instruments'] as $index => $instrument) {
+                $one = [...$spec, 'instruments' => [$instrument]];
+
+                if ($this->missingInstruments($class, $year, $one) === []) {
+                    continue;
+                }
+
+                $this->instruments($class, $year, $one, $teacher);
+
+                if ($key === 'evolucao' && isset(self::INTERIM_LABELS[$index])) {
+                    $this->interim($class, $period, self::INTERIM_LABELS[$index], $instrument['offset'], $teacher);
+                }
+            }
+
+            // Um relatório em rascunho, como cada turma escolar da conta.
+            if ($this->draftClassReport($class) === null) {
+                app(CreateReport::class)->forClass(class: $class, author: $teacher, period: $this->currentPeriod($year), title: ProvisionInternalDemoAccount::REPORT_TITLE);
+            }
+        }
+    }
+
+    protected function interim(SchoolClass $class, AcademicPeriod $period, string $label, int $offset, User $teacher): void
+    {
+        if (EvaluationSheetExport::query()->where('class_id', $class->id)->where('moment_label', $label)->exists()) {
+            return;
+        }
+
+        app(CaptureEvaluationSheet::class)->capture(
+            class: $class,
+            period: $period,
+            scope: ClassificationScope::Period,
+            momentLabel: $label,
+            effectiveAt: Carbon::parse($this->scenarioDate($period, $offset)),
+            author: $teacher,
+            moment: SheetMomentKind::Interim,
+        );
+    }
+
+    /**
+     * 8.º A, Matemática, três elementos no 1.º período:
+     *  n.º 1 sobe de momento para momento; n.º 2 desce; n.º 3 tem domínios muito diferentes;
+     *  n.º 4 entra depois do 2.º elemento (um só elemento e entrada tardia); n.º 5 tem elementos
+     *  incompletos (uma falta e uma pergunta por avaliar); n.º 6 mantém-se.
+     * 8.º B tem um único aluno: não há colegas com quem comparar.
+     *
+     * @return array<string, ClassSpec>
+     */
+    protected function evolutionSpecs(): array
+    {
+        $profile = [
+            'name' => 'Matemática – 8.º Ano (demonstração)',
+            'scale' => 'Escala 1 a 5',
+            'grade_levels' => ['8.º'],
+            'domains' => [
+                ['name' => 'Números e Operações', 'weight' => '40'],
+                ['name' => 'Álgebra', 'weight' => '30'],
+                ['name' => 'Geometria e Medida', 'weight' => '30'],
+            ],
+        ];
+        $element = fn (string $title, int $offset, array $labels, array $marks): array => [
+            'title' => $title, 'type' => 'TEST', 'purpose' => 'summative', 'counts' => true,
+            'period' => 'first', 'offset' => $offset, 'total' => 100,
+            'items' => [
+                ['code' => '1', 'label' => $labels[0], 'points' => 40, 'domains' => ['Números e Operações' => 100]],
+                ['code' => '2', 'label' => $labels[1], 'points' => 30, 'domains' => ['Álgebra' => 100]],
+                ['code' => '3', 'label' => $labels[2], 'points' => 30, 'domains' => ['Geometria e Medida' => 100]],
+            ],
+            'marks' => $marks,
+        ];
+        $row = fn (int $first, int $second, int $third): array => ['1' => $first, '2' => $second, '3' => $third];
+        $labels = ['Potências e raízes', 'Equações do 1.º grau', 'Teorema de Pitágoras'];
+
+        return [
+            'evolucao' => [
+                'label' => self::EVOLUTION_CLASS, 'grade_level' => '8.º', 'subject_code' => 'MAT8', 'subject_name' => 'Matemática',
+                'profile' => $profile, 'roster' => 6, 'late' => [4 => 55],
+                'instruments' => [
+                    $element('Teste 1 – Evolução (demonstração)', 20, $labels, [
+                        1 => $row(18, 12, 13), 2 => $row(34, 26, 25), 3 => $row(36, 20, 9),
+                        5 => $row(26, 18, 17), 6 => $row(27, 21, 20),
+                    ]),
+                    $element('Teste 2 – Evolução (demonstração)', 45, $labels, [
+                        1 => $row(25, 17, 17), 2 => $row(28, 20, 19), 3 => $row(37, 19, 8),
+                        5 => ResultState::Absent->value, 6 => $row(27, 20, 21),
+                    ]),
+                    $element('Teste 3 – Evolução (demonstração)', 75, $labels, [
+                        1 => $row(33, 24, 23), 2 => $row(20, 13, 12), 3 => $row(38, 21, 8),
+                        4 => $row(29, 16, 18), 5 => ['1' => 24, '3' => 16], 6 => $row(27, 21, 20),
+                    ]),
+                ],
+            ],
+            'um_aluno' => [
+                'label' => self::SINGLE_CLASS, 'grade_level' => '8.º', 'subject_code' => 'MAT8', 'subject_name' => 'Matemática',
+                'profile' => $profile, 'roster' => 1, 'late' => [],
+                'instruments' => [
+                    $element('Ficha 1 – Um só aluno (demonstração)', 25, $labels, [1 => $row(30, 14, 19)]),
+                ],
+            ],
+        ];
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // O ano letivo anterior
+    // ---------------------------------------------------------------------------------------------
+
+    protected function previousYearLabel(AcademicYear $year): string
+    {
+        $start = (int) $year->starts_on->format('Y') - 1;
+
+        return $start.'/'.($start + 1);
+    }
+
+    /**
+     * O ano anterior, encerrado: nunca passa a ser «o ano em curso», e está dentro dos anos que a
+     * retenção guarda. Se já existir (a conta atravessou um ano), fica como está.
+     */
+    protected function previousAcademicYear(AcademicYear $year): AcademicYear
+    {
+        $start = (int) $year->starts_on->format('Y') - 1;
+        $previous = AcademicYear::query()->firstOrCreate(
+            ['label' => $this->previousYearLabel($year)],
+            ['starts_on' => "{$start}-09-14", 'ends_on' => ($start + 1).'-06-30', 'status' => 'closed', 'country_code' => 'PT'],
+        );
+
+        if ($previous->periods()->count() === 0) {
+            $previous->periods()->createMany([
+                ['label' => '1.º Semestre', 'kind' => 'semester', 'sequence' => 1, 'starts_on' => "{$start}-09-14", 'ends_on' => ($start + 1).'-01-29', 'status' => 'closed'],
+                ['label' => '2.º Semestre', 'kind' => 'semester', 'sequence' => 2, 'starts_on' => ($start + 1).'-02-01', 'ends_on' => ($start + 1).'-06-16', 'status' => 'closed'],
+            ]);
+        }
+
+        return $previous;
+    }
+
+    /**
+     * Cria a turma, os seus quatro elementos e a intercalar, o relatório em rascunho e, no fim,
+     * arquiva-a: um ano que já passou não ocupa o limite de turmas ativas. Nada é acrescentado a uma
+     * turma já completa.
+     */
+    protected function previousYear(AcademicYear $year, User $teacher): void
+    {
+        $previous = $this->previousAcademicYear($year);
+        $spec = $this->previousYearSpec();
+        $class = $this->findClass($previous, $spec['label'], $spec['subject_code']);
+
+        if ($class !== null && $this->missingInstruments($class, $previous, $spec) === []) {
+            return;
+        }
+
+        $class = $this->classWithStudents($previous, $spec, $teacher);
+
+        foreach ($spec['instruments'] as $index => $instrument) {
+            $one = [...$spec, 'instruments' => [$instrument]];
+
+            if ($this->missingInstruments($class, $previous, $one) === []) {
+                continue;
+            }
+
+            $this->instruments($class, $previous, $one, $teacher);
+
+            // A intercalar do 1.º semestre, depois do primeiro elemento.
+            if ($index === 0) {
+                $this->interim($class, $this->firstPeriod($previous), self::INTERIM_LABELS[0], $instrument['offset'], $teacher);
+            }
+        }
+
+        if ($this->draftClassReport($class) === null) {
+            app(CreateReport::class)->forClass(class: $class, author: $teacher, period: $this->periodFor($previous, 'second'), title: ProvisionInternalDemoAccount::REPORT_TITLE);
+        }
+
+        $class->forceFill(['archived_at' => now()])->save();
+    }
+
+    /**
+     * 7.º C, Matemática: n.º 1 sobe ao longo do ano; n.º 2 desce; n.º 3 tem domínios muito diferentes;
+     * n.º 4 mantém-se; n.º 5 faltou a um elemento.
+     *
+     * @return ClassSpec
+     */
+    protected function previousYearSpec(): array
+    {
+        $labels = ['Frações e decimais', 'Expressões algébricas', 'Áreas de figuras planas'];
+        $element = fn (string $title, string $period, int $offset, array $marks): array => [
+            'title' => $title, 'type' => 'TEST', 'purpose' => 'summative', 'counts' => true,
+            'period' => $period, 'offset' => $offset, 'total' => 100,
+            'items' => [
+                ['code' => '1', 'label' => $labels[0], 'points' => 40, 'domains' => ['Números e Operações' => 100]],
+                ['code' => '2', 'label' => $labels[1], 'points' => 30, 'domains' => ['Álgebra' => 100]],
+                ['code' => '3', 'label' => $labels[2], 'points' => 30, 'domains' => ['Geometria e Medida' => 100]],
+            ],
+            'marks' => $marks,
+        ];
+        $row = fn (int $first, int $second, int $third): array => ['1' => $first, '2' => $second, '3' => $third];
+
+        return [
+            'label' => self::PREVIOUS_CLASS, 'grade_level' => '7.º', 'subject_code' => 'MAT7', 'subject_name' => 'Matemática',
+            'profile' => [
+                'name' => 'Matemática – 7.º Ano (demonstração, ano anterior)',
+                'scale' => 'Escala 1 a 5',
+                'grade_levels' => ['7.º'],
+                'domains' => [
+                    ['name' => 'Números e Operações', 'weight' => '40'],
+                    ['name' => 'Álgebra', 'weight' => '30'],
+                    ['name' => 'Geometria e Medida', 'weight' => '30'],
+                ],
+            ],
+            'roster' => 5, 'late' => [],
+            'instruments' => [
+                $element('Teste 1 – Ano anterior (demonstração)', 'first', 25, [
+                    1 => $row(15, 11, 12), 2 => $row(33, 25, 24), 3 => $row(35, 19, 10), 4 => $row(25, 19, 18), 5 => $row(22, 16, 17),
+                ]),
+                $element('Teste 2 – Ano anterior (demonstração)', 'first', 90, [
+                    1 => $row(21, 15, 16), 2 => $row(29, 21, 20), 3 => $row(36, 20, 9), 4 => $row(24, 19, 19), 5 => ResultState::Absent->value,
+                ]),
+                $element('Teste 3 – Ano anterior (demonstração)', 'second', 40, [
+                    1 => $row(28, 20, 20), 2 => $row(23, 16, 16), 3 => $row(37, 18, 9), 4 => $row(25, 18, 19), 5 => $row(24, 18, 18),
+                ]),
+                $element('Teste 4 – Ano anterior (demonstração)', 'second', 100, [
+                    1 => $row(34, 25, 24), 2 => $row(18, 12, 11), 3 => $row(38, 19, 8), 4 => $row(25, 19, 18), 5 => $row(26, 19, 20),
+                ]),
+            ],
+        ];
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -1122,7 +1400,11 @@ class InternalDemoScenario
 
     protected function periodFor(AcademicYear $year, string $which): AcademicPeriod
     {
-        return $which === 'current' ? $this->currentPeriod($year) : $this->firstPeriod($year);
+        return match ($which) {
+            'current' => $this->currentPeriod($year),
+            'second' => $year->periods()->orderBy('sequence')->skip(1)->firstOrFail(),
+            default => $this->firstPeriod($year),
+        };
     }
 
     protected function firstPeriod(AcademicYear $year): AcademicPeriod

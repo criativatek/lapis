@@ -4,6 +4,7 @@ namespace App\Services\Ai\Gateway;
 
 use App\Models\SchoolClass;
 use App\Support\Navigation\HigherEducationContext;
+use App\Support\Tenancy\CurrentOrganization;
 
 /**
  * O que nunca chega a um motor de IA nesta fase, esteja o que estiver ligado.
@@ -19,7 +20,9 @@ use App\Support\Navigation\HigherEducationContext;
  *     feito no contexto do superior);
  *   - turmas de apoio (acompanhamento especializado da Educação Especial);
  *   - um pedido sobre uma turma que não diz qual é (`AiUseCase::requiresClass()`),
- *     por exemplo um relatório de registos de «Todas as turmas».
+ *     por exemplo um relatório de registos de «Todas as turmas»;
+ *   - os casos de uso ainda só de demonstração (`AiUseCase::isInternalDemoOnly()`)
+ *     fora da organização de demonstração interna, ligado ou não o interruptor.
  *
  * O conteúdo clínico ou de outra categoria especial em texto escrito à mão é
  * recusado antes disto, por `FreeTextGuard`, no serviço que o recebe.
@@ -33,6 +36,8 @@ class AiExclusions
     public const SPECIAL_EDUCATION = 'special_education';
 
     public const UNKNOWN_CLASS = 'unknown_class';
+
+    public const INTERNAL_DEMO_ONLY = 'internal_demo_only';
 
     public function __construct(protected HigherEducationContext $higherEducation) {}
 
@@ -54,9 +59,27 @@ class AiExclusions
         }
 
         if ($class === null) {
+            // Um caso de uso só de demonstração exige sempre a turma: sem ela não se sabe de quem é.
             return $useCase->requiresClass() ? self::UNKNOWN_CLASS : null;
         }
 
-        return $class->is_support_class === true ? self::SPECIAL_EDUCATION : null;
+        if ($class->is_support_class === true) {
+            return self::SPECIAL_EDUCATION;
+        }
+
+        return $useCase->isInternalDemoOnly() && ! $this->isInternalDemoClass($class) ? self::INTERNAL_DEMO_ONLY : null;
+    }
+
+    /**
+     * A organização corrente é a de demonstração interna e a turma é dela. Falha
+     * fechado: sem organização resolvida, ou com uma turma de outra, é não.
+     */
+    protected function isInternalDemoClass(SchoolClass $class): bool
+    {
+        $tenancy = app(CurrentOrganization::class);
+
+        return $tenancy->isResolved()
+            && $tenancy->get()->isInternalDemo()
+            && (int) $class->organization_id === (int) $tenancy->id();
     }
 }

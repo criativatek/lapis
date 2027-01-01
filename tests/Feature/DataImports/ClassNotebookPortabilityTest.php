@@ -749,6 +749,9 @@ class ClassNotebookPortabilityTest extends TestCase
         $this->assertEmpty(array_intersect($clones->pluck('ulid')->all(), collect($originals)->pluck('ulid')->all()));
         $this->assertSame(0, $clones->firstWhere('title', 'Combinado com a turma')?->lock_version);
 
+        // A turma restaurada numa instituição fica sem professor; só quem a leciona escreve nela, por isso atribui-se.
+        $this->inTenant($destination, fn () => SchoolClass::query()->firstOrFail()->teachers()->attach($this->teacher, ['role' => 'owner']));
+
         // Second restore of the same file: nothing to create.
         $second = $this->uploadInto($this->rewriteBackup($file, fn (array $json): array => $json), $this->teacher, $destination);
         $secondPlan = $this->planFor($second, $this->teacher, $destination);

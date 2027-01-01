@@ -69,8 +69,15 @@ Regras (`CorrectSubscriptionPayment::markInternalTest()`):
   origina aparecem «por Lapispro» (`InternalTestAudit`); o nome, o email e o id do administrador não saem. As libertações
   levam `properties.internal_test_payment_ulid`. A exportação dos dados não inclui o autor de nenhum evento. O autor real
   continua em `causer_id` e no Backoffice (alterações comerciais da ficha da conta, incluindo a libertação da reserva de
-  voucher). Os outros eventos comerciais (anular, reembolsar, registar pagamento, condição
-  comercial, plano) mantêm o nome de quem os fez;
+  voucher);
+- **o autor neutro não é só do teste interno** (`App\Support\Audit\PlatformAuthorship`). Aparecem «por Lapispro»: registar ou
+  reembolsar um pagamento, a condição comercial, a confirmação depois do prazo e a de um voucher, os apagamentos assistidos e
+  todos os eventos `admin.*`. O início e o fim de um acesso técnico, e o que for feito durante ele, aparecem «por Suporte
+  técnico Lapispro». Nos eventos que o cliente também pode executar (`commercial.*`, `capability.*`, `privacy.*`) decide a
+  marca `properties.platform_actor`, gravada no momento do ato: verdadeira no Backoffice, ou quando quem age administra a
+  plataforma e não pertence à organização; quem age como utilizador continua identificado pelo nome. Só as linhas anteriores à
+  marca se avaliam na leitura. As limpezas automáticas de reservas gravam-se sem autor. É só apresentação: `causer_id` e o
+  Backoffice não mudam;
 - o lugar de Membro Fundador ainda por confirmar reservado **por este pedido** e a reserva de voucher que ele segurava são
   libertados, com a mesma indicação neutra (eventos próprios);
 - é um estado final: não se anula, não se reembolsa, não se confirma, e o modelo recusa qualquer mudança de estado a partir dele;

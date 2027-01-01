@@ -45,7 +45,7 @@ class WritableClassesTest extends TestCase
     }
 
     #[Test]
-    public function the_teacher_and_the_head_keep_the_same_rows(): void
+    public function the_teacher_keeps_the_rows_and_the_head_who_does_not_teach_does_not(): void
     {
         [$institution, $head, $teacher] = $this->people();
         [$theirs, $theirEnrollment] = $this->classWith($institution, $teacher, '7.º A');
@@ -55,7 +55,8 @@ class WritableClassesTest extends TestCase
         $this->archivedClassIn($institution, $teacher);
 
         $this->assertSame($rows, $this->enforce($institution, $teacher, $rows));
-        $this->assertSame($rows, $this->enforce($institution, $head, $rows));
+        $refused = $this->enforce($institution, $head, $rows);
+        $this->assertSame(['invalid', self::NOT_TAUGHT], [$refused['lesson_summaries'][0]['classification'], $refused['lesson_summaries'][0]['reason']]);
     }
 
     #[Test]

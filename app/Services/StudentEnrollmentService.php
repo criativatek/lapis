@@ -114,6 +114,10 @@ class StudentEnrollmentService
         return DB::transaction(function () use ($class, $student, $enrolledOn, $status, $statusReason): Enrollment {
             $status ??= EnrollmentStatus::Active->value;
 
+            // A organização primeiro e só depois a turma — a mesma ordem de quem reativa ou ativa uma
+            // turma (`ClassService::reopening()`): sem bloqueios cruzados, e a contagem lê-se depois.
+            $organization = $this->lockOrganization();
+
             SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->first();
 
             if ($class->activeEnrollments()->where('student_id', $student->getKey())->exists()) {
@@ -131,11 +135,6 @@ class StudentEnrollmentService
             if ($status === EnrollmentStatus::Active->value && $this->isHigherEducationUnit($class)) {
                 $this->experimentalLimit->assertRoom($class, (int) $student->getKey());
             } elseif ($status === EnrollmentStatus::Active->value) {
-                $organization = Organization::query()
-                    ->whereKey($this->currentOrganization->id())
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
                 if (! $this->limits->studentIsCounted($organization, (int) $student->getKey())) {
                     $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveStudents);
                 }

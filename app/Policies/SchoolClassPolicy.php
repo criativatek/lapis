@@ -202,6 +202,16 @@ class SchoolClassPolicy
     }
 
     /**
+     * Pedir uma leitura com IA sobre um aluno desta turma: gasta pedidos, por isso é de quem a
+     * leciona sem ser observador. Não escreve nada na turma, e vale numa turma arquivada, que
+     * continua consultável.
+     */
+    public function requestAiReading(User $user, SchoolClass $class): bool
+    {
+        return $this->hasWriteRole($user, $class);
+    }
+
+    /**
      * Preparar a síntese de passagem de testemunho da turma (E15-6): quem a leciona sem
      * ser observador. Não é uma escrita na turma — é um documento do próprio autor,
      * composto do que ele já pode ler —, por isso segue a regra dos relatórios da turma

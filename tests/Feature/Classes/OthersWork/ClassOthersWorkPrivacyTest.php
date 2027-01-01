@@ -20,6 +20,7 @@ use App\Models\Subject;
 use App\Models\TeacherAbsenceReason;
 use App\Models\TeacherStrikeSituation;
 use App\Models\TimetableActivity;
+use App\Models\User;
 use App\Services\Audit\AuditLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -211,5 +212,28 @@ class ClassOthersWorkPrivacyTest extends TestCase
         ));
 
         $this->assertStringNotContainsString(self::SECRET, $this->titularPage());
+    }
+
+    #[Test]
+    public function what_was_done_through_technical_access_carries_neither_the_name_nor_the_id_of_the_technician(): void
+    {
+        $technician = User::factory()->create(['name' => 'Técnica Distintiva']);
+        $lesson = $this->taughtLesson($this->substitute, '2027-01-12 09:00:00');
+        $instrument = $this->instrument();
+        $properties = ['acting_as_user_id' => $this->substitute->id];
+
+        $this->audited('lesson.summary_saved', $lesson, $technician, $properties);
+        $this->audited('instrument.updated', $instrument, $technician, $properties);
+        $this->audited('classification.published', $this->class, $technician, $properties + ['period_id' => $this->period->id, 'published' => 2]);
+
+        $response = $this->othersWorkPage($this->titular)->assertOk();
+        $work = $response->viewData('page')['props']['work'];
+
+        $this->assertSame('Suporte técnico Lapispro', $work['authors']['0']);
+        $this->assertArrayNotHasKey((string) $technician->id, $work['authors']);
+        $this->assertContains(0, array_column($work['lessons'][0]['acts'], 'author_id'));
+        $this->assertSame([0], array_column($work['instruments'][0]['acts'], 'author_id'));
+        $this->assertSame([0], array_column($work['classifications'], 'author_id'));
+        $this->assertStringNotContainsString($technician->name, (string) $response->getContent());
     }
 }

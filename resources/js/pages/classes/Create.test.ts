@@ -89,11 +89,11 @@ describe('classes/Create — quota (limit) error', () => {
         const wrapper = mountPage();
 
         classForm().errors.limit =
-            'Atingiu o limite de 8 turmas ativas do seu plano. Os dados existentes são mantidos — para criar outra, reduza primeiro o número de turmas ativas.';
+            'Atingiu o limite de 8 turmas ativas do seu plano. Os dados existentes são mantidos — para criar outra, arquive primeiro uma turma ou mude de plano.';
         await wrapper.vm.$nextTick();
 
         expect(wrapper.text()).toContain(
-            'Atingiu o limite de 8 turmas ativas do seu plano. Os dados existentes são mantidos — para criar outra, reduza primeiro o número de turmas ativas.',
+            'Atingiu o limite de 8 turmas ativas do seu plano. Os dados existentes são mantidos — para criar outra, arquive primeiro uma turma ou mude de plano.',
         );
     });
 });

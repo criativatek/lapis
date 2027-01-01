@@ -80,6 +80,7 @@ use App\Services\Reporting\Export\PdfRenderer;
 use App\Services\Reporting\Export\ReportDocumentBuilder;
 use App\Services\Timetable\ActivitySessionsXlsxWriter;
 use App\Support\Assessment\DecisionScale;
+use App\Support\Audit\PlatformAuthorship;
 use App\Support\Backup\BackupImages;
 use App\Support\ExperimentalAreas\ExperimentalAreaRecords;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
@@ -1470,7 +1471,7 @@ class GenerateDataExport
             $events->map(fn ($event): array => [
                 $event->created_at->toDateTimeString(),
                 $event->event,
-                $event->summary,
+                PlatformAuthorship::visibleSummary($event),
             ]),
         ));
     }

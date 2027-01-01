@@ -421,20 +421,21 @@ class ClassAnalysisContextTest extends TestCase
 
         $domains = $this->fields($statistics)['Por domínio'];
 
-        $this->assertStringContainsString('Domínio 1: média 58, acumulada não mostrada, evolução não mostrada, sucesso não mostrado, sem resultado 0', $domains);
+        $this->assertStringContainsString('Domínio 1: média 58, acumulada não mostrada, evolução não mostrada, sucesso não mostrado', $domains);
         $this->assertStringNotContainsString('1.6', $domains);
         $this->assertStringContainsString('Oralidade: menos de 5 resultados, valores não mostrados', $domains);
         $this->assertStringNotContainsString('70', $domains);
 
         $statistics['domain_statistics'][1] = [...$statistics['domain_statistics'][1], 'students_with_result' => 5, 'accumulated_students_with_result' => 5,
             'evolution_comparable_count' => 5, 'placed' => 5, 'succeeded' => 5, 'students_without_result' => 7];
-        $this->assertStringContainsString('Oralidade: média 70, acumulada 71, evolução 1, sucesso 100%, sem resultado 7', $this->fields($statistics)['Por domínio']);
+        $this->assertStringContainsString('Oralidade: média 70, acumulada 71, evolução 1, sucesso 75% ou mais', $this->fields($statistics)['Por domínio']);
     }
 
     #[Test]
     public function a_partial_coverage_count_never_gives_back_one_or_two_students(): void
     {
-        $statistics = $this->statistics();
+        // One domain only, with figures: no second fact beside the partial count.
+        $statistics = $this->withDomains([0]);
         $statistics['summary']['partial_coverage_count'] = 11;
         $this->assertArrayNotHasKey('Resultados com cobertura parcial', $this->fields($statistics));
 
@@ -444,6 +445,514 @@ class ClassAnalysisContextTest extends TestCase
         $statistics['summary']['students_without_result'] = 2;
         $this->assertSame('menos de 3', $this->fields($statistics)['Alunos sem resultado']);
         $this->assertArrayNotHasKey('Alunos na turma', $this->fields($statistics));
+    }
+
+    /**
+     * Students without a result in a domain are among the ones with partial
+     * coverage, so the two counts together would give a small one away: the
+     * request is the same whatever a domain is missing.
+     */
+    #[Test]
+    public function the_students_without_a_result_in_a_domain_never_travel(): void
+    {
+        $requests = [];
+
+        foreach ([[0, 0], [2, 0], [3, 0], [4, 4], [7, 1]] as [$first, $second]) {
+            $statistics = $this->withDomains([$first, $second]);
+            $statistics['summary']['partial_coverage_count'] = 5;
+            $requests[] = $rendered = $this->rendered($statistics);
+
+            $this->assertStringNotContainsString('sem resultado', explode('Por domínio', $rendered, 2)[1]);
+            $this->assertStringContainsString('Alunos sem resultado: 0', $rendered);
+            $this->assertStringContainsString('Resultados com cobertura parcial: 5', $rendered);
+        }
+
+        $this->assertCount(1, array_unique($requests));
+    }
+
+    #[Test]
+    public function the_class_without_result_count_travels_exact_or_as_less_than_three(): void
+    {
+        foreach ([0 => '0', 1 => 'menos de 3', 2 => 'menos de 3', 3 => '3', 4 => '4'] as $without => $expected) {
+            $statistics = $this->withDomains([$without + 1]);
+            $statistics['summary']['students_without_result'] = $without;
+
+            $this->assertSame($expected, $this->fields($statistics)['Alunos sem resultado']);
+        }
+    }
+
+    /**
+     * Only the negative side is one apart (4 on the negative level, 3 without
+     * success): 20 on the levels, 16 classified, 13 with success on 16 positive.
+     */
+    #[Test]
+    public function the_negative_side_of_the_two_readings_never_differs_by_one_or_two(): void
+    {
+        $this->assertTwoReadings([4, 6, 5, 5], [13, 3], collapsed: true);
+        $this->assertTwoReadings([4, 6, 5, 5], [12, 4], collapsed: false);
+    }
+
+    /**
+     * Only the positive side is one apart (12 on the positive levels, 13 with
+     * success): 8 on the negative level and 4 without success.
+     */
+    #[Test]
+    public function the_positive_side_of_the_two_readings_never_differs_by_one_or_two(): void
+    {
+        $this->assertTwoReadings([8, 4, 4, 4], [13, 4], collapsed: true);
+        $this->assertTwoReadings([8, 4, 4, 4], [12, 4], collapsed: false);
+    }
+
+    #[Test]
+    public function the_comparable_students_are_compared_with_every_other_total(): void
+    {
+        // 16 with a result, 12 on the levels, 13 comparable: one apart.
+        $statistics = $this->classOf([4, 4, 4], 16, 0);
+        $statistics['evolution'] = [...$statistics['evolution'], 'progressed' => 7, 'stable' => 3, 'regressed' => 3, 'comparable' => 13];
+
+        $fields = $this->fields($statistics);
+
+        $this->assertStringContainsString('Insuficiente: 4 aluno(s)', $fields['Distribuição pela escala']);
+        $this->assertSame(ClassAnalysisContext::COLLAPSED, $fields['Evolução']);
+    }
+
+    #[Test]
+    public function a_domain_success_rate_always_travels_as_one_of_four_bands(): void
+    {
+        foreach (['0.0' => 'menos de 25%', '24.9' => 'menos de 25%', '25.0' => '25 a 49%', '49.9' => '25 a 49%',
+            '50.0' => '50 a 74%', '74.9' => '50 a 74%', '75.0' => '75% ou mais', '100.0' => '75% ou mais'] as $rate => $band) {
+            $statistics = $this->withDomains([0]);
+            $statistics['domain_statistics'][0] = [...$statistics['domain_statistics'][0], 'succeeded' => 9, 'placed' => 12, 'success_rate' => (string) $rate];
+
+            $this->assertStringEndsWith('sucesso '.$band, $this->fields($statistics)['Por domínio'], (string) $rate);
+        }
+    }
+
+    /** «62%» can only be 5 in 8; «50 a 74%» is any number of students. */
+    #[Test]
+    public function a_domain_success_rate_travels_whatever_the_students_it_is_over(): void
+    {
+        $statistics = $this->withDomains([1, 3]);
+        $statistics['summary']['students_with_result'] = 9;
+        $statistics['summary']['partial_coverage_count'] = 3;
+        $statistics['distribution'] = $this->bands([3, 3, 3, 0]);
+        $statistics['summary']['success'] = ['succeeded' => 6, 'failed' => 3, 'placed' => 9, 'rate' => '66.7', 'failure_rate' => '33.3'];
+        $statistics['evolution'] = [];
+
+        foreach ([0 => [5, 8, '62.5'], 1 => [3, 6, '50.0']] as $index => [$succeeded, $placed, $rate]) {
+            $statistics['domain_statistics'][$index] = [...$statistics['domain_statistics'][$index], 'succeeded' => $succeeded, 'placed' => $placed, 'success_rate' => $rate];
+        }
+
+        $domains = $this->fields($statistics)['Por domínio'];
+
+        $this->assertSame(2, substr_count($domains, 'sucesso 50 a 74%'));
+        $this->assertStringNotContainsString('62', $domains);
+    }
+
+    /**
+     * 5 with a result and «menos de 3» without: «25 a 49%» needs 7 students or
+     * more, so it would say that exactly 2 have no result.
+     */
+    #[Test]
+    public function a_domain_success_band_never_fixes_the_students_without_a_result(): void
+    {
+        // [with a result, without, students the rate is over, succeeded, rate, what travels]
+        $cases = [
+            [5, 2, 7, 3, '42.9', 'não mostrado'],
+            [5, 1, 8, 3, '37.5', 'não mostrado'],
+            [5, 2, 5, 0, '0.0', 'menos de 25%'],
+            [5, 2, 6, 3, '50.0', '50 a 74%'],
+            [5, 2, 8, 8, '100.0', '75% ou mais'],
+            [5, 3, 7, 3, '42.9', '25 a 49%'],
+            [6, 2, 8, 3, '37.5', '25 a 49%'],
+        ];
+
+        foreach ($cases as [$withResult, $without, $placed, $succeeded, $rate, $expected]) {
+            $statistics = $this->withDomains([$without]);
+            $statistics['summary']['students_with_result'] = $withResult;
+            $statistics['summary']['students_without_result'] = $without;
+            $statistics['domain_statistics'][0] = [...$statistics['domain_statistics'][0], 'students_with_result' => 5,
+                'succeeded' => $succeeded, 'placed' => $placed, 'success_rate' => $rate];
+
+            $this->assertStringEndsWith('sucesso '.$expected, $this->fields($statistics)['Por domínio'], "{$withResult}/{$without}/{$placed}");
+        }
+    }
+
+    #[Test]
+    public function a_domain_success_rate_needs_five_students_behind_it(): void
+    {
+        foreach ([4 => 'não mostrado', 5 => '75% ou mais'] as $placed => $expected) {
+            $statistics = $this->withDomains([0]);
+            // No small cell either way: everyone succeeded.
+            $statistics['domain_statistics'][0] = [...$statistics['domain_statistics'][0], 'succeeded' => $placed, 'placed' => $placed, 'success_rate' => '100.0'];
+
+            $this->assertStringEndsWith('sucesso '.$expected, $this->fields($statistics)['Por domínio'], (string) $placed);
+        }
+    }
+
+    /**
+     * The smallest population of each band, recalculated from the floor and the
+     * small cell: a band is withheld exactly when, beside «menos de 3» without a
+     * result, that minimum fixes the count (the largest small count above the
+     * students with a result, or more).
+     */
+    #[Test]
+    public function the_withheld_band_follows_from_the_smallest_population_of_each_band(): void
+    {
+        $smallest = [];
+
+        for ($placed = ClassAnalysisContext::MINIMUM_RESULTS_PER_FIGURE; $placed <= 40; $placed++) {
+            for ($succeeded = 0; $succeeded <= $placed; $succeeded++) {
+                if (! ClassAnalysisContext::hasSmall([$succeeded], $placed)) {
+                    $smallest[$this->bandOfRate($succeeded, $placed)] ??= [$succeeded, $placed];
+                }
+            }
+        }
+
+        $this->assertCount(4, $smallest);
+        $largestSmall = ClassAnalysisContext::SMALL_CELL - 1;
+        $withheld = 0;
+
+        foreach ($smallest as $band => [$succeeded, $placed]) {
+            for ($withResult = ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT; $withResult <= 10; $withResult++) {
+                $statistics = $this->withDomains([$largestSmall]);
+                $statistics['summary']['students_with_result'] = $withResult;
+                $statistics['summary']['students_without_result'] = $largestSmall;
+                $statistics['domain_statistics'][0] = [...$statistics['domain_statistics'][0], 'succeeded' => $succeeded, 'placed' => $placed,
+                    'success_rate' => number_format($succeeded / $placed * 100, 1, '.', '')];
+                $fixes = $placed - $withResult >= $largestSmall;
+                $withheld += (int) $fixes;
+
+                $this->assertStringEndsWith('sucesso '.($fixes ? 'não mostrado' : $band), $this->fields($statistics)['Por domínio'], "{$band}, {$withResult}, mínimo {$placed}");
+            }
+        }
+
+        $this->assertGreaterThan(0, $withheld);
+    }
+
+    private function bandOfRate(int $succeeded, int $placed): string
+    {
+        return match (true) {
+            $succeeded * 4 < $placed => 'menos de 25%',
+            $succeeded * 2 < $placed => '25 a 49%',
+            $succeeded * 4 < $placed * 3 => '50 a 74%',
+            default => '75% ou mais',
+        };
+    }
+
+    /** 6 with a result, at most 4 in the domain, at most 2 partial: exactly 2. */
+    #[Test]
+    public function a_small_partial_coverage_is_omitted_beside_a_domain_without_figures_that_would_fix_it(): void
+    {
+        // [with a result, domain with result, partial, what travels]
+        $cases = [
+            [6, 4, 1, null],
+            [6, 4, 2, null],
+            [6, 0, 2, null],
+            [9, 4, 2, null],
+            [6, 6, 2, 'menos de 3'],
+            [5, 4, 2, 'menos de 3'],
+            [12, 4, 5, '5'],
+        ];
+
+        foreach ($cases as [$withResult, $domainWith, $partial, $expected]) {
+            $statistics = $this->withDomains([0, 0]);
+            $statistics['summary']['students_with_result'] = $withResult;
+            $statistics['summary']['partial_coverage_count'] = $partial;
+            $statistics['domain_statistics'][1]['students_with_result'] = $domainWith;
+
+            $this->assertSame($expected, $this->fields($statistics)['Resultados com cobertura parcial'] ?? null, "{$withResult}/{$domainWith}/{$partial}");
+        }
+    }
+
+    /**
+     * PROPERTY, OVER RANDOM CLASSES (5 to 45 students, 1 to 5 domains, results
+     * missing at random, some domains hardly assessed, some students who no
+     * longer attend but count in the domains): simulate students, aggregate them
+     * as the read model does, and read the request back. No difference between two
+     * counts of the same students — sent, or derivable from what is sent — is 1 or
+     * 2, and no domain's success band fixes the students outside it at 1 or 2.
+     */
+    #[Test]
+    public function no_difference_between_sent_counts_is_one_or_two_in_random_classes(): void
+    {
+        mt_srand(20270101);
+
+        $classes = 4000;
+        $partialSent = $placedSent = $placedWithheld = $evolutionSent = $successSent = $partialGuarded = 0;
+
+        for ($class = 0; $class < $classes; $class++) {
+            [$statistics, $domains] = $this->randomClass();
+            $fields = $this->fields($statistics);
+            $label = 'turma '.$class.': '.json_encode($fields, JSON_UNESCAPED_UNICODE);
+            $sent = fn (string $name): ?int => isset($fields[$name]) && ctype_digit($fields[$name]) ? (int) $fields[$name] : null;
+
+            $withResult = $sent('Alunos com resultado');
+            $without = $sent('Alunos sem resultado');
+            $partial = $sent('Resultados com cobertura parcial');
+            $comparable = $sent('Evolução: alunos comparáveis');
+            $lines = $fields['Por domínio'] ?? '';
+
+            $this->assertStringNotContainsString('sem resultado', $lines, $label);
+            $this->assertNotContains($without, [1, 2], $label);
+            $this->assertNotContains($partial, [1, 2], $label);
+
+            // Every total of students the request gives or lets be derived.
+            $totals = ['com resultado' => $withResult];
+
+            if ($without !== null) {
+                $totals['turma'] = $withResult + $without;
+            }
+
+            $cells = [];
+
+            if ($fields['Distribuição pela escala'] !== ClassAnalysisContext::COLLAPSED) {
+                preg_match_all('/: (\d+) aluno\(s\)/u', $fields['Distribuição pela escala'], $bandMatches);
+                $bandCounts = array_map('intval', $bandMatches[1]);
+                $totals['níveis'] = array_sum($bandCounts);
+                $totals['sucesso'] = $sent('Com sucesso (alunos)') + $sent('Sem sucesso (alunos)');
+                $cells = [...$bandCounts, $sent('Com sucesso (alunos)'), $sent('Sem sucesso (alunos)')];
+                // The two readings of each side of the scale.
+                $this->assertNotContains(abs($bandCounts[0] - $sent('Sem sucesso (alunos)')), [1, 2], $label);
+                $this->assertNotContains(abs($totals['níveis'] - $bandCounts[0] - $sent('Com sucesso (alunos)')), [1, 2], $label);
+                $placedSent++;
+            } else {
+                $placedWithheld++;
+            }
+
+            if ($comparable !== null) {
+                $totals['comparáveis'] = $comparable;
+                array_push($cells, $sent('Evolução: progrediram (alunos)'), $sent('Evolução: mantiveram (alunos)'), $sent('Evolução: regrediram (alunos)'));
+                $evolutionSent++;
+            }
+
+            // Never a figure: one of the four bands, or nothing.
+            preg_match_all('/sucesso ([^|]+?)(?= \||$)/u', $lines, $rates);
+            $shown = array_values(array_filter($domains, fn (array $domain): bool => $domain['with'] >= 5));
+            $this->assertCount(count($shown), $rates[1], $label);
+
+            foreach ($shown as $index => $domain) {
+                if ($rates[1][$index] === 'não mostrado') {
+                    continue;
+                }
+
+                $this->assertSame($this->bandOfRate($domain['succeeded'], $domain['placed']), $rates[1][$index], $label);
+                $successSent++;
+
+                // Whatever the receiver can deduce from the band. The rate is over
+                // the accumulated reading, so it may be over MORE students than have
+                // a result: up to the class, as far as the request says how big it is.
+                $possibleWithout = $without !== null ? [$without]
+                    : ($fields['Alunos sem resultado'] === 'menos de 3' ? [1, 2] : []);
+                $outside = $fits = [];
+
+                foreach ($possibleWithout as $missing) {
+                    for ($over = 5; $over <= $withResult + $missing; $over++) {
+                        for ($succeeded = 0; $succeeded <= $over; $succeeded++) {
+                            if (! ClassAnalysisContext::hasSmall([$succeeded], $over) && $this->bandOfRate($succeeded, $over) === $rates[1][$index]) {
+                                $outside[] = $withResult - $over;
+                                $fits[$missing] = true;
+                            }
+                        }
+                    }
+                }
+
+                // Neither the students outside the domain, nor «menos de 3» without
+                // a result, are left with only 1 or 2 as possible answers.
+                if ($outside !== []) {
+                    $this->assertNotEmpty(array_diff($outside, [1, 2]), $label.' '.json_encode($domain));
+                }
+
+                if ($without === null && $fits !== []) {
+                    $this->assertCount(2, $fits, $label.' '.json_encode($domain));
+                }
+            }
+
+            // A partial coverage of 1 or 2 never beside a domain that would fix it.
+            $hidden = array_filter($domains, fn (array $domain): bool => $domain['with'] < 5);
+
+            if ($hidden !== [] && $withResult >= 6) {
+                $this->assertNotSame('menos de 3', $fields['Resultados com cobertura parcial'] ?? null, $label);
+                $partialGuarded++;
+            }
+
+            foreach ($totals as $one) {
+                foreach ($totals as $other) {
+                    $this->assertNotContains(abs($one - $other), [1, 2], $label.' '.json_encode($totals));
+                }
+            }
+
+            foreach ($cells as $cell) {
+                $this->assertNotContains($cell, [1, 2], $label);
+            }
+
+            // The partial coverage against every total that contains those students.
+            if ($partial !== null) {
+                $partialSent++;
+
+                foreach (['com resultado', 'turma', 'níveis'] as $name) {
+                    if (isset($totals[$name]) && $totals[$name] >= $withResult) {
+                        $this->assertNotContains($totals[$name] - $partial, [1, 2], $label.' '.$name);
+                    }
+                }
+            }
+        }
+
+        // Not vacuous: each figure travels, and the scale is also withheld, often enough.
+        foreach ([$partialSent, $placedSent, $placedWithheld, $evolutionSent, $successSent, $partialGuarded] as $times) {
+            $this->assertGreaterThan(100, $times);
+        }
+    }
+
+    /** @param  array{int, int}  $success  with and without */
+    private function assertTwoReadings(array $levels, array $success, bool $collapsed): void
+    {
+        $statistics = $this->classOf($levels, array_sum($levels), 0);
+        $statistics['summary']['success'] = ['succeeded' => $success[0], 'failed' => $success[1], 'placed' => array_sum($success),
+            'rate' => '75.0', 'failure_rate' => '25.0'];
+        $fields = $this->fields($statistics);
+
+        $this->assertSame($collapsed, $fields['Distribuição pela escala'] === ClassAnalysisContext::COLLAPSED, implode(',', $success));
+        $this->assertSame($collapsed, ($fields['Sucesso'] ?? null) === ClassAnalysisContext::COLLAPSED, implode(',', $success));
+    }
+
+    /**
+     * The fixture with one domain per entry, each with that many students without
+     * a result, and no domain success.
+     *
+     * @param  list<int>  $domainWithout
+     * @return array<string, mixed>
+     */
+    private function withDomains(array $domainWithout): array
+    {
+        $statistics = $this->statistics();
+        $domain = $statistics['domain_statistics'][0];
+        $statistics['domain_statistics'] = [];
+
+        foreach ($domainWithout as $index => $count) {
+            $statistics['domain_statistics'][] = [...$domain, 'domain_id' => 11 + $index, 'label' => 'Tema '.$index,
+                'students_without_result' => $count, 'succeeded' => 0, 'placed' => 0, 'success_rate' => null];
+        }
+
+        return $statistics;
+    }
+
+    /**
+     * @return array{array<string, mixed>, list<array{with: int, placed: int, succeeded: int}>}
+     */
+    private function randomClass(): array
+    {
+        // Some very small classes: 5 with a result and 1 or 2 without.
+        $tiny = mt_rand(1, 100) <= 10 ? mt_rand(1, 2) : 0;
+        $size = $tiny > 0 ? 5 + $tiny : mt_rand(5, 45);
+        $chance = fn (int $percent): bool => mt_rand(1, 100) <= $percent;
+        // Often the same few students miss everything; sometimes domains differ.
+        $absent = mt_rand(0, 2) === 0 ? 0 : mt_rand(0, intdiv($size, 3));
+        $noise = [0, 0, 3, 15][mt_rand(0, 3)];
+        $domainCount = mt_rand(1, 5);
+
+        $results = [];
+        for ($student = 0; $student < $size; $student++) {
+            $results[] = $tiny > 0 ? $student >= $tiny : $student >= $absent && ! $chance($noise);
+        }
+
+        $withResult = count(array_filter($results));
+
+        // Which students with a result lack each domain: they are partial, and so
+        // are a few others (something else missing).
+        $partial = [];
+        $domains = $truth = [];
+
+        for ($domain = 0; $domain < $domainCount; $domain++) {
+            // Sometimes a domain hardly anyone was assessed in.
+            $domainNoise = $tiny > 0 ? 0 : ($chance(8) ? 90 : ($chance(60) ? 0 : $noise + 5));
+            $with = 0;
+
+            foreach ($results as $student => $has) {
+                if (! $has) {
+                    continue;
+                }
+
+                if ($chance($domainNoise)) {
+                    $partial[$student] = true;
+                } else {
+                    $with++;
+                }
+            }
+
+            $placed = $chance($noise * 2) ? max(0, $with - mt_rand(0, 3)) : $with;
+            $positive = $placed - ($chance(50) ? 0 : intdiv($placed, 3));
+
+            // Students without a result may still carry an accumulated mention.
+            foreach ($results as $has) {
+                if (! $has && $chance($tiny > 0 ? 90 : 30)) {
+                    $placed++;
+                }
+            }
+
+            // Any success rate, the low ones included.
+            if ($tiny > 0 || $chance(30)) {
+                $positive = mt_rand(0, $placed);
+            }
+            // Students who no longer attend still count in the domains.
+            if ($chance(25)) {
+                $placed += mt_rand(1, 3);
+                $positive += 1;
+            }
+
+            $truth[] = ['with' => $with, 'placed' => $placed, 'succeeded' => $positive];
+            $domains[] = [
+                'domain_id' => $domain + 1, 'label' => 'Tema '.$domain, 'period_average' => '60.0', 'accumulated_average' => '61.0',
+                'evolution_average' => '1.0', 'evolution_comparable_count' => $with, 'students_with_result' => $with,
+                'accumulated_students_with_result' => $with, 'students_without_result' => $size - $with,
+                'succeeded' => $positive, 'placed' => $placed,
+                'success_rate' => $placed === 0 ? null : number_format($positive / $placed * 100, 1, '.', ''),
+            ];
+        }
+
+        // Levels over the accumulated reading, grades given close to it.
+        $bandCounts = [0, 0, 0, 0];
+        $succeeded = $failed = $comparable = 0;
+        $moves = [0, 0, 0];
+        $skew = [0, 0, 25, 60][mt_rand(0, 3)];
+
+        foreach ($results as $student => $has) {
+            if ($has && $chance($noise)) {
+                $partial[$student] = true;
+            }
+
+            if (! $has && ! $chance(20)) {
+                continue;
+            }
+
+            $level = $chance($skew) ? 2 : mt_rand(0, 3);
+            $bandCounts[$level]++;
+
+            if (! $chance($noise)) {
+                ($chance($noise) ? $level !== 0 : $level === 0) ? $failed++ : $succeeded++;
+            }
+
+            if ($has && ! $chance($noise)) {
+                $comparable++;
+                $moves[mt_rand(0, 2)]++;
+            }
+        }
+
+        $statistics = $this->statistics();
+        $statistics['distribution'] = $this->bands($bandCounts);
+        $statistics['summary'] = [
+            'students_with_result' => $withResult,
+            'students_without_result' => $size - $withResult,
+            'primary_average' => '61.0',
+            'partial_coverage_count' => count($partial),
+            'most_common_band' => null,
+            'success' => ['succeeded' => $succeeded, 'failed' => $failed, 'rate' => '50.0'],
+        ];
+        $statistics['evolution'] = ['progressed' => $moves[0], 'stable' => $moves[1], 'regressed' => $moves[2],
+            'comparable' => $comparable, 'average_change' => '1.0'];
+        $statistics['domain_statistics'] = $domains;
+
+        return [$statistics, $truth];
     }
 
     #[Test]

@@ -593,6 +593,8 @@ class ExecuteDataImport
                     'enrollment_characterisations', 'class_characterisations',
                 ]),
                 'classifications_left_unconfirmed' => $this->countUnresolvedAuthors($rows, ['classifications']),
+                'quick_ratings_not_restored' => collect($rows['evidence_records'])
+                    ->filter(fn (array $row): bool => $row['classification'] === 'new' && ($row['quick_rating_dropped'] ?? false) === true)->count(),
                 // Issue #189: what came back through an enrolment whose state changed since
                 // the export, and how many such enrolments there were. Their state is untouched.
                 'history_reference_enrollments' => collect($rows['enrollments'])

@@ -67,10 +67,11 @@ class AiOutputBudgetTest extends TestCase
      * because this is the one setting in the AI config that is directly a bill.
      */
     #[Test]
-    public function nothing_but_the_synthesis_and_its_probe_raises_the_budget(): void
+    public function nothing_but_the_readings_of_one_student_and_the_probe_raises_the_budget(): void
     {
         foreach (AiUseCase::cases() as $useCase) {
-            if (in_array($useCase, [AiUseCase::FollowupSynthesis, AiUseCase::AdminCapabilityProbe], true)) {
+            // The results analysis asks for the same shape as the synthesis: several labelled blocks, read or refused whole.
+            if (in_array($useCase, [AiUseCase::FollowupSynthesis, AiUseCase::IndividualResultsAnalysis, AiUseCase::AdminCapabilityProbe], true)) {
                 continue;
             }
 

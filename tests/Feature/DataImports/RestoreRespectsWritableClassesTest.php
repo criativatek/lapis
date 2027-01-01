@@ -45,10 +45,10 @@ use Tests\TestCase;
 /**
  * O restauro respeita as turmas que o utilizador pode escrever, também no que delas depende.
  *
- * Uma turma que já existe e que quem restaura não pode escrever (não a leciona numa instituição sem ser o
- * responsável, só a observa, ou está arquivada) já ficava `invalid`. O que se prende às suas inscrições e aos
+ * Uma turma que já existe e que quem restaura não pode escrever (não a leciona numa instituição, responsável
+ * incluído, só a observa, ou está arquivada) já ficava `invalid`. O que se prende às suas inscrições e aos
  * seus elementos — pontuações, classificações e o resto — também não entra: cada linha fica `invalid` com o
- * motivo da turma, e nada é escrito. Quem a leciona e o responsável da instituição continuam a restaurar.
+ * motivo da turma, e nada é escrito. Quem a leciona continua a restaurar.
  *
  * Só dados fictícios.
  */
@@ -223,10 +223,9 @@ class RestoreRespectsWritableClassesTest extends TestCase
     }
 
     #[Test]
-    public function the_head_of_the_institution_restores_into_a_class_they_do_not_teach(): void
+    public function the_head_of_the_institution_restores_no_score_into_a_class_they_do_not_teach(): void
     {
-        // The rule the restore already had (BuildImportPlan::classifyClasses): in an institution only those who
-        // do not teach the class AND are not its head are refused; archived and observed classes refuse everyone.
+        // The head writes nothing in a colleague's class in the application, and restoring gives no more.
         [$institution, $head] = $this->institution();
         $teacher = $this->member($institution);
         $class = $this->assessedClass($institution, $teacher);
@@ -237,7 +236,8 @@ class RestoreRespectsWritableClassesTest extends TestCase
         $import = $this->upload($file, $head, $institution);
         $this->confirm($import, $head, $institution);
 
-        $this->assertSame($before, $this->assessmentIn($class));
+        $this->assertSame([2, 1], $before);
+        $this->assertSame([0, 0], $this->assessmentIn($class));
     }
 
     #[Test]
@@ -252,6 +252,8 @@ class RestoreRespectsWritableClassesTest extends TestCase
         // Another institution, where the same person restores: everything is a clone there.
         [$other] = $this->institution();
         $other->members()->attach($teacher, ['joined_at' => now()]);
+        // Numa instituição só o responsável cria a estrutura que o ficheiro leva.
+        $other->forceFill(['owner_id' => $teacher->id])->save();
         $import = $this->upload($file, $teacher, $other);
         $this->confirm($import, $teacher, $other);
 

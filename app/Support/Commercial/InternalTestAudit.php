@@ -16,8 +16,9 @@ use App\Models\AuditEvent;
  * «Lapispro»: nunca o nome, o email nem o id do administrador. O autor real
  * continua gravado em `causer_id` e visível no Backoffice.
  *
- * Os outros eventos comerciais (anular, reembolsar, registar um pagamento,
- * marcar a condição comercial…) não passam por aqui.
+ * Os restantes atos da plataforma (registar ou reembolsar um pagamento, marcar
+ * a condição comercial, mudar o plano…) decidem-se em
+ * `App\Support\Audit\PlatformAuthorship`, que também passa por esta regra.
  */
 final class InternalTestAudit
 {

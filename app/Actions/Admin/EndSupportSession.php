@@ -71,7 +71,7 @@ class EndSupportSession
                 $properties['ended_by'] = $endedBy;
             }
 
-            $this->record($organization, $technician, self::summary('Impersonação terminada de', $impersonated?->email), $properties);
+            $this->record($organization, $technician, self::summary('Acesso técnico terminado à conta', $impersonated?->email), $properties);
         }
 
         return $technician;
@@ -80,7 +80,7 @@ class EndSupportSession
     /** O resumo da auditoria cabe sempre na coluna (`audit_events.summary`, 255). */
     public static function summary(string $prefix, ?string $email): string
     {
-        return Str::limit("{$prefix} ".($email ?? 'conta removida').'.', 252);
+        return Str::limit("{$prefix} ".($email ?? 'removida').'.', 252);
     }
 
     protected function organizationOf(Session $session, ?User $impersonated): ?Organization

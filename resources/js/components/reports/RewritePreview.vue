@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Check, RefreshCw, X } from '@lucide/vue';
+import AiDisclosure from '@/components/ai/AiDisclosure.vue';
 import { Button } from '@/components/ui/button';
 
 export type RewriteSuggestion = {
@@ -70,6 +71,9 @@ const emit = defineEmits<{ accept: [text: string]; retry: []; dismiss: [] }>();
                 </p>
             </div>
         </div>
+
+        <!-- Only under a proposed text: a refusal has nothing to review. -->
+        <AiDisclosure v-if="suggestion.text" context="rewrite" />
 
         <div class="flex flex-wrap gap-2">
             <Button v-if="suggestion.text" size="sm" :disabled="busy" @click="emit('accept', suggestion.text)">

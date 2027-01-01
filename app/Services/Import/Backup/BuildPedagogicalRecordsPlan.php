@@ -27,6 +27,8 @@ use Illuminate\Support\Collection;
  * inputs — so they run last, needing only classes/enrollments/periods/
  * domains already resolved by `BuildImportPlan` and
  * `BuildAssessmentStructurePlan`.
+ *
+ * @phpstan-import-type ScaleResolution from ResolvesBackupReferences
  */
 class BuildPedagogicalRecordsPlan
 {
@@ -47,6 +49,7 @@ class BuildPedagogicalRecordsPlan
      * @param  list<string>  $recoverInterventions  the same for strategies
      * @param  list<string>  $momentUlidsInFile  the consolidation moments the same file carries (M5)
      * @param  array<string, string>  $momentClassUlidsInFile  the class ulid of each of those moments, by moment ulid
+     * @param  ScaleResolution|null  $scaleResolution  the scales this restore will find or write
      * @return array{rows: array<string, array<int, array<string, mixed>>>}
      */
     public function build(
@@ -66,11 +69,16 @@ class BuildPedagogicalRecordsPlan
         array $recoverInterventions = [],
         array $momentUlidsInFile = [],
         array $momentClassUlidsInFile = [],
+        ?array $scaleResolution = null,
     ): array {
         $interimRows = $this->classifyInterimAssessments($interimIn, $destination, $classesByUlid, $periodsByUlid, $actor);
         $interimByUlid = collect($interimRows)->keyBy('ulid');
 
         $evidenceRows = $this->classifyEvidenceRecords($evidenceIn, $destination, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor, $recoverEvidence);
+
+        if ($scaleResolution !== null) {
+            $evidenceRows = $this->noticeDroppedQuickRatings($evidenceRows, $scaleResolution);
+        }
 
         $interventionRows = $this->classifyInterventions($interventionsIn, $destination, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor, $recoverInterventions);
         $interventionsByUlid = collect($interventionRows)->keyBy('ulid');
@@ -144,6 +152,21 @@ class BuildPedagogicalRecordsPlan
                 'notice' => $authorId === null ? $this->unresolvedAuthorNotice('desta avaliação intercalar') : null,
             ];
         })->values()->all();
+    }
+
+    /**
+     * Um registo cuja escala não vai existir no destino entra sem a apreciação rápida: diz-se antes de confirmar.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @param  ScaleResolution  $scaleResolution
+     * @return array<int, array<string, mixed>>
+     */
+    private function noticeDroppedQuickRatings(array $rows, array $scaleResolution): array
+    {
+        return array_map(fn (array $row): array => ($row['classification'] ?? null) === 'new'
+            && ! $this->resolveScaleLevelRef($row['quick_rating_scale_level'] ?? null, $scaleResolution)['resolvable']
+            ? [...$row, 'quick_rating_dropped' => true, 'warning' => $this->t('A apreciação rápida deste registo não é reposta: a escala não está disponível.')]
+            : $row, $rows);
     }
 
     /**

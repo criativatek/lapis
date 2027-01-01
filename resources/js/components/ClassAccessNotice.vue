@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
 
@@ -120,12 +120,28 @@ function withdraw(): void {
     router.delete(`/classes/${access.value.ulid}/substitution`);
 }
 
+// O plano pode não ter lugar para a turma ou para os seus alunos: a razão fica na própria faixa.
+const restoreRefusal = ref<string | null>(null);
+
+watch(
+    () => access.value?.ulid,
+    () => {
+        restoreRefusal.value = null;
+    },
+);
+
 function restore(): void {
     if (access.value === null) {
         return;
     }
 
-    router.delete(`/classes/${access.value.ulid}/archive`, { preserveScroll: true });
+    restoreRefusal.value = null;
+    router.delete(`/classes/${access.value.ulid}/archive`, {
+        preserveScroll: true,
+        onError: (errors) => {
+            restoreRefusal.value = errors.limit ?? null;
+        },
+    });
 }
 </script>
 
@@ -143,6 +159,9 @@ function restore(): void {
     >
         <div class="flex flex-col gap-1">
             <p v-if="archived" data-test="class-access-archived">Turma arquivada — disponível só para consulta.</p>
+            <p v-if="archived && restoreRefusal" role="alert" class="font-medium text-destructive" data-test="restore-refusal">
+                {{ restoreRefusal }}
+            </p>
             <p v-if="observer" data-test="class-access-observer">
                 Está a consultar esta turma como observador. Não pode alterar os dados da turma.
             </p>

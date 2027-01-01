@@ -1,0 +1,918 @@
+<?php
+
+namespace App\Services\Progress\Ai\Results;
+
+use App\Domain\Assessment\Bc;
+use App\Models\Domain;
+use App\Models\Enrollment;
+use App\Models\Instrument;
+use App\Models\ResultState;
+use App\Models\SchoolClass;
+use App\Models\StudentItemScore;
+use App\Services\Assessment\Advanced\BuildAssessmentTimeline;
+use App\Services\Assessment\Advanced\TimelineSeries;
+use App\Services\Assessment\Advanced\TrajectoryReading;
+use App\Services\Assessment\BuildResultsProgression;
+use App\Services\Assessment\ClassCohort;
+use App\Services\Assessment\FullAbsence;
+use App\Services\Assessment\InstrumentCompleteness;
+use App\Services\Assessment\InstrumentEligibility;
+use App\Services\Assessment\InstrumentPointsSummary;
+use App\Services\Assessment\Progress\BuildStudentProgress;
+use App\Services\Assessment\ScaleProposalResolver;
+use App\Support\Assessment\PercentageDisplay;
+use App\Support\Privacy\DomainLabels;
+use App\Support\Privacy\SubjectLabels;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+
+/**
+ * One student's assessment evidence, and nothing else.
+ *
+ * DETERMINISTIC. Every figure, movement, trend and «below the positive level» is
+ * decided here, from the same read models the rest of the application shows
+ * (`BuildAssessmentTimeline`, `TrajectoryReading`, the element readings of
+ * Evolução do Aluno). An engine is later asked to put words around these facts;
+ * it is never asked to work one out.
+ *
+ * WHAT IS NOT READ, AND THAT IS THE DESIGN: records, measures, interventions,
+ * characterisations, comments, self-assessments, classifications and
+ * attendance. None of them is queried here, so none of them can end up in a
+ * request by mistake. The class is read only when the teacher asks for it, and
+ * only through `BuildClassReference`.
+ */
+class BuildResultsEvidence
+{
+    /** The most recent elements that travel. */
+    public const MAX_ELEMENTS = 20;
+
+    public const OVERALL = 'Resultado global';
+
+    private const CUT_MOMENTS = 'Só os momentos mais recentes entram nesta leitura.';
+
+    private const CUT_DOMAINS = 'Só os primeiros domínios entram nesta leitura.';
+
+    private const CUT_ELEMENTS = 'Só os elementos mais recentes entram nesta leitura.';
+
+    /** Learnings that travel: the lowest and the highest, this many of each. */
+    public const MAX_LEARNINGS_PER_END = 5;
+
+    public const MAX_DOMAINS = 10;
+
+    public const MAX_MOMENTS = 8;
+
+    /** @var array<int, array<string, mixed>> class id => its timeline, built once per request */
+    private array $timelines = [];
+
+    public function __construct(
+        protected BuildAssessmentTimeline $timeline,
+        protected BuildStudentProgress $progress,
+        protected InstrumentPointsSummary $points,
+        protected ScaleProposalResolver $proposals,
+        protected BuildClassReference $classReference,
+        protected InstrumentEligibility $eligibility,
+    ) {}
+
+    /**
+     * Read a timeline the caller already built for this class, so a page that
+     * shows both does not build it twice.
+     *
+     * @param  array<string, mixed>  $timeline  as `BuildAssessmentTimeline::for()` wrote it
+     */
+    public function using(SchoolClass $class, array $timeline): static
+    {
+        $this->timelines[(int) $class->getKey()] = $timeline;
+
+        return $this;
+    }
+
+    /**
+     * @param  string|null  $periodUlid  the period to read, with every moment it holds; null for the whole year
+     * @param  list<string>  $domainUlids  the domains to read; empty means all of them
+     * @param  bool  $withClass  the teacher asked for the class averages beside the student
+     */
+    public function for(SchoolClass $class, Enrollment $enrollment, ?string $periodUlid = null, array $domainUlids = [], bool $withClass = false): ResultsEvidence
+    {
+        $timeline = $this->timelineOf($class);
+        $periodOfPoint = array_column($timeline['points'] ?? [], 'period_ulid', 'key');
+        $interval = array_values(array_filter(
+            TimelineSeries::of($timeline)['points'] ?? [],
+            fn (array $point): bool => $periodUlid === null || ($periodOfPoint[$point['key']] ?? null) === $periodUlid,
+        ));
+        $points = array_slice($interval, -self::MAX_MOMENTS);
+        $cuts = count($interval) > count($points) ? [self::CUT_MOMENTS] : [];
+        $cells = $this->cellsOf($timeline, $enrollment);
+
+        $moments = [];
+        $references = [];
+
+        foreach ($points as $index => $point) {
+            $reference = 'Momento '.($index + 1);
+            $moments[$point['key']] = $reference;
+            $references[$reference] = (string) $point['label'];
+        }
+
+        // Period id => the selected moments it holds, in order.
+        $periods = $this->momentsByPeriod($class, $timeline, $points, $moments);
+
+        $chosen = array_values(array_filter(
+            $timeline['domains'] ?? [],
+            fn (array $domain): bool => $domainUlids === [] || in_array($domain['ulid'], $domainUlids, true),
+        ));
+        $domains = array_slice($chosen, 0, self::MAX_DOMAINS);
+
+        if (count($chosen) > count($domains)) {
+            $cuts[] = self::CUT_DOMAINS;
+        }
+
+        // One numbering for the whole request, in the profile's order.
+        $labels = new DomainLabels;
+        $domainReferences = [];
+
+        foreach ($timeline['domains'] ?? [] as $domain) {
+            $label = $labels->label($domain['name']);
+            $domainReferences[$domain['ulid']] = $label;
+
+            if ($label !== $domain['name']) {
+                $references[$label] = $domain['name'];
+            }
+        }
+
+        $facts = [];
+
+        // The overall result, moment by moment, then each domain the same way.
+        $overall = $this->entries($points, fn (string $key): ?array => $cells[$key]['result'] ?? null);
+        $this->addSeries($facts, self::OVERALL, $overall, $moments);
+
+        // Point key => domain reference => value: domains are only set beside each other at the same moment.
+        $byMoment = [];
+        $withResultDomains = 0;
+
+        foreach ($domains as $domain) {
+            $entries = $this->entries($points, fn (string $key): ?array => $cells[$key]['domains'][$domain['ulid']] ?? null);
+            $withValue = array_filter($entries, fn (array $entry): bool => $entry['value'] !== null);
+            $reference = $domainReferences[$domain['ulid']];
+            $this->addSeries($facts, $reference, $entries, $moments);
+
+            if ($withValue === []) {
+                continue;
+            }
+
+            $withResultDomains++;
+
+            foreach ($withValue as $entry) {
+                $byMoment[$entry['key']][$reference] = $this->shown((string) $entry['value']);
+            }
+        }
+
+        foreach (array_reverse($points) as $point) {
+            if (count($byMoment[$point['key']] ?? []) >= 2) {
+                $this->addExtremes($facts, $moments[$point['key']], $byMoment[$point['key']]);
+
+                break;
+            }
+        }
+
+        $instruments = $this->instrumentsOf($class, $enrollment, $periods, $domainUlids);
+
+        if ($instruments['cut']) {
+            $cuts[] = self::CUT_ELEMENTS;
+        }
+
+        [$elements, $withResult, $without, $absent] = $this->addElements(
+            $facts,
+            $references,
+            $class,
+            $enrollment,
+            $instruments['applicable'],
+            $domainReferences,
+        );
+        $learnings = $this->addLearnings($facts, $references, $class, $enrollment, array_column($instruments['applicable'], 'instrument'), $domainUlids, $domainReferences);
+
+        if ($withClass) {
+            $this->addClassReference($facts, $class, $periods, $cells, $moments, array_intersect_key(
+                $domainReferences,
+                array_flip(array_column($domains, 'ulid')),
+            ));
+        }
+
+        $comparable = count(array_filter($overall, fn (array $entry): bool => $entry['value'] !== null && $entry['comparable']));
+
+        // Whether an absence weighs in the figures as a zero, by the profile's own rule.
+        $countedAsZero = $this->absencesCountedAsZero($class, $enrollment, array_column($instruments['applicable'], 'instrument'));
+
+        $limitations = $this->limitations(
+            $overall,
+            $moments,
+            $withResult,
+            $without,
+            $absent,
+            $instruments['notApplicable'] || (bool) $enrollment->is_late_entry,
+            $comparable,
+            $withResultDomains,
+            $learnings,
+            $withClass && ! $this->mentionsClass($facts),
+            $countedAsZero,
+        );
+
+        $chosenPeriod = $periodUlid === null ? 'Todo o ano' : (string) $class->academicYear->periods()->where('ulid', $periodUlid)->value('label');
+        $chosenDomains = $domainUlids === [] ? 'todos os domínios' : implode(', ', array_column($domains, 'name'));
+
+        return new ResultsEvidence(
+            subject: SubjectLabels::forAi($class->subject->name),
+            gradeLevel: $this->gradeLevel($class->grade_level),
+            facts: $facts,
+            limitations: [...$cuts, ...$limitations],
+            references: $references,
+            elements: $elements,
+            elementsWithResult: $withResult,
+            comparableMoments: $comparable,
+            filtered: $periodUlid !== null || $domainUlids !== [],
+            scope: $chosenPeriod.', '.$chosenDomains.', '.($this->mentionsClass($facts) ? 'com média da turma' : 'sem média da turma'),
+        );
+    }
+
+    /**
+     * The periods and domains a teacher may restrict the reading to.
+     *
+     * @return array{periods: list<array{ulid: string, label: string}>, domains: list<array{ulid: string, name: string}>}
+     */
+    public function options(SchoolClass $class): array
+    {
+        $timeline = $this->timelineOf($class);
+        $periodOfPoint = array_column($timeline['points'] ?? [], 'period_ulid', 'key');
+        $withResults = array_unique(array_map(
+            fn (array $point): string => (string) ($periodOfPoint[$point['key']] ?? ''),
+            TimelineSeries::of($timeline)['points'] ?? [],
+        ));
+        $labels = $class->academicYear->periods()->orderBy('sequence')->pluck('label', 'ulid');
+        $periods = [];
+
+        foreach ($labels as $ulid => $label) {
+            if (in_array((string) $ulid, $withResults, true)) {
+                $periods[] = ['ulid' => (string) $ulid, 'label' => (string) $label];
+            }
+        }
+
+        return [
+            'periods' => $periods,
+            'domains' => array_values(array_map(
+                fn (array $domain): array => ['ulid' => (string) $domain['ulid'], 'name' => (string) $domain['name']],
+                $timeline['domains'] ?? [],
+            )),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    protected function timelineOf(SchoolClass $class): array
+    {
+        return $this->timelines[(int) $class->getKey()] ??= $this->timeline->for($class);
+    }
+
+    /**
+     * @param  array<string, mixed>  $timeline
+     * @return array<string, array<string, mixed>> point key => this student's cell
+     */
+    protected function cellsOf(array $timeline, Enrollment $enrollment): array
+    {
+        foreach ($timeline['students'] ?? [] as $student) {
+            if ($student['enrollment_ulid'] === $enrollment->ulid) {
+                return $student['cells'];
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * A moment the student missed in full has no value here, whatever the
+     * profile counts an absence as: it is said as «faltou» and read as a gap,
+     * never as a result of zero.
+     *
+     * @param  list<array<string, mixed>>  $points
+     * @param  callable(string): (array<string, mixed>|null)  $figureAt
+     * @return list<array{key: string, label: string, comparable: bool, value: string|null, band: array<string, mixed>|null, partial: bool, absent: bool}>
+     */
+    protected function entries(array $points, callable $figureAt): array
+    {
+        return array_map(
+            function (array $entry) use ($figureAt): array {
+                $figure = $figureAt($entry['key']);
+                $absent = isset($figure['full_absence']);
+                $value = $absent ? null : $entry['value'];
+
+                return [
+                    ...$entry,
+                    'value' => $value,
+                    'band' => $value === null ? null : $entry['band'],
+                    'partial' => $value !== null && (bool) ($figure['coverage_warning'] ?? false),
+                    'absent' => $absent,
+                ];
+            },
+            TimelineSeries::entries($points, $figureAt),
+        );
+    }
+
+    /**
+     * Values, movements, trend and persistent result of one line.
+     *
+     * @param  array<string, string>  $facts
+     * @param  list<array{key: string, label: string, comparable: bool, value: string|null, band: array<string, mixed>|null, partial: bool, absent: bool}>  $entries
+     * @param  array<string, string>  $moments
+     */
+    protected function addSeries(array &$facts, string $subject, array $entries, array $moments): void
+    {
+        foreach ($entries as $entry) {
+            if ($entry['absent']) {
+                $this->add($facts, sprintf('%s no %s: faltou.', $subject, $moments[$entry['key']]));
+            }
+
+            if ($entry['value'] === null) {
+                continue;
+            }
+
+            $this->add($facts, sprintf(
+                '%s no %s: %s%s%s.',
+                $subject,
+                $moments[$entry['key']],
+                $this->percent($entry['value']),
+                $this->level($entry['band']['is_negative'] ?? null),
+                $entry['partial'] ? ', com cobertura parcial' : '',
+            ));
+        }
+
+        $usable = array_values(array_filter($entries, fn (array $entry): bool => $entry['comparable'] && $entry['value'] !== null));
+
+        for ($index = 1; $index < count($usable); $index++) {
+            $movement = BuildResultsProgression::movement($this->shown($usable[$index - 1]['value']), $this->shown($usable[$index]['value']));
+
+            if ($movement === null) {
+                continue;
+            }
+
+            $this->add($facts, sprintf(
+                '%s: do %s para o %s %s.',
+                $subject,
+                $moments[$usable[$index - 1]['key']],
+                $moments[$usable[$index]['key']],
+                match ($movement['direction']) {
+                    'up' => 'subiu '.$this->number($movement['points']).' pontos',
+                    'down' => 'desceu '.$this->number(ltrim($movement['points'], '-')).' pontos',
+                    default => 'não se alterou',
+                },
+            ));
+        }
+
+        $trend = TrajectoryReading::trend($entries);
+        $description = match ($trend['state']) {
+            'consistent_up' => 'subida consistente',
+            'consistent_down' => 'descida consistente',
+            'stable' => 'estabilidade',
+            'variable' => 'percurso variável, sem um sentido único',
+            default => null,
+        };
+
+        if ($description !== null) {
+            $this->add($facts, sprintf('%s: %s ao longo de %d momentos comparáveis.', $subject, $description, $trend['with_value']));
+        }
+
+        $persistent = TrajectoryReading::persistent($entries);
+
+        if ($persistent['state'] === 'yes') {
+            $this->add($facts, sprintf('%s: abaixo do nível positivo em %d momentos seguidos.', $subject, $persistent['run']));
+        }
+    }
+
+    /**
+     * @param  array<string, string>  $facts
+     * @param  array<string, string>  $latest  domain reference => value at this moment
+     */
+    protected function addExtremes(array &$facts, string $moment, array $latest): void
+    {
+        uasort($latest, fn (string $first, string $second): int => Bc::compare(Bc::of($second), Bc::of($first)));
+
+        $highest = (string) array_key_first($latest);
+        $lowest = (string) array_key_last($latest);
+
+        if ($latest[$highest] === $latest[$lowest]) {
+            return;
+        }
+
+        $this->add($facts, sprintf(
+            'No %s, o domínio com o resultado mais alto é %s (%s) e o mais baixo é %s (%s).',
+            $moment,
+            $highest,
+            $this->percent($latest[$highest]),
+            $lowest,
+            $this->percent($latest[$lowest]),
+        ));
+    }
+
+    /**
+     * The selected moments of each period, in order, with the date each was kept
+     * on (null for the period itself, which holds everything).
+     *
+     * @param  array<string, mixed>  $timeline
+     * @param  list<array<string, mixed>>  $points  the selected moments
+     * @param  array<string, string>  $moments  point key => neutral reference
+     * @return array<int, list<array{key: string, reference: string, until: string|null}>>
+     */
+    protected function momentsByPeriod(SchoolClass $class, array $timeline, array $points, array $moments): array
+    {
+        $ids = $class->academicYear->periods()->pluck('id', 'ulid');
+        $full = array_column($timeline['points'] ?? [], null, 'key');
+        $byPeriod = [];
+
+        foreach ($points as $point) {
+            $id = $ids->get($full[$point['key']]['period_ulid'] ?? '');
+
+            if ($id !== null) {
+                $byPeriod[(int) $id][] = [
+                    'key' => (string) $point['key'],
+                    'reference' => $moments[$point['key']],
+                    'until' => $full[$point['key']]['basis']['as_of'] ?? null,
+                ];
+            }
+        }
+
+        return $byPeriod;
+    }
+
+    /**
+     * The first SELECTED moment that contains an element applied on this day, or
+     * null when none of them does. The period itself contains all its elements.
+     *
+     * @param  list<array{key: string, reference: string, until: string|null}>  $moments
+     */
+    protected function momentOf(array $moments, string $appliedOn): ?string
+    {
+        foreach ($moments as $moment) {
+            if ($moment['until'] === null || $appliedOn <= $moment['until']) {
+                return $moment['reference'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The elements of the periods being read that somebody in the class has been
+     * marked on, split into the ones that apply to this student and the rest.
+     *
+     * @param  array<int, list<array{key: string, reference: string, until: string|null}>>  $momentsByPeriod
+     * @param  list<string>  $domainUlids
+     * @return array{applicable: list<array{instrument: Instrument, period: int, moment: string}>, notApplicable: bool, cut: bool}
+     */
+    protected function instrumentsOf(SchoolClass $class, Enrollment $enrollment, array $momentsByPeriod, array $domainUlids): array
+    {
+        $instruments = Instrument::query()
+            ->where('class_id', $class->getKey())
+            ->whereIn('academic_period_id', array_keys($momentsByPeriod))
+            ->with(['type', 'items.domainAllocations'])
+            ->orderBy('applied_on')
+            ->orderBy('id')
+            ->get();
+
+        // An element still being prepared is not a gap of this student's.
+        $marked = StudentItemScore::query()
+            ->whereIn('instrument_id', $instruments->modelKeys())
+            ->distinct()
+            ->pluck('instrument_id')
+            ->map(fn ($id): int => (int) $id)
+            ->flip();
+
+        $wanted = $domainUlids === [] ? null : Domain::query()->whereIn('ulid', $domainUlids)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $windows = ClassCohort::windowsFor(collect([(int) $enrollment->getKey()]));
+        $applicable = [];
+        $notApplicable = false;
+
+        foreach ($instruments as $instrument) {
+            // A draft is not an element yet and a cancelled one stopped being one: the engine reads neither.
+            if (! $instrument->status->entersCalculation()
+                || ! $marked->has((int) $instrument->getKey())
+                || ($wanted !== null && array_intersect($wanted, $this->domainIdsOf($instrument)) === [])) {
+                continue;
+            }
+
+            $moment = $this->momentOf($momentsByPeriod[(int) $instrument->academic_period_id] ?? [], $instrument->applied_on->toDateString());
+
+            if ($moment === null) {
+                continue;
+            }
+
+            if (InstrumentCompleteness::notApplicableReason($enrollment, $instrument, $windows) !== null) {
+                $notApplicable = true;
+
+                continue;
+            }
+
+            $applicable[] = ['instrument' => $instrument, 'period' => (int) $instrument->academic_period_id, 'moment' => $moment];
+        }
+
+        return [
+            'applicable' => array_slice($applicable, -self::MAX_ELEMENTS),
+            'notApplicable' => $notApplicable,
+            'cut' => count($applicable) > self::MAX_ELEMENTS,
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $facts
+     * @param  array<string, string>  $references
+     * @param  list<array{instrument: Instrument, period: int, moment: string}>  $instruments
+     * @param  array<string, string>  $domainReferences
+     * @return array{list<array{reference: string, title: string, type: string, applied_on: string, result: string|null}>, int, int, int}
+     *                                                                                                                                    the list, then how many have a result, none, and a full absence
+     */
+    protected function addElements(array &$facts, array &$references, SchoolClass $class, Enrollment $enrollment, array $instruments, array $domainReferences): array
+    {
+        if ($instruments === []) {
+            return [[], 0, 0, 0];
+        }
+
+        $rows = collect($this->progress->recentInstruments($class, $enrollment, null))->keyBy('ulid');
+        $domainNames = $this->domainsOf(array_column($instruments, 'instrument'));
+        $scale = $class->profileVersion?->scale()->with('levels')->first();
+        $list = [];
+        $with = 0;
+        $without = 0;
+        $absent = 0;
+
+        foreach ($instruments as $index => $entry) {
+            $instrument = $entry['instrument'];
+            $row = $rows->get($instrument->ulid);
+            $missed = isset($row['full_absence']);
+            $value = $missed ? null : ($row['result'] ?? null);
+
+            match (true) {
+                $missed => $absent++,
+                $value === null => $without++,
+                default => $with++,
+            };
+
+            $reference = 'Elemento '.($index + 1);
+            // The title goes back only on the teacher's own screen.
+            $references[$reference] = '«'.$instrument->title.'»';
+            // A type the school created carries whatever name it was given: it travels as a plain element.
+            $type = $instrument->type !== null && $instrument->type->organization_id === null
+                ? $instrument->type->name
+                : 'Elemento de avaliação';
+            $names = [];
+
+            foreach ($this->domainIdsOf($instrument) as $id) {
+                if (isset($domainNames[$id], $domainReferences[$domainNames[$id]])) {
+                    $names[] = $domainReferences[$domainNames[$id]];
+                }
+            }
+
+            $band = $value === null ? null : $this->proposals->bandFor($scale, (string) $value);
+
+            $this->add($facts, sprintf(
+                '%s (%s, %s%s): %s%s.',
+                $reference,
+                $type,
+                $entry['moment'],
+                $names === [] ? '' : '; domínios: '.implode(', ', $names),
+                match (true) {
+                    $missed => 'faltou',
+                    $value === null => 'sem resultado deste aluno',
+                    default => $this->percent((string) $value).$this->level($band?->is_negative),
+                },
+                ($row['counts_toward_classification'] ?? false) ? '' : '; não entra no cálculo do resultado',
+            ));
+
+            $list[] = [
+                'reference' => $reference,
+                'title' => $instrument->title,
+                'type' => $instrument->type->name ?? 'Elemento de avaliação',
+                'applied_on' => $instrument->applied_on->toDateString(),
+                'result' => match (true) {
+                    $missed => FullAbsence::LABEL,
+                    $value === null => null,
+                    default => $this->percent((string) $value),
+                },
+            ];
+        }
+
+        return [$list, $with, $without, $absent];
+    }
+
+    /**
+     * @param  list<Instrument>  $instruments
+     */
+    protected function absencesCountedAsZero(SchoolClass $class, Enrollment $enrollment, array $instruments): bool
+    {
+        $states = match ($class->profileVersion->absence_mode ?? null) {
+            'zero_all' => [ResultState::Absent->value, ResultState::AbsentJustified->value],
+            'zero_unjustified_only' => [ResultState::Absent->value],
+            default => [],
+        };
+
+        return $states !== [] && $instruments !== [] && StudentItemScore::query()
+            ->where('enrollment_id', $enrollment->getKey())
+            ->whereIn('instrument_id', array_map(fn (Instrument $instrument): int => (int) $instrument->getKey(), $instruments))
+            ->whereIn('result_state', $states)
+            ->exists();
+    }
+
+    /**
+     * «Conteúdo ou aprendizagem» of the items this student was assessed on.
+     *
+     * The figure is the element formula applied to the items that share a
+     * designation. The designation itself is the teacher's own text: it never
+     * travels, only «Aprendizagem N».
+     *
+     * @param  array<string, string>  $facts
+     * @param  array<string, string>  $references
+     * @param  list<Instrument>  $instruments
+     * @param  list<string>  $domainUlids
+     * @param  array<string, string>  $domainReferences
+     */
+    protected function addLearnings(array &$facts, array &$references, SchoolClass $class, Enrollment $enrollment, array $instruments, array $domainUlids, array $domainReferences): int
+    {
+        if ($instruments === []) {
+            return 0;
+        }
+
+        $scores = StudentItemScore::query()
+            ->where('enrollment_id', $enrollment->getKey())
+            ->whereIn('instrument_id', array_map(fn (Instrument $instrument): int => (int) $instrument->getKey(), $instruments))
+            ->get()
+            ->keyBy('instrument_item_id');
+
+        $domainNames = $this->domainsOf($instruments);
+        $profileDomainIds = $class->profileVersion?->domains()->pluck('domain_id')->map(fn ($id): int => (int) $id)->all();
+        $groups = [];
+
+        foreach ($instruments as $instrument) {
+            // A diagnosis says where the student started, not what has been learnt.
+            if ($this->eligibility->isDiagnostic($instrument)) {
+                continue;
+            }
+
+            foreach ($instrument->items as $item) {
+                $label = trim((string) $item->label);
+                $score = $scores->get($item->getKey());
+
+                if ($label === '' || $item->is_bonus || $score === null || $score->result_state->value !== 'assessed') {
+                    continue;
+                }
+
+                $ids = $item->domainAllocations->pluck('domain_id')->map(fn ($id): int => (int) $id)->all();
+                $ulids = array_values(array_filter(array_map(fn (int $id): ?string => $domainNames[$id] ?? null, $ids)));
+
+                if ($profileDomainIds !== null && $ids !== [] && array_intersect($ids, $profileDomainIds) === []) {
+                    continue;
+                }
+
+                if ($domainUlids !== [] && array_intersect($domainUlids, $ulids) === []) {
+                    continue;
+                }
+
+                $key = Str::lower((string) preg_replace('/\s+/u', ' ', $label));
+                $groups[$key]['label'] ??= $label;
+                $groups[$key]['items'][] = $item;
+
+                foreach ($ulids as $ulid) {
+                    $groups[$key]['domains'][$ulid] = true;
+                }
+            }
+        }
+
+        $absenceMode = $class->profileVersion->absence_mode ?? 'exclude_all_warn';
+        $read = [];
+
+        foreach ($groups as $group) {
+            $exact = $this->points->figureFor($group['items'], $scores->all(), $absenceMode)['percent_exact'] ?? null;
+
+            if ($exact !== null) {
+                $read[] = [
+                    'label' => $group['label'],
+                    'value' => (string) $exact,
+                    'items' => count($group['items']),
+                    'domains' => array_keys($group['domains'] ?? []),
+                ];
+            }
+        }
+
+        usort($read, fn (array $first, array $second): int => Bc::compare(Bc::of($first['value']), Bc::of($second['value'])));
+
+        if (count($read) > self::MAX_LEARNINGS_PER_END * 2) {
+            $read = [...array_slice($read, 0, self::MAX_LEARNINGS_PER_END), ...array_slice($read, -self::MAX_LEARNINGS_PER_END)];
+        }
+
+        $scale = $class->profileVersion?->scale()->with('levels')->first();
+
+        foreach ($read as $index => $learning) {
+            $reference = 'Aprendizagem '.($index + 1);
+            $references[$reference] = '«'.$learning['label'].'»';
+            $names = [];
+
+            foreach ($learning['domains'] as $ulid) {
+                if (isset($domainReferences[$ulid])) {
+                    $names[] = $domainReferences[$ulid];
+                }
+            }
+
+            $this->add($facts, sprintf(
+                '%s%s: %s%s, em %s.',
+                $reference,
+                $names === [] ? '' : ' (domínios: '.implode(', ', $names).')',
+                $this->percent($learning['value']),
+                $this->level($this->proposals->bandFor($scale, $learning['value'])?->is_negative),
+                $learning['items'] === 1 ? '1 questão' : $learning['items'].' questões',
+            ));
+        }
+
+        return count($read);
+    }
+
+    /**
+     * Class averages of the periods in which this student has a result.
+     *
+     * @param  array<string, string>  $facts
+     * @param  array<int, list<array{key: string, reference: string, until: string|null}>>  $periods
+     * @param  array<string, array<string, mixed>>  $cells
+     * @param  array<string, string>  $moments
+     * @param  array<string, string>  $domainReferences
+     */
+    protected function addClassReference(array &$facts, SchoolClass $class, array $periods, array $cells, array $moments, array $domainReferences): void
+    {
+        $read = [];
+
+        foreach ($periods as $period => $selected) {
+            foreach ($selected as $moment) {
+                // A kept moment is a photograph; the class average is only read from the period itself.
+                $cell = $cells[$moment['key']] ?? [];
+
+                if (! str_starts_with($moment['key'], 'period:') || ($cell['result']['value'] ?? null) === null || isset($cell['result']['full_absence'])) {
+                    continue;
+                }
+
+                $domains = [];
+
+                foreach ($cell['domains'] ?? [] as $ulid => $figure) {
+                    if (($figure['value'] ?? null) !== null && ! isset($figure['full_absence'])) {
+                        $domains[$ulid] = (string) $figure['value'];
+                    }
+                }
+
+                $read[$period] = ['moment' => $moments[$moment['key']], 'overall' => (string) $cell['result']['value'], 'domains' => $domains];
+            }
+        }
+
+        foreach ($this->classReference->for($class, $read, $domainReferences) as $sentence) {
+            $this->add($facts, $sentence);
+        }
+    }
+
+    /** A result as every screen of the application writes it: cut to one decimal, never rounded up. */
+    protected function shown(string $value): string
+    {
+        return (string) PercentageDisplay::truncate($value);
+    }
+
+    /** @param  array<string, string>  $facts */
+    protected function mentionsClass(array $facts): bool
+    {
+        return array_filter($facts, fn (string $fact): bool => str_starts_with($fact, 'Média da turma')) !== [];
+    }
+
+    /**
+     * @param  list<array{key: string, label: string, comparable: bool, value: string|null, band: array<string, mixed>|null, partial: bool, absent: bool}>  $overall
+     * @param  array<string, string>  $moments
+     * @return list<string>
+     */
+    protected function limitations(
+        array $overall,
+        array $moments,
+        int $withResult,
+        int $withoutResult,
+        int $absences,
+        bool $lateOrNotApplicable,
+        int $comparableMoments,
+        int $domains,
+        int $learnings,
+        bool $classWithheld,
+        bool $countedAsZero,
+    ): array {
+        $limitations = [];
+
+        if ($withResult === 1) {
+            $limitations[] = 'Há um único elemento com resultado: não há base para falar de padrões.';
+        }
+
+        if ($comparableMoments < 2) {
+            $limitations[] = 'Não há dois momentos comparáveis: não há base para falar de progressos ou regressões.';
+        } elseif ($comparableMoments === 2) {
+            $limitations[] = 'Há 2 momentos comparáveis: dá para comparar, não para falar de tendência.';
+        }
+
+        foreach ($overall as $entry) {
+            if (! $entry['comparable']) {
+                $limitations[] = $moments[$entry['key']].' usa critérios ou escala diferentes e não é comparado.';
+            } elseif ($entry['absent']) {
+                $limitations[] = 'No '.$moments[$entry['key']].' o aluno faltou: não é lido como desempenho nem conta como zero.';
+            } elseif ($entry['value'] === null) {
+                $limitations[] = $moments[$entry['key']].' não tem resultado deste aluno, e isso não conta como zero.';
+            }
+        }
+
+        if (array_filter($overall, fn (array $entry): bool => $entry['partial']) !== []) {
+            $limitations[] = 'Há resultados com cobertura parcial.';
+        }
+
+        if ($absences > 0) {
+            $limitations[] = 'Elementos a que o aluno faltou: '.$absences.($countedAsZero
+                ? '. São ditos como faltas.'
+                : '. Não são lidos como desempenho.');
+        }
+
+        if ($countedAsZero) {
+            $limitations[] = 'Há faltas que contam como zero no resultado, segundo a regra configurada: os valores e as variações incluem essas faltas.';
+        }
+
+        if ($withoutResult > 0) {
+            $limitations[] = 'Elementos sem resultado deste aluno: '.$withoutResult.'. Não contam como zero.';
+        }
+
+        if ($lateOrNotApplicable) {
+            $limitations[] = 'Há elementos ou momentos que não se aplicam a este aluno e que não contam.';
+        }
+
+        if ($domains < 2) {
+            $limitations[] = 'Há resultados em menos de dois domínios: não há comparação entre domínios.';
+        }
+
+        if ($learnings === 0) {
+            $limitations[] = 'Não há questões com conteúdo ou aprendizagem indicada.';
+        }
+
+        if ($classWithheld) {
+            $limitations[] = 'Não há média da turma para mostrar nesta seleção: exige o resultado do período, deste aluno e de pelo menos 5 alunos.';
+        }
+
+        $limitations[] = ResultsEvidence::SCOPE_NOTE;
+
+        return $limitations;
+    }
+
+    /**
+     * @param  list<Instrument>  $instruments
+     * @return array<int, string> domain id => ulid
+     */
+    protected function domainsOf(array $instruments): array
+    {
+        $ids = (new Collection($instruments))->flatMap(fn (Instrument $instrument): array => $this->domainIdsOf($instrument))->unique()->values();
+
+        return Domain::query()->whereIn('id', $ids)->pluck('ulid', 'id')->all();
+    }
+
+    /** @return list<int> */
+    protected function domainIdsOf(Instrument $instrument): array
+    {
+        $ids = [];
+
+        foreach ($instrument->items as $item) {
+            foreach ($item->domainAllocations as $allocation) {
+                $ids[(int) $allocation->domain_id] = true;
+            }
+        }
+
+        ksort($ids);
+
+        return array_keys($ids);
+    }
+
+    /** @param  array<string, string>  $facts */
+    protected function add(array &$facts, string $sentence): void
+    {
+        $facts['F'.(count($facts) + 1)] = $sentence;
+    }
+
+    protected function number(string $value): string
+    {
+        return str_replace('.', ',', $this->shown($value));
+    }
+
+    protected function percent(string $value): string
+    {
+        return $this->number($value).' %';
+    }
+
+    protected function level(mixed $isNegative): string
+    {
+        return match ($isNegative) {
+            true => ', abaixo do nível positivo',
+            false => ', no nível positivo',
+            default => '',
+        };
+    }
+
+    protected function gradeLevel(mixed $gradeLevel): ?string
+    {
+        return preg_match('/^\s*(1[0-2]|[1-9])\s*\.?\s*[ºo°]?(\s*ano)?\s*$/iu', (string) $gradeLevel, $match) === 1
+            ? $match[1].'.º ano'
+            : null;
+    }
+}
