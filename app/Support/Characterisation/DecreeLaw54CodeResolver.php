@@ -438,43 +438,73 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
     /**
      * Sub-paragraph letters, e.g. "a)" or "b)".
      *
-     * A letter that only CLOSES a parenthesis opened earlier in the prose —
+     * A letter that only CLOSES a parenthesis opened earlier around prose —
      * «(aluno do 7.º B)», «(ver anexo C)» — is the end of an aside, not an
-     * alínea, and reading it as one would add a measure nobody wrote. «(b)»,
-     * the letter alone in its own parentheses, is still an alínea.
+     * alínea, and reading it as one would add a measure nobody wrote. A
+     * parenthesis around codes («(MU a) b) e)», «Medidas (MS b)») is not an
+     * aside: its letters still count. So is «(b)», the letter alone in its
+     * own parentheses.
      *
      * @return list<string>
      */
     private function extractAnnotations(string $statement): array
     {
-        // Read left to right: an alínea's own «)» closes nothing, a bare «(»
-        // opens an aside and a bare «)» closes one.
-        preg_match_all('/(\()([a-z])\)|\b([a-z])\)|(\()|(\))/u', mb_strtolower($statement), $matches, PREG_SET_ORDER);
+        preg_match_all('/\b([a-z])\)|\(|\)/ui', $statement, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 
         $letters = [];
-        $asides = 0;
+        $opened = [];
 
         foreach ($matches as $match) {
-            if (($match[2] ?? '') !== '') {
-                // «(b)» — the letter alone in its own parentheses.
-                $letters[] = $match[2].')';
-            } elseif (($match[3] ?? '') !== '') {
-                if ($asides > 0) {
-                    // Closes the aside, not an alínea.
-                    $asides--;
+            [$token, $offset] = $match[0];
 
-                    continue;
-                }
+            if ($token === '(') {
+                $opened[] = $offset;
 
-                $letters[] = $match[3].')';
-            } elseif (($match[4] ?? '') !== '') {
-                $asides++;
-            } elseif ($asides > 0) {
-                $asides--;
+                continue;
+            }
+
+            if ($token === ')') {
+                array_pop($opened);
+
+                continue;
+            }
+
+            $lastOpen = end($opened);
+
+            if ($lastOpen !== false && $this->isProse(substr($statement, $lastOpen + 1, $offset - $lastOpen - 1))) {
+                // Closes an aside written in words, not an alínea.
+                array_pop($opened);
+
+                continue;
+            }
+
+            $letter = $match[1][0] ?? '';
+
+            if ($letter !== '') {
+                $letters[] = mb_strtolower($letter).')';
             }
         }
 
         return array_values(array_unique($letters));
+    }
+
+    /**
+     * Whether a stretch of text holds a word written in lower case that is
+     * neither an alínea («b)») nor the connector «e».
+     */
+    private function isProse(string $text): bool
+    {
+        foreach (preg_split('/\s+/u', trim($text)) ?: [] as $word) {
+            if ($word === '' || $word === 'e' || preg_match('/^\(?[a-z]\)[,;.]?$/ui', $word) === 1) {
+                continue;
+            }
+
+            if (preg_match('/\p{Ll}/u', $word) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

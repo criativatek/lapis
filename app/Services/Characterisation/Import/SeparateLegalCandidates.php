@@ -298,7 +298,9 @@ class SeparateLegalCandidates
             return 'connector';
         }
 
-        if (preg_match('/^[a-z]\)$/ui', $word) === 1) {
+        // An alínea, also with the punctuation that follows it in a list
+        // («a),», «b))», «c);») or alone in its own parentheses («(b)»).
+        if (preg_match('/^\(?[a-z]\)[),;.]*$/ui', $word) === 1) {
             return 'code';
         }
 

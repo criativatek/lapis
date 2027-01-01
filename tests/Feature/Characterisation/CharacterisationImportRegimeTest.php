@@ -385,6 +385,36 @@ class CharacterisationImportRegimeTest extends TestCase
                 [],
                 [$accommodation],
             ],
+            'letters inside parentheses around codes still count' => [
+                '(MU a) b) e)',
+                [$differentiation, $accommodation, SupportMeasureCode::AcademicFocusSmallGroup->value],
+                [$accommodation, $enrichment, SupportMeasureCode::PsychopedagogicalTutoring->value],
+            ],
+            'a level and a letter alone in parentheses' => [
+                '(MU b)',
+                [$accommodation],
+                [$enrichment],
+            ],
+            'a level and a letter in parentheses after a word' => [
+                'Medidas (MS b)',
+                [SupportMeasureCode::NonSignificantCurricularAdaptation->value],
+                [SupportMeasureCode::NonSignificantCurricularAdaptation->value],
+            ],
+            'nested parentheses around codes' => [
+                '(MU a) b))',
+                [$differentiation, $accommodation],
+                [$accommodation, $enrichment],
+            ],
+            'a letter alone in its own parentheses' => [
+                'MU (b)',
+                [$accommodation],
+                [$enrichment],
+            ],
+            'letters separated by commas' => [
+                'MU a), b)',
+                [$differentiation, $accommodation],
+                [$accommodation, $enrichment],
+            ],
             'a second measure by name that no letter holds' => [
                 'MS b) + apoio tutorial',
                 [],
