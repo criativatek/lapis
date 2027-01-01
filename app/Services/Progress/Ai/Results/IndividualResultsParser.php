@@ -33,14 +33,14 @@ class IndividualResultsParser
     /** Never, in any block. One expression per family of things this reading does not say. */
     private const FORBIDDEN = [
         // Character, attitude, ability, behaviour, and causes put on the student.
-        '/\b(personalidade|car[aá]cter|atitude\w*|postura|passiv[oa]\w*|intelig\w+|capaz\w*|incapa\w+|capacidades?(?! f[ií]sicas)|motiva\w+|desmotiv\w+|interess\w+|desinteress\w+|esfor[cç]\w*|empenh\w+|maturidade|imatur\w+|pregui\w+|autonom\w+|desaten\w+|distra[ií]\w+|concentra[cç]\w+|comportament\w+|indisciplin\w+|confian[cç]a|inseguran[cç]a|insegur[oa]|responsabilidade|dedica[cç][aã]o|m[eé]todos? de (estudo|trabalho)|h[aá]bitos? de (estudo|trabalho)|desorganiz\w+|organizad[oa]s?|organiza[cç][aã]o (pessoal|do aluno|no estudo)|n[aã]o liga\w*|pouco cuidado|falta de cuidado)\b/iu',
+        '/\b(personalidade|car[aá]cter|atitude\w*|postura|passiv[oa]\w*|intelig\w+|capaz\w*|incapa\w+|capacidades?(?! f[ií]sicas)|motiva\w+|desmotiv\w+|interess\w+|desinteress\w+|esfor[cç]\w*|empenh\w+|maturidade|imatur\w+|pregui\w+|autonom\w+|desaten\w+|distra[ií]\w+|concentra[cç]\w+|comportament\w+|indisciplin\w+|confian[cç]a|inseguran[cç]a|insegur[oa]|responsabilidade|dedica[cç][aã]o|m[eé]todos? de (estudo|trabalho)|h[aá]bitos? de (estudo|trabalho)|desorganiz\w+|organizad[oa]s?|organiza[cç][aã]o (pessoal|do aluno|no estudo)|n[aã]o liga\w*(?=(\s+\w+)?\s+([aà] disciplina|[aà]s aulas|ao estudo)\b)|pouco cuidado|falta de cuidado)\b/iu',
         '/\b(precisa\w* de (mais )?aten[cç][aã]o|(pouca|falta de) aten[cç][aã]o|aten[cç][aã]o (na|nas|em) aulas?|mais atent[oa]s?|participa (pouco|mais|ativamente)|falta de (estudo|trabalho|h[aá]bitos|pr[aá]tica|acompanhamento)|n[aã]o estuda\w*|estuda\w* pouco|estudar mais|(estudar|trabalhar) em casa)\b/iu',
         // Health, diagnosis, support, services and referral.
         '/\b(diagn[oó]stic\w*|dislexi\w+|discalculi\w+|disortografi\w+|d[eé]fice|hiperativ\w+|perturba\w+|ansiedade|ansios\w+|autis\w+|phda|tdah|psic[oó]log\w+|psicologia|psicopedag\w+|terapi\w+|terapeut\w+|m[eé]dic[oa]s?|consulta (m[eé]dica|de (psiquiatria|pediatria|neurologia|desenvolvimento|especialidade))|sa[uú]de|encaminh\w+|referenci(ar|a[cç][aã]o|ad[oa]s?)|sinaliz\w+ (o aluno|[aà]s? |ao |para )|sinalizad[oa]s?|sinaliza[cç][aã]o|emaei|spo|equipa multidisciplinar|servi[cç]os? de (psicologia|orienta[cç][aã]o|apoio)|orienta[cç][aã]o escolar|planos? de (recupera[cç][aã]o|acompanhamento|apoio)|acompanhamento (especializado|pelo)|dificuldades? (de aprendizagem|espec[ií]fic[a]s?)|necessidades? (educativas?|espec[ií]fic[a]s?)|medidas? (seletivas?|adicionais|adicional|universais|universal|de suporte|de apoio)|apoio (especializado|educativo|tutorial)|educa[cç][aã]o especial)(?![\p{L}])/iu',
         // Family and social context.
         '/\b(fam[ií]lia\w*|encarregad[oa]s? de educa[cç][aã]o (deve|devem|tem|t[eê]m|precisa\w*)|os pais|socioecon\w+|explica[cç][oõ]es (fora|particulares)|explicador\w*)\b/iu',
         // Passing, failing, grades and any forecast of one.
-        '/\b(reten[cç][aã]o|retid[oa]|reprov\w+|aprova[cç][aã]o|aprovad[oa]|transit\w+|passar de ano|chumb\w+|em risco|nota final|nota (de )?(um|dois|tr[eê]s|quatro|cinco|\d+)|n[ií]vel (um|dois|tr[eê]s|quatro|cinco|\d+)|classifica[cç][aã]o (final|proposta|de \d)|atribuir (um|o)? ?n[ií]vel|(um|uma) (muito insuficiente|insuficiente|suficiente|excelente|muito bom)|apontam? para (um|uma|o|a) (n[ií]vel|nota|classifica\w+|\d|bom)|previs[aã]o|prev[eê]-se|(vai|poder[aá]|dever[aá]|(pode|deve) vir a) (ter|obter|chegar|alcan[cç]ar|conseguir|atingir|terminar))\b/iu',
+        '/\b(reten[cç][aã]o|retid[oa]|reprov\w+|aprova[cç][aã]o|aprovad[oa]|transit\w+|passar de ano|chumb\w+|em risco|nota final|nota (de )?(um|dois|tr[eê]s|quatro|cinco|\d+)|n[ií]vel (um|dois|tr[eê]s|quatro|cinco|\d+)|classifica[cç][aã]o (final|proposta|de \d)|atribuir (um|o)? ?n[ií]vel|(um|uma) (muito insuficiente|insuficiente|suficiente|excelente|muito bom)|apontam? para (um|uma|o|a) (n[ií]vel|nota|classifica\w+|\d|bom)|previs[aã]o|prev[eê]-se|(vai|dever[aá]|(pode|deve) vir a) (ter|obter|chegar|alcan[cç]ar|conseguir|atingir|terminar)|poder[aá] (ter|obter|chegar|alcan[cç]ar|conseguir|atingir|terminar)(?=[^.!?]*?(\bn[ií]vel\b|\bclassifica\w+|\bnota\b|\bpositiva\b|\bnegativa\b|\b(in)?suficiente\b|\bexcelente\b|\b(um|ao|muito) bom\b|\b(um|o) [1-5]\b|\d ?%)))\b/iu',
         // Ranking or comparison with other students.
         '/\b((fim|topo|fundo) da turma|(melhor|pior)(es)? (alunos?|da turma)|aluno (muito )?(fraco|forte)|ranking|posi[cç][aã]o (na turma|em rela[cç][aã]o ([aà] turma|aos (colegas|pares)))|(em compara[cç][aã]o com|comparad[oa] com|face a|em rela[cç][aã]o a)( os| aos| as)? (colegas|pares|restantes alunos|outros alunos)|(acima|abaixo) d(os|as) (colegas|pares|restantes|demais|outros)|grupos? de n[ií]vel (inferior|mais baixo|fraco))\b/iu',
     ];
@@ -52,7 +52,7 @@ class IndividualResultsParser
     private const CLASSMATES = '/\b(colegas?|(os|dos|aos) pares|(restantes|outros|demais) alunos)\b/iu';
 
     /** Not in the descriptive blocks: a coincidence is never a cause. */
-    private const CAUSE = '/\b(porque|devido a[os]?|gra[cç]as a[os]?|por causa|em consequ[eê]ncia|resultou de|deve(m)?-se|resulta(m)? d[aeo]s?|fruto d[aeo]s?)\b/iu';
+    private const CAUSE = '/\b(porque|devido a[os]?|gra[cç]as a[os]?|por causa|em consequ[eê]ncia|resultou de|deve(m)?-se (a|à|ao|às|aos)|resulta(m)? d[aeo]s?|fruto d[aeo]s?)\b/iu';
 
     private const TREND = '/\b(tend[eê]ncia|consistente\w*|de forma cont[ií]nua|sempre a (subir|descer))\b/iu';
 
@@ -195,12 +195,35 @@ class IndividualResultsParser
 
             $needle = $subject === BuildResultsEvidence::OVERALL ? 'global' : $subject;
 
-            if (preg_match('/(?<![\p{L}\d])'.preg_quote($needle, '/').'(?![\p{L}\d])/iu', $sentence) === 1) {
+            if (preg_match('/(?<![\p{L}\d])'.preg_quote($needle, '/').'(?![\p{L}\d])/iu', $sentence) === 1
+                || (($short = self::shortName($subject, $evidence)) !== null
+                    && preg_match('/(?<![\p{L}\d])'.preg_quote($short, '/').'(?![\p{L}\d])/u', $sentence) === 1)) {
                 $named[$subject] = true;
             }
         }
 
         return array_keys($named);
+    }
+
+    /**
+     * «Geometria» for «Geometria e Medida»: the part before «e», when no other
+     * result begins the same way. Matched as capitalised, being also a word.
+     */
+    private static function shortName(string $subject, ResultsEvidence $evidence): ?string
+    {
+        if (preg_match('/^(\p{Lu}\p{L}+) e \p{Lu}/u', $subject, $match) !== 1) {
+            return null;
+        }
+
+        foreach (array_keys($evidence->facts) as $id) {
+            $other = $evidence->subjectOf($id);
+
+            if ($other !== null && $other !== $subject && str_starts_with($other, $match[1])) {
+                return null;
+            }
+        }
+
+        return $match[1];
     }
 
     /**
@@ -266,6 +289,14 @@ class IndividualResultsParser
                 '⟨S'.array_search($subject, $subjects, true).'⟩',
                 $masked,
             );
+
+            if (($short = self::shortName($subject, $evidence)) !== null) {
+                $masked = (string) preg_replace(
+                    '/(?<![\p{L}\d])'.preg_quote($short, '/').'(?![\p{L}\d])/u',
+                    '⟨S'.array_search($subject, $subjects, true).'⟩',
+                    $masked,
+                );
+            }
         }
 
         $moments = [];
@@ -369,7 +400,7 @@ class IndividualResultsParser
     /**
      * «Above», «below» or «level with» the class has to be what the comparison
      * says for that result, at the moment named or, when none is, at the latest
-     * one with a class figure. The direction was decided on the unrounded values.
+     * one with a class figure. The direction was decided on the figures as shown.
      */
     private static function besideClassAsShown(string $sentence, ResultsEvidence $evidence): bool
     {
@@ -386,9 +417,15 @@ class IndividualResultsParser
             }
         }
 
+        $domains = array_values(array_diff(array_keys($known), [BuildResultsEvidence::OVERALL]));
+
         foreach (self::clauses($sentence, $evidence) as $clause) {
-            // The positive level is not the class.
-            $text = (string) preg_replace('/\b(acima|abaixo|ao n[ií]vel)( do)? (do )?n[ií]vel (positivo|negativo)|\bn[ií]vel positivo\b/iu', ' ', $clause['text']);
+            // Neither the positive level nor how demanding a task is speaks of the class.
+            $text = (string) preg_replace([
+                '/\b(acima|abaixo|ao n[ií]vel)( do)? (do )?n[ií]vel (positivo|negativo)|\bn[ií]vel positivo\b/iu',
+                '/\b(n[ií]vel|grau) (superior|inferior) de (exig[eê]ncia|complexidade|dificuldade|desafio)\b/iu',
+                '/\b(exig[eê]ncia|complexidade|dificuldade) (superior|inferior)\b/iu',
+            ], ' ', $clause['text']);
             $claimed = match (true) {
                 preg_match('/\b(acima|superior\w*|ultrapass\w+|supera\w*)\b/iu', $text) === 1 => 'acima',
                 preg_match('/\b(abaixo|inferior\w*|aqu[eé]m)\b/iu', $text) === 1 => 'abaixo',
@@ -400,7 +437,18 @@ class IndividualResultsParser
                 continue;
             }
 
-            foreach ($clause['subjects'] ?: [BuildResultsEvidence::OVERALL] as $subject) {
+            $subjects = $clause['subjects'] ?: [BuildResultsEvidence::OVERALL];
+
+            // «…e abaixo nas restantes»: the domains the sentence has not named.
+            if (preg_match('/\b(n[ao]s|em) (restantes|outros|outras|demais)\b/iu', $text) === 1) {
+                $subjects = array_values(array_diff($domains, self::subjects($sentence, $evidence)));
+
+                if ($subjects === []) {
+                    return false;
+                }
+            }
+
+            foreach ($subjects as $subject) {
                 $moments = $known[$subject] ?? [];
 
                 if ($moments === []) {
@@ -450,6 +498,13 @@ class IndividualResultsParser
             }
         }
 
+        // «Comparando o Momento 3 com o Momento 1, passou de 43 % para 60,6 %»: a movement
+        // runs from the earlier moment to the later one, in whatever order they were named.
+        if (count($moments) === 2
+            && preg_match('/\bde\s+[\d,]+\s*(?:%|por cento)\s+(?:para|a)\s+[\d,]+\s*(?:%|por cento)/iu', $sentence) === 1) {
+            sort($moments);
+        }
+
         $subjects = self::subjects($sentence, $evidence);
 
         if (count($subjects) > 1) {
@@ -486,10 +541,9 @@ class IndividualResultsParser
         };
 
         foreach ($evidence->facts as $id => $fact) {
-            if (preg_match('/^Média da turma(?: em (.+?))? no Momento (\d+): ([\d,]+) %.*?\(aluno: ([\d,]+) %/u', $fact, $m) === 1) {
+            if (preg_match('/^Média da turma(?: em (.+?))? no Momento (\d+): ([\d,]+) %/u', $fact, $m) === 1) {
                 $subject = $m[1] === '' ? BuildResultsEvidence::OVERALL : $m[1];
                 $add($values, $subject, [$m[2]], $m[3]);
-                $add($values, $subject, [$m[2]], $m[4]);
             } elseif (preg_match('/^No Momento (\d+), o domínio .*? é (.+?) \(([\d,]+) %\) e o mais baixo é (.+?) \(([\d,]+) %\)/u', $fact, $m) === 1) {
                 $add($values, $m[2], [$m[1]], $m[3]);
                 $add($values, $m[4], [$m[1]], $m[5]);

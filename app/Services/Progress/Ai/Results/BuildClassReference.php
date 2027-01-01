@@ -2,7 +2,6 @@
 
 namespace App\Services\Progress\Ai\Results;
 
-use App\Domain\Assessment\Bc;
 use App\Models\AcademicPeriod;
 use App\Models\Domain;
 use App\Models\SchoolClass;
@@ -50,11 +49,10 @@ class BuildClassReference
 
             if ($this->mayShow($summary['students_with_result'] ?? 0, $summary['class_average'] ?? null)) {
                 $sentences[] = sprintf(
-                    'Média da turma no %s: %s %%. O resultado global do aluno está %s dessa média (aluno: %s %%).',
+                    'Média da turma no %s: %s %%. O resultado global do aluno está %s dessa média.',
                     $student['moment'],
                     $this->rounded($summary['class_average']),
                     $this->beside($student['overall'], (string) $summary['class_average']),
-                    $this->rounded($student['overall']),
                 );
             }
 
@@ -64,12 +62,11 @@ class BuildClassReference
                 if ($ulid !== null && isset($student['domains'][$ulid])
                     && $this->mayShow($row['students_with_result'] ?? 0, $row['period_average'] ?? null)) {
                     $sentences[] = sprintf(
-                        'Média da turma em %s no %s: %s %%. O resultado do aluno neste domínio está %s dessa média (aluno: %s %%).',
+                        'Média da turma em %s no %s: %s %%. O resultado do aluno neste domínio está %s dessa média.',
                         $domains[$ulid],
                         $student['moment'],
                         $this->rounded($row['period_average']),
                         $this->beside($student['domains'][$ulid], (string) $row['period_average']),
-                        $this->rounded($student['domains'][$ulid]),
                     );
                 }
             }
@@ -78,10 +75,13 @@ class BuildClassReference
         return $sentences;
     }
 
-    /** Decided on the figures as the engine holds them, never on the rounded ones. */
+    /**
+     * Decided on the two figures to the unit, as the average is shown: «abaixo»
+     * never stands beside an average the student's own figure rounds to.
+     */
     protected function beside(string $student, string $average): string
     {
-        return match (Bc::compare(Bc::of($student), Bc::of($average))) {
+        return match ((int) $this->rounded($student) <=> (int) $this->rounded($average)) {
             1 => 'acima',
             -1 => 'abaixo',
             default => 'ao nível',
@@ -93,10 +93,7 @@ class BuildClassReference
         return (int) $studentsWithResult >= ClassAnalysisContext::MINIMUM_RESULTS_PER_FIGURE && is_numeric($average);
     }
 
-    /**
-     * To the unit, as the aggregate reading of a class sends an average — and the
-     * student's figure beside it in the same unit, so the two compare like with like.
-     */
+    /** To the unit, as the aggregate reading of a class sends an average. */
     protected function rounded(mixed $value): string
     {
         return (string) (int) round((float) $value);

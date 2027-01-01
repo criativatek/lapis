@@ -376,8 +376,8 @@ class IndividualResultsParserTest extends TestCase
     {
         $base = $this->attributed();
         $facts = $base->facts + [
-            'F10' => 'Média da turma no Momento 2: 64 %. O resultado global do aluno está abaixo dessa média (aluno: 55 %).',
-            'F11' => 'Média da turma em Álgebra no Momento 2: 30 %. O resultado do aluno neste domínio está acima dessa média (aluno: 40 %).',
+            'F10' => 'Média da turma no Momento 2: 64 %. O resultado global do aluno está abaixo dessa média.',
+            'F11' => 'Média da turma em Álgebra no Momento 2: 30 %. O resultado do aluno neste domínio está acima dessa média.',
         ];
 
         return new ResultsEvidence('Matemática', '8.º ano', $facts, [], $base->references, [], 3, 2);
@@ -442,6 +442,74 @@ class IndividualResultsParserTest extends TestCase
         $analysis = IndividualResultsParser::parse('SINTESE: '.$sentence, $this->attributed());
 
         $this->assertSame($kept ? $sentence : null, $analysis?->summary);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function ordinaryWording(): array
+    {
+        return [
+            'advice with «deve-se»' => ['ESTRATEGIAS', 'Deve-se começar por um problema de um só passo.'],
+            'immediate feedback' => ['ESTRATEGIAS', 'O aluno poderá obter retorno imediato através de autocorreção.'],
+            'a guide to keep' => ['ESTRATEGIAS', 'Propor um guião que o aluno poderá ter consigo na resolução.'],
+            'not linking representations' => ['ESTRATEGIAS', 'Trabalhar representações que o aluno ainda não liga com facilidade.'],
+            'advice in the summary' => ['SINTESE', 'Deve-se consolidar o resultado global.'],
+            'movement named backwards' => ['SINTESE', 'Comparando o Momento 2 com o Momento 1, o resultado global passou de 50 % para 55 %.'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('ordinaryWording')]
+    public function ordinary_wording_is_kept(string $block, string $sentence): void
+    {
+        $analysis = IndividualResultsParser::parse($block.': '.($block === 'SINTESE' ? $sentence : "\n- ".$sentence), $this->attributed());
+
+        $this->assertSame($sentence, $block === 'SINTESE' ? $analysis?->summary : ($analysis?->strategies[0] ?? null));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function stillRefused(): array
+    {
+        return [
+            'a forecast of a level' => ['O aluno poderá chegar ao nível seguinte.'],
+            'a forecast of a grade' => ['O aluno poderá obter uma classificação positiva.'],
+            'an explanation' => ['O resultado deve-se à falta de estudo.'],
+            'not caring' => ['O aluno não liga nenhuma às aulas.'],
+            'movement the other way' => ['Comparando o Momento 2 com o Momento 1, o resultado global passou de 55 % para 50 %.'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('stillRefused')]
+    public function forecasts_causes_and_attitude_are_still_refused(string $sentence): void
+    {
+        $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$sentence, $this->attributed()));
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function perNamedDomain(): array
+    {
+        return [
+            'one named, the rest the other way' => ['O aluno está acima da média da turma em Geometria e abaixo nas restantes.', true],
+            'wrong for the rest' => ['O aluno está acima da média da turma em Geometria e acima nas restantes.', false],
+            'wrong for the named one' => ['O aluno está abaixo da média da turma em Geometria.', false],
+            'how demanding a task is' => ['Está abaixo da média da turma; um exemplo de nível superior de exigência ajudaria.', true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('perNamedDomain')]
+    public function the_direction_is_checked_domain_by_domain(string $sentence, bool $kept): void
+    {
+        $base = $this->attributed();
+        $facts = $base->facts + [
+            'F10' => 'Geometria e Medida no Momento 2: 60,0 %, no nível positivo.',
+            'F11' => 'Média da turma no Momento 2: 64 %. O resultado global do aluno está abaixo dessa média.',
+            'F12' => 'Média da turma em Álgebra no Momento 2: 50 %. O resultado do aluno neste domínio está abaixo dessa média.',
+            'F13' => 'Média da turma em Geometria e Medida no Momento 2: 50 %. O resultado do aluno neste domínio está acima dessa média.',
+        ];
+        $evidence = new ResultsEvidence('Matemática', '8.º ano', $facts, [], $base->references, [], 3, 2);
+
+        $this->assertSame($kept ? $sentence : null, IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence)?->summary);
     }
 
     /** @return array<string, array{string}> */

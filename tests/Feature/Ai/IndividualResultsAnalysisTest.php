@@ -15,6 +15,9 @@ use App\Models\User;
 use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Ai\Providers\FakeAiTextProvider;
+use App\Services\Assessment\BuildClassStatistics;
+use App\Services\Assessment\BuildResultsProgression;
+use App\Services\Progress\Ai\Results\BuildClassReference;
 use App\Services\Progress\Ai\Results\BuildResultsEvidence;
 use App\Services\Progress\Ai\Results\IndividualResultsAnalyst;
 use App\Services\Progress\Ai\Results\IndividualResultsPrompt;
@@ -480,7 +483,7 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->assertNotEmpty($lines);
 
         foreach ($lines as $line) {
-            $this->assertMatchesRegularExpression('/^Média da turma( em .+)? no Momento \d: \d+ %\. O resultado (global do aluno|do aluno neste domínio) está (acima|abaixo|ao nível) dessa média \(aluno: \d+ %\)\.$/u', $line);
+            $this->assertMatchesRegularExpression('/^Média da turma( em .+)? no Momento \d: \d+ %\. O resultado (global do aluno|do aluno neste domínio) está (acima|abaixo|ao nível) dessa média\.$/u', $line);
         }
 
         $this->assertStringNotContainsString('Média da turma', implode(' ', $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1)->facts));
@@ -501,6 +504,23 @@ class IndividualResultsAnalysisTest extends TestCase
         foreach ([InternalDemoScenario::SINGLE_CLASS, InternalDemoScenario::SMALL_CLASS] as $small) {
             $this->assertStringNotContainsString('Média da turma', implode(' ', $this->evidence($small, 1, withClass: true)->facts), $small);
         }
+    }
+
+    #[Test]
+    public function the_direction_is_the_one_the_shown_figures_give(): void
+    {
+        $reference = new class(app(BuildResultsProgression::class), app(BuildClassStatistics::class)) extends BuildClassReference
+        {
+            public function direction(string $student, string $average): string
+            {
+                return $this->beside($student, $average);
+            }
+        };
+
+        // 54,6 % beside an average shown as 55 % is level with it, not below.
+        $this->assertSame('ao nível', $reference->direction('54.6', '55.4'));
+        $this->assertSame('abaixo', $reference->direction('54.4', '55'));
+        $this->assertSame('acima', $reference->direction('55.5', '55.4'));
     }
 
     // ------------------------------------------------------------------ ajudas
