@@ -1737,7 +1737,8 @@ class LegalDocuments
      */
     private static function aiSectionWithProvider(): array
     {
-        // A versão dos textos da IA (`describesAiTexts`) acerta cinco parágrafos com a ativação por funcionalidade;
+        // A versão dos textos da IA (`describesAiTexts`) acerta cinco parágrafos com a ativação por funcionalidade e
+        // acrescenta o da análise da estatística da turma;
         // sem a sua data, a secção fica palavra por palavra como estava.
         $texts = self::describesAiTexts();
 
@@ -1753,6 +1754,10 @@ class LegalDocuments
             $texts
                 ? 'A) NO CONTEXTO QUE O LAPISPRO MONTA, informação pedagógica pode ser enviada ao fornecedor de IA. Conforme a funcionalidade, isso pode incluir resultados já calculados pelo Lapispro, classificações e outros resultados estruturados quando são o objeto da análise, os domínios de avaliação — pelo nome, quando é uma designação curricular habitual, e como «Domínio 1», «Domínio 2» nos restantes casos —, indicadores de evolução e de tendência, a autoavaliação registada por um aluno em forma estruturada e a família genérica das estratégias já aplicadas, como «Apoio pedagógico». As medidas que revelam uma necessidade específica — por exemplo, as seletivas e adicionais, as de natureza psicológica ou psicopedagógica e as adaptações ao processo de avaliação — não são enviadas nem contadas, e o pedido não indica que existem. Sem esses dados, estas funcionalidades não teriam objeto.'
                 : 'A) NO CONTEXTO QUE O LAPISPRO MONTA, informação pedagógica pode ser enviada ao fornecedor de IA. Conforme a funcionalidade, isso pode incluir resultados já calculados pelo Lapispro, classificações e outros resultados estruturados quando são o objeto da análise, os nomes dos domínios e critérios de avaliação, indicadores de evolução e de tendência, a autoavaliação registada por um aluno em forma estruturada, contagens de registos por tipo, e o tipo, o estado e outras características estruturadas das estratégias e intervenções, pela designação do catálogo. Sem esses dados, estas funcionalidades não teriam objeto.',
+            // Só da análise da estatística da turma (`ClassAnalysisContext`): não descreve as outras funcionalidades.
+            ...($texts ? [
+                'Na análise da estatística da turma são enviados apenas valores agregados da turma, sem qualquer linha por aluno; quando uma contagem é pequena, o grupo a que pertence não é enviado ou segue apenas como «menos de 3».',
+            ] : []),
             'Nesse contexto NÃO SÃO INCLUÍDOS nomes reais de alunos, endereços de correio eletrónico, números de aluno e números de processo, contactos telefónicos, moradas, dados de encarregados de educação, nem identificadores internos da aplicação como ULID ou UUID. A identidade da escola e o nome do professor também não são incluídos quando não são necessários ao caso de uso — e não são necessários em nenhum deles.',
             $texts
                 ? 'TAMBÉM NÃO É INCLUÍDO NESSE CONTEXTO o texto livre que o professor escreveu sobre um aluno em registos já guardados: a descrição de um registo de acompanhamento, o título, o objetivo e a descrição de uma estratégia ou intervenção, e observações equivalentes. É nesses campos que, na prática, pode aparecer informação sensível — saúde, acompanhamento clínico, necessidades específicas, contexto familiar ou social — e por isso a sugestão de estratégias recebe em vez disso apenas a família genérica das estratégias já aplicadas. É uma limitação deliberada desta funcionalidade.'

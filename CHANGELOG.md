@@ -25,6 +25,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.25] — 2027-01-01
+
+> **A próxima versão dos textos sobre inteligência artificial descreve o que a análise da estatística da turma envia.** Os textos em vigor não mudam; sem migrações.
+
+### Alterado
+
+- **Política de Privacidade, versão por data ainda não definida:** parágrafo novo na secção «Inteligência artificial» — na análise da estatística da turma são enviados apenas valores agregados, sem linha por aluno, e as contagens pequenas não permitem deduzir o grupo.
+
 ## [0.335.23] — 2027-01-01
 
 > **A cópia dos seus dados passa a levar tudo o que regista, e um restauro dá os mesmos resultados.** A análise com IA da estatística da turma envia só valores agregados da turma. A ativação autónoma do Ensino Superior só abre quando os textos que a descrevem estão em vigor, e a IA pode ser desligada numa organização, a pedido. Um relatório finalizado deixa de avisar de alterações por guardar ao descarregar. Uma migração aditiva.
