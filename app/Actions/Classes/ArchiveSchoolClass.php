@@ -43,7 +43,9 @@ class ArchiveSchoolClass
     {
         $this->classes->reopening(
             $class,
-            fn () => $class->update(['archived_at' => null]),
+            function () use ($class): void {
+                $class->update(['archived_at' => null]);
+            },
             'Não é possível restaurar a turma «:label»: o plano permite :limit turmas (ativas ou em preparação) e esse número já foi atingido. A turma continua arquivada, com todos os dados. Para a restaurar, arquive primeiro outra turma.',
         );
     }
