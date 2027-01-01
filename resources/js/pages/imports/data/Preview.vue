@@ -2171,13 +2171,13 @@ const headingDescription = computed(() => {
                                 <template v-if="(props.images?.photos ?? 0) > 0"
                                     >{{
                                         props.images?.photos === 1
-                                            ? 'Entra 1 fotografia de um aluno.'
-                                            : `Entram ${props.images?.photos} fotografias de alunos.`
+                                            ? 'Entra 1 fotografia de um aluno. '
+                                            : `Entram ${props.images?.photos} fotografias de alunos. `
                                     }}
                                 </template>
-                                <template v-if="props.images?.logo"
-                                    >Entra o logótipo da escola.</template
-                                >
+                                <template v-if="props.images?.logo">{{
+                                    'Entra o logótipo da escola. '
+                                }}</template>
                                 <template v-if="selectedCount > 0"
                                     >{{
                                         selectedCount === 1

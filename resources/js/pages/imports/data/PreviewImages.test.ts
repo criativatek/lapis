@@ -117,5 +117,7 @@ describe('photos and logo in the restore', () => {
         expect(dialog).toContain('Entram 2 fotografias de alunos.');
         expect(dialog).toContain('Entra o logótipo da escola.');
         expect(dialog).not.toContain('Serão criados');
+        // Sentences side by side keep their space.
+        expect(dialog).toContain('alunos. Entra o logótipo da escola. ');
     });
 });
