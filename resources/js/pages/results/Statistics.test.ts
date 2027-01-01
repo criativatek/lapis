@@ -542,4 +542,11 @@ describe('results/Statistics — a taxa de sucesso diz sobre quantos alunos foi 
         expect(page.text()).toContain('2 de 2 alunos com classificação');
         expect(page.find('[data-testid="success-partial-coverage"]').exists()).toBe(false);
     });
+
+    it('sem nenhuma classificação, não fala em cobertura parcial', () => {
+        const page = withSuccess({ succeeded: 0, failed: 0, placed: 0, without_classification: 9, rate: null });
+
+        expect(page.text()).toContain('Ainda não há classificações atribuídas');
+        expect(page.find('[data-testid="success-partial-coverage"]').exists()).toBe(false);
+    });
 });

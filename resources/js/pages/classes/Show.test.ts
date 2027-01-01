@@ -519,7 +519,7 @@ describe('classes/Show — arquivada e em preparação', () => {
         const owner = mount(Show, { props: { ...base, profilesInPreparation: true, canManageProfiles: true } });
         wrappers.push(owner);
         expect(owner.get('[data-test="no-available-profiles"]').text()).toContain('em preparação');
-        expect(owner.get('[data-test="no-available-profiles"] a').attributes('href')).toMatch(/^\/assessment-profiles\?turma=[^&]+&nome=/);
+        expect(owner.get('[data-test="no-available-profiles"] a').attributes('href')).toBe('/assessment-profiles');
 
         const member = mount(Show, { props: { ...base, canManageProfiles: false } });
         wrappers.push(member);
@@ -527,14 +527,21 @@ describe('classes/Show — arquivada e em preparação', () => {
         expect(member.find('[data-test="no-available-profiles"] a').exists()).toBe(false);
     });
 
-    it('só com perfis de outras disciplinas, oferece criar um desta, com regresso à turma', () => {
+    it('só com perfis de outras disciplinas, oferece criar um desta, com regresso à turma', async () => {
         const props = baseProps();
-        const otherOnly = [{ ...option(6, 'Outra disciplina'), group: 'same_year_other', same_year: true, same_subject: false }];
+        const otherOnly = [{ ...option(6, 'Outra disciplina'), group: 'same_year_other' as const, same_year: true, same_subject: false }];
         const base = { ...props, schoolClass: { ...props.schoolClass, profile_name: null }, availableProfiles: otherOnly };
 
         const owner = mount(Show, { props: { ...base, canManageProfiles: true } });
         wrappers.push(owner);
-        expect(owner.get('[data-test="no-same-subject-profile"] a').attributes('href')).toMatch(/^\/assessment-profiles\?turma=/);
+        const link = owner.get('[data-test="no-same-subject-profile"] a');
+        expect(link.attributes('href')).toBe('/assessment-profiles');
+
+        // Ao sair por aqui, fica a tarefa em espera que a faixa «Voltar à turma…» retoma.
+        window.sessionStorage.clear();
+        await link.trigger('click');
+        const stored = JSON.parse(window.sessionStorage.getItem('lapispro:perfil-em-falta:tarefa') ?? 'null');
+        expect(stored?.value).toMatchObject({ class_ulid: props.schoolClass.ulid, return_url: `/classes/${props.schoolClass.ulid}` });
 
         const member = mount(Show, { props: { ...base, canManageProfiles: false } });
         wrappers.push(member);

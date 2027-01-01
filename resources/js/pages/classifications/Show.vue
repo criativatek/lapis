@@ -229,13 +229,17 @@ const publishConsequences = computed(() => {
             ? `A classificação confirmada de «${period}» passa a publicada.`
             : `As ${confirmedCount.value} classificações confirmadas de «${period}» passam a publicadas.`,
         'Depois de publicada, uma classificação só se altera por retificação, com motivo e histórico.',
+        // O servidor retém as de quem tem elementos de avaliação em revisão (PublishClassifications).
+        'Se algum aluno tiver elementos de avaliação em revisão, a sua classificação fica por publicar.',
     ];
 
     if (pending.value > 0) {
         lines.push(pending.value === 1 ? 'A proposta por confirmar não é publicada.' : `As ${pending.value} propostas por confirmar não são publicadas.`);
     }
 
-    if (offersEarlyFinal.value && consolidateFinal.value) {
+    // Com a unidade já terminada («automatic»), publicar consolida o momento final sempre
+    // (ConsolidateAssessmentMoment::onClassificationsPublished); a meio, só com a caixa marcada.
+    if (props.finalMoment?.state === 'automatic' || (offersEarlyFinal.value && consolidateFinal.value)) {
         lines.push(`O momento final de «${props.finalMoment?.unit_label ?? ''}» fica consolidado.`);
     }
 
@@ -469,11 +473,14 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                 <DialogContent class="max-w-lg" data-testid="publish-dialog">
                     <DialogHeader>
                         <DialogTitle>{{ publishTitle }}</DialogTitle>
-                        <DialogDescription>Confirme antes de publicar.</DialogDescription>
+                        <!-- As consequências SÃO a descrição do diálogo: é o que o leitor de ecrã lê
+                             ao abrir, e não só «Confirme antes de publicar». -->
+                        <DialogDescription as-child>
+                            <ul class="space-y-1.5 rounded-md bg-muted/40 p-3 text-sm text-foreground" data-testid="publish-consequences">
+                                <li v-for="line in publishConsequences" :key="line">{{ line }}</li>
+                            </ul>
+                        </DialogDescription>
                     </DialogHeader>
-                    <ul class="space-y-1.5 rounded-md bg-muted/40 p-3 text-sm" data-testid="publish-consequences">
-                        <li v-for="line in publishConsequences" :key="line">{{ line }}</li>
-                    </ul>
                     <DialogFooter class="gap-2">
                         <Button type="button" variant="secondary" class="min-h-11" data-testid="publish-cancel" @click="publishDialogOpen = false">
                             Cancelar

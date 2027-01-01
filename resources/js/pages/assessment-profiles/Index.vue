@@ -13,7 +13,7 @@ import {
     Plus,
     Trash2,
 } from '@lucide/vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -84,55 +84,6 @@ const archivedProfiles = computed(() =>
     props.profiles.filter((profile) => profile.archived),
 );
 
-/**
- * O CAMINHO DE VOLTA À TURMA. Quem chega aqui pela turma («Criar ou reutilizar um perfil»)
- * traz `?turma=…&nome=…`; guarda-se no separador (sessionStorage) para sobreviver a
- * «Criar perfil» → «Guardar», que regressa a esta lista sem a query. Depois de «Tornar
- * disponível», a lista oferece a ligação de volta para associar o perfil — antes não havia
- * nenhuma (ensaio transversal de 31/12/2026). É só navegação: a turma autoriza-se lá.
- */
-const RETURN_KEY = 'lapis:perfis:turma-de-origem';
-const ULID = /^[0-9a-hjkmnp-tv-z]{26}$/i;
-
-type ReturnClass = { ulid: string; label: string };
-
-const returnClass = ref<ReturnClass | null>(null);
-const justActivated = ref(false);
-
-function readReturnClass(): ReturnClass | null {
-    try {
-        const query = new URLSearchParams(window.location.search);
-        const ulid = query.get('turma');
-
-        if (ulid !== null && ULID.test(ulid)) {
-            const chosen = { ulid, label: (query.get('nome') ?? '').slice(0, 60) };
-            window.sessionStorage.setItem(RETURN_KEY, JSON.stringify(chosen));
-
-            return chosen;
-        }
-
-        const stored = JSON.parse(window.sessionStorage.getItem(RETURN_KEY) ?? 'null') as ReturnClass | null;
-
-        return stored !== null && typeof stored.ulid === 'string' && ULID.test(stored.ulid)
-            ? { ulid: stored.ulid, label: String(stored.label ?? '').slice(0, 60) }
-            : null;
-    } catch {
-        return null;
-    }
-}
-
-function forgetReturnClass(): void {
-    try {
-        window.sessionStorage.removeItem(RETURN_KEY);
-    } catch {
-        // Sem armazenamento do separador, não há nada a esquecer.
-    }
-}
-
-onMounted(() => {
-    returnClass.value = readReturnClass();
-});
-
 const availableOpen = ref(false);
 const pending = ref<Profile | null>(null);
 
@@ -148,9 +99,6 @@ function makeAvailable(): void {
 
     useForm({}).post(`/assessment-profiles/${pending.value.ulid}/activate`, {
         preserveScroll: true,
-        onSuccess: () => {
-            justActivated.value = !errors.value.activation;
-        },
         onFinish: () => {
             availableOpen.value = false;
         },
@@ -235,22 +183,6 @@ function destroy(profile: Profile): void {
                 </Button>
             </template>
         </EmptyState>
-
-        <div
-            v-if="justActivated && returnClass"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/5 px-4 py-3 text-sm"
-            role="status"
-            data-test="return-to-class"
-        >
-            <p>
-                Perfil disponível. Para o usar, associe-o na página da turma{{ returnClass.label ? ` ${returnClass.label}` : '' }}.
-            </p>
-            <Button as-child size="sm" class="min-h-11 md:min-h-0">
-                <Link :href="`/classes/${returnClass.ulid}`" @click="forgetReturnClass">
-                    Voltar à turma{{ returnClass.label ? ` ${returnClass.label}` : '' }} →
-                </Link>
-            </Button>
-        </div>
 
         <div
             v-if="prepareYear"

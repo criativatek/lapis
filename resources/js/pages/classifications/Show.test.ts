@@ -349,6 +349,18 @@ describe('classifications/Show — publicar e o momento final', () => {
         await flushPromises();
         expect(routerPost).not.toHaveBeenCalled();
     });
+
+    it('com a unidade terminada, o diálogo diz que publicar consolida o momento final', async () => {
+        document.body.innerHTML = '';
+        const wrapper = mountConfirmed({ state: 'automatic', unit_label: '1.º Semestre' });
+
+        await publishButton(wrapper).trigger('click');
+        await flushPromises();
+
+        const text = document.body.querySelector('[data-testid="publish-consequences"]')!.textContent;
+        expect(text).toContain('O momento final de «1.º Semestre» fica consolidado.');
+        expect(text).toContain('elementos de avaliação em revisão');
+    });
 });
 
 describe('classifications/Show — ligações à pauta e à análise (E11)', () => {

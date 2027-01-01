@@ -1937,7 +1937,14 @@ const studentRows = computed(() => {
                          classificados lia-se como a turma toda (ensaio de 31/12/2026).
                          O cálculo não muda: diz-se sobre quantos foi feito. -->
                     <p
-                        v-if="stats.summary.success.without_classification > 0"
+                        v-if="stats.summary.success.placed === 0 && stats.summary.success.without_classification > 0"
+                        class="mt-3 flex items-baseline gap-2 border-t border-border/50 pt-2.5 text-xs"
+                    >
+                        <span class="text-muted-foreground">Por classificar</span>
+                        <span class="ml-auto font-semibold tabular-nums">{{ stats.summary.success.without_classification }}</span>
+                    </p>
+                    <p
+                        v-if="stats.summary.success.placed > 0 && stats.summary.success.without_classification > 0"
                         class="mt-3 border-t border-border/50 pt-2.5 text-xs text-amber-800 dark:text-amber-300"
                         data-testid="success-partial-coverage"
                     >

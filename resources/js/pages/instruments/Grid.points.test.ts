@@ -281,22 +281,13 @@ describe('instruments/Grid — percentage by points', () => {
         expect(mention(wrapper)).toContain('0,0 %');
     });
 
-    // Ensaio de 31/12/2026 (ADR-0022): a pontuação mostra-se sobre a cotação aplicável — «8/10 · 80,0 %» —,
-    // como em Resultados («8/10 pts»), e não «8/20 · 80,0 % sobre 10 pts avaliados». A cotação do elemento
-    // fica no título. Nenhum número muda.
-    it('shows the score over the applicable points when they differ from the element total, as Results does', () => {
+    // D-A2: a base vai colada à percentagem — «8/20 · 80,0 % sobre 10 pts avaliados» —, não numa nota à parte.
+    it('says over how many points the percentage was computed when it differs from the maximum shown', () => {
         const differs = build({ counted: 8, possible: 10 });
-        const points = differs.get('[data-testid="total-points"]');
 
-        expect(points.text().replace(/\s+/g, '')).toBe('8/10');
-        expect(points.attributes('title')).toContain('cotação do elemento: 20 pts');
-        expect(mention(differs)).toContain('80,0 %');
-        expect(mention(differs)).not.toContain('sobre');
+        expect(mention(differs)).toContain('80,0 % sobre 10 pts avaliados');
         expect(differs.find('[data-testid="total-percent-note"]').exists()).toBe(false);
-
-        const same = build({ counted: 8, possible: 20 });
-        expect(same.get('[data-testid="total-points"]').text().replace(/\s+/g, '')).toBe('8/20');
-        expect(same.get('[data-testid="total-points"]').attributes('title')).toBeUndefined();
+        expect(mention(build({ counted: 8, possible: 20 }))).not.toContain('sobre');
     });
 
     it('shows nothing at all when every question is still to be marked', () => {
