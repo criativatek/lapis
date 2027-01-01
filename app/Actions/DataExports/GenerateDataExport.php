@@ -2079,10 +2079,8 @@ class GenerateDataExport
 
     /**
      * @param  BackupRefs  $refs
-     * @return array<string, mixed>
-     */
-    /**
      * @param  array<int, string>  $tones  class_id => the exporter's colour for the class (ClassIdentityTones)
+     * @return array<string, mixed>
      */
     protected function classRow(SchoolClass $class, array $refs, array $tones = []): array
     {
@@ -3300,7 +3298,7 @@ class GenerateDataExport
         $assessmentMoments ??= new Collection;
         $adaptationExceptions ??= new Collection;
         // Schema v62 — a cor que o exportador deu a cada turma (cada professor tem a sua).
-        $tones = app(ClassIdentityTones::class)->forTeacher((int) $user->getKey(), $classes->modelKeys());
+        $tones = app(ClassIdentityTones::class)->forTeacher((int) $user->getKey(), $classes->pluck('id')->all());
 
         // Estudantes com inscrições em anos do Ensino Superior: os únicos cujo número de processo viaja (v56).
         $higherClassIds = $classes->filter(fn (SchoolClass $class): bool => $class->academicYear->education_level === EducationLevel::Higher)->pluck('id')->flip();
