@@ -408,6 +408,13 @@ describe('student-progress/Show — Pro gating on the frontend', () => {
             },
         });
 
+        // A nota acompanha a resposta, dentro do bloco gerado, sem caixa a confirmar.
+        const generated = wrapper.get('[data-ai-generated="true"]');
+        expect(generated.text()).toContain('A IA apoia a escolha de estratégias e pode cometer erros. Avalie cada sugestão antes de a usar.');
+        expect(generated.find('input').exists()).toBe(false);
+        // O aviso anterior ao pedido continua onde estava.
+        expect(wrapper.find('[data-ai-notice]').exists()).toBe(true);
+
         await wrapper.get('textarea[maxlength="1000"]').setValue('Consolidar a coesão textual.');
         const button = wrapper.findAll('button').find((candidate) => candidate.text().includes('Gerar outra sugestão'));
         await button?.trigger('click');
@@ -436,6 +443,7 @@ describe('student-progress/Show — Pro gating on the frontend', () => {
         const ignore = wrapper.findAll('button').find((candidate) => candidate.text().includes('Ignorar'));
         await ignore?.trigger('click');
         expect(wrapper.text()).not.toContain('Reescrita orientada');
+        expect(wrapper.text()).not.toContain('A IA apoia a escolha de estratégias');
     });
 });
 
