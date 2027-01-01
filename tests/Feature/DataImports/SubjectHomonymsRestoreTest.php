@@ -352,7 +352,8 @@ class SubjectHomonymsRestoreTest extends TestCase
         $plan = $this->plan($import, $this->teacher, $this->source);
 
         $this->assertSame([], $plan['subject_ambiguities']);
-        $this->assertNotSame('new', collect($plan['rows']['subjects'])->firstWhere('code', 'MAT8')['classification'] ?? 'ausente');
+        $eighthUlid = collect($json['subjects'])->firstWhere('code', 'MAT8')['ulid'];
+        $this->assertSame('unsupported', collect($plan['rows']['subjects'])->firstWhere('ulid', $eighthUlid)['classification']);
     }
 
     #[Test]
@@ -393,6 +394,38 @@ class SubjectHomonymsRestoreTest extends TestCase
         $this->choose($import, $owner, $destination, $group, $answers);
         $plan = $this->plan($import, $owner, $destination);
         $this->assertSame([], $plan['subject_ambiguities'][0]['problems'], 'O perfil nunca fica impossível de restaurar.');
+        $this->assertTrue($plan['can_confirm']);
+        $this->confirm($import, $owner, $destination, $plan['fingerprint']);
+        $this->assertSame(['Matemática 7.º ano' => 'MAT7'], $this->profileSubjects($destination));
+        $this->assertSame(['Conhecimentos' => 'MAT8', 'Números' => 'MAT8'], $this->inOrganization($destination, fn (): array => Domain::query()->with('subject')->whereIn('name', ['Números'])->orWhere(fn ($query) => $query->where('name', 'Conhecimentos')->whereHas('subject', fn ($subject) => $subject->where('code', 'MAT8')))->orderBy('name')->get()->mapWithKeys(fn (Domain $domain): array => [$domain->name => (string) $domain->subject?->code])->all()));
+    }
+
+    #[Test]
+    public function a_new_class_taken_to_a_subject_where_the_same_class_already_exists_says_so(): void
+    {
+        // Na própria conta, uma turma «7.º A» chega com outra identidade: levada para a MAT7, onde a 7.º A já existe,
+        // a base de dados recusá-la-ia. A janela diz que já existe, e não volta a marcar essa escolha.
+        $this->bothInUse();
+        $json = $this->older($this->export(), 62);
+        foreach ($json['classes'] as $index => $row) {
+            if ($row['label'] === '8.º C') {
+                $json['classes'][$index]['ulid'] = '01JZZZZZZZZZZZZZZZZZZZZZZW';
+                $json['classes'][$index]['label'] = '7.º A';
+                $json['classes'][$index]['academic_year_ulid'] = collect($json['classes'])->firstWhere('label', '7.º A')['academic_year_ulid'];
+            }
+        }
+        $import = $this->upload($json, $this->teacher, $this->source);
+        $group = $this->plan($import, $this->teacher, $this->source)['subject_ambiguities'][0];
+        $set = $group['components'][0];
+        $mat7 = collect($group['candidates'])->firstWhere('code', 'MAT7')['key'];
+
+        $this->actingAs($this->teacher)->withSession(['organization_id' => $this->source->id])->post("/data-imports/{$import->ulid}/subject-choices", [
+            'choices' => [$group['key'] => [$set['key'] => $mat7]],
+        ])->assertRedirect();
+        $after = $this->plan($import, $this->teacher, $this->source)['subject_ambiguities'][0];
+        $this->assertStringContainsString('Já existe nesta conta', $after['problems'][0]);
+        $this->assertNull($after['components'][0]['previous_choice']);
+        $this->assertNull($after['components'][0]['choice']);
     }
 
     #[Test]

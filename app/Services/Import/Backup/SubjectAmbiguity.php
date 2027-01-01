@@ -150,18 +150,15 @@ final class SubjectAmbiguity
             $sets = [];
 
             // 1.ª regra: um conjunto com elementos que já existem nesta conta é da disciplina deles.
-            $exclusionSafe = $fileComplete;
+            // A exclusão é um raciocínio sobre o que o FICHEIRO usava. Se algum elemento deste nome já existe na conta,
+            // a disciplina que tem hoje pode não ser a do ficheiro: a exclusão deixa de ser segura, e pergunta-se.
+            $exclusionSafe = $fileComplete && ! collect($groupElements)->contains(fn (array $element): bool => isset($existingSubjects[$element['domain'].':'.$element['ulid']]));
 
             foreach ($this->sets($groupElements, $canonical) as $set) {
                 // Tudo o que o conjunto tem já existe na conta: nada dele é escrito e nada há a perguntar — mas conta
-                // para as regras (o que explica, e com que pode colidir). Se os seus elementos apontam para mais do que
-                // uma disciplina, não se sabe o que explica: a exclusão deixa de ser segura neste nome.
+                // para as colisões e para o que fica sem uso.
                 $hidden = collect($set)->every(fn (array $element): bool => isset($existingSubjects[$element['domain'].':'.$element['ulid']]));
                 $automatic = $this->byExisting($set, $candidates, $existingSubjects);
-
-                if ($hidden && $automatic === null) {
-                    $exclusionSafe = false;
-                }
 
                 $sets[] = [
                     'key' => $this->key('elements', implode(',', array_map(fn (array $element): string => $element['domain'].':'.$element['ulid'], $set))),
@@ -220,7 +217,8 @@ final class SubjectAmbiguity
                     continue;
                 }
 
-                $previous[$index] = $resolution[$index];
+                // Com o outro lado já na conta, a escolha desfeita nunca pode voltar: não se marca de novo.
+                $previous[$index] = str_starts_with($problem, (string) __('Já existe nesta conta')) ? null : $resolution[$index];
                 $resolution[$index] = null;
                 $sets[$index] = ['automatic' => null, 'reason' => null] + $sets[$index];
             }
@@ -274,7 +272,7 @@ final class SubjectAmbiguity
 
             // Uma disciplina do ficheiro que nenhum conjunto ficou a usar (e que nenhuma sequência nem medida aponta)
             // não é criada — só depois de tudo decidido, para a pré-visualização não anunciar o que a escolha muda.
-            $groupPending = collect($sets)->contains(fn (array $set, int $index): bool => $resolution[$index] === null);
+            $groupPending = collect($sets)->contains(fn (array $set, int $index): bool => ! $set['hidden'] && $resolution[$index] === null);
 
             foreach ($groupPending ? [] : $fromFile as $row) {
                 if (! isset($chosenCandidates['file:'.$row['ulid']]) && ! isset($referencedBySequences[(string) $row['ulid']]) && ! isset($referencedByMeasures[(string) $row['ulid']])) {
@@ -721,8 +719,12 @@ final class SubjectAmbiguity
 
             $indexes = array_values(array_unique($entry['sets']));
 
+            $withExisting = collect($indexes)->contains(fn (int $index): bool => $sets[$index]['hidden'] ?? false);
+
             foreach ($indexes as $index) {
-                $colliding[$index] = (string) __('Duas escolhas juntam na mesma disciplina elementos que não podem ficar juntos (:what aparece nos dois). Escolha disciplinas diferentes ou, se puder, não restaure um deles.', ['what' => $entry['what']]);
+                $colliding[$index] = $withExisting
+                    ? (string) __('Já existe nesta conta, nessa disciplina, :what igual. Escolha outra disciplina ou, se puder, não o restaure.', ['what' => $entry['what']])
+                    : (string) __('Duas escolhas juntam na mesma disciplina elementos que não podem ficar juntos (:what aparece nos dois). Escolha disciplinas diferentes ou, se puder, não restaure um deles.', ['what' => $entry['what']]);
             }
         }
 

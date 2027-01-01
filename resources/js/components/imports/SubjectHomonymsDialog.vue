@@ -189,7 +189,12 @@ function suggestForClasses(
     // O perfil fica de fora: as turmas só com a sugestão dele voltam a ficar por escolher.
     if (chosen === SKIP) {
         for (const other of group.components) {
-            if (suggested.value[`${group.key}/${other.key}`]) {
+            const usesProfile = other.classes.some(
+                (item) =>
+                    item.profile_key && profileKeys.includes(item.profile_key),
+            );
+
+            if (usesProfile && suggested.value[`${group.key}/${other.key}`]) {
                 delete choices.value[group.key][other.key];
                 delete suggested.value[`${group.key}/${other.key}`];
             }
@@ -335,7 +340,12 @@ function save(): void {
                                 {{ (item.classes ?? []).join(', ') }}</template
                             >
                         </li>
-                        <li v-if="(set.context ?? []).length > 0">
+                        <li
+                            v-if="
+                                (set.context ?? []).length > 0 &&
+                                set.automatic === null
+                            "
+                        >
                             Estes domínios são de uma versão deste perfil que
                             usava outra disciplina. Indique qual; não podem
                             ficar de fora.
