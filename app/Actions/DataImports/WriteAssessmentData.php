@@ -137,12 +137,13 @@ class WriteAssessmentData
                     'total_points' => $row['total_points'], 'scale_id' => $this->resolveScaleId($row['scale'], $scalesByRef),
                     'weight' => $row['weight'], 'allow_bonus' => $row['allow_bonus'],
                     // Schema v62. Quem anulou e quem concluiu não viajam. Um elemento anulado de um ficheiro
-                    // anterior não sabe a que estado voltar: a reversão leva-o a «concluído» (nunca a um estado nulo).
+                    // anterior não sabe a que estado voltar: a reversão leva-o a «em correção» (nunca a um estado
+                    // nulo, e nunca direto às estatísticas oficiais sem o professor o rever).
                     'internal_notes' => $row['internal_notes'] ?? null,
                     'cancellation_reason' => $row['cancellation_reason'] ?? null,
                     'cancelled_at' => $this->instant($row['cancelled_at'] ?? null),
                     'status_before_cancellation' => $row['status'] === InstrumentStatus::Cancelled->value
-                        ? ($row['status_before_cancellation'] ?? InstrumentStatus::Completed->value)
+                        ? ($row['status_before_cancellation'] ?? InstrumentStatus::InCorrection->value)
                         : null,
                     'completed_at' => $this->instant($row['completed_at'] ?? null),
                 ]);

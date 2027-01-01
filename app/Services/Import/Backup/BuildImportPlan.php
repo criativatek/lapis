@@ -145,7 +145,13 @@ class BuildImportPlan
             ->merge($this->pluckReferenced($canonical['assessment_profiles'] ?? [], 'subject'))
             ->merge($this->pluckReferenced($canonical['domains'] ?? [], 'subject'))->filter()->unique()->values();
         $academicYears = $this->classifyAcademicYears($canonical['academic_years'] ?? [], $academicYearLabels, $destination, (int) ($canonical['schema_version'] ?? 0));
-        $subjects = $this->classifySubjects($canonical['subjects'] ?? [], $subjectNames, $destination);
+        // As disciplinas que alguma linha do ficheiro usa pela referência estável (v62): num nome repetido, ganham
+        // às que o ficheiro leva sem uso (ver SubjectReference).
+        $subjectUlids = $this->pluckReferenced($classesIn, 'subject_ulid')
+            ->merge($this->pluckReferenced($canonical['assessment_profiles'] ?? [], 'subject_ulid'))
+            ->merge($this->pluckReferenced($canonical['domains'] ?? [], 'subject_ulid'))
+            ->merge($this->pluckReferenced($canonical['lesson_sequences'] ?? [], 'subject_ulid'))->filter()->unique()->values();
+        $subjects = $this->classifySubjects($canonical['subjects'] ?? [], $subjectNames, $destination, $subjectUlids);
 
         // O1 — o sentido inverso da separação entre regimes: os dados de modelo ESCOLAR nunca entram num ano
         // nem numa unidade curricular do Ensino Superior. Decide-se pelo NÍVEL do ano de destino (o que já existe
@@ -1044,9 +1050,10 @@ class BuildImportPlan
     /**
      * @param  array<int, array<string, mixed>>  $rowsIn
      * @param  Collection<int, non-falsy-string>  $referencedNames
+     * @param  Collection<int, non-falsy-string>|null  $referencedUlids  the subjects some row of the file uses by `subject_ulid`
      * @return array{rows: array<int, array<string, mixed>>, byName: Collection<string, array<string, mixed>>}
      */
-    private function classifySubjects(array $rowsIn, Collection $referencedNames, Organization $destination): array
+    private function classifySubjects(array $rowsIn, Collection $referencedNames, Organization $destination, ?Collection $referencedUlids = null): array
     {
         $lookups = $this->ulidLookups(Subject::class, collect($rowsIn)->pluck('ulid'), $destination);
         $existingByCode = Subject::query()->where('organization_id', $destination->getKey())
@@ -1054,7 +1061,11 @@ class BuildImportPlan
         $existingByName = Subject::query()->where('organization_id', $destination->getKey())
             ->whereIn('name', $referencedNames)->get()->groupBy('name');
 
-        $rows = collect($rowsIn)->map(function (array $row) use ($lookups, $existingByCode): array {
+        $usedUlids = array_flip(($referencedUlids ?? collect())->all());
+        $usedNames = array_flip($referencedNames->all());
+        $institutional = ! $destination->isPersonal();
+
+        $rows = collect($rowsIn)->map(function (array $row) use ($lookups, $existingByCode, $usedUlids, $usedNames, $institutional): array {
             $existing = $lookups['existing']->get($row['ulid']);
             $match = $existing ?? $existingByCode->get($row['code']);
             $diverges = $match !== null && ($match->name !== $row['name'] || $match->code !== $row['code']);
@@ -1065,6 +1076,16 @@ class BuildImportPlan
             }
             if (! $lookups['elsewhere']->has($row['ulid']) && $match !== null) {
                 return ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'conflict', 'reason' => $this->conflictReason()];
+            }
+
+            // Uma disciplina que nenhuma linha do ficheiro usa (uma conta pessoal leva-as todas, v62) não entra no
+            // catálogo de uma instituição: as disciplinas da escola são da escola. Pela referência estável quando o
+            // ficheiro a tem; num ficheiro sem ela, pelo nome (e esses ficheiros só levavam disciplinas usadas).
+            $unused = $usedUlids !== [] ? ! isset($usedUlids[$row['ulid']]) : ! isset($usedNames[$row['name']]);
+
+            if ($institutional && $unused) {
+                return ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'unsupported',
+                    'reason' => $this->t('Disciplina sem turma, perfil nem sequência neste ficheiro: não é criada no catálogo da instituição.')];
             }
 
             $new = ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'new', 'reason' => null, 'code' => $row['code']];
@@ -1088,9 +1109,24 @@ class BuildImportPlan
 
         /** @var Collection<string, array<string, mixed>> $byName */
         $byName = collect();
+        $used = array_flip(($referencedUlids ?? collect())->all());
+        // Num nome repetido: a que o ficheiro usa ganha à que leva sem uso, e uma que se resolve ganha a uma recusada
+        // (um conflito de código). Entre iguais, fica o comportamento de sempre: a última.
+        $rank = fn (array $row): int => (isset($row['ulid']) && isset($used[$row['ulid']]) ? 2 : 0)
+            + (in_array($row['classification'], ['new', 'existing'], true) ? 1 : 0);
+        /** @var array<string, int> $rankByName */
+        $rankByName = [];
 
         foreach ($all as $row) {
-            $byName[$row['name']] = $row;
+            if (! isset($rankByName[$row['name']]) || $rank($row) >= $rankByName[$row['name']]) {
+                $byName[$row['name']] = $row;
+                $rankByName[$row['name']] = $rank($row);
+            }
+
+            // Pela referência estável (v62), que nunca é ambígua.
+            if (is_string($row['ulid'] ?? null)) {
+                $byName['ulid:'.$row['ulid']] = $row;
+            }
         }
 
         return ['rows' => $all, 'byName' => $byName];
@@ -1174,9 +1210,9 @@ class BuildImportPlan
             }
 
             $academicYear = YearReference::find($academicYearsByLabel, $row);
-            $subject = $row['subject'] !== null ? $subjectsByName->get($row['subject']) : null;
+            $subject = SubjectReference::find($subjectsByName, $row);
             $academicYearResolvable = $academicYear !== null && in_array($academicYear['classification'], ['new', 'existing'], true);
-            $subjectResolvable = $row['subject'] === null || ($subject !== null && in_array($subject['classification'], ['new', 'existing'], true));
+            $subjectResolvable = ! SubjectReference::names($row) || ($subject !== null && in_array($subject['classification'], ['new', 'existing'], true));
 
             if (! $academicYearResolvable || ! $subjectResolvable) {
                 return [
@@ -1197,7 +1233,7 @@ class BuildImportPlan
 
             $academicYearId = $academicYear['existing_id'] ?? null;
             $subjectId = $subject['existing_id'] ?? null;
-            $businessKeyConflict = $academicYearId !== null && ($row['subject'] === null || $subjectId !== null)
+            $businessKeyConflict = $academicYearId !== null && (! SubjectReference::names($row) || $subjectId !== null)
                 ? $byBusinessKey->get("{$academicYearId}:".($subjectId ?? 'null').":{$row['label']}")
                 : null;
 
@@ -1249,6 +1285,7 @@ class BuildImportPlan
                 'is_support_class' => $row['is_support_class'] ?? false,
                 'grade_level' => $row['grade_level'] ?? null,
                 'archived_at' => $row['archived_at'] ?? null,
+                'identity_tone' => $row['identity_tone'] ?? null,
                 'status' => $row['status'],
                 'assessment_profile_version_ulid' => $profileVersionId === null ? $profileVersionUlid : null,
                 'assessment_profile_version_id' => $profileVersionId,

@@ -692,7 +692,8 @@ class ExecuteDataImport
                     app(ClassTeachingHistory::class)->starting(
                         ClassTeachingStartReason::Restored,
                         $actor,
-                        fn () => $class->teachers()->attach($actor, ['role' => 'owner']),
+                        // A cor que a professora lhe tinha dado (v62); sem ela, escolhe-se uma, como antes.
+                        fn () => $class->teachers()->attach($actor, ['role' => 'owner'] + (isset($row['identity_tone']) ? ['identity_tone' => $row['identity_tone']] : [])),
                     );
                 } else {
                     $needingReassignment++;

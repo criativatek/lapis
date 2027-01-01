@@ -253,6 +253,7 @@ class FullTeacherRecoveryTest extends TestCase
         // A conta perde-se: é anonimizada (o email deixa de ser o dela). A professora regista-se de
         // novo com o mesmo email — uma conta e uma organização pessoal vazias — e restaura a cópia.
         $teacher->forceFill(['email' => 'anonimizada-'.Str::lower(Str::random(8)).'@exemplo.invalid'])->save();
+        $sourceBeforeRestore = $this->organizationSnapshot($source);
         [$newAccount, $destination] = $this->emptyAccountWithTheSameEmail();
         $this->assertSame([], array_diff_key($this->organizationSnapshot($destination), self::NOT_RECOVERED), 'A conta nova começa sem nenhum dado pedagógico.');
 
@@ -295,6 +296,9 @@ class FullTeacherRecoveryTest extends TestCase
         $plan = $this->inTenant($destination, fn (): array => app(BuildImportPlan::class)->build($again->canonical_snapshot ?? [], $destination, $newAccount, []));
         $this->assertFalse($plan['can_confirm'], 'Uma segunda restauração não tem nada de novo.');
         $this->assertSame(array_diff_key($destinationTables, self::NOT_RECOVERED), array_diff_key($this->organizationSnapshot($destination), self::NOT_RECOVERED));
+
+        // A organização de origem ficou exatamente como estava: o restauro só escreveu no destino.
+        $this->assertSame($sourceBeforeRestore, $this->organizationSnapshot($source), 'O restauro mexeu na organização de origem.');
 
         // 4. Um elemento anulado restaurado volta a poder ser reativado: volta ao estado que tinha.
         $cancelled = $this->inTenant($destination, fn (): Instrument => Instrument::query()->where('status', 'cancelled')->sole());
@@ -346,8 +350,33 @@ class FullTeacherRecoveryTest extends TestCase
         $this->inTenant($destination, function () use ($hidden): void {
             $this->assertNull(Student::query()->where('pseudonym_code', $hidden->pseudonym_code)->sole()->identity, 'O aluno volta só com o pseudónimo.');
             $this->assertFalse(StudentIdentity::query()->get()->contains(fn (StudentIdentity $identity): bool => $identity->birth_date?->toDateString() === '2012-02-03'));
-            $this->assertSame('completed', Instrument::query()->where('status', 'cancelled')->sole()->status_before_cancellation, 'Sem o estado anterior, a reversão leva a «concluído».');
+            $this->assertSame('in_correction', Instrument::query()->where('status', 'cancelled')->sole()->status_before_cancellation, 'Sem o estado anterior, a reversão leva a «em correção».');
         });
+    }
+
+    #[Test]
+    public function a_personal_backup_restored_into_an_institution_never_adds_its_unused_subjects_to_the_school_catalogue(): void
+    {
+        [$teacher, $personal] = $this->personalAccount('Professora Fictícia da Escola');
+        $this->subscribeOrganizationTo($personal, 'pro');
+        $this->inTenant($personal, function () use ($teacher): void {
+            $year = AcademicYear::create(['label' => '2026/2027', 'starts_on' => '2026-09-14', 'ends_on' => '2027-06-30', 'status' => 'active', 'country_code' => 'PT']);
+            $used = Subject::create(['name' => 'Ciências Naturais', 'code' => 'CN']);
+            Subject::create(['name' => 'Oficina de Escrita', 'code' => 'OE']);
+            $class = SchoolClass::create(['academic_year_id' => $year->id, 'subject_id' => $used->id, 'label' => '6.º A', 'grade_level' => '6.º', 'status' => 'active']);
+            $class->teachers()->attach($teacher, ['role' => 'owner']);
+        });
+
+        $file = $this->exportBackup($teacher, $personal);
+        $this->assertSame(['Ciências Naturais', 'Oficina de Escrita'], collect($this->zipJson($file)['subjects'])->pluck('name')->sort()->values()->all(), 'A cópia pessoal leva todas as disciplinas.');
+
+        $school = $this->institution($teacher);
+        $import = $this->upload($file, $teacher, $school);
+        $plan = $this->inTenant($school, fn (): array => app(BuildImportPlan::class)->build($import->canonical_snapshot ?? [], $school, $teacher, []));
+        $byName = collect($plan['rows']['subjects'])->keyBy('name');
+
+        $this->assertSame('new', $byName['Ciências Naturais']['classification']);
+        $this->assertSame('unsupported', $byName['Oficina de Escrita']['classification'], 'A disciplina sem uso não entra no catálogo da escola.');
     }
 
     /** @return array<string, mixed> */
@@ -460,8 +489,10 @@ class FullTeacherRecoveryTest extends TestCase
                 ['3.º Período', 3, '2027-04-12', '2027-06-30', 'draft'],
             ])->map(fn (array $row): AcademicPeriod => $year->periods()->create(['label' => $row[0], 'kind' => 'trimester', 'sequence' => $row[1], 'starts_on' => $row[2], 'ends_on' => $row[3], 'status' => $row[4]]));
             $subject = Subject::create(['name' => 'Matemática', 'code' => 'MAT7']);
-            // Uma disciplina criada para o ano seguinte, ainda sem turma nem perfil.
+            // Uma disciplina criada para o ano seguinte, ainda sem turma nem perfil, e uma antiga com o MESMO nome da
+            // que está em uso (o nome não é único): o restauro não pode passar o trabalho para a que está vazia.
             Subject::create(['name' => 'Estudo Acompanhado', 'code' => 'EA']);
+            Subject::create(['name' => 'Matemática', 'code' => 'MAT-ANTIGA']);
             $scale = Scale::where('name', 'Escala 1 a 5')->firstOrFail();
 
             // Perfil: a versão 1 ativa-se; a professora muda as ponderações (versão 2) e ativa-a.
@@ -548,6 +579,12 @@ class FullTeacherRecoveryTest extends TestCase
                 'status_before_cancellation' => 'completed', 'status' => 'cancelled', 'cancelled_at' => '2027-01-21 09:00:00',
                 'cancelled_by' => $teacher->id, 'cancellation_reason' => 'Enunciado com uma gralha.',
             ])->save();
+
+            // Outra «Matemática», também em uso (8.º ano), com a sua turma: as duas homónimas em uso não se trocam.
+            $otherMaths = Subject::create(['name' => 'Matemática', 'code' => 'MAT8']);
+            $eighth = SchoolClass::create(['academic_year_id' => $year->id, 'subject_id' => $otherMaths->id, 'label' => '8.º C', 'grade_level' => '8.º', 'status' => 'active']);
+            $eighth->teachers()->attach($teacher, ['role' => 'owner', 'identity_tone' => 'rose']);
+            app(StudentEnrollmentService::class)->enrollNew($eighth, ['name' => 'Kevin Fictício', 'class_number' => 1, 'enrolled_on' => '2026-09-14']);
 
             // Uma turma do ano anterior já arquivada.
             $archived = SchoolClass::create(['academic_year_id' => $year->id, 'subject_id' => $subject->id, 'label' => '7.º B (projeto)', 'grade_level' => '7.º', 'status' => 'archived']);

@@ -9,6 +9,7 @@ use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
 use App\Models\ActivityEvaluation;
 use App\Models\AttendanceStatus;
+use App\Models\ClassIdentityTone;
 use App\Models\ClassificationScope;
 use App\Models\ClassificationStatus;
 use App\Models\ClassNotebookEntry;
@@ -173,10 +174,10 @@ class ValidateBackupPayload
             'instrument_types' => $this->whitelistRows($decoded, 'instrument_types', ['ulid', 'name', 'code', 'is_system', 'default_purpose', 'is_active'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validInstrumentTypeRow($row, $rowIssues);
             }),
-            'domains' => $this->whitelistRows($decoded, 'domains', ['ulid', 'name', 'code', 'subject', 'parent_domain_ulid', 'sequence', 'is_active'], function (array $row) use (&$rowIssues): ?array {
+            'domains' => $this->whitelistRows($decoded, 'domains', ['ulid', 'name', 'code', 'subject', 'subject_ulid', 'parent_domain_ulid', 'sequence', 'is_active'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validDomainRow($row, $rowIssues);
             }),
-            'assessment_profiles' => $this->whitelistRows($decoded, 'assessment_profiles', ['ulid', 'name', 'description', 'academic_year', 'academic_year_ulid', 'subject', 'grade_level', 'grade_levels', 'is_institutional_template', 'archived_at'], function (array $row) use (&$rowIssues): ?array {
+            'assessment_profiles' => $this->whitelistRows($decoded, 'assessment_profiles', ['ulid', 'name', 'description', 'academic_year', 'academic_year_ulid', 'subject', 'subject_ulid', 'grade_level', 'grade_levels', 'is_institutional_template', 'archived_at'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validProfileRow($row, $rowIssues);
             }),
             'assessment_profile_versions' => $this->whitelistRows($decoded, 'assessment_profile_versions', ['ulid', 'profile_ulid', 'version_number', 'status', 'is_current', 'scale', 'domain_weight_mode', 'period_result_mode', 'accumulated_mode', 'absence_mode', 'rounding_mode', 'rounding_scale', 'rounding_stage', 'minimum_rules', 'activated_at', 'frozen_at', 'superseded_at', 'change_note'], function (array $row) use (&$rowIssues): ?array {
@@ -189,7 +190,7 @@ class ValidateBackupPayload
                 return $this->validProfileVersionPeriodRow($row, $rowIssues);
             }),
 
-            'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'grade_level', 'status', 'archived_at', 'academic_year', 'academic_year_ulid', 'subject', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
+            'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'grade_level', 'status', 'archived_at', 'identity_tone', 'academic_year', 'academic_year_ulid', 'subject', 'subject_ulid', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validClassRow($row, $rowIssues);
             }),
             'students' => $this->whitelistRows($decoded, 'students', ['ulid', 'pseudonym_code', 'display_name', 'school_number', 'birth_date'], function (array $row) use (&$rowIssues): ?array {
@@ -886,10 +887,14 @@ class ValidateBackupPayload
             'status' => $row['status'],
             // Schema v62 — a data de arquivo; ausente ou inválida ⇒ não arquivada, como antes.
             'archived_at' => $this->pastInstant($row['archived_at'] ?? null),
+            // Schema v62 — a cor da turma; ausente ou desconhecida ⇒ escolhe-se uma, como antes.
+            'identity_tone' => is_string($row['identity_tone'] ?? null) && ClassIdentityTone::tryFrom($row['identity_tone']) !== null ? $row['identity_tone'] : null,
             'academic_year' => $row['academic_year'],
             // Schema v56 — a referência estável do ano; ausente num ficheiro ≤55 (resolve-se pela designação).
             'academic_year_ulid' => $this->nullableUlid($row['academic_year_ulid'] ?? null),
             'subject' => $this->nullableString($row['subject'] ?? null),
+            // Schema v62 — a referência estável da disciplina; ausente ⇒ resolve-se pelo nome (SubjectReference).
+            'subject_ulid' => $this->nullableUlid($row['subject_ulid'] ?? null),
             'assessment_profile_version_ulid' => $this->nullableUlid($row['assessment_profile_version_ulid'] ?? null),
         ];
     }
@@ -1196,6 +1201,8 @@ class ValidateBackupPayload
             'name' => $row['name'],
             'code' => $row['code'],
             'subject' => $this->nullableString($row['subject'] ?? null),
+            // Schema v62 — a referência estável da disciplina; ausente ⇒ resolve-se pelo nome (SubjectReference).
+            'subject_ulid' => $this->nullableUlid($row['subject_ulid'] ?? null),
             'parent_domain_ulid' => $this->nullableUlid($row['parent_domain_ulid'] ?? null),
             'sequence' => $row['sequence'],
             'is_active' => $row['is_active'],
@@ -1228,6 +1235,8 @@ class ValidateBackupPayload
             'academic_year' => $this->nullableString($row['academic_year'] ?? null),
             'academic_year_ulid' => $this->nullableUlid($row['academic_year_ulid'] ?? null),
             'subject' => $this->nullableString($row['subject'] ?? null),
+            // Schema v62 — a referência estável da disciplina; ausente ⇒ resolve-se pelo nome (SubjectReference).
+            'subject_ulid' => $this->nullableUlid($row['subject_ulid'] ?? null),
             // Kept for backups written before schema_version 6 (see
             // BackupSchemaCompatibility): they carry only the old singular
             // field. grade_levels is the new, possibly-plural field; a backup
@@ -1409,15 +1418,14 @@ class ValidateBackupPayload
     }
 
     /**
-     * An instant (ISO 8601) that is a real moment, not after now; anything else is «none».
+     * An instant (ISO 8601) that is a real moment from 1970 (the columns are TIMESTAMP in MySQL) up to now;
+     * anything else is «none».
      */
     private function pastInstant(mixed $value): ?string
     {
-        if (! is_string($value) || $value === '' || strtotime($value) === false) {
-            return null;
-        }
+        $timestamp = is_string($value) && $value !== '' ? strtotime($value) : false;
 
-        return strtotime($value) <= now()->getTimestamp() ? $value : null;
+        return $timestamp !== false && $timestamp >= 0 && $timestamp <= now()->getTimestamp() ? $value : null;
     }
 
     /**

@@ -16,6 +16,7 @@ use App\Models\ClassGroupMembership;
 use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\ClassNotebookEntry;
+use App\Models\ClassTeacher;
 use App\Models\DataExport;
 use App\Models\DiaryTag;
 use App\Models\Domain;
@@ -1990,6 +1991,8 @@ class GenerateDataExport
             'name' => $domain->name,
             'code' => $domain->code,
             'subject' => $domain->subject?->name,
+            // Schema v62 — a referência estável da disciplina: o nome não é único na conta.
+            'subject_ulid' => $domain->subject?->ulid,
             'parent_domain_ulid' => $this->domainUlid($domain->parent_domain_id, $refs),
             'sequence' => $domain->sequence,
             'is_active' => $domain->is_active,
@@ -2006,6 +2009,8 @@ class GenerateDataExport
             'academic_year' => $profile->academicYear?->label,
             'academic_year_ulid' => $profile->academicYear?->ulid,
             'subject' => $profile->subject?->name,
+            // Schema v62 — a referência estável da disciplina: o nome não é único na conta.
+            'subject_ulid' => $profile->subject?->ulid,
             'grade_levels' => $profile->gradeLevels->pluck('grade_level')->all(),
             'is_institutional_template' => $profile->is_institutional_template,
             // Um perfil arquivado continua arquivado depois do restauro (schema v30).
@@ -2076,8 +2081,10 @@ class GenerateDataExport
      * @param  BackupRefs  $refs
      * @return array<string, mixed>
      */
-    protected function classRow(SchoolClass $class, array $refs): array
+    protected function classRow(SchoolClass $class, array $refs, ?User $exporter = null): array
     {
+        $pivot = $exporter === null ? null : $class->teachers->firstWhere('id', $exporter->getKey())?->pivot;
+
         return [
             'ulid' => $class->ulid,
             'label' => $class->label,
@@ -2089,9 +2096,13 @@ class GenerateDataExport
             'status' => $class->status->value,
             // Schema v62 — a data de arquivo: sem ela, uma turma arquivada voltava como ativa.
             'archived_at' => $class->archived_at?->toIso8601String(),
+            // Schema v62 — a cor que o exportador deu à turma (cada professor tem a sua).
+            'identity_tone' => $pivot instanceof ClassTeacher ? $pivot->identity_tone?->value : null,
             'academic_year' => $class->academicYear->label,
             'academic_year_ulid' => $class->academicYear->ulid,
             'subject' => $class->subject?->name,
+            // Schema v62 — a referência estável da disciplina: o nome não é único na conta.
+            'subject_ulid' => $class->subject?->ulid,
             'assessment_profile_version_ulid' => $class->assessment_profile_version_id === null
                 ? null
                 : $refs['profileVersionsById']->get($class->assessment_profile_version_id)?->ulid,
@@ -3384,7 +3395,7 @@ class GenerateDataExport
             'profile_version_domains' => $profileVersions->flatMap(fn (AssessmentProfileVersion $version): array => $this->profileVersionDomainRows($version, $refs))->values(),
             'profile_version_periods' => $profileVersions->flatMap(fn (AssessmentProfileVersion $version): array => $this->profileVersionPeriodRows($version, $refs))->values(),
 
-            'classes' => $classes->map(fn (SchoolClass $class): array => $this->classRow($class, $refs))->values(),
+            'classes' => $classes->map(fn (SchoolClass $class): array => $this->classRow($class, $refs, $user))->values(),
             // Schema v56 — `school_number` SÓ para estudantes com inscrições em anos do Ensino Superior (no superior o
             // número é a chave da importação de listas). A cópia escolar fica igual: um estudante só da escola não o leva.
             'students' => $students->map(function (Student $student) use ($higherStudentIds): array {
