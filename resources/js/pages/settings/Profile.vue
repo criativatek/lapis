@@ -85,8 +85,9 @@ function formatDate(iso: string): string {
 }
 
 // Exporting is every plan's (Matriz §7/§20: portability, not a paid feature).
-// Restoring a complete backup is Pro and Institucional, and the route now says
-// so — this only stops offering a card that could only answer 403.
+// Restoring a backup is every plan's too, but the route still checks the key
+// (a lapsed or suspended subscription, an explicit lock): this only stops
+// offering a card that could only answer 403.
 const canRestoreBackup = computed(() =>
     page.props.modules.includes('data_backup_restore'),
 );

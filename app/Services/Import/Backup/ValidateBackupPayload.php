@@ -9,6 +9,7 @@ use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
 use App\Models\ActivityEvaluation;
 use App\Models\AttendanceStatus;
+use App\Models\ClassIdentityTone;
 use App\Models\ClassificationScope;
 use App\Models\ClassificationStatus;
 use App\Models\ClassNotebookEntry;
@@ -27,6 +28,7 @@ use App\Models\InterventionAdequacy;
 use App\Models\InterventionDecision;
 use App\Models\InterventionEffectiveness;
 use App\Models\InterventionImplementation;
+use App\Models\InterventionOrigin;
 use App\Models\InterventionPurpose;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
@@ -172,10 +174,10 @@ class ValidateBackupPayload
             'instrument_types' => $this->whitelistRows($decoded, 'instrument_types', ['ulid', 'name', 'code', 'is_system', 'default_purpose', 'is_active'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validInstrumentTypeRow($row, $rowIssues);
             }),
-            'domains' => $this->whitelistRows($decoded, 'domains', ['ulid', 'name', 'code', 'subject', 'parent_domain_ulid', 'sequence', 'is_active'], function (array $row) use (&$rowIssues): ?array {
+            'domains' => $this->whitelistRows($decoded, 'domains', ['ulid', 'name', 'code', 'subject', 'subject_ulid', 'parent_domain_ulid', 'sequence', 'is_active'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validDomainRow($row, $rowIssues);
             }),
-            'assessment_profiles' => $this->whitelistRows($decoded, 'assessment_profiles', ['ulid', 'name', 'description', 'academic_year', 'academic_year_ulid', 'subject', 'grade_level', 'grade_levels', 'is_institutional_template', 'archived_at'], function (array $row) use (&$rowIssues): ?array {
+            'assessment_profiles' => $this->whitelistRows($decoded, 'assessment_profiles', ['ulid', 'name', 'description', 'academic_year', 'academic_year_ulid', 'subject', 'subject_ulid', 'grade_level', 'grade_levels', 'is_institutional_template', 'archived_at'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validProfileRow($row, $rowIssues);
             }),
             'assessment_profile_versions' => $this->whitelistRows($decoded, 'assessment_profile_versions', ['ulid', 'profile_ulid', 'version_number', 'status', 'is_current', 'scale', 'domain_weight_mode', 'period_result_mode', 'accumulated_mode', 'absence_mode', 'rounding_mode', 'rounding_scale', 'rounding_stage', 'minimum_rules', 'activated_at', 'frozen_at', 'superseded_at', 'change_note'], function (array $row) use (&$rowIssues): ?array {
@@ -188,7 +190,7 @@ class ValidateBackupPayload
                 return $this->validProfileVersionPeriodRow($row, $rowIssues);
             }),
 
-            'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'status', 'academic_year', 'academic_year_ulid', 'subject', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
+            'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'grade_level', 'status', 'archived_at', 'identity_tone', 'academic_year', 'academic_year_ulid', 'subject', 'subject_ulid', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validClassRow($row, $rowIssues);
             }),
             'students' => $this->whitelistRows($decoded, 'students', ['ulid', 'pseudonym_code', 'display_name', 'school_number', 'birth_date'], function (array $row) use (&$rowIssues): ?array {
@@ -198,7 +200,7 @@ class ValidateBackupPayload
                 return $this->validEnrollmentRow($row, $rowIssues);
             }),
 
-            'instruments' => $this->whitelistRows($decoded, 'instruments', ['ulid', 'class_ulid', 'title', 'status', 'applied_on', 'academic_period_ulid', 'instrument_type', 'purpose', 'counts_toward_classification', 'total_points', 'scale', 'weight', 'allow_bonus'], function (array $row) use (&$rowIssues): ?array {
+            'instruments' => $this->whitelistRows($decoded, 'instruments', ['ulid', 'class_ulid', 'title', 'status', 'applied_on', 'academic_period_ulid', 'instrument_type', 'purpose', 'counts_toward_classification', 'total_points', 'scale', 'weight', 'allow_bonus', 'internal_notes', 'cancellation_reason', 'cancelled_at', 'status_before_cancellation', 'completed_at'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validInstrumentRow($row, $rowIssues);
             }),
             'instrument_groups' => $this->whitelistRows($decoded, 'instrument_groups', ['ulid', 'instrument_ulid', 'label', 'sequence'], function (array $row) use (&$rowIssues): ?array {
@@ -254,7 +256,7 @@ class ValidateBackupPayload
                 'ulid', 'class_ulid', 'enrollment_ulid', 'participant_enrollment_ulids', 'academic_period_ulid', 'domain_ulid',
                 'target_type', 'intervention_type', 'motive_code', 'motive_label', 'strategy_code', 'strategy_label',
                 'objective', 'domain_relation', 'title', 'description', 'description_source', 'status', 'started_on',
-                'expected_end_on', 'concluded_on', 'review_on', 'available_for_reports', 'support_measure_level',
+                'expected_end_on', 'concluded_on', 'review_on', 'available_for_reports', 'include_in_report', 'intervention_type_label', 'purpose', 'frequency', 'tracking_indicator', 'origin', 'support_measure_level',
                 'support_measure_code', 'evaluation_adaptation_code', 'legal_mapping_source', 'legal_framework_code', 'created_batch_ulid', 'support_measures', 'created_by_email',
                 // v50 (EE06) — the content of a curricular adaptation.
                 'curricular_changes', 'curricular_expectations', 'curricular_assessment',
@@ -880,11 +882,19 @@ class ValidateBackupPayload
             // definição, uma turma normal. Qualquer valor que não seja o
             // booleano true também o é.
             'is_support_class' => ($row['is_support_class'] ?? false) === true,
+            // Schema v62 — o ano de escolaridade (≤16, como no formulário da turma); ausente ou inválido ⇒ sem ano.
+            'grade_level' => is_string($row['grade_level'] ?? null) && trim($row['grade_level']) !== '' && mb_strlen($row['grade_level']) <= 16 ? $row['grade_level'] : null,
             'status' => $row['status'],
+            // Schema v62 — a data de arquivo; ausente ou inválida ⇒ não arquivada, como antes.
+            'archived_at' => $this->pastInstant($row['archived_at'] ?? null),
+            // Schema v62 — a cor da turma; ausente ou desconhecida ⇒ escolhe-se uma, como antes.
+            'identity_tone' => is_string($row['identity_tone'] ?? null) && ClassIdentityTone::tryFrom($row['identity_tone']) !== null ? $row['identity_tone'] : null,
             'academic_year' => $row['academic_year'],
             // Schema v56 — a referência estável do ano; ausente num ficheiro ≤55 (resolve-se pela designação).
             'academic_year_ulid' => $this->nullableUlid($row['academic_year_ulid'] ?? null),
             'subject' => $this->nullableString($row['subject'] ?? null),
+            // Schema v62 — a referência estável da disciplina; ausente ⇒ resolve-se pelo nome (SubjectReference).
+            'subject_ulid' => $this->nullableUlid($row['subject_ulid'] ?? null),
             'assessment_profile_version_ulid' => $this->nullableUlid($row['assessment_profile_version_ulid'] ?? null),
         ];
     }
@@ -927,12 +937,22 @@ class ValidateBackupPayload
         // Schema v62 — the date of birth. Absent (≤61) ⇒ no key, so an older file plans exactly as before. A value
         // that is not a real date in the past is read as «not recorded», never a refused student.
         if (array_key_exists('birth_date', $row) && $row['birth_date'] !== null) {
-            $birthDate = $this->nullableDate($row['birth_date']);
-            $student['birth_date'] = $birthDate !== null && checkdate((int) substr($birthDate, 5, 2), (int) substr($birthDate, 8, 2), (int) substr($birthDate, 0, 4))
-                && $birthDate >= '1900-01-01' && $birthDate <= now()->toDateString() ? $birthDate : null;
+            $student['birth_date'] = $this->pastBirthDate($row['birth_date']);
         }
 
         return $student;
+    }
+
+    /**
+     * A date of birth as the restore accepts it: a real date, from 1900 to today. Anything else is «not
+     * recorded» — never a refused student.
+     */
+    private function pastBirthDate(mixed $raw): ?string
+    {
+        $birthDate = $this->nullableDate($raw);
+
+        return $birthDate !== null && checkdate((int) substr($birthDate, 5, 2), (int) substr($birthDate, 8, 2), (int) substr($birthDate, 0, 4))
+            && $birthDate >= '1900-01-01' && $birthDate <= now()->toDateString() ? $birthDate : null;
     }
 
     /**
@@ -1181,6 +1201,8 @@ class ValidateBackupPayload
             'name' => $row['name'],
             'code' => $row['code'],
             'subject' => $this->nullableString($row['subject'] ?? null),
+            // Schema v62 — a referência estável da disciplina; ausente ⇒ resolve-se pelo nome (SubjectReference).
+            'subject_ulid' => $this->nullableUlid($row['subject_ulid'] ?? null),
             'parent_domain_ulid' => $this->nullableUlid($row['parent_domain_ulid'] ?? null),
             'sequence' => $row['sequence'],
             'is_active' => $row['is_active'],
@@ -1213,6 +1235,8 @@ class ValidateBackupPayload
             'academic_year' => $this->nullableString($row['academic_year'] ?? null),
             'academic_year_ulid' => $this->nullableUlid($row['academic_year_ulid'] ?? null),
             'subject' => $this->nullableString($row['subject'] ?? null),
+            // Schema v62 — a referência estável da disciplina; ausente ⇒ resolve-se pelo nome (SubjectReference).
+            'subject_ulid' => $this->nullableUlid($row['subject_ulid'] ?? null),
             // Kept for backups written before schema_version 6 (see
             // BackupSchemaCompatibility): they carry only the old singular
             // field. grade_levels is the new, possibly-plural field; a backup
@@ -1383,7 +1407,26 @@ class ValidateBackupPayload
             'scale' => $this->validScaleRef($row['scale'] ?? null),
             'weight' => $this->nullableNumeric($row['weight'] ?? null),
             'allow_bonus' => $this->nullableBool($row['allow_bonus'] ?? null) ?? false,
+            // Schema v62 — ausentes num ficheiro anterior; um valor inválido lê-se como «sem valor», nunca recusa o elemento.
+            'internal_notes' => is_string($row['internal_notes'] ?? null) && $row['internal_notes'] !== '' && mb_strlen($row['internal_notes']) <= 20000 ? $row['internal_notes'] : null,
+            'cancellation_reason' => is_string($row['cancellation_reason'] ?? null) && trim($row['cancellation_reason']) !== '' && mb_strlen($row['cancellation_reason']) <= 255 ? $row['cancellation_reason'] : null,
+            'cancelled_at' => $this->pastInstant($row['cancelled_at'] ?? null),
+            'status_before_cancellation' => is_string($row['status_before_cancellation'] ?? null)
+                && ! in_array(InstrumentStatus::tryFrom($row['status_before_cancellation']), [null, InstrumentStatus::Cancelled], true) ? $row['status_before_cancellation'] : null,
+            'completed_at' => $this->pastInstant($row['completed_at'] ?? null),
         ];
+    }
+
+    /**
+     * An instant (ISO 8601) that is a real moment from 02/01/1970 (the columns are TIMESTAMP in MySQL) up to now;
+     * anything else is «none».
+     */
+    private function pastInstant(mixed $value): ?string
+    {
+        $timestamp = is_string($value) && $value !== '' ? strtotime($value) : false;
+
+        // Um dia depois da época: o TIMESTAMP do MySQL começa em 1970-01-01 00:00:01 UTC, e um fuso não o faz cair antes.
+        return $timestamp !== false && $timestamp >= 86400 && $timestamp <= now()->getTimestamp() ? $value : null;
     }
 
     /**
@@ -1865,6 +1908,14 @@ class ValidateBackupPayload
             'concluded_on' => $this->nullableDate($row['concluded_on'] ?? null),
             'review_on' => $this->nullableDate($row['review_on'] ?? null),
             'available_for_reports' => $this->nullableBool($row['available_for_reports'] ?? null) ?? true,
+            // Schema v62 — ausente num ficheiro anterior ⇒ como esse código o restaurava (não destacada).
+            'include_in_report' => $this->nullableBool($row['include_in_report'] ?? null) ?? false,
+            // Schema v62 — os campos do formulário da estratégia; inválidos ou ausentes ⇒ sem valor (nunca recusam a linha).
+            'intervention_type_label' => is_string($row['intervention_type_label'] ?? null) && $row['intervention_type_label'] !== '' && mb_strlen($row['intervention_type_label']) <= 255 ? $row['intervention_type_label'] : null,
+            'purpose' => is_string($row['purpose'] ?? null) && InterventionPurpose::tryFrom($row['purpose']) !== null ? $row['purpose'] : null,
+            'frequency' => is_string($row['frequency'] ?? null) && $row['frequency'] !== '' && mb_strlen($row['frequency']) <= 200 ? $row['frequency'] : null,
+            'tracking_indicator' => is_string($row['tracking_indicator'] ?? null) && $row['tracking_indicator'] !== '' && mb_strlen($row['tracking_indicator']) <= 300 ? $row['tracking_indicator'] : null,
+            'origin' => is_string($row['origin'] ?? null) && InterventionOrigin::tryFrom($row['origin']) !== null ? $row['origin'] : null,
             'support_measure_level' => $this->nullableString($row['support_measure_level'] ?? null),
             'support_measure_code' => $this->nullableString($row['support_measure_code'] ?? null),
             'evaluation_adaptation_code' => $this->nullableString($row['evaluation_adaptation_code'] ?? null),
@@ -3048,6 +3099,11 @@ class ValidateBackupPayload
 
             $block = ['ulid' => $student['ulid'], 'pseudonym_code' => $code, 'display_name' => $name === '' ? null : $name];
 
+            // Schema v62 — the date of birth of a student identified in the file (absent ⇒ none).
+            if (($student['birth_date'] ?? null) !== null && $block['display_name'] !== null) {
+                $block['birth_date'] = $this->pastBirthDate($student['birth_date']);
+            }
+
             if ($sessionRows) {
                 $presence = is_string($entry['presence'] ?? null) ? SessionPresence::tryFrom($entry['presence']) : null;
                 $observation = $entry['observation'] ?? null;
@@ -3188,6 +3244,8 @@ class ValidateBackupPayload
                 'ulid' => $student['ulid'],
                 'pseudonym_code' => $code,
                 'display_name' => $name === '' ? null : $name,
+                // Schema v62 — the date of birth of a student identified in the file (absent ⇒ none).
+                'birth_date' => $name === null || $name === '' ? null : $this->pastBirthDate($student['birth_date'] ?? null),
             ],
             'responsibility' => $responsibility->value,
             'responsibilities' => $responsibilities,

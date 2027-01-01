@@ -33,6 +33,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - As turmas arquivadas não contam para o limite de turmas do plano, como a informação dos planos já dizia. Arquivar uma turma liberta um lugar para criar outra.
 - Restaurar uma turma arquivada sem lugar no plano é recusado: a turma continua arquivada, com todos os dados, e a mensagem diz o que fazer.
 - A mesma verificação aplica-se a ativar uma turma que ainda não contava para o limite.
+## [0.335.24] — 2027-01-01
+
+> **Repor uma cópia de segurança passa a estar disponível em todos os planos.** Quando a cópia traz registos alterados depois de ser feita, pode escolher repor os valores da cópia. As cópias podem ser protegidas com palavra-passe e levar, por escolha expressa, as fotografias dos alunos e o logótipo da escola. Na importação de caracterizações, as letras das medidas são lidas pela redação que o documento usa. Três migrações.
+
+### Repor uma cópia de segurança
+- O restauro passa a existir em todos os planos, também no Base. O histórico das exportações anteriores continua no Pro e no Institucional. Nenhuma outra diferença entre planos muda.
+- No Base, os limites de turmas e de alunos ativos aplicam-se ao restauro: a pré-visualização assinala o que os ultrapassa e, nesse caso, nada é gravado. A pré-visualização diz também que áreas o plano não abre; esses registos ficam guardados e voltam a sair nas exportações.
+- Por omissão, repor uma cópia continua a só acrescentar. Quando há pontuações, comentários sobre um aluno ou textos de registos alterados depois da cópia, a secção «Registos alterados depois da cópia» permite repor os valores da cópia, com uma caixa e uma confirmação. Só nas turmas que o utilizador leciona; classificações confirmadas, relatórios finalizados e estrutura ficam como estão.
+- Em cópias antigas com duas disciplinas com o mesmo nome, quando não é possível saber a qual pertencem as turmas, os perfis ou os domínios, é pedida a correspondência antes de restaurar. Nada é atribuído ao acaso.
+
+### Cópia de segurança dos seus dados
+- A cópia pode ser protegida com palavra-passe (ZIP com AES-256), marcada por omissão, com uma chave de recuperação mostrada uma só vez. A palavra-passe e a chave não são guardadas. A cópia abre também fora do Lapispro, num programa de ZIP.
+- Por escolha expressa, desligada por omissão e com aviso, a cópia leva as fotografias dos alunos e o logótipo da escola. Ao repor, só entram nos alunos sem fotografia e numa escola sem logótipo.
+- A página «Importar dados» diz o tamanho máximo que o restauro aceita, e a exportação avisa quando a cópia o ultrapassa.
+- A cópia e o restauro passam a manter também o destaque de uma estratégia no relatório e os restantes campos do formulário, o arquivo, o ano de escolaridade e a cor da turma, a anulação de um elemento, a data de nascimento de um aluno sem turma e as disciplinas sem turma numa conta pessoal. Disciplinas homónimas deixam de ser confundidas.
+
+### Caracterização
+- Na importação de um documento, a pré-visualização diz a redação e a data de referência com que leu as letras das medidas. Quando a leitura difere entre a redação de 2018 e a atual, pergunta de quando é o documento. Uma letra sem equivalente na redação escolhida não é associada a nenhuma medida.
+
+### Textos legais
+- Textos legais da IA da versão seguinte: descrição da análise da turma só com valores agregados e do aviso nas secções de relatório; continuam inativos até à data configurada.
+
+### Interno
+- Planos: a migração de dados `2027_04_05_000100_publish_restore_in_every_plan` publica a versão seguinte de cada plano, sem alterar versões publicadas nem mover subscrições. `data_backup_restore` entra no Base; a chave nova `data_backup_history` fica no Pro e no Institucional e acompanha as exceções e concessões que nomeavam `data_backup_restore`.
+- Outras migrações: `2027_04_01_000100_add_legal_framework_code_to_characterisation_imports` e `2027_04_05_000200_add_encrypted_to_data_exports`, aditivas.
+- Variável nova, opcional: `LAPIS_WEB_SERVER_MAX_UPLOAD_MB` (vazia por omissão), para quando o limite de carregamento do servidor web é menor do que o do PHP. Publicação: confirmar no servidor a cifra AES-256 da libzip e os limites de carregamento (`docs/deployment.md`).
+- Cópia de segurança: o esquema mantém-se em 62; as imagens são entradas próprias do ficheiro e uma versão anterior ignora-as. `docs/backup-schema.md` e `docs/data-import.md` atualizados.
+- Teste de recuperação integral do trabalho de um professor numa conta vazia, tabela a tabela.
 
 ## [0.335.23] — 2027-01-01
 

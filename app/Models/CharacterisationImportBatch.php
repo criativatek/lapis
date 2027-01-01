@@ -28,8 +28,10 @@ use Illuminate\Support\Carbon;
  * @property int $row_count
  * @property int|null $confirmed_by
  * @property Carbon $confirmed_at
+ * @property string|null $legal_framework_code A redação pela qual o ficheiro foi lido
+ *                                             (null nas importações anteriores a esta coluna).
  */
-#[Fillable(['class_id', 'source_kind', 'original_filename', 'row_count', 'confirmed_by', 'confirmed_at'])]
+#[Fillable(['class_id', 'source_kind', 'original_filename', 'row_count', 'confirmed_by', 'confirmed_at', 'legal_framework_code'])]
 class CharacterisationImportBatch extends Model
 {
     use BelongsToOrganization, HasUlids;

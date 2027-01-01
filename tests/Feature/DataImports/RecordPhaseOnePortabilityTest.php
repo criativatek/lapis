@@ -165,7 +165,7 @@ class RecordPhaseOnePortabilityTest extends TestCase
 
     private function uploadInto(UploadedFile $file, User $actor, Organization $organization): DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 

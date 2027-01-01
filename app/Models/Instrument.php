@@ -44,6 +44,7 @@ use Illuminate\Support\Carbon;
  * @property bool $allow_bonus
  * @property Carbon|null $completed_at
  * @property int|null $completed_by
+ * @property Carbon|null $cancelled_at
  */
 #[Fillable([
     'class_id', 'academic_period_id', 'instrument_type_id', 'title', 'applied_on',

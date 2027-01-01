@@ -735,7 +735,7 @@ class ImportAuthorshipPortabilityTest extends TestCase
         // The restore wizard is Pro and Institucional since the Base/Pro
         // realignment (Matriz §7). This file is about what the wizard DOES;
         // the gate itself is asserted in DataImportEntitlementTest.
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 

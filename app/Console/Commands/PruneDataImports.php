@@ -369,6 +369,55 @@ class PruneDataImports extends Command
             $this->noteFailure('data_import.prune.orphan_delete_failed', ['directory' => $root]);
         }
 
+        return $removed + $this->pruneOrphanImageDirectories($known->keys()->map(fn (mixed $upload): string => (string) $upload)->values()->all(), $cutoff);
+    }
+
+    /**
+     * The folders of images read out of an upload (`BackupImages`, `<upload>-imagens/`) whose
+     * upload no import row names any more — a process that died between reading and saving, a
+     * row gone. Photographs of students in the clear: never left behind. Same cutoff as the files.
+     *
+     * @param  array<int, string>  $knownUploads
+     */
+    protected function pruneOrphanImageDirectories(array $knownUploads, int $cutoff): int
+    {
+        $disk = Storage::disk('local');
+        $known = array_flip(array_map(fn (string $upload): string => $this->storage->imagesDirectory($upload), $knownUploads));
+        $removed = 0;
+
+        try {
+            $directories = $disk->directories($this->storage->root());
+        } catch (\Throwable) {
+            $this->noteFailure('data_import.prune.orphan_delete_failed', ['directory' => $this->storage->root()]);
+
+            return 0;
+        }
+
+        foreach ($directories as $directory) {
+            if (! str_ends_with($directory, '-imagens') || isset($known[$directory])) {
+                continue;
+            }
+
+            try {
+                $files = $disk->allFiles($directory);
+                $newest = $files === [] ? 0 : max(array_map(fn (string $file): int => $disk->lastModified($file), $files));
+            } catch (\Throwable) {
+                continue;
+            }
+
+            if ($newest >= $cutoff) {
+                continue;
+            }
+
+            if ($disk->deleteDirectory($directory)) {
+                $removed++;
+
+                continue;
+            }
+
+            $this->noteFailure('data_import.prune.orphan_delete_failed', ['directory' => $this->storage->root()]);
+        }
+
         return $removed;
     }
 }

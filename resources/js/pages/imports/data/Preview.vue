@@ -2,6 +2,8 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
+import SubjectHomonymsDialog from '@/components/imports/SubjectHomonymsDialog.vue';
+import type { SubjectAmbiguityGroup } from '@/components/imports/SubjectHomonymsDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -110,6 +112,10 @@ type Plan = {
     blocking?: string[];
     /** Fingerprint of the analysed plan. */
     fingerprint?: string;
+    /** Disciplinas homónimas de uma cópia antiga (sem referência estável nas linhas). */
+    subject_ambiguities?: SubjectAmbiguityGroup[];
+    /** Conjuntos dessas disciplinas por decidir: enquanto houver, nada é restaurado. */
+    subject_pending?: number;
 };
 
 /**
@@ -310,6 +316,46 @@ const summaryGroups: {
     title: string;
     items: { key: string; label: string; tally?: boolean; unit?: string }[];
 }[] = [
+    {
+        title: 'Fotografias e logótipo',
+        items: [
+            {
+                key: 'student_photos_restored',
+                label: 'Fotografias de alunos',
+                unit: 'reposta(s)',
+            },
+            {
+                key: 'school_logo_restored',
+                label: 'Logótipo da escola',
+                unit: 'reposto',
+            },
+            {
+                key: 'student_photos_kept',
+                label: 'Fotografias que ficaram de fora',
+                unit: 'não reposta(s)',
+            },
+        ],
+    },
+    {
+        title: 'Substituídos pelos valores da cópia',
+        items: [
+            {
+                key: 'replaced.student_item_scores',
+                label: 'Pontuações por questão',
+                unit: 'substituída(s)',
+            },
+            {
+                key: 'replaced.instrument_student_comments',
+                label: 'Comentários sobre alunos',
+                unit: 'substituído(s)',
+            },
+            {
+                key: 'replaced.evidence_records',
+                label: 'Texto de registos',
+                unit: 'substituído(s)',
+            },
+        ],
+    },
     {
         title: 'Estrutura',
         items: [
@@ -611,6 +657,19 @@ const summaryGroups: {
     },
 ];
 
+type Replacement = {
+    total: number;
+    fingerprint: string;
+    domains: {
+        domain: string;
+        label: string;
+        count: number;
+        fingerprint: string;
+        examples: { label: string; current: string; backup: string }[];
+        refused: { reason: string; count: number }[];
+    }[];
+};
+
 const props = defineProps<{
     dataImport: {
         ulid: string;
@@ -632,9 +691,31 @@ const props = defineProps<{
     };
     destination: { name: string; type: string };
     plan: Plan | null;
+    /** Áreas que o plano da conta não abre e que este restauro grava na mesma. */
+    areaNotices?: string[];
+    /** O restauro com substituição: o que mudaria, sem os valores. */
+    replacement?: Replacement | null;
+    /** As fotografias e o logótipo que a cópia traz: quantos, nunca quais. */
+    images?: {
+        photos: number;
+        kept: { reason: string; count: number }[];
+        logo: boolean;
+        logo_in_file: boolean;
+        refused: number;
+    } | null;
 }>();
 
 const blocking = computed(() => props.plan?.blocking ?? []);
+const areaNotices = computed(() => props.areaNotices ?? []);
+
+// Disciplinas com o mesmo nome: só há passo para o professor quando há mesmo uma decisão a tomar.
+const subjectGroups = computed(() =>
+    (props.plan?.subject_ambiguities ?? []).filter(
+        (group) => group.needs_decision,
+    ),
+);
+const subjectPending = computed(() => props.plan?.subject_pending ?? 0);
+const subjectDialogOpen = ref(subjectPending.value > 0);
 
 /**
  * Only groups that actually have something to show for this backup — a
@@ -682,7 +763,12 @@ function summaryTallyOf(key: string): { created: number; skipped: number } {
 
 function summaryCountOf(key: string): number {
     const summary = props.dataImport.summary as Record<string, unknown> | null;
-    const value = summary?.[key];
+    // `replaced.<domain>`: the restore with replacement keeps its counts in one object.
+    const [head, tail] = key.split('.');
+    const value =
+        tail === undefined
+            ? summary?.[key]
+            : (summary?.[head] as Record<string, unknown> | undefined)?.[tail];
 
     return typeof value === 'number' ? value : 0;
 }
@@ -1017,10 +1103,77 @@ watch(
     },
 );
 
+// The restore with replacement — an express option, off by default, one box per domain.
+const replaceSelection = ref<Record<string, boolean>>({});
+
+watch(
+    () => props.replacement?.fingerprint,
+    () => {
+        replaceSelection.value = {};
+    },
+);
+
+const chosenReplacements = computed(() =>
+    (props.replacement?.domains ?? []).filter(
+        (domain) =>
+            domain.count > 0 && replaceSelection.value[domain.domain] === true,
+    ),
+);
+const replacementTotal = computed(() =>
+    chosenReplacements.value.reduce((sum, domain) => sum + domain.count, 0),
+);
+const replacing = computed(() => replacementTotal.value > 0);
+
+// A restore that brings only photos or the logo (nothing new otherwise): the dialog says that.
+const imagesOnly = computed(
+    () =>
+        totalNew.value === 0 &&
+        ((props.images?.photos ?? 0) > 0 || props.images?.logo === true),
+);
+
+// «Repor 1 pontuação» / «Repor 3 pontuações»: the noun of each domain.
+const replaceNouns: Record<string, [string, string]> = {
+    student_item_scores: ['pontuação', 'pontuações'],
+    instrument_student_comments: ['comentário', 'comentários'],
+    evidence_records: ['texto de registo', 'textos de registos'],
+};
+
+function replaceLabel(domain: string, count: number): string {
+    const [one, many] = replaceNouns[domain] ?? ['valor', 'valores'];
+
+    return `Repor ${count === 1 ? `1 ${one}` : `${count} ${many}`} da cópia`;
+}
+
+// Only when something can actually be replaced do the other texts mention it.
+const replaceOffered = computed(() =>
+    (props.replacement?.domains ?? []).some((domain) => domain.count > 0),
+);
+
+function setReplace(domain: string, checked: boolean | 'indeterminate'): void {
+    replaceSelection.value = {
+        ...replaceSelection.value,
+        [domain]: checked === true,
+    };
+}
+
+const backupDate = computed(() => {
+    const iso = props.dataImport.source_generated_at;
+
+    return iso
+        ? new Date(iso).toLocaleString('pt-PT', {
+              dateStyle: 'short',
+              timeStyle: 'short',
+          })
+        : null;
+});
+
 const canSubmit = computed(
     () =>
-        (props.plan?.can_confirm === true || selectedCount.value > 0) &&
-        blocking.value.length === 0,
+        (props.plan?.can_confirm === true ||
+            selectedCount.value > 0 ||
+            replacing.value) &&
+        blocking.value.length === 0 &&
+        subjectPending.value === 0,
 );
 
 function changedOf(counts: Counts | undefined): number {
@@ -1038,15 +1191,18 @@ function conflictOf(counts: Counts | undefined): number {
 const confirmForm = useForm<{
     plan_fingerprint: string | null;
     recover: RecoverPayload;
+    replace?: Record<string, string>;
+    replace_confirmed?: boolean;
 }>({ plan_fingerprint: null, recover: emptyRecover() });
 
 // The error a refused confirmation comes back with, under `import`: a failed
 // restore, or restores suspended while the self-assessment is read-only.
-const importError = computed(
-    () =>
-        (confirmForm.errors as Record<string, string | undefined> | undefined)
-            ?.import ?? null,
-);
+const importError = computed(() => {
+    const errors = confirmForm.errors as
+        Record<string, string | undefined> | undefined;
+
+    return errors?.import ?? errors?.replace_confirmed ?? null;
+});
 function confirmImport(): void {
     confirmForm.plan_fingerprint = props.plan?.fingerprint ?? null;
     confirmForm.recover = {
@@ -1055,6 +1211,23 @@ function confirmImport(): void {
         instruments: [...recoverSelection.value.instruments],
         assessment_profiles: [...recoverSelection.value.assessment_profiles],
     };
+    confirmForm.transform((data) =>
+        replacing.value
+            ? {
+                  ...data,
+                  replace: Object.fromEntries(
+                      chosenReplacements.value.map((domain) => [
+                          domain.domain,
+                          domain.fingerprint,
+                      ]),
+                  ),
+                  replace_confirmed: true,
+              }
+            : {
+                  plan_fingerprint: data.plan_fingerprint,
+                  recover: data.recover,
+              },
+    );
     confirmForm.post(`/data-imports/${props.dataImport.ulid}/confirm`);
 }
 
@@ -1429,7 +1602,10 @@ const headingDescription = computed(() => {
                     </li>
                     <li>
                         <strong>Alterados:</strong> já existem na conta com
-                        dados diferentes; mantém-se a versão atual.
+                        dados diferentes; mantém-se a versão atual<template
+                            v-if="replaceOffered"
+                            >, salvo o que escolher repor abaixo</template
+                        >.
                     </li>
                     <li>
                         <strong>Eliminados:</strong> foram eliminados na conta
@@ -1697,8 +1873,78 @@ const headingDescription = computed(() => {
                 lê. O resto dos dados restaura-se normalmente.
             </p>
 
-            <!-- Números de lição que colidem com aulas que o destino já tem:
-                 o restauro inteiro fica por fazer até serem corrigidos. -->
+            <!-- Disciplinas com o mesmo nome numa cópia antiga: só quando há uma decisão a tomar. -->
+            <div
+                v-if="subjectGroups.length > 0"
+                :role="subjectPending > 0 ? 'alert' : undefined"
+                class="space-y-2 rounded-lg border p-4 text-sm"
+                :class="
+                    subjectPending > 0
+                        ? 'border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950'
+                        : 'border-border'
+                "
+                data-test="subject-homonyms"
+            >
+                <h2 class="font-medium">Disciplinas com o mesmo nome</h2>
+                <p v-if="subjectPending > 0">
+                    Esta cópia tem mais do que uma disciplina
+                    {{
+                        subjectGroups
+                            .map((group) => `«${group.name}»`)
+                            .join(', ')
+                    }}
+                    e não é possível saber, com segurança, a qual pertencem
+                    algumas turmas ou perfis. Indique a correspondência; até lá,
+                    nada é restaurado.
+                </p>
+                <p v-else>
+                    Indicou a que disciplina pertence cada turma e cada perfil.
+                    Pode rever a escolha antes de confirmar.
+                </p>
+                <ul
+                    v-for="group in subjectGroups.filter(
+                        (item) => (item.problems ?? []).length > 0,
+                    )"
+                    :key="`problems-${group.key}`"
+                    class="list-inside list-disc space-y-1 text-destructive"
+                    data-test="subject-homonyms-problems"
+                >
+                    <li v-for="problem in group.problems" :key="problem">
+                        {{ problem }}
+                    </li>
+                </ul>
+                <Button
+                    type="button"
+                    :variant="subjectPending > 0 ? 'default' : 'outline'"
+                    data-test="subject-homonyms-open"
+                    @click="subjectDialogOpen = true"
+                >
+                    {{
+                        subjectPending > 0
+                            ? 'Indicar a correspondência'
+                            : 'Rever a correspondência'
+                    }}
+                </Button>
+            </div>
+            <p
+                v-else-if="(plan?.subject_ambiguities ?? []).length > 0"
+                class="text-sm text-muted-foreground"
+                data-test="subject-homonyms-automatic"
+            >
+                Esta cópia tem disciplinas com o mesmo nome; foram associadas
+                automaticamente pelo que já existe nesta conta ou pelo que a
+                cópia usa.
+            </p>
+            <SubjectHomonymsDialog
+                v-if="subjectGroups.length > 0"
+                v-model:open="subjectDialogOpen"
+                :import-ulid="dataImport.ulid"
+                :groups="subjectGroups"
+            />
+
+            <!-- Números de lição que colidem com aulas que o destino já tem, ou
+                 turmas e alunos ativos acima do limite do plano: o restauro
+                 inteiro fica por fazer até serem resolvidos. -->
             <div
                 v-if="blocking.length > 0"
                 role="alert"
@@ -1706,7 +1952,7 @@ const headingDescription = computed(() => {
                 data-test="restore-blocking"
             >
                 <h2 class="font-medium text-destructive">
-                    Numeração das lições em conflito com o destino
+                    Antes de restaurar, resolva isto
                 </h2>
                 <p class="text-foreground">
                     Enquanto isto não for resolvido, o restauro não é feito e
@@ -1715,6 +1961,65 @@ const headingDescription = computed(() => {
                 <ul class="list-inside list-disc space-y-1 text-foreground">
                     <li v-for="message in blocking" :key="message">
                         {{ message }}
+                    </li>
+                </ul>
+            </div>
+
+            <div
+                v-if="props.images"
+                class="space-y-1 rounded-lg border border-border p-4 text-sm"
+                data-test="restore-images"
+            >
+                <h2 class="font-medium">Fotografias e logótipo</h2>
+                <p class="text-muted-foreground">
+                    <template v-if="props.images.photos > 0"
+                        >{{ props.images.photos === 1 ? 'Entra' : 'Entram' }}
+                        {{ props.images.photos }}
+                        {{
+                            props.images.photos === 1
+                                ? 'fotografia de um aluno que ainda não tem fotografia'
+                                : 'fotografias de alunos que ainda não têm fotografia'
+                        }}.</template
+                    >
+                    <template v-else>Nenhuma fotografia entra.</template>
+                    <template v-if="props.images.logo_in_file">
+                        {{
+                            props.images.logo
+                                ? 'Entra também o logótipo da escola.'
+                                : 'O logótipo da cópia não entra: a escola já tem um, ou só o responsável da conta o pode repor.'
+                        }}
+                    </template>
+                    As imagens que já existem não mudam.
+                </p>
+                <ul
+                    v-if="
+                        props.images.kept.length > 0 || props.images.refused > 0
+                    "
+                    class="space-y-0.5 text-xs text-muted-foreground"
+                >
+                    <li v-for="entry in props.images.kept" :key="entry.reason">
+                        Ficam de fora: {{ entry.count }} — {{ entry.reason }}
+                    </li>
+                    <li v-if="props.images.refused > 0">
+                        Ficam de fora: {{ props.images.refused }} — não eram
+                        imagens válidas ou não correspondiam à cópia.
+                    </li>
+                </ul>
+            </div>
+
+            <div
+                v-if="areaNotices.length > 0"
+                class="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950"
+                data-test="area-notices"
+            >
+                <h2 class="font-medium text-blue-900 dark:text-blue-200">
+                    Fica guardado, mas o seu plano não o mostra
+                </h2>
+                <ul
+                    class="list-inside list-disc space-y-1 text-blue-900 dark:text-blue-200"
+                >
+                    <li v-for="notice in areaNotices" :key="notice">
+                        {{ notice }}
                     </li>
                 </ul>
             </div>
@@ -1779,7 +2084,10 @@ const headingDescription = computed(() => {
                     >
                         <strong>{{ issueLabel(entry) }}</strong> —
                         <template v-if="entry.row.changed"
-                            >Alterado (fica a versão atual) ·
+                            >Alterado (fica a versão atual<template
+                                v-if="replaceOffered"
+                                >, salvo o que escolher repor</template
+                            >) ·
                         </template>
                         {{ entry.row.reason }}
                     </li>
@@ -1789,6 +2097,115 @@ const headingDescription = computed(() => {
                     class="text-xs text-amber-700 dark:text-amber-400"
                 >
                     E mais {{ allIssueRows.length - 20 }} ponto(s).
+                </p>
+            </div>
+
+            <!-- Restauro com substituição: opção expressa, desligada por omissão.
+                 Só aparece quando há registos alterados depois da cópia que a
+                 substituição repõe; nunca mostra os valores de texto. -->
+            <div
+                v-if="replacement && replacement.domains.length > 0"
+                class="space-y-3 rounded-lg border border-border p-4 text-sm"
+                data-test="restore-replace"
+            >
+                <h2 class="font-medium">Registos alterados depois da cópia</h2>
+                <p class="text-muted-foreground">
+                    Por omissão, o restauro só acrescenta o que falta e deixa
+                    ficar o que está hoje na conta.
+                    <template v-if="backupDate"
+                        >Esta cópia é de {{ backupDate }}.</template
+                    >
+                    Se alterou alguma coisa por engano desde então, pode repor
+                    os valores da cópia, escolhendo o que quer repor.
+                </p>
+                <div
+                    v-for="domain in replacement.domains"
+                    :key="domain.domain"
+                    class="space-y-1.5 border-t border-border pt-3"
+                    data-test="replace-domain"
+                >
+                    <div v-if="domain.count > 0" class="flex items-start gap-2">
+                        <Checkbox
+                            :id="`replace-${domain.domain}`"
+                            :data-test="`replace-opt-in-${domain.domain}`"
+                            :model-value="
+                                replaceSelection[domain.domain] === true
+                            "
+                            @update:model-value="
+                                (checked) => setReplace(domain.domain, checked)
+                            "
+                        />
+                        <Label
+                            :for="`replace-${domain.domain}`"
+                            class="leading-snug"
+                            >{{ replaceLabel(domain.domain, domain.count) }}
+                            <span class="text-muted-foreground"
+                                >({{ domain.label }})</span
+                            ></Label
+                        >
+                    </div>
+                    <h3 v-else class="font-medium">{{ domain.label }}</h3>
+                    <ul
+                        v-if="domain.examples.length > 0"
+                        class="list-inside list-disc space-y-0.5 text-muted-foreground"
+                    >
+                        <li
+                            v-for="(example, index) in domain.examples"
+                            :key="index"
+                        >
+                            {{ example.label }}
+                            <template v-if="example.current !== ''">
+                                — hoje
+                                <strong class="text-foreground">{{
+                                    example.current
+                                }}</strong
+                                >; na cópia
+                                <strong class="text-foreground">{{
+                                    example.backup
+                                }}</strong>
+                            </template>
+                            <template v-else>
+                                — o texto de hoje é diferente do da cópia
+                            </template>
+                        </li>
+                    </ul>
+                    <p
+                        v-if="domain.count > domain.examples.length"
+                        class="text-xs text-muted-foreground"
+                    >
+                        E mais {{ domain.count - domain.examples.length }}.
+                    </p>
+                    <ul
+                        v-if="domain.refused.length > 0"
+                        class="space-y-0.5 text-xs text-muted-foreground"
+                    >
+                        <li
+                            v-for="refusal in domain.refused"
+                            :key="refusal.reason"
+                        >
+                            Ficam como estão: {{ refusal.count }} —
+                            {{ refusal.reason }}
+                        </li>
+                    </ul>
+                </div>
+                <p
+                    v-if="replacing"
+                    class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                    data-test="replace-warning"
+                >
+                    Os valores de hoje do que escolheu são trocados pelos da
+                    cópia, incluindo correções que tenha feito de propósito
+                    desde então, e só os recupera com uma cópia feita antes. Se
+                    quiser guardá-los, faça primeiro uma cópia em
+                    <a
+                        href="/data-exports"
+                        target="_blank"
+                        rel="noopener"
+                        class="underline"
+                        >Exportar os meus dados</a
+                    >
+                    (abre noutro separador). Se alguma coisa falhar durante o
+                    restauro, nada é gravado.
                 </p>
             </div>
 
@@ -1810,9 +2227,11 @@ const headingDescription = computed(() => {
                             {{
                                 canSubmit
                                     ? 'Importar dados'
-                                    : blocking.length > 0
-                                      ? 'Resolva a numeração das lições'
-                                      : 'Nada novo para importar'
+                                    : subjectPending > 0
+                                      ? 'Indique a correspondência das disciplinas'
+                                      : blocking.length > 0
+                                        ? 'Resolva os pontos assinalados'
+                                        : 'Nada novo para importar'
                             }}
                         </Button>
                     </DialogTrigger>
@@ -1821,7 +2240,12 @@ const headingDescription = computed(() => {
                             <DialogTitle>Importar dados</DialogTitle>
                             <DialogDescription>
                                 <template
-                                    v-if="totalNew > 0 || selectedCount === 0"
+                                    v-if="
+                                        totalNew > 0 ||
+                                        (selectedCount === 0 &&
+                                            !replacing &&
+                                            !imagesOnly)
+                                    "
                                     >{{
                                         totalNew === 1
                                             ? 'Será criado 1 registo'
@@ -1831,6 +2255,16 @@ const headingDescription = computed(() => {
                                     <strong>{{ destination.name }}</strong
                                     >.
                                 </template>
+                                <template v-if="(props.images?.photos ?? 0) > 0"
+                                    >{{
+                                        props.images?.photos === 1
+                                            ? 'Entra 1 fotografia de um aluno. '
+                                            : `Entram ${props.images?.photos} fotografias de alunos. `
+                                    }}
+                                </template>
+                                <template v-if="props.images?.logo">{{
+                                    'Entra o logótipo da escola. '
+                                }}</template>
                                 <template v-if="selectedCount > 0"
                                     >{{
                                         selectedCount === 1
@@ -1841,7 +2275,20 @@ const headingDescription = computed(() => {
                                     <strong>{{ destination.name }}</strong
                                     >.
                                 </template>
-                                Os dados existentes não serão substituídos.
+                                <template v-if="replacing"
+                                    >Serão repostos os valores da cópia em
+                                    {{ replacementTotal }}
+                                    {{
+                                        replacementTotal === 1
+                                            ? 'item que escolheu'
+                                            : 'itens que escolheu'
+                                    }}; o resto dos dados existentes não
+                                    muda.</template
+                                >
+                                <template v-else
+                                    >Os dados existentes não serão
+                                    substituídos.</template
+                                >
                             </DialogDescription>
                         </DialogHeader>
                         <DialogFooter class="gap-2">
@@ -1855,7 +2302,9 @@ const headingDescription = computed(() => {
                                 {{
                                     confirmForm.processing
                                         ? 'A importar…'
-                                        : 'Confirmar importação'
+                                        : replacing
+                                          ? 'Confirmar e substituir'
+                                          : 'Confirmar importação'
                                 }}
                             </Button>
                         </DialogFooter>

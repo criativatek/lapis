@@ -232,7 +232,7 @@ class WriteAccompaniments
     }
 
     /**
-     * @param  array{ulid: string, pseudonym_code: string, display_name: string|null}  $embedded
+     * @param  array{ulid: string, pseudonym_code: string, display_name: string|null, birth_date?: string|null}  $embedded
      */
     private function createStudent(array $embedded, Organization $organization): int
     {
@@ -252,6 +252,8 @@ class WriteAccompaniments
             $student->identity()->create([
                 'organization_id' => $organization->getKey(),
                 'display_name' => $embedded['display_name'],
+                // Schema v62 — absent in an older file.
+                'birth_date' => $embedded['birth_date'] ?? null,
             ]);
         }
 

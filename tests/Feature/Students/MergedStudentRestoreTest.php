@@ -95,7 +95,7 @@ class MergedStudentRestoreTest extends TestCase
 
     private function upload(UploadedFile $file): DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($this->personal, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($this->personal, 'data_backup_history')) {
             $this->subscribeOrganizationTo($this->personal, 'pro');
         }
 
