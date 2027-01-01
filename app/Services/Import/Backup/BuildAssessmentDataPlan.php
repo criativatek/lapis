@@ -32,6 +32,7 @@ use Illuminate\Support\Collection;
  *
  * @phpstan-import-type ScaleResolution from ResolvesBackupReferences
  * @phpstan-import-type InstrumentTypeResolution from ResolvesBackupReferences
+ * @phpstan-import-type ScaleRef from ResolvesBackupReferences
  */
 class BuildAssessmentDataPlan
 {
@@ -148,18 +149,6 @@ class BuildAssessmentDataPlan
             $scalesInFile[(string) ($row['ulid'] ?? '')] = ($row['structure_refused'] ?? false) === true;
         }
 
-        // Uma referência a uma escala que a cópia nem traz (ficheiro alterado) invalida só o item, como sempre;
-        // o que aqui fica de fora por inteiro é a escala que vem na cópia e não vai existir na conta.
-        $scaleCause = function (?array $ref) use ($scaleResolution, $scalesInFile): ?string {
-            $ulid = (string) ($ref['ulid'] ?? '');
-
-            if ($this->resolveScaleRef($ref, $scaleResolution)['resolvable'] || ! isset($scalesInFile[$ulid])) {
-                return null;
-            }
-
-            return $scalesInFile[$ulid] ? 'scale_owner' : 'scale';
-        };
-
         $blockedItems = [];
 
         foreach ($allocationsIn as $allocation) {
@@ -173,7 +162,7 @@ class BuildAssessmentDataPlan
         $instruments = [];
 
         foreach ($itemsIn as $item) {
-            $cause = $scaleCause($item['scale']);
+            $cause = $this->missingScaleCause($item['scale'], $scaleResolution, $scalesInFile);
 
             if ($cause !== null) {
                 $blockedItems[(string) $item['ulid']] = $cause;
@@ -185,7 +174,7 @@ class BuildAssessmentDataPlan
         }
 
         foreach ($instrumentsIn as $instrument) {
-            $cause = $scaleCause($instrument['scale']);
+            $cause = $this->missingScaleCause($instrument['scale'], $scaleResolution, $scalesInFile);
 
             if ($cause !== null) {
                 $instruments[(string) $instrument['ulid']] ??= ['cause' => $cause, 'item' => null];
@@ -193,6 +182,25 @@ class BuildAssessmentDataPlan
         }
 
         return ['instruments' => $instruments, 'items' => $blockedItems];
+    }
+
+    /**
+     * Porque é que a escala referida não vai existir na conta. Uma referência a uma escala que a cópia nem traz
+     * (ficheiro alterado) não conta aqui: invalida só o item, como sempre.
+     *
+     * @param  ScaleRef|null  $ref
+     * @param  ScaleResolution  $scaleResolution
+     * @param  array<string, bool>  $scalesInFile  por ulid, se só o responsável a pode criar
+     */
+    private function missingScaleCause(?array $ref, array $scaleResolution, array $scalesInFile): ?string
+    {
+        $ulid = (string) ($ref['ulid'] ?? '');
+
+        if ($this->resolveScaleRef($ref, $scaleResolution)['resolvable'] || ! isset($scalesInFile[$ulid])) {
+            return null;
+        }
+
+        return $scalesInFile[$ulid] ? 'scale_owner' : 'scale';
     }
 
     /**
