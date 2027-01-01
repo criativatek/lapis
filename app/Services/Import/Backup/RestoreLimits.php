@@ -20,7 +20,7 @@ use App\Support\Limits\Limits;
  * DUAS PERGUNTAS, PELA MESMA REGRA:
  *
  *  - `blocking()` — na pré-visualização: uma estimativa POR BAIXO (turmas novas em preparação
- *    ou ativas e não arquivadas, alunos novos com uma inscrição nova ativa, fora do Ensino Superior, que não
+ *    ou ativas e não arquivadas, alunos novos com uma inscrição nova ativa numa turma não arquivada, fora do Ensino Superior, que não
  *    conta para os limites). Nunca conta a mais, por isso nunca recusa um restauro que caberia.
  *  - `usage()` e `exceededAfter()` — na confirmação, dentro da transação e com a organização trancada:
  *    o uso real antes e depois de gravar, lido por `Limits::usageFor()`. Se o restauro o fez
@@ -68,7 +68,8 @@ class RestoreLimits
 
             $class = $classesIn->get($enrollment['class_ulid'] ?? null);
 
-            if (is_array($class) && $this->inHigherYear($class, $higherYears)) {
+            // Alunos de turmas que voltam arquivadas, ou do superior, não contam para o limite.
+            if (is_array($class) && (filled($class['archived_at'] ?? null) || $this->inHigherYear($class, $higherYears))) {
                 continue;
             }
 
@@ -77,10 +78,18 @@ class RestoreLimits
             }
         }
 
-        return array_values(array_filter([
+        $reasons = array_values(array_filter([
             $this->exceeds($destination, LimitKey::ActiveClasses, count($countingClasses)),
             $this->exceeds($destination, LimitKey::ActiveStudents, count($countingStudents)),
         ]));
+
+        // Uma cópia antiga não diz que turmas estavam arquivadas: explica-se o caminho que resulta.
+        if ($reasons !== []) {
+            $total = $classesIn->reject(fn (mixed $class): bool => is_array($class) && $this->inHigherYear($class, $higherYears))->count();
+            $reasons[0] .= ' '.__('A cópia tem :total turma(s). Se inclui turmas de anos anteriores, pode restaurá-la num plano com mais lugares e arquivá-las depois: as turmas arquivadas e os seus alunos não contam para os limites.', ['total' => (string) $total]);
+        }
+
+        return $reasons;
     }
 
     /**

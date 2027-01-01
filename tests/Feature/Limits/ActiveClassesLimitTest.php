@@ -8,6 +8,7 @@ use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Organizations\ChangeOrganizationPlan;
+use App\Services\StudentEnrollmentService;
 use App\Support\Limits\LimitKey;
 use App\Support\Limits\Limits;
 use App\Support\Tenancy\CurrentOrganization;
@@ -230,6 +231,76 @@ class ActiveClassesLimitTest extends TestCase
         $this->actingAs($this->user)->delete("/classes/{$class->ulid}/archive")->assertSessionHasNoErrors();
 
         $this->assertSame(21, $this->activeClassCount());
+    }
+
+    /** @return array{SchoolClass, SchoolClass} uma turma ativa com um aluno e uma arquivada com outro */
+    protected function classesWithStudents(int $studentLimit): array
+    {
+        $organization = $this->user->personalOrganization();
+        $active = $this->ownedClass();
+        $archived = $this->ownedClass(['label' => '7.º R']);
+
+        app(CurrentOrganization::class)->runFor($organization->fresh(), function () use ($active, $archived): void {
+            app(StudentEnrollmentService::class)->enrollNew($active, ['name' => 'Aluno Fictício Um']);
+            app(StudentEnrollmentService::class)->enrollNew($archived, ['name' => 'Aluno Fictício Dois']);
+        });
+        SchoolClass::withoutGlobalScope('organization')->whereKey($archived->id)->update(['archived_at' => now()]);
+        // O limite em prova contrata-se depois: as duas inscrições fazem-se com as turmas ativas.
+        $this->contractNewLimitsFor($organization, 'base', ['active_students' => $studentLimit]);
+
+        return [$active, $archived->fresh()];
+    }
+
+    protected function activeStudentCount(): int
+    {
+        return app(Limits::class)->usageFor($this->user->personalOrganization()->fresh(), LimitKey::ActiveStudents);
+    }
+
+    #[Test]
+    public function students_only_in_archived_classes_do_not_count(): void
+    {
+        $this->classesWithStudents(2);
+
+        $this->assertSame(1, $this->activeStudentCount());
+    }
+
+    #[Test]
+    public function archiving_a_class_frees_places_for_new_students(): void
+    {
+        [$active] = $this->classesWithStudents(2);
+        $organization = $this->user->personalOrganization()->fresh();
+
+        // Com o aluno da turma arquivada fora da contagem, cabe mais um — e só mais um.
+        app(CurrentOrganization::class)->runFor($organization, function () use ($active): void {
+            app(StudentEnrollmentService::class)->enrollNew($active->fresh(), ['name' => 'Aluno Fictício Três']);
+        });
+
+        $this->assertSame(2, $this->activeStudentCount());
+    }
+
+    #[Test]
+    public function restoring_a_class_without_room_for_its_students_is_refused(): void
+    {
+        [, $archived] = $this->classesWithStudents(1);
+
+        $this->actingAs($this->user)->delete("/classes/{$archived->ulid}/archive")->assertSessionHasErrors('limit');
+
+        $message = $this->limitErrorMessages()[0];
+        $this->assertStringContainsString('7.º R', $message);
+        $this->assertStringContainsString('alunos ativos', $message);
+        $this->assertStringContainsString('continua arquivada', $message);
+        $this->assertTrue($this->isArchived($archived));
+        $this->assertSame(1, $this->activeStudentCount());
+    }
+
+    #[Test]
+    public function restoring_a_class_with_room_for_its_students_succeeds(): void
+    {
+        [, $archived] = $this->classesWithStudents(2);
+
+        $this->actingAs($this->user)->delete("/classes/{$archived->ulid}/archive")->assertSessionHasNoErrors();
+
+        $this->assertSame(2, $this->activeStudentCount());
     }
 
     #[Test]

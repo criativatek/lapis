@@ -69,15 +69,15 @@ class ClassService
     }
 
     /**
-     * Uma alteração que pode fazer uma turma voltar a contar para o limite (restaurar do arquivo,
-     * ativar). Se passar a contar e o plano não tiver lugar, a alteração é desfeita e recusada.
-     * Uma turma que já contava não é verificada: uma conta acima do limite não fica presa.
+     * Uma alteração que pode fazer uma turma, ou os seus alunos, voltar a contar para os limites
+     * (restaurar do arquivo, ativar). Se passarem a contar e o plano não tiver lugar, a alteração é
+     * desfeita e recusada. O que já contava não é verificado: uma conta acima do limite não fica presa.
      *
      * @param  Closure(): void  $change
      */
-    public function reopening(SchoolClass $class, Closure $change, string $refusal): void
+    public function reopening(SchoolClass $class, Closure $change, string $classRefusal, string $studentRefusal): void
     {
-        DB::transaction(function () use ($class, $change, $refusal): void {
+        DB::transaction(function () use ($class, $change, $classRefusal, $studentRefusal): void {
             // O mesmo bloqueio de `create()`: dois pedidos em simultâneo não ocupam o mesmo lugar.
             $organization = Organization::query()
                 ->whereKey($this->currentOrganization->id())
@@ -85,18 +85,32 @@ class ClassService
                 ->firstOrFail();
 
             $counted = $this->countsTowardsLimit($class);
+            $studentsBefore = $this->limits->usageFor($organization, LimitKey::ActiveStudents);
 
             $change();
 
-            if ($counted || ! $this->countsTowardsLimit($class)) {
-                return;
+            if (! $counted && $this->countsTowardsLimit($class)) {
+                $limit = $this->limits->limitFor($organization, LimitKey::ActiveClasses);
+
+                if (! $limit->isUnlimited() && $this->limits->usageFor($organization, LimitKey::ActiveClasses) > $limit->value()) {
+                    throw ValidationException::withMessages([
+                        'limit' => __($classRefusal, ['label' => $class->label, 'limit' => (string) $limit->value()]),
+                    ]);
+                }
             }
 
-            $limit = $this->limits->limitFor($organization, LimitKey::ActiveClasses);
+            // Os alunos que só estavam nesta turma passam a contar outra vez.
+            $students = $this->limits->usageFor($organization, LimitKey::ActiveStudents);
+            $studentLimit = $this->limits->limitFor($organization, LimitKey::ActiveStudents);
 
-            if (! $limit->isUnlimited() && $this->limits->usageFor($organization, LimitKey::ActiveClasses) > $limit->value()) {
+            if ($students > $studentsBefore && ! $studentLimit->isUnlimited() && $students > $studentLimit->value()) {
                 throw ValidationException::withMessages([
-                    'limit' => __($refusal, ['label' => $class->label, 'limit' => (string) $limit->value()]),
+                    'limit' => __($studentRefusal, [
+                        'label' => $class->label,
+                        'limit' => (string) $studentLimit->value(),
+                        'used' => (string) $studentsBefore,
+                        'adds' => (string) ($students - $studentsBefore),
+                    ]),
                 ]);
             }
         });

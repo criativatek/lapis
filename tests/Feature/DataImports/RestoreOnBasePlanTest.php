@@ -137,7 +137,7 @@ class RestoreOnBasePlanTest extends TestCase
             ->get("/data-imports/{$import->ulid}")
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('plan.can_confirm', false)
-                ->where('plan.blocking', fn ($blocking): bool => collect($blocking)->contains(fn (string $reason): bool => str_contains($reason, 'A conta tem 2 turma(s) ativa(s), o limite do plano é 4 e este restauro acrescenta 3') && ! str_contains($reason, 'rquive'))));
+                ->where('plan.blocking', fn ($blocking): bool => collect($blocking)->contains(fn (string $reason): bool => str_contains($reason, 'A conta tem 2 turma(s) ativa(s), o limite do plano é 4 e este restauro acrescenta 3') && str_contains($reason, 'A cópia tem 3 turma(s).') && str_contains($reason, 'arquivá-las depois'))));
 
         $this->actingAs($teacher)->withSession(['organization_id' => $destination->id])
             ->post("/data-imports/{$import->ulid}/confirm")->assertRedirect()->assertSessionHasErrors('import');
@@ -174,7 +174,8 @@ class RestoreOnBasePlanTest extends TestCase
         $file = $this->backupOf($sourceOrganization, $source);
 
         [$teacher, $destination] = $this->teacherOn('base');
-        $this->contractNewLimitsFor($destination, 'base', ['active_classes' => 4]);
+        // Quatro lugares de alunos: sem excluir os das turmas arquivadas, a cópia (5) não cabia.
+        $this->contractNewLimitsFor($destination, 'base', ['active_classes' => 4, 'active_students' => 4]);
         $this->activeClasses($destination, $teacher, 2, '8.º', '2025/2026');
 
         $import = $this->upload($destination, $teacher, $file);
@@ -189,6 +190,8 @@ class RestoreOnBasePlanTest extends TestCase
         $this->assertSame(7, $this->classCount($destination));
         $this->assertSame(3, SchoolClass::withoutGlobalScope('organization')->where('organization_id', $destination->id)->whereNotNull('archived_at')->count());
         $this->assertSame(4, app(Limits::class)->usageFor($destination->fresh(), LimitKey::ActiveClasses));
+        // Os alunos das três turmas arquivadas não contam: só os das quatro ativas.
+        $this->assertSame(4, app(Limits::class)->usageFor($destination->fresh(), LimitKey::ActiveStudents));
     }
 
     /**

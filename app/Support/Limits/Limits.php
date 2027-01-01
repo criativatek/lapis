@@ -127,13 +127,15 @@ class Limits
             ->withoutGlobalScope('organization')
             ->where('organization_id', $organization->getKey())
             ->active()
-            // Decisão do responsável de 26/12 (C01-S), válida no piloto: os estudantes do
-            // ensino superior não consomem o limite de alunos, como as unidades curriculares
-            // já não consomem o de turmas. Não altera planos nem preços.
+            // Duas turmas cujas inscrições não contam: as arquivadas («turmas e alunos arquivados
+            // não contam») e, no piloto, as unidades curriculares do ensino superior (C01-S, 26/12:
+            // os estudantes não consomem o limite de alunos). Não altera planos nem preços.
             ->whereNotIn('class_id', SchoolClass::query()
                 ->withoutGlobalScopes()
                 ->where('organization_id', $organization->getKey())
-                ->whereIn('academic_year_id', AcademicYear::query()->withoutGlobalScopes()->where('education_level', EducationLevel::Higher)->select('id'))
+                ->where(fn (Builder $classes) => $classes
+                    ->whereNotNull('archived_at')
+                    ->orWhereIn('academic_year_id', AcademicYear::query()->withoutGlobalScopes()->where('education_level', EducationLevel::Higher)->select('id')))
                 ->select('id'))
             ->select('student_id');
     }
