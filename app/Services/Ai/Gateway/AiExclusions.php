@@ -22,7 +22,8 @@ use App\Support\Tenancy\CurrentOrganization;
  *   - um pedido sobre uma turma que não diz qual é (`AiUseCase::requiresClass()`),
  *     por exemplo um relatório de registos de «Todas as turmas»;
  *   - os casos de uso ainda só de demonstração (`AiUseCase::isInternalDemoOnly()`)
- *     fora da organização de demonstração interna, ligado ou não o interruptor.
+ *     fora da organização de demonstração interna, ligado ou não o interruptor —
+ *     salvo quem a configuração do servidor nomear como piloto (`AiPilot`).
  *
  * O conteúdo clínico ou de outra categoria especial em texto escrito à mão é
  * recusado antes disto, por `FreeTextGuard`, no serviço que o recebe.
@@ -67,7 +68,9 @@ class AiExclusions
             return self::SPECIAL_EDUCATION;
         }
 
-        return $useCase->isInternalDemoOnly() && ! $this->isInternalDemoClass($class) ? self::INTERNAL_DEMO_ONLY : null;
+        return $useCase->isInternalDemoOnly() && ! $this->isInternalDemoClass($class) && ! app(AiPilot::class)->allows($class)
+            ? self::INTERNAL_DEMO_ONLY
+            : null;
     }
 
     /**

@@ -499,6 +499,19 @@ return [
             'exempt_alert_cents' => env('LAPIS_AI_BUDGET_EXEMPT_ALERT_CENTS'),
         ],
 
+        /*
+         | PILOTO de um caso de uso ainda só de demonstração (`AiPilot`). Desligado
+         | por omissão e só no servidor: identificadores internos (users.id e
+         | organizations.id), nunca um email. Sem `real_data`, só turmas em que
+         | todos os alunos são fictícios.
+         */
+        'pilot' => [
+            'enabled' => (bool) env('LAPIS_AI_PILOT_ENABLED', false),
+            'user_ids' => env('LAPIS_AI_PILOT_USER_IDS', ''),
+            'organization_ids' => env('LAPIS_AI_PILOT_ORGANIZATION_IDS', ''),
+            'real_data' => (bool) env('LAPIS_AI_PILOT_REAL_DATA', false),
+        ],
+
         // Seconds. Short on purpose: a teacher waiting on a rephrase would
         // rather be told it failed than watch a spinner (§27).
         'timeout' => (int) env('LAPIS_AI_TIMEOUT', 20),

@@ -38,6 +38,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Quando os resultados dos elementos sobem e descem, não se fala em progressão contínua.
 - A tabela, os nomes, os títulos e as datas não fazem parte do pedido enviado à IA.
 
+### Piloto (desligado)
+- Fica preparada, e desligada, a possibilidade de uma conta nomeada na configuração do servidor experimentar esta análise. Enquanto não for expressamente permitido o contrário, só em turmas com alunos fictícios.
+
 ### Registo de atividade
 - O pedido desta análise passa a aparecer como «Análise da evolução pedida à IA».
 
