@@ -64,6 +64,8 @@ class BuildResultsEvidence
 
     private const CHOSEN_LEARNINGS = 'O professor escolheu as aprendizagens desta leitura: há outras que não entram.';
 
+    private const NO_LEARNINGS = 'O professor deixou as aprendizagens de fora desta leitura.';
+
     private const SAME_NAME = 'Há designações de aprendizagem iguais em elementos diferentes: não está confirmado que sejam a mesma aprendizagem, e são lidas em separado.';
 
     /** Said when the elements go up AND down: no single direction can be told from them. */
@@ -104,8 +106,9 @@ class BuildResultsEvidence
      * @param  list<string>  $domainUlids  the domains to read; empty means all of them
      * @param  bool  $withClass  the teacher asked for the class averages beside the student
      * @param  list<string>  $learningKeys  the learnings to send; empty means all that fit
+     * @param  bool  $withoutLearnings  the teacher left the learnings out altogether
      */
-    public function for(SchoolClass $class, Enrollment $enrollment, ?string $periodUlid = null, array $domainUlids = [], bool $withClass = false, array $learningKeys = []): ResultsEvidence
+    public function for(SchoolClass $class, Enrollment $enrollment, ?string $periodUlid = null, array $domainUlids = [], bool $withClass = false, array $learningKeys = [], bool $withoutLearnings = false): ResultsEvidence
     {
         $timeline = $this->timelineOf($class);
         $periodOfPoint = array_column($timeline['points'] ?? [], 'period_ulid', 'key');
@@ -212,12 +215,20 @@ class BuildResultsEvidence
             $scale,
             $class->profileVersion->absence_mode ?? 'exclude_all_warn',
         );
-        [$sent, $learningSources, $learningCuts] = $this->addLearnings($facts, $references, $table['learnings'], $learningKeys, $this->domainsOf(array_column($instruments['applicable'], 'instrument')), $domainReferences, $scale);
+        $total = count($table['learnings']);
+        // A key that belongs to another selection is not a choice: it is dropped, not obeyed.
+        $learningKeys = $withoutLearnings ? [] : array_values(array_intersect($learningKeys, array_column($table['learnings'], 'key')));
+        [$sent, $learningSources, $learningCuts] = $withoutLearnings
+            ? [[], [], $total === 0 ? [] : [self::NO_LEARNINGS]]
+            : $this->addLearnings($facts, $references, $table['learnings'], $learningKeys, $this->domainsOf(array_column($instruments['applicable'], 'instrument')), $domainReferences, $scale);
         $cuts = [...$cuts, ...$learningCuts];
         $learnings = count($sent);
-        $total = count($table['learnings']);
         $table['learnings'] = array_map(
-            fn (array $learning): array => [...array_diff_key($learning, ['domain_ids' => true, 'element_number' => true]), 'sent' => in_array($learning['key'], $sent, true)],
+            fn (array $learning): array => [
+                ...array_diff_key($learning, ['domain_ids' => true, 'element_number' => true]),
+                'result' => $this->percent($learning['value']).$this->level($this->proposals->bandFor($scale, $learning['value'])?->is_negative),
+                'sent' => in_array($learning['key'], $sent, true),
+            ],
             $table['learnings'],
         );
         $oscillates = $this->oscillates($table['elements']);
@@ -247,7 +258,7 @@ class BuildResultsEvidence
             $instruments['notApplicable'] || (bool) $enrollment->is_late_entry,
             $comparable,
             $withResultDomains,
-            $learnings,
+            $total,
             $withClass && ! $this->mentionsClass($facts),
             $countedAsZero,
         );
@@ -276,6 +287,9 @@ class BuildResultsEvidence
             sources: $this->sources($facts, $instruments['applicable'], $moments, $periods, $domainReferences, $learningSources),
             oscillates: $oscillates,
             scope: $chosenPeriod.', '.$chosenDomains.$chosenLearnings.', '.($this->mentionsClass($facts) ? 'com média da turma' : 'sem média da turma'),
+            // Two choices may read the same in words: what was chosen is compared by its keys.
+            selection: sha1((string) json_encode([$periodUlid, $domainUlids, $withClass, $sent])),
+            learningKeys: $learningKeys,
         );
     }
 
@@ -420,7 +434,7 @@ class BuildResultsEvidence
         };
 
         if ($description !== null) {
-            $this->add($facts, sprintf('%s: %s ao longo de %d momentos comparáveis.', $subject, $description, $trend['with_value']));
+            $this->add($facts, sprintf('%s: %s dos resultados por momento, ao longo de %d momentos comparáveis.', $subject, $description, $trend['with_value']));
         }
 
         $persistent = TrajectoryReading::persistent($entries);
@@ -792,7 +806,9 @@ class BuildResultsEvidence
         foreach ($periods as $period => $selected) {
             foreach ($selected as $moment) {
                 foreach ($instruments as $entry) {
-                    if ($entry['period'] === $period && ($moment['until'] === null || $entry['instrument']->applied_on->toDateString() <= $moment['until'])) {
+                    // A diagnosis, or an element that does not count, is in no figure of a moment.
+                    if ($this->eligibility->contributesToAverages($entry['instrument'])
+                        && $entry['period'] === $period && ($moment['until'] === null || $entry['instrument']->applied_on->toDateString() <= $moment['until'])) {
                         $held[$moment['reference']][] = $entry['instrument'];
                     }
                 }

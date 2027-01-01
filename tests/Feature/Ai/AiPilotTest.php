@@ -2,16 +2,22 @@
 
 namespace Tests\Feature\Ai;
 
+use App\Models\Enrollment;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\StudentIdentity;
 use App\Models\User;
+use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiExclusions;
+use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Services\Ai\Gateway\AiUseCase;
+use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\SubscribesOrganizations;
@@ -130,6 +136,103 @@ class AiPilotTest extends TestCase
         $this->assertSame(AiExclusions::USE_CASE, $this->inTenant(fn () => app(AiExclusions::class)->reasonFor(AiUseCase::FollowupSynthesis, $this->class())));
     }
 
+    #[Test]
+    public function end_to_end_the_pilot_sees_and_asks_with_the_real_switches(): void
+    {
+        [$class, $enrollment] = $this->pilotWithTheRealSwitches();
+
+        $this->get(route('student-progress.student', ['class' => $class->ulid, 'enrollment' => $enrollment->ulid]))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('individualAnalysis.available', true)->where('individualAnalysis.reason', null)->etc());
+
+        app(FakeAiTextProvider::class)->willReturn('SINTESE: Há resultados de avaliação.');
+        $this->post(route('student-progress.analyse-results', ['class' => $class->ulid, 'enrollment' => $enrollment->ulid]))
+            ->assertSessionHas('aiResults')
+            ->assertSessionMissing('aiResultsError');
+
+        $this->assertNotNull(app(FakeAiTextProvider::class)->lastRequest());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function outsiders(): array
+    {
+        return ['fora da lista' => ['pessoa'], 'outra organização' => ['organizacao'], 'outro membro' => ['membro'], 'sessão de suporte' => ['suporte']];
+    }
+
+    #[Test]
+    #[DataProvider('outsiders')]
+    public function with_the_switch_on_everyone_else_stays_closed(string $who): void
+    {
+        [$class, $enrollment] = $this->pilotWithTheRealSwitches();
+        config(['lapis.ai.pilot.real_data' => true]);
+        $session = [];
+
+        match ($who) {
+            'pessoa' => config(['lapis.ai.pilot.user_ids' => '999999']),
+            'organizacao' => config(['lapis.ai.pilot.organization_ids' => '999999']),
+            'membro' => $this->actingAs(tap(User::factory()->create(), fn (User $colleague) => $this->organization->members()->attach($colleague, ['joined_at' => now()]))),
+            'suporte' => $session = ['impersonator_id' => 1],
+        };
+
+        $response = $this->withSession($session)
+            ->post(route('student-progress.analyse-results', ['class' => $class->ulid, 'enrollment' => $enrollment->ulid]));
+
+        $response->assertSessionMissing('aiResults');
+        $this->assertNull(app(FakeAiTextProvider::class)->lastRequest());
+        // And the capability does not even look open to them.
+        $this->assertFalse($this->inTenant(fn () => app(AiFeatureSwitches::class)->anyOn(AiCapability::Followup)));
+    }
+
+    #[Test]
+    public function a_fictitious_name_with_a_birth_date_or_a_school_number_is_not_fictitious(): void
+    {
+        $this->open();
+        $this->nameAllStudentsAsFictitious();
+        $this->actingAs($this->teacher);
+        $this->assertNull($this->reason());
+
+        $this->inTenant(fn () => StudentIdentity::query()->get()->each->update(['school_number' => '123']));
+
+        $this->assertSame(AiExclusions::INTERNAL_DEMO_ONLY, $this->reason());
+    }
+
+    #[Test]
+    public function real_data_only_reaches_classes_the_person_teaches(): void
+    {
+        $this->open();
+        config(['lapis.ai.pilot.real_data' => true]);
+        $this->actingAs($this->teacher);
+        DB::table('class_teachers')->where('user_id', $this->teacher->getKey())->update(['role' => 'observer']);
+
+        $this->assertSame(AiExclusions::INTERNAL_DEMO_ONLY, $this->reason());
+    }
+
+    #[Test]
+    public function only_a_word_that_means_yes_turns_the_switches_on(): void
+    {
+        foreach (['off', 'no', 'false', '0', ''] as $value) {
+            $this->assertFalse(filter_var($value, FILTER_VALIDATE_BOOLEAN), $value);
+        }
+
+        $this->assertStringContainsString("filter_var(env('LAPIS_AI_PILOT_REAL_DATA', false), FILTER_VALIDATE_BOOLEAN)", (string) file_get_contents(config_path('lapis.php')));
+    }
+
+    /** @return array{SchoolClass, Enrollment} */
+    private function pilotWithTheRealSwitches(): array
+    {
+        $this->withoutVite();
+        config(['lapis.ai.driver' => 'fake', 'lapis.ai.model' => 'fake-model']);
+        // The suite's stand-in turns everything on: this is the stored switch a platform operator uses.
+        $this->app->bind(AiFeatureSwitches::class, AiFeatureSwitches::class);
+        app(AiFeatureSwitches::class)->set(AiUseCase::IndividualResultsAnalysis, true);
+        $this->open();
+        $this->nameAllStudentsAsFictitious();
+        $this->actingAs($this->teacher);
+        $class = $this->class();
+
+        return [$class, $this->inTenant(fn () => $class->enrollments()->where('class_number', 1)->sole())];
+    }
+
     private function open(): void
     {
         config([
@@ -155,7 +258,7 @@ class AiPilotTest extends TestCase
     {
         $this->inTenant(function (): void {
             foreach (StudentIdentity::query()->get() as $index => $identity) {
-                $identity->update(['display_name' => 'Fictícia '.($index + 1)]);
+                $identity->update(['display_name' => 'Fictícia '.($index + 1), 'school_number' => null, 'birth_date' => null, 'photo_path' => null]);
             }
         });
     }

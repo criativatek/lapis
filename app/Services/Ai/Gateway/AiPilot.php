@@ -5,6 +5,7 @@ namespace App\Services\Ai\Gateway;
 use App\Models\SchoolClass;
 use App\Models\StudentIdentity;
 use App\Models\User;
+use App\Policies\SchoolClassPolicy;
 use App\Support\InternalDemo\InternalDemo;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\Auth;
@@ -22,11 +23,39 @@ use Illuminate\Support\Facades\Auth;
  *
  * FICTITIOUS STUDENTS UNLESS SAID OTHERWISE. Without `real_data`, a class is
  * allowed only when every student in it is named as the demonstration names
- * them; one real name and the class is refused.
+ * them, with no photograph, birth date or school number; one that is not and
+ * the class is refused. With `real_data`, only classes the person teaches.
  */
 class AiPilot
 {
     public function allows(SchoolClass $class): bool
+    {
+        if (! $this->admitsPerson()) {
+            return false;
+        }
+
+        $tenancy = app(CurrentOrganization::class);
+
+        if ((int) $class->organization_id !== (int) $tenancy->id()) {
+            return false;
+        }
+
+        // Real data only in a class the person teaches and may write in.
+        if (config('lapis.ai.pilot.real_data') === true) {
+            /** @var User $user */
+            $user = Auth::user();
+
+            return app(SchoolClassPolicy::class)->requestAiReading($user, $class);
+        }
+
+        return $this->onlyFictitious($class);
+    }
+
+    /**
+     * The person and the organization, without a class yet: what lets the
+     * capability be seen as open to them, and to nobody else.
+     */
+    public function admitsPerson(): bool
     {
         if (config('lapis.ai.pilot.enabled') !== true) {
             return false;
@@ -45,9 +74,7 @@ class AiPilot
 
         return $this->listed('user_ids', (int) $user->getKey())
             && $this->listed('organization_ids', (int) $organization->getKey())
-            && (int) $organization->owner_id === (int) $user->getKey()
-            && (int) $class->organization_id === (int) $organization->getKey()
-            && (config('lapis.ai.pilot.real_data') === true || $this->onlyFictitious($class));
+            && (int) $organization->owner_id === (int) $user->getKey();
     }
 
     private function listed(string $key, int $id): bool
@@ -57,14 +84,21 @@ class AiPilot
         return in_array((string) $id, $ids, true);
     }
 
-    /** Names are encrypted: they are read through the model, inside the tenant. */
+    /**
+     * The demonstration's own rule for a fictitious student: the name, and no
+     * photograph, birth date or school number. Read through the model, inside
+     * the tenant.
+     */
     private function onlyFictitious(SchoolClass $class): bool
     {
         $students = $class->enrollments()->pluck('student_id');
-        $names = StudentIdentity::query()->whereIn('student_id', $students)->pluck('display_name');
+        $identities = StudentIdentity::query()->whereIn('student_id', $students)->get();
 
-        return $names->isNotEmpty()
-            && $names->count() === $students->unique()->count()
-            && $names->every(fn (mixed $name): bool => preg_match(InternalDemo::FICTITIOUS_STUDENT, (string) $name) === 1);
+        return $identities->isNotEmpty()
+            && $identities->count() === $students->unique()->count()
+            && $identities->every(fn (StudentIdentity $identity): bool => preg_match(InternalDemo::FICTITIOUS_STUDENT, (string) $identity->display_name) === 1
+                && $identity->photo_path === null
+                && $identity->birth_date === null
+                && ($identity->school_number === null || $identity->school_number === ''));
     }
 }

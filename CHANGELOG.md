@@ -32,13 +32,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 ### Inteligência artificial (demonstração interna)
 - Tabela de evidências calculada pelo Lapispro, sem IA: cada elemento com a data de realização, a data da última gravação, as questões e a ligação para o abrir; cada conclusão aponta para os elementos em que assenta.
 - Uma aprendizagem é lida dentro do seu elemento: designações iguais noutro elemento deixam de ser somadas e são assinaladas como não confirmadas.
-- Rótulos automáticos de importação («Item 1», «Resultado global», nome do grupo, texto da pergunta) não contam como aprendizagens.
-- Deixam de seguir só as aprendizagens de resultado mais baixo e mais alto: seguem até 30, o professor pode escolhê-las e o que fica de fora é dito.
+- Rótulos automáticos de importação («Item 1», «Resultado global», nome do grupo) não contam como aprendizagens; numa importação do Plickers, também não a pergunta que ainda se reconheça como tal.
+- Deixam de seguir só as aprendizagens de resultado mais baixo e mais alto: seguem até 30, o professor pode escolhê-las ou deixá-las todas de fora, e o que fica de fora é dito.
 - Suficiência por domínio e por aprendizagem: «Evidência limitada», «A confirmar» ou «Evidência consistente».
 - Quando os resultados dos elementos sobem e descem, não se fala em progressão contínua.
 - A tabela, os nomes, os títulos e as datas não fazem parte do pedido enviado à IA.
 
-### Piloto (desligado)
+### Interno
 - Fica preparada, e desligada, a possibilidade de uma conta nomeada na configuração do servidor experimentar esta análise. Enquanto não for expressamente permitido o contrário, só em turmas com alunos fictícios.
 
 ### Registo de atividade

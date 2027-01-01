@@ -12,6 +12,7 @@ export type IndividualAnalysisEvidence = {
             applied_on: string;
             value: string;
             codes: string[];
+            result: string;
             same_name_elsewhere: boolean;
             sent: boolean;
         })[];
@@ -22,6 +23,10 @@ export type IndividualAnalysisEvidence = {
     has_evidence: boolean;
     /** What was chosen: period, domains, with or without the class average. */
     scope: string;
+    /** Fingerprint of the choice: two choices may read the same in words. */
+    selection: string;
+    /** Only on the preview: whether the request fits the ceiling. */
+    fits?: boolean;
 };
 
 export type IndividualEvidenceElement = {
@@ -72,7 +77,8 @@ export type IndividualAnalysisPanel = {
     periods: { ulid: string; label: string }[];
     domains: { ulid: string; name: string }[];
     /** The choice `preview` describes; '' is the whole year. */
-    choice: { period: string; domains: string[]; with_class: boolean; learnings: string[] };
+    choice: { period: string; domains: string[]; with_class: boolean; learnings: string[]; without_learnings: boolean };
+    max_learnings: number;
     /** What that choice would read, before anything is asked. */
     preview: IndividualAnalysisEvidence | null;
     result: {

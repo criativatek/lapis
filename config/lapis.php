@@ -506,10 +506,10 @@ return [
          | todos os alunos são fictícios.
          */
         'pilot' => [
-            'enabled' => (bool) env('LAPIS_AI_PILOT_ENABLED', false),
+            'enabled' => filter_var(env('LAPIS_AI_PILOT_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
             'user_ids' => env('LAPIS_AI_PILOT_USER_IDS', ''),
             'organization_ids' => env('LAPIS_AI_PILOT_ORGANIZATION_IDS', ''),
-            'real_data' => (bool) env('LAPIS_AI_PILOT_REAL_DATA', false),
+            'real_data' => filter_var(env('LAPIS_AI_PILOT_REAL_DATA', false), FILTER_VALIDATE_BOOLEAN),
         ],
 
         // Seconds. Short on purpose: a teacher waiting on a rephrase would

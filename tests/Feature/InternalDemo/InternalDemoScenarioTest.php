@@ -367,8 +367,8 @@ class InternalDemoScenarioTest extends TestCase
             }
 
             $reading = fn (int $position): string => implode(' ', app(BuildResultsEvidence::class)->for($class, $this->enrollmentAt($class, $position))->facts);
-            $this->assertStringContainsString('Resultado global: subida consistente ao longo de 3 momentos comparáveis.', $reading(1));
-            $this->assertStringContainsString('Resultado global: descida consistente ao longo de 3 momentos comparáveis.', $reading(2));
+            $this->assertStringContainsString('Resultado global: subida consistente dos resultados por momento, ao longo de 3 momentos comparáveis.', $reading(1));
+            $this->assertStringContainsString('Resultado global: descida consistente dos resultados por momento, ao longo de 3 momentos comparáveis.', $reading(2));
         });
 
         $code = Artisan::call('lapis:demo-account:verify');

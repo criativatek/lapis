@@ -40,6 +40,8 @@ final readonly class ResultsEvidence
      * @param  array{elements: list<array<string, mixed>>, domains: list<array<string, mixed>>, learnings: list<array<string, mixed>>}  $table  the checkable evidence; never sent
      * @param  array<string, list<string>>  $sources  fact id => element ulids; never sent
      * @param  bool  $oscillates  the elements go up and down: nothing is «continuous»
+     * @param  string  $selection  a fingerprint of the choice; never sent
+     * @param  list<string>  $learningKeys  the choice of learnings that was obeyed; never sent
      */
     public function __construct(
         public ?string $subject,
@@ -55,6 +57,8 @@ final readonly class ResultsEvidence
         public array $table = ['elements' => [], 'domains' => [], 'learnings' => []],
         public array $sources = [],
         public bool $oscillates = false,
+        public string $selection = '',
+        public array $learningKeys = [],
     ) {}
 
     /** One element with a result is enough for a descriptive reading. */
@@ -159,7 +163,7 @@ final readonly class ResultsEvidence
      * What the screen shows, with or without an answer from an engine: the
      * facts grouped by what they are about.
      *
-     * @return array{table: array<string, mixed>, groups: list<array{title: string, facts: list<array{id: string, text: string, sources: list<string>}>}>, limitations: list<string>, elements: list<array{reference: string, title: string, type: string, applied_on: string, result: string|null}>, reach: string, has_evidence: bool, scope: string}
+     * @return array{table: array<string, mixed>, groups: list<array{title: string, facts: list<array{id: string, text: string, sources: list<string>}>}>, limitations: list<string>, elements: list<array{reference: string, title: string, type: string, applied_on: string, result: string|null}>, reach: string, has_evidence: bool, scope: string, selection: string}
      */
     public function forScreen(): array
     {
@@ -203,6 +207,7 @@ final readonly class ResultsEvidence
             'reach' => $this->reach(),
             'has_evidence' => $this->hasEvidence(),
             'scope' => $this->scope,
+            'selection' => $this->selection,
         ];
     }
 }

@@ -33,6 +33,8 @@ const period = ref(props.panel.choice.period);
 const domains = ref<string[]>([...props.panel.choice.domains]);
 const withClass = ref(props.panel.choice.with_class);
 const learnings = ref<string[]>([...props.panel.choice.learnings]);
+const withoutLearnings = ref(props.panel.choice.without_learnings);
+const refused = ref<string | null>(null);
 const reading = ref<Reading | null>(own(props.panel.result));
 const draft = ref<string | null>(null);
 const editing = ref(false);
@@ -53,6 +55,8 @@ watch(
         domains.value = [...props.panel.choice.domains];
         withClass.value = props.panel.choice.with_class;
         learnings.value = [...props.panel.choice.learnings];
+        withoutLearnings.value = props.panel.choice.without_learnings;
+        refused.value = null;
         reset();
     },
 );
@@ -77,15 +81,44 @@ watch(
  * must ask again), and the request in flight is cancelled so that a late answer
  * can never describe a choice that is no longer on screen.
  */
-const keyOf = (chosenPeriod: string, chosenDomains: string[], chosenClass: boolean, chosenLearnings: string[]) =>
-    `${chosenPeriod}|${chosenDomains.join(',')}|${chosenClass ? '1' : '0'}|${chosenLearnings.join(',')}`;
-const serverKey = () => keyOf(props.panel.choice.period, props.panel.choice.domains, props.panel.choice.with_class, props.panel.choice.learnings);
+const keyOf = (chosenPeriod: string, chosenDomains: string[], chosenClass: boolean, chosenLearnings: string[], none: boolean) =>
+    `${chosenPeriod}|${chosenDomains.join(',')}|${chosenClass ? '1' : '0'}|${chosenLearnings.join(',')}|${none ? '1' : '0'}`;
+const serverKey = () =>
+    keyOf(
+        props.panel.choice.period,
+        props.panel.choice.domains,
+        props.panel.choice.with_class,
+        props.panel.choice.learnings,
+        props.panel.choice.without_learnings,
+    );
 const asked = ref(serverKey());
 const loading = ref(false);
 let inFlight: { cancel: () => void } | null = null;
 
-watch([period, domains, withClass, learnings], () => {
-    const key = keyOf(period.value, domains.value, withClass.value, learnings.value);
+const currentKey = () => keyOf(period.value, domains.value, withClass.value, learnings.value, withoutLearnings.value);
+
+/** A chosen learning that this selection no longer has is no longer chosen. */
+watch(
+    () => props.panel.preview,
+    (preview) => {
+        if (!preview) {
+            return;
+        }
+
+        const existing = new Set(preview.table.learnings.map((learning) => learning.key));
+        const kept = learnings.value.filter((key) => existing.has(key));
+
+        if (kept.length !== learnings.value.length) {
+            // The server already read it without them: nothing to ask again.
+            learnings.value = kept;
+            asked.value = currentKey();
+        }
+    },
+);
+
+watch([period, domains, withClass, learnings, withoutLearnings], () => {
+    const key = currentKey();
+    refused.value = null;
 
     if (key === asked.value) {
         return;
@@ -98,7 +131,7 @@ watch([period, domains, withClass, learnings], () => {
 
     router.reload({
         only: ['individualAnalysis'],
-        data: { analise_periodo: period.value, analise_dominios: domains.value.join(','), analise_turma: withClass.value ? '1' : '0', analise_aprendizagens: learnings.value.join(',') },
+        data: { analise_periodo: period.value, analise_dominios: domains.value.join(','), analise_turma: withClass.value ? '1' : '0', analise_aprendizagens: learnings.value.join(','), analise_sem_aprendizagens: withoutLearnings.value ? '1' : '0' },
         replace: true,
         onCancelToken: (token) => {
             own = token;
@@ -114,7 +147,8 @@ watch([period, domains, withClass, learnings], () => {
     });
 });
 
-const canRun = computed(() => props.panel.available && !loading.value && (props.panel.preview?.has_evidence ?? false));
+const tooBig = computed(() => props.panel.preview?.fits === false);
+const canRun = computed(() => props.panel.available && !loading.value && !tooBig.value && (props.panel.preview?.has_evidence ?? false));
 
 const BLOCKED = 'Algumas frases foram retiradas por não cumprirem as regras.';
 
@@ -205,11 +239,21 @@ function run(): void {
     // Edits stay on screen until a new reading actually arrives.
     router.post(
         props.panel.action,
-        { period: period.value || null, domains: domains.value, with_class: withClass.value, learnings: learnings.value },
+        {
+            period: period.value || null,
+            domains: domains.value,
+            with_class: withClass.value,
+            learnings: withoutLearnings.value ? [] : learnings.value,
+            without_learnings: withoutLearnings.value,
+        },
         {
             preserveScroll: true,
             preserveState: true,
-            onStart: () => (running.value = true),
+            onStart: () => {
+                running.value = true;
+                refused.value = null;
+            },
+            onError: (errors) => (refused.value = Object.values(errors)[0] ?? null),
             onFinish: () => (running.value = false),
         },
     );
@@ -306,14 +350,32 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                             </label>
                         </div>
                     </fieldset>
-                    <fieldset v-if="panel.preview.table.learnings.length > 1">
+                    <fieldset v-if="panel.preview.table.learnings.length > 0">
                         <legend class="text-xs">Aprendizagens (nenhuma assinalada: todas as que cabem)</legend>
-                        <div class="mt-1 max-h-48 overflow-y-auto">
-                            <label v-for="learning in panel.preview.table.learnings" :key="learning.key" class="flex items-center gap-2 text-xs" :class="TOUCH">
-                                <input v-model="learnings" type="checkbox" :value="learning.key" class="size-4 shrink-0 accent-primary" />
-                                <span>{{ learning.name }} · {{ learning.element_title }}</span>
-                            </label>
-                        </div>
+                        <label class="flex items-center gap-2 text-xs" :class="TOUCH">
+                            <input v-model="withoutLearnings" type="checkbox" class="size-4 shrink-0 accent-primary" data-test="individual-analysis-no-learnings" />
+                            <span>Não incluir aprendizagens</span>
+                        </label>
+                        <template v-if="!withoutLearnings">
+                            <p class="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground" data-test="individual-analysis-learning-count">
+                                <span>Escolhidas: {{ learnings.length }}. Máximo: {{ panel.max_learnings }}.</span>
+                                <button v-if="learnings.length > 0" type="button" class="underline underline-offset-2" :class="TOUCH" @click="learnings = []">
+                                    Limpar seleção
+                                </button>
+                            </p>
+                            <div class="mt-1 max-h-48 overflow-y-auto">
+                                <label v-for="learning in panel.preview.table.learnings" :key="learning.key" class="flex items-center gap-2 text-xs" :class="TOUCH">
+                                    <input
+                                        v-model="learnings"
+                                        type="checkbox"
+                                        :value="learning.key"
+                                        :disabled="learnings.length >= panel.max_learnings && !learnings.includes(learning.key)"
+                                        class="size-4 shrink-0 accent-primary"
+                                    />
+                                    <span>{{ learning.name }} · {{ learning.element_title }}</span>
+                                </label>
+                            </div>
+                        </template>
                     </fieldset>
                     <label class="flex items-center gap-2 text-xs" :class="TOUCH">
                         <input v-model="withClass" type="checkbox" class="size-4 shrink-0 accent-primary" data-test="individual-analysis-class" />
@@ -324,6 +386,11 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                 </div>
             </details>
         </template>
+
+        <p v-if="panel.available && tooBig" class="mt-2 text-xs text-amber-800 dark:text-amber-400" data-test="individual-analysis-too-big">
+            Esta seleção tem demasiados dados para um só pedido. Escolha um período, menos domínios ou menos aprendizagens (ou nenhuma).
+        </p>
+        <p v-if="refused" class="mt-2 text-xs text-amber-800 dark:text-amber-400" role="alert">{{ refused }}</p>
 
         <div aria-live="polite" :aria-busy="running">
             <div v-if="running" class="mt-4 space-y-3">
@@ -390,8 +457,9 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                                 <li v-for="fact in group.facts" :key="fact.id" class="text-xs">{{ fact.text }}</li>
                             </ul>
                         </details>
-                        <IndividualEvidenceTable :table="reading.evidence.table" class="ml-2" />
                     </details>
+
+                    <IndividualEvidenceTable :table="reading.evidence.table" />
 
                     <div>
                         <h3 :class="HEADING">5. Estratégias sugeridas</h3>
@@ -439,7 +507,7 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
         </div>
 
         <!-- Beside a reading only when the choice now on screen is not the one that was read. -->
-        <details v-if="panel.preview && reading?.evidence.scope !== panel.preview.scope" class="mt-2" data-test="individual-analysis-preview">
+        <details v-if="panel.preview && reading?.evidence.selection !== panel.preview.selection" class="mt-2" data-test="individual-analysis-preview">
             <summary :class="SUMMARY">Ver as evidências e as limitações desta seleção (sem IA)</summary>
             <details v-for="group in panel.preview.groups" :key="group.title" class="ml-2">
                 <summary :class="SUMMARY">{{ group.title }} ({{ group.facts.length }})</summary>
@@ -447,7 +515,7 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                     <li v-for="fact in group.facts" :key="fact.id" class="text-xs">{{ fact.text }}</li>
                 </ul>
             </details>
-            <IndividualEvidenceTable :table="panel.preview.table" class="ml-2" />
+            <IndividualEvidenceTable :table="panel.preview.table" />
             <ul class="mt-2 space-y-1 border-t border-border/60 pt-2">
                 <li v-for="(limitation, index) in panel.preview.limitations" :key="index" class="text-xs text-muted-foreground">{{ limitation }}</li>
             </ul>
