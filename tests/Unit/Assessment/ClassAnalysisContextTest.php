@@ -578,6 +578,68 @@ class ClassAnalysisContextTest extends TestCase
         }
     }
 
+    #[Test]
+    public function a_domain_success_rate_needs_five_students_behind_it(): void
+    {
+        foreach ([4 => 'não mostrado', 5 => '75% ou mais'] as $placed => $expected) {
+            $statistics = $this->withDomains([0]);
+            // No small cell either way: everyone succeeded.
+            $statistics['domain_statistics'][0] = [...$statistics['domain_statistics'][0], 'succeeded' => $placed, 'placed' => $placed, 'success_rate' => '100.0'];
+
+            $this->assertStringEndsWith('sucesso '.$expected, $this->fields($statistics)['Por domínio'], (string) $placed);
+        }
+    }
+
+    /**
+     * The smallest population of each band, recalculated from the floor and the
+     * small cell: a band is withheld exactly when, beside «menos de 3» without a
+     * result, that minimum fixes the count (the largest small count above the
+     * students with a result, or more).
+     */
+    #[Test]
+    public function the_withheld_band_follows_from_the_smallest_population_of_each_band(): void
+    {
+        $smallest = [];
+
+        for ($placed = ClassAnalysisContext::MINIMUM_RESULTS_PER_FIGURE; $placed <= 40; $placed++) {
+            for ($succeeded = 0; $succeeded <= $placed; $succeeded++) {
+                if (! ClassAnalysisContext::hasSmall([$succeeded], $placed)) {
+                    $smallest[$this->bandOfRate($succeeded, $placed)] ??= [$succeeded, $placed];
+                }
+            }
+        }
+
+        $this->assertCount(4, $smallest);
+        $largestSmall = ClassAnalysisContext::SMALL_CELL - 1;
+        $withheld = 0;
+
+        foreach ($smallest as $band => [$succeeded, $placed]) {
+            for ($withResult = ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT; $withResult <= 10; $withResult++) {
+                $statistics = $this->withDomains([$largestSmall]);
+                $statistics['summary']['students_with_result'] = $withResult;
+                $statistics['summary']['students_without_result'] = $largestSmall;
+                $statistics['domain_statistics'][0] = [...$statistics['domain_statistics'][0], 'succeeded' => $succeeded, 'placed' => $placed,
+                    'success_rate' => number_format($succeeded / $placed * 100, 1, '.', '')];
+                $fixes = $placed - $withResult >= $largestSmall;
+                $withheld += (int) $fixes;
+
+                $this->assertStringEndsWith('sucesso '.($fixes ? 'não mostrado' : $band), $this->fields($statistics)['Por domínio'], "{$band}, {$withResult}, mínimo {$placed}");
+            }
+        }
+
+        $this->assertGreaterThan(0, $withheld);
+    }
+
+    private function bandOfRate(int $succeeded, int $placed): string
+    {
+        return match (true) {
+            $succeeded * 4 < $placed => 'menos de 25%',
+            $succeeded * 2 < $placed => '25 a 49%',
+            $succeeded * 4 < $placed * 3 => '50 a 74%',
+            default => '75% ou mais',
+        };
+    }
+
     /** 6 with a result, at most 4 in the domain, at most 2 partial: exactly 2. */
     #[Test]
     public function a_small_partial_coverage_is_omitted_beside_a_domain_without_figures_that_would_fix_it(): void
@@ -621,12 +683,6 @@ class ClassAnalysisContextTest extends TestCase
 
         for ($class = 0; $class < $classes; $class++) {
             [$statistics, $domains] = $this->randomClass();
-            $bandTruth = fn (int $succeeded, int $placed): string => match (true) {
-                $succeeded * 4 < $placed => 'menos de 25%',
-                $succeeded * 2 < $placed => '25 a 49%',
-                $succeeded * 4 < $placed * 3 => '50 a 74%',
-                default => '75% ou mais',
-            };
             $fields = $this->fields($statistics);
             $label = 'turma '.$class.': '.json_encode($fields, JSON_UNESCAPED_UNICODE);
             $sent = fn (string $name): ?int => isset($fields[$name]) && ctype_digit($fields[$name]) ? (int) $fields[$name] : null;
@@ -680,23 +736,35 @@ class ClassAnalysisContextTest extends TestCase
                     continue;
                 }
 
-                $this->assertSame($bandTruth($domain['succeeded'], $domain['placed']), $rates[1][$index], $label);
+                $this->assertSame($this->bandOfRate($domain['succeeded'], $domain['placed']), $rates[1][$index], $label);
                 $successSent++;
 
-                // Whatever the receiver can deduce from the band: the numbers of
-                // students it may be over leave more than 1 or 2 outside.
-                $outside = [];
+                // Whatever the receiver can deduce from the band. The rate is over
+                // the accumulated reading, so it may be over MORE students than have
+                // a result: up to the class, as far as the request says how big it is.
+                $possibleWithout = $without !== null ? [$without]
+                    : ($fields['Alunos sem resultado'] === 'menos de 3' ? [1, 2] : []);
+                $outside = $fits = [];
 
-                for ($over = 5; $over <= $withResult; $over++) {
-                    for ($succeeded = 0; $succeeded <= $over; $succeeded++) {
-                        if (! ClassAnalysisContext::hasSmall([$succeeded], $over) && $bandTruth($succeeded, $over) === $rates[1][$index]) {
-                            $outside[] = $withResult - $over;
+                foreach ($possibleWithout as $missing) {
+                    for ($over = 5; $over <= $withResult + $missing; $over++) {
+                        for ($succeeded = 0; $succeeded <= $over; $succeeded++) {
+                            if (! ClassAnalysisContext::hasSmall([$succeeded], $over) && $this->bandOfRate($succeeded, $over) === $rates[1][$index]) {
+                                $outside[] = $withResult - $over;
+                                $fits[$missing] = true;
+                            }
                         }
                     }
                 }
 
+                // Neither the students outside the domain, nor «menos de 3» without
+                // a result, are left with only 1 or 2 as possible answers.
                 if ($outside !== []) {
                     $this->assertNotEmpty(array_diff($outside, [1, 2]), $label.' '.json_encode($domain));
+                }
+
+                if ($without === null && $fits !== []) {
+                    $this->assertCount(2, $fits, $label.' '.json_encode($domain));
                 }
             }
 
@@ -774,7 +842,9 @@ class ClassAnalysisContextTest extends TestCase
      */
     private function randomClass(): array
     {
-        $size = mt_rand(5, 45);
+        // Some very small classes: 5 with a result and 1 or 2 without.
+        $tiny = mt_rand(1, 100) <= 10 ? mt_rand(1, 2) : 0;
+        $size = $tiny > 0 ? 5 + $tiny : mt_rand(5, 45);
         $chance = fn (int $percent): bool => mt_rand(1, 100) <= $percent;
         // Often the same few students miss everything; sometimes domains differ.
         $absent = mt_rand(0, 2) === 0 ? 0 : mt_rand(0, intdiv($size, 3));
@@ -783,7 +853,7 @@ class ClassAnalysisContextTest extends TestCase
 
         $results = [];
         for ($student = 0; $student < $size; $student++) {
-            $results[] = $student >= $absent && ! $chance($noise);
+            $results[] = $tiny > 0 ? $student >= $tiny : $student >= $absent && ! $chance($noise);
         }
 
         $withResult = count(array_filter($results));
@@ -795,7 +865,7 @@ class ClassAnalysisContextTest extends TestCase
 
         for ($domain = 0; $domain < $domainCount; $domain++) {
             // Sometimes a domain hardly anyone was assessed in.
-            $domainNoise = $chance(8) ? 90 : ($chance(60) ? 0 : $noise + 5);
+            $domainNoise = $tiny > 0 ? 0 : ($chance(8) ? 90 : ($chance(60) ? 0 : $noise + 5));
             $with = 0;
 
             foreach ($results as $student => $has) {
@@ -812,6 +882,18 @@ class ClassAnalysisContextTest extends TestCase
 
             $placed = $chance($noise * 2) ? max(0, $with - mt_rand(0, 3)) : $with;
             $positive = $placed - ($chance(50) ? 0 : intdiv($placed, 3));
+
+            // Students without a result may still carry an accumulated mention.
+            foreach ($results as $has) {
+                if (! $has && $chance($tiny > 0 ? 90 : 30)) {
+                    $placed++;
+                }
+            }
+
+            // Any success rate, the low ones included.
+            if ($tiny > 0 || $chance(30)) {
+                $positive = mt_rand(0, $placed);
+            }
             // Students who no longer attend still count in the domains.
             if ($chance(25)) {
                 $placed += mt_rand(1, 3);
