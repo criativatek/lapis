@@ -6,6 +6,7 @@ use App\Models\AuditEvent;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\SchoolClass;
+use App\Support\Audit\PlatformAuthorship;
 
 /**
  * What the class page and the owner's page of exceptions need to say about the
@@ -99,7 +100,10 @@ class FormerStudentsPayload
             'event' => $event->event,
             'label' => self::HISTORY_EVENTS[$event->event],
             'student' => optional($enrollments->get($event->subject_id)?->student?->identity)->display_name ?? '(sem identidade)',
-            'by' => $event->causer?->name,
+            // Em acesso técnico o autor é o administrador: nunca o nome dele.
+            'by' => isset($event->properties['acting_as_user_id'])
+                ? PlatformAuthorship::SUPPORT_AUTHOR
+                : $event->causer?->name,
             // The justification lives ONLY in `properties.reason`, never in the
             // summary: the generic activity pages show the summary.
             'reason' => is_string($event->properties['reason'] ?? null) ? $event->properties['reason'] : null,

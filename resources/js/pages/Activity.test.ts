@@ -153,7 +153,8 @@ describe('Activity', () => {
         }).text();
 
         expect(text).toContain('por Suporte técnico Lapispro');
-        expect(text).toContain('Feito pelo suporte técnico, em seu nome');
+        // Uma só vez, e sem dizer «em seu nome» de um ato feito em nome de outra pessoa.
+        expect(text).not.toContain('em seu nome');
     });
 
     it('um evento antigo, sem marca, aparece como estava', () => {

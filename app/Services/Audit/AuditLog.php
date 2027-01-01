@@ -4,6 +4,7 @@ namespace App\Services\Audit;
 
 use App\Models\AuditEvent;
 use App\Models\User;
+use App\Support\Audit\PlatformAuthorship;
 use App\Support\InternalDemo\InternalDemoSession;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -49,6 +50,12 @@ class AuditLog
         // foi feita: o rasto liga-a ao administrador que a abriu (`admin.demo_session_started`).
         if (($demoSessionId = InternalDemoSession::currentId()) !== null) {
             $properties['demo_session_id'] = $demoSessionId;
+        }
+
+        // Nos eventos que tanto o cliente como a plataforma executam, fica escrito
+        // de que lado veio este (ver `PlatformAuthorship`).
+        if (PlatformAuthorship::isShared($event)) {
+            $properties[PlatformAuthorship::MARK] = PlatformAuthorship::actsForPlatform($causer);
         }
 
         return AuditEvent::create([

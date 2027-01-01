@@ -110,7 +110,8 @@ function when(iso: string): string {
                     </div>
                     <p v-if="event.summary && event.summary !== auditEventLabel(event.event)" class="text-sm break-words text-muted-foreground">{{ event.summary }}</p>
                     <p v-if="event.causer && !isMine" class="text-xs text-muted-foreground">por {{ event.causer }}</p>
-                    <p v-if="event.technical_access" class="text-xs text-muted-foreground">Feito pelo suporte técnico, em seu nome.</p>
+                    <!-- Só na «Minha atividade», que não mostra o autor: na da organização o «por …» já o diz. -->
+                    <p v-if="event.technical_access && isMine" class="text-xs text-muted-foreground">Feito pelo suporte técnico, em seu nome.</p>
                 </div>
             </li>
         </ul>

@@ -154,7 +154,8 @@ class UsageInsightsAuditTest extends InsightsTestCase
         $out = $this->auditEvent('privacy.usage_metrics_opted_out');
         $this->assertSame($teacher->getKey(), $out->causer_id);
         $this->assertSame($teacher->personalOrganization()->getKey(), $out->organization_id);
-        $this->assertSame(['metrics_erased' => true], $out->properties);
+        // `platform_actor`: a oposição é um ato do próprio, e fica gravado que o é.
+        $this->assertSame(['metrics_erased' => true, 'platform_actor' => false], $out->properties);
         $this->assertAuditRowHasNone($out, ['Oposição', '@exemplo.pt']);
 
         $this->optOut($teacher, false);
@@ -162,7 +163,7 @@ class UsageInsightsAuditTest extends InsightsTestCase
         $back = $this->auditEvent('privacy.usage_metrics_opt_out_withdrawn');
         $this->assertSame($teacher->getKey(), $back->causer_id);
         $this->assertSame($teacher->personalOrganization()->getKey(), $back->organization_id);
-        $this->assertNull($back->properties);
+        $this->assertSame(['platform_actor' => false], $back->properties);
     }
 
     #[Test]

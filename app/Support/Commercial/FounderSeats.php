@@ -310,10 +310,14 @@ class FounderSeats
             $seat->delete();
 
             if ($organization !== null) {
-                $this->record('commercial.founder_seat_released', $organization, null, sprintf(
-                    'Lugar de Membro Fundador n.º %d libertado: reserva expirou sem pagamento confirmado.',
-                    $number,
-                ), ['seat_number' => $number, 'reason' => 'reservation_expired', 'was_confirmed' => false]);
+                // Sem autor: a limpeza corre dentro do pedido de outra pessoa, e
+                // `record()` atribuir-lhe-ia o ato.
+                $this->currentOrganization->runFor($organization, fn () => $this->audit->recordWithoutCauser(
+                    'commercial.founder_seat_released',
+                    $organization,
+                    sprintf('Lugar de Membro Fundador n.º %d libertado: reserva expirou sem pagamento confirmado.', $number),
+                    ['seat_number' => $number, 'reason' => 'reservation_expired', 'was_confirmed' => false],
+                ));
             }
         }
 
