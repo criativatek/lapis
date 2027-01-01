@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Documents\SchoolLogoService;
 use App\Services\StudentPhotoService;
 use App\Support\Backup\BackupImages;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -52,7 +53,8 @@ class WriteBackupImages
 
         foreach (is_array($images['photos'] ?? null) ? $images['photos'] : [] as $ulid => $path) {
             $studentId = $studentIdsByUlid[(string) $ulid] ?? null;
-            $identity = $studentId === null ? null : StudentIdentity::query()->where('student_id', $studentId)->first();
+            // Locked: a photo uploaded by hand at the same moment is never overwritten.
+            $identity = $studentId === null ? null : StudentIdentity::query()->where('student_id', $studentId)->lockForUpdate()->first();
             $bytes = is_string($path) && $disk->exists($path) ? (string) $disk->get($path) : null;
             $extension = $bytes === null ? null : BackupImages::extensionOf($bytes);
 
@@ -68,6 +70,92 @@ class WriteBackupImages
         }
 
         return ['photos_restored' => $restored, 'photos_kept' => $kept, 'logo_restored' => $this->logo($images['logo'] ?? null, $organization, $actor)];
+    }
+
+    /**
+     * What `write()` would do, for the preview, by the same rules: how many photos go in, how
+     * many stay out and why, and whether the logo goes in. Computed on the plan (a student or
+     * class the restore creates counts as the restore will leave it).
+     *
+     * @param  array<string, mixed>  $images
+     * @param  array<string, array<int, array<string, mixed>>>  $rows
+     * @param  array<string, mixed>  $canonical
+     * @return array{photos: int, kept: list<array{reason: string, count: int}>, logo: bool, logo_in_file: bool}
+     */
+    public function eligibility(array $images, array $rows, array $canonical, Organization $organization, User $actor): array
+    {
+        $students = collect($rows['students'] ?? [])->keyBy('ulid');
+        $classes = collect($rows['classes'] ?? [])->keyBy('ulid');
+        $classesOfStudent = collect(is_array($canonical['enrollments'] ?? null) ? $canonical['enrollments'] : [])
+            ->filter(fn (mixed $row): bool => is_array($row))->groupBy('student_ulid')->map(fn ($group) => $group->pluck('class_ulid')->all());
+        $eligible = 0;
+        $kept = [];
+
+        foreach (array_keys(is_array($images['photos'] ?? null) ? $images['photos'] : []) as $ulid) {
+            $reason = $this->photoRefusal((string) $ulid, $students->get((string) $ulid), $classesOfStudent->get((string) $ulid, []), $classes, $organization, $actor);
+
+            if ($reason === null) {
+                $eligible++;
+            } else {
+                $kept[$reason] = ($kept[$reason] ?? 0) + 1;
+            }
+        }
+
+        $logoInFile = is_string($images['logo'] ?? null);
+        $logo = $logoInFile && Gate::forUser($actor)->allows('updateIdentity', $organization)
+            && OrganizationIdentity::query()->where('organization_id', $organization->getKey())->whereNotNull('logo_path')->doesntExist();
+
+        return [
+            'photos' => $eligible,
+            'kept' => array_map(fn (string $reason, int $count): array => ['reason' => $reason, 'count' => $count], array_keys($kept), $kept),
+            'logo' => $logo,
+            'logo_in_file' => $logoInFile,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $student
+     * @param  array<mixed>  $classUlids
+     * @param  Collection<string, array<string, mixed>>  $classes
+     */
+    private function photoRefusal(string $ulid, ?array $student, array $classUlids, Collection $classes, Organization $organization, User $actor): ?string
+    {
+        $classification = $student['classification'] ?? null;
+
+        if (($classification === 'existing' || ($student['history_anchor'] ?? false) === true) && isset($student['existing_id'])) {
+            $identity = StudentIdentity::query()->where('student_id', $student['existing_id'])->first();
+
+            return match (true) {
+                $identity === null => (string) __('O aluno ainda não tem nome na conta.'),
+                $identity->photo_path !== null => (string) __('O aluno já tem fotografia: fica a de hoje.'),
+                ! $this->canManageRosterOf((int) $student['existing_id'], $actor) => (string) __('Não gere a lista de nenhuma turma deste aluno.'),
+                default => null,
+            };
+        }
+
+        if ($classification !== 'new') {
+            return (string) __('O aluno não é restaurado.');
+        }
+
+        foreach ($classUlids as $classUlid) {
+            $class = $classes->get((string) $classUlid);
+
+            if (($class['classification'] ?? null) === 'new' && $organization->isPersonal()) {
+                return null;
+            }
+
+            if (in_array($class['classification'] ?? null, ['existing', 'conflict'], true) && isset($class['existing_id'])) {
+                $model = SchoolClass::query()->find($class['existing_id']);
+
+                if ($model instanceof SchoolClass && Gate::forUser($actor)->allows('manageRoster', $model)) {
+                    return null;
+                }
+            }
+        }
+
+        return $organization->isPersonal()
+            ? (string) __('Não gere a lista de nenhuma turma deste aluno.')
+            : (string) __('Numa escola, as turmas restauradas ficam sem professor até serem atribuídas: as fotografias destes alunos não entram agora. Guarde a cópia para as repor depois.');
     }
 
     /** Deletes every file this restore wrote: the transaction around it was rolled back. */
@@ -88,7 +176,7 @@ class WriteBackupImages
             return false;
         }
 
-        $identity = OrganizationIdentity::query()->where('organization_id', $organization->getKey())->first();
+        $identity = OrganizationIdentity::query()->where('organization_id', $organization->getKey())->lockForUpdate()->first();
 
         if ($identity !== null && $identity->logo_path !== null) {
             return false;

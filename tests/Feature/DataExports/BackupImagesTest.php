@@ -4,14 +4,19 @@ namespace Tests\Feature\DataExports;
 
 use App\Actions\DataExports\GenerateDataExport;
 use App\Actions\DataImports\WritePersonalPlanning;
+use App\Http\Controllers\DataImportController;
 use App\Models\DataExport;
 use App\Models\DataImport;
 use App\Models\DataImportStatus;
+use App\Models\Enrollment;
 use App\Models\Organization;
 use App\Models\OrganizationIdentity;
+use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Models\StudentIdentity;
 use App\Models\User;
 use App\Services\Documents\SchoolLogoService;
+use App\Services\Import\Backup\ValidateBackupPayload;
 use App\Services\StudentPhotoService;
 use App\Support\Backup\BackupImages;
 use App\Support\Backup\EncryptedBackup;
@@ -345,5 +350,158 @@ class BackupImagesTest extends TestCase
         $this->actingAs($user)->withSession(['organization_id' => $destination->id])->delete("/data-imports/{$import->ulid}")->assertRedirect();
 
         $this->assertSame([], Storage::disk('local')->directories('data-imports'));
+    }
+
+    /** A photo lost since the copy, in the same account: the restore brings just that, and can be confirmed. */
+    #[Test]
+    public function a_restore_that_only_brings_back_a_lost_photo_can_be_confirmed(): void
+    {
+        $file = $this->export(true);
+        $this->inOrganization($this->source, fn () => $this->identityOf('Bruno Fictício')->update(['photo_path' => null]));
+
+        $this->subscribeOrganizationTo($this->source, 'pro');
+        $this->actingAs($this->teacher)->withSession(['organization_id' => $this->source->id])->post('/data-imports', ['file' => $file])->assertSessionHasNoErrors();
+        $import = DataImport::withoutGlobalScope('organization')->where('organization_id', $this->source->id)->latest('id')->firstOrFail();
+
+        $this->actingAs($this->teacher)->withSession(['organization_id' => $this->source->id])
+            ->get("/data-imports/{$import->ulid}")
+            ->assertInertia(fn ($page) => $page->where('plan.can_confirm', true)->where('images.photos', 1)->where('images.logo', false)
+                ->where('images.kept', fn ($kept): bool => collect($kept)->contains(fn (array $entry): bool => $entry['count'] === 1 && str_contains($entry['reason'], 'já tem fotografia'))));
+
+        $this->confirmRestore($import, $this->source, $this->teacher);
+        $this->assertSame($this->photos['Bruno Fictício'], $this->photosIn($this->source)['Bruno Fictício']);
+    }
+
+    /** In a school the restored classes come without a teacher: the preview says the photos do not go in now. */
+    #[Test]
+    public function an_institutional_restore_says_before_confirming_that_the_photos_do_not_go_in(): void
+    {
+        $file = $this->export(true);
+        $owner = User::factory()->withoutOrganization()->create();
+        $school = Organization::factory()->institutional()->create(['owner_id' => $owner->id]);
+        $school->members()->attach($owner, ['joined_at' => now()]);
+        $this->subscribeOrganizationTo($school, 'pro');
+
+        $this->actingAs($owner)->withSession(['organization_id' => $school->id])->post('/data-imports', ['file' => $file])->assertSessionHasNoErrors();
+        $import = DataImport::withoutGlobalScope('organization')->where('organization_id', $school->id)->latest('id')->firstOrFail();
+
+        $this->actingAs($owner)->withSession(['organization_id' => $school->id])
+            ->get("/data-imports/{$import->ulid}")
+            ->assertInertia(fn ($page) => $page->where('images.photos', 0)->where('images.logo', true)
+                ->where('images.kept', fn ($kept): bool => collect($kept)->contains(fn (array $entry): bool => $entry['count'] === 2 && str_contains($entry['reason'], 'ficam sem professor'))));
+    }
+
+    #[Test]
+    public function a_student_who_left_does_not_travel_with_a_photo(): void
+    {
+        $this->inOrganization($this->source, function (): void {
+            $bruno = $this->identityOf('Bruno Fictício');
+            Enrollment::query()->where('student_id', $bruno->student_id)->update(['status' => 'transferred_out', 'left_on' => '2025-11-01']);
+        });
+
+        $zip = new ZipArchive;
+        $zip->open($this->export(true)->getPathname());
+        $index = json_decode((string) $zip->getFromName(BackupImages::INDEX_ENTRY), true);
+        $zip->close();
+
+        $this->assertCount(1, $index['student_photos']);
+    }
+
+    #[Test]
+    public function repeated_index_rows_or_a_row_naming_another_students_entry_are_refused(): void
+    {
+        $path = $this->export(true)->getPathname();
+        $zip = new ZipArchive;
+        $zip->open($path);
+        $index = json_decode((string) $zip->getFromName(BackupImages::INDEX_ENTRY), true);
+        [$first, $second] = $index['student_photos'];
+        $index['student_photos'] = [$first, $first, $first, ['student_ulid' => $second['student_ulid'], 'entry' => $first['entry'], 'sha256' => $first['sha256']]];
+        $zip->addFromString(BackupImages::INDEX_ENTRY, (string) json_encode($index));
+        $zip->close();
+
+        [$user, $destination] = $this->newAccount();
+        $this->subscribeOrganizationTo($destination, 'pro');
+        $this->actingAs($user)->withSession(['organization_id' => $destination->id])->post('/data-imports', ['file' => new UploadedFile($path, 'backup.zip', 'application/zip', null, true)])->assertSessionHasNoErrors();
+        $import = DataImport::withoutGlobalScope('organization')->where('organization_id', $destination->id)->latest('id')->firstOrFail();
+
+        $stored = $import->canonical_snapshot[DataImportController::IMAGES_KEY];
+        $this->assertCount(1, $stored['photos']);
+        $this->assertSame(3, $stored['refused']);
+    }
+
+    #[Test]
+    public function a_json_file_on_its_own_keeps_the_limit_it_always_had(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'grande').'.json';
+        file_put_contents($path, '{"schema_version": 62, "x": "'.str_repeat('a', 21 * 1024 * 1024).'"}');
+
+        [$user, $destination] = $this->newAccount();
+        $this->subscribeOrganizationTo($destination, 'pro');
+        $this->actingAs($user)->withSession(['organization_id' => $destination->id])
+            ->post('/data-imports', ['file' => new UploadedFile($path, 'backup.json', 'application/json', null, true)])
+            ->assertSessionHasErrors('file');
+        $this->assertSame([], Storage::disk('local')->allFiles('data-imports'));
+    }
+
+    #[Test]
+    public function the_prune_removes_a_folder_of_images_no_import_points_at(): void
+    {
+        $disk = Storage::disk('local');
+        $disk->put('data-imports/perdida-imagens/01j0000000000000000000000a.png', $this->logo);
+        touch($disk->path('data-imports/perdida-imagens/01j0000000000000000000000a.png'), now()->subDays(3)->getTimestamp());
+        $disk->put('data-imports/recente-imagens/01j0000000000000000000000b.png', $this->logo);
+
+        $this->artisan('data-imports:prune')->assertSuccessful();
+
+        $this->assertFalse($disk->directoryExists('data-imports/perdida-imagens'));
+        $this->assertTrue($disk->directoryExists('data-imports/recente-imagens'), 'Uma pasta recente pode ser de um carregamento em curso.');
+    }
+
+    #[Test]
+    public function an_unexpected_failure_while_reading_the_upload_leaves_nothing_behind(): void
+    {
+        $file = $this->export(true);
+        [$user, $destination] = $this->newAccount();
+        $this->subscribeOrganizationTo($destination, 'pro');
+        $this->mock(ValidateBackupPayload::class, fn ($mock) => $mock->shouldReceive('validate')->andThrow(new RuntimeException('Falha inesperada.')));
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($user)->withSession(['organization_id' => $destination->id])->post('/data-imports', ['file' => $file]);
+            $this->fail('A falha devia ter chegado aqui.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Falha inesperada.', $exception->getMessage());
+        }
+
+        $this->assertSame([], Storage::disk('local')->allFiles('data-imports'));
+    }
+
+    /** The photos are streamed from the disk into the ZIP: an export with many big photos stays light in memory. */
+    #[Test]
+    public function an_export_with_many_big_photos_does_not_hold_them_in_memory(): void
+    {
+        $big = self::png(64, 64, [9, 9, 9]).random_bytes(4 * 1024 * 1024);
+
+        $this->inOrganization($this->source, function () use ($big): void {
+            $class = SchoolClass::query()->where('label', '7.º A')->firstOrFail();
+
+            for ($index = 0; $index < 30; $index++) {
+                $student = Student::factory()->recycle($this->source)->create();
+                $identity = StudentIdentity::create(['student_id' => $student->id, 'organization_id' => $this->source->id, 'display_name' => "Aluno Fictício {$index}"]);
+                Enrollment::factory()->recycle($this->source)->create(['class_id' => $class->id, 'student_id' => $student->id, 'class_number' => 10 + $index, 'enrolled_on' => '2025-09-01']);
+                Storage::disk('local')->put("student-photos/grande-{$index}.png", $big);
+                $identity->update(['photo_path' => "student-photos/grande-{$index}.png"]);
+            }
+        });
+
+        gc_collect_cycles();
+        $before = memory_get_usage(true);
+        memory_reset_peak_usage();
+        $zip = $this->export(true);
+        $peak = memory_get_peak_usage(true) - $before;
+
+        $this->assertGreaterThan(120 * 1024 * 1024, filesize($zip->getPathname()));
+        $this->assertLessThan(64 * 1024 * 1024, $peak, 'As fotografias não passam pela memória do processo.');
     }
 }

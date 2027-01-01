@@ -17,8 +17,9 @@ use ZipArchive;
  *   imagens/alunos/<ulid do aluno>.jpg  uma por aluno (jpg, png ou webp, como foi carregada)
  *   imagens/logotipo.png                o logótipo (png, jpg ou webp)
  *
- * Uma versão anterior da aplicação que leia uma cópia com imagens ignora estas entradas e
- * restaura o resto, como sempre.
+ * Uma versão ANTERIOR da aplicação recusa uma cópia com imagens (conta-as nos seus limites de
+ * tamanho e de entradas); uma cópia sem imagens não muda. Numa reposição de código para uma
+ * versão anterior, as cópias com fotografias só voltam a restaurar-se com esta.
  *
  * OS LIMITES. A folha de cálculo, o JSON e os PDF continuam dentro dos 50 MB que o restauro lê
  * (`ReadBackupUpload::MAX_TOTAL_UNCOMPRESSED_BYTES`); as imagens contam à parte, com os limites
@@ -64,6 +65,11 @@ final class BackupImages
     /** Whether $name is one of the names an image entry may have (a closed pattern). */
     public static function isAllowedName(string $name): bool
     {
+        // The folders themselves, as a ZIP remade with another program writes them.
+        if ($name === self::DIRECTORY || $name === self::DIRECTORY.'alunos/') {
+            return true;
+        }
+
         return $name === self::INDEX_ENTRY || preg_match(self::PHOTO_PATTERN, $name) === 1 || preg_match(self::LOGO_PATTERN, $name) === 1;
     }
 
@@ -83,6 +89,14 @@ final class BackupImages
     public static function extensionOf(string $bytes): ?string
     {
         $info = @getimagesizefromstring($bytes);
+
+        return is_array($info) ? (self::TYPES[$info[2]] ?? null) : null;
+    }
+
+    /** The same, for a file on the disk, reading only its header. */
+    public static function extensionOfFile(string $absolutePath): ?string
+    {
+        $info = @getimagesize($absolutePath);
 
         return is_array($info) ? (self::TYPES[$info[2]] ?? null) : null;
     }
@@ -121,20 +135,31 @@ final class BackupImages
             }
 
             $disk = Storage::disk('local');
+            $read = 0;
+            $rows = is_array($index['student_photos'] ?? null) ? array_slice($index['student_photos'], 0, self::MAX_PHOTOS + 1) : [];
 
-            foreach (is_array($index['student_photos'] ?? null) ? $index['student_photos'] : [] as $photo) {
+            foreach ($rows as $photo) {
                 $ulid = is_array($photo) ? ($photo['student_ulid'] ?? null) : null;
-                $bytes = is_string($ulid) && isset($studentUlids[$ulid]) ? self::checked($zip, $photo, self::PHOTO_PATTERN, self::MAX_PHOTO_BYTES) : null;
+                // One photo per student, named after that student: a row repeated, or pointing at
+                // another student's entry, is refused before anything is read.
+                $named = is_string($ulid) && isset($studentUlids[$ulid]) && ! isset($kept['photos'][$ulid])
+                    && is_string($photo['entry'] ?? null) && str_starts_with($photo['entry'], "imagens/alunos/{$ulid}.");
+                $bytes = $named && $read < self::MAX_TOTAL_BYTES ? self::checked($zip, $photo, self::PHOTO_PATTERN, self::MAX_PHOTO_BYTES) : null;
                 $extension = $bytes === null ? null : self::extensionOf($bytes);
 
-                if ($bytes === null || $extension === null || count($kept['photos']) >= self::MAX_PHOTOS) {
+                if ($bytes === null || $extension === null || count($kept['photos']) >= self::MAX_PHOTOS || $read + strlen($bytes) > self::MAX_TOTAL_BYTES) {
                     $kept['refused']++;
 
                     continue;
                 }
 
+                $read += strlen($bytes);
                 $path = "{$directory}/{$ulid}.{$extension}";
-                $disk->put($path, $bytes);
+
+                if (! $disk->put($path, $bytes)) {
+                    throw new \RuntimeException('Não foi possível guardar uma imagem do backup.');
+                }
+
                 $kept['photos'][$ulid] = $path;
             }
 
@@ -146,7 +171,11 @@ final class BackupImages
                     $kept['refused']++;
                 } else {
                     $path = "{$directory}/logotipo.{$extension}";
-                    $disk->put($path, $bytes);
+
+                    if (! $disk->put($path, $bytes)) {
+                        throw new \RuntimeException('Não foi possível guardar uma imagem do backup.');
+                    }
+
                     $kept['logo'] = $path;
                 }
             }
