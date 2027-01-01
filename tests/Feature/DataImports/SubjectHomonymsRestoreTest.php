@@ -654,10 +654,6 @@ class SubjectHomonymsRestoreTest extends TestCase
     #[Test]
     public function the_restore_with_replacement_keeps_the_teachers_correspondence(): void
     {
-        if (! class_exists('App\\Services\\Import\\Backup\\BuildReplacementPlan')) {
-            $this->markTestSkipped('O restauro com substituição ainda não está neste ramo (feat/restauro-com-substituicao). Este cenário corre quando entrar.');
-        }
-
         // Restauro por substituição para a conta que já tem as duas turmas: a correspondência resolve-se pelo que
         // já existe (sem passo), substituir repõe a pontuação alterada depois da cópia, e nunca muda a disciplina
         // de uma turma para a homónima.
