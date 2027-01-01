@@ -342,7 +342,7 @@ describe('classifications/Show — publicar e o momento final', () => {
         expect(routerPost).not.toHaveBeenCalled();
         const dialog = document.body.querySelector('[data-testid="publish-dialog"]')!;
         expect(dialog.textContent).toContain('Publicar 1 classificação?');
-        expect(dialog.textContent).toContain('A classificação confirmada de «1.º Semestre» passa a publicada.');
+        expect(dialog.textContent).toContain('A classificação confirmada de «1.º Semestre» passa a publicada, exceto se o aluno tiver elementos de avaliação em revisão.');
         expect(dialog.textContent).toContain('só se altera por retificação');
 
         (document.body.querySelector('[data-testid="publish-cancel"]') as HTMLElement).click();

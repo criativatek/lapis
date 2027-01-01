@@ -3,6 +3,7 @@ import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
 import PossibleStudentsDialog from '@/components/students/PossibleStudentsDialog.vue';
+import { storageOwner } from '@/lib/profileRequirement';
 import Show from './Show.vue';
 
 type MockForm = Record<string, unknown> & { errors: Record<string, string> };
@@ -546,6 +547,31 @@ describe('classes/Show — arquivada e em preparação', () => {
         const member = mount(Show, { props: { ...base, canManageProfiles: false } });
         wrappers.push(member);
         expect(member.find('[data-test="no-same-subject-profile"]').exists()).toBe(false);
+    });
+
+    it('sem perfis disponíveis, a ligação também deixa a tarefa em espera', async () => {
+        const props = baseProps();
+        const owner = mount(Show, { props: { ...props, schoolClass: { ...props.schoolClass, profile_name: null }, canManageProfiles: true } });
+        wrappers.push(owner);
+
+        window.sessionStorage.clear();
+        await owner.get('[data-test="no-available-profiles"] a').trigger('click');
+        const stored = JSON.parse(window.sessionStorage.getItem('lapispro:perfil-em-falta:tarefa') ?? 'null');
+        expect(stored?.value?.class_ulid).toBe(props.schoolClass.ulid);
+    });
+
+    it('não escreve por cima de uma tarefa desta turma que guarda um rascunho', async () => {
+        const props = baseProps();
+        const owner = mount(Show, { props: { ...props, schoolClass: { ...props.schoolClass, profile_name: null }, canManageProfiles: true } });
+        wrappers.push(owner);
+
+        window.sessionStorage.clear();
+        const draftTask = { class_ulid: props.schoolClass.ulid, class_label: props.schoolClass.label, return_label: 'Voltar a criar o elemento', return_url: `/classes/${props.schoolClass.ulid}/instruments/create`, has_draft: true };
+        window.sessionStorage.setItem('lapispro:perfil-em-falta:tarefa', JSON.stringify({ owner: storageOwner(undefined), value: draftTask, saved_at: Date.now() }));
+
+        await owner.get('[data-test="no-available-profiles"] a').trigger('click');
+        const stored = JSON.parse(window.sessionStorage.getItem('lapispro:perfil-em-falta:tarefa') ?? 'null');
+        expect(stored?.value).toMatchObject({ has_draft: true, return_label: 'Voltar a criar o elemento' });
     });
 
     it('keeps the section on a live class', () => {

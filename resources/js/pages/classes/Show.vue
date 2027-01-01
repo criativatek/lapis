@@ -39,7 +39,7 @@ import { useClassAccess } from '@/composables/useClassAccess';
 import { withoutYearWord } from '@/lib/gradeLevel';
 import { findPossibleStudents } from '@/lib/possibleStudents';
 import type { PossibleStudent } from '@/lib/possibleStudents';
-import { rememberPendingTask, storageOwner } from '@/lib/profileRequirement';
+import { pendingTask, rememberPendingTask, storageOwner } from '@/lib/profileRequirement';
 import { statusToneClasses } from '@/lib/statusTone';
 import { preparePhotoForUpload } from '@/lib/studentPhoto';
 
@@ -327,6 +327,15 @@ const changingProfile = ref(false);
  * Antes, desta ligação não havia caminho de volta (ensaio transversal de 31/12/2026).
  */
 function rememberClassForProfile(): void {
+    const owner = storageOwner((usePage().props as { auth?: Parameters<typeof storageOwner>[0] }).auth);
+    const current = pendingTask(owner);
+
+    // Já há uma tarefa desta turma com um rascunho do elemento de avaliação: não se lhe
+    // escreve por cima (com has_draft a false, «Cancelar» na faixa apagava-o sem perguntar).
+    if (current !== null && current.class_ulid === props.schoolClass.ulid && current.has_draft) {
+        return;
+    }
+
     rememberPendingTask(
         {
             class_ulid: props.schoolClass.ulid,
@@ -335,7 +344,7 @@ function rememberClassForProfile(): void {
             return_url: `/classes/${props.schoolClass.ulid}`,
             has_draft: false,
         },
-        storageOwner((usePage().props as { auth?: Parameters<typeof storageOwner>[0] }).auth),
+        owner,
     );
 }
 

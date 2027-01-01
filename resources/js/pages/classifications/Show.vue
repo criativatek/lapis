@@ -225,12 +225,12 @@ const publishTitle = computed(() =>
 const publishConsequences = computed(() => {
     const period = selectedPeriod.value?.label ?? '';
     const lines = [
+        // O servidor retém as de quem tem elementos de avaliação em revisão (PublishClassifications):
+        // a exceção vai na mesma frase, para a primeira linha não prometer um número que não cumpre.
         confirmedCount.value === 1
-            ? `A classificação confirmada de «${period}» passa a publicada.`
-            : `As ${confirmedCount.value} classificações confirmadas de «${period}» passam a publicadas.`,
+            ? `A classificação confirmada de «${period}» passa a publicada, exceto se o aluno tiver elementos de avaliação em revisão.`
+            : `As ${confirmedCount.value} classificações confirmadas de «${period}» passam a publicadas, exceto as de alunos com elementos de avaliação em revisão.`,
         'Depois de publicada, uma classificação só se altera por retificação, com motivo e histórico.',
-        // O servidor retém as de quem tem elementos de avaliação em revisão (PublishClassifications).
-        'Se algum aluno tiver elementos de avaliação em revisão, a sua classificação fica por publicar.',
     ];
 
     if (pending.value > 0) {
@@ -475,8 +475,8 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                         <DialogTitle>{{ publishTitle }}</DialogTitle>
                         <!-- As consequências SÃO a descrição do diálogo: é o que o leitor de ecrã lê
                              ao abrir, e não só «Confirme antes de publicar». -->
-                        <DialogDescription as-child>
-                            <ul class="space-y-1.5 rounded-md bg-muted/40 p-3 text-sm text-foreground" data-testid="publish-consequences">
+                        <DialogDescription as-child class="space-y-1.5 rounded-md bg-muted/40 p-3 text-foreground">
+                            <ul data-testid="publish-consequences">
                                 <li v-for="line in publishConsequences" :key="line">{{ line }}</li>
                             </ul>
                         </DialogDescription>
