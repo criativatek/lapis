@@ -96,7 +96,10 @@ class DataImportController extends Controller
             'lessons', 'lesson_summaries', 'lesson_plans', 'lesson_attendances', 'lesson_reminders',
             'lesson_outcome_rectifications', 'lesson_sequences', 'timetable_activities', 'timetable_activity_occurrences',
         ]],
-        'accompaniment' => ['Educação Especial e Inclusão', ['accompaniment*', 'student_goals']],
+        'accompaniment' => ['Educação Especial e Inclusão', [
+            'accompaniment*', 'student_goals', 'diary_tags', 'student_pedagogical_profiles',
+            'student_notebook_entries', 'pedagogical_resources',
+        ]],
         'higher_education' => ['Ensino Superior', ['higher_education_*']],
     ];
 

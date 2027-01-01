@@ -22,9 +22,9 @@ use App\Support\Limits\Limits;
  *  - `blocking()` — na pré-visualização: uma estimativa POR BAIXO (turmas novas em preparação
  *    ou ativas, alunos novos com uma inscrição nova ativa, fora do Ensino Superior, que não
  *    conta para os limites). Nunca conta a mais, por isso nunca recusa um restauro que caberia.
- *  - `assertWithin()` — na confirmação, dentro da transação e com a organização trancada:
+ *  - `usage()` e `exceededAfter()` — na confirmação, dentro da transação e com a organização trancada:
  *    o uso real antes e depois de gravar, lido por `Limits::usageFor()`. Se o restauro o fez
- *    crescer para lá do limite, nada fica gravado. Um restauro que não acrescenta nada (uma
+ *    crescer para lá do limite, tudo o que gravou é desfeito. Um restauro que não acrescenta nada (uma
  *    conta que já estava acima do limite depois de mudar de plano, por exemplo) não é recusado.
  */
 class RestoreLimits
@@ -106,7 +106,7 @@ class RestoreLimits
             $limit = $this->limits->limitFor($organization, $key);
 
             if ($after > $before[$key->value] && ! $limit->isUnlimited() && $after > $limit->value()) {
-                $reasons[] = $this->message($key, $limit->value(), $after - $before[$key->value]);
+                $reasons[] = $this->message($key, $limit->value(), $before[$key->value], $after - $before[$key->value]);
             }
         }
 
@@ -120,19 +120,24 @@ class RestoreLimits
         }
 
         $limit = $this->limits->limitFor($destination, $key);
+        $used = $this->limits->usageFor($destination, $key);
 
-        if ($limit->accommodates($this->limits->usageFor($destination, $key), $adds)) {
+        if ($limit->accommodates($used, $adds)) {
             return null;
         }
 
-        return $this->message($key, $limit->value(), $adds);
+        return $this->message($key, $limit->value(), $used, $adds);
     }
 
-    private function message(LimitKey $key, int $limit, int $adds): string
+    /**
+     * Only what really frees room: fewer ACTIVE classes or students (the same rule the plan's
+     * limits apply everywhere — `Limits::limitReachedMessage()`), or another account.
+     */
+    private function message(LimitKey $key, int $limit, int $used, int $adds): string
     {
         return match ($key) {
-            LimitKey::ActiveClasses => (string) __('Este restauro acrescenta :adds turma(s) ativa(s) e ultrapassa o limite de :limit turmas ativas do seu plano. Arquive primeiro turmas que já não usa, ou restaure a cópia numa conta com outro plano.', ['adds' => (string) $adds, 'limit' => (string) $limit]),
-            LimitKey::ActiveStudents => (string) __('Este restauro acrescenta :adds aluno(s) ativo(s) e ultrapassa o limite de :limit alunos ativos do seu plano. Arquive primeiro turmas que já não usa, ou restaure a cópia numa conta com outro plano.', ['adds' => (string) $adds, 'limit' => (string) $limit]),
+            LimitKey::ActiveClasses => (string) __('A conta tem :used turma(s) ativa(s), o limite do plano é :limit e este restauro acrescenta :adds. Para restaurar, reduza primeiro o número de turmas ativas, ou restaure a cópia numa conta com outro plano.', ['used' => (string) $used, 'adds' => (string) $adds, 'limit' => (string) $limit]),
+            LimitKey::ActiveStudents => (string) __('A conta tem :used aluno(s) ativo(s), o limite do plano é :limit e este restauro acrescenta :adds. Para restaurar, reduza primeiro o número de alunos ativos, ou restaure a cópia numa conta com outro plano.', ['used' => (string) $used, 'adds' => (string) $adds, 'limit' => (string) $limit]),
         };
     }
 

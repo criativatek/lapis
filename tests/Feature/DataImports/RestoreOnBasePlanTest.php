@@ -8,6 +8,8 @@ use App\Models\DataExport;
 use App\Models\DataImport;
 use App\Models\DataImportStatus;
 use App\Models\Enrollment;
+use App\Models\EvidenceKind;
+use App\Models\EvidenceRecord;
 use App\Models\Organization;
 use App\Models\OrganizationSubscription;
 use App\Models\SchoolClass;
@@ -134,7 +136,7 @@ class RestoreOnBasePlanTest extends TestCase
             ->get("/data-imports/{$import->ulid}")
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('plan.can_confirm', false)
-                ->where('plan.blocking', fn ($blocking): bool => collect($blocking)->contains(fn (string $reason): bool => str_contains($reason, 'acrescenta 3 turma(s) ativa(s)') && str_contains($reason, 'limite de 4 turmas'))));
+                ->where('plan.blocking', fn ($blocking): bool => collect($blocking)->contains(fn (string $reason): bool => str_contains($reason, 'A conta tem 2 turma(s) ativa(s), o limite do plano é 4 e este restauro acrescenta 3') && ! str_contains($reason, 'rquive'))));
 
         $this->actingAs($teacher)->withSession(['organization_id' => $destination->id])
             ->post("/data-imports/{$import->ulid}/confirm")->assertRedirect()->assertSessionHasErrors('import');
@@ -189,34 +191,45 @@ class RestoreOnBasePlanTest extends TestCase
         $this->actingAs($teacher)->withSession(['organization_id' => $destination->id])
             ->post("/data-imports/{$import->ulid}/confirm")->assertRedirect()->assertSessionHasErrors('import');
 
-        $this->assertStringContainsString('limite de 1 alunos ativos', (string) session('errors')->first('import'));
+        $this->assertStringContainsString('o limite do plano é 1 e este restauro acrescenta 2', (string) session('errors')->first('import'));
 
         $this->assertSame(0, $this->classCount($destination));
         $this->assertSame(DataImportStatus::Validated, $import->fresh()->status);
     }
 
     #[Test]
-    public function restoring_the_same_file_again_adds_nothing_and_is_not_refused_over_the_limit(): void
+    public function an_account_over_the_limit_still_restores_what_does_not_count(): void
     {
         [$source, $sourceOrganization] = $this->teacherOn('pro');
-        $this->activeClasses($sourceOrganization, $source, 2, '9.º');
-        $file = $this->backupOf($sourceOrganization, $source);
+        $classes = $this->activeClasses($sourceOrganization, $source, 2, '9.º');
+        $first = $this->backupOf($sourceOrganization, $source);
 
         [$teacher, $destination] = $this->teacherOn('pro');
-        $first = $this->upload($destination, $teacher, $file);
+        $import = $this->upload($destination, $teacher, $first);
         $this->actingAs($teacher)->withSession(['organization_id' => $destination->id])
-            ->post("/data-imports/{$first->ulid}/confirm")->assertSessionHasNoErrors();
+            ->post("/data-imports/{$import->ulid}/confirm")->assertSessionHasNoErrors();
 
-        // Pro → Base com um limite que a conta já ultrapassa: um restauro que não acrescenta
-        // nada não é recusado por isso.
+        // Pro → Base, com um limite que a conta já ultrapassa (2 turmas ativas para 1).
         $this->contractNewLimitsFor($destination, 'base', ['active_classes' => 1]);
 
-        $second = $this->upload($destination, $teacher, $file);
-        $this->actingAs($teacher)->withSession(['organization_id' => $destination->id])
-            ->get("/data-imports/{$second->ulid}")
-            ->assertInertia(fn ($page) => $page->where('plan.blocking', []));
+        // Na conta de origem, um registo novo numa turma que já foi restaurada.
+        app(CurrentOrganization::class)->runFor($sourceOrganization, fn () => EvidenceRecord::create([
+            'class_id' => $classes[0]->id, 'occurred_at' => '2026-10-21 09:00:00', 'kind' => EvidenceKind::Note,
+            'description' => 'Registo da turma.', 'created_by' => $source->id,
+        ]));
+        $second = $this->backupOf($sourceOrganization, $source);
 
-        $this->assertSame([], app(RestoreLimits::class)->exceededAfter($destination, app(RestoreLimits::class)->usage($destination)));
+        $again = $this->upload($destination, $teacher, $second);
+        $this->actingAs($teacher)->withSession(['organization_id' => $destination->id])
+            ->get("/data-imports/{$again->ulid}")
+            ->assertInertia(fn ($page) => $page->where('plan.blocking', [])->where('plan.can_confirm', true));
+
+        $this->actingAs($teacher)->withSession(['organization_id' => $destination->id])
+            ->post("/data-imports/{$again->ulid}/confirm")->assertSessionHasNoErrors();
+
+        $this->assertSame(DataImportStatus::Imported, $again->fresh()->status);
+        $this->assertSame(1, EvidenceRecord::withoutGlobalScope('organization')->where('organization_id', $destination->id)->count());
+        $this->assertSame(2, $this->classCount($destination));
     }
 
     #[Test]
@@ -246,11 +259,13 @@ class RestoreOnBasePlanTest extends TestCase
                 'lesson_summaries' => ['new' => 2],
                 'classes' => ['new' => 1],
                 'higher_education_unit_regimes' => ['new' => 0],
+                'student_pedagogical_profiles' => ['new' => 1],
             ]);
         });
 
-        $this->assertCount(1, $notices);
+        $this->assertCount(2, $notices);
         $this->assertStringContainsString('«Aulas e Sumários»', $notices[0]);
+        $this->assertStringContainsString('«Educação Especial e Inclusão»', $notices[1]);
         $this->assertStringContainsString('5 registo(s)', $notices[0]);
     }
 }
