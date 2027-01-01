@@ -472,14 +472,23 @@ ZIP **sem cifra** com três entradas:
 - **Duas portas, uma cifra dos dados.** Com a chave de recuperação abre-se
   `copia-cifrada.zip`; com a palavra-passe abre-se `abrir-com-palavra-passe.zip`, lê-se a
   chave e abre-se `copia-cifrada.zip` com ela.
-- **Chave de recuperação:** 40 símbolos base32 de Crockford (200 bits), em oito grupos de
-  cinco, gerada no momento ou trazida de uma cópia anterior, mostrada uma vez e nunca
-  guardada. Sendo a palavra-passe dos dados, a derivação fraca do formato (PBKDF2-SHA1,
-  1000 iterações) não a enfraquece.
-- **Palavra-passe do professor:** pelo menos 12 caracteres; a porta que abre é tão forte
-  como ela.
-- **Integridade:** o AE-2 autentica cada entrada (HMAC-SHA1); o ZIP exterior tem CRC. Uma
-  cópia alterada ou danificada é recusada como «danificada».
+- **Chave de recuperação:** 40 símbolos base32 de Crockford em oito grupos de cinco — 38 ao
+  acaso (190 bits) e 2 de controlo (uma chave mal escrita é recusada) —, gerada no momento ou
+  trazida de uma cópia anterior, mostrada uma vez e nunca guardada. Sendo a palavra-passe dos
+  dados, a derivação fraca do formato (PBKDF2-SHA1, 1000 iterações) não a enfraquece.
+  Reutilizada em várias cópias, a palavra-passe mais fraca dessas cópias abre-as todas.
+- **Palavra-passe do professor:** 12 a 99 caracteres ASCII imprimíveis, com pelo menos cinco
+  diferentes. Sem acentos nem «ç» e até 99 porque o 7-Zip para Windows lê a palavra-passe na
+  página de códigos do sistema e corta-a aos 99; com outra regra a cópia deixaria de abrir
+  fora do Lapispro. Os espaços nas pontas contam (não passam pelo `TrimStrings`). A porta que
+  abre é tão forte como ela.
+- **Integridade e forma:** o AE-2 autentica cada entrada (HMAC-SHA1); o ZIP exterior tem CRC.
+  Só se aceita a forma exata que a aplicação escreve: três entradas exteriores sem cifra, os dois
+  ZIP guardados sem compressão e não maiores do que o pacote (nada se expande antes de o segredo
+  ser verificado) e, dentro de cada um, uma só entrada com AES-256 (nunca em claro nem com a
+  cifra antiga do ZIP; a da chave com 1 KB no máximo). O resto é «danificado».
+- **Nunca em claro por engano:** a cópia é selada antes de a exportação ficar pronta; uma falha
+  deixa a exportação falhada e nada no disco.
 - **Nada se guarda:** a palavra-passe e a chave passam pela memória do servidor ao cifrar e
   ao restaurar; não vão para a base de dados, para os registos nem para a sessão
   (`dontFlash`). O ZIP em claro é apagado logo a seguir a ser cifrado; no restauro, a cópia

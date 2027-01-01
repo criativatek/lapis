@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Download, KeyRound, Lock } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -67,18 +67,38 @@ function requestExport(): void {
     });
 }
 
-const copied = ref(false);
+// The key lives only here, in the component: it is taken out of the page props (and so of
+// the browser history entry) as soon as it is shown.
+const sealed = ref(props.sealed);
+const sealedPanel = ref<HTMLElement | null>(null);
+const copied = ref<'idle' | 'done' | 'failed'>('idle');
 
-async function copyKey(): Promise<void> {
+async function showSealed(): Promise<void> {
     if (props.sealed === null) {
         return;
     }
 
+    sealed.value = props.sealed;
+    copied.value = 'idle';
+    router.replaceProp('sealed', null);
+    await nextTick();
+    sealedPanel.value?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    sealedPanel.value?.focus({ preventScroll: true });
+}
+
+onMounted(showSealed);
+watch(() => props.sealed, showSealed);
+
+async function copyKey(): Promise<void> {
+    if (sealed.value === null) {
+        return;
+    }
+
     try {
-        await navigator.clipboard.writeText(props.sealed.recovery_key);
-        copied.value = true;
+        await navigator.clipboard.writeText(sealed.value.recovery_key);
+        copied.value = 'done';
     } catch {
-        copied.value = false;
+        copied.value = 'failed';
     }
 }
 </script>
@@ -93,17 +113,19 @@ async function copyKey(): Promise<void> {
         />
 
         <section
-            v-if="props.sealed"
+            v-if="sealed"
+            ref="sealedPanel"
+            tabindex="-1"
             class="space-y-3 rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm dark:border-emerald-800 dark:bg-emerald-950"
             data-test="recovery-key"
-            aria-live="polite"
+            role="status"
         >
             <h2
                 class="flex items-center gap-2 font-medium text-emerald-900 dark:text-emerald-200"
             >
                 <KeyRound class="size-4" /> Cópia protegida pronta a transferir
             </h2>
-            <template v-if="!props.sealed.reused">
+            <template v-if="!sealed.reused">
                 <p class="text-emerald-900 dark:text-emerald-200">
                     Guarde esta <strong>chave de recuperação</strong> num sítio
                     seguro, fora do computador onde guarda a cópia (por exemplo,
@@ -115,7 +137,7 @@ async function copyKey(): Promise<void> {
                     class="rounded-md border border-emerald-300 bg-white px-3 py-2 text-center font-mono text-base tracking-wider break-all text-foreground dark:border-emerald-800 dark:bg-background"
                     data-test="recovery-key-value"
                 >
-                    {{ props.sealed.recovery_key }}
+                    {{ sealed.recovery_key }}
                 </p>
                 <Button
                     type="button"
@@ -123,12 +145,27 @@ async function copyKey(): Promise<void> {
                     size="sm"
                     @click="copyKey"
                 >
-                    {{ copied ? 'Copiada' : 'Copiar a chave' }}
+                    {{ copied === 'done' ? 'Copiada' : 'Copiar a chave' }}
                 </Button>
+                <p
+                    v-if="copied === 'failed'"
+                    class="text-xs text-amber-900 dark:text-amber-200"
+                >
+                    Não foi possível copiar automaticamente: selecione a chave e
+                    copie-a, ou escreva-a à mão.
+                </p>
             </template>
-            <p v-else class="text-emerald-900 dark:text-emerald-200">
-                Esta cópia usa a chave de recuperação que já tinha guardado.
-            </p>
+            <template v-else>
+                <p class="text-emerald-900 dark:text-emerald-200">
+                    Esta cópia usa a chave de recuperação que já tinha guardado.
+                    Confirme que é esta:
+                </p>
+                <p
+                    class="rounded-md border border-emerald-300 bg-white px-3 py-2 text-center font-mono text-base tracking-wider break-all text-foreground dark:border-emerald-800 dark:bg-background"
+                >
+                    {{ sealed.recovery_key }}
+                </p>
+            </template>
             <p class="text-emerald-900 dark:text-emerald-200">
                 Para abrir a cópia sem o Lapispro, use o 7-Zip (ou outro
                 programa que leia ZIP com AES-256): o ficheiro LEIA-ME.txt,
@@ -138,7 +175,7 @@ async function copyKey(): Promise<void> {
                 >.
             </p>
             <p
-                v-if="props.sealed.evaluation_sheets_omitted"
+                v-if="sealed.evaluation_sheets_omitted"
                 class="text-amber-900 dark:text-amber-200"
             >
                 Este ficheiro NÃO inclui o histórico das pautas guardadas nem
@@ -148,6 +185,14 @@ async function copyKey(): Promise<void> {
         </section>
 
         <section class="space-y-4 rounded-lg border border-border p-4">
+            <p
+                v-if="!props.protectionAvailable"
+                class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                data-test="protection-unavailable"
+            >
+                Neste momento não é possível proteger a cópia com palavra-passe:
+                a exportação sai sem proteção.
+            </p>
             <p class="text-sm text-muted-foreground">
                 Inclui as suas turmas e o que lhes está associado. Não inclui
                 trabalho pedagógico de colegas, nem palavra-passe, autenticação
@@ -208,10 +253,12 @@ async function copyKey(): Promise<void> {
                         id="backup-password-hint"
                         class="text-xs text-muted-foreground"
                     >
-                        Pelo menos {{ props.minPasswordLength }} caracteres. Uma
-                        frase que só conheça é mais segura do que uma palavra
-                        curta. O Lapispro não guarda esta palavra-passe: recebe
-                        uma chave de recuperação para o caso de a esquecer.
+                        Entre {{ props.minPasswordLength }} e 99 caracteres, sem
+                        acentos nem «ç» (para a cópia abrir também no 7-Zip).
+                        Uma frase que só conheça é mais segura do que uma
+                        palavra curta. O Lapispro não guarda esta palavra-passe:
+                        recebe uma chave de recuperação para o caso de a
+                        esquecer.
                     </p>
                     <p
                         v-if="form.errors.backup_password"
@@ -234,6 +281,10 @@ async function copyKey(): Promise<void> {
                         </Label>
                     </div>
                     <div v-if="reuseKey" class="space-y-1.5">
+                        <p class="text-xs text-muted-foreground">
+                            Com a mesma chave em várias cópias, a palavra-passe
+                            mais fraca de todas elas abre-as a todas.
+                        </p>
                         <Label for="recovery-key">Chave de recuperação</Label>
                         <Input
                             id="recovery-key"

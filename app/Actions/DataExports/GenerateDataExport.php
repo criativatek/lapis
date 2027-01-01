@@ -152,7 +152,13 @@ class GenerateDataExport
         protected RecordFollowupExport $followupExport,
     ) {}
 
-    public function generate(Organization $organization, User $user): DataExport
+    /**
+     * @param  (callable(string): string)|null  $seal  turns the plain ZIP (relative path) into the file
+     *                                                 to hand out (relative path) BEFORE the export is
+     *                                                 ready — a protected copy is never downloadable in
+     *                                                 the clear, not even for a moment
+     */
+    public function generate(Organization $organization, User $user, ?callable $seal = null): DataExport
     {
         $this->audit->record(
             'data_export.requested',
@@ -174,9 +180,15 @@ class GenerateDataExport
 
             $sheetsOmitted = $this->buildZip($absolutePath, $organization, $user);
 
+            if ($seal !== null) {
+                $relativePath = $seal($relativePath);
+                $absolutePath = Storage::disk('local')->path($relativePath);
+            }
+
             $export->update([
                 'status' => 'ready',
                 'evaluation_sheets_omitted' => $sheetsOmitted,
+                'encrypted' => $seal !== null,
                 'disk_path' => $relativePath,
                 'byte_size' => filesize($absolutePath) ?: null,
                 'failed_reason' => null,
@@ -190,6 +202,11 @@ class GenerateDataExport
             );
         } catch (Throwable $exception) {
             $export->update(['status' => 'failed', 'failed_reason' => substr($exception->getMessage(), 0, 255)]);
+
+            // Nothing of a failed export stays on the disk: not the plain ZIP, not a half-sealed one.
+            if (isset($token)) {
+                Storage::disk('local')->deleteDirectory("data-exports/{$token}");
+            }
 
             throw $exception;
         }

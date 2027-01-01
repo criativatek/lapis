@@ -115,12 +115,22 @@ class DataExportController extends Controller
 
         $data = $request->validate([
             'protect' => ['sometimes', 'boolean'],
-            'backup_password' => ['exclude_unless:protect,true,1', 'required', 'string', 'min:'.EncryptedBackup::MIN_PASSWORD_LENGTH, 'max:200', 'confirmed'],
+            // Printable ASCII only, and at most 99 characters: 7-Zip for Windows reads the password
+            // in the system's code page and cuts it at 99, so «ç», «ã» or a longer phrase would
+            // seal a copy that no longer opens outside the Lapispro.
+            'backup_password' => ['exclude_unless:protect,true,1', 'required', 'string', 'min:'.EncryptedBackup::MIN_PASSWORD_LENGTH, 'max:'.EncryptedBackup::MAX_PASSWORD_LENGTH, 'regex:/^[\x20-\x7E]+$/', 'confirmed',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && count(array_unique(str_split($value))) < 5) {
+                        $fail(__('A palavra-passe é demasiado fácil de adivinhar: use pelo menos cinco caracteres diferentes, por exemplo uma frase.'));
+                    }
+                }],
             'recovery_key' => ['exclude_unless:protect,true,1', 'nullable', 'string', 'max:80'],
         ], [
             'backup_password.required' => __('Escolha uma palavra-passe para proteger a cópia.'),
             'backup_password.min' => __('A palavra-passe tem de ter pelo menos :min caracteres.'),
             'backup_password.confirmed' => __('As duas palavras-passe não são iguais.'),
+            'backup_password.max' => __('A palavra-passe pode ter no máximo :max caracteres.'),
+            'backup_password.regex' => __('Use só letras sem acentos, números, espaços e sinais comuns: sem «ç» nem acentos, a cópia abre também no 7-Zip, sem o Lapispro.'),
         ]);
 
         $protect = (bool) ($data['protect'] ?? false);
@@ -140,36 +150,47 @@ class DataExportController extends Controller
         $organization = $this->currentOrganization->get();
         $user = $this->user();
 
+        $recoveryKey = $protect ? ($reusedKey ?? EncryptedBackup::newRecoveryKey()) : null;
+        $password = $protect ? (string) $data['backup_password'] : null;
+        unset($data);
+
         try {
-            $export = $this->generateDataExport->generate($organization, $user);
-        } catch (\Throwable) {
-            return back()->withErrors(['export' => __('Não foi possível gerar a exportação. Tente novamente.')]);
+            // A protected copy is sealed BEFORE the export is ready (GenerateDataExport): it is
+            // never downloadable in the clear, and a failure leaves nothing on the disk.
+            $export = $this->generateDataExport->generate(
+                $organization,
+                $user,
+                $recoveryKey === null ? null : fn (string $plainPath): string => $this->seal($plainPath, (string) $password, $recoveryKey),
+            );
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return back()->withErrors(['export' => $protect
+                ? __('Não foi possível gerar a cópia protegida. Tente novamente.')
+                : __('Não foi possível gerar a exportação. Tente novamente.')]);
         }
 
         if (! $export->isReady()) {
             return back()->withErrors(['export' => __('Não foi possível gerar a exportação. Tente novamente.')]);
         }
 
-        $recoveryKey = null;
-
-        if ($protect) {
-            $recoveryKey = $reusedKey ?? EncryptedBackup::newRecoveryKey();
-
-            try {
-                $this->seal($export, (string) $data['backup_password'], $recoveryKey);
-            } catch (\Throwable) {
-                // A copy that could not be protected is never handed out in the clear instead.
-                $this->discard($export);
-
-                return back()->withErrors(['export' => __('Não foi possível proteger a cópia com palavra-passe. Tente novamente.')]);
-            }
+        if ($recoveryKey !== null) {
+            $this->audit->record(
+                'data_export.protected',
+                $export,
+                $this->user(),
+                'Exportação de dados protegida com palavra-passe.',
+            );
         }
 
         $usage->action(UsageEventType::BackupExported);
 
         if ($recoveryKey !== null) {
             // Rendered, not redirected: the recovery key exists only in this response. No toast
-            // (a flashed toast would show again on the next page): the panel says it all.
+            // (a flashed toast would show again on the next page): the panel says it all. The
+            // history entry is encrypted, and the page drops the key from it once it is shown.
+            Inertia::encryptHistory();
+
             return Inertia::render('data-exports/Index', [
                 ...$this->indexProps(),
                 'sealed' => ['recovery_key' => $recoveryKey, 'reused' => $reusedKey !== null, 'evaluation_sheets_omitted' => $export->evaluation_sheets_omitted],
@@ -186,49 +207,26 @@ class DataExportController extends Controller
     }
 
     /**
-     * Replaces the plain ZIP by the protected copy, in the same directory, and deletes the plain
+     * Seals the plain ZIP into the protected copy, in the same directory, and deletes the plain
      * one at once: from here on the server only holds the encrypted file.
+     *
+     * @return string the relative path of the protected copy
      */
-    protected function seal(DataExport $export, string $password, string $recoveryKey): void
+    protected function seal(string $plainRelative, #[\SensitiveParameter] string $password, #[\SensitiveParameter] string $recoveryKey): string
     {
         $disk = Storage::disk('local');
-        $plain = $disk->path((string) $export->disk_path);
-        $relative = dirname((string) $export->disk_path).'/copia-protegida.zip';
-        $package = $disk->path($relative);
+        $plain = $disk->path($plainRelative);
+        $relative = dirname($plainRelative).'/copia-protegida.zip';
 
         try {
-            EncryptedBackup::seal($plain, $package, $password, $recoveryKey);
+            EncryptedBackup::seal($plain, $disk->path($relative), $password, $recoveryKey);
         } finally {
             if (is_file($plain)) {
                 @unlink($plain);
             }
         }
 
-        $export->forceFill([
-            'disk_path' => $relative,
-            'byte_size' => filesize($package) ?: null,
-            'encrypted' => true,
-        ])->save();
-
-        $this->audit->record(
-            'data_export.protected',
-            $export,
-            $this->user(),
-            'Exportação de dados protegida com palavra-passe.',
-        );
-    }
-
-    protected function discard(DataExport $export): void
-    {
-        $disk = Storage::disk('local');
-
-        foreach ([(string) $export->disk_path, dirname((string) $export->disk_path).'/copia-protegida.zip'] as $path) {
-            if ($path !== '' && $disk->exists($path)) {
-                $disk->delete($path);
-            }
-        }
-
-        $export->forceFill(['status' => 'failed', 'failed_reason' => 'Não foi possível proteger a cópia.', 'disk_path' => null])->save();
+        return $relative;
     }
 
     public function download(Request $request, DataExport $dataExport): StreamedResponse

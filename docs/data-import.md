@@ -87,8 +87,10 @@ de recuperação: um valor com a forma de uma chave é tentado primeiro como cha
 abrir, como palavra-passe. Sem segredo, ou com um que não abre a cópia, a resposta é um erro
 no campo do segredo; uma cópia alterada é «danificada». A cópia aberta é um ficheiro
 temporário ao lado do carregamento, lido como qualquer outra cópia e apagado logo a seguir;
-o ficheiro guardado até ao fim da importação é o protegido. O evento `data_import.uploaded`
-diz se a cópia vinha protegida.
+o ficheiro guardado até ao fim da importação é o protegido, e a análise do ficheiro
+(`canonical_snapshot`) fica, como em qualquer restauro, cifrada com a chave da aplicação até
+confirmar, cancelar ou expirar. O evento `data_import.uploaded` diz se a cópia vinha
+protegida.
 
 ## Segurança de ficheiro
 

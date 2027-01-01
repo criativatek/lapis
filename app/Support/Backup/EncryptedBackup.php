@@ -29,14 +29,19 @@ use ZipArchive;
  * diretamente; com a palavra-passe abre-se `abrir-com-palavra-passe.zip`, lê-se a chave de
  * recuperação e abre-se `copia-cifrada.zip` com ela. Os dados são cifrados uma só vez.
  *
- * A CHAVE DE RECUPERAÇÃO é aleatória (40 símbolos base32, 200 bits), gerada no momento ou
- * trazida pelo professor de uma cópia anterior, e mostrada uma vez. Como é a palavra-passe dos
- * dados e tem 200 bits, a derivação fraca do formato (PBKDF2-SHA1 com 1000 iterações) não a
+ * A CHAVE DE RECUPERAÇÃO é aleatória (40 símbolos base32: 38 ao acaso, 190 bits, e 2 de
+ * controlo, que recusam uma chave mal escrita), gerada no momento ou trazida pelo professor de
+ * uma cópia anterior, e mostrada uma vez. Como é a palavra-passe dos dados e tem 190 bits, a derivação fraca do formato (PBKDF2-SHA1 com 1000 iterações) não a
  * enfraquece. A porta da palavra-passe é tão forte como a palavra-passe: por isso se exigem
- * pelo menos 12 caracteres.
+ * pelo menos 12 caracteres, sem acentos (o 7-Zip para Windows lê a palavra-passe na página de
+ * códigos do sistema, e uma palavra-passe com «ç» ou «ã» deixaria de abrir fora do Lapispro).
+ * Reutilizar a chave em várias cópias liga-as todas: a palavra-passe mais fraca abre-as.
  *
  * INTEGRIDADE: o AE-2 autentica cada entrada (HMAC-SHA1 com uma chave derivada da
- * palavra-passe). Uma cópia alterada ou danificada é recusada, não lida pela metade.
+ * palavra-passe). Uma cópia alterada ou danificada é recusada, não lida pela metade. Só se aceita
+ * a forma exata que esta classe escreve: as três entradas exteriores (os dois ZIP guardados sem
+ * compressão, para nada se expandir antes de o segredo ser verificado), e dentro de cada uma uma
+ * só entrada com AES-256 — nunca em claro nem com a cifra antiga do ZIP.
  *
  * NADA DISTO É GUARDADO: a palavra-passe e a chave de recuperação passam pela memória do
  * servidor no momento de cifrar (ou de restaurar) e não ficam na base de dados, nos registos
@@ -56,6 +61,9 @@ final class EncryptedBackup
 
     public const int MIN_PASSWORD_LENGTH = 12;
 
+    /** 7-Zip for Windows cuts a longer password. */
+    public const int MAX_PASSWORD_LENGTH = 99;
+
     /** Crockford base32 — no I, L, O or U, so nothing reads as another symbol. */
     private const string ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -66,21 +74,25 @@ final class EncryptedBackup
             && ZipArchive::isEncryptionMethodSupported(ZipArchive::EM_AES_256, false);
     }
 
-    /** A new recovery key: eight groups of five symbols, 200 random bits. */
+    /**
+     * A new recovery key: eight groups of five symbols — 38 random (190 bits) and two check
+     * symbols, so that a key typed with a mistake is refused instead of sealing a copy with it.
+     */
     public static function newRecoveryKey(): string
     {
         $symbols = '';
 
-        for ($index = 0; $index < 40; $index++) {
+        for ($index = 0; $index < 38; $index++) {
             $symbols .= self::ALPHABET[random_int(0, 31)];
         }
 
-        return implode('-', str_split($symbols, 5));
+        return implode('-', str_split($symbols.self::checkSymbols($symbols), 5));
     }
 
     /**
      * The canonical form of a recovery key typed by a person (spaces, lower case and the
-     * symbols that read alike are forgiven), or null when it is not one.
+     * symbols that read alike are forgiven), or null when it is not one — wrong length, a
+     * symbol outside the alphabet, or check symbols that do not match (a typing mistake).
      */
     public static function normalizeRecoveryKey(string $typed): ?string
     {
@@ -90,13 +102,26 @@ final class EncryptedBackup
             return null;
         }
 
+        if (! hash_equals(self::checkSymbols(substr($symbols, 0, 38)), substr($symbols, 38))) {
+            return null;
+        }
+
         return implode('-', str_split($symbols, 5));
+    }
+
+    /** Two symbols (10 bits) from a hash of the other 38: one typing mistake in 1024 passes. */
+    private static function checkSymbols(string $symbols): string
+    {
+        $hash = hash('sha256', $symbols, true);
+        $bits = (ord($hash[0]) << 2) | (ord($hash[1]) >> 6);
+
+        return self::ALPHABET[($bits >> 5) & 31].self::ALPHABET[$bits & 31];
     }
 
     /**
      * Wraps a plain backup ZIP into the encrypted package, at $packagePath.
      */
-    public static function seal(string $plainZipPath, string $packagePath, string $password, string $recoveryKey): void
+    public static function seal(string $plainZipPath, string $packagePath, #[\SensitiveParameter] string $password, #[\SensitiveParameter] string $recoveryKey): void
     {
         if (! self::supported()) {
             throw new RuntimeException('A cifra AES-256 dos ficheiros ZIP não está disponível neste servidor.');
@@ -158,7 +183,7 @@ final class EncryptedBackup
      *
      * @throws BackupValidationException wrong secret, or a package altered or damaged
      */
-    public static function open(string $packagePath, string $plainZipPath, ?string $password, ?string $recoveryKey): void
+    public static function open(string $packagePath, string $plainZipPath, #[\SensitiveParameter] ?string $password, #[\SensitiveParameter] ?string $recoveryKey): void
     {
         if (! self::supported()) {
             throw BackupValidationException::encryptionUnavailable();
@@ -176,6 +201,10 @@ final class EncryptedBackup
             }
 
             try {
+                // Only the package this class writes: exactly the three entries, the two ZIPs
+                // stored (never compressed — a compressed entry could expand without limit before
+                // any secret is checked) and no bigger than the package itself.
+                self::assertOuter($package, (int) filesize($packagePath));
                 self::copyEntry($package, self::DATA_ENTRY, $data);
 
                 if ($recoveryKey === null) {
@@ -196,6 +225,47 @@ final class EncryptedBackup
                     @unlink($temporary);
                 }
             }
+        }
+    }
+
+    /**
+     * The outer ZIP: exactly our three entries, none of them encrypted, the two inner ZIPs
+     * stored and each no bigger than the package.
+     */
+    private static function assertOuter(ZipArchive $package, int $packageSize): void
+    {
+        $expected = [self::README_ENTRY, self::DATA_ENTRY, self::PASSWORD_ENTRY];
+
+        if ($package->numFiles !== count($expected)) {
+            throw BackupValidationException::corruptZip();
+        }
+
+        foreach ($expected as $name) {
+            $stat = $package->statName($name);
+
+            if ($stat === false || (int) $stat['encryption_method'] !== ZipArchive::EM_NONE || (int) $stat['size'] > $packageSize) {
+                throw BackupValidationException::corruptZip();
+            }
+
+            if ($name !== self::README_ENTRY && (int) $stat['comp_method'] !== ZipArchive::CM_STORE) {
+                throw BackupValidationException::corruptZip();
+            }
+        }
+    }
+
+    /**
+     * An inner ZIP: exactly one entry, with that name, encrypted with AES-256 (never in the
+     * clear, never ZipCrypto), no bigger than $maxSize.
+     */
+    private static function assertInner(ZipArchive $zip, string $entry, int $maxSize, bool $stored): void
+    {
+        $stat = $zip->numFiles === 1 ? $zip->statName($entry) : false;
+
+        if ($stat === false
+            || (int) $stat['encryption_method'] !== ZipArchive::EM_AES_256
+            || (int) $stat['size'] > $maxSize
+            || ($stored && (int) $stat['comp_method'] !== ZipArchive::CM_STORE)) {
+            throw BackupValidationException::corruptZip();
         }
     }
 
@@ -237,7 +307,7 @@ final class EncryptedBackup
         return "Chave de recuperação desta cópia do Lapispro:\r\n\r\n{$recoveryKey}\r\n\r\nUse-a, com os hífenes, para abrir «copia-cifrada.zip».\r\n";
     }
 
-    private static function encryptedZip(string $path, string $entry, ?string $sourceFile, ?string $contents, string $password): void
+    private static function encryptedZip(string $path, string $entry, ?string $sourceFile, ?string $contents, #[\SensitiveParameter] string $password): void
     {
         $zip = new ZipArchive;
 
@@ -288,7 +358,7 @@ final class EncryptedBackup
         }
     }
 
-    private static function recoveryKeyBehind(string $keysZip, string $password): string
+    private static function recoveryKeyBehind(string $keysZip, #[\SensitiveParameter] string $password): string
     {
         $contents = self::decryptToString($keysZip, self::KEY_ENTRY, $password);
 
@@ -299,11 +369,13 @@ final class EncryptedBackup
         return $match[0];
     }
 
-    private static function decryptToString(string $zipPath, string $entry, string $secret): string
+    private static function decryptToString(string $zipPath, string $entry, #[\SensitiveParameter] string $secret): string
     {
         $zip = self::openEncrypted($zipPath, $secret);
 
         try {
+            self::assertInner($zip, $entry, 1024, false);
+
             $contents = self::quietly(fn (): string|false => $zip->getFromName($entry));
 
             if ($contents === false) {
@@ -316,11 +388,13 @@ final class EncryptedBackup
         }
     }
 
-    private static function decryptEntry(string $zipPath, string $entry, string $secret, string $target): void
+    private static function decryptEntry(string $zipPath, string $entry, #[\SensitiveParameter] string $secret, string $target): void
     {
         $zip = self::openEncrypted($zipPath, $secret);
 
         try {
+            self::assertInner($zip, $entry, (int) filesize($zipPath), true);
+
             $stream = self::quietly(fn () => $zip->getStream($entry));
 
             if ($stream === false) {
@@ -355,7 +429,7 @@ final class EncryptedBackup
         }
     }
 
-    private static function openEncrypted(string $zipPath, string $secret): ZipArchive
+    private static function openEncrypted(string $zipPath, #[\SensitiveParameter] string $secret): ZipArchive
     {
         $zip = new ZipArchive;
 

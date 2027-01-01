@@ -214,9 +214,8 @@ class DataImportController extends Controller
      *
      * @throws BackupValidationException
      */
-    protected function readProtected(string $packagePath, string $secret): string
+    protected function readProtected(string $packagePath, #[\SensitiveParameter] string $secret): string
     {
-        $secret = trim($secret);
 
         if ($secret === '') {
             throw BackupValidationException::secretRequired();

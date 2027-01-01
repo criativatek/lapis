@@ -47,6 +47,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // The password of a protected copy and the secret that opens one are used byte for byte
+        // by 7-Zip outside the Lapispro: spaces at the ends are part of them, never trimmed.
+        $middleware->trimStrings(except: ['backup_password', 'backup_password_confirmation', 'secret']);
+
         $middleware->web(append: [
             HandleAppearance::class,
             // Signed-in pages stay out of the browser caches and encrypted in its history, so

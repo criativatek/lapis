@@ -30,6 +30,6 @@ return [
         'Atenção ao tamanho: se o histórico das pautas guardadas e dos momentos de consolidação não couber no tamanho que o restauro lê, a exportação é gerada sem ele. Isso é dito ao gerar, na lista de exportações, no ficheiro (README.txt) e, ao repor, no ecrã de importação. Esses dados continuam na sua conta, o resto restaura-se normalmente, mas esse ficheiro não deve ser guardado como cópia integral.',
     ],
     'keywords' => ['exportar', 'exportação', 'dados', 'backup', 'cópia de segurança', 'portabilidade', 'aulas', 'assiduidade', 'restaurar', 'repor', 'restauro', 'substituir', 'repor valores'],
-    'related' => ['reports.view'],
+    'related' => ['reports.view', 'data.encrypted-backup'],
     'contexts' => ['data-exports.index'],
 ];

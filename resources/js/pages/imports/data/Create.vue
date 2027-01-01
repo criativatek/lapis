@@ -14,7 +14,9 @@ const form = useForm<{ file: File | null; secret: string }>({
 // A protected copy is recognised by the server; the field shows up with the
 // file, and stays open once the server asked for it.
 const askSecret = computed(
-    () => form.file !== null || Boolean(form.errors.secret),
+    () =>
+        (form.file !== null && form.file.name.toLowerCase().endsWith('.zip')) ||
+        Boolean(form.errors.secret),
 );
 
 const fileName = computed(() => form.file?.name ?? null);
@@ -131,7 +133,7 @@ function submit(): void {
                     id="import-secret"
                     v-model="form.secret"
                     type="password"
-                    autocomplete="off"
+                    autocomplete="one-time-code"
                     spellcheck="false"
                     :aria-describedby="
                         form.errors.secret
