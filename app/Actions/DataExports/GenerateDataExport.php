@@ -3694,7 +3694,15 @@ class GenerateDataExport
           - as aceitações de termos e condições, a faturação, a subscrição, o
             suporte, a utilização e a inteligência artificial.
         O texto pedagógico (caracterização, registos, comentários) vai em claro
-        dentro do ficheiro: guarde-o num local seguro.
+        dentro deste ficheiro: guarde-o num local seguro.
+
+        Cópias protegidas com palavra-passe: se pediu a exportação com
+        palavra-passe, recebeu este ficheiro dentro de «copia-cifrada.zip»
+        (ZIP com AES-256), que se abre com a chave de recuperação, ou com a
+        palavra-passe através de «abrir-com-palavra-passe.zip». O LEIA-ME.txt
+        que vem ao lado explica como se abre com o 7-Zip, sem o Lapispro. Depois
+        de aberta, a cópia fica em claro no seu computador: apague-a quando
+        já não precisar dela.
 
         Este ficheiro fica disponível durante {$hours} horas e é depois
         removido automaticamente — não é um backup técnico da plataforma.

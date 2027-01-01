@@ -454,6 +454,39 @@ errada levantava um aviso do PHP que a aplicação transformava numa página de 
 do ficheiro: uma alteração feita à mão que mantenha o JSON válido passa pela validação linha a linha (lista
 branca, tipos, limites, referências, âmbito), mas não é detetada como alteração.
 
+## Cópia protegida com palavra-passe (invólucro, sem mudança de esquema)
+
+A cifra é um **invólucro** à volta da cópia normal: o `backup-lapis.json` e o resto do ZIP
+não mudam, e o esquema também não. Está em `App\Support\Backup\EncryptedBackup`.
+
+**Formato aberto, que se abre sem o Lapispro.** ZIP com AES-256 (WinZip AE-2), que o
+7-Zip, o PeaZip, o WinZip, o Keka e o `7z` de Linux abrem. O ficheiro descarregado é um
+ZIP **sem cifra** com três entradas:
+
+| Entrada | O que é |
+|---|---|
+| `LEIA-ME.txt` | como abrir, sem dados pessoais |
+| `copia-cifrada.zip` | ZIP com AES-256 cuja palavra-passe é a **chave de recuperação**; uma só entrada, `copia-lapispro.zip`, que é a cópia normal inteira (folha de cálculo, JSON, PDF, README), para que nem os nomes dos ficheiros de dentro fiquem à vista |
+| `abrir-com-palavra-passe.zip` | ZIP com AES-256 cuja palavra-passe é a do **professor**; leva `chave-de-recuperacao.txt` |
+
+- **Duas portas, uma cifra dos dados.** Com a chave de recuperação abre-se
+  `copia-cifrada.zip`; com a palavra-passe abre-se `abrir-com-palavra-passe.zip`, lê-se a
+  chave e abre-se `copia-cifrada.zip` com ela.
+- **Chave de recuperação:** 40 símbolos base32 de Crockford (200 bits), em oito grupos de
+  cinco, gerada no momento ou trazida de uma cópia anterior, mostrada uma vez e nunca
+  guardada. Sendo a palavra-passe dos dados, a derivação fraca do formato (PBKDF2-SHA1,
+  1000 iterações) não a enfraquece.
+- **Palavra-passe do professor:** pelo menos 12 caracteres; a porta que abre é tão forte
+  como ela.
+- **Integridade:** o AE-2 autentica cada entrada (HMAC-SHA1); o ZIP exterior tem CRC. Uma
+  cópia alterada ou danificada é recusada como «danificada».
+- **Nada se guarda:** a palavra-passe e a chave passam pela memória do servidor ao cifrar e
+  ao restaurar; não vão para a base de dados, para os registos nem para a sessão
+  (`dontFlash`). O ZIP em claro é apagado logo a seguir a ser cifrado; no restauro, a cópia
+  aberta é um ficheiro temporário apagado no fim da leitura.
+- **Compatibilidade:** uma cópia sem proteção, de qualquer versão, restaura como antes. A
+  cópia protegida é reconhecida pelas entradas, não pelo nome.
+
 ## O que nunca é importado
 
 Além do que já está documentado em [docs/data-import.md](data-import.md#o-que-nunca-é-importado):

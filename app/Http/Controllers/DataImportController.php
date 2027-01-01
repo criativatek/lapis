@@ -15,6 +15,7 @@ use App\Services\Import\Backup\ReadBackupUpload;
 use App\Services\Import\Backup\ValidateBackupPayload;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
+use App\Support\Backup\EncryptedBackup;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Conditions;
 use App\Support\Import\Backup\BackupValidationException;
@@ -142,6 +143,9 @@ class DataImportController extends Controller
                 'extensions:zip,json',
                 'mimetypes:application/zip,application/x-zip-compressed,application/json,text/plain',
             ],
+            // A copy protected with a password (`EncryptedBackup`): its password or its recovery
+            // key, in one field. Used here, to open the file, and never stored (`dontFlash`).
+            'secret' => ['nullable', 'string', 'max:200'],
         ]);
 
         $upload = $data['file'];
@@ -155,16 +159,24 @@ class DataImportController extends Controller
 
         $storedPath = $this->storage->store($upload->getRealPath(), $originalName);
 
+        $absolute = $this->storage->absolutePath($storedPath);
+        $encrypted = $extension === 'zip' && EncryptedBackup::isPackage($absolute);
+
         try {
-            $rawJson = $extension === 'zip'
-                ? $this->reader->readZip($this->storage->absolutePath($storedPath))
-                : $this->reader->readJson($this->storage->absolutePath($storedPath));
+            $rawJson = match (true) {
+                $encrypted => $this->readProtected($absolute, (string) ($data['secret'] ?? '')),
+                $extension === 'zip' => $this->reader->readZip($absolute),
+                default => $this->reader->readJson($absolute),
+            };
 
             $validated = $this->validator->validate($rawJson);
         } catch (BackupValidationException $exception) {
             $this->storage->delete($storedPath);
 
-            return back()->withErrors(['file' => $exception->getMessage()]);
+            // A missing or wrong password is said beside the password field, the rest beside the file.
+            $field = $encrypted && in_array($exception->getMessage(), [BackupValidationException::secretRequired()->getMessage(), BackupValidationException::wrongSecret()->getMessage()], true) ? 'secret' : 'file';
+
+            return back()->withErrors([$field => $exception->getMessage()]);
         }
 
         $dataImport = DataImport::create([
@@ -189,10 +201,49 @@ class DataImportController extends Controller
             $dataImport,
             causer: $request->user(),
             summary: __('Carregou um backup de dados para restauro.'),
-            properties: ['fingerprint' => substr($hash, 0, 12), 'source_schema_version' => $dataImport->source_schema_version],
+            properties: ['fingerprint' => substr($hash, 0, 12), 'source_schema_version' => $dataImport->source_schema_version, 'protected' => $encrypted],
         );
 
         return to_route('data-imports.edit', $dataImport);
+    }
+
+    /**
+     * Opens a protected copy with its password or its recovery key (one field: a value shaped
+     * like a recovery key is tried as one first, then as a password) into a temporary plain
+     * ZIP next to the upload, reads it exactly like any other copy, and deletes it at once.
+     *
+     * @throws BackupValidationException
+     */
+    protected function readProtected(string $packagePath, string $secret): string
+    {
+        $secret = trim($secret);
+
+        if ($secret === '') {
+            throw BackupValidationException::secretRequired();
+        }
+
+        $plain = dirname($packagePath).DIRECTORY_SEPARATOR.'aberta-'.bin2hex(random_bytes(8)).'.zip';
+
+        try {
+            $key = EncryptedBackup::normalizeRecoveryKey($secret);
+
+            try {
+                EncryptedBackup::open($packagePath, $plain, $key === null ? $secret : null, $key);
+            } catch (BackupValidationException $exception) {
+                if ($key === null || $exception->getMessage() !== BackupValidationException::wrongSecret()->getMessage()) {
+                    throw $exception;
+                }
+
+                // Shaped like a recovery key but not this copy's: maybe it is the password.
+                EncryptedBackup::open($packagePath, $plain, $secret, null);
+            }
+
+            return $this->reader->readZip($plain);
+        } finally {
+            if (is_file($plain)) {
+                @unlink($plain);
+            }
+        }
     }
 
     /**

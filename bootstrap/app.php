@@ -139,6 +139,9 @@ return Application::configure(basePath: dirname(__DIR__))
          * than replacing them.
          */
         $exceptions->dontFlash('ai_credential');
+        // A palavra-passe de uma cópia protegida, a chave de recuperação e o segredo com que se
+        // abre uma cópia no restauro: nunca guardados, também não numa validação falhada.
+        $exceptions->dontFlash(['backup_password', 'backup_password_confirmation', 'recovery_key', 'secret']);
 
         // Uma GRAVAÇÃO do Inertia com a sessão terminada não se redireciona para a entrada: o
         // ecrã de login substituía a página e levava o que o professor tinha escrito. Com 401,
