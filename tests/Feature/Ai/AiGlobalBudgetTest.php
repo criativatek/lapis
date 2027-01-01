@@ -460,6 +460,8 @@ class AiGlobalBudgetTest extends TestCase
     {
         // Shorter than the HTTP timeout: the timeout wins.
         config(['lapis.ai.budget.pending_after_minutes' => 1, 'lapis.ai.timeout' => 600]);
+        // Mid-month: travelling a few minutes never crosses into another budget month.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
         $operation = $this->reservation();
         $this->travel(5)->minutes();
 
@@ -473,6 +475,9 @@ class AiGlobalBudgetTest extends TestCase
     #[Test]
     public function what_the_call_reports_prevails_over_a_manual_release(): void
     {
+        // Mid-month: run at 23:40 on the last day, the 31 minutes below crossed into the next budget month, and
+        // the month read was an empty one.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
         $operation = $this->reservation();
         $this->travel(31)->minutes();
         $this->artisan('lapis:ai-budget-reconcile', ['operation' => $operation->operation_id, '--not-charged' => true])

@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -108,6 +109,9 @@ class LegalCatalogueCompatibilityTest extends TestCase
     #[Test]
     public function the_page_carries_the_catalogue_its_framework_and_the_families(): void
     {
+        // The page speaks in the regime in force TODAY (a new measure starts today): the 2018 wording until
+        // 2026-12-31. The clock is frozen inside that window, so the case does not change meaning with the year.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
         ['class' => $class, 'teacher' => $teacher] = $this->seedClass();
 
         $this->actingAs($teacher)
@@ -136,6 +140,20 @@ class LegalCatalogueCompatibilityTest extends TestCase
                     $types->firstWhere('value', 'text_planning_support')['family'],
                 );
             });
+    }
+
+    #[Test]
+    public function from_2027_the_page_speaks_in_the_2027_wording(): void
+    {
+        // Decreto-Lei n.º 208/2026 from 2027-01-01: the same page, a day later, names the new version.
+        $this->travelTo(Carbon::parse('2027-01-01 10:00:00'));
+        ['class' => $class, 'teacher' => $teacher] = $this->seedClass();
+
+        $this->actingAs($teacher)
+            ->get("/classes/{$class->ulid}/interventions")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('legalFramework.code', 'pt-inclusive-education-2027')
+                ->where('legalFramework.status', 'active'));
     }
 
     // ------------------------------------------- records made before still load
