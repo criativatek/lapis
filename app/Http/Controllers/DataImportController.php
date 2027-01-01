@@ -27,6 +27,7 @@ use App\Support\Usage\UsageFeature;
 use App\Support\Usage\UsageRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -349,23 +350,34 @@ class DataImportController extends Controller
         Gate::authorize('confirm', $dataImport);
         $this->refuseDuringImpersonation($request);
 
-        if ($dataImport->status !== DataImportStatus::Validated) {
-            return back()->withErrors(['subject_choices' => __('Esta importação já não pode ser alterada.')]);
-        }
-
         $validated = $request->validate([
             'choices' => ['required', 'array', 'max:200'],
             'choices.*' => ['array', 'max:500'],
             'choices.*.*' => ['string', 'max:80'],
         ]);
 
-        $snapshot = $dataImport->canonical_snapshot ?? [];
-        $withoutChoices = $snapshot;
-        unset($withoutChoices[SubjectAmbiguity::CHOICES_KEY]);
-        $plan = $this->planner->build($withoutChoices, $this->currentOrganization->get(), $request->user(), []);
-        $accepted = SubjectAmbiguity::acceptedChoices($plan['subject_ambiguities'], $validated['choices']);
+        // Sob bloqueio, e com o estado verificado DENTRO dele: uma confirmação ou um cancelamento noutro separador
+        // apagam o instantâneo, e guardar a escolha nunca o pode repor.
+        $accepted = DB::transaction(function () use ($dataImport, $validated, $request): ?array {
+            $locked = DataImport::query()->whereKey($dataImport->getKey())->lockForUpdate()->firstOrFail();
 
-        $dataImport->forceFill(['canonical_snapshot' => [...$snapshot, SubjectAmbiguity::CHOICES_KEY => $accepted]])->save();
+            if ($locked->status !== DataImportStatus::Validated || $locked->canonical_snapshot === null) {
+                return null;
+            }
+
+            $snapshot = $locked->canonical_snapshot;
+            $withoutChoices = $snapshot;
+            unset($withoutChoices[SubjectAmbiguity::CHOICES_KEY]);
+            $plan = $this->planner->build($withoutChoices, $this->currentOrganization->get(), $request->user(), []);
+            $accepted = SubjectAmbiguity::acceptedChoices($plan['subject_ambiguities'], $validated['choices']);
+            $locked->forceFill(['canonical_snapshot' => [...$snapshot, SubjectAmbiguity::CHOICES_KEY => $accepted]])->save();
+
+            return $accepted;
+        });
+
+        if ($accepted === null) {
+            return back()->withErrors(['subject_choices' => __('Esta importação já não pode ser alterada.')]);
+        }
 
         $this->audit->record(
             'data_import.subject_choices',

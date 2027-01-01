@@ -13,8 +13,9 @@ import {
 
 /**
  * Disciplinas com o mesmo nome numa cópia antiga (sem a referência estável nas linhas): para cada
- * conjunto que o restauro não consegue atribuir com segurança, o professor indica a disciplina — ou
- * que não o quer restaurar. Só aparece quando há mesmo uma decisão a tomar.
+ * conjunto que o restauro não consegue atribuir com segurança — uma turma, ou um perfil com os seus
+ * domínios —, o professor indica a disciplina, ou que não o quer restaurar. Só aparece quando há
+ * mesmo uma decisão a tomar.
  */
 export type SubjectCandidate = {
     key: string;
@@ -33,8 +34,13 @@ export type SubjectSet = {
         label: string;
         academic_year: string | null;
         students: number;
+        profile?: string | null;
     }[];
-    profiles: { name: string; academic_year: string | null }[];
+    profiles: {
+        name: string;
+        academic_year: string | null;
+        classes?: string[];
+    }[];
     domains: string[];
 };
 
@@ -43,6 +49,7 @@ export type SubjectAmbiguityGroup = {
     name: string;
     candidates: SubjectCandidate[];
     components: SubjectSet[];
+    problems?: string[];
     needs_decision: boolean;
 };
 
@@ -114,7 +121,7 @@ function candidateHint(candidate: SubjectCandidate): string {
     const where =
         classes.length > 0
             ? ` — turmas ${classes.join(', ')}`
-            : ', ainda sem turmas';
+            : ', sem turmas suas';
 
     return candidate.origin === 'file'
         ? `Vem nesta cópia e já existe nesta conta${where}.`
@@ -126,16 +133,16 @@ function studentsLabel(count: number): string {
 }
 
 function setTitle(set: SubjectSet): string {
-    const classes = set.classes.map((item) => item.label);
+    if (set.classes.length > 0) {
+        const labels = set.classes.map((item) => item.label);
 
-    if (classes.length > 0) {
-        return classes.length === 1
-            ? `Turma ${classes[0]}`
-            : `Turmas ${classes.join(', ')}`;
+        return labels.length === 1
+            ? `Turma ${labels[0]}`
+            : `Turmas ${labels.join(', ')}`;
     }
 
     if (set.profiles.length > 0) {
-        return `Perfil «${set.profiles[0].name}»`;
+        return `Perfil de avaliação «${set.profiles[0].name}»`;
     }
 
     return `Domínios ${set.domains.join(', ')}`;
@@ -159,7 +166,7 @@ function save(): void {
 <template>
     <Dialog v-model:open="open">
         <DialogContent
-            class="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+            class="max-h-[90vh] overflow-y-auto pb-0 sm:max-w-2xl"
             data-test="subject-homonyms-dialog"
         >
             <DialogHeader>
@@ -167,8 +174,8 @@ function save(): void {
                 <DialogDescription>
                     Esta cópia foi feita por uma versão anterior e tem mais do
                     que uma disciplina com o mesmo nome. Indique a que
-                    disciplina pertence cada turma. Nada é restaurado até
-                    decidir, e pode sempre cancelar o restauro.
+                    disciplina pertence cada turma e cada perfil. Nada é
+                    restaurado até decidir, e pode sempre cancelar o restauro.
                 </DialogDescription>
             </DialogHeader>
 
@@ -180,8 +187,25 @@ function save(): void {
             >
                 <p class="text-sm font-medium">
                     «{{ group.name }}»:
-                    {{ group.candidates.length }} disciplinas com este nome
+                    {{ group.candidates.length }}
+                    {{
+                        group.candidates.length === 1
+                            ? 'disciplina possível'
+                            : 'disciplinas possíveis'
+                    }}. Escolher a mesma para dois elementos junta-os nessa
+                    disciplina.
                 </p>
+
+                <ul
+                    v-if="(group.problems ?? []).length > 0"
+                    role="alert"
+                    class="space-y-1 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm"
+                    data-test="subject-group-problems"
+                >
+                    <li v-for="problem in group.problems" :key="problem">
+                        {{ problem }}
+                    </li>
+                </ul>
 
                 <fieldset
                     v-for="set in group.components"
@@ -201,15 +225,23 @@ function save(): void {
                                 >Turma {{ item.label }}, </template
                             ><template v-if="item.academic_year"
                                 >{{ item.academic_year }}, </template
-                            >{{ studentsLabel(item.students) }}
+                            >{{ studentsLabel(item.students)
+                            }}<template v-if="item.profile"
+                                >; usa o perfil «{{ item.profile }}»</template
+                            >
                         </li>
                         <li
                             v-for="item in set.profiles"
                             :key="`p-${item.name}`"
                         >
-                            Perfil de avaliação «{{ item.name }}»<template
-                                v-if="item.academic_year"
-                                >, {{ item.academic_year }}</template
+                            <template v-if="set.profiles.length > 1"
+                                >Perfil «{{ item.name }}», </template
+                            ><template v-if="item.academic_year">{{
+                                item.academic_year
+                            }}</template
+                            ><template v-if="(item.classes ?? []).length > 0"
+                                >; usado por
+                                {{ (item.classes ?? []).join(', ') }}</template
                             >
                         </li>
                         <li v-if="set.domains.length > 0">
@@ -226,12 +258,7 @@ function save(): void {
                         }}
                     </p>
 
-                    <div
-                        v-else
-                        class="space-y-1"
-                        role="radiogroup"
-                        :aria-label="`Disciplina de ${setTitle(set)}`"
-                    >
+                    <div v-else class="space-y-1">
                         <label
                             v-for="candidate in group.candidates"
                             :key="candidate.key"
@@ -269,7 +296,11 @@ function save(): void {
                                 <span
                                     class="block text-xs text-muted-foreground"
                                     >Ficam de fora deste restauro; o resto
-                                    restaura-se.</span
+                                    restaura-se.
+                                    <template v-if="set.classes.length > 0"
+                                        >Os alunos da turma continuam a ser
+                                        restaurados, sem esta turma.</template
+                                    ></span
                                 >
                             </span>
                         </label>
@@ -277,42 +308,47 @@ function save(): void {
                 </fieldset>
             </section>
 
-            <p
-                v-if="form.errors && Object.keys(form.errors).length > 0"
-                class="text-sm text-destructive"
-                role="alert"
+            <div
+                class="sticky bottom-0 -mx-6 space-y-3 border-t bg-background px-6 py-4"
             >
-                Não foi possível guardar a correspondência. Reveja as escolhas e
-                tente de novo.
-            </p>
-
-            <p
-                class="text-sm text-muted-foreground"
-                aria-live="polite"
-                data-test="subject-homonyms-remaining"
-            >
-                {{
-                    pendingCount === 0
-                        ? 'Tudo indicado.'
-                        : pendingCount === 1
-                          ? 'Falta 1 escolha.'
-                          : `Faltam ${pendingCount} escolhas.`
-                }}
-            </p>
-
-            <DialogFooter class="gap-2">
-                <Button variant="outline" type="button" @click="open = false"
-                    >Fechar</Button
+                <p
+                    v-if="form.errors && Object.keys(form.errors).length > 0"
+                    class="text-sm text-destructive"
+                    role="alert"
                 >
-                <Button
-                    type="button"
-                    :disabled="form.processing || pendingCount > 0"
-                    data-test="subject-homonyms-save"
-                    @click="save"
+                    Não foi possível guardar a correspondência. Reveja as
+                    escolhas e tente de novo.
+                </p>
+                <p
+                    class="text-sm text-muted-foreground"
+                    aria-live="polite"
+                    data-test="subject-homonyms-remaining"
                 >
-                    Guardar a correspondência
-                </Button>
-            </DialogFooter>
+                    {{
+                        pendingCount === 0
+                            ? 'Tudo indicado.'
+                            : pendingCount === 1
+                              ? 'Falta 1 escolha.'
+                              : `Faltam ${pendingCount} escolhas.`
+                    }}
+                </p>
+                <DialogFooter class="gap-2">
+                    <Button
+                        variant="outline"
+                        type="button"
+                        @click="open = false"
+                        >Fechar</Button
+                    >
+                    <Button
+                        type="button"
+                        :disabled="form.processing || pendingCount > 0"
+                        data-test="subject-homonyms-save"
+                        @click="save"
+                    >
+                        Guardar a correspondência
+                    </Button>
+                </DialogFooter>
+            </div>
         </DialogContent>
     </Dialog>
 </template>

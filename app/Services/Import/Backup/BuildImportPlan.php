@@ -161,12 +161,27 @@ class BuildImportPlan
         // Disciplinas homónimas numa cópia sem referência estável nas linhas: nunca «a primeira» nem «a última».
         // As linhas de um nome ambíguo ficam com a disciplina que é certa (ou que o professor escolheu) ou não
         // entram, e o restauro fica bloqueado até decidir (ver SubjectAmbiguity).
-        $ambiguity = app(SubjectAmbiguity::class)->analyse($canonical, $destination, $subjects['rows']);
+        // As linhas recusadas na validação ficam no instantâneo (`validation_issues`): lê-se daí, para a
+        // pré-visualização e a confirmação decidirem o mesmo, seja quem for que constrói o plano.
+        $storedIssues = is_array($canonical['validation_issues'] ?? null) ? $canonical['validation_issues'] : [];
+        $fileComplete = collect([...$storedIssues, ...$rowIssues])->filter(fn (mixed $issue): bool => is_array($issue))
+            ->whereIn('domain', SubjectAmbiguity::COMPLETENESS_DOMAINS)->isEmpty();
+        $ambiguity = app(SubjectAmbiguity::class)->analyse($canonical, $destination, $actor, $subjects['rows'], $fileComplete);
         $canonical = $ambiguity['canonical'];
         $classesIn = $canonical['classes'] ?? [];
 
         foreach ($ambiguity['synthetic'] as $key => $row) {
             $subjects['byName'][$key] = $row;
+        }
+
+        // Uma disciplina homónima do ficheiro que, depois das escolhas, nenhuma linha usa não é criada.
+        $unusedSubjects = array_flip($ambiguity['unused_subject_ulids']);
+
+        foreach ($subjects['rows'] as $index => $row) {
+            if (isset($unusedSubjects[(string) ($row['ulid'] ?? '')]) && $row['classification'] === 'new') {
+                $subjects['rows'][$index] = ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'unsupported',
+                    'reason' => $this->t('Não é criada: nenhuma turma, perfil ou domínio desta cópia ficou associado a esta disciplina.')];
+            }
         }
 
         // O1 — o sentido inverso da separação entre regimes: os dados de modelo ESCOLAR nunca entram num ano

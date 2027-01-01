@@ -51,6 +51,7 @@ class SupportSessionAccountRouteClassificationTest extends TestCase
         'data-imports.store',
         'data-imports.edit',
         'data-imports.confirm',
+        'data-imports.subject-choices',
         'data-imports.destroy',
         // A aceitação das condições de utilização é do titular; o histórico não se lê pela conta dele.
         'legal-acceptance.store',

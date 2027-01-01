@@ -1715,12 +1715,12 @@ const needingReassignment = computed(() => {
                             .join(', ')
                     }}
                     e não é possível saber, com segurança, a qual pertencem
-                    algumas turmas. Indique a correspondência; até lá, nada é
-                    restaurado.
+                    algumas turmas ou perfis. Indique a correspondência; até lá,
+                    nada é restaurado.
                 </p>
                 <p v-else>
-                    Indicou a que disciplina pertence cada turma. Pode rever a
-                    escolha antes de confirmar.
+                    Indicou a que disciplina pertence cada turma e cada perfil.
+                    Pode rever a escolha antes de confirmar.
                 </p>
                 <Button
                     type="button"
@@ -1735,6 +1735,15 @@ const needingReassignment = computed(() => {
                     }}
                 </Button>
             </div>
+            <p
+                v-else-if="(plan?.subject_ambiguities ?? []).length > 0"
+                class="text-sm text-muted-foreground"
+                data-test="subject-homonyms-automatic"
+            >
+                Esta cópia tem disciplinas com o mesmo nome; foram associadas
+                automaticamente pelo que já existe nesta conta ou pelo que a
+                cópia usa.
+            </p>
             <SubjectHomonymsDialog
                 v-if="subjectGroups.length > 0"
                 v-model:open="subjectDialogOpen"

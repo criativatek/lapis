@@ -7,6 +7,7 @@ use App\Models\Domain;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Subject;
+use App\Models\User;
 
 /**
  * Disciplinas com o mesmo nome numa cópia que não leva a referência estável nas linhas.
@@ -20,32 +21,35 @@ use App\Models\Subject;
  * Esta classe deteta esses casos ANTES do restauro e resolve-os só quando é seguro:
  *
  *  - **Grupo ambíguo**: um nome que uma linha sem referência traz e que o ficheiro dá a DUAS OU MAIS
- *    disciplinas (ou a nenhuma, tendo a conta duas ou mais com esse nome). As candidatas são essas
- *    disciplinas do ficheiro e as da conta com o mesmo nome que nenhuma delas já é (para o professor poder
- *    juntar o trabalho a uma que já tem). Com uma só no ficheiro não há ambiguidade e nada muda: o ficheiro
- *    identifica-a, como o restauro sempre fez.
- *  - **Elementos ligados**: dentro de um grupo, uma turma, o perfil da sua versão e os domínios desse
- *    perfil (e um domínio e o seu domínio-pai) pertencem forçosamente à mesma disciplina. Formam um
- *    conjunto que se resolve de uma vez.
- *  - **Regras automáticas** (as que são provadamente inequívocas com o que estas cópias levam):
+ *    disciplinas (ou a nenhuma, tendo a conta duas ou mais com esse nome). Com uma só no ficheiro não há
+ *    ambiguidade e nada muda: o ficheiro identifica-a, como o restauro sempre fez.
+ *  - **Candidatas**: as disciplinas do ficheiro com esse nome que o restauro consegue usar (novas, ou que já
+ *    existem na conta — também as que lá existem com dados diferentes, que então são a da conta), e as da
+ *    conta com esse nome que nenhuma delas já é, do mesmo regime (escola ou Ensino Superior). Uma disciplina
+ *    do ficheiro que não se consegue usar nunca é oferecida: escolhê-la não restauraria nada.
+ *  - **Conjuntos**: um perfil, os domínios do perfil e o domínio-pai de um domínio têm forçosamente a mesma
+ *    disciplina e resolvem-se juntos. Uma turma é um conjunto sozinha: a aplicação deixa associar a uma turma
+ *    um perfil de outra disciplina, por isso a turma e o perfil nunca se juntam por dedução.
+ *  - **Regras automáticas** (só as provadamente inequívocas com o que estas cópias levam):
  *    1. se elementos do conjunto já existem nesta conta (o mesmo ulid) e apontam todos para a MESMA
  *       disciplina, e ela é exatamente UMA das candidatas, o conjunto é dela;
- *    2. por exclusão: estas cópias só levavam disciplinas usadas (por uma turma, um perfil, um domínio ou
- *       uma sequência). Se, depois da regra 1, sobra um só conjunto por resolver e uma só disciplina do
- *       ficheiro que nenhuma sequência aponta e nenhum conjunto resolvido usa, essa disciplina só pode ser
- *       usada por esse conjunto.
+ *    2. por exclusão, só com o ficheiro completo (nenhuma turma, perfil, domínio, sequência ou disciplina
+ *       recusada na validação): estas cópias só levavam disciplinas usadas por uma turma, um perfil, um
+ *       domínio ou uma sequência. Se sobra um só conjunto por resolver e uma só disciplina do ficheiro com
+ *       esse nome que nenhuma sequência aponta e nenhum conjunto resolvido usa, essa disciplina só pode ser
+ *       usada por esse conjunto — desde que o restauro a consiga usar.
  *    Em qualquer outro caso, não se adivinha.
  *  - **Escolha do professor**: para cada conjunto por resolver, a pré-visualização pergunta a
  *    correspondência (uma das candidatas, ou «não restaurar estes elementos»). A escolha fica guardada na
- *    importação (`CHOICES_KEY`, dentro do instantâneo, como as linhas recusadas) e entra na impressão
- *    digital do plano: se o destino ou a escolha mudarem entre a pré-visualização e a confirmação, a
- *    confirmação é recusada.
+ *    importação (`CHOICES_KEY`, dentro do instantâneo) e entra na impressão digital do plano: se o destino ou
+ *    a escolha mudarem entre a pré-visualização e a confirmação, a confirmação é recusada.
+ *  - **Junções impossíveis**: dois conjuntos levados para a mesma disciplina com elementos que lá teriam a
+ *    mesma identidade (dois domínios com o mesmo código, dois perfis com o mesmo nome e ano, duas turmas com a
+ *    mesma designação e ano) voltam a ficar por decidir, com o motivo — nunca se descobre isto a meio do
+ *    restauro.
  *  - **Nunca arbitrário**: um conjunto sem correspondência segura nem escolha não é escrito, e o restauro
  *    fica bloqueado (nada é gravado) até o professor decidir.
- *
- * O código da disciplina nas linhas, ou uma disciplina «sem uso», tornariam outras regras seguras, mas
- * estas cópias não levam o código nas linhas e só levavam disciplinas usadas: essas regras não têm com
- * que trabalhar, e não se inventam.
+ *  - **Nada vazio**: uma disciplina do ficheiro que, depois das escolhas, nenhuma linha usa não é criada.
  */
 final class SubjectAmbiguity
 {
@@ -57,14 +61,18 @@ final class SubjectAmbiguity
     /** @var list<string> */
     private const array DOMAINS = ['classes', 'assessment_profiles', 'domains'];
 
+    /** The domains whose refused rows make the file incomplete for the exclusion rule. */
+    public const array COMPLETENESS_DOMAINS = ['classes', 'assessment_profiles', 'domains', 'lesson_sequences', 'subjects'];
+
     /**
      * @param  array<string, mixed>  $canonical
      * @param  array<int, array<string, mixed>>  $subjectRows  the rows of the subjects plan (`classifySubjects`)
-     * @return array{canonical: array<string, mixed>, synthetic: array<string, array<string, mixed>>, groups: list<array<string, mixed>>, pending: int, signature: array<string, array<string, string>>}
+     * @param  bool  $fileComplete  no class, profile, domain, sequence or subject of the file was refused by the validation
+     * @return array{canonical: array<string, mixed>, synthetic: array<string, array<string, mixed>>, groups: list<array<string, mixed>>, pending: int, signature: array<string, array<string, string>>, unused_subject_ulids: list<string>}
      */
-    public function analyse(array $canonical, Organization $destination, array $subjectRows): array
+    public function analyse(array $canonical, Organization $destination, User $actor, array $subjectRows, bool $fileComplete = true): array
     {
-        $empty = ['canonical' => $canonical, 'synthetic' => [], 'groups' => [], 'pending' => 0, 'signature' => []];
+        $empty = ['canonical' => $canonical, 'synthetic' => [], 'groups' => [], 'pending' => 0, 'signature' => [], 'unused_subject_ulids' => []];
         $elements = $this->elementsWithoutReference($canonical);
 
         if ($elements === []) {
@@ -72,66 +80,92 @@ final class SubjectAmbiguity
         }
 
         $fileUlids = array_flip(array_filter(array_map(fn (mixed $row): ?string => is_array($row) && is_string($row['ulid'] ?? null) ? $row['ulid'] : null, $canonical['subjects'] ?? [])));
-        $fileCandidates = collect($subjectRows)->filter(fn (array $row): bool => is_string($row['ulid'] ?? null) && isset($fileUlids[$row['ulid']]))->groupBy('name');
+        $fileRowsByName = [];
+
+        foreach ($subjectRows as $row) {
+            if (is_string($row['ulid'] ?? null) && isset($fileUlids[$row['ulid']])) {
+                $fileRowsByName[(string) $row['name']][] = $row;
+            }
+        }
+
         $names = array_values(array_unique(array_column($elements, 'name')));
         $destinationByName = Subject::query()->where('organization_id', $destination->getKey())->whereIn('name', $names)->orderBy('id')->get()->groupBy('name');
+        $schoolSubjectIds = array_flip(Subject::query()->where('organization_id', $destination->getKey())->whereIn('name', $names)->forSchool()->pluck('id')->all());
 
         /** @var array<string, array<string, string>> $choices */
         $choices = is_array($canonical[self::CHOICES_KEY] ?? null) ? $canonical[self::CHOICES_KEY] : [];
         $existingSubjects = $this->existingSubjectIds($elements, $destination);
         $referencedBySequences = array_flip(array_filter(array_map(fn (mixed $row): ?string => is_array($row) && is_string($row['subject_ulid'] ?? null) ? $row['subject_ulid'] : null, $canonical['lesson_sequences'] ?? [])));
+        $higherYears = $this->higherYearUlids($canonical);
+        $seesAllClasses = $destination->isPersonal() || (int) $destination->owner_id === (int) $actor->getKey();
         $groups = [];
         $synthetic = [];
         $pending = 0;
         $signature = [];
+        $unused = [];
 
         foreach ($names as $name) {
-            $fromFile = $fileCandidates->get($name, collect())->values()->all();
+            $fromFile = $fileRowsByName[$name] ?? [];
 
             // Uma só disciplina com este nome no ficheiro: é dela (o que o restauro sempre fez), mesmo que a conta
-            // tenha outra com o mesmo nome — o ficheiro identifica-a. Só com duas ou mais no ficheiro, ou com
-            // nenhuma no ficheiro e duas ou mais na conta, é preciso decidir.
+            // tenha outra com o mesmo nome — o ficheiro identifica-a.
             if (count($fromFile) === 1) {
                 continue;
             }
 
-            $candidates = $this->candidates(array_values($fromFile), array_values($destinationByName->get($name, collect())->all()));
+            $groupElements = array_values(array_filter($elements, fn (array $element): bool => $element['name'] === $name));
+            $higher = collect($groupElements)->contains(fn (array $element): bool => isset($higherYears[(string) ($canonical[$element['domain']][$element['index']]['academic_year_ulid'] ?? '')]));
+            $destinationSubjects = array_values(array_filter($destinationByName->get($name, collect())->all(), fn (Subject $subject): bool => $higher || isset($schoolSubjectIds[(int) $subject->getKey()])));
+            $candidates = $this->candidates($fromFile, $destinationSubjects, $actor, $seesAllClasses);
 
-            if (count($candidates) < 2) {
+            if ($candidates === [] || ($fromFile === [] && count($candidates) < 2)) {
                 continue;
             }
 
             $groupKey = $this->key('subject', $name);
-            $groupElements = array_values(array_filter($elements, fn (array $element): bool => $element['name'] === $name));
             $sets = [];
 
             // 1.ª regra: um conjunto com elementos que já existem nesta conta é da disciplina deles.
-            foreach ($this->components($groupElements, $canonical) as $component) {
-                $automatic = $this->automaticCandidate($component, $candidates, $existingSubjects);
+            foreach ($this->sets($groupElements, $canonical) as $set) {
+                $automatic = $this->byExisting($set, $candidates, $existingSubjects);
                 $sets[] = [
-                    'key' => $this->key('elements', implode(',', array_map(fn (array $element): string => $element['domain'].':'.$element['ulid'], $component))),
-                    'elements' => $component, 'automatic' => $automatic, 'reason' => $automatic === null ? null : 'existing',
+                    'key' => $this->key('elements', implode(',', array_map(fn (array $element): string => $element['domain'].':'.$element['ulid'], $set))),
+                    'elements' => $set, 'automatic' => $automatic, 'reason' => $automatic === null ? null : 'existing',
                 ];
             }
 
-            // 2.ª regra, por exclusão: estas cópias só levavam disciplinas USADAS (por uma turma, um perfil, um
-            // domínio ou uma sequência). Uma disciplina do ficheiro que nenhuma sequência aponta e que nenhum
-            // conjunto já resolvido usa tem de ser usada por um conjunto por resolver. Com um só conjunto por
-            // resolver e uma só disciplina nessas condições, o conjunto é dela. Em qualquer outro caso, não.
-            $unresolved = array_keys(array_filter($sets, fn (array $set): bool => $set['automatic'] === null));
-            $claimed = array_filter(array_column($sets, 'automatic'));
-            $mustBeUsed = array_keys(array_filter($candidates, fn (array $candidate, string $key): bool => $candidate['origin'] === 'file'
-                && ! isset($referencedBySequences[$candidate['ulid']]) && ! in_array($key, $claimed, true), ARRAY_FILTER_USE_BOTH));
+            // 2.ª regra, por exclusão (só com o ficheiro completo; ver o cabeçalho).
+            if ($fileComplete) {
+                $unresolved = array_keys(array_filter($sets, fn (array $set): bool => $set['automatic'] === null));
+                $claimed = array_filter(array_column($sets, 'automatic'));
+                $mustBeUsed = array_values(array_filter($fromFile, fn (array $row): bool => ! isset($referencedBySequences[(string) $row['ulid']]) && ! in_array('file:'.$row['ulid'], $claimed, true)));
 
-            if (count($unresolved) === 1 && count($mustBeUsed) === 1) {
-                $sets[$unresolved[0]] = ['automatic' => $mustBeUsed[0], 'reason' => 'elimination'] + $sets[$unresolved[0]];
+                if (count($unresolved) === 1 && count($mustBeUsed) === 1 && isset($candidates['file:'.$mustBeUsed[0]['ulid']])) {
+                    $sets[$unresolved[0]] = ['automatic' => 'file:'.$mustBeUsed[0]['ulid'], 'reason' => 'elimination'] + $sets[$unresolved[0]];
+                }
+            }
+
+            // As escolhas do professor, e as junções impossíveis (que voltam a ficar por decidir).
+            $resolution = [];
+
+            foreach ($sets as $index => $set) {
+                $chosen = $choices[$groupKey][$set['key']] ?? null;
+                $resolution[$index] = $set['automatic'] ?? (is_string($chosen) && ($chosen === self::SKIP || isset($candidates[$chosen])) ? $chosen : null);
+            }
+
+            $problems = [];
+
+            foreach ($this->collisions($sets, $resolution, $canonical) as $index => $problem) {
+                $resolution[$index] = null;
+                $sets[$index] = ['automatic' => null, 'reason' => null] + $sets[$index];
+                $problems[$problem] = true;
             }
 
             $components = [];
+            $chosenCandidates = [];
 
-            foreach ($sets as $set) {
-                $chosen = $choices[$groupKey][$set['key']] ?? null;
-                $choice = $set['automatic'] ?? (is_string($chosen) && ($chosen === self::SKIP || isset($candidates[$chosen])) ? $chosen : null);
+            foreach ($sets as $index => $set) {
+                $choice = $resolution[$index];
 
                 if ($choice === null) {
                     $pending++;
@@ -139,18 +173,32 @@ final class SubjectAmbiguity
                     $signature[$groupKey][$set['key']] = $choice;
                 }
 
+                if ($choice !== null && $choice !== self::SKIP) {
+                    $chosenCandidates[$choice] = true;
+                    $candidate = $candidates[$choice];
+
+                    // A da conta (uma disciplina que o ficheiro não traz, ou que o ficheiro traz e a conta já tem
+                    // com outros dados): as linhas ficam com a da conta.
+                    if ($candidate['origin'] === 'destination' || $candidate['existing_id'] !== null) {
+                        $synthetic['ulid:'.$candidate['ulid']] = [
+                            'ulid' => $candidate['ulid'], 'name' => $name, 'classification' => 'existing', 'reason' => null,
+                            'existing_id' => $candidate['existing_id'],
+                        ];
+                    }
+                }
+
                 foreach ($set['elements'] as $element) {
                     $canonical[$element['domain']][$element['index']] = $this->resolved($canonical[$element['domain']][$element['index']], $choice, $candidates);
                 }
 
-                if ($choice !== null && $choice !== self::SKIP && $candidates[$choice]['origin'] === 'destination') {
-                    $synthetic['ulid:'.$candidates[$choice]['ulid']] = [
-                        'ulid' => $candidates[$choice]['ulid'], 'name' => $name, 'classification' => 'existing', 'reason' => null,
-                        'existing_id' => $candidates[$choice]['existing_id'],
-                    ];
-                }
+                $components[] = $this->describeSet($set['key'], $set['elements'], $canonical, $set['reason'], $choice);
+            }
 
-                $components[] = $this->describeComponent($set['key'], $set['elements'], $canonical, $set['reason'], $choice);
+            // Uma disciplina do ficheiro que nenhum conjunto ficou a usar (e nenhuma sequência aponta) não é criada.
+            foreach ($fromFile as $row) {
+                if (! isset($chosenCandidates['file:'.$row['ulid']]) && ! isset($referencedBySequences[(string) $row['ulid']])) {
+                    $unused[] = (string) $row['ulid'];
+                }
             }
 
             $groups[] = [
@@ -158,13 +206,14 @@ final class SubjectAmbiguity
                 'name' => $name,
                 'candidates' => array_values(array_map(fn (array $candidate): array => array_diff_key($candidate, ['existing_id' => true]), $candidates)),
                 'components' => $components,
+                'problems' => array_keys($problems),
                 'needs_decision' => collect($components)->contains(fn (array $component): bool => $component['automatic'] === null),
             ];
         }
 
         ksort($signature);
 
-        return ['canonical' => $canonical, 'synthetic' => $synthetic, 'groups' => $groups, 'pending' => $pending, 'signature' => $signature];
+        return ['canonical' => $canonical, 'synthetic' => $synthetic, 'groups' => $groups, 'pending' => $pending, 'signature' => $signature, 'unused_subject_ulids' => $unused];
     }
 
     /**
@@ -216,28 +265,50 @@ final class SubjectAmbiguity
     }
 
     /**
-     * The candidates of one name, by key: the file's subjects with that name and the destination's subjects
-     * with that name that none of them already is (so the teacher can also attach the work to a subject the
-     * account has). When the file has none, only the destination's. Each says where it already exists.
+     * @param  array<string, mixed>  $canonical
+     * @return array<string, true>
+     */
+    private function higherYearUlids(array $canonical): array
+    {
+        $ulids = [];
+
+        foreach ($canonical['academic_years'] ?? [] as $year) {
+            if (is_array($year) && is_string($year['ulid'] ?? null) && ($year['education_level'] ?? 'school') === 'higher') {
+                $ulids[$year['ulid']] = true;
+            }
+        }
+
+        return $ulids;
+    }
+
+    /**
+     * The candidates of one name, by key. See the class header for which ones.
      *
      * @param  list<array<string, mixed>>  $fileRows
      * @param  list<Subject>  $destinationSubjects
      * @return array<string, array{key: string, ulid: string, code: string|null, origin: string, existing_id: int|null, in_destination: bool, destination_classes: list<string>}>
      */
-    private function candidates(array $fileRows, array $destinationSubjects): array
+    private function candidates(array $fileRows, array $destinationSubjects, User $actor, bool $seesAllClasses): array
     {
         $candidates = [];
         $taken = [];
 
         foreach ($fileRows as $row) {
-            $existingId = isset($row['existing_id']) && in_array($row['classification'] ?? null, ['existing', 'conflict'], true) ? (int) $row['existing_id'] : null;
-            $existing = $existingId === null ? null : collect($destinationSubjects)->first(fn (Subject $subject): bool => $subject->getKey() === $existingId);
-            $existingCode = $existing instanceof Subject ? $existing->code : null;
+            $classification = $row['classification'] ?? null;
+            $existingId = isset($row['existing_id']) && in_array($classification, ['existing', 'conflict'], true) ? (int) $row['existing_id'] : null;
+
+            // Uma que o restauro não consegue usar (recusada, ou em conflito sem correspondência na conta) nunca se oferece.
+            if ($classification !== 'new' && $existingId === null) {
+                continue;
+            }
+
+            $existing = $existingId === null ? null : Subject::query()->find($existingId);
             $taken[$existingId ?? 0] = true;
             $candidates['file:'.$row['ulid']] = [
-                'key' => 'file:'.$row['ulid'], 'ulid' => (string) $row['ulid'], 'code' => $existingCode ?? (is_string($row['code'] ?? null) ? $row['code'] : null),
+                'key' => 'file:'.$row['ulid'], 'ulid' => (string) $row['ulid'],
+                'code' => $existing instanceof Subject ? $existing->code : (is_string($row['code'] ?? null) ? $row['code'] : null),
                 'origin' => 'file', 'existing_id' => $existingId, 'in_destination' => $existingId !== null,
-                'destination_classes' => $existingId === null ? [] : $this->destinationClasses($existingId),
+                'destination_classes' => $existingId === null ? [] : $this->destinationClasses($existingId, $actor, $seesAllClasses),
             ];
         }
 
@@ -249,7 +320,7 @@ final class SubjectAmbiguity
             $candidates['destination:'.$subject->ulid] = [
                 'key' => 'destination:'.$subject->ulid, 'ulid' => (string) $subject->ulid, 'code' => $subject->code,
                 'origin' => 'destination', 'existing_id' => (int) $subject->getKey(), 'in_destination' => true,
-                'destination_classes' => $this->destinationClasses((int) $subject->getKey()),
+                'destination_classes' => $this->destinationClasses((int) $subject->getKey(), $actor, $seesAllClasses),
             ];
         }
 
@@ -257,24 +328,28 @@ final class SubjectAmbiguity
     }
 
     /**
-     * Up to five labels of the destination's classes of a subject (what helps to recognise it).
+     * Up to five labels of the destination's classes of a subject that the person may see (what helps to
+     * recognise it): all of them in a personal account or for the head of an institution; otherwise only
+     * the classes the person teaches.
      *
      * @return list<string>
      */
-    private function destinationClasses(int $subjectId): array
+    private function destinationClasses(int $subjectId, User $actor, bool $seesAllClasses): array
     {
-        return array_values(SchoolClass::query()->where('subject_id', $subjectId)->orderBy('label')->limit(5)->pluck('label')->map(fn ($label): string => (string) $label)->all());
+        return array_values(SchoolClass::query()->where('subject_id', $subjectId)
+            ->when(! $seesAllClasses, fn ($query) => $query->taughtBy($actor))
+            ->orderBy('label')->limit(5)->pluck('label')->map(fn ($label): string => (string) $label)->all());
     }
 
     /**
-     * The elements of one name, in sets that have to share a subject: a class with the profile of its
-     * version, a profile with its domains, a domain with its parent.
+     * The elements of one name, in sets that have to share a subject: a profile with its domains, a domain
+     * with its parent. A class is a set on its own.
      *
      * @param  list<array{domain: string, index: int, ulid: string, name: string}>  $elements
      * @param  array<string, mixed>  $canonical
      * @return list<list<array{domain: string, index: int, ulid: string, name: string}>>
      */
-    private function components(array $elements, array $canonical): array
+    private function sets(array $elements, array $canonical): array
     {
         $byKey = [];
         $parent = [];
@@ -294,21 +369,7 @@ final class SubjectAmbiguity
             }
         };
 
-        $profileOfVersion = [];
-
-        foreach ($canonical['assessment_profile_versions'] ?? [] as $version) {
-            if (is_array($version) && is_string($version['ulid'] ?? null) && is_string($version['profile_ulid'] ?? null)) {
-                $profileOfVersion[$version['ulid']] = $version['profile_ulid'];
-            }
-        }
-
-        foreach ($canonical['classes'] ?? [] as $class) {
-            $profile = is_array($class) ? ($profileOfVersion[(string) ($class['assessment_profile_version_ulid'] ?? '')] ?? null) : null;
-
-            if ($profile !== null) {
-                $union('classes:'.$class['ulid'], 'assessment_profiles:'.$profile);
-            }
-        }
+        $profileOfVersion = $this->profileOfVersion($canonical);
 
         foreach ($canonical['profile_version_domains'] ?? [] as $weight) {
             $profile = is_array($weight) ? ($profileOfVersion[(string) ($weight['version_ulid'] ?? '')] ?? null) : null;
@@ -340,6 +401,23 @@ final class SubjectAmbiguity
     }
 
     /**
+     * @param  array<string, mixed>  $canonical
+     * @return array<string, string> version ulid => profile ulid
+     */
+    private function profileOfVersion(array $canonical): array
+    {
+        $profiles = [];
+
+        foreach ($canonical['assessment_profile_versions'] ?? [] as $version) {
+            if (is_array($version) && is_string($version['ulid'] ?? null) && is_string($version['profile_ulid'] ?? null)) {
+                $profiles[$version['ulid']] = $version['profile_ulid'];
+            }
+        }
+
+        return $profiles;
+    }
+
+    /**
      * The subject each element that already exists in the destination (the same ulid) has there.
      *
      * @param  list<array{domain: string, index: int, ulid: string, name: string}>  $elements
@@ -357,7 +435,7 @@ final class SubjectAmbiguity
                 continue;
             }
 
-            foreach ($model::query()->withoutGlobalScopes()->where('organization_id', $destination->getKey())->whereIn('ulid', $ulids)->whereNotNull('subject_id')->get(['ulid', 'subject_id']) as $row) {
+            foreach ($model::query()->withoutGlobalScope('organization')->where('organization_id', $destination->getKey())->whereIn('ulid', $ulids)->whereNotNull('subject_id')->get(['ulid', 'subject_id']) as $row) {
                 $found[$domain.':'.$row->ulid] = (int) $row->subject_id;
             }
         }
@@ -366,15 +444,15 @@ final class SubjectAmbiguity
     }
 
     /**
-     * The one candidate the set belongs to for certain, or null.
+     * The one candidate the set belongs to for certain (rule 1), or null.
      *
-     * @param  list<array{domain: string, index: int, ulid: string, name: string}>  $component
+     * @param  list<array{domain: string, index: int, ulid: string, name: string}>  $set
      * @param  array<string, array<string, mixed>>  $candidates
      * @param  array<string, int>  $existingSubjects
      */
-    private function automaticCandidate(array $component, array $candidates, array $existingSubjects): ?string
+    private function byExisting(array $set, array $candidates, array $existingSubjects): ?string
     {
-        $subjectIds = array_values(array_unique(array_filter(array_map(fn (array $element): ?int => $existingSubjects[$element['domain'].':'.$element['ulid']] ?? null, $component))));
+        $subjectIds = array_values(array_unique(array_filter(array_map(fn (array $element): ?int => $existingSubjects[$element['domain'].':'.$element['ulid']] ?? null, $set))));
 
         if (count($subjectIds) !== 1) {
             return null;
@@ -383,6 +461,58 @@ final class SubjectAmbiguity
         $matching = array_keys(array_filter($candidates, fn (array $candidate): bool => $candidate['existing_id'] === $subjectIds[0]));
 
         return count($matching) === 1 ? $matching[0] : null;
+    }
+
+    /**
+     * The sets that, taken to the same subject, would put two elements with the same identity there (what the
+     * database would refuse halfway through the restore): set index => the reason, in the teacher's words.
+     *
+     * @param  list<array{key: string, elements: list<array{domain: string, index: int, ulid: string, name: string}>, automatic: string|null, reason: string|null}>  $sets
+     * @param  array<int, string|null>  $resolution
+     * @param  array<string, mixed>  $canonical
+     * @return array<int, string>
+     */
+    private function collisions(array $sets, array $resolution, array $canonical): array
+    {
+        /** @var array<string, array{what: string, sets: list<int>}> $seen */
+        $seen = [];
+
+        foreach ($sets as $index => $set) {
+            $choice = $resolution[$index] ?? null;
+
+            if ($choice === null || $choice === self::SKIP) {
+                continue;
+            }
+
+            foreach ($set['elements'] as $element) {
+                $row = $canonical[$element['domain']][$element['index']];
+                $year = (string) ($row['academic_year_ulid'] ?? $row['academic_year'] ?? '');
+                [$what, $identity] = match ($element['domain']) {
+                    'domains' => ['o domínio «'.($row['name'] ?? '').'»', mb_strtolower((string) ($row['code'] ?? ''))],
+                    'assessment_profiles' => ['o perfil «'.($row['name'] ?? '').'»', $year.'|'.mb_strtolower((string) ($row['name'] ?? ''))],
+                    default => ['a turma «'.($row['label'] ?? '').'»', $year.'|'.mb_strtolower((string) ($row['label'] ?? ''))],
+                };
+                $key = $choice."\0".$element['domain']."\0".$identity;
+                $seen[$key]['what'] = $what;
+                $seen[$key]['sets'][] = $index;
+            }
+        }
+
+        $colliding = [];
+
+        foreach ($seen as $entry) {
+            $indexes = array_values(array_unique($entry['sets']));
+
+            if (count($indexes) < 2) {
+                continue;
+            }
+
+            foreach ($indexes as $index) {
+                $colliding[$index] = (string) __('Duas escolhas juntam na mesma disciplina elementos que não podem ficar juntos (:what aparece nos dois). Escolha disciplinas diferentes ou não restaure um deles.', ['what' => $entry['what']]);
+            }
+        }
+
+        return $colliding;
     }
 
     /**
@@ -400,14 +530,15 @@ final class SubjectAmbiguity
     }
 
     /**
-     * What the teacher needs to decide, and nothing else: the classes (year, number of students), the
-     * profiles and the domains of the set. Never a student's name.
+     * What the teacher needs to decide, and nothing else: the classes (year, number of students, the profile
+     * they use), the profiles (year, the classes that use them) and the domains of the set. Never a student's
+     * name.
      *
-     * @param  list<array{domain: string, index: int, ulid: string, name: string}>  $component
+     * @param  list<array{domain: string, index: int, ulid: string, name: string}>  $set
      * @param  array<string, mixed>  $canonical
      * @return array<string, mixed>
      */
-    private function describeComponent(string $key, array $component, array $canonical, ?string $automatic, ?string $choice): array
+    private function describeSet(string $key, array $set, array $canonical, ?string $automatic, ?string $choice): array
     {
         $studentsByClass = [];
 
@@ -417,23 +548,47 @@ final class SubjectAmbiguity
             }
         }
 
+        $profileOfVersion = $this->profileOfVersion($canonical);
+        $profileNames = [];
+
+        foreach ($canonical['assessment_profiles'] ?? [] as $profile) {
+            if (is_array($profile) && is_string($profile['ulid'] ?? null)) {
+                $profileNames[$profile['ulid']] = (string) ($profile['name'] ?? '');
+            }
+        }
+
+        $classesOfProfile = [];
+
+        foreach ($canonical['classes'] ?? [] as $class) {
+            $profile = is_array($class) ? ($profileOfVersion[(string) ($class['assessment_profile_version_ulid'] ?? '')] ?? null) : null;
+
+            if ($profile !== null) {
+                $classesOfProfile[$profile][] = (string) ($class['label'] ?? '');
+            }
+        }
+
         $rowOf = fn (array $element): array => $canonical[$element['domain']][$element['index']];
+        $year = fn (array $row): ?string => is_string($row['academic_year'] ?? null) ? $row['academic_year'] : null;
 
         return [
             'key' => $key,
             // Como ficou resolvido sem o professor: 'existing' (já existe nesta conta) ou 'elimination'; null = escolha.
             'automatic' => $automatic,
             'choice' => $choice,
-            'classes' => array_values(array_map(fn (array $element): array => [
-                'label' => (string) ($rowOf($element)['label'] ?? ''),
-                'academic_year' => is_string($rowOf($element)['academic_year'] ?? null) ? $rowOf($element)['academic_year'] : null,
-                'students' => (int) ($studentsByClass[$element['ulid']] ?? 0),
-            ], array_filter($component, fn (array $element): bool => $element['domain'] === 'classes'))),
+            'classes' => array_values(array_map(function (array $element) use ($rowOf, $year, $studentsByClass, $profileOfVersion, $profileNames): array {
+                $row = $rowOf($element);
+                $profile = $profileOfVersion[(string) ($row['assessment_profile_version_ulid'] ?? '')] ?? null;
+
+                return [
+                    'label' => (string) ($row['label'] ?? ''), 'academic_year' => $year($row), 'students' => (int) ($studentsByClass[$element['ulid']] ?? 0),
+                    'profile' => $profile === null ? null : ($profileNames[$profile] ?? null),
+                ];
+            }, array_filter($set, fn (array $element): bool => $element['domain'] === 'classes'))),
             'profiles' => array_values(array_map(fn (array $element): array => [
-                'name' => (string) ($rowOf($element)['name'] ?? ''),
-                'academic_year' => is_string($rowOf($element)['academic_year'] ?? null) ? $rowOf($element)['academic_year'] : null,
-            ], array_filter($component, fn (array $element): bool => $element['domain'] === 'assessment_profiles'))),
-            'domains' => array_values(array_map(fn (array $element): string => (string) ($rowOf($element)['name'] ?? ''), array_filter($component, fn (array $element): bool => $element['domain'] === 'domains'))),
+                'name' => (string) ($rowOf($element)['name'] ?? ''), 'academic_year' => $year($rowOf($element)),
+                'classes' => $classesOfProfile[$element['ulid']] ?? [],
+            ], array_filter($set, fn (array $element): bool => $element['domain'] === 'assessment_profiles'))),
+            'domains' => array_values(array_map(fn (array $element): string => (string) ($rowOf($element)['name'] ?? ''), array_filter($set, fn (array $element): bool => $element['domain'] === 'domains'))),
         ];
     }
 

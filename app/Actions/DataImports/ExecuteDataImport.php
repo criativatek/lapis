@@ -148,6 +148,11 @@ class ExecuteDataImport
                 throw RestoreBlockedException::staleAnalysis();
             }
 
+            // Com disciplinas homónimas, a correspondência só vale contra a pré-visualização em que foi vista.
+            if ($plan['subject_ambiguities'] !== [] && $expectedFingerprint === null) {
+                throw RestoreBlockedException::staleAnalysis();
+            }
+
             if ($recover !== []) {
                 // A selection only means something against the preview it was made on.
                 if ($expectedFingerprint === null) {

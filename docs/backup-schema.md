@@ -456,26 +456,39 @@ turmas, os perfis ou os domínios apontam a disciplina só pelo nome (v60, v61 e
 
 - **Deteção, antes do restauro.** Um nome é ambíguo quando o ficheiro o dá a duas ou mais disciplinas (ou a
   nenhuma, tendo a conta duas ou mais com esse nome). Com uma só disciplina desse nome no ficheiro, não há nada a
-  decidir e nada muda. As candidatas são essas disciplinas do ficheiro e as da conta com o mesmo nome que nenhuma
-  delas já é (para se poder juntar o trabalho a uma disciplina que a conta já tem).
-- **Conjuntos.** Uma turma, o perfil da sua versão e os domínios desse perfil (e um domínio e o seu pai) têm a
-  mesma disciplina: resolvem-se juntos.
+  decidir e nada muda (decisão assumida: uma homónima diferente na conta não faz perguntar).
+- **Candidatas.** As disciplinas do ficheiro com esse nome que o restauro consegue usar (novas, ou que já existem na
+  conta — também as que lá existem com outros dados, que passam a ser a da conta) e as da conta com o mesmo nome que
+  nenhuma delas já é, do mesmo regime (escola ou Ensino Superior). Uma disciplina do ficheiro que não se consegue
+  usar (em conflito sem correspondência) nunca se oferece. As turmas da conta que se mostram para ajudar a decidir
+  são todas numa conta pessoal ou para o responsável; para os outros membros, só as suas.
+- **Conjuntos.** Um perfil, os domínios do perfil e o domínio-pai de um domínio têm forçosamente a mesma disciplina
+  e resolvem-se juntos. Uma turma é um conjunto sozinha: a aplicação deixa uma turma usar um perfil de outra
+  disciplina, por isso a turma e o perfil nunca se juntam por dedução.
 - **Regras automáticas, só as provadamente inequívocas.** (1) Se elementos do conjunto já existem na conta
   (o mesmo ulid) e apontam todos para a mesma disciplina, e ela é exatamente uma das candidatas, o conjunto é dela.
-  (2) Por exclusão: estas cópias só levavam disciplinas usadas; se, depois da regra 1, sobra um só conjunto por
-  resolver e uma só disciplina do ficheiro que nenhuma sequência aponta e nenhum conjunto resolvido usa, é dela.
-  O código da disciplina nas linhas e a regra «só uma das homónimas tem turmas» seriam seguros, mas estas cópias
-  não têm essa informação: não se inventam.
-- **O professor, só quando é indispensável.** A pré-visualização mostra «Disciplinas com o mesmo nome» e uma
-  janela com cada conjunto por resolver (turmas com o ano e o número de alunos, perfis, domínios) e as candidatas
-  (com o código e, se já existem na conta, as suas turmas). Escolhe uma disciplina ou «não restaurar estes
-  elementos». A escolha fica no instantâneo da importação (`subject_choices`, validada contra a análise atual) e
-  entra na impressão digital do plano: se o destino ou a escolha mudarem depois da pré-visualização, a confirmação
-  é recusada.
+  (2) Por exclusão, só com o ficheiro completo (nenhuma turma, perfil, domínio, sequência ou disciplina recusada na
+  validação): estas cópias só levavam disciplinas usadas; se sobra um só conjunto por resolver e uma só disciplina
+  do ficheiro com esse nome que nenhuma sequência aponta e nenhum conjunto resolvido usa — e o restauro a consegue
+  usar —, é dela. O código da disciplina nas linhas e a regra «só uma das homónimas tem turmas» seriam seguros, mas
+  estas cópias não têm essa informação: não se inventam.
+- **O professor, só quando é indispensável.** A pré-visualização mostra «Disciplinas com o mesmo nome» e uma janela
+  com cada conjunto por resolver (turmas com o ano, o número de alunos e o perfil que usam; perfis com o ano, as
+  turmas que os usam e os domínios) e as candidatas (com o código e, se já existem na conta, as suas turmas).
+  Escolhe uma disciplina ou «não restaurar estes elementos» (os alunos de uma turma que não se restaura continuam a
+  ser restaurados, sem essa turma — está dito na janela). A escolha fica no instantâneo da importação
+  (`subject_choices`, validada contra a análise atual, gravada sob bloqueio e só numa importação ainda por
+  confirmar) e entra na impressão digital do plano: se o destino ou a escolha mudarem depois da pré-visualização, a
+  confirmação é recusada; e, havendo homónimas, a confirmação exige essa impressão digital.
+- **Junções impossíveis.** Dois conjuntos levados para a mesma disciplina com elementos que lá teriam a mesma
+  identidade (o mesmo código de domínio, o mesmo perfil no mesmo ano, a mesma turma no mesmo ano) voltam a ficar por
+  decidir, com o motivo — a base de dados recusá-los-ia a meio do restauro.
 - **Nunca ao acaso, e nada a meio.** Enquanto houver um conjunto por decidir, o restauro inteiro fica bloqueado
   (`subject_pending`; o executor recusa antes de escrever). Um conjunto «não restaurar» fica recusado com o motivo;
-  o resto restaura-se. Cancelar a importação não deixa nada gravado.
-- **Sem passo a mais** para quem não tem disciplinas homónimas, e uma cópia com `subject_ulid` nunca pergunta.
+  o resto restaura-se. Uma disciplina homónima do ficheiro que, depois das escolhas, nenhuma linha usa não é criada.
+  Cancelar a importação não deixa nada gravado.
+- **Sem passo a mais** para quem não tem disciplinas homónimas, e uma cópia com `subject_ulid` nunca pergunta. Um
+  grupo resolvido só pelas regras automáticas aparece numa linha informativa, sem pedir nada.
 
 **O papel na turma conta também para o que já existe.** Uma inscrição ou uma turma que já existe no destino só
 recebe estas linhas se quem restaura puder escrever nela: a mesma recusa das turmas do ficheiro (arquivada, só

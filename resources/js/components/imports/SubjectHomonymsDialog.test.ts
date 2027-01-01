@@ -70,12 +70,15 @@ function group(
                 automatic: null,
                 choice: null,
                 classes: [
-                    { label: '7.º A', academic_year: '2026/2027', students: 2 },
+                    {
+                        label: '7.º A',
+                        academic_year: '2026/2027',
+                        students: 2,
+                        profile: 'Matemática 7.º ano',
+                    },
                 ],
-                profiles: [
-                    { name: 'Matemática 7.º ano', academic_year: '2026/2027' },
-                ],
-                domains: ['Conhecimentos', 'Raciocínio'],
+                profiles: [],
+                domains: [],
             },
             {
                 key: 'elements-2',
@@ -112,13 +115,16 @@ describe('SubjectHomonymsDialog', () => {
         const text =
             find('[data-test="subject-homonyms-dialog"]')?.textContent ?? '';
 
-        expect(text).toContain('«Matemática»: 3 disciplinas com este nome');
+        expect(text).toContain('«Matemática»: 3 disciplinas possíveis');
+        expect(text).toContain('junta-os nessa disciplina');
         expect(text).toContain('Matemática (código MAT7)');
         expect(text).toContain('Já existe nesta conta — turmas 9.º X.');
         expect(text).toContain('Turma 7.º A');
         expect(text).toContain('2026/2027, 2 alunos');
-        expect(text).toContain('Perfil de avaliação «Matemática 7.º ano»');
-        expect(text).toContain('Domínios: Conhecimentos, Raciocínio');
+        expect(text).toContain('usa o perfil «Matemática 7.º ano»');
+        expect(text).toContain(
+            'Os alunos da turma continuam a ser restaurados',
+        );
         expect(text).toContain('2025/2026, 1 aluno');
         expect(text).toContain('Não restaurar estes elementos');
         expect(text).toContain('Faltam 2 escolhas.');
@@ -180,6 +186,48 @@ describe('SubjectHomonymsDialog', () => {
         expect(
             find('[data-test="subject-homonyms-dialog"]')?.textContent,
         ).toContain('Falta 1 escolha.');
+    });
+
+    it('um perfil é um conjunto próprio, com os seus domínios e as turmas que o usam', async () => {
+        const withProfile = group();
+        withProfile.components = [
+            {
+                key: 'elements-3',
+                automatic: null,
+                choice: null,
+                classes: [],
+                profiles: [
+                    {
+                        name: 'Matemática 7.º ano',
+                        academic_year: '2026/2027',
+                        classes: ['7.º A'],
+                    },
+                ],
+                domains: ['Conhecimentos', 'Raciocínio'],
+            },
+        ];
+        await mountDialog([withProfile]);
+        const text =
+            find('[data-test="subject-set-elements-3"]')?.textContent ?? '';
+
+        expect(text).toContain('Perfil de avaliação «Matemática 7.º ano»');
+        expect(text).toContain('usado por 7.º A');
+        expect(text).toContain('Domínios: Conhecimentos, Raciocínio');
+        expect(text).not.toContain('Os alunos da turma');
+    });
+
+    it('mostra o motivo de uma junção impossível', async () => {
+        await mountDialog([
+            group({
+                problems: [
+                    'Duas escolhas juntam na mesma disciplina elementos que não podem ficar juntos.',
+                ],
+            }),
+        ]);
+
+        expect(
+            find('[data-test="subject-group-problems"]')?.textContent,
+        ).toContain('não podem ficar juntos');
     });
 
     it('não mostra grupos que não precisam de decisão', async () => {

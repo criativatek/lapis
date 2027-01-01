@@ -1126,6 +1126,9 @@ describe('imports/data/Preview — disciplinas com o mesmo nome', () => {
         expect(wrapper.find('[data-test="subject-homonyms"]').exists()).toBe(
             false,
         );
+        expect(
+            wrapper.find('[data-test="subject-homonyms-automatic"]').exists(),
+        ).toBe(true);
     });
 
     it('com uma decisão por tomar, explica, oferece a janela e não deixa importar', () => {
