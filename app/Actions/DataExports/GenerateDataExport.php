@@ -70,6 +70,7 @@ use App\Models\User;
 use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Services\Audit\AuditLog;
+use App\Services\Classes\ClassIdentityTones;
 use App\Services\Evidence\Followup\RecordFollowupExport;
 use App\Services\HigherEducation\Export\HigherEducationXlsxWriter;
 use App\Services\HigherEducation\HigherEducationUnitView;
@@ -516,6 +517,12 @@ class GenerateDataExport
             ->merge($profiles->pluck('subject_id'))->merge($domains->pluck('subject_id'))
             // Schema v62 — the subject of a lesson sequence.
             ->merge($completeness['references']['subject_ids'])->filter()->unique())->get();
+
+        // Schema v62 — numa conta pessoal, todas as disciplinas são do professor: também as que ainda não têm
+        // turma, perfil nem sequência. Numa instituição as disciplinas são da escola e só viajam as que a cópia usa.
+        if ($organization->isPersonal()) {
+            $subjects = $subjects->merge(Subject::query()->whereNotIn('id', $subjects->modelKeys())->get())->values();
+        }
         // Schema v62 — the exceptions to the school calendar of the years this file carries.
         $calendarExceptionRows = app(CompletenessBackupRows::class)->calendarExceptions($academicYears);
 
@@ -1984,6 +1991,8 @@ class GenerateDataExport
             'name' => $domain->name,
             'code' => $domain->code,
             'subject' => $domain->subject?->name,
+            // Schema v62 — a referência estável da disciplina: o nome não é único na conta.
+            'subject_ulid' => $domain->subject?->ulid,
             'parent_domain_ulid' => $this->domainUlid($domain->parent_domain_id, $refs),
             'sequence' => $domain->sequence,
             'is_active' => $domain->is_active,
@@ -2000,6 +2009,8 @@ class GenerateDataExport
             'academic_year' => $profile->academicYear?->label,
             'academic_year_ulid' => $profile->academicYear?->ulid,
             'subject' => $profile->subject?->name,
+            // Schema v62 — a referência estável da disciplina: o nome não é único na conta.
+            'subject_ulid' => $profile->subject?->ulid,
             'grade_levels' => $profile->gradeLevels->pluck('grade_level')->all(),
             'is_institutional_template' => $profile->is_institutional_template,
             // Um perfil arquivado continua arquivado depois do restauro (schema v30).
@@ -2068,9 +2079,10 @@ class GenerateDataExport
 
     /**
      * @param  BackupRefs  $refs
+     * @param  array<int, string>  $tones  class_id => the exporter's colour for the class (ClassIdentityTones)
      * @return array<string, mixed>
      */
-    protected function classRow(SchoolClass $class, array $refs): array
+    protected function classRow(SchoolClass $class, array $refs, array $tones = []): array
     {
         return [
             'ulid' => $class->ulid,
@@ -2078,10 +2090,18 @@ class GenerateDataExport
             // Novo na v8. Sem ele uma turma de apoio restaurada voltava
             // silenciosamente a ser uma turma normal.
             'is_support_class' => $class->is_support_class,
+            // Schema v62 — o ano de escolaridade da turma (7.º, 10.º…); sem ele a turma restaurada perdia-o.
+            'grade_level' => $class->grade_level,
             'status' => $class->status->value,
+            // Schema v62 — a data de arquivo: sem ela, uma turma arquivada voltava como ativa.
+            'archived_at' => $class->archived_at?->toIso8601String(),
+            // Schema v62 — a cor que o exportador deu à turma (cada professor tem a sua).
+            'identity_tone' => $tones[$class->getKey()] ?? null,
             'academic_year' => $class->academicYear->label,
             'academic_year_ulid' => $class->academicYear->ulid,
             'subject' => $class->subject?->name,
+            // Schema v62 — a referência estável da disciplina: o nome não é único na conta.
+            'subject_ulid' => $class->subject?->ulid,
             'assessment_profile_version_ulid' => $class->assessment_profile_version_id === null
                 ? null
                 : $refs['profileVersionsById']->get($class->assessment_profile_version_id)?->ulid,
@@ -2108,6 +2128,14 @@ class GenerateDataExport
             'scale' => $this->scaleRefById($instrument->scale_id, $refs),
             'weight' => $instrument->weight,
             'allow_bonus' => $instrument->allow_bonus,
+            // Schema v62 — as notas internas, a anulação (motivo, data e o estado a que a reversão volta) e a
+            // data da correção concluída. Sem o estado anterior, reverter a anulação de um elemento restaurado
+            // deixava-o sem estado.
+            'internal_notes' => $instrument->internal_notes,
+            'cancellation_reason' => $instrument->cancellation_reason,
+            'cancelled_at' => $instrument->cancelled_at?->toIso8601String(),
+            'status_before_cancellation' => $instrument->status_before_cancellation,
+            'completed_at' => $instrument->completed_at?->toIso8601String(),
         ];
     }
 
@@ -2264,7 +2292,7 @@ class GenerateDataExport
      * Schema v34 — a support student as it travels in the file: ulid, pseudonym
      * and (while the exporter may still read it) the identification they chose.
      *
-     * @return array{ulid: string, pseudonym_code: string, display_name: string|null}
+     * @return array{ulid: string, pseudonym_code: string, display_name: string|null, birth_date: string|null}
      */
     protected function supportStudentBlock(Student $student): array
     {
@@ -2272,6 +2300,8 @@ class GenerateDataExport
             'ulid' => $student->ulid,
             'pseudonym_code' => $student->pseudonym_code,
             'display_name' => isset($this->readableSupportStudents[$student->getKey()]) ? $student->identity?->display_name : null,
+            // Schema v62 — the date of birth, under the same rule as the name.
+            'birth_date' => isset($this->readableSupportStudents[$student->getKey()]) ? $student->identity?->birth_date?->toDateString() : null,
         ];
     }
 
@@ -2311,6 +2341,8 @@ class GenerateDataExport
                     'ulid' => $student->ulid,
                     'pseudonym_code' => $student->pseudonym_code,
                     'display_name' => $identifiable ? $student->identity?->display_name : null,
+                    // Schema v62 — the date of birth, under the same rule as the name.
+                    'birth_date' => $identifiable ? $student->identity?->birth_date?->toDateString() : null,
                 ],
                 // The principal one (the first of the list) — kept for readers of a backup ≤44.
                 'responsibility' => $accompaniment->responsibility->value,
@@ -2759,6 +2791,14 @@ class GenerateDataExport
             'concluded_on' => $intervention->concluded_on?->toDateString(),
             'review_on' => $intervention->review_on?->toDateString(),
             'available_for_reports' => $intervention->available_for_reports,
+            // Schema v62 — «destacar no relatório»: sem ele a estratégia restaurada deixava de ser citada nos relatórios.
+            'include_in_report' => $intervention->include_in_report,
+            // Schema v62 — o que o formulário da estratégia regista e as medidas ancoradas já levavam.
+            'intervention_type_label' => $intervention->intervention_type_label,
+            'purpose' => $intervention->purpose?->value,
+            'frequency' => $intervention->frequency,
+            'tracking_indicator' => $intervention->tracking_indicator,
+            'origin' => $intervention->origin?->value,
             'support_measure_level' => $intervention->support_measure_level,
             'support_measure_code' => $intervention->support_measure_code,
             'evaluation_adaptation_code' => $intervention->evaluation_adaptation_code,
@@ -3257,6 +3297,8 @@ class GenerateDataExport
         $evaluationSheetExports ??= new Collection;
         $assessmentMoments ??= new Collection;
         $adaptationExceptions ??= new Collection;
+        // Schema v62 — a cor que o exportador deu a cada turma (cada professor tem a sua).
+        $tones = app(ClassIdentityTones::class)->forTeacher((int) $user->getKey(), $classes->pluck('id')->all());
 
         // Estudantes com inscrições em anos do Ensino Superior: os únicos cujo número de processo viaja (v56).
         $higherClassIds = $classes->filter(fn (SchoolClass $class): bool => $class->academicYear->education_level === EducationLevel::Higher)->pluck('id')->flip();
@@ -3354,7 +3396,7 @@ class GenerateDataExport
             'profile_version_domains' => $profileVersions->flatMap(fn (AssessmentProfileVersion $version): array => $this->profileVersionDomainRows($version, $refs))->values(),
             'profile_version_periods' => $profileVersions->flatMap(fn (AssessmentProfileVersion $version): array => $this->profileVersionPeriodRows($version, $refs))->values(),
 
-            'classes' => $classes->map(fn (SchoolClass $class): array => $this->classRow($class, $refs))->values(),
+            'classes' => $classes->map(fn (SchoolClass $class): array => $this->classRow($class, $refs, $tones))->values(),
             // Schema v56 — `school_number` SÓ para estudantes com inscrições em anos do Ensino Superior (no superior o
             // número é a chave da importação de listas). A cópia escolar fica igual: um estudante só da escola não o leva.
             'students' => $students->map(function (Student $student) use ($higherStudentIds): array {
