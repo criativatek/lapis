@@ -389,7 +389,7 @@ class DataImportController extends Controller
             ];
 
             // A restore that only brings photos (a photo lost since the copy) is a restore.
-            if ($images !== null && ($images['photos'] > 0 || $images['logo']) && $plan['blocking'] === []) {
+            if ($images !== null && ($images['photos'] > 0 || $images['logo']) && $plan['blocking'] === [] && $plan['subject_pending'] === 0) {
                 $plan['can_confirm'] = true;
             }
         }

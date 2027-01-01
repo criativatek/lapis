@@ -17,9 +17,10 @@ use ZipArchive;
  *   imagens/alunos/<ulid do aluno>.jpg  uma por aluno (jpg, png ou webp, como foi carregada)
  *   imagens/logotipo.png                o logótipo (png, jpg ou webp)
  *
- * Uma versão ANTERIOR da aplicação recusa uma cópia com imagens (conta-as nos seus limites de
- * tamanho e de entradas); uma cópia sem imagens não muda. Numa reposição de código para uma
- * versão anterior, as cópias com fotografias só voltam a restaurar-se com esta.
+ * Uma versão ANTERIOR da aplicação ignora as imagens se a cópia couber nos limites dela (500
+ * entradas, 20 MB por entrada, 50 MB no total) e recusa a cópia se não couber; uma cópia sem
+ * imagens não muda. Numa reposição de código para uma versão anterior, as cópias que não
+ * couberem nesses limites só voltam a restaurar-se com esta.
  *
  * OS LIMITES. A folha de cálculo, o JSON e os PDF continuam dentro dos 50 MB que o restauro lê
  * (`ReadBackupUpload::MAX_TOTAL_UNCOMPRESSED_BYTES`); as imagens contam à parte, com os limites
