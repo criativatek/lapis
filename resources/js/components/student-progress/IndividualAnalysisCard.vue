@@ -27,9 +27,9 @@ const own = (result: IndividualAnalysisPanel['result']): Reading | null =>
     result?.enrollment_ulid === props.panel.enrollment_ulid ? result : null;
 
 const running = ref(false);
-const period = ref('');
-const domains = ref<string[]>([]);
-const withClass = ref(false);
+const period = ref(props.panel.choice.period);
+const domains = ref<string[]>([...props.panel.choice.domains]);
+const withClass = ref(props.panel.choice.with_class);
 const reading = ref<Reading | null>(own(props.panel.result));
 const draft = ref<string | null>(null);
 const editing = ref(false);
@@ -45,9 +45,9 @@ watch(
     () => props.panel.enrollment_ulid,
     () => {
         reading.value = own(props.panel.result);
-        period.value = '';
-        domains.value = [];
-        withClass.value = false;
+        period.value = props.panel.choice.period;
+        domains.value = [...props.panel.choice.domains];
+        withClass.value = props.panel.choice.with_class;
         reset();
     },
 );
@@ -65,11 +65,44 @@ watch(
     },
 );
 
-const selection = computed(() => props.panel.selections.find((choice) => choice.value === period.value) ?? props.panel.selections[0] ?? null);
+// The evidence on screen is the server's reading of the choice: asked for again whenever it changes.
+watch([period, domains, withClass], () => {
+    const { choice } = props.panel;
 
-const chosenDomains = computed(() => props.panel.domains.filter((domain) => domains.value.includes(domain.ulid)).map((domain) => domain.name));
+    if (period.value === choice.period && withClass.value === choice.with_class && domains.value.join(',') === choice.domains.join(',')) {
+        return;
+    }
 
-const canRun = computed(() => props.panel.available && (selection.value?.evidence.has_evidence ?? false));
+    router.reload({
+        only: ['individualAnalysis'],
+        data: { analise_periodo: period.value, analise_dominios: domains.value.join(','), analise_turma: withClass.value ? '1' : '0' },
+    });
+});
+
+const canRun = computed(() => props.panel.available && (props.panel.preview?.has_evidence ?? false));
+
+const BLOCKED = 'Algumas frases foram retiradas por não cumprirem as regras.';
+
+const blocks = computed(() => {
+    const analysis = reading.value?.analysis;
+
+    if (!analysis) {
+        return [];
+    }
+
+    return [
+        {
+            title: '2. Progressos',
+            lines: analysis.progress,
+            empty: analysis.progress_withheld ? BLOCKED : 'Sem progressos a assinalar nesta seleção.',
+        },
+        {
+            title: '3. Aspetos a consolidar',
+            lines: analysis.to_consolidate,
+            empty: analysis.consolidate_withheld ? BLOCKED : 'Nada a assinalar nesta seleção.',
+        },
+    ];
+});
 
 const factText = (evidence: IndividualAnalysisEvidence, id: string): string =>
     evidence.groups.flatMap((group) => group.facts).find((fact) => fact.id === id)?.text ?? '';
@@ -83,21 +116,18 @@ const plainText = computed(() => {
     }
 
     const { analysis, evidence } = value;
-    const cited = (lines: Reading['analysis']['progress'], empty: string) =>
-        lines.length === 0
-            ? [empty]
-            : lines.flatMap((line) => [`- Interpretação possível: ${line.text}`, ...line.facts.map((id) => `  Com base em: ${factText(evidence, id)}`)]);
+    const cited = (block: (typeof blocks.value)[number]) =>
+        block.lines.length === 0
+            ? [block.empty]
+            : block.lines.flatMap((line) => [`- Interpretação possível: ${line.text}`, ...line.facts.map((id) => `  Com base em: ${factText(evidence, id)}`)]);
 
     return [
+        `Leitura de: ${evidence.scope}`,
+        '',
         '1. Síntese do desempenho',
         analysis.summary ? `Interpretação possível: ${analysis.summary}` : 'Sem síntese.',
         '',
-        '2. Progressos',
-        ...cited(analysis.progress, 'Sem progressos a assinalar.'),
-        '',
-        '3. Aspetos a consolidar',
-        ...cited(analysis.to_consolidate, 'Nada a assinalar.'),
-        '',
+        ...blocks.value.flatMap((block) => [block.title, ...cited(block), '']),
         '4. Evidências que fundamentam (factos calculados pelo Lapispro)',
         ...evidence.groups.flatMap((group) => [`${group.title}:`, ...group.facts.map((fact) => `- ${fact.text}`)]),
         '',
@@ -122,7 +152,7 @@ function run(): void {
         return;
     }
 
-    reset();
+    // Edits stay on screen until a new reading actually arrives.
     router.post(
         props.panel.action,
         { period: period.value || null, domains: domains.value, with_class: withClass.value },
@@ -200,20 +230,20 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
             {{ unavailableMessage }}
         </p>
 
-        <template v-if="selection">
-            <label class="mt-3 block max-w-xs space-y-1 text-xs">
+        <template v-if="panel.preview">
+            <label v-if="panel.periods.length > 1" class="mt-3 block max-w-xs space-y-1 text-xs">
                 <span class="font-medium">O que analisar</span>
                 <NativeSelect v-model="period" class="h-11 sm:h-9" data-test="individual-analysis-period">
-                    <option v-for="choice in panel.selections" :key="choice.value" :value="choice.value">{{ choice.label }}</option>
+                    <option value="">Todo o ano</option>
+                    <option v-for="choice in panel.periods" :key="choice.ulid" :value="choice.ulid">{{ choice.label }}</option>
                 </NativeSelect>
             </label>
 
             <p class="mt-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground" data-test="individual-analysis-reach">
-                {{ selection.evidence.reach }}
-                <template v-if="chosenDomains.length"> O pedido leva só: {{ chosenDomains.join(', ') }}.</template>
+                {{ panel.preview.reach }} Leitura de: {{ panel.preview.scope }}.
             </p>
 
-            <details v-if="canRun" class="mt-2 text-sm">
+            <details v-if="panel.available" class="mt-2 text-sm">
                 <summary :class="SUMMARY">Opções: domínios e turma</summary>
                 <div class="mt-2 space-y-3">
                     <fieldset v-if="panel.domains.length > 1">
@@ -228,8 +258,7 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                     <label class="flex items-center gap-2 text-xs" :class="TOUCH">
                         <input v-model="withClass" type="checkbox" class="size-4 shrink-0 accent-primary" data-test="individual-analysis-class" />
                         <span>
-                            Incluir a média da turma. Só segue quando há pelo menos 5 alunos com resultado, arredondada e sem
-                            contagens.
+                            Incluir a média da turma. Só segue quando há pelo menos 5 alunos com resultado, sem contagens.
                         </span>
                     </label>
                 </div>
@@ -252,6 +281,8 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
             </div>
 
             <div v-if="reading" class="mt-4 space-y-5 border-t border-border/60 pt-4" data-ai-generated="true" data-test="individual-analysis-result">
+                <p class="text-xs text-muted-foreground" data-test="individual-analysis-scope">Leitura de: {{ reading.evidence.scope }}</p>
+
                 <!-- Once edited, the edited text IS the reading: the blocks would show something a copy no longer carries. -->
                 <div v-if="editing || edited" class="space-y-2">
                     <label class="text-xs font-medium" for="analise-evolucao-texto">Texto da análise (é este que é copiado)</label>
@@ -268,10 +299,7 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                         <p v-else class="mt-1 text-sm text-muted-foreground">Sem síntese nesta resposta.</p>
                     </div>
 
-                    <div v-for="block in [
-                        { title: '2. Progressos', lines: reading.analysis.progress, empty: 'Sem progressos a assinalar nesta seleção.' },
-                        { title: '3. Aspetos a consolidar', lines: reading.analysis.to_consolidate, empty: 'Nada a assinalar nesta seleção.' },
-                    ]" :key="block.title">
+                    <div v-for="block in blocks" :key="block.title">
                         <h3 :class="HEADING">{{ block.title }}</h3>
                         <p v-if="block.lines.length === 0" class="mt-1 text-sm text-muted-foreground">{{ block.empty }}</p>
                         <ul v-else class="mt-1 space-y-2">
@@ -337,16 +365,16 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
             </div>
         </div>
 
-        <details v-if="selection && !reading" class="mt-2">
+        <details v-if="panel.preview" class="mt-2">
             <summary :class="SUMMARY">Ver as evidências e as limitações desta seleção (sem IA)</summary>
-            <details v-for="group in selection.evidence.groups" :key="group.title" class="ml-2">
+            <details v-for="group in panel.preview.groups" :key="group.title" class="ml-2">
                 <summary :class="SUMMARY">{{ group.title }} ({{ group.facts.length }})</summary>
                 <ul class="space-y-1">
                     <li v-for="fact in group.facts" :key="fact.id" class="text-xs">{{ fact.text }}</li>
                 </ul>
             </details>
             <ul class="mt-2 space-y-1 border-t border-border/60 pt-2">
-                <li v-for="(limitation, index) in selection.evidence.limitations" :key="index" class="text-xs text-muted-foreground">{{ limitation }}</li>
+                <li v-for="(limitation, index) in panel.preview.limitations" :key="index" class="text-xs text-muted-foreground">{{ limitation }}</li>
             </ul>
         </details>
     </section>

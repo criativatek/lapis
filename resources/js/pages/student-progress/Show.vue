@@ -875,8 +875,8 @@ const individualAnalysisUnavailableMessage = computed(() => {
         return 'A análise da evolução com IA não está incluída no plano desta organização.';
     }
 
-    if (reason === 'not_assessor') {
-        return 'Só quem avalia esta turma pode pedir a análise com IA.';
+    if (reason === 'read_only') {
+        return 'Só o titular ou um coprofessor desta turma pode pedir a análise com IA.';
     }
 
     if (reason === 'off') {

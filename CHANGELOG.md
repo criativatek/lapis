@@ -36,10 +36,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   consolidar, evidências, estratégias sugeridas e limitações; o professor edita, copia ou descarta, e nada é gravado.
 - Os cálculos são do Lapispro. O pedido leva factos numerados sem nome, turma, datas, texto escrito pelo professor,
   registos, medidas ou intervenções; a média da turma só segue se for pedida e houver pelo menos 5 alunos com
-  resultado, arredondada e sem contagens.
+  resultado, com uma casa decimal como no resto da aplicação e sem contagens.
 - Caso de uso próprio, com interruptor próprio, fechado a todas as organizações exceto a de demonstração interna. A
   síntese de acompanhamento continua fechada.
-- Só quem avalia a turma pode pedir a análise. Faltas são ditas como faltas e nunca lidas como resultados.
+- Só o titular ou um coprofessor da turma pode pedir a análise; quem a observa não. Faltas são ditas como faltas;
+  quando a regra do perfil as conta como zero, os valores incluem-nas e a leitura diz isso.
 - Conta de demonstração: turmas 8.º A (três momentos) e 8.º B (um só aluno), acrescentadas ao correr de novo o comando.
 
 ## [0.335.24] — 2027-01-01

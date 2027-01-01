@@ -31,8 +31,8 @@ class StudentResultsAnalysisController extends Controller
     public function __invoke(Request $request, SchoolClass $class, Enrollment $enrollment): RedirectResponse
     {
         Gate::authorize('view', $class);
-        // Asking spends requests: only who assesses the class, not who merely reads it.
-        Gate::authorize('assess', $class);
+        // Asking spends requests: not for who only observes the class.
+        Gate::authorize('requestAiReading', $class);
         abort_if((int) $enrollment->class_id !== (int) $class->getKey(), 404);
 
         $validated = $request->validate([

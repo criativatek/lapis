@@ -36,6 +36,7 @@ final readonly class ResultsEvidence
      * @param  array<string, string>  $references  neutral reference => the name on screen
      * @param  list<array{reference: string, title: string, type: string, applied_on: string, result: string|null}>  $elements
      * @param  bool  $filtered  the teacher restricted the periods or domains
+     * @param  string  $scope  what was chosen, in the teacher's words; never sent
      */
     public function __construct(
         public ?string $subject,
@@ -47,6 +48,7 @@ final readonly class ResultsEvidence
         public int $elementsWithResult,
         public int $comparableMoments,
         public bool $filtered = false,
+        public string $scope = '',
     ) {}
 
     /** One element with a result is enough for a descriptive reading. */
@@ -151,30 +153,41 @@ final readonly class ResultsEvidence
      * What the screen shows, with or without an answer from an engine: the
      * facts grouped by what they are about.
      *
-     * @return array{groups: list<array{title: string, facts: list<array{id: string, text: string}>}>, limitations: list<string>, elements: list<array{reference: string, title: string, type: string, applied_on: string, result: string|null}>, reach: string, has_evidence: bool}
+     * @return array{groups: list<array{title: string, facts: list<array{id: string, text: string}>}>, limitations: list<string>, elements: list<array{reference: string, title: string, type: string, applied_on: string, result: string|null}>, reach: string, has_evidence: bool, scope: string}
      */
     public function forScreen(): array
     {
-        $groups = ['Resultado global' => [], 'Domínios' => [], 'Elementos de avaliação' => [], 'Aprendizagens' => []];
+        // The overall line first, then one group per domain, what compares domains, elements and learnings.
+        $overall = [];
+        $domains = [];
+        $between = [];
+        $elements = [];
+        $learnings = [];
 
         foreach ($this->facts as $id => $text) {
-            $title = match (true) {
-                str_starts_with($text, 'Resultado global'), str_starts_with($text, 'Média da turma no ') => 'Resultado global',
-                str_starts_with($text, 'Elemento ') => 'Elementos de avaliação',
-                str_starts_with($text, 'Aprendizagem ') => 'Aprendizagens',
-                default => 'Domínios',
+            $fact = ['id' => $id, 'text' => $this->reveal($text)];
+            $subject = $this->subjectOf($id);
+
+            match (true) {
+                str_starts_with($text, 'Resultado global'), str_starts_with($text, 'Média da turma no ') => $overall[] = $fact,
+                str_starts_with($text, 'Elemento ') => $elements[] = $fact,
+                str_starts_with($text, 'Aprendizagem ') => $learnings[] = $fact,
+                $subject !== null => $domains[$subject][] = $fact,
+                preg_match('/^Média da turma em (.+?) no Momento/u', $text, $match) === 1 => $domains[$match[1]][] = $fact,
+                default => $between[] = $fact,
             };
-
-            $groups[$title][] = ['id' => $id, 'text' => $this->reveal($text)];
         }
 
-        $shown = [];
+        $groups = [['title' => 'Resultado global', 'facts' => $overall]];
 
-        foreach ($groups as $title => $facts) {
-            if ($facts !== []) {
-                $shown[] = ['title' => $title, 'facts' => $facts];
-            }
+        foreach ($domains as $domain => $facts) {
+            $groups[] = ['title' => $this->reveal((string) $domain), 'facts' => $facts];
         }
+
+        $groups[] = ['title' => 'Entre domínios', 'facts' => $between];
+        $groups[] = ['title' => 'Elementos de avaliação', 'facts' => $elements];
+        $groups[] = ['title' => 'Aprendizagens', 'facts' => $learnings];
+        $shown = array_values(array_filter($groups, fn (array $group): bool => $group['facts'] !== []));
 
         return [
             'groups' => $shown,
@@ -182,6 +195,7 @@ final readonly class ResultsEvidence
             'elements' => $this->elements,
             'reach' => $this->reach(),
             'has_evidence' => $this->hasEvidence(),
+            'scope' => $this->scope,
         ];
     }
 }

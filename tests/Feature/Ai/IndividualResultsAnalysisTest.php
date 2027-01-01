@@ -26,7 +26,6 @@ use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -346,18 +345,65 @@ class IndividualResultsAnalysisTest extends TestCase
     // ------------------------------------------------------------------ quem pode pedir
 
     #[Test]
-    public function someone_who_does_not_assess_the_class_cannot_spend_a_request(): void
+    public function an_observer_of_the_class_cannot_spend_a_request(): void
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
-        Gate::before(fn (User $user, string $ability): ?bool => $ability === 'assess' ? false : null);
+        DB::table('class_teachers')->where('class_id', $class->id)->update(['role' => 'observer']);
 
         $this->actingAs($this->demoUser)->get($this->page($class, $enrollment))
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('individualAnalysis.available', false)
-                ->where('individualAnalysis.reason', 'not_assessor')
+                ->where('individualAnalysis.reason', 'read_only')
                 ->etc());
         $this->actingAs($this->demoUser)->post($this->action($class, $enrollment))->assertForbidden();
         $this->assertNull($this->engine->lastRequest());
+    }
+
+    #[Test]
+    public function an_archived_class_stays_readable_by_who_teaches_it(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        DB::table('classes')->where('id', $class->id)->update(['status' => 'archived']);
+        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+
+        $this->actingAs($this->demoUser)->get($this->page($class, $enrollment))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('individualAnalysis.available', true)->etc());
+        $this->actingAs($this->demoUser)->post($this->action($class, $enrollment))->assertSessionHas('aiResults');
+    }
+
+    #[Test]
+    public function the_preview_describes_the_choice_of_period_domains_and_class(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        [$period, $algebra] = $this->in($this->demo, function () use ($class): array {
+            $options = app(BuildResultsEvidence::class)->options($class);
+
+            return [$options['periods'][0], array_column($options['domains'], 'ulid', 'name')['Álgebra']];
+        });
+
+        $this->actingAs($this->demoUser)
+            ->get($this->page($class, $enrollment)."?analise_periodo={$period['ulid']}&analise_dominios={$algebra},desconhecido&analise_turma=1")
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('individualAnalysis.choice', ['period' => $period['ulid'], 'domains' => [$algebra], 'with_class' => true])
+                ->where('individualAnalysis.preview.scope', $period['label'].', Álgebra, com média da turma')
+                ->etc());
+        $this->assertNull($this->engine->lastRequest());
+    }
+
+    #[Test]
+    public function a_missed_element_counted_as_zero_is_said_to_weigh_in_the_figures(): void
+    {
+        [$class] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 5);
+
+        $excluded = implode(' ', $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 5)->limitations);
+        $this->assertStringContainsString('Não são lidos como desempenho.', $excluded);
+        $this->assertStringNotContainsString('contam como zero no resultado', $excluded);
+
+        DB::table('assessment_profile_versions')->where('id', $class->assessment_profile_version_id)->update(['absence_mode' => 'zero_all']);
+
+        $counted = implode(' ', $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 5)->limitations);
+        $this->assertStringContainsString('contam como zero no resultado, segundo a regra configurada: os valores e as variações incluem essas faltas', $counted);
+        $this->assertStringNotContainsString('Não são lidos como desempenho.', $counted);
     }
 
     #[Test]
@@ -434,7 +480,7 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->assertNotEmpty($lines);
 
         foreach ($lines as $line) {
-            $this->assertMatchesRegularExpression('/^Média da turma( em .+)? no Momento \d: \d+ %\. O resultado (global do aluno|do aluno neste domínio) está (acima|abaixo|ao nível) dessa média \(aluno: \d+ %[^)]*\)\.$/u', $line);
+            $this->assertMatchesRegularExpression('/^Média da turma( em .+)? no Momento \d: \d+,\d %\. O resultado (global do aluno|do aluno neste domínio) está (acima|abaixo|ao nível) dessa média \(aluno: \d+,\d %\)\.$/u', $line);
         }
 
         $this->assertStringNotContainsString('Média da turma', implode(' ', $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1)->facts));

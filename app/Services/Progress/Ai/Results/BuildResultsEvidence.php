@@ -6,6 +6,7 @@ use App\Domain\Assessment\Bc;
 use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\Instrument;
+use App\Models\ResultState;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Services\Assessment\Advanced\BuildAssessmentTimeline;
@@ -197,6 +198,9 @@ class BuildResultsEvidence
 
         $comparable = count(array_filter($overall, fn (array $entry): bool => $entry['value'] !== null && $entry['comparable']));
 
+        // Whether an absence weighs in the figures as a zero, by the profile's own rule.
+        $countedAsZero = $this->absencesCountedAsZero($class, $enrollment, array_column($instruments['applicable'], 'instrument'));
+
         $limitations = $this->limitations(
             $overall,
             $moments,
@@ -208,7 +212,11 @@ class BuildResultsEvidence
             $withResultDomains,
             $learnings,
             $withClass && ! $this->mentionsClass($facts),
+            $countedAsZero,
         );
+
+        $chosenPeriod = $periodUlid === null ? 'Todo o ano' : (string) $class->academicYear->periods()->where('ulid', $periodUlid)->value('label');
+        $chosenDomains = $domainUlids === [] ? 'todos os domínios' : implode(', ', array_column($domains, 'name'));
 
         return new ResultsEvidence(
             subject: SubjectLabels::forAi($class->subject->name),
@@ -220,6 +228,7 @@ class BuildResultsEvidence
             elementsWithResult: $withResult,
             comparableMoments: $comparable,
             filtered: $periodUlid !== null || $domainUlids !== [],
+            scope: $chosenPeriod.', '.$chosenDomains.', '.($this->mentionsClass($facts) ? 'com média da turma' : 'sem média da turma'),
         );
     }
 
@@ -589,6 +598,24 @@ class BuildResultsEvidence
     }
 
     /**
+     * @param  list<Instrument>  $instruments
+     */
+    protected function absencesCountedAsZero(SchoolClass $class, Enrollment $enrollment, array $instruments): bool
+    {
+        $states = match ($class->profileVersion->absence_mode ?? null) {
+            'zero_all' => [ResultState::Absent->value, ResultState::AbsentJustified->value],
+            'zero_unjustified_only' => [ResultState::Absent->value],
+            default => [],
+        };
+
+        return $states !== [] && $instruments !== [] && StudentItemScore::query()
+            ->where('enrollment_id', $enrollment->getKey())
+            ->whereIn('instrument_id', array_map(fn (Instrument $instrument): int => (int) $instrument->getKey(), $instruments))
+            ->whereIn('result_state', $states)
+            ->exists();
+    }
+
+    /**
      * «Conteúdo ou aprendizagem» of the items this student was assessed on.
      *
      * The figure is the element formula applied to the items that share a
@@ -767,6 +794,7 @@ class BuildResultsEvidence
         int $domains,
         int $learnings,
         bool $classWithheld,
+        bool $countedAsZero,
     ): array {
         $limitations = [];
 
@@ -795,7 +823,13 @@ class BuildResultsEvidence
         }
 
         if ($absences > 0) {
-            $limitations[] = 'Elementos a que o aluno faltou: '.$absences.'. Não são lidos como desempenho.';
+            $limitations[] = 'Elementos a que o aluno faltou: '.$absences.($countedAsZero
+                ? '. São ditos como faltas.'
+                : '. Não são lidos como desempenho.');
+        }
+
+        if ($countedAsZero) {
+            $limitations[] = 'Há faltas que contam como zero no resultado, segundo a regra configurada: os valores e as variações incluem essas faltas.';
         }
 
         if ($withoutResult > 0) {

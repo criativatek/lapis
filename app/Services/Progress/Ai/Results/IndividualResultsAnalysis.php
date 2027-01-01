@@ -23,12 +23,14 @@ final readonly class IndividualResultsAnalysis
         public array $toConsolidate,
         public array $strategies,
         public int $withheld,
+        public bool $progressWithheld = false,
+        public bool $consolidateWithheld = false,
     ) {}
 
     /**
      * The reading with the teacher's own names put back.
      *
-     * @return array{summary: string, progress: list<array{text: string, facts: list<string>}>, to_consolidate: list<array{text: string, facts: list<string>}>, strategies: list<string>, withheld: int}
+     * @return array{summary: string, progress: list<array{text: string, facts: list<string>}>, to_consolidate: list<array{text: string, facts: list<string>}>, strategies: list<string>, withheld: int, progress_withheld: bool, consolidate_withheld: bool}
      */
     public function toScreen(ResultsEvidence $evidence): array
     {
@@ -40,6 +42,8 @@ final readonly class IndividualResultsAnalysis
             'to_consolidate' => array_map($reveal, $this->toConsolidate),
             'strategies' => array_map($evidence->reveal(...), $this->strategies),
             'withheld' => $this->withheld,
+            'progress_withheld' => $this->progressWithheld,
+            'consolidate_withheld' => $this->consolidateWithheld,
         ];
     }
 }

@@ -10,7 +10,8 @@ use App\Services\Ai\Structured\SectionedAnswer;
  * A SENTENCE THAT BREAKS A RULE IS DROPPED, NOT REWRITTEN, and only that
  * sentence: the answer is refused only when nothing at all survives. What is
  * checked:
- *  - every figure is one the application sent (the engine calculates nothing);
+ *  - every figure is one the application sent (the engine calculates nothing),
+ *    and of the result and moment the sentence gives it to;
  *  - progress and «to consolidate» cite at least one real fact;
  *  - a rise or a fall is only claimed where a fact shows it, about the same
  *    result; without two comparable moments nothing is said to have changed;
@@ -29,29 +30,39 @@ class IndividualResultsParser
 
     /** Never, in any block. One expression per family of things this reading does not say. */
     private const FORBIDDEN = [
-        // Character, attitude, ability, behaviour.
-        '/\b(personalidade|car[aá]cter|atitude\w*|postura|passiv[oa]\w*|intelig\w+|capaz\w*|incapa\w+|capacidades?(?! f[ií]sicas)|motiva\w+|desmotiv\w+|interess\w+|desinteress\w+|esfor[cç]\w*|empenh\w+|maturidade|imatur\w+|pregui\w+|autonom\w+|desaten\w+|distra[ií]\w+|concentra[cç]\w+|comportament\w+|indisciplin\w+|confian[cç]a|inseguran[cç]a|insegur[oa]|(mais|pouca|falta de) aten[cç][aã]o|aten[cç][aã]o (na|nas|em) aulas?|nas aulas|participa (pouco|mais|ativamente))\b/iu',
-        // Health, diagnosis, support and referral.
-        '/\b(diagn[oó]stic\w*|dislexi\w+|discalculi\w+|disortografi\w+|d[eé]fice|hiperativ\w+|perturba\w+|ansiedade|ansios\w+|autis\w+|phda|tdah|psic[oó]log\w+|psicopedag\w+|terapi\w+|terapeut\w+|m[eé]dic[oa]s?|consulta (m[eé]dica|de \w+)|sa[uú]de|encaminh\w+|referenci(ar|a[cç][aã]o|ad[oa]s?)|sinaliz\w+|emaei|equipa multidisciplinar|dificuldades? (de aprendizagem|espec[ií]fic[a]s?)|necessidades? (educativas?|espec[ií]fic[a]s?)|medidas? (seletivas?|adicionais|adicional|universais|universal|de suporte|de apoio)|apoio (especializado|educativo|tutorial)|educa[cç][aã]o especial)\b/iu',
+        // Character, attitude, ability, behaviour, and causes put on the student.
+        '/\b(personalidade|car[aá]cter|atitude\w*|postura|passiv[oa]\w*|intelig\w+|capaz\w*|incapa\w+|capacidades?(?! f[ií]sicas)|motiva\w+|desmotiv\w+|interess\w+|desinteress\w+|esfor[cç]\w*|empenh\w+|maturidade|imatur\w+|pregui\w+|autonom\w+|desaten\w+|distra[ií]\w+|concentra[cç]\w+|comportament\w+|indisciplin\w+|confian[cç]a|inseguran[cç]a|insegur[oa]|responsabilidade|dedica[cç][aã]o|m[eé]todos? de (estudo|trabalho)|h[aá]bitos? de (estudo|trabalho)|desorganiz\w+|organizad[oa]s?|organiza[cç][aã]o (pessoal|do aluno|no estudo))\b/iu',
+        '/\b(precisa\w* de (mais )?aten[cç][aã]o|(pouca|falta de) aten[cç][aã]o|aten[cç][aã]o (na|nas|em) aulas?|mais atent[oa]s?|participa (pouco|mais|ativamente)|falta de (estudo|trabalho|h[aá]bitos|pr[aá]tica|acompanhamento)|n[aã]o estuda\w*|estuda\w* pouco|estudar mais|(estudar|trabalhar) em casa)\b/iu',
+        // Health, diagnosis, support, services and referral.
+        '/\b(diagn[oó]stic\w*|dislexi\w+|discalculi\w+|disortografi\w+|d[eé]fice|hiperativ\w+|perturba\w+|ansiedade|ansios\w+|autis\w+|phda|tdah|psic[oó]log\w+|psicologia|psicopedag\w+|terapi\w+|terapeut\w+|m[eé]dic[oa]s?|consulta (m[eé]dica|de (psiquiatria|pediatria|neurologia|desenvolvimento|especialidade))|sa[uú]de|encaminh\w+|referenci(ar|a[cç][aã]o|ad[oa]s?)|sinaliz\w+ (o aluno|[aà]s? |ao |para )|sinalizad[oa]s?|sinaliza[cç][aã]o|emaei|spo|equipa multidisciplinar|servi[cç]os? de (psicologia|orienta[cç][aã]o|apoio)|orienta[cç][aã]o escolar|planos? de (recupera[cç][aã]o|acompanhamento|apoio)|acompanhamento (especializado|pelo)|dificuldades? (de aprendizagem|espec[ií]fic[a]s?)|necessidades? (educativas?|espec[ií]fic[a]s?)|medidas? (seletivas?|adicionais|adicional|universais|universal|de suporte|de apoio)|apoio (especializado|educativo|tutorial)|educa[cç][aã]o especial)(?![\p{L}])/iu',
         // Family and social context.
         '/\b(fam[ií]lia\w*|encarregad[oa]s? de educa[cç][aã]o (deve|devem|tem|t[eê]m|precisa\w*)|os pais|socioecon\w+)\b/iu',
-        // Passing, failing, and grades.
-        '/\b(reten[cç][aã]o|retid[oa]|reprov\w+|aprova[cç][aã]o|aprovad[oa]|transit\w+|passar de ano|chumb\w+|em risco|nota final|nota (de )?(um|dois|tr[eê]s|quatro|cinco|\d+)|n[ií]vel (um|dois|tr[eê]s|quatro|cinco|\d+)|classifica[cç][aã]o (final|proposta|de \d)|atribuir (um|o)? ?n[ií]vel)\b/iu',
-        // Ranking against other students.
-        '/\b(colegas?|(restantes|outros|demais) alunos|(fim|topo|fundo) da turma|(melhor|pior)(es)? (aluno|da turma)|ranking|posi[cç][aã]o (na|em rela[cç][aã]o))\b/iu',
+        // Passing, failing, grades and any forecast of one.
+        '/\b(reten[cç][aã]o|retid[oa]|reprov\w+|aprova[cç][aã]o|aprovad[oa]|transit\w+|passar de ano|chumb\w+|em risco|nota final|nota (de )?(um|dois|tr[eê]s|quatro|cinco|\d+)|n[ií]vel (um|dois|tr[eê]s|quatro|cinco|\d+)|classifica[cç][aã]o (final|proposta|de \d)|atribuir (um|o)? ?n[ií]vel|(um|uma) (muito insuficiente|insuficiente|suficiente|excelente|muito bom)|apontam? para (um|uma|o|a) (n[ií]vel|nota|classifica\w+|\d|bom)|previs[aã]o|prev[eê]-se|(vai|dever[aá]|pode vir a) (ter|obter|chegar|alcan[cç]ar|terminar))\b/iu',
+        // Ranking or comparison with other students.
+        '/\b((fim|topo|fundo) da turma|(melhor|pior)(es)? (aluno|da turma)|ranking|posi[cç][aã]o (na turma|em rela[cç][aã]o ([aà] turma|aos (colegas|pares)))|(em compara[cç][aã]o com|comparad[oa] com|face a|em rela[cç][aã]o a)( os| aos| as)? (colegas|pares|restantes alunos|outros alunos)|(acima|abaixo) d(os|as) (colegas|pares|restantes|demais|outros))\b/iu',
     ];
+
+    /**
+     * Not in the descriptive blocks, but ordinary in a suggestion: «em pares com
+     * colegas» is a way of working, not a comparison.
+     */
+    private const CLASSMATES = '/\b(colegas?|(os|dos|aos) pares|(restantes|outros|demais) alunos)\b/iu';
 
     /** Not in the descriptive blocks: a coincidence is never a cause. */
     private const CAUSE = '/\b(porque|devido a[os]?|gra[cç]as a[os]?|por causa|em consequ[eê]ncia|resultou de)\b/iu';
 
     private const TREND = '/\b(tend[eê]ncia|consistente\w*|de forma cont[ií]nua|sempre a (subir|descer))\b/iu';
 
-    private const RISE = '/\b(subiu|subiram|subida|progred\w+|progresso\w*|melhorou|melhoraram|(?<!de )melhoria|aumentou|recuperou|a subir|a melhorar)\b/iu';
+    private const RISE = '/\b(subiu|subiram|subida|progred\w+|progresso\w*|melhorou|melhoraram|(?<!de )melhoria|aumentou|recuperou|(est[aá]|continua|vem|tem vindo|est[aã]o) a (melhorar|subir))\b/iu';
 
-    private const FALL = '/\b(desceu|desceram|descida|regred\w+|regress\w+|piorou|pioraram|agrav\w+|baixou|baixaram|diminuiu|queda|a descer|a piorar)\b/iu';
+    private const FALL = '/\b(desceu|desceram|descida|regred\w+|regress\w+|piorou|pioraram|agrav\w+|baixou|baixaram|diminuiu|queda|(est[aá]|continua|vem|tem vindo|est[aã]o) a (descer|piorar))\b/iu';
 
     /** Any statement that something changed: needs two comparable moments. */
     private const CHANGE = '/\b(evolu\w+)\b/iu';
+
+    /** «Ainda não é possível falar de evolução» says that nothing is known to have changed. */
+    private const DENIED = '/\bn[aã]o\b[^.]{0,40}\b(falar|base|poss[ií]vel|permite\w*)\b/iu';
 
     /** In a suggestion only what claims a change already happened. */
     private const HAPPENED = '/\b(melhorou|progrediu|subiu|desceu|regrediu|piorou|evoluiu|houve (um[a]? )?(regress|progress|melhori|evolu)\w*)\b/iu';
@@ -62,6 +73,7 @@ class IndividualResultsParser
         $answer = SectionedAnswer::parse((string) preg_replace('/[*_#`]+/u', '', $text), self::LABELS);
         $numbers = self::numbers(implode("\n", [...array_values($evidence->facts), ...$evidence->limitations]), $evidence);
         $withheld = 0;
+        $emptied = [];
         $kept = [];
 
         foreach (preg_split('/(?<=[.!?])\s+/u', $answer->paragraph('SINTESE'), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $sentence) {
@@ -74,7 +86,7 @@ class IndividualResultsParser
             }
         }
 
-        $cited = function (string $label, bool $permitted, bool $progress = false) use ($answer, $evidence, $numbers, &$withheld): array {
+        $cited = function (string $label, bool $permitted, bool $progress = false) use ($answer, $evidence, $numbers, &$withheld, &$emptied): array {
             $lines = [];
 
             foreach ($answer->points($label, self::MAX_POINTS) as $point) {
@@ -87,6 +99,7 @@ class IndividualResultsParser
                 if (! $permitted || $facts === [] || ($progress && ! self::isProgress($clean, $facts, $evidence))
                     || ! self::allowed($clean, $numbers, $evidence, descriptive: true)) {
                     $withheld++;
+                    $emptied[$label] = true;
 
                     continue;
                 }
@@ -128,6 +141,9 @@ class IndividualResultsParser
             toConsolidate: $toConsolidate,
             strategies: $strategies,
             withheld: $withheld,
+            // A block left empty because its lines were removed is not «nothing to report».
+            progressWithheld: $progress === [] && isset($emptied['PROGRESSOS']),
+            consolidateWithheld: $toConsolidate === [] && isset($emptied['CONSOLIDAR']),
         );
     }
 
@@ -215,23 +231,161 @@ class IndividualResultsParser
         return true;
     }
 
+    /**
+     * The sentence in the pieces that each say one thing, with the results it
+     * names and the moments it names in each piece (the sentence's own when a
+     * piece names none). «Subiu em Álgebra e desceu em Leitura» is two claims.
+     *
+     * @return list<array{text: string, subjects: list<string>, moments: list<int>}>
+     */
+    private static function clauses(string $sentence, ResultsEvidence $evidence): array
+    {
+        $subjects = self::subjects($sentence, $evidence);
+        preg_match_all('/\b(?:Elemento|Aprendizagem) \d+\b/iu', $sentence, $items);
+        $subjects = [...$subjects, ...array_map(fn (string $item): string => mb_strtoupper(mb_substr($item, 0, 1)).mb_substr($item, 1), $items[0])];
+
+        // Names carry their own «e» («Números e Operações»): masked before the sentence is cut.
+        $masked = $sentence;
+        $byLength = $subjects;
+        usort($byLength, fn (string $first, string $second): int => mb_strlen($second) <=> mb_strlen($first));
+
+        foreach ($byLength as $subject) {
+            $needle = $subject === BuildResultsEvidence::OVERALL ? 'global' : $subject;
+            $masked = (string) preg_replace(
+                '/(?<![\p{L}\d])'.preg_quote($needle, '/').'(?![\p{L}\d])/iu',
+                '⟨S'.array_search($subject, $subjects, true).'⟩',
+                $masked,
+            );
+        }
+
+        $moments = [];
+        $masked = (string) preg_replace_callback(
+            '/\bmomentos?\s+\d+(?:\s*(?:,|\be\b)\s*\d+(?!\d|[,.]\d|\s*%))*/iu',
+            function (array $match) use (&$moments): string {
+                preg_match_all('/\d+/', $match[0], $numbers);
+                $moments[] = array_map(intval(...), $numbers[0]);
+
+                return '⟨M'.(count($moments) - 1).'⟩';
+            },
+            $masked,
+        );
+
+        $all = $moments === [] ? [] : array_merge(...$moments);
+        $clauses = [];
+
+        foreach (preg_split('/[;:]|,(?!\d)|\b(?:e|mas|enquanto|para|contra)\b/iu', $masked, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $text) {
+            preg_match_all('/⟨S(\d+)⟩/u', $text, $here);
+            preg_match_all('/⟨M(\d+)⟩/u', $text, $when);
+            $named = array_map(fn (string $index): string => $subjects[(int) $index], $here[1]);
+            $at = array_merge([], ...array_map(fn (string $index): array => $moments[(int) $index], $when[1]));
+
+            $clauses[] = [
+                'text' => (string) preg_replace('/⟨[SM]\d+⟩/u', ' ', $text),
+                'subjects' => $named === [] ? $subjects : $named,
+                'moments' => $at === [] ? $all : $at,
+            ];
+        }
+
+        return $clauses;
+    }
+
     private static function coherent(string $sentence, ResultsEvidence $evidence): bool
     {
         $all = array_keys($evidence->facts);
 
-        foreach ([[self::RISE, true], [self::FALL, false]] as [$pattern, $rise]) {
-            if (preg_match($pattern, $sentence) !== 1) {
-                continue;
-            }
+        foreach (self::clauses($sentence, $evidence) as $clause) {
+            foreach ([[self::RISE, true], [self::FALL, false]] as [$pattern, $rise]) {
+                if (preg_match($pattern, $clause['text']) !== 1) {
+                    continue;
+                }
 
-            foreach (self::subjects($sentence, $evidence) ?: [null] as $subject) {
-                if (! self::shows($all, $evidence, $subject, $rise)) {
+                foreach ($clause['subjects'] ?: [null] as $subject) {
+                    if (! self::shows($all, $evidence, $subject, $rise)) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * A figure belongs to a result and a moment. «No Momento 2 obteve 50 %» is
+     * false when 50 % was the first moment's, even though the number is real.
+     */
+    private static function attributed(string $sentence, ResultsEvidence $evidence): bool
+    {
+        [$values, $movements] = self::figuresOf($evidence);
+
+        foreach (self::clauses($sentence, $evidence) as $clause) {
+            preg_match_all('/(\d+(?:[.,]\d+)?)\s*(%|por cento|em cem|pontos)|(?<![\d,.])(\d+,\d+)/iu', $clause['text'], $found, PREG_SET_ORDER);
+
+            foreach ($found as $figure) {
+                $number = self::plain(($figure[1] ?? '') !== '' ? $figure[1] : ($figure[3] ?? ''));
+                $points = mb_strtolower($figure[2] ?? '') === 'pontos';
+
+                if ($clause['subjects'] === [] && $clause['moments'] === []) {
+                    continue;
+                }
+
+                $backed = array_filter($points ? $movements : $values, fn (array $known): bool => $known['value'] === $number
+                    && ($clause['subjects'] === [] || in_array($known['subject'], $clause['subjects'], true))
+                    && ($clause['moments'] === [] || $known['moments'] === [] || array_intersect($known['moments'], $clause['moments']) !== []));
+
+                if ($backed === []) {
                     return false;
                 }
             }
         }
 
         return true;
+    }
+
+    /**
+     * What each fact says a figure is of, read from the sentences the
+     * application itself wrote (`BuildResultsEvidence`, `BuildClassReference`).
+     *
+     * @return array{list<array{subject: string, moments: list<int>, value: string}>, list<array{subject: string, moments: list<int>, value: string}>}
+     */
+    private static function figuresOf(ResultsEvidence $evidence): array
+    {
+        $values = [];
+        $movements = [];
+        $add = function (array &$list, string $subject, array $moments, string $value): void {
+            $list[] = ['subject' => $subject, 'moments' => array_map(intval(...), $moments), 'value' => self::plain($value)];
+        };
+
+        foreach ($evidence->facts as $id => $fact) {
+            if (preg_match('/^Média da turma(?: em (.+?))? no Momento (\d+): ([\d,]+) %.*?\(aluno: ([\d,]+) %/u', $fact, $m) === 1) {
+                $subject = $m[1] === '' ? BuildResultsEvidence::OVERALL : $m[1];
+                $add($values, $subject, [$m[2]], $m[3]);
+                $add($values, $subject, [$m[2]], $m[4]);
+            } elseif (preg_match('/^No Momento (\d+), o domínio .*? é (.+?) \(([\d,]+) %\) e o mais baixo é (.+?) \(([\d,]+) %\)/u', $fact, $m) === 1) {
+                $add($values, $m[2], [$m[1]], $m[3]);
+                $add($values, $m[4], [$m[1]], $m[5]);
+            } elseif (preg_match('/^(Elemento \d+) \(.*?Momento (\d+).*\): ([\d,]+) %/u', $fact, $m) === 1) {
+                $add($values, $m[1], [$m[2]], $m[3]);
+            } elseif (preg_match('/^(Aprendizagem \d+).*?: ([\d,]+) %/u', $fact, $m) === 1) {
+                $add($values, $m[1], [], $m[2]);
+            } elseif (($subject = $evidence->subjectOf($id)) !== null) {
+                if (preg_match('/ no Momento (\d+): ([\d,]+) %/u', $fact, $m) === 1) {
+                    $add($values, $subject, [$m[1]], $m[2]);
+                } elseif (preg_match('/do Momento (\d+) para o Momento (\d+) (?:subiu|desceu) ([\d,]+) pontos/u', $fact, $m) === 1) {
+                    $add($movements, $subject, [$m[1], $m[2]], $m[3]);
+                }
+            }
+        }
+
+        return [$values, $movements];
+    }
+
+    /** One spelling for a figure: «61,0» and «61» are the same. */
+    private static function plain(string $number): string
+    {
+        $number = str_replace(',', '.', $number);
+
+        return str_contains($number, '.') ? rtrim(rtrim($number, '0'), '.') : $number;
     }
 
     /**
@@ -245,21 +399,21 @@ class IndividualResultsParser
             }
         }
 
+        $denied = preg_match(self::DENIED, $sentence) === 1;
+
         if ($descriptive) {
-            if (preg_match(self::CAUSE, $sentence) === 1
-                || (! $evidence->allowsTrend() && preg_match(self::TREND, $sentence) === 1)
+            if (preg_match(self::CLASSMATES, $sentence) === 1
+                || preg_match(self::CAUSE, $sentence) === 1
+                || (! $denied && ! $evidence->allowsTrend() && preg_match(self::TREND, $sentence) === 1)
                 || (! $evidence->mentionsClass() && preg_match('/\bturma\b/iu', $sentence) === 1)
-                || ! self::coherent($sentence, $evidence)) {
+                || (! $denied && ! self::coherent($sentence, $evidence))
+                || ! self::attributed($sentence, $evidence)) {
                 return false;
             }
         }
 
-        if (! $evidence->allowsProgress()) {
-            $changed = $descriptive
-                ? [self::RISE, self::FALL, self::CHANGE]
-                : [self::HAPPENED];
-
-            foreach ($changed as $pattern) {
+        if (! $denied && ! $evidence->allowsProgress()) {
+            foreach ($descriptive ? [self::RISE, self::FALL, self::CHANGE] : [self::HAPPENED] as $pattern) {
                 if (preg_match($pattern, $sentence) === 1) {
                     return false;
                 }
@@ -300,9 +454,7 @@ class IndividualResultsParser
         $numbers = [];
 
         foreach ($matches[0] as $number) {
-            $plain = str_replace(',', '.', $number);
-            $plain = str_contains($plain, '.') ? rtrim(rtrim($plain, '0'), '.') : $plain;
-            $numbers[$plain] = true;
+            $numbers[self::plain($number)] = true;
         }
 
         return $numbers;

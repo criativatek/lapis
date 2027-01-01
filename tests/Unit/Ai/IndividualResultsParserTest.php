@@ -223,6 +223,118 @@ class IndividualResultsParserTest extends TestCase
         $this->assertSame('No Intercalar 1, 2 pontos; do Semestre, 12 pontos.', $this->mixed()->reveal('No Momento 1, 2 pontos; do momento 2, 12 pontos.'));
     }
 
+    /** Names with their own «e», and figures that belong to one result and one moment. */
+    private function attributed(int $comparable = 2): ResultsEvidence
+    {
+        $facts = [
+            'F1' => 'Resultado global no Momento 1: 50,0 %, no nível positivo.',
+            'F2' => 'Resultado global no Momento 2: 55,0 %, no nível positivo.',
+            'F3' => 'Resultado global: do Momento 1 para o Momento 2 subiu 5,0 pontos.',
+            'F4' => 'Números e Operações no Momento 1: 40,0 %, abaixo do nível positivo.',
+            'F5' => 'Números e Operações no Momento 2: 70,0 %, no nível positivo.',
+            'F6' => 'Números e Operações: do Momento 1 para o Momento 2 subiu 30,0 pontos.',
+            'F7' => 'Álgebra no Momento 1: 60,0 %, no nível positivo.',
+            'F8' => 'Álgebra no Momento 2: 40,0 %, abaixo do nível positivo.',
+            'F9' => 'Álgebra: do Momento 1 para o Momento 2 desceu 20,0 pontos.',
+        ];
+
+        return new ResultsEvidence(
+            subject: 'Matemática',
+            gradeLevel: '8.º ano',
+            facts: $comparable < 2 ? array_intersect_key($facts, ['F1' => 1, 'F4' => 1, 'F7' => 1]) : $facts,
+            limitations: [],
+            references: ['Momento 1' => 'Intercalar 1', 'Momento 2' => 'Semestre'],
+            elements: [],
+            elementsWithResult: 3,
+            comparableMoments: $comparable,
+        );
+    }
+
+    /** @return array<string, array{string}> */
+    public static function wrongOrForbidden(): array
+    {
+        return [
+            'another moment’s value' => ['No Momento 2 obteve 50 % no resultado global.'],
+            'another domain’s value' => ['Em Álgebra obteve 70 % no Momento 2.'],
+            'swapped in one sentence' => ['O resultado global passou de 55 % no Momento 1 para 50 % no Momento 2.'],
+            'another line’s movement' => ['Em Álgebra desceu 30 pontos.'],
+            'forecast of a grade' => ['Estes resultados apontam para um Suficiente no final do período.'],
+            'cause put on the student' => ['O resultado em Álgebra é negativo, provavelmente por falta de estudo.'],
+            'more attentive' => ['O aluno precisa de estar mais atento e de estudar mais em casa.'],
+            'responsibility' => ['O aluno revela responsabilidade, dedicação e método de estudo.'],
+            'peers' => ['O desempenho é fraco em comparação com os pares.'],
+            'service' => ['Justifica-se um plano de recuperação e acompanhamento pelo SPO.'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('wrongOrForbidden')]
+    public function a_wrong_attribution_or_a_forbidden_statement_is_removed(string $sentence): void
+    {
+        $analysis = IndividualResultsParser::parse('SINTESE: Há resultados em dois momentos. '.$sentence, $this->attributed());
+
+        $this->assertSame('Há resultados em dois momentos.', $analysis?->summary);
+    }
+
+    /** @return array<string, array{string, int}> */
+    public static function ordinarySentences(): array
+    {
+        return [
+            'to improve, one moment' => ['Álgebra é um aspeto a melhorar.', 1],
+            'to improve, two moments' => ['Álgebra é um aspeto a melhorar.', 2],
+            'change denied' => ['Com um só momento ainda não é possível falar de evolução.', 1],
+            'one domain up, another down' => ['Os resultados em Números e Operações subiram e em Álgebra desceram.', 2],
+            'progress and a fall' => ['Registam-se progressos em Números e Operações, com uma descida em Álgebra.', 2],
+            'right values' => ['O resultado global passou de 50 % no Momento 1 para 55 % no Momento 2.', 2],
+            'right value of a domain' => ['Em Álgebra obteve 40 % no Momento 2.', 2],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('ordinarySentences')]
+    public function what_the_facts_show_stays(string $sentence, int $comparable): void
+    {
+        $analysis = IndividualResultsParser::parse('SINTESE: '.$sentence, $this->attributed($comparable));
+
+        $this->assertSame($sentence, $analysis?->summary);
+        $this->assertSame(0, $analysis->withheld);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function ordinaryStrategies(): array
+    {
+        return array_map(fn (string $strategy): array => [$strategy], [
+            'pairs' => 'Organizar trabalho a pares com colegas sobre equações.',
+            'attention to a topic' => 'Dar mais atenção à resolução de equações.',
+            'formula sheet' => 'Permitir a consulta de um formulário na primeira tentativa.',
+            'marking a step' => 'Sinalizar em cada exercício o passo que falhou.',
+            'number line' => 'Marcar a posição na reta real antes de comparar números.',
+            'in class' => 'Realizar nas aulas um exercício curto de revisão.',
+            'recover learning' => 'Praticar para recuperar as aprendizagens de Álgebra.',
+        ]);
+    }
+
+    #[Test]
+    #[DataProvider('ordinaryStrategies')]
+    public function an_ordinary_teaching_suggestion_is_not_mistaken_for_something_else(string $strategy): void
+    {
+        $analysis = IndividualResultsParser::parse("SINTESE: Há resultados.\nESTRATEGIAS:\n- ".$strategy, $this->attributed());
+
+        $this->assertSame([$strategy], $analysis?->strategies);
+    }
+
+    #[Test]
+    public function a_block_emptied_by_the_rules_says_so(): void
+    {
+        $analysis = IndividualResultsParser::parse(
+            "SINTESE: Há resultados.\nPROGRESSOS:\n- Melhorou [F9].\nCONSOLIDAR:\n- nenhum",
+            $this->attributed(),
+        );
+
+        $this->assertTrue($analysis?->progressWithheld);
+        $this->assertFalse($analysis->consolidateWithheld);
+    }
+
     #[Test]
     public function an_answer_with_no_usable_summary_is_no_answer(): void
     {
