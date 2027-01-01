@@ -438,12 +438,11 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
     /**
      * Sub-paragraph letters, e.g. "a)" or "b)".
      *
-     * A letter that only CLOSES a parenthesis opened earlier around prose —
-     * «(aluno do 7.º B)», «(ver anexo C)» — is the end of an aside, not an
-     * alínea, and reading it as one would add a measure nobody wrote. A
-     * parenthesis around codes («(MU a) b) e)», «Medidas (MS b)») is not an
-     * aside: its letters still count. So is «(b)», the letter alone in its
-     * own parentheses.
+     * Inside parentheses a letter counts only when what precedes it there is
+     * a level (MU, MS, MA), other alíneas, or nothing at all — «(MU a) b) e)»,
+     * «Medidas (MS b)», «(b)». Anything else — «(aluno do 7.º B)», «(10.º C)»,
+     * «(ANEXO C)» — makes the «x)» the end of an aside, not an alínea, and
+     * reading it as one would add a measure nobody wrote.
      *
      * @return list<string>
      */
@@ -471,8 +470,8 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
 
             $lastOpen = end($opened);
 
-            if ($lastOpen !== false && $this->isProse(substr($statement, $lastOpen + 1, $offset - $lastOpen - 1))) {
-                // Closes an aside written in words, not an alínea.
+            if ($lastOpen !== false && ! $this->holdsOnlyCodes(substr($statement, $lastOpen + 1, $offset - $lastOpen - 1))) {
+                // Closes an aside, not an alínea.
                 array_pop($opened);
 
                 continue;
@@ -489,22 +488,24 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
     }
 
     /**
-     * Whether a stretch of text holds a word written in lower case that is
-     * neither an alínea («b)») nor the connector «e».
+     * Whether a stretch of text holds nothing but measure levels, alíneas and
+     * the connectors between them.
      */
-    private function isProse(string $text): bool
+    private function holdsOnlyCodes(string $text): bool
     {
         foreach (preg_split('/\s+/u', trim($text)) ?: [] as $word) {
-            if ($word === '' || $word === 'e' || preg_match('/^\(?[a-z]\)[,;.]?$/ui', $word) === 1) {
+            if ($word === '' || in_array(mb_strtolower($word), ['mu', 'ms', 'ma', 'e', '+', ',', ';'], true)) {
                 continue;
             }
 
-            if (preg_match('/\p{Ll}/u', $word) === 1) {
-                return true;
+            if (preg_match('/^\(?[a-z]\)[),;]*$/ui', $word) === 1) {
+                continue;
             }
+
+            return false;
         }
 
-        return false;
+        return true;
     }
 
     /**

@@ -385,6 +385,21 @@ class CharacterisationImportRegimeTest extends TestCase
                 [],
                 [$accommodation],
             ],
+            'a class in an aside adds no measure (2018)' => [
+                'MU a) diferenciação pedagógica (7.º B)',
+                [$differentiation],
+                [],
+            ],
+            'a class in an aside adds no measure (2027)' => [
+                'MU a) acomodações curriculares (10.º C)',
+                [],
+                [$accommodation],
+            ],
+            'an annex in capitals adds no measure' => [
+                'MU a) (ANEXO C)',
+                [$differentiation],
+                [$accommodation],
+            ],
             'letters inside parentheses around codes still count' => [
                 '(MU a) b) e)',
                 [$differentiation, $accommodation, SupportMeasureCode::AcademicFocusSmallGroup->value],
