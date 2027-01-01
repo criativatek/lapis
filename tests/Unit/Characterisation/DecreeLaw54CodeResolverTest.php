@@ -34,6 +34,27 @@ class DecreeLaw54CodeResolverTest extends TestCase
     /**
      * @param  list<InterventionLegalFramework>|null  $frameworks
      */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // This class describes the 2018 wording of Decreto-Lei n.º 54/2018 (letters read by the regime in force
+        // on the day): the clock is frozen inside it. The 2027 reading has its own cases below.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+    }
+
+    /** From 2027-01-01 (Decreto-Lei n.º 208/2026) the universal letters name other measures: fixed here. */
+    public function test_from_2027_the_universal_letters_read_in_the_2027_wording(): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-01 10:00:00'));
+
+        $this->assertSame(SupportMeasureCode::CurricularAccommodation, $this->resolver()->resolveCell('MU a)')[0]->code);
+        $this->assertSame(SupportMeasureCode::CurricularEnrichment, $this->resolver()->resolveCell('MU b)')[0]->code);
+        $this->assertSame(SupportMeasureCode::PsychopedagogicalTutoring, $this->resolver()->resolveCell('MU e)')[0]->code);
+        // The selective letters did not move.
+        $this->assertSame(SupportMeasureCode::TutorialSupport, $this->resolver()->resolveCell('MS e)')[0]->code);
+    }
+
     private function resolver(string $jurisdiction = 'PT', ?array $frameworks = null): DecreeLaw54CodeResolver
     {
         $organization = new Organization;

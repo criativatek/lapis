@@ -26,6 +26,7 @@ use App\Services\StudentEnrollmentService;
 use App\Support\Characterisation\LegalCodeResolver;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -47,6 +48,10 @@ class CharacterisationImportTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // This class describes the 2018 wording of Decreto-Lei n.º 54/2018 (letters read by the regime in force
+        // on the day): the clock is frozen inside it. The 2027 reading has its own cases below.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
 
         $this->withoutVite();
 
@@ -279,6 +284,19 @@ class CharacterisationImportTest extends TestCase
             ->assertJsonPath('preview.rows.0.measures.0.level', 'universal')
             ->assertJsonPath('preview.rows.0.measures.0.code', 'curricular_accommodation')
             ->assertJsonPath('preview.rows.0.unresolved', []);
+    }
+
+    #[Test]
+    public function from_2027_a_column_header_letter_reads_in_the_2027_wording(): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-01 10:00:00'));
+        $this->enrol($this->user, $this->class, 'Ana Silva');
+
+        // «b)» under «Medidas universais» is the curricular enrichment in the 2027 wording (the accommodations in 2018's).
+        $this->preview("Nome\tMedidas universais\nAna Silva\tb)\n")
+            ->assertOk()
+            ->assertJsonPath('preview.rows.0.measures.0.level', 'universal')
+            ->assertJsonPath('preview.rows.0.measures.0.code', 'curricular_enrichment');
     }
 
     /**
