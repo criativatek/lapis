@@ -543,7 +543,7 @@ ficheiro). Estão em `App\Support\Backup\BackupImages`, fora do `backup-lapis.js
   a lista de uma turma onde o aluno está; o logótipo numa escola sem logótipo, só pelo
   responsável. Se o restauro falhar, os ficheiros escritos são apagados.
 - **Com a cópia protegida,** as imagens vão dentro de `copia-lapispro.zip`, cifradas como o resto.
-- **Compatibilidade:** uma versão anterior da aplicação recusa uma cópia com imagens (conta-as nos seus limites de tamanho e de entradas); uma cópia sem imagens não muda. Numa reposição de código para uma versão anterior, as cópias com fotografias só voltam a restaurar-se com esta.
+- **Compatibilidade:** uma versão anterior da aplicação ignora as imagens se a cópia couber nos seus limites (500 entradas, 20 MB por entrada, 50 MB no total) e recusa a cópia se não couber; uma cópia sem imagens não muda. Numa reposição de código para uma versão anterior, as cópias que não couberem nesses limites só voltam a restaurar-se com esta.
 
 ## Cópia protegida com palavra-passe (invólucro, sem mudança de esquema)
 

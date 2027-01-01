@@ -1897,6 +1897,9 @@ const headingDescription = computed(() => {
                     algumas turmas ou perfis. Indique a correspondência; até lá,
                     nada é restaurado.
                 </p>
+                <p v-if="subjectPending > 0" data-test="subject-homonyms-limits">
+                    Os limites do plano são verificados depois da escolha.
+                </p>
                 <p v-else>
                     Indicou a que disciplina pertence cada turma e cada perfil.
                     Pode rever a escolha antes de confirmar.

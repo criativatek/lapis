@@ -1147,6 +1147,9 @@ describe('imports/data/Preview — disciplinas com o mesmo nome', () => {
             'mais do que uma disciplina «Matemática»',
         );
         expect(card.text()).toContain('nada é restaurado');
+        expect(card.text()).toContain(
+            'Os limites do plano são verificados depois da escolha.',
+        );
         expect(wrapper.get('[data-test="subject-homonyms-open"]').text()).toBe(
             'Indicar a correspondência',
         );
