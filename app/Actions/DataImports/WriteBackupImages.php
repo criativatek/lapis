@@ -86,6 +86,7 @@ class WriteBackupImages
     {
         $students = collect($rows['students'] ?? [])->keyBy('ulid');
         $classes = collect($rows['classes'] ?? [])->keyBy('ulid');
+        $higherYears = collect($rows['academic_years'] ?? [])->where('level', 'higher')->pluck('ulid')->flip();
         // Only the enrolments this restore WILL create (`new` in the plan): `write()` runs after
         // them, so they count — for a new student and for one that already exists alike.
         $newEnrollments = collect($rows['enrollments'] ?? [])->where('classification', 'new')->pluck('ulid')->flip();
@@ -96,7 +97,7 @@ class WriteBackupImages
         $kept = [];
 
         foreach (array_keys(is_array($images['photos'] ?? null) ? $images['photos'] : []) as $ulid) {
-            $reason = $this->photoRefusal((string) $ulid, $students->get((string) $ulid), $classesOfStudent->get((string) $ulid, []), $classes, $organization, $actor);
+            $reason = $this->photoRefusal((string) $ulid, $students->get((string) $ulid), $classesOfStudent->get((string) $ulid, []), $classes, $higherYears, $organization, $actor);
 
             if ($reason === null) {
                 $eligible++;
@@ -121,8 +122,9 @@ class WriteBackupImages
      * @param  array<string, mixed>|null  $student
      * @param  array<mixed>  $classUlids
      * @param  Collection<string, array<string, mixed>>  $classes
+     * @param  Collection<array-key, mixed>  $higherYears  os anos do Ensino Superior do plano, por ulid
      */
-    private function photoRefusal(string $ulid, ?array $student, array $classUlids, Collection $classes, Organization $organization, User $actor): ?string
+    private function photoRefusal(string $ulid, ?array $student, array $classUlids, Collection $classes, Collection $higherYears, Organization $organization, User $actor): ?string
     {
         $classification = $student['classification'] ?? null;
 
@@ -144,12 +146,25 @@ class WriteBackupImages
             return (string) __('O aluno não é restaurado.');
         }
 
+        // A turma arquivada não aceita alterações à lista (`manageRoster`), seja a que já existe ou a que o restauro cria.
+        $archived = false;
+
         // The classes of the enrolments this restore creates for the student.
         foreach ($classUlids as $classUlid) {
             $class = $classes->get((string) $classUlid);
 
+            // Uma turma criada pelo restauro, pelas regras com que `write()` a vai encontrar: num ano da
+            // escola (`inSchool()`) e não arquivada.
             if (($class['classification'] ?? null) === 'new' && $organization->isPersonal()) {
-                return null;
+                if ($higherYears->has($class['academic_year_ulid'] ?? '')) {
+                    continue;
+                }
+
+                if (($class['archived_at'] ?? null) === null) {
+                    return null;
+                }
+
+                $archived = true;
             }
 
             // As `writeClasses()` maps them: an existing class, or one whose data changed (anchor).
@@ -159,7 +174,13 @@ class WriteBackupImages
                 if ($model instanceof SchoolClass && Gate::forUser($actor)->allows('manageRoster', $model)) {
                     return null;
                 }
+
+                $archived = $archived || ($model instanceof SchoolClass && $model->isArchived());
             }
+        }
+
+        if ($archived) {
+            return (string) __('A turma fica arquivada; a fotografia fica no ficheiro.');
         }
 
         return $organization->isPersonal()
