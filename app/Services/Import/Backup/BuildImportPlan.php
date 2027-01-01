@@ -17,6 +17,7 @@ use App\Support\HigherEducation\InstitutionKey;
 use App\Support\Retention\AcademicYearRetentionClassifier;
 use App\Support\Retention\RetentionByRegime;
 use App\Support\Students\AbsorbedStudents;
+use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -148,13 +149,13 @@ class BuildImportPlan
         $academicYears = $this->classifyAcademicYears($canonical['academic_years'] ?? [], $academicYearLabels, $destination, (int) ($canonical['schema_version'] ?? 0));
         // Numa instituição, quem não é o responsável não cria estrutura pelo restauro (StructureAuthority).
         $mayCreateStructure = StructureAuthority::mayCreate($destination, $actor);
-        $authorise =
+        $authorise = fn (string $kind): Closure =>
             /**
              * @param  array<string, mixed>  $row
              * @return array<string, mixed>
              */
-            fn (array $row): array => StructureAuthority::refuseNew($row, $mayCreateStructure);
-        $academicYears = ['rows' => array_map($authorise, $academicYears['rows']), 'byLabel' => $academicYears['byLabel']->map($authorise)];
+            fn (array $row): array => StructureAuthority::refuseNew($row, $mayCreateStructure, $kind);
+        $academicYears = ['rows' => array_map($authorise('academic_years'), $academicYears['rows']), 'byLabel' => $academicYears['byLabel']->map($authorise('academic_years'))];
         // O que o ficheiro usa, para saber que disciplinas leva sem uso: pela referência estável onde a linha a tem
         // (v62: turmas, perfis, domínios e sequências) e pelo nome nas linhas que não a têm (ficheiros anteriores, e
         // as turmas, perfis e domínios das cópias v62 escritas antes desta correção) — o mesmo padrão dos anos.
@@ -167,7 +168,7 @@ class BuildImportPlan
             ->merge($this->pluckReferenced($withoutSubjectReference($canonical['assessment_profiles'] ?? []), 'subject'))
             ->merge($this->pluckReferenced($withoutSubjectReference($canonical['domains'] ?? []), 'subject'))->filter()->unique()->values();
         $subjects = $this->classifySubjects($canonical['subjects'] ?? [], $subjectNames, $destination, $subjectUlids, $subjectNamesWithoutReference);
-        $subjects = ['rows' => array_map($authorise, $subjects['rows']), 'byName' => $subjects['byName']->map($authorise)];
+        $subjects = ['rows' => array_map($authorise('subjects'), $subjects['rows']), 'byName' => $subjects['byName']->map($authorise('subjects'))];
 
         // Disciplinas homónimas numa cópia sem referência estável nas linhas: nunca «a primeira» nem «a última».
         // As linhas de um nome ambíguo ficam com a disciplina que é certa (ou que o professor escolheu) ou não

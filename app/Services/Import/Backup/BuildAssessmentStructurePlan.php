@@ -12,6 +12,7 @@ use App\Models\Scale;
 use App\Models\ScaleLevel;
 use App\Models\User;
 use App\Services\Import\Backup\Concerns\ResolvesBackupReferences;
+use Closure;
 use Illuminate\Support\Collection;
 
 /**
@@ -64,14 +65,14 @@ class BuildAssessmentStructurePlan
         array $recoverProfiles = [],
     ): array {
         $mayCreate = StructureAuthority::mayCreate($destination, $actor);
-        $authorise =
+        $authorise = fn (string $kind): Closure =>
             /**
              * @param  array<string, mixed>  $row
              * @return array<string, mixed>
              */
-            fn (array $row): array => StructureAuthority::refuseNew($row, $mayCreate);
+            fn (array $row): array => StructureAuthority::refuseNew($row, $mayCreate, $kind);
 
-        $periodRows = array_map($authorise, $this->classifyAcademicPeriods($periodsIn, $destination, $academicYearsByLabel));
+        $periodRows = array_map($authorise('academic_periods'), $this->classifyAcademicPeriods($periodsIn, $destination, $academicYearsByLabel));
         $periodsByUlid = collect($periodRows)->keyBy('ulid');
 
         $scaleResolution = $this->classifyScales($scalesIn, $destination);
@@ -79,7 +80,7 @@ class BuildAssessmentStructurePlan
         if (! $mayCreate) {
             // As escalas por criar (destino 0) deixam de servir de referência ao que as usaria.
             $scaleResolution = [
-                'rows' => array_map($authorise, $scaleResolution['rows']),
+                'rows' => array_map($authorise('scales'), $scaleResolution['rows']),
                 'byRef' => $scaleResolution['byRef']->except($scaleResolution['byRef']->filter(fn (array $scale): bool => $scale['destination_id'] === 0)->keys()->all()),
             ];
         }
@@ -87,17 +88,17 @@ class BuildAssessmentStructurePlan
         $instrumentTypeResolution = $this->classifyInstrumentTypes($instrumentTypesIn, $destination);
 
         $domainResolution = $this->classifyDomains($domainsIn, $destination, $subjectsByName);
-        $domainRows = array_map($authorise, $domainResolution['rows']);
+        $domainRows = array_map($authorise('domains'), $domainResolution['rows']);
         $domainsByUlid = collect($domainRows)->keyBy('ulid');
 
-        $profileRows = array_map($authorise, $this->classifyProfiles($profilesIn, $destination, $academicYearsByLabel, $subjectsByName, $actor, $recoverProfiles));
+        $profileRows = array_map($authorise('assessment_profiles'), $this->classifyProfiles($profilesIn, $destination, $academicYearsByLabel, $subjectsByName, $actor, $recoverProfiles));
         $profilesByUlid = collect($profileRows)->keyBy('ulid');
 
-        $profileVersionRows = array_map($authorise, $this->classifyProfileVersions($profileVersionsIn, $destination, $profilesByUlid, $scaleResolution));
+        $profileVersionRows = array_map($authorise('assessment_profile_versions'), $this->classifyProfileVersions($profileVersionsIn, $destination, $profilesByUlid, $scaleResolution));
         $profileVersionsByUlid = collect($profileVersionRows)->keyBy('ulid');
 
-        $profileVersionDomainRows = array_map($authorise, $this->classifyProfileVersionDomains($profileVersionDomainsIn, $profileVersionsByUlid, $domainsByUlid));
-        $profileVersionPeriodRows = array_map($authorise, $this->classifyProfileVersionPeriods($profileVersionPeriodsIn, $profileVersionsByUlid, $periodsByUlid));
+        $profileVersionDomainRows = array_map($authorise('profile_version_domains'), $this->classifyProfileVersionDomains($profileVersionDomainsIn, $profileVersionsByUlid, $domainsByUlid));
+        $profileVersionPeriodRows = array_map($authorise('profile_version_periods'), $this->classifyProfileVersionPeriods($profileVersionPeriodsIn, $profileVersionsByUlid, $periodsByUlid));
 
         return [
             'rows' => [
