@@ -30,14 +30,17 @@ use App\Support\Privacy\SubjectLabels;
  *      group travels — only «não mostrada (há contagens pequenas)».
  *      THE SAME HOLDS ACROSS GROUPS: every total of students the request gives,
  *      or lets be derived (with a result, the class, the levels, the success, the
- *      evolution, the students a domain's success is over), is compared with the
- *      others, and the levels are compared with the success, side by side of the
- *      scale. NO «SEM RESULTADO» PER DOMAIN TRAVELS, ever: those students are
- *      among the ones with partial coverage, and the two counts together would
- *      give a small one away.
+ *      evolution), is compared with the others, and the levels are compared with
+ *      the success, side by side of the scale. NO «SEM RESULTADO» PER DOMAIN
+ *      TRAVELS, ever: those students are among the ones with partial coverage,
+ *      and the two counts together would give a small one away. For the same
+ *      reason a small partial coverage is omitted beside a domain with too few
+ *      results to be shown, when the two together would fix the count.
  *   4. PERCENTAGES TO THE UNIT. Every figure is on the 0–100 scale the read model
- *      normalises to, and travels rounded to the unit. No individual minimum or
- *      maximum is sent: an extreme is a person.
+ *      normalises to, and travels rounded to the unit — except a domain's success
+ *      rate, which travels ALWAYS as one of four bands, never as a figure: an
+ *      exact rate can give away the number of students it is over. No individual
+ *      minimum or maximum is sent: an extreme is a person.
  *   5. GENERIC LABELS ONLY. Subject by `SubjectLabels`, domain by `DomainLabels`
  *      («Domínio N» unless a standard designation), period by its number, scale
  *      by its kind and size, levels by a standard mention or «Nível N», school
@@ -141,10 +144,10 @@ final class ClassAnalysisContext
             ->add('Escala', self::scaleLabel($scale))
             ->add('Leitura principal', self::nullableScalar($primary['label'] ?? null));
 
-        self::addSummary($context, $summary, $success, $bands, $levels, $withResult, $placedCollapsed);
+        self::addSummary($context, $summary, $success, $bands, $levels, $withResult, $placedCollapsed, self::partialGivenAway($domains, $withResult, self::intOrNull($summary['partial_coverage_count'] ?? null)));
         self::addDistribution($context, $bands, $levels, $placedCollapsed);
-        $totals[] = self::addEvolution($context, is_array($statistics['evolution'] ?? null) ? $statistics['evolution'] : [], $totals);
-        self::addDomains($context, $domains, $totals, $withResult, self::intOrNull($summary['partial_coverage_count'] ?? null));
+        self::addEvolution($context, is_array($statistics['evolution'] ?? null) ? $statistics['evolution'] : [], $totals);
+        self::addDomains($context, $domains);
 
         return $context;
     }
@@ -202,14 +205,20 @@ final class ClassAnalysisContext
     }
 
     /**
-     * Whether the students a domain's success is over give a small count away
-     * beside the partial coverage: the students with a result who are outside a
-     * domain are among the ones with partial coverage.
+     * Whether a small partial coverage, beside a domain with too few results to be
+     * shown, fixes the count: the students with a result who are outside that
+     * domain — at least `$withResult` less four — are among the partial ones.
+     *
+     * @param  array<array-key, array<string, mixed>>  $domains
      */
-    private static function givesPartialAway(?int $withResult, ?int $partial, int $placed): bool
+    private static function partialGivenAway(array $domains, ?int $withResult, ?int $partial): bool
     {
-        return $withResult !== null && $partial !== null && $placed < $withResult
-            && self::smallGap($partial, $withResult - $placed);
+        if ($withResult === null || $partial === null || ! self::isSmall($partial)
+            || $withResult - (self::MINIMUM_RESULTS_PER_FIGURE - 1) < 2) {
+            return false;
+        }
+
+        return array_filter($domains, fn (array $domain): bool => ! self::domainHasFigures($domain)) !== [];
     }
 
     /**
@@ -239,7 +248,7 @@ final class ClassAnalysisContext
      * @param  list<array<string, mixed>>  $bands
      * @param  array<string, string>  $levels
      */
-    private static function addSummary(AiContext $context, array $summary, array $success, array $bands, array $levels, ?int $withResult, bool $placedCollapsed): void
+    private static function addSummary(AiContext $context, array $summary, array $success, array $bands, array $levels, ?int $withResult, bool $placedCollapsed, bool $partialWithheld): void
     {
         /** @var array<string, mixed>|null $band */
         $band = is_array($summary['most_common_band'] ?? null) ? $summary['most_common_band'] : null;
@@ -273,7 +282,7 @@ final class ClassAnalysisContext
                 ->add('Taxa de sucesso (%)', self::rounded($success['rate'] ?? null));
         }
 
-        $context->add('Resultados com cobertura parcial', self::count($partial, $withResult));
+        $context->add('Resultados com cobertura parcial', $partialWithheld ? null : self::count($partial, $withResult));
     }
 
     /**
@@ -304,12 +313,11 @@ final class ClassAnalysisContext
     /**
      * @param  array<string, mixed>  $evolution
      * @param  array<array-key, int|null>  $totals  the totals already in the request.
-     * @return int|null the comparable students, when that total travels.
      */
-    private static function addEvolution(AiContext $context, array $evolution, array $totals): ?int
+    private static function addEvolution(AiContext $context, array $evolution, array $totals): void
     {
         if (! array_key_exists('comparable', $evolution) || $evolution['comparable'] === null) {
-            return null;
+            return;
         }
 
         $comparable = (int) $evolution['comparable'];
@@ -317,13 +325,13 @@ final class ClassAnalysisContext
         if ($comparable === 0) {
             $context->add('Evolução', 'sem comparação com o período anterior');
 
-            return null;
+            return;
         }
 
         if ($comparable < self::MINIMUM_RESULTS_PER_FIGURE) {
             $context->add('Evolução', 'não mostrada (menos de '.self::MINIMUM_RESULTS_PER_FIGURE.' alunos comparáveis)');
 
-            return null;
+            return;
         }
 
         $counts = [
@@ -335,7 +343,7 @@ final class ClassAnalysisContext
         if (self::hasSmall($counts, null) || self::anySmallGap([...$totals, $comparable])) {
             $context->add('Evolução', self::COLLAPSED);
 
-            return null;
+            return;
         }
 
         $context
@@ -344,16 +352,12 @@ final class ClassAnalysisContext
             ->add('Evolução: progrediram (alunos)', (string) $counts[0])
             ->add('Evolução: mantiveram (alunos)', (string) $counts[1])
             ->add('Evolução: regrediram (alunos)', (string) $counts[2]);
-
-        return $comparable;
     }
 
     /**
      * @param  array<array-key, array<string, mixed>>  $domains  in their stable order.
-     * @param  array<array-key, int|null>  $totals  the class totals already in the request.
-     * @param  int|null  $partial  the students with partial coverage, among the `$withResult`.
      */
-    private static function addDomains(AiContext $context, array $domains, array $totals, ?int $withResult, ?int $partial): void
+    private static function addDomains(AiContext $context, array $domains): void
     {
         if ($domains === []) {
             return;
@@ -362,28 +366,7 @@ final class ClassAnalysisContext
         $labels = DomainLabels::forNames(array_map(fn (array $domain): mixed => $domain['label'] ?? null, $domains));
         $lines = [];
 
-        // A success rate carries the students it is over: in a small class the
-        // percentage alone can give that number. It travels only when it is not 1 or
-        // 2 away from any total — and, across domains, all of them or none.
-        $successRows = [];
-
-        foreach ($domains as $index => $domain) {
-            $succeeded = self::intOrNull($domain['succeeded'] ?? null);
-            $placed = self::intOrNull($domain['placed'] ?? null);
-
-            if (self::domainHasFigures($domain) && $succeeded !== null && $placed !== null
-                && $placed >= self::MINIMUM_RESULTS_PER_FIGURE && ! self::hasSmall([$succeeded], $placed)
-                && ! self::anySmallGap([...$totals, $placed])
-                && ! self::givesPartialAway($withResult, $partial, $placed)) {
-                $successRows[$index] = $placed;
-            }
-        }
-
-        if (self::anySmallGap($successRows)) {
-            $successRows = [];
-        }
-
-        foreach ($domains as $index => $domain) {
+        foreach ($domains as $domain) {
             $label = $labels->label((string) self::nullableScalar($domain['label'] ?? null));
             if (! self::domainHasFigures($domain)) {
                 $lines[] = $label.': menos de '.self::MINIMUM_RESULTS_PER_FIGURE.' resultados, valores não mostrados';
@@ -394,13 +377,18 @@ final class ClassAnalysisContext
             // Each figure needs its own students behind it (rule 2), counted for it.
             $accumulated = self::intOrNull($domain['accumulated_students_with_result'] ?? null) ?? 0;
             $comparable = self::intOrNull($domain['evolution_comparable_count'] ?? null) ?? 0;
-            $success = isset($successRows[$index]) ? self::rounded($domain['success_rate'] ?? null) : null;
+            $succeeded = self::intOrNull($domain['succeeded'] ?? null);
+            $placed = self::intOrNull($domain['placed'] ?? null);
+            $success = $succeeded !== null && $placed !== null && $placed >= self::MINIMUM_RESULTS_PER_FIGURE
+                && ! self::hasSmall([$succeeded], $placed)
+                ? self::rateBand($domain['success_rate'] ?? null)
+                : null;
 
             $lines[] = $label
                 .': média '.(self::rounded($domain['period_average'] ?? null) ?? 'não disponível')
                 .', acumulada '.($accumulated >= self::MINIMUM_RESULTS_PER_FIGURE ? (self::rounded($domain['accumulated_average'] ?? null) ?? 'não disponível') : 'não mostrada')
                 .', evolução '.($comparable >= self::MINIMUM_RESULTS_PER_FIGURE ? (self::rounded($domain['evolution_average'] ?? null) ?? 'não disponível') : 'não mostrada')
-                .', sucesso '.($success === null ? 'não mostrado' : $success.'%');
+                .', sucesso '.($success ?? 'não mostrado');
         }
 
         $context->addList('Por domínio', $lines);
@@ -529,6 +517,23 @@ final class ClassAnalysisContext
         }
 
         return null;
+    }
+
+    /** A domain's success rate, always as one of four bands (rule 4). Null when there is none. */
+    private static function rateBand(mixed $value): ?string
+    {
+        $plain = self::nullableScalar($value);
+
+        if ($plain === null || ! is_numeric($plain)) {
+            return null;
+        }
+
+        return match (true) {
+            (float) $plain < 25 => 'menos de 25%',
+            (float) $plain < 50 => '25 a 49%',
+            (float) $plain < 75 => '50 a 74%',
+            default => '75% ou mais',
+        };
     }
 
     /** A figure on the 0–100 scale, to the unit (rule 4). Null when there is none. */
