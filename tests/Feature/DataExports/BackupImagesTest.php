@@ -20,6 +20,7 @@ use App\Services\Import\Backup\ValidateBackupPayload;
 use App\Services\StudentPhotoService;
 use App\Support\Backup\BackupImages;
 use App\Support\Backup\EncryptedBackup;
+use App\Support\Backup\UploadLimit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -56,6 +57,9 @@ class BackupImagesTest extends TestCase
     {
         parent::setUp();
         Storage::fake('local');
+        // What this file is about is the application's own limits, not the PHP of the machine
+        // that runs it (BackupUploadLimitTest covers the server's).
+        UploadLimit::fakeIni(['upload_max_filesize' => '2G', 'post_max_size' => '0']);
 
         $this->teacher = $this->scenarioTeacher();
         $this->source = $this->teacher->personalOrganization();
@@ -74,6 +78,13 @@ class BackupImagesTest extends TestCase
             Storage::disk('local')->put($path, $this->logo);
             (OrganizationIdentity::query()->first() ?? new OrganizationIdentity)->forceFill(['organization_id' => $this->source->id, 'logo_path' => $path])->save();
         });
+    }
+
+    protected function tearDown(): void
+    {
+        UploadLimit::fakeIni(null);
+
+        parent::tearDown();
     }
 
     /** The name is encrypted at rest: found by reading, never by a WHERE. */

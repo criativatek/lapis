@@ -181,6 +181,14 @@ return Application::configure(basePath: dirname(__DIR__))
             $session->start();
             $request->setLaravelSession($session);
 
+            // A backup copy bigger than the server takes: back to the import page, which says why
+            // and what to do (`DataImportController::tooLargeMessage`), never a 413.
+            if ($request->is('data-imports')) {
+                $session->save();
+
+                return redirect()->route('data-imports.create', ['erro' => 'tamanho']);
+            }
+
             Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'O ficheiro é demasiado grande para ser enviado. Reduza o tamanho e tente novamente.',

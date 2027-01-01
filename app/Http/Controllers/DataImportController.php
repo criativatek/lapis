@@ -18,6 +18,7 @@ use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
 use App\Support\Backup\BackupImages;
 use App\Support\Backup\EncryptedBackup;
+use App\Support\Backup\UploadLimit;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Conditions;
 use App\Support\Import\Backup\BackupValidationException;
@@ -33,6 +34,7 @@ use App\Support\Usage\UsageRecorder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -136,11 +138,37 @@ class DataImportController extends Controller
         protected BuildReplacementPlan $replacementPlanner,
     ) {}
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         Gate::authorize('create', DataImport::class);
 
-        return Inertia::render('imports/data/Create');
+        return Inertia::render('imports/data/Create', [
+            // The largest copy this server lets through (`UploadLimit`): the page says it before
+            // sending, instead of a file that never reaches the application.
+            'maxUploadBytes' => UploadLimit::bytes(),
+            'maxUploadLabel' => UploadLimit::label(),
+            // Set by the handler of a request bigger than the server takes (bootstrap/app.php).
+            'tooLarge' => $request->query('erro') === 'tamanho' ? $this->tooLargeMessage() : null,
+        ]);
+    }
+
+    private function uploadedSize(Request $request): ?int
+    {
+        $file = $request->file('file');
+        $size = $file instanceof UploadedFile ? $file->getSize() : false;
+
+        return is_int($size) ? $size : null;
+    }
+
+    /** What a teacher is told about a copy bigger than this server takes, whatever stopped it. */
+    public function tooLargeMessage(?int $size = null): string
+    {
+        return (string) __(
+            $size === null
+                ? 'Esta cópia é maior do que o que este servidor aceita no restauro (até :limit). Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro (veja a ajuda «Cópias de segurança com palavra-passe»).'
+                : 'Esta cópia tem :size e este servidor só aceita cópias até :limit no restauro. Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro (veja a ajuda «Cópias de segurança com palavra-passe»).',
+            ['limit' => UploadLimit::label(), 'size' => $size === null ? '' : UploadLimit::label($size)],
+        );
     }
 
     /**
@@ -157,15 +185,19 @@ class DataImportController extends Controller
             'file' => [
                 'required',
                 'file',
-                // With the optional images the copy grows (BackupImages::MAX_TOTAL_BYTES on top
-                // of the 50 MB the reader allows the rest of the file).
-                'max:'.self::MAX_UPLOAD_KILOBYTES,
+                // With the optional images the copy grows: the application's limit, or the
+                // server's if smaller (`UploadLimit`).
+                'max:'.UploadLimit::kilobytes(),
                 'extensions:zip,json',
                 'mimetypes:application/zip,application/x-zip-compressed,application/json,text/plain',
             ],
             // A copy protected with a password (`EncryptedBackup`): its password or its recovery
             // key, in one field. Used here, to open the file, and never stored (`dontFlash`).
             'secret' => ['nullable', 'string', 'max:200'],
+        ], [
+            'file.max' => $this->tooLargeMessage($this->uploadedSize($request)),
+            // The file passed the web server but not `upload_max_filesize`: PHP dropped it.
+            'file.uploaded' => $this->tooLargeMessage(),
         ]);
 
         $upload = $data['file'];

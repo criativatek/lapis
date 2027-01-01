@@ -6,6 +6,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+const props = withDefaults(
+    defineProps<{
+        /** The largest copy this server lets through on a restore (UploadLimit). */
+        maxUploadBytes?: number;
+        maxUploadLabel?: string;
+        /** Set when the server refused a request too big to read. */
+        tooLarge?: string | null;
+    }>(),
+    { maxUploadBytes: 0, maxUploadLabel: '', tooLarge: null },
+);
+
 const form = useForm<{ file: File | null; secret: string }>({
     file: null,
     secret: '',
@@ -30,6 +41,21 @@ const fileDetail = computed(() => {
 
     return `${kilobytes} KB`;
 });
+
+// Checked here, before sending: a file bigger than the server takes never reaches the
+// application, and the teacher would only see the request fail.
+const tooBig = computed(
+    () =>
+        form.file !== null &&
+        props.maxUploadBytes > 0 &&
+        form.file.size > props.maxUploadBytes,
+);
+
+const sizeError = computed(() =>
+    tooBig.value
+        ? `Esta cópia é maior do que o que este servidor aceita no restauro (até ${props.maxUploadLabel}). Se a exportou com fotografias, exporte-a de novo sem fotografias; a cópia continua a abrir fora do Lapispro.`
+        : props.tooLarge,
+);
 
 function onFile(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -114,10 +140,22 @@ function submit(): void {
                     Aceita o ZIP completo de uma exportação do Lapispro, ou
                     apenas o ficheiro backup-lapis.json. O ficheiro é guardado
                     temporariamente em privado e eliminado após a importação ou
-                    cancelamento.
+                    cancelamento.<template v-if="props.maxUploadLabel">
+                        Neste servidor, até
+                        {{ props.maxUploadLabel }}.</template
+                    >
                 </p>
                 <p
-                    v-if="form.errors.file"
+                    v-if="sizeError"
+                    id="import-file-size"
+                    role="alert"
+                    class="text-sm text-destructive"
+                    data-test="import-too-large"
+                >
+                    {{ sizeError }}
+                </p>
+                <p
+                    v-else-if="form.errors.file"
                     id="import-file-error"
                     class="text-sm text-destructive"
                 >
@@ -161,7 +199,7 @@ function submit(): void {
             <div class="flex items-center gap-3 border-t border-border pt-5">
                 <Button
                     type="submit"
-                    :disabled="form.processing || form.file === null"
+                    :disabled="form.processing || form.file === null || tooBig"
                 >
                     {{ form.processing ? 'A analisar…' : 'Analisar ficheiro' }}
                 </Button>

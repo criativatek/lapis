@@ -15,6 +15,7 @@ type Export = {
     ready: boolean;
     evaluation_sheets_omitted: boolean;
     encrypted?: boolean;
+    too_big_to_restore?: boolean;
 };
 
 const props = withDefaults(
@@ -24,11 +25,13 @@ const props = withDefaults(
         keepsHistory: boolean;
         protectionAvailable?: boolean;
         minPasswordLength?: number;
+        restoreLimitLabel?: string;
         /** Só na resposta ao pedido de uma cópia protegida: a chave aparece uma vez. */
         sealed?: {
             recovery_key: string;
             reused: boolean;
             evaluation_sheets_omitted: boolean;
+            too_big_to_restore?: boolean;
         } | null;
     }>(),
     { protectionAvailable: true, minPasswordLength: 12, sealed: null },
@@ -185,6 +188,16 @@ async function copyKey(): Promise<void> {
                 <Link href="/help/data.encrypted-backup" class="underline"
                     >Ver a ajuda</Link
                 >.
+            </p>
+            <p
+                v-if="sealed.too_big_to_restore"
+                class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                data-test="sealed-too-big"
+            >
+                Esta cópia é maior do que o que este servidor aceita no restauro
+                (até {{ props.restoreLimitLabel }}): não poderá ser reposta pelo
+                carregamento do Lapispro. Continua a abrir fora do Lapispro;
+                para a poder repor aqui, exporte sem fotografias.
             </p>
             <p
                 v-if="sealed.evaluation_sheets_omitted"
@@ -400,6 +413,16 @@ async function copyKey(): Promise<void> {
                             >expirada</span
                         >
                     </div>
+                    <p
+                        v-if="item.too_big_to_restore"
+                        class="mt-1 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                        data-test="too-big-to-restore"
+                    >
+                        Maior do que o que este servidor aceita no restauro (até
+                        {{ props.restoreLimitLabel }}): não poderá ser reposta
+                        pelo carregamento do Lapispro, mas abre-se fora dele.
+                        Para a poder repor aqui, exporte sem fotografias.
+                    </p>
                     <p
                         v-if="item.evaluation_sheets_omitted"
                         class="mt-1 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
