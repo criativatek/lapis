@@ -304,13 +304,17 @@ O que é factual e relevante para essa análise futura:
 - A IA **não** atribui, altera nem decide qualquer classificação. Todos os
   motores de cálculo são determinísticos (`ScaleProposalResolver` e
   companhia); o modelo nunca lhes toca.
-- São **seis** funcionalidades desde a 0.86.0, e a distinção entre elas é
-  relevante para esta análise. Uma não vê dados pedagógicos de todo (o
-  assistente do Centro de Ajuda). Três **interpretam** resultados que o motor
-  determinístico já produziu e devolvem texto (estatística da turma, resultados
-  do período, síntese de acompanhamento). Uma **propõe** estratégias que só o
-  professor pode criar. Uma **reescreve** texto que o Lapispro já compôs, e aí
-  o `RewriteGuard` recusa o retorno se um valor tiver sido alterado.
+- São **seis** funcionalidades desde a 0.86.0 (sete com a reescrita da
+  descrição de ocorrências), e a distinção entre elas é relevante para esta
+  análise. Uma não vê dados pedagógicos de todo (o assistente do Centro de
+  Ajuda). Três **interpretam** resultados que o motor determinístico já produziu
+  e devolvem texto (estatística da turma, resultados do período, síntese de
+  acompanhamento). Uma **propõe** estratégias que só o professor pode criar. Uma
+  **reescreve** texto que o Lapispro já compôs, e aí o `RewriteGuard` recusa o
+  retorno se um valor tiver sido alterado. Desde a ativação por funcionalidade,
+  a síntese de acompanhamento e a reescrita de ocorrências estão **fechadas no
+  código** (`AiUseCase::exclusion()`), e cada uma das restantes tem o seu
+  interruptor, desligado por omissão (`AiFeatureSwitches`).
 - Nenhuma delas escreve. `AiNonWriteTest` tira um checksum de todas as tabelas
   pedagógicas antes e depois de cada uma e falha se um byte mudar.
 - Não há decisões automatizadas com efeitos jurídicos ou significativos: nada do
@@ -319,9 +323,9 @@ O que é factual e relevante para essa análise futura:
   aprendizagem** e para **determinar acesso ou admissão**. Que o produto caia ou
   não nessa alínea depende de uma leitura que não é nossa — mas os três factos
   acima são o que a análise vai precisar, e estão verificados no código.
-- Antes de ativar um fornecedor real, esta análise tem de estar feita.
-  **Não foi, e o fornecedor está em utilização**: ver a atualização em «Versão
-  que identifica o fornecedor de IA».
+- Antes de ativar um fornecedor real, esta análise tem de estar feita. Foi
+  feita em dezembro de 2026, funcionalidade a funcionalidade; o texto público
+  continua sem qualquer classificação (o teste acima). Ver também «Versão que identifica o fornecedor de IA».
 
 ### Corrigido na fatia AI-complete — descrição factual, **redação por validar**
 
@@ -1253,6 +1257,58 @@ O anúncio na aplicação começa `ADVANCE_NOTICE_DAYS` (7, prática interna) an
 perto, logo que é definida; o texto dos Termos com a declaração não fixa um número de dias («uma antecedência adequada
 e razoável, respeitando os prazos legalmente aplicáveis»). A data aplica-se fora do horário letivo e fora da janela das
 cópias.
+
+## Textos da inteligência artificial (ativação por funcionalidade)
+
+**O que mudou e porquê.** Desde a ativação por funcionalidade (`AiFeatureSwitches`, `AiExclusions`), o código faz menos
+do que a secção «Inteligência artificial» da Política descrevia: a reescrita da descrição de ocorrências e a síntese de
+acompanhamento estão fechadas no código (`AiUseCase::exclusion()`), e o que sai sobre domínios e estratégias é mais
+restrito (`DomainLabels`, `MeasureDisclosure`). Esta versão acerta o texto com o código, sem descrever nenhum tratamento
+novo. Data própria: `lapis.legal.ai_texts_effective_from` (`LAPIS_LEGAL_AI_TEXTS_DATE`), **vazia por defeito**; só vale
+com as versões que identificam o fornecedor e que descrevem o ensino superior também em vigor (`PrivacyVersion::aiTextsAt`):
+estes textos completam a segunda (a Google em prestadores anteriores, o mecanismo das transferências na Política).
+
+| Documento | O que muda | De onde vem cada frase |
+|---|---|---|
+| Política, «Inteligência artificial» | As finalidades deixam de citar o percurso de um aluno e a descrição de uma ocorrência; a reescrita é «de uma secção de relatório já composta» | `AiUseCase::exclusion()` (`free_text_occurrence`, `awaiting_legal_validation`); `ReportSectionRewrite` é o único caso de reescrita aberto |
+| idem | Parágrafo novo: cada funcionalidade é ativada separadamente; a IA não é usada com dados do ensino superior nem de turmas de apoio, nem na síntese de acompanhamento, nem para reescrever ocorrências | `AiFeatureSwitches` (tudo desligado por omissão); `AiExclusions::reasonFor` (`higher_education`, `special_education`, `use_case`) |
+| idem, «A) No contexto…» | Domínios pelo nome só quando é uma designação curricular habitual, e «Domínio N» nos restantes; família genérica das estratégias já aplicadas; as medidas que revelam uma necessidade específica não são enviadas nem contadas. Saem «critérios», «contagens de registos por tipo» e «pela designação do catálogo», que só a síntese (fechada) enviava | `DomainLabels::STANDARD`; `InterventionStrategySuggester` (`MeasureDisclosure::onlyVocabulary`); `MeasureDisclosure` (itens retidos sem linha, contagem nem total); `ResultsAnalysisContext` (autoavaliação estruturada) |
+| idem, «Também não é incluído…» | Só a sugestão de estratégias, que recebe a família genérica | `InterventionStrategySuggester::context` |
+| idem, «B) No texto…» e o parágrafo do aperfeiçoamento da redação | Sem o rascunho da ocorrência; a reescrita é só de uma secção de relatório. O aviso para não escrever nomes existe na pergunta ao assistente e no objetivo da estratégia; numa secção de relatório não se pede, e os nomes conhecidos são substituídos | `EvidenceDescriptionRewrite` fechado; `ReportSectionRewrite`, `RewriteGuard`; `HelpAssistantPanel.vue` (placeholder), `student-progress/Show.vue` (`AiTextPrivacyNotice`), `reports/Show.vue` (guarda sem nomes, `PseudonymMap`) |
+| Acordo, «Objeto, duração e natureza» | As funcionalidades são ativadas uma a uma pelo operador, desligadas por omissão, e não tratam dados do ensino superior nem de turmas de apoio | `AiFeatureSwitches`; `AiExclusions` |
+| Acordo, «Outros subcontratantes» | Quem se opuser a um prestador de IA pode pedir que as funcionalidades de IA fiquem desligadas na sua organização | Exceção de módulo por organização (`organization_module_overrides`, `enabled = false`) para todas as chaves da capacidade (`AiCapability::moduleKeys()`); `AiGateway::isEntitled` respeita-a também para as contas sem plano |
+| Termos, «Dados pedagógicos e decisões» | As funcionalidades de IA estão sujeitas a limites de utilização e à disponibilidade do serviço; atingido um limite, a funcionalidade fica temporariamente indisponível e o resto continua a funcionar | `AiQuota`, `AiMonthlyAllowance`, orçamento global (`AiBudgetLedger`, falha fechada). Sem valores: nenhum montante é publicado |
+| Lista de subcontratantes, Anthropic | A Anthropic não está certificada no Data Privacy Framework; a transferência assenta nas cláusulas contratuais-tipo, completadas pela nossa avaliação; a ligação passa a `trust.anthropic.com/subprocessors` | Registo oficial do DPF, DPA da Anthropic e página de subcontratantes (fontes em «O que se afirma sobre o segundo prestador»); a Política já o diz desde a versão geral do ensino superior |
+
+**Como se publica.**
+- Sem anúncio com antecedência, como a versão que identifica o fornecedor: não introduz um tratamento novo e descreve
+  menos do que a anterior. A faixa aparece no dia da data (`privacy_notice_topic = ai_texts`,
+  `privacy_notice_ai_texts`), uma vez.
+- **Não pede nova aceitação.** A data muda as versões dos Termos, do Acordo e da Política (e a da lista, que segue a
+  Política), mas nenhuma chave `*_acceptance_required_from` é definida: com a declaração em vigor, a aceitação
+  transversal e a adesão às condições do Ensino Superior continuam válidas (`AiTextsLegalVersionTest`,
+  `HigherEducationConditionsTest`).
+- A primeira data admissível é **2027-01-05** (`PrivacyVersion::AI_TEXTS_FIRST_DATE`), o dia seguinte ao da versão geral
+  do ensino superior, já anunciada: uma data anterior mudaria essa versão durante o anúncio ou juntaria textos que se
+  contradizem (transferências «em curso», dois prestadores). É ignorada, com um aviso no registo.
+- **Definir a data com antecedência** (pelo menos na véspera), e não no próprio dia: a faixa conta desde as 00:00 da
+  data, e quem a fechar nesse dia antes de a data estar no servidor não a volta a ver.
+- **Desligar a IA numa organização** (o que o Acordo passa a dizer): uma exceção de módulo por organização
+  (`organization_module_overrides`, `enabled = false`, sem data de fim) em cada chave de IA — `help_assistant` (o
+  assistente do Centro de Ajuda), `ai_pedagogical_analysis`, `ai_assessment`, `ai_followup`, `ai_strategies`,
+  `ai_reports` e a chave histórica `ai_assistance` (`AiCapability::moduleKeys()`). `Entitlements` dá-lhes o estado
+  `Locked` e `AiGateway::isEntitled` recusa o pedido (`not_entitled`), também às contas sem plano
+  (`isSwitchedOffFor`). Não há ecrã nem comando que a escreva: faz-se pela nossa equipa, com o motivo no campo
+  `reason`, e confirma-se no Backoffice › Comercial › organização (lista das exceções).
+- Na véspera, confirmar no registo oficial do Data Privacy Framework que a Anthropic continua sem certificação (se a
+  tiver obtido, a frase da lista muda antes da data).
+- A partir da data, o hash dos textos em vigor que os guiões de publicação verificam muda: recalculá-lo com a data
+  definida e passá-lo ao vigia.
+
+**O que não entra nesta versão.** A frase sobre o modo só agregado da análise da estatística da turma («são enviados
+apenas valores agregados da turma…») só se escreve quando esse modo estiver integrado; até lá a análise da estatística
+da turma não se liga. Se o modo agregado for integrado antes de a data desta versão ser definida, a frase pode juntar-se
+a ela; depois, entra na versão seguinte que houver.
 
 ## Pontos que continuam a exigir validação jurídica
 

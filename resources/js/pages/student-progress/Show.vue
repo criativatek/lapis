@@ -858,7 +858,10 @@ const synthesisUnavailableMessage = computed(() => {
         return 'A síntese de acompanhamento com IA não está ativada nesta instalação.';
     }
 
-    return 'A síntese de acompanhamento com IA não está configurada nesta instalação.';
+    return (
+        personalAiSentence(props.aiSynthesis.reason) ??
+        'A síntese de acompanhamento com IA não está configurada nesta instalação.'
+    );
 });
 
 // ------------------------------------------------------- sugestão de estratégia (IA)
@@ -2040,7 +2043,7 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                         </template>
                         <template v-else>
                             <span class="block font-medium">{{ option.label }}</span>
-                            <span class="mt-1 block text-muted-foreground">Sem combinação inicial segura.</span>
+                            <span class="mt-1 block text-muted-foreground">Sem domínio sugerido para esta finalidade.</span>
                         </template>
                     </button>
                 </div>

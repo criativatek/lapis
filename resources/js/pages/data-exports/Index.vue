@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm, usePage } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { Download } from '@lucide/vue';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -26,6 +26,8 @@ function requestExport(): void {
 </script>
 
 <template>
+    <Head title="Exportar os meus dados" />
+
     <div class="mx-auto w-full max-w-2xl space-y-6 p-4">
         <Heading
             title="Exportar os meus dados"

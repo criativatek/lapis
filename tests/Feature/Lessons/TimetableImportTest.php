@@ -18,6 +18,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Fixtures\Import\TimetablePdfBuilder;
 use Tests\TestCase;
@@ -207,6 +208,29 @@ class TimetableImportTest extends TestCase
     }
 
     #[Test]
+    public function a_turma_the_teacher_only_observes_or_that_is_archived_is_never_offered(): void
+    {
+        $colleague = User::factory()->create();
+        $observed = $this->schoolClassFor($colleague, '9.º C');
+        $this->inTenant($this->organization, fn () => $observed->teachers()->attach($this->teacher, ['role' => 'observer']));
+        $this->inTenant($this->organization, fn () => $this->eighthA->forceFill(['archived_at' => now()])->save());
+
+        $this->preview()->assertInertia(function (AssertableInertia $page) use ($observed): void {
+            $offered = array_column($page->toArray()['props']['classes'], 'class_id');
+
+            // Writing a slot there is refused (the whole batch would be): it is not offered, so it cannot block the rest.
+            $this->assertNotContains($observed->id, $offered);
+            $this->assertNotContains($this->eighthA->id, $offered);
+            $this->assertSame([$this->seventhC->id], $this->sortedInts($offered));
+
+            // The archived turma's own blocks are still recognised — never pinned to another turma — and shown apart.
+            $props = $page->toArray()['props'];
+            $this->assertNotContains($this->eighthA->id, array_column($props['groups'], 'class_id'));
+            $this->assertContains('not_writable', array_column($props['unassociated'], 'reason'));
+        });
+    }
+
+    #[Test]
     public function a_file_from_another_academic_year_is_warned_about_but_never_blocked(): void
     {
         $this->upload($this->pdf(TimetablePdfBuilder::example()->academicYear('2019/20')))
@@ -379,6 +403,44 @@ class TimetableImportTest extends TestCase
 
         $this->confirm($payload)->assertForbidden();
 
+        $this->assertDatabaseCount('recurring_lesson_slots', 0);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function nonCanonicalClassIds(): array
+    {
+        return [
+            'turma de um colega, com sinal' => ['colleague', '+%d'],
+            'turma só observada, com sinal' => ['observed', '+%d'],
+            'turma arquivada, com sinal' => ['archived', '+%d'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('nonCanonicalClassIds')]
+    public function a_turma_named_in_any_spelling_of_its_id_is_authorised_before_anything_is_written(string $case, string $spelling): void
+    {
+        $colleague = User::factory()->create();
+        $this->organization->members()->attach($colleague, ['joined_at' => now()]);
+        $target = match ($case) {
+            'colleague', 'observed' => $this->schoolClassFor($colleague, '9.º B'),
+            default => $this->eighthA,
+        };
+
+        if ($case === 'observed') {
+            $this->inTenant($this->organization, fn () => $target->teachers()->attach($this->teacher, ['role' => 'observer']));
+        }
+
+        if ($case === 'archived') {
+            $this->inTenant($this->organization, fn () => $target->forceFill(['archived_at' => now()])->save());
+        }
+
+        $payload = $this->payload();
+        $payload['rows'][0]['class_id'] = sprintf($spelling, $target->id);
+
+        $this->confirm($payload)->assertForbidden();
         $this->assertDatabaseCount('recurring_lesson_slots', 0);
     }
 

@@ -64,7 +64,7 @@ class IncidentDescriptionAssistant
 
         return match (true) {
             $reason === null => null,
-            in_array($reason, ['plan', 'off', 'excluded'], strict: true) => $reason,
+            in_array($reason, ['plan', 'off', 'excluded', AiUnavailable::ORGANIZATION_OFF], strict: true) => $reason,
             default => 'provider',
         };
     }

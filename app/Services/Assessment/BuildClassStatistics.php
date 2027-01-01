@@ -2046,6 +2046,9 @@ class BuildClassStatistics
                 'period_average' => $this->mean($period),
                 'accumulated_average' => $accumulatedMean,
                 'evolution_average' => $this->mean($changes),
+                // Quantos alunos entram nessa evolução (os que têm o domínio nos dois períodos).
+                // Só uma contagem do que a média já usa; serve a quem a cita ou a esconde.
+                'evolution_comparable_count' => count($changes),
                 'students_with_result' => count($period),
                 'students_without_result' => $covered - count($period),
                 // QUANTOS ALUNOS ENTRAM NA MÉDIA ACUMULADA DESTE DOMÍNIO — sobre as MESMAS linhas que a

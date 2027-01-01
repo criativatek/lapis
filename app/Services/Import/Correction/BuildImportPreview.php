@@ -66,7 +66,9 @@ class BuildImportPreview
         $mapping = ImportMapping::fromArray($import->mapping_snapshot);
         $class = $import->schoolClass;
 
-        $instrument = $mapping->instrumentId === null ? null : Instrument::find($mapping->instrumentId);
+        // Only an element of this import's class, and only when one is being associated: in «create» mode a
+        // previously chosen element no longer says anything about this grid.
+        $instrument = $mapping->instrumentId === null || $mapping->createsInstrument() ? null : $class->instruments()->find($mapping->instrumentId);
 
         // M6: a turma é resolvida À DATA A QUE A GRELHA SE REFERE — a
         // `applied_on` do instrumento, quando um já foi escolhido — nunca a
@@ -1198,7 +1200,7 @@ class BuildImportPreview
             return []; // A new instrument has nothing to disagree with.
         }
 
-        $instrument = Instrument::find($mapping->instrumentId);
+        $instrument = $import->schoolClass->instruments()->find($mapping->instrumentId);
 
         if ($instrument === null) {
             return [];

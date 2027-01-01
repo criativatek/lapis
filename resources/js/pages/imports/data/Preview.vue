@@ -41,6 +41,8 @@ type PlanRow = {
      * from authorship, and never as a refusal.
      */
     warning?: string | null;
+    /** Schema v62: restoring this row changes what the results of a student already in the account show. */
+    results_notice?: string | null;
     /**
      * A rectification whose original author the import cannot map: it is
      * restored with the author empty (never in the importer's name).
@@ -185,10 +187,16 @@ const domainGroups: {
             { key: 'student_goals', label: 'Objetivos individuais' },
             { key: 'diary_tags', label: 'Etiquetas do diário' },
             { key: 'accompaniment_syntheses', label: 'Sínteses de avaliação' },
-            { key: 'student_pedagogical_profiles', label: 'Perfis pedagógicos' },
+            {
+                key: 'student_pedagogical_profiles',
+                label: 'Perfis pedagógicos',
+            },
             { key: 'student_notebook_entries', label: 'Caderneta pedagógica' },
             { key: 'collaboration_requests', label: 'Pedidos de colaboração' },
-            { key: 'pedagogical_resources', label: 'Recursos e estratégias da biblioteca' },
+            {
+                key: 'pedagogical_resources',
+                label: 'Recursos e estratégias da biblioteca',
+            },
             { key: 'descriptors', label: 'Descritores' },
             { key: 'timetable_activities', label: 'Outras atividades' },
             {
@@ -203,6 +211,38 @@ const domainGroups: {
                 key: 'record_followup_confirmations',
                 label: 'Marcações «Registado no Inovar»',
             },
+        ],
+    },
+    {
+        title: 'Caracterização, frequência e calendário',
+        domains: [
+            {
+                key: 'enrollment_characterisations',
+                label: 'Caracterização dos alunos',
+            },
+            {
+                key: 'class_characterisations',
+                label: 'Caracterização das turmas',
+            },
+            {
+                key: 'domain_appreciation_decisions',
+                label: 'Decisões por domínio',
+            },
+            {
+                key: 'subject_participations',
+                label: 'Períodos sem frequência da disciplina',
+            },
+            { key: 'external_subject_results', label: 'Resultados externos' },
+            {
+                key: 'student_distinctions',
+                label: 'Alunos marcados como diferentes',
+            },
+            { key: 'calendar_events', label: 'Acontecimentos do calendário' },
+            {
+                key: 'academic_calendar_exceptions',
+                label: 'Feriados, interrupções e dias não letivos',
+            },
+            { key: 'lesson_sequences', label: 'Sequências de aulas' },
         ],
     },
     {
@@ -340,8 +380,14 @@ const summaryGroups: {
             { key: 'accompaniments_created', label: 'Acompanhamentos' },
             { key: 'student_goals_created', label: 'Objetivos individuais' },
             { key: 'diary_tags_created', label: 'Etiquetas do diário' },
-            { key: 'accompaniment_syntheses_created', label: 'Sínteses de avaliação' },
-            { key: 'collaboration_requests_created', label: 'Pedidos de colaboração' },
+            {
+                key: 'accompaniment_syntheses_created',
+                label: 'Sínteses de avaliação',
+            },
+            {
+                key: 'collaboration_requests_created',
+                label: 'Pedidos de colaboração',
+            },
             {
                 key: 'student_pedagogical_profiles_created',
                 label: 'Perfis pedagógicos',
@@ -350,10 +396,19 @@ const summaryGroups: {
                 key: 'student_notebook_entries_created',
                 label: 'Registos da caderneta pedagógica',
             },
-            { key: 'pedagogical_resources_created', label: 'Recursos e estratégias da biblioteca' },
-            { key: 'pedagogical_resource_links_created', label: 'Recursos referidos em objetivos e sessões' },
+            {
+                key: 'pedagogical_resources_created',
+                label: 'Recursos e estratégias da biblioteca',
+            },
+            {
+                key: 'pedagogical_resource_links_created',
+                label: 'Recursos referidos em objetivos e sessões',
+            },
             { key: 'descriptors_created', label: 'Descritores' },
-            { key: 'descriptors_not_restored', label: 'Descritores que já existiam ou passavam do máximo (não restaurados)' },
+            {
+                key: 'descriptors_not_restored',
+                label: 'Descritores que já existiam ou passavam do máximo (não restaurados)',
+            },
             {
                 key: 'timetable_activities_created',
                 label: 'Outras atividades do horário',
@@ -373,6 +428,52 @@ const summaryGroups: {
             {
                 key: 'record_followup_confirmations_incomplete',
                 label: 'Marcações restauradas sem todas as ocorrências',
+            },
+        ],
+    },
+    {
+        title: 'Caracterização, frequência e calendário',
+        items: [
+            {
+                key: 'enrollment_characterisations_created',
+                label: 'Caracterização dos alunos',
+            },
+            {
+                key: 'class_characterisations_created',
+                label: 'Caracterização das turmas',
+            },
+            {
+                key: 'domain_appreciation_decisions_created',
+                label: 'Decisões por domínio',
+            },
+            {
+                key: 'subject_participations_created',
+                label: 'Períodos sem frequência da disciplina',
+            },
+            {
+                key: 'external_subject_results_created',
+                label: 'Resultados externos',
+            },
+            {
+                key: 'student_distinctions_created',
+                label: 'Alunos marcados como diferentes',
+            },
+            {
+                key: 'student_context_not_restored',
+                label: 'Caracterizações, decisões, períodos ou resultados que já existiam ou deixaram de caber (não restaurados)',
+            },
+            {
+                key: 'calendar_events_created',
+                label: 'Acontecimentos do calendário',
+            },
+            {
+                key: 'academic_calendar_exceptions_created',
+                label: 'Feriados, interrupções e dias não letivos',
+            },
+            { key: 'lesson_sequences_created', label: 'Sequências de aulas' },
+            {
+                key: 'personal_planning_not_restored',
+                label: 'Feriados ou interrupções que já existiam (não restaurados)',
             },
         ],
     },
@@ -780,6 +881,37 @@ const restoreWarnings = computed<{ warning: string; count: number }[]>(() => {
     }));
 });
 
+/**
+ * Rows that WILL be imported and change what the results show (schema v62:
+ * a window of non-attendance or a decision per domain for a student who is
+ * already in the account). Apart from authorship and from the incomplete
+ * restores: it is neither.
+ */
+const resultsNotices = computed<{ notice: string; count: number }[]>(() => {
+    if (props.plan === null) {
+        return [];
+    }
+
+    const counts = new Map<string, number>();
+
+    for (const row of Object.values(props.plan.rows).flat()) {
+        if (row.classification !== 'new') {
+            continue;
+        }
+
+        const notice = row.results_notice;
+
+        if (typeof notice === 'string' && notice.length > 0) {
+            counts.set(notice, (counts.get(notice) ?? 0) + 1);
+        }
+    }
+
+    return [...counts.entries()].map(([notice, count]) => ({
+        notice,
+        count,
+    }));
+});
+
 function emptyRecover(): RecoverPayload {
     return {
         evidence_records: [],
@@ -910,7 +1042,11 @@ const confirmForm = useForm<{
 
 // The error a refused confirmation comes back with, under `import`: a failed
 // restore, or restores suspended while the self-assessment is read-only.
-const importError = computed(() => (confirmForm.errors as Record<string, string | undefined> | undefined)?.import ?? null);
+const importError = computed(
+    () =>
+        (confirmForm.errors as Record<string, string | undefined> | undefined)
+            ?.import ?? null,
+);
 function confirmImport(): void {
     confirmForm.plan_fingerprint = props.plan?.fingerprint ?? null;
     confirmForm.recover = {
@@ -943,6 +1079,24 @@ const needingReassignment = computed(() => {
 
     return typeof value === 'number' ? value : 0;
 });
+
+/** «1 registo» / «3 registos», em vez de «registo(s)». */
+function countOfRecords(count: number): string {
+    return count === 1 ? '1 registo' : `${count} registos`;
+}
+
+/** O subtítulo diz o que se faz neste ecrã, conforme o estado da importação. */
+const headingDescription = computed(() => {
+    switch (props.dataImport.status) {
+        case 'imported':
+            return 'A importação terminou: o resumo do que foi criado está abaixo.';
+        case 'failed':
+        case 'cancelled':
+            return 'Esta importação não foi aplicada. Para tentar de novo, use «Nova importação».';
+        default:
+            return 'Reveja o que esta cópia contém antes de confirmar.';
+    }
+});
 </script>
 
 <template>
@@ -950,10 +1104,7 @@ const needingReassignment = computed(() => {
 
     <div class="mx-auto w-full max-w-4xl space-y-6 p-4">
         <div>
-            <Heading
-                title="Importar dados"
-                description="Reveja o que este backup contém antes de confirmar."
-            />
+            <Heading title="Importar dados" :description="headingDescription" />
             <Link
                 href="/data-imports/create"
                 class="text-sm text-muted-foreground hover:underline"
@@ -986,13 +1137,27 @@ const needingReassignment = computed(() => {
                             <p class="font-medium">
                                 <template v-if="item.tally">
                                     {{ summaryTallyOf(item.key).created }}
-                                    {{ summaryTallyOf(item.key).created === 1 ? 'criado' : 'criados' }} ·
+                                    {{
+                                        summaryTallyOf(item.key).created === 1
+                                            ? 'registo criado'
+                                            : 'registos criados'
+                                    }}
+                                    ·
                                     {{ summaryTallyOf(item.key).skipped }}
-                                    ignorados
+                                    {{
+                                        summaryTallyOf(item.key).skipped === 1
+                                            ? 'ignorado'
+                                            : 'ignorados'
+                                    }}
                                 </template>
                                 <template v-else>
                                     {{ summaryCountOf(item.key) }}
-                                    {{ item.unit ?? (summaryCountOf(item.key) === 1 ? 'criado' : 'criados') }}
+                                    {{
+                                        item.unit ??
+                                        (summaryCountOf(item.key) === 1
+                                            ? 'registo criado'
+                                            : 'registos criados')
+                                    }}
                                 </template>
                             </p>
                         </div>
@@ -1004,9 +1169,9 @@ const needingReassignment = computed(() => {
                 class="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
                 data-test="sheets-omitted-done"
             >
-                O ficheiro importado não trazia o histórico das pautas
-                guardadas nem dos momentos de consolidação, por isso estes não
-                foram restaurados. Se precisar deles, estão na conta de onde o
+                O ficheiro importado não trazia o histórico das pautas guardadas
+                nem dos momentos de consolidação, por isso estes não foram
+                restaurados. Se precisar deles, estão na conta de onde o
                 ficheiro foi exportado.
             </p>
             <p v-if="needingReassignment > 0" class="text-sm">
@@ -1121,122 +1286,135 @@ const needingReassignment = computed(() => {
                 </div>
             </div>
 
-            <div
-                v-if="plan"
-                class="space-y-2"
-            >
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full min-w-[40rem] text-sm">
-                    <thead class="bg-muted/50 text-left text-muted-foreground">
-                        <tr>
-                            <th class="px-4 py-2.5 font-medium">Tipo</th>
-                            <th class="px-4 py-2.5 text-right font-medium">
-                                Novos
-                            </th>
-                            <th class="px-4 py-2.5 text-right font-medium">
-                                Existentes
-                            </th>
-                            <th class="px-4 py-2.5 text-right font-medium">
-                                Alterados
-                            </th>
-                            <th class="px-4 py-2.5 text-right font-medium">
-                                Eliminados
-                            </th>
-                            <th class="px-4 py-2.5 text-right font-medium">
-                                Conflitos
-                            </th>
-                            <th class="px-4 py-2.5 text-right font-medium">
-                                Inválidos
-                            </th>
-                            <th class="px-4 py-2.5 text-right font-medium">
-                                Não suportados
-                            </th>
-                        </tr>
-                    </thead>
-                    <template
-                        v-for="group in visiblePlanGroups"
-                        :key="group.title"
-                    >
-                        <tbody class="border-t border-border">
+            <div v-if="plan" class="space-y-2">
+                <div class="overflow-x-auto rounded-lg border border-border">
+                    <table class="w-full min-w-[40rem] text-sm">
+                        <thead
+                            class="bg-muted/50 text-left text-muted-foreground"
+                        >
                             <tr>
-                                <td
-                                    colspan="8"
-                                    class="bg-muted/30 px-4 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                                >
-                                    {{ group.title }}
-                                </td>
+                                <th class="px-4 py-2.5 font-medium">Tipo</th>
+                                <th class="px-4 py-2.5 text-right font-medium">
+                                    Novos
+                                </th>
+                                <th class="px-4 py-2.5 text-right font-medium">
+                                    Existentes
+                                </th>
+                                <th class="px-4 py-2.5 text-right font-medium">
+                                    Alterados
+                                </th>
+                                <th class="px-4 py-2.5 text-right font-medium">
+                                    Eliminados
+                                </th>
+                                <th class="px-4 py-2.5 text-right font-medium">
+                                    Conflitos
+                                </th>
+                                <th class="px-4 py-2.5 text-right font-medium">
+                                    Inválidos
+                                </th>
+                                <th class="px-4 py-2.5 text-right font-medium">
+                                    Não suportados
+                                </th>
                             </tr>
-                        </tbody>
-                        <tbody class="divide-y divide-border">
-                            <tr
-                                v-for="domain in group.domains"
-                                :key="domain.key"
-                            >
-                                <td class="px-4 py-3 font-medium">
-                                    {{ domain.label }}
-                                </td>
-                                <td class="px-4 py-3 text-right tabular-nums">
-                                    {{ plan.counts[domain.key]?.new ?? 0 }}
-                                </td>
-                                <td
-                                    class="px-4 py-3 text-right text-muted-foreground tabular-nums"
+                        </thead>
+                        <template
+                            v-for="group in visiblePlanGroups"
+                            :key="group.title"
+                        >
+                            <tbody class="border-t border-border">
+                                <tr>
+                                    <td
+                                        colspan="8"
+                                        class="bg-muted/30 px-4 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                                    >
+                                        {{ group.title }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tbody class="divide-y divide-border">
+                                <tr
+                                    v-for="domain in group.domains"
+                                    :key="domain.key"
                                 >
-                                    {{ plan.counts[domain.key]?.existing ?? 0 }}
-                                </td>
-                                <td
-                                    class="px-4 py-3 text-right tabular-nums"
-                                    :class="
-                                        changedOf(plan.counts[domain.key]) > 0
-                                            ? 'text-amber-600'
-                                            : 'text-muted-foreground'
-                                    "
-                                >
-                                    {{ changedOf(plan.counts[domain.key]) }}
-                                </td>
-                                <td
-                                    class="px-4 py-3 text-right tabular-nums"
-                                    :class="
-                                        deletedOf(plan.counts[domain.key]) > 0
-                                            ? 'text-amber-600'
-                                            : 'text-muted-foreground'
-                                    "
-                                >
-                                    {{ deletedOf(plan.counts[domain.key]) }}
-                                </td>
-                                <td
-                                    class="px-4 py-3 text-right tabular-nums"
-                                    :class="
-                                        conflictOf(plan.counts[domain.key]) > 0
-                                            ? 'text-amber-600'
-                                            : 'text-muted-foreground'
-                                    "
-                                >
-                                    {{ conflictOf(plan.counts[domain.key]) }}
-                                </td>
-                                <td
-                                    class="px-4 py-3 text-right tabular-nums"
-                                    :class="
-                                        (plan.counts[domain.key]?.invalid ??
-                                            0) > 0
-                                            ? 'text-red-600'
-                                            : 'text-muted-foreground'
-                                    "
-                                >
-                                    {{ plan.counts[domain.key]?.invalid ?? 0 }}
-                                </td>
-                                <td
-                                    class="px-4 py-3 text-right text-muted-foreground tabular-nums"
-                                >
-                                    {{
-                                        plan.counts[domain.key]?.unsupported ??
-                                        0
-                                    }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </template>
-                </table>
-            </div>
+                                    <td class="px-4 py-3 font-medium">
+                                        {{ domain.label }}
+                                    </td>
+                                    <td
+                                        class="px-4 py-3 text-right tabular-nums"
+                                    >
+                                        {{ plan.counts[domain.key]?.new ?? 0 }}
+                                    </td>
+                                    <td
+                                        class="px-4 py-3 text-right text-muted-foreground tabular-nums"
+                                    >
+                                        {{
+                                            plan.counts[domain.key]?.existing ??
+                                            0
+                                        }}
+                                    </td>
+                                    <td
+                                        class="px-4 py-3 text-right tabular-nums"
+                                        :class="
+                                            changedOf(plan.counts[domain.key]) >
+                                            0
+                                                ? 'text-amber-600'
+                                                : 'text-muted-foreground'
+                                        "
+                                    >
+                                        {{ changedOf(plan.counts[domain.key]) }}
+                                    </td>
+                                    <td
+                                        class="px-4 py-3 text-right tabular-nums"
+                                        :class="
+                                            deletedOf(plan.counts[domain.key]) >
+                                            0
+                                                ? 'text-amber-600'
+                                                : 'text-muted-foreground'
+                                        "
+                                    >
+                                        {{ deletedOf(plan.counts[domain.key]) }}
+                                    </td>
+                                    <td
+                                        class="px-4 py-3 text-right tabular-nums"
+                                        :class="
+                                            conflictOf(
+                                                plan.counts[domain.key],
+                                            ) > 0
+                                                ? 'text-amber-600'
+                                                : 'text-muted-foreground'
+                                        "
+                                    >
+                                        {{
+                                            conflictOf(plan.counts[domain.key])
+                                        }}
+                                    </td>
+                                    <td
+                                        class="px-4 py-3 text-right tabular-nums"
+                                        :class="
+                                            (plan.counts[domain.key]?.invalid ??
+                                                0) > 0
+                                                ? 'text-red-600'
+                                                : 'text-muted-foreground'
+                                        "
+                                    >
+                                        {{
+                                            plan.counts[domain.key]?.invalid ??
+                                            0
+                                        }}
+                                    </td>
+                                    <td
+                                        class="px-4 py-3 text-right text-muted-foreground tabular-nums"
+                                    >
+                                        {{
+                                            plan.counts[domain.key]
+                                                ?.unsupported ?? 0
+                                        }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </template>
+                    </table>
+                </div>
                 <ul
                     class="space-y-0.5 text-xs text-muted-foreground"
                     data-test="counts-legend"
@@ -1259,8 +1437,8 @@ const needingReassignment = computed(() => {
                         escolher recuperá-los abaixo.
                     </li>
                     <li>
-                        <strong>Conflitos:</strong> não podem ser importados
-                        sem decisão; ficam de fora.
+                        <strong>Conflitos:</strong> não podem ser importados sem
+                        decisão; ficam de fora.
                     </li>
                     <li>
                         <strong>Inválidos / Não suportados:</strong> não
@@ -1281,12 +1459,12 @@ const needingReassignment = computed(() => {
                     Informação eliminada depois da exportação
                 </h2>
                 <p class="text-muted-foreground">
-                    Estes registos estavam no backup, mas foram eliminados na
+                    Estes registos estavam na cópia, mas foram eliminados na
                     conta depois da exportação. Por omissão continuam
                     eliminados; só são recuperados os que escolher. A
                     recuperação repõe o registo tal como estava quando foi
                     eliminado e não substitui dados atuais. O que foi apagado
-                    definitivamente e não consta do backup não pode ser
+                    definitivamente e não consta da cópia não pode ser
                     recuperado.
                 </p>
                 <div class="flex items-center gap-2">
@@ -1478,7 +1656,9 @@ const needingReassignment = computed(() => {
             </div>
 
             <div
-                v-if="authorshipNotices.length > 0 || unidentifiedRectifiers > 0"
+                v-if="
+                    authorshipNotices.length > 0 || unidentifiedRectifiers > 0
+                "
                 class="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950"
             >
                 <h2 class="font-medium text-blue-900 dark:text-blue-200">
@@ -1493,14 +1673,16 @@ const needingReassignment = computed(() => {
                     class="list-inside list-disc space-y-1 text-blue-900 dark:text-blue-200"
                 >
                     <li v-for="entry in authorshipNotices" :key="entry.notice">
-                        <strong>{{ entry.count }} registo(s)</strong> —
+                        <strong>{{ countOfRecords(entry.count) }}</strong> —
                         {{ entry.notice }}
                     </li>
                     <li v-if="unidentifiedRectifiers > 0">
-                        <strong>{{ unidentifiedRectifiers }} retificações</strong>
-                        ficam com «Autor original não identificado»: o
-                        histórico (valores, datas, motivos e notas) é
-                        preservado e nenhuma é atribuída à conta que importa.
+                        <strong
+                            >{{ unidentifiedRectifiers }} retificações</strong
+                        >
+                        ficam com «Autor original não identificado»: o histórico
+                        (valores, datas, motivos e notas) é preservado e nenhuma
+                        é atribuída à conta que importa.
                     </li>
                 </ul>
             </div>
@@ -1538,6 +1720,29 @@ const needingReassignment = computed(() => {
             </div>
 
             <div
+                v-if="resultsNotices.length > 0"
+                class="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950"
+                data-test="results-notices"
+            >
+                <h2 class="font-medium text-blue-900 dark:text-blue-200">
+                    O que muda nos resultados
+                </h2>
+                <p class="text-blue-900 dark:text-blue-200">
+                    Estes registos são de alunos que já estão na conta. Depois
+                    do restauro, os resultados e a pauta desses alunos passam a
+                    contar com eles.
+                </p>
+                <ul
+                    class="list-inside list-disc space-y-1 text-blue-900 dark:text-blue-200"
+                >
+                    <li v-for="entry in resultsNotices" :key="entry.notice">
+                        <strong>{{ entry.count }} registo(s)</strong> —
+                        {{ entry.notice }}
+                    </li>
+                </ul>
+            </div>
+
+            <div
                 v-if="restoreWarnings.length > 0"
                 class="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm dark:border-amber-900 dark:bg-amber-950"
                 data-test="restore-warnings"
@@ -1552,7 +1757,7 @@ const needingReassignment = computed(() => {
                     class="list-inside list-disc space-y-1 text-amber-900 dark:text-amber-200"
                 >
                     <li v-for="entry in restoreWarnings" :key="entry.warning">
-                        <strong>{{ entry.count }} registo(s)</strong> —
+                        <strong>{{ countOfRecords(entry.count) }}</strong> —
                         {{ entry.warning }}
                     </li>
                 </ul>
@@ -1615,16 +1820,24 @@ const needingReassignment = computed(() => {
                         <DialogHeader class="space-y-3">
                             <DialogTitle>Importar dados</DialogTitle>
                             <DialogDescription>
-                                <template v-if="totalNew > 0 || selectedCount === 0"
-                                    >Serão criados {{ totalNew }} registo(s) na
-                                    organização
+                                <template
+                                    v-if="totalNew > 0 || selectedCount === 0"
+                                    >{{
+                                        totalNew === 1
+                                            ? 'Será criado 1 registo'
+                                            : `Serão criados ${totalNew} registos`
+                                    }}
+                                    na organização
                                     <strong>{{ destination.name }}</strong
                                     >.
                                 </template>
                                 <template v-if="selectedCount > 0"
-                                    >Serão recuperados
-                                    {{ selectedCount }} registo(s)
-                                    eliminado(s) na organização
+                                    >{{
+                                        selectedCount === 1
+                                            ? 'Será recuperado 1 registo eliminado'
+                                            : `Serão recuperados ${selectedCount} registos eliminados`
+                                    }}
+                                    na organização
                                     <strong>{{ destination.name }}</strong
                                     >.
                                 </template>
@@ -1650,7 +1863,7 @@ const needingReassignment = computed(() => {
                 </Dialog>
                 <Button
                     variant="outline"
-                    :disabled="cancelForm.processing"
+                    :disabled="cancelForm.processing || confirmForm.processing"
                     @click="cancelImport"
                     >Cancelar importação</Button
                 >

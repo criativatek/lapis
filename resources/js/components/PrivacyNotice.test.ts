@@ -390,4 +390,41 @@ describe('PrivacyNotice', () => {
         // A Política mudou com a Educação Especial: a ligação fica, mesmo sendo os Termos a alteração mais recente.
         expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
     });
+
+    it('says the AI texts version changed the three documents, linking the policy and the terms', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'ai_texts',
+            privacy_notice_ai_texts: true,
+        });
+
+        expect(wrapper.find('[data-test="privacy-notice-ai-texts"]').text()).toBe(
+            'Atualizámos a Política de Privacidade, o Acordo de Tratamento de Dados, os Termos de Utilização e a lista de subcontratantes sobre a inteligência artificial: dizem com mais exatidão o que é enviado, que cada funcionalidade é ativada à parte e que a sua utilização tem limites.',
+        );
+        expect(wrapper.text()).not.toContain('canais de contacto');
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
+    });
+
+    it('keeps the AI texts notice beside the special education one', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'ai_texts',
+            privacy_notice_ai_texts: true,
+            privacy_notice_special_education: true,
+        });
+
+        expect(wrapper.find('[data-test="privacy-notice-ai-texts"]').exists()).toBe(true);
+        expect(wrapper.find('[data-test="privacy-notice-special-education"]').exists()).toBe(true);
+    });
+
+    it('does not show the AI texts notice without the version', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'special_education',
+            privacy_notice_special_education: true,
+        });
+
+        expect(wrapper.find('[data-test="privacy-notice-ai-texts"]').exists()).toBe(false);
+    });
 });

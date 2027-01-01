@@ -47,6 +47,10 @@ class HigherEducationConditionsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The capability is granted «from now» for 90 days, and several cases travel to dates of January 2027: the
+        // clock starts on a fixed day before them, so a run on 2027-01-01 does not grant it after the moment a case
+        // travels to (which is what made the case of 01/01 fail on that day).
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 12:00:00', 'Europe/Lisbon'));
         $this->seed(EntitlementsSeeder::class);
         $this->withoutVite();
         [$this->teacher, $this->organization] = $this->personalAccount('Docente Fictícia Condições');
@@ -335,6 +339,37 @@ class HigherEducationConditionsTest extends TestCase
         $this->assertNotSame($before['terms_version'], $after['terms_version']);
         $this->assertNotSame($before['processing_version'], $after['processing_version']);
         $this->assertTrue(Conditions::accepted($this->organization, $this->teacher), 'A adesão ao superior continua a valer a 04/01.');
+        $this->assertTrue(TransversalAcceptance::isCurrent($this->teacher));
+        $this->assertTrue(Conditions::canWrite($this->organization, $this->teacher));
+        $this->assertSame(1, $this->acceptances());
+    }
+
+    /** A versão dos textos da inteligência artificial muda os três documentos gerais e não volta a pedir a adesão. */
+    public function test_with_the_declaration_in_force_the_ai_texts_version_does_not_ask_again(): void
+    {
+        config([
+            'lapis.legal.ai_provider_effective_from' => '2026-12-07',
+            'lapis.legal.ai_second_provider_effective_from' => '2026-12-24',
+            'lapis.legal.terms_responsibility_effective_from' => '2027-01-01',
+            'lapis.legal.material_sharing_effective_from' => '2027-01-01',
+            'lapis.legal.special_education_effective_from' => '2027-01-01',
+            'lapis.legal.higher_education_effective_from' => '2027-01-04',
+            'lapis.legal.higher_education_conditions_published_on' => '2026-12-28',
+            'lapis.legal.ai_texts_effective_from' => '2027-01-12',
+        ]);
+        $this->travelTo(CarbonImmutable::parse('2027-01-04 12:00:00', 'Europe/Lisbon'));
+        $this->post(route('legal-acceptance.store'), ['accept_conditions' => '1', 'conditions_text_hash' => TransversalAcceptance::hash()])
+            ->assertRedirect();
+        $this->accept(['version' => Conditions::version(Conditions::SYNTHETIC)])->assertSessionHasNoErrors();
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher));
+        $before = LegalDocuments::documentVersions();
+
+        $this->travelTo(CarbonImmutable::parse('2027-01-12 12:00:00', 'Europe/Lisbon'));
+
+        $after = LegalDocuments::documentVersions();
+        $this->assertSame(['terms_version' => '2027-01-12', 'processing_version' => '2027-01-12', 'privacy_version' => '2027-01-12'], $after);
+        $this->assertNotSame($before, $after);
+        $this->assertTrue(Conditions::accepted($this->organization, $this->teacher), 'A adesão ao superior continua a valer.');
         $this->assertTrue(TransversalAcceptance::isCurrent($this->teacher));
         $this->assertTrue(Conditions::canWrite($this->organization, $this->teacher));
         $this->assertSame(1, $this->acceptances());

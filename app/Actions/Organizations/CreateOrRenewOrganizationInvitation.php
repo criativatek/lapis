@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Support\InternalDemo\InternalDemo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -40,6 +41,9 @@ class CreateOrRenewOrganizationInvitation
         if (mb_strtolower($inviter->email) === $email) {
             throw ValidationException::withMessages(['email' => __('Não pode convidar-se a si próprio.')]);
         }
+
+        // A conta de demonstração interna não convida nem é convidada para organização nenhuma (`InternalDemo`).
+        InternalDemo::assertIsolated('email', users: [$inviter], emails: [$email], organizations: [$organization]);
 
         $alreadyMember = $organization->members()
             ->whereRaw('lower(users.email) = ?', [$email])

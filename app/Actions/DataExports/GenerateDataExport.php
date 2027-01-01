@@ -357,6 +357,12 @@ class GenerateDataExport
         // Schema v61 (P8.2) — the exporter's own descriptors (DescriptorBackupRows).
         $descriptorRows = app(DescriptorBackupRows::class)->for($user);
 
+        // Schema v62 — what the file used to leave out without a written reason: the characterisations
+        // (student and class), the decisions per domain, the windows of non-attendance, the external
+        // results, the exporter's calendar events and lesson sequences, and the «different students» marks
+        // (CompletenessBackupRows). The references they need join the collections below.
+        $completeness = app(CompletenessBackupRows::class)->for($user, $classes, $enrollments, $students);
+
         // Schema v57 — the materials of each record travel inside its row.
         $evidenceRecords = EvidenceRecord::query()->whereIn('class_id', $classIds)->with(['enrollment.student', 'materials'])->get();
 
@@ -449,6 +455,8 @@ class GenerateDataExport
             ->merge($selfAssessmentTemplates->pluck('assessment_profile_version_id'))
             // The version a moment was consolidated under may no longer be the class's current one.
             ->merge($assessmentMoments->pluck('assessment_profile_version_id'))
+            // Schema v62 — the version of the period an external result was recorded for.
+            ->merge($completeness['references']['profile_version_ids'])
             ->filter()->unique();
         // Issue #190 (E10) — the organization's responsible carries EVERY live
         // profile of the organization with all its versions, used or not, so a
@@ -492,17 +500,32 @@ class GenerateDataExport
         $selfAssessmentResponses = SelfAssessmentResponse::query()->whereIn('self_assessment_id', $selfAssessments->pluck('id'))->get();
 
         $domains = $this->loadReferencedDomains($profileVersions, $instrumentItems, $evidenceRecords, $interventions, $selfAssessmentQuestions);
+        // Schema v62 — a decision per domain names a domain of the class's profile; normally already here.
+        $missingDomainIds = collect($completeness['references']['domain_ids'])->diff($domains->pluck('id'));
+
+        if ($missingDomainIds->isNotEmpty()) {
+            $domains = $domains->merge(Domain::query()->whereIn('id', $missingDomainIds)->with('subject')->get());
+        }
+
         $academicYears = AcademicYear::query()->whereIn('id', $classes->pluck('academic_year_id')
             ->merge($academicPeriods->pluck('academic_year_id'))->merge($profiles->pluck('academic_year_id'))
-            ->merge($reports->pluck('academic_year_id'))->filter()->unique())->get();
+            ->merge($reports->pluck('academic_year_id'))
+            // Schema v62 — the year a lesson sequence was written for.
+            ->merge($completeness['references']['academic_year_ids'])->filter()->unique())->get();
         $subjects = Subject::query()->whereIn('id', $classes->pluck('subject_id')
-            ->merge($profiles->pluck('subject_id'))->merge($domains->pluck('subject_id'))->filter()->unique())->get();
+            ->merge($profiles->pluck('subject_id'))->merge($domains->pluck('subject_id'))
+            // Schema v62 — the subject of a lesson sequence.
+            ->merge($completeness['references']['subject_ids'])->filter()->unique())->get();
+        // Schema v62 — the exceptions to the school calendar of the years this file carries.
+        $calendarExceptionRows = app(CompletenessBackupRows::class)->calendarExceptions($academicYears);
 
         $scaleLevelIds = $classifications->pluck('proposed_scale_level_id')
             ->merge($classifications->pluck('final_scale_level_id'))
             ->merge($itemScores->pluck('scale_level_id'))
             ->merge($evidenceRecords->pluck('quick_rating_scale_level_id'))
             ->merge($selfAssessmentResponses->pluck('scale_level_id'))
+            // Schema v62 — the level a teacher decided for a domain, and the level of an external result.
+            ->merge($completeness['references']['scale_level_ids'])
             ->filter()->unique();
         $scaleLevelsForLookup = ScaleLevel::query()->whereIn('id', $scaleLevelIds)->get();
 
@@ -733,11 +756,11 @@ class GenerateDataExport
             $assessmentMoments,
             $adaptationExceptions,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks, descriptorRows: $descriptorRows);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks, descriptorRows: $descriptorRows, completenessRows: $completeness['rows'], calendarExceptionRows: $calendarExceptionRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks, descriptorRows: $descriptorRows);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks, descriptorRows: $descriptorRows, completenessRows: $completeness['rows'], calendarExceptionRows: $calendarExceptionRows);
             $sheetBlocks = [];
         }
 
@@ -3159,6 +3182,8 @@ class GenerateDataExport
      * @param  array{regimes?: list<array<string, mixed>>, components?: list<array<string, mixed>>, scores?: list<array<string, mixed>>, improvements?: list<array<string, mixed>>, attempts?: list<array<string, mixed>>, events?: list<array<string, mixed>>, corrections?: list<array<string, mixed>>, grids?: list<array<string, mixed>>}  $higherEducationRows  schema v55/v56: the higher education regimes, components, scores, improvements and exam attempts
      * @param  array{pedagogical_resources: list<array<string, mixed>>, pedagogical_resource_links: list<array<string, mixed>>}|null  $resourceRows  schema v43
      * @param  list<array<string, mixed>>  $descriptorRows  schema v61: the exporter's own descriptors (P8.2)
+     * @param  array<string, array<int, array<string, mixed>>>  $completenessRows  schema v62: the collections CompletenessBackupRows writes
+     * @param  array<int, array<string, mixed>>  $calendarExceptionRows  schema v62: the exceptions to the school calendar of the years carried
      * @param  list<array{material_key: string, label: string|null, hidden: bool, position: int}>  $materialPreferenceRows  schema v57: the exporter's own customisation of the materials catalogue
      * @param  list<array{consequence_ulid: string, fact_ulid: string, created_by: int}>  $consequenceLinks  schema v57: a warning (G2) and the facts that motivated it
      */
@@ -3224,6 +3249,8 @@ class GenerateDataExport
         array $materialPreferenceRows = [],
         array $consequenceLinks = [],
         array $descriptorRows = [],
+        array $completenessRows = [],
+        array $calendarExceptionRows = [],
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
@@ -3293,6 +3320,16 @@ class GenerateDataExport
                 'pedagogical_resources',
                 'pedagogical_resource_links',
                 'descriptors',
+                // Schema v62.
+                'enrollment_characterisations',
+                'class_characterisations',
+                'domain_appreciation_decisions',
+                'subject_participations',
+                'external_subject_results',
+                'calendar_events',
+                'academic_calendar_exceptions',
+                'lesson_sequences',
+                'student_distinctions',
                 'higher_education_regimes',
                 'higher_education_components',
                 'higher_education_component_scores',
@@ -3330,6 +3367,9 @@ class GenerateDataExport
                 if (isset($higherStudentIds[$student->getKey()]) && $student->identity?->school_number !== null) {
                     $row['school_number'] = $student->identity->school_number;
                 }
+
+                // Schema v62 — the date of birth, when the teacher recorded one.
+                $row['birth_date'] = $student->identity?->birth_date?->toDateString();
 
                 return $row;
             })->values(),
@@ -3484,6 +3524,16 @@ class GenerateDataExport
             // difficulties, guidance), the archived ones too; never a colleague's. Restored for the
             // same account, private, in any destination (the library does not depend on classes).
             'descriptors' => $descriptorRows,
+            // Schema v62 — see CompletenessBackupRows and docs/backup-schema.md («Esquema 62»).
+            'enrollment_characterisations' => $completenessRows['enrollment_characterisations'] ?? [],
+            'class_characterisations' => $completenessRows['class_characterisations'] ?? [],
+            'domain_appreciation_decisions' => $completenessRows['domain_appreciation_decisions'] ?? [],
+            'subject_participations' => $completenessRows['subject_participations'] ?? [],
+            'external_subject_results' => $completenessRows['external_subject_results'] ?? [],
+            'calendar_events' => $completenessRows['calendar_events'] ?? [],
+            'academic_calendar_exceptions' => $calendarExceptionRows,
+            'lesson_sequences' => $completenessRows['lesson_sequences'] ?? [],
+            'student_distinctions' => $completenessRows['student_distinctions'] ?? [],
             // Schema v57 — the exporter's own customisation of the records' materials catalogue
             // (RecordMaterialPreference), never another person's. Restored for the account that
             // imports, only where it has no choice of its own for that material yet.
@@ -3623,6 +3673,28 @@ class GenerateDataExport
         Não inclui, em nenhuma circunstância: password, autenticação de dois
         fatores, passkeys, tokens de sessão ou de convite, nem segredos de
         configuração da plataforma.
+
+        O que esta cópia NÃO leva (e por isso um restauro não repõe):
+          - as fotografias dos alunos e o logótipo da escola (ficheiros de
+            imagem); o cabeçalho da escola nos documentos também não;
+          - o número de aluno, exceto no Ensino Superior;
+          - o trabalho de colegas: rascunhos de relatórios, caderno da turma,
+            lembretes, calendário e sequências de aulas de outras pessoas;
+          - os modelos de relatório e os rascunhos de secções (cada relatório
+            finalizado leva o modelo com que foi feito);
+          - o histórico de alterações da caracterização, das mudanças de perfil
+            e de domínios das turmas, das fusões de alunos e das substituições
+            de professores;
+          - os códigos de acesso dos alunos à autoavaliação (geram-se de novo);
+          - as partilhas entre contas e de materiais e os convites;
+          - as médias, evoluções e estatísticas calculadas: o Lapispro volta a
+            calculá-las a partir dos dados (as pautas guardadas e as
+            classificações levam os valores que tinham);
+          - a configuração da Sala de Aula;
+          - as aceitações de termos e condições, a faturação, a subscrição, o
+            suporte, a utilização e a inteligência artificial.
+        O texto pedagógico (caracterização, registos, comentários) vai em claro
+        dentro do ficheiro: guarde-o num local seguro.
 
         Este ficheiro fica disponível durante {$hours} horas e é depois
         removido automaticamente — não é um backup técnico da plataforma.

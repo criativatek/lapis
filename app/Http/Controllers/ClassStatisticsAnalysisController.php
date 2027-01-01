@@ -8,8 +8,8 @@ use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
+use App\Services\Assessment\Ai\ClassAnalysisContext;
 use App\Services\Assessment\Ai\ClassAnalyst;
-use App\Services\Assessment\Ai\ResultsAnalyst;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Support\Assessment\AssessmentCutoff;
 use Illuminate\Http\RedirectResponse;
@@ -67,7 +67,7 @@ class ClassStatisticsAnalysisController extends Controller
         if (! $this->analyst->hasEnoughEvidence($statistics)) {
             return $this->failed(
                 'Ainda não há resultados suficientes neste período para uma análise — são necessários pelo menos '
-                .ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT.' alunos com resultado.',
+                .ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT.' alunos com resultado.',
                 retryable: false,
             );
         }

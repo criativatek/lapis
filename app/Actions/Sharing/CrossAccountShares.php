@@ -18,6 +18,7 @@ use App\Services\Audit\AuditLog;
 use App\Support\Collaboration\ContactDetails;
 use App\Support\Collaboration\PersonalCollaborationNotice;
 use App\Support\Collaboration\PersonalCollaborationNotifier;
+use App\Support\InternalDemo\InternalDemo;
 use App\Support\Sharing\InstrumentShareSnapshot;
 use App\Support\Sharing\MaterialSharing;
 use Illuminate\Database\Eloquent\Builder;
@@ -68,6 +69,9 @@ class CrossAccountShares
             throw ValidationException::withMessages(['email' => (string) __('Esse é o seu próprio endereço.')]);
         }
 
+        // A conta de demonstração interna não partilha nem recebe (`InternalDemo`).
+        InternalDemo::assertIsolated('email', users: [$sender], emails: [$email]);
+
         $this->ensureWithinLimits($sender);
         $this->ensureMayRepeat($sender, $instrument, MaterialSharing::emailHash($email));
     }
@@ -110,6 +114,10 @@ class CrossAccountShares
 
             // 3. Só agora as leituras simples: quem envia ainda é membro da organização do elemento?
             abort_if($organization === null || ! $organization->members()->whereKey($sender->getKey())->exists(), 403);
+
+            // Depois dos bloqueios, como as outras leituras: a conta de demonstração interna não
+            // partilha nem recebe, e um elemento dela também não sai (`InternalDemo`).
+            InternalDemo::assertIsolated('email', users: [$sender], emails: [$email], organizations: [$organization]);
 
             $this->ensureWithinLimits($sender);
             $this->ensureMayRepeat($sender, $instrument, $hash);
@@ -180,6 +188,8 @@ class CrossAccountShares
     {
         DB::transaction(function () use ($share, $recipient): void {
             $locked = $this->lockedVisibleTo($share, $recipient);
+
+            InternalDemo::assertIsolated('share', users: [$recipient, $locked->sender()->first()]);
 
             $locked->forceFill([
                 'status' => CollaborationInvitationStatus::Accepted,

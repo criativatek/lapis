@@ -3,6 +3,7 @@ import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
 import PossibleStudentsDialog from '@/components/students/PossibleStudentsDialog.vue';
+import { storageOwner } from '@/lib/profileRequirement';
 import Show from './Show.vue';
 
 type MockForm = Record<string, unknown> & { errors: Record<string, string> };
@@ -525,6 +526,52 @@ describe('classes/Show — arquivada e em preparação', () => {
         wrappers.push(member);
         expect(member.get('[data-test="no-available-profiles"]').text()).toContain('Peça ao responsável');
         expect(member.find('[data-test="no-available-profiles"] a').exists()).toBe(false);
+    });
+
+    it('só com perfis de outras disciplinas, oferece criar um desta, com regresso à turma', async () => {
+        const props = baseProps();
+        const otherOnly = [{ ...option(6, 'Outra disciplina'), group: 'same_year_other' as const, same_year: true, same_subject: false }];
+        const base = { ...props, schoolClass: { ...props.schoolClass, profile_name: null }, availableProfiles: otherOnly };
+
+        const owner = mount(Show, { props: { ...base, canManageProfiles: true } });
+        wrappers.push(owner);
+        const link = owner.get('[data-test="no-same-subject-profile"] a');
+        expect(link.attributes('href')).toBe('/assessment-profiles');
+
+        // Ao sair por aqui, fica a tarefa em espera que a faixa «Voltar à turma…» retoma.
+        window.sessionStorage.clear();
+        await link.trigger('click');
+        const stored = JSON.parse(window.sessionStorage.getItem('lapispro:perfil-em-falta:tarefa') ?? 'null');
+        expect(stored?.value).toMatchObject({ class_ulid: props.schoolClass.ulid, return_url: `/classes/${props.schoolClass.ulid}` });
+
+        const member = mount(Show, { props: { ...base, canManageProfiles: false } });
+        wrappers.push(member);
+        expect(member.find('[data-test="no-same-subject-profile"]').exists()).toBe(false);
+    });
+
+    it('sem perfis disponíveis, a ligação também deixa a tarefa em espera', async () => {
+        const props = baseProps();
+        const owner = mount(Show, { props: { ...props, schoolClass: { ...props.schoolClass, profile_name: null }, canManageProfiles: true } });
+        wrappers.push(owner);
+
+        window.sessionStorage.clear();
+        await owner.get('[data-test="no-available-profiles"] a').trigger('click');
+        const stored = JSON.parse(window.sessionStorage.getItem('lapispro:perfil-em-falta:tarefa') ?? 'null');
+        expect(stored?.value?.class_ulid).toBe(props.schoolClass.ulid);
+    });
+
+    it('não escreve por cima de uma tarefa desta turma que guarda um rascunho', async () => {
+        const props = baseProps();
+        const owner = mount(Show, { props: { ...props, schoolClass: { ...props.schoolClass, profile_name: null }, canManageProfiles: true } });
+        wrappers.push(owner);
+
+        window.sessionStorage.clear();
+        const draftTask = { class_ulid: props.schoolClass.ulid, class_label: props.schoolClass.label, return_label: 'Voltar a criar o elemento', return_url: `/classes/${props.schoolClass.ulid}/instruments/create`, has_draft: true };
+        window.sessionStorage.setItem('lapispro:perfil-em-falta:tarefa', JSON.stringify({ owner: storageOwner(undefined), value: draftTask, saved_at: Date.now() }));
+
+        await owner.get('[data-test="no-available-profiles"] a').trigger('click');
+        const stored = JSON.parse(window.sessionStorage.getItem('lapispro:perfil-em-falta:tarefa') ?? 'null');
+        expect(stored?.value).toMatchObject({ has_draft: true, return_label: 'Voltar a criar o elemento' });
     });
 
     it('keeps the section on a live class', () => {
@@ -1259,6 +1306,15 @@ describe('classes/Show — turma ainda sem alunos', () => {
 
         expect(wrapper.find('[data-test="roster-empty"]').exists()).toBe(false);
         expect(wrapper.find('form[class*="sm:grid-cols"]').exists()).toBe(true);
+    });
+
+    it('depois de «Adicionar um a um», a importação continua à mão e os modelos do Inovar não ficam soltos', async () => {
+        const wrapper = mountPage();
+
+        await wrapper.get('[data-test="roster-add-one"]').trigger('click');
+
+        expect(wrapper.findAll('button').filter((b) => b.text().includes('Importar lista'))).toHaveLength(1);
+        expect(wrapper.text()).not.toContain('EB058e');
     });
 
     it('«Importar lista» opens the existing import dialog', async () => {

@@ -21,6 +21,7 @@ use App\Services\Classes\ClassTeachingHistory;
 use App\Services\Import\Backup\BuildImportPlan;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
+use App\Support\Import\Backup\ImportNoLongerConfirmableException;
 use App\Support\Import\Backup\RestoreBlockedException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Model;
@@ -86,6 +87,8 @@ class ExecuteDataImport
         private readonly WriteCollaborationRequests $collaborationRequestsWriter,
         private readonly WritePedagogicalResources $resourcesWriter,
         private readonly WriteDescriptors $descriptorsWriter,
+        private readonly WriteStudentContext $studentContextWriter,
+        private readonly WritePersonalPlanning $personalPlanningWriter,
         private readonly WriteHigherEducation $higherEducationWriter,
         private readonly AssertNoSchoolDataInHigherEducation $schoolDataGuard,
         private readonly AuditLog $audit,
@@ -126,7 +129,7 @@ class ExecuteDataImport
             $lockedImport = DataImport::query()->whereKey($import->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $lockedImport->status->canBeConfirmed()) {
-                throw new RuntimeException('Esta importação já não pode ser confirmada.');
+                throw ImportNoLongerConfirmableException::make();
             }
 
             $organization = Organization::query()->whereKey($lockedImport->organization_id)->lockForUpdate()->firstOrFail();
@@ -387,6 +390,18 @@ class ExecuteDataImport
                 $rows['descriptors'] ?? [], $canonical['descriptors'] ?? [], $organization, $actor,
             );
 
+            // Schema v62 — characterisations, decisions per domain, windows of non-attendance, external results
+            // and «different students» marks (after the enrolments, the structure and the scales); then the
+            // actor's calendar events and lesson sequences and the exceptions to the school calendar.
+            $studentContextCreated = $this->studentContextWriter->write(
+                $rows, $canonical, $organization, $classModels['byUlid'], $enrollmentSummary['byUlid'], $studentModels['byUlid'],
+                $structure['periodsByUlid'], $structure['domainsByUlid'], $structure['profileVersionsByUlid'],
+                $structure['scalesByRef'], $structure['scaleLevelsByRef'],
+            );
+            $personalPlanningCreated = $this->personalPlanningWriter->write(
+                $rows, $canonical, $organization, $actor, $classModels['byUlid'], $structure['academicYearsByUlid'], $structure['subjectsByUlid'],
+            );
+
             // Schema v15 — after the logbook records, whose new ulids the
             // declarations point at. Never runs the alert threshold.
             $followupCounts = $this->recordFollowupsWriter->write(
@@ -464,6 +479,17 @@ class ExecuteDataImport
                 'pedagogical_resource_links_created' => $resourceLinksCreated,
                 'descriptors_created' => $descriptorsCreated,
                 'descriptors_not_restored' => count($this->descriptorsWriter->skipped),
+                'enrollment_characterisations_created' => $studentContextCreated['enrollment_characterisations'],
+                'class_characterisations_created' => $studentContextCreated['class_characterisations'],
+                'domain_appreciation_decisions_created' => $studentContextCreated['domain_appreciation_decisions'],
+                'subject_participations_created' => $studentContextCreated['subject_participations'],
+                'external_subject_results_created' => $studentContextCreated['external_subject_results'],
+                'student_distinctions_created' => $studentContextCreated['student_distinctions'],
+                'student_context_not_restored' => array_sum($this->studentContextWriter->skipped),
+                'calendar_events_created' => $personalPlanningCreated['calendar_events'],
+                'academic_calendar_exceptions_created' => $personalPlanningCreated['academic_calendar_exceptions'],
+                'lesson_sequences_created' => $personalPlanningCreated['lesson_sequences'],
+                'personal_planning_not_restored' => $this->personalPlanningWriter->skipped,
                 'timetable_activities_created' => $timetableActivitiesCreated,
                 'timetable_activity_occurrences_created' => $timetableActivitySessionsCreated,
                 'record_followup_cases_created' => $followupCounts['cases'],
@@ -473,6 +499,7 @@ class ExecuteDataImport
                     'interim_assessments', 'evidence_records', 'interventions', 'intervention_reviews', 'reports',
                     'lessons', 'lesson_plans', 'cancelled_lesson_occurrences', 'results_analysis_notes', 'instrument_student_comments', 'assessment_adaptation_exceptions', 'intervention_reading_anchors',
                     'record_followup_confirmations', 'evaluation_sheet_exports', 'assessment_moments',
+                    'enrollment_characterisations', 'class_characterisations',
                 ]),
                 'classifications_left_unconfirmed' => $this->countUnresolvedAuthors($rows, ['classifications']),
                 // Issue #189: what came back through an enrolment whose state changed since
@@ -700,6 +727,8 @@ class ExecuteDataImport
                         'display_name' => $row['display_name'],
                         // Schema v56: só os estudantes do superior trazem o número de processo.
                         'school_number' => $row['school_number'] ?? null,
+                        // Schema v62: a data de nascimento (ausente num ficheiro ≤61).
+                        'birth_date' => $row['birth_date'] ?? null,
                     ]);
                 }
 

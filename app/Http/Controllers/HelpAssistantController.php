@@ -127,6 +127,11 @@ class HelpAssistantController extends Controller
      */
     public static function unavailableMessage(?string $reason): string
     {
+        // Desligada a pedido da organização: a frase comum, e os artigos, que continuam.
+        if ($reason === AiUnavailable::ORGANIZATION_OFF) {
+            return AiUnavailable::ORGANIZATION_OFF_SENTENCE.' Os artigos do Centro de Ajuda continuam disponíveis.';
+        }
+
         return AiUnavailable::personalSentence($reason) ?? match ($reason) {
             self::HIGHER_EDUCATION_REASON => 'O Assistente Lapispro não está disponível na área do Ensino Superior. Os artigos do Centro de Ajuda continuam disponíveis.',
             'plan' => 'O Assistente Lapispro não está incluído no plano desta organização. Os artigos do Centro de Ajuda continuam disponíveis.',

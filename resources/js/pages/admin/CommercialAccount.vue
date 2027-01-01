@@ -152,6 +152,18 @@ const props = defineProps<{
     options: { conditions: Option[]; methods: Option[]; statuses: Option[] };
     condition_locked: boolean;
     founderSeat: FounderSeat | null;
+    /** A IA desta organização, desligada a pedido dela (só o Backoffice vê o motivo e o autor). */
+    aiSwitch: {
+        /** `off`: desligada por este botão em todas as chaves; `partial`: alguma fechada; `plan`: segue o plano. */
+        state: 'off' | 'partial' | 'plan';
+        off: boolean;
+        ours: number;
+        blocked: number;
+        total: number;
+        since: string | null;
+        by: string | null;
+        reason: string | null;
+    };
     capabilityModules: CapabilityModule[];
     capabilityGrants: CapabilityGrant[];
     capabilityDefaults?: CapabilityDefaults;
@@ -431,7 +443,30 @@ const statusClasses: Record<string, string> = {
         'border border-dashed border-border bg-background text-muted-foreground',
 };
 
+/*
+ * Desligar ou voltar a ligar a IA desta organização, a pedido dela. Um motivo
+ * obrigatório, que fica só aqui e no trilho; o dono da conta lê uma indicação
+ * neutra. Um só campo de motivo e dois botões: «Desligar» enquanto houver
+ * alguma chave aberta ou fechada por outra exceção, «Voltar a ligar» enquanto
+ * houver exceções escritas por este botão.
+ */
+const aiSwitchForm = useForm({ reason: '' });
+
+function submitAiSwitch(direction: 'off' | 'on'): void {
+    aiSwitchForm.post(
+        `/admin/commercial/${props.account.ulid}/ai/${direction}`,
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                aiSwitchForm.reason = '';
+            },
+        },
+    );
+}
+
 const eventLabels: Record<string, string> = {
+    'ai.organization_switched_off': 'IA desligada a pedido da organização',
+    'ai.organization_switched_on': 'Pedido de desligar a IA retirado',
     'commercial.condition_set': 'Condição comercial',
     'commercial.payment_requested': 'Pagamento pedido',
     'commercial.payment_recorded': 'Pagamento registado',
@@ -444,6 +479,7 @@ const eventLabels: Record<string, string> = {
     'commercial.founder_seat_claimed': 'Lugar de Fundador reservado',
     'commercial.founder_seat_confirmed': 'Lugar de Fundador confirmado',
     'commercial.founder_seat_released': 'Lugar de Fundador libertado',
+    'commercial.voucher_reservation_released': 'Reserva de voucher libertada',
     'admin.plan_changed': 'Plano alterado',
     'admin.subscription_suspended': 'Subscrição suspensa',
     'admin.subscription_reactivated': 'Subscrição reativada',
@@ -1583,6 +1619,100 @@ const hasUnknownCondition = computed(
                         </tr>
                     </tbody>
                 </table>
+            </div>
+        </section>
+
+        <!-- IA desta organização: desligar a pedido dela -->
+        <section aria-labelledby="ai-switch-title" class="space-y-3">
+            <h2
+                id="ai-switch-title"
+                class="text-sm font-medium text-muted-foreground"
+            >
+                Inteligência artificial
+            </h2>
+            <div class="space-y-3 rounded-lg border border-border p-4 text-sm">
+                <p v-if="aiSwitch.state === 'off'">
+                    <span class="font-medium"
+                        >A IA está desligada nesta organização, a pedido.</span
+                    >
+                    <span class="text-muted-foreground">
+                        Desde {{ formatDate(aiSwitch.since) }}, por
+                        {{ aiSwitch.by ?? 'consola' }}.
+                        <template v-if="aiSwitch.reason"
+                            >Motivo: {{ aiSwitch.reason }}</template
+                        >
+                    </span>
+                </p>
+                <p v-else-if="aiSwitch.state === 'partial'">
+                    <span class="font-medium"
+                        >A IA está fechada em {{ aiSwitch.blocked }} de
+                        {{ aiSwitch.total }} chaves.</span
+                    >
+                    <span class="text-muted-foreground">
+                        <template v-if="aiSwitch.ours > 0"
+                            >Este botão fechou {{ aiSwitch.ours }}.</template
+                        >
+                        <template v-if="aiSwitch.blocked > aiSwitch.ours">
+                            Outras exceções de módulo fecham
+                            {{ aiSwitch.blocked - aiSwitch.ours }} (ver
+                            «Exceções de módulo»).</template
+                        >
+                        <template v-if="aiSwitch.total > aiSwitch.blocked">
+                            {{ aiSwitch.total - aiSwitch.blocked }} continua(m)
+                            aberta(s).</template
+                        >
+                    </span>
+                </p>
+                <p v-else class="text-muted-foreground">
+                    A IA segue o plano desta organização. Se a organização
+                    pedir, pode desligá-la aqui: nenhum pedido de IA é aceite
+                    até voltar a ser ligada.
+                </p>
+                <form class="flex flex-wrap items-end gap-2" @submit.prevent>
+                    <label class="min-w-64 flex-1 space-y-1">
+                        <span class="text-xs text-muted-foreground">
+                            Motivo (fica só no Backoffice e no histórico; não
+                            escreva nomes de pessoas)
+                        </span>
+                        <input
+                            v-model="aiSwitchForm.reason"
+                            type="text"
+                            maxlength="255"
+                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                        />
+                    </label>
+                    <Button
+                        v-if="aiSwitch.state !== 'off'"
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        :disabled="aiSwitchForm.processing"
+                        @click="submitAiSwitch('off')"
+                    >
+                        Desligar a IA nesta organização
+                    </Button>
+                    <Button
+                        v-if="aiSwitch.ours > 0"
+                        type="button"
+                        size="sm"
+                        :disabled="aiSwitchForm.processing"
+                        @click="submitAiSwitch('on')"
+                    >
+                        Voltar a ligar a IA
+                    </Button>
+                    <p
+                        v-if="aiSwitchForm.errors.reason"
+                        class="w-full text-sm text-red-600"
+                    >
+                        {{ aiSwitchForm.errors.reason }}
+                    </p>
+                    <p class="w-full text-xs text-muted-foreground">
+                        Nos ecrãs de IA, quem usa a conta lê «A IA está
+                        desligada nesta organização, a pedido.» Na auditoria da
+                        organização lê «IA desligada nesta organização, a
+                        pedido», por «Lapispro», sem motivo.
+                    </p>
+                </form>
             </div>
         </section>
 

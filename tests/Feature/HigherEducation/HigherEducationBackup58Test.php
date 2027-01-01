@@ -31,7 +31,7 @@ class HigherEducationBackup58Test extends TestCase
 
         $file = $this->backupUpload($this->heTeacher, $this->heOrganization);
         $json = $this->backupJson($file);
-        $this->assertSame(61, $json['schema_version']);
+        $this->assertSame(62, $json['schema_version']);
         $this->assertContains('annulled_by_mistake', array_column($json['enrollments'], 'status_reason'));
         $this->assertCount(2, $json['higher_education_corrections']);
 

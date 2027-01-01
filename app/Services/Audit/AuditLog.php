@@ -4,6 +4,7 @@ namespace App\Services\Audit;
 
 use App\Models\AuditEvent;
 use App\Models\User;
+use App\Support\InternalDemo\InternalDemoSession;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -42,6 +43,12 @@ class AuditLog
             $causer = $this->resolveCauser($properties);
         } else {
             $causer = $this->attributeToImpersonator($causer, $properties);
+        }
+
+        // Numa sessão de demonstração (conta interna, dados fictícios), cada ação leva a sessão em que
+        // foi feita: o rasto liga-a ao administrador que a abriu (`admin.demo_session_started`).
+        if (($demoSessionId = InternalDemoSession::currentId()) !== null) {
+            $properties['demo_session_id'] = $demoSessionId;
         }
 
         return AuditEvent::create([

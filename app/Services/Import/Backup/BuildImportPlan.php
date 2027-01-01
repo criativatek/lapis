@@ -117,6 +117,8 @@ class BuildImportPlan
         private readonly BuildCollaborationRequestsPlan $collaborationRequestsPlan,
         private readonly BuildPedagogicalResourcesPlan $resourcesPlan,
         private readonly BuildDescriptorsPlan $descriptorsPlan,
+        private readonly BuildStudentContextPlan $studentContextPlan,
+        private readonly BuildPersonalPlanningPlan $personalPlanningPlan,
         private readonly BuildHigherEducationPlan $higherEducationPlan,
     ) {}
 
@@ -213,6 +215,10 @@ class BuildImportPlan
         // already there: the history comes back, the state does not move. Only the
         // collaborators see this view; `rows['enrollments']` keeps the real classification.
         $enrollmentsByUlid = collect($enrollmentRows)->keyBy('ulid')->map($this->asExisting(...));
+        // Where each class and enrolment of the file lands in the destination, before the views below refuse some
+        // to the school or higher education plans (WritableClasses reads them).
+        $locatableClasses = $classesByUlid;
+        $locatableEnrollments = $enrollmentsByUlid;
 
         // O1: as unidades do superior (e as suas inscrições), recusadas a todos os planos escolares.
         [$unitClassUlids, $unitEnrollmentUlids] = $this->higherEducationUnits($classRows, $enrollmentRows, $academicYears['byLabel'], $isHigherYear, $destination);
@@ -447,6 +453,15 @@ class BuildImportPlan
         // Schema v61 (P8.2) — the exporter's own descriptors: for the same account, private, in any destination.
         $descriptors = $this->descriptorsPlan->build($canonical['descriptors'] ?? [], $destination, $actor);
 
+        // Schema v62 — what hangs from a student, an enrolment or a class (characterisations, decisions per
+        // domain, windows of non-attendance, external results, «different students» marks), after the
+        // enrolments and the structure; and the calendar and the lesson sequences, after the years and subjects.
+        $studentContext = $this->studentContextPlan->build(
+            $canonical, $destination, $actor, $classesByUlid, $enrollmentsByUlid, $studentsByUlid,
+            $structure['periodsByUlid'], $structure['domainsByUlid'], $structure['profileVersionsByUlid'], $structure['scaleResolution'],
+        );
+        $personalPlanning = $this->personalPlanningPlan->build($canonical, $destination, $actor, $classesByUlid, $academicYears['rows'], $subjects['rows']);
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -503,8 +518,16 @@ class BuildImportPlan
             $collaborationRequests['rows'],
             $resources['rows'],
             $descriptors['rows'],
+            $studentContext['rows'],
+            $personalPlanning['rows'],
             $recordFollowups['rows'],
         );
+
+        // O restauro respeita as turmas que quem restaura pode escrever, também no que nelas se escreve por
+        // outras vias (uma inscrição, um elemento, um item ou uma aula que já existem): uma linha que cairia numa
+        // turma arquivada, só observada ou — numa instituição, sem ser o responsável — não lecionada não se
+        // escreve, com o motivo da turma (WritableClasses). O que já existe continua `existing`.
+        $rows = (new WritableClasses($destination, $actor))->enforce($rows, $canonical, $locatableClasses, $locatableEnrollments);
 
         $rows = $this->noticeLegacyYearReferences($rows, $canonical, $academicYears['byLabel']);
         $rows = $this->explainHigherEducationRefusals($rows, $canonical, $unitClassUlids, $unitEnrollmentUlids, $academicYears['byLabel'], $isHigherYear, $higherEducationClassesByUlid, $higherEducationEnrollmentsByUlid);
@@ -1112,19 +1135,15 @@ class BuildImportPlan
                     return null;
                 }
 
-                $role = $rolesByClass[$class->getKey()] ?? null;
-                $reason = match (true) {
-                    $class->isArchived() => $this->t('Turma arquivada: reative-a antes de restaurar dados para ela.'),
-                    $role === 'observer' => $this->t('Só observa esta turma: não pode restaurar dados para ela.'),
-                    $role === null && $restrictToTeachers => $this->t('Não leciona esta turma: não pode restaurar dados para ela.'),
-                    default => null,
-                };
+                $reason = WritableClasses::refusal($class, $rolesByClass[$class->getKey()] ?? null, $restrictToTeachers);
 
                 return $reason === null ? null : [
                     'ulid' => $row['ulid'],
                     'label' => $row['label'],
                     'classification' => 'invalid',
                     'reason' => $reason,
+                    // Where the class is here, so what would land in it through another way is refused too (WritableClasses).
+                    'refused_class_id' => $class->getKey(),
                 ];
             };
 
@@ -1329,7 +1348,9 @@ class BuildImportPlan
                 'preserve_ulid' => ! $elsewhere->has($row['ulid']),
                 'display_name' => $row['display_name'],
                 'school_number' => $row['school_number'] ?? null,
-            ];
+            ]
+                // Schema v62 — only when the file says it: a file ≤61 plans exactly as before.
+                + (array_key_exists('birth_date', $row) ? ['birth_date' => $row['birth_date']] : []);
         })->values()->all();
     }
 

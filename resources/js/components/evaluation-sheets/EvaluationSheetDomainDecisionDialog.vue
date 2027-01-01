@@ -99,6 +99,18 @@ const chosenId = computed(() => cell.value?.decided_scale_level_id ?? null);
 
 /** A leitura que está na grelha neste momento, para o painel dizer o mesmo. */
 const current = computed(() => domainAppreciation(cell.value, true));
+
+/**
+ * O rodapé do painel. Sem decisão nem proposta não há nada a «ler», e a lista
+ * acima já mostra «Proposta do Lapispro —»: fica vazio. Antes lia-se «Está a
+ * ler-se — — proposta do Lapispro.». Não se dá uma causa, porque «sem proposta»
+ * tanto pode ser falta de elementos como uma escala sem bandas.
+ */
+const currentSummary = computed(() =>
+    current.value.origin === 'none'
+        ? ''
+        : `Está a ler-se ${current.value.text} — ${current.value.origin === 'decided' ? 'decisão sua' : 'proposta do Lapispro'}.`,
+);
 </script>
 
 <template>
@@ -137,7 +149,7 @@ const current = computed(() => domainAppreciation(cell.value, true));
                 :chosen-id="chosenId"
                 :saving="saving"
                 :error="error"
-                :current-summary="`Está a ler-se ${current.text} — ${current.origin === 'decided' ? 'decisão sua' : 'proposta do Lapispro'}.`"
+                :current-summary="currentSummary"
                 @save="(level: number | null) => emit('save', level)"
             >
                 <template #actions>

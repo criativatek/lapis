@@ -57,10 +57,17 @@ describe('ClassAnalysisPanel — availability', () => {
         expect(wrapper.findAll('button').some((b) => b.text().includes('Analisar com IA'))).toBe(true);
     });
 
+    it('says before any request that only aggregated values are sent', () => {
+        const wrapper = mountPanel({ ai: { available: true, reason: null, has_enough_evidence: true } });
+
+        expect(wrapper.find('[data-test="ai-aggregated-notice"]').text()).toBe('São enviados apenas valores agregados da turma.');
+        expect(post).not.toHaveBeenCalled();
+    });
+
     it('below the evidence floor says why and offers no button', async () => {
         const wrapper = mountPanel({ ai: { available: true, reason: null, has_enough_evidence: false } });
 
-        expect(wrapper.find('[data-test="ai-too-little-evidence"]').text()).toContain('pelo menos 3 alunos com resultado');
+        expect(wrapper.find('[data-test="ai-too-little-evidence"]').text()).toContain('pelo menos 5 alunos com resultado');
         expect(wrapper.findAll('button')).toHaveLength(0);
         expect(post).not.toHaveBeenCalled();
     });
@@ -172,12 +179,13 @@ describe('ClassAnalysisPanel — the four blocks', () => {
         expect(wrapper.text()).toContain('Leitura de 2.º Período');
     });
 
-    it('shows the disclosure, and says pseudonymised rather than anonymous', () => {
+    it('shows the disclosure, and says only aggregated values are sent', () => {
         const wrapper = mountPanel({ analysis });
 
         expect(wrapper.text()).toContain('A IA apoia a análise e pode cometer erros');
         expect(wrapper.text()).toContain('decisões pedagógicas continuam a ser do professor');
-        expect(wrapper.text()).toContain('pseudonimizados');
+        expect(wrapper.text()).toContain('São enviados apenas valores agregados da turma.');
+        expect(wrapper.text()).not.toContain('pseudonimizados');
         expect(wrapper.text().toLowerCase()).not.toContain('anónimo');
         expect(wrapper.text().toLowerCase()).not.toContain('anonimizado');
     });

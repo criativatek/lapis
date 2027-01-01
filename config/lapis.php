@@ -236,6 +236,17 @@ return [
         // texto final.
         'terms_responsibility_effective_from' => env('LAPIS_LEGAL_TERMS_RESPONSIBILITY_DATE'),
 
+        // A VERSÃO QUE ACERTA OS TEXTOS DA INTELIGÊNCIA ARTIFICIAL com o que o código faz desde a ativação por
+        // funcionalidade: a Política descreve só as funcionalidades que podem ser ligadas, diz o que fica de fora e o
+        // que sai exatamente (domínios, famílias genéricas das estratégias, medidas que nunca saem); o Acordo diz que as
+        // funcionalidades se ativam uma a uma e como se pede que fiquem desligadas numa organização; os Termos dizem
+        // que a IA tem limites de utilização; a lista de subcontratantes completa a entrada da Anthropic. Só com as
+        // versões que identificam o fornecedor de IA e que descrevem o ensino superior em vigor. Vazia por defeito: sem data (ou com uma data futura,
+        // inválida ou anterior a `PrivacyVersion::AI_TEXTS_FIRST_DATE`) os documentos em vigor ficam byte a byte como
+        // estavam (uma data futura válida já se lê por data). Vale no próprio dia, sem anúncio prévio, com a faixa
+        // uma vez; não pede nova aceitação. Define-se só depois de aprovado o texto (docs/legal.md).
+        'ai_texts_effective_from' => env('LAPIS_LEGAL_AI_TEXTS_DATE'),
+
         // UMA NOVA ACEITAÇÃO, NA MESMA CAIXA, POR UMA ALTERAÇÃO FUTURA DOS TERMOS OU DO ACORDO (AAAA-MM-DD): quem aceitou
         // uma versão anterior a esta data volta a aceitar, uma vez, na primeira utilização. Só vale quando a versão em
         // vigor do documento já é igual ou posterior (uma data futura não pede nada antes de a versão existir). Vazias
@@ -934,6 +945,14 @@ return [
     'demo_class_enabled' => (bool) env('LAPIS_DEMO_CLASS_ENABLED', false),
 
     /*
+    | A conta de demonstração interna (docs/conta-demonstracao-interna.md): quanto dura, no máximo, uma
+    | sessão de demonstração aberta no Backoffice (entre 5 e 240 minutos).
+    */
+    'internal_demo' => [
+        'session_minutes' => (int) env('LAPIS_INTERNAL_DEMO_SESSION_MINUTES', 60),
+    ],
+
+    /*
     |--------------------------------------------------------------------------
     | Ensino Superior disponibilizado pelo próprio professor
     |--------------------------------------------------------------------------
@@ -942,6 +961,12 @@ return [
     | alternador e a ativação autónoma (DEC-RESP-20261226-P). DESLIGADA por
     | omissão: sem ela nada muda para ninguém. Ligar exige autorização de
     | publicação e ativação.
+    |
+    | Só produz efeito com a versão dos documentos que descreve o ensino
+    | superior em vigor (`lapis.legal.higher_education_effective_from`
+    | alcançada, com os textos presentes): antes dessa data, ou sem ela, tudo
+    | se comporta como com a chave desligada (`SelfService::enabled()`). O
+    | acesso concedido pela plataforma não depende desta chave nem da data.
     |
     */
 

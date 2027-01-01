@@ -28,6 +28,7 @@ use App\Support\Interventions\LegalFrameworkRegistry;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -53,6 +54,10 @@ class CharacterisationMeasuresTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // This class describes the 2018 wording of Decreto-Lei n.º 54/2018 (letters read by the regime in force
+        // on the day): the clock is frozen inside it. The 2027 reading has its own cases below.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
 
         $this->withoutVite();
 
@@ -260,6 +265,33 @@ class CharacterisationMeasuresTest extends TestCase
      * ordenação voltar a ser alfabética pura, a primeira linha muda e este
      * teste falha.
      */
+    #[Test]
+    public function from_2027_the_pedagogical_differentiation_is_no_longer_a_measure_and_the_rest_keep_their_order(): void
+    {
+        // Decreto-Lei n.º 208/2026: from 2027-01-01 the pedagogical differentiation is a principle (art. 8.º, n.º 3),
+        // not a universal measure. It is refused, with the reason; the other three keep the order by level.
+        $this->travelTo(Carbon::parse('2027-01-01 10:00:00'));
+        $class = $this->createClass($this->user);
+        $enrollment = $this->enrol($this->user, $class, 'Rita Nunes');
+
+        foreach ([SupportMeasureCode::SignificantCurricularAdaptation, SupportMeasureCode::CurricularEnrichment, SupportMeasureCode::TutorialSupport] as $code) {
+            $this->actingAs($this->user)
+                ->post("/classes/{$class->ulid}/students/{$enrollment->ulid}/characterisation/measures", ['support_measure_code' => $code->value])
+                ->assertRedirect()->assertSessionHasNoErrors();
+        }
+
+        $this->actingAs($this->user)
+            ->post("/classes/{$class->ulid}/students/{$enrollment->ulid}/characterisation/measures", ['support_measure_code' => SupportMeasureCode::PedagogicalDifferentiation->value])
+            ->assertSessionHasErrors('support_measure_code');
+
+        $measures = collect($this->measuresPayload($class))->firstWhere('enrollment_ulid', $enrollment->ulid)['measures'];
+        $this->assertSame([
+            SupportMeasureLevel::Universal->label(),
+            SupportMeasureLevel::Selective->label(),
+            SupportMeasureLevel::Additional->label(),
+        ], array_column($measures, 'level_label'));
+    }
+
     #[Test]
     public function measures_are_ordered_by_legal_level_then_alphabetically(): void
     {

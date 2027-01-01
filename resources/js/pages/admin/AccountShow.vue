@@ -38,6 +38,8 @@ type Account = {
     created_at: string | null;
     /** Exists to try the product out — nothing was ever promised to it. Grants nothing. */
     is_test_account: boolean;
+    /** A conta de demonstração interna: só dados fictícios, fora dos indicadores, sem emails e isolada. */
+    is_internal_demo: boolean;
     owner: {
         name: string | null;
         email: string | null;
@@ -157,6 +159,11 @@ const userForm = useForm({
 
 const memberForm = useForm({ email: '' });
 const resetPasswordForm = useForm({});
+const demoSessionForm = useForm({});
+
+function startDemoSession(): void {
+    demoSessionForm.post(`${base.value}/demo-session`);
+}
 const temporaryPasswordForm = useForm({});
 const supportAccessForm = useForm({
     category: '',
@@ -275,9 +282,27 @@ function destroy(): void {
                     {{ account.closure.eligible_for_deletion ? 'elegível para eliminação' : `${account.closure.days_remaining} dia(s) restantes` }}
                 </span>
             </p>
-            <p v-if="account.is_test_account" class="mt-1 text-sm">
-                <span class="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800 dark:bg-sky-950 dark:text-sky-300"> conta de teste </span>
+            <p v-if="account.is_test_account || account.is_internal_demo" class="mt-1 flex flex-wrap gap-2 text-sm">
+                <span v-if="account.is_test_account" class="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                    conta de teste
+                </span>
+                <span
+                    v-if="account.is_internal_demo"
+                    class="rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800 dark:bg-violet-950 dark:text-violet-300"
+                    data-test="internal-demo-badge"
+                >
+                    demonstração interna
+                </span>
             </p>
+            <div v-if="account.is_internal_demo" class="mt-2 max-w-3xl space-y-2" data-test="internal-demo-note">
+                <p class="text-sm text-muted-foreground">
+                    Conta de demonstração interna, só com dados fictícios. Para a usar como um professor, IA incluída, entre na sessão de
+                    demonstração: fica registada e termina sozinha.
+                </p>
+                <Button type="button" size="sm" :disabled="demoSessionForm.processing" data-test="demo-session-start" @click="startDemoSession">
+                    Entrar na conta de demonstração
+                </Button>
+            </div>
         </div>
 
         <p
@@ -342,7 +367,7 @@ function destroy(): void {
                 </span>
             </div>
 
-            <div class="space-y-3">
+            <div v-if="!account.is_internal_demo" class="space-y-3">
                 <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Dados do utilizador</h3>
                 <form class="space-y-3" @submit.prevent="saveUser">
                     <div class="grid gap-3 sm:grid-cols-2">
@@ -378,7 +403,7 @@ function destroy(): void {
                     >
                         Verificar email
                     </Button>
-                    <Dialog v-model:open="resetPasswordDialogOpen">
+                    <Dialog v-if="!account.is_internal_demo" v-model:open="resetPasswordDialogOpen">
                         <DialogTrigger as-child>
                             <Button variant="outline" size="sm" type="button">
                                 Repor palavra-passe
@@ -402,7 +427,7 @@ function destroy(): void {
                             </DialogFooter>
                         </DialogContent>
                     </Dialog>
-                    <Dialog v-model:open="temporaryPasswordDialogOpen">
+                    <Dialog v-if="!account.is_internal_demo" v-model:open="temporaryPasswordDialogOpen">
                         <DialogTrigger as-child>
                             <Button variant="outline" size="sm" type="button">
                                 Gerar palavra-passe temporária
@@ -423,7 +448,7 @@ function destroy(): void {
                             </DialogFooter>
                         </DialogContent>
                     </Dialog>
-                    <Button variant="outline" size="sm" type="button" @click="post('/toggle-admin')">
+                    <Button v-if="!account.is_internal_demo" variant="outline" size="sm" type="button" @click="post('/toggle-admin')">
                         {{ account.owner.is_platform_admin ? 'Revogar admin da plataforma' : 'Tornar admin da plataforma' }}
                     </Button>
                     <Dialog
@@ -652,8 +677,8 @@ function destroy(): void {
             </div>
         </section>
 
-        <!-- Conta de teste -->
-        <section class="space-y-3 rounded-lg border border-border p-4">
+        <!-- Conta de teste (fixa na conta de demonstração interna) -->
+        <section v-if="!account.is_internal_demo" class="space-y-3 rounded-lg border border-border p-4">
             <div class="flex flex-wrap items-center gap-2">
                 <h2 class="text-sm font-medium">Natureza da conta</h2>
                 <span
@@ -678,7 +703,7 @@ function destroy(): void {
         </section>
 
         <!-- Classificação para métricas de utilização -->
-        <section v-if="usage_classification" class="space-y-3 rounded-lg border border-border p-4">
+        <section v-if="usage_classification && !account.is_internal_demo" class="space-y-3 rounded-lg border border-border p-4">
             <div class="flex flex-wrap items-center gap-2">
                 <h2 class="text-sm font-medium">Classificação para métricas de utilização</h2>
                 <span class="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{{ classificationLabel }}</span>

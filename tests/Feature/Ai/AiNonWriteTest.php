@@ -23,6 +23,7 @@ use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
@@ -78,9 +79,28 @@ class AiNonWriteTest extends TestCase
         'report_sections',
     ];
 
+    /**
+     * AND EVERY OTHER TABLE TOO. The list above names the facts somebody thought
+     * of; the snapshot covers EVERY table of the schema, so a pedagogical table
+     * added later (descriptors, characterisations, interim assessments, special
+     * education, higher education…) is covered on the day it is created, without
+     * anyone remembering to list it. Only these may change, and each says why:
+     */
+    private const MAY_CHANGE = [
+        // the meter: a call happened and must be counted
+        'ai_usage_events',
+        // the global budget ledger: the reservation and its settlement
+        'ai_budget_operations',
+        'ai_budget_months',
+        // the trail: a person asked for something
+        'audit_events',
+    ];
+
     protected User $teacher;
 
     protected Organization $organization;
+
+    private ?FakeAiTextProvider $engine = null;
 
     protected function setUp(): void
     {
@@ -242,9 +262,15 @@ class AiNonWriteTest extends TestCase
 
         $action();
 
+        // Not a pass by refusal: the request has to have reached the engine, or the
+        // snapshot would prove nothing about what an ANSWER can do.
+        $this->assertNotNull($this->engine?->lastRequest(), 'The AI request never reached the engine.');
+
         $after = $this->snapshot();
 
-        foreach (self::TABLES as $table) {
+        $this->assertSame(array_keys($before), array_keys($after), 'A table appeared or disappeared during an AI request.');
+
+        foreach (array_keys($before) as $table) {
             $this->assertSame(
                 $before[$table],
                 $after[$table],
@@ -259,11 +285,19 @@ class AiNonWriteTest extends TestCase
     private function snapshot(): array
     {
         $snapshot = [];
+        // Only THIS database: in MySQL, without a schema, every database of the server
+        // is listed (`TestCase::currentSchema()`).
+        $tables = array_values(array_unique(array_diff(array_column(Schema::getTables($this->currentSchema()), 'name'), self::MAY_CHANGE)));
 
+        // The named list must still exist: a renamed table would otherwise drop out silently.
         foreach (self::TABLES as $table) {
-            // Ordered by primary key so the digest is stable, and serialised
-            // whole so an UPDATE to any column shows up.
-            $rows = DB::table($table)->orderBy('id')->get()->map(fn ($row): string => json_encode($row) ?: '')->all();
+            $this->assertContains($table, $tables, "`{$table}` is no longer in the schema.");
+        }
+
+        foreach ($tables as $table) {
+            // Every row serialised whole, so an UPDATE to any column shows up; sorted,
+            // so tables without an `id` (pivots) digest stably too.
+            $rows = DB::table($table)->get()->map(fn ($row): string => json_encode($row, JSON_THROW_ON_ERROR))->sort()->values()->all();
 
             $snapshot[$table] = hash('sha256', implode('|', $rows));
         }
@@ -277,7 +311,7 @@ class AiNonWriteTest extends TestCase
         $engine->willReturn($answer);
         $this->app->instance(FakeAiTextProvider::class, $engine);
 
-        return $engine;
+        return $this->engine = $engine;
     }
 
     private function sixBlockAnswer(): string

@@ -191,7 +191,7 @@ class ValidateBackupPayload
             'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'status', 'academic_year', 'academic_year_ulid', 'subject', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validClassRow($row, $rowIssues);
             }),
-            'students' => $this->whitelistRows($decoded, 'students', ['ulid', 'pseudonym_code', 'display_name', 'school_number'], function (array $row) use (&$rowIssues): ?array {
+            'students' => $this->whitelistRows($decoded, 'students', ['ulid', 'pseudonym_code', 'display_name', 'school_number', 'birth_date'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validStudentRow($row, $rowIssues);
             }),
             'enrollments' => $this->whitelistRows($decoded, 'enrollments', ['ulid', 'class_ulid', 'student_ulid', 'status', 'status_reason', 'enrolled_on', 'left_on', 'class_number'], function (array $row) use (&$rowIssues): ?array {
@@ -374,6 +374,11 @@ class ValidateBackupPayload
 
         // Schema v61 (P8.2) — the exporter's own descriptors. Absent in a backup ≤60: zero rows, never an error.
         $canonical['descriptors'] = app(ValidateDescriptorRows::class)->validate($decoded, $rowIssues);
+
+        // Schema v62 — characterisations, decisions per domain, windows of non-attendance, external results,
+        // calendar events and exceptions, lesson sequences and «different students» marks. Absent in a backup
+        // ≤61: zero rows, never an error.
+        $canonical = [...$canonical, ...app(ValidateCompletenessRows::class)->validate($decoded, $rowIssues)];
 
         // Schema v57 (Fase 1 dos registos) — the exporter's own customisation of the materials
         // catalogue. Absent in a backup ≤56: zero rows, never an error.
@@ -917,6 +922,14 @@ class ValidateBackupPayload
             }
 
             $student['school_number'] = $number;
+        }
+
+        // Schema v62 — the date of birth. Absent (≤61) ⇒ no key, so an older file plans exactly as before. A value
+        // that is not a real date in the past is read as «not recorded», never a refused student.
+        if (array_key_exists('birth_date', $row) && $row['birth_date'] !== null) {
+            $birthDate = $this->nullableDate($row['birth_date']);
+            $student['birth_date'] = $birthDate !== null && checkdate((int) substr($birthDate, 5, 2), (int) substr($birthDate, 8, 2), (int) substr($birthDate, 0, 4))
+                && $birthDate >= '1900-01-01' && $birthDate <= now()->toDateString() ? $birthDate : null;
         }
 
         return $student;

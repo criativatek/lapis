@@ -992,6 +992,7 @@ const incidentAiUnavailableText: Record<string, string> = {
     plan: 'O apoio à redação faz parte dos planos Pro e Institucional.',
     provider: 'O apoio à redação não está configurado nesta instalação.',
     off: 'O apoio à redação não está ativado nesta instalação.',
+    organization_off: 'A IA está desligada nesta organização, a pedido.',
 };
 
 // The same «detectar → avisar → confirmar» every other screen that sends

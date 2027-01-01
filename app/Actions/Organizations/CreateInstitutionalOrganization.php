@@ -7,6 +7,7 @@ use App\Models\OrganizationType;
 use App\Models\Plan;
 use App\Models\PlanVersion;
 use App\Models\User;
+use App\Support\InternalDemo\InternalDemo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -45,6 +46,9 @@ class CreateInstitutionalOrganization
 
     public function create(string $name, User $owner, Plan|PlanVersion|null $initialPlan = null): Organization
     {
+        // A conta de demonstração interna não é responsável nem membro de nenhuma escola (`InternalDemo`).
+        InternalDemo::assertIsolated('owner_email', users: [$owner]);
+
         return DB::transaction(function () use ($name, $owner, $initialPlan): Organization {
             $organization = Organization::create([
                 'name' => $name,

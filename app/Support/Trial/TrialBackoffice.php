@@ -250,6 +250,7 @@ final class TrialBackoffice
             ->where('trials.status', SubscriptionStatus::Trial->value)
             ->whereNotNull('trials.ends_at')
             ->where('organizations.is_test_account', false)
+            ->where('organizations.is_internal_demo', false)
             ->whereNotIn('organizations.usage_classification', [UsageClassification::Test->value, UsageClassification::Internal->value]);
     }
 

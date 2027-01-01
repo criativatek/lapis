@@ -18,8 +18,8 @@ use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Ai\Providers\FakeAiTextProvider;
+use App\Services\Assessment\Ai\ClassAnalysisContext;
 use App\Services\Assessment\Ai\ClassAnalyst;
-use App\Services\Assessment\Ai\ResultsAnalyst;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
@@ -210,10 +210,10 @@ class ClassAnalysisTest extends TestCase
             $this->assertStringNotContainsString((string) $name, $content);
         }
 
-        // The pseudonyms the Core's `Pseudonyms` map produced, in place of the
-        // names the read model handed over.
-        $this->assertStringContainsString('Aluno A', $content);
-        $this->assertStringContainsString('Resultado por aluno:', $content);
+        // Only aggregated values of the class: no student row and no pseudonym.
+        $this->assertStringNotContainsString('Aluno A', $content);
+        $this->assertStringNotContainsString('Resultado por aluno', $content);
+        $this->assertStringContainsString('Dados enviados: apenas valores agregados da turma', $content);
     }
 
     /**
@@ -244,15 +244,17 @@ class ClassAnalysisTest extends TestCase
         $this->assertStringNotContainsString('class_number', $content);
         $this->assertStringNotContainsString($this->schoolClass()->ulid, $content);
 
-        // 3. PSEUDONYMS ARRIVE. One per student row, in result order.
-        $this->assertStringContainsString('Aluno A', $content);
+        // 3. NO STUDENT ROW. Only aggregated values of the class travel.
+        $this->assertStringNotContainsString('Aluno A', $content);
 
         // 4. THE PEDAGOGICAL SUBSTANCE ARRIVES — the whole reason for asking.
         // The figures the page computed, and the criteria they belong to.
-        $this->assertStringContainsString('Média da turma: '.$statistics['summary']['primary_average'], $content);
+        // Rounded to the unit: a figure on the 0–100 scale (aggregated mode, rule 4).
+        $this->assertStringContainsString('Média da turma: '.(int) round((float) $statistics['summary']['primary_average']), $content);
         $this->assertStringContainsString('Distribuição pela escala:', $content);
         $this->assertStringContainsString('Por domínio:', $content);
-        $this->assertStringContainsString('Taxa de sucesso', $content);
+        // The success travels, or — with a small count anywhere in it — is collapsed.
+        $this->assertMatchesRegularExpression('/Com sucesso \(alunos\)|Sucesso: não mostrada/u', $content);
 
         foreach ($statistics['domain_statistics'] as $domain) {
             $this->assertStringContainsString((string) $domain['label'], $content);
@@ -486,7 +488,9 @@ class ClassAnalysisTest extends TestCase
 
         $this->assertStringNotContainsString('Aluno A', $encoded);
         $this->assertStringNotContainsString('nível intermédio', $encoded);
-        $this->assertTrue($event->properties['pseudonymised']);
+        // Nothing about a student was there to be replaced: only aggregates left.
+        $this->assertFalse($event->properties['pseudonymised']);
+        $this->assertTrue($event->properties['aggregated']);
         $this->assertTrue($event->properties['parsed']);
         $this->assertSame('fake', $event->properties['provider']);
     }
@@ -543,7 +547,7 @@ class ClassAnalysisTest extends TestCase
     // ─────────────────────────── os nomes, de volta e sem género inventado
 
     #[Test]
-    public function the_answer_reaches_the_teacher_with_real_names_and_never_with_pseudonyms(): void
+    public function a_pseudonym_the_model_invents_is_never_turned_into_a_real_name(): void
     {
         // A FRASE EXATA QUE UM MODELO ESCREVE, e a que o produto não conseguia
         // desfazer: o prefixo uma vez, no plural, e as letras soltas (§39).
@@ -563,11 +567,15 @@ class ClassAnalysisTest extends TestCase
         $analysis = session('aiAnalysis');
         $text = json_encode($analysis, JSON_UNESCAPED_UNICODE);
 
-        // NENHUM PSEUDÓNIMO CHEGA AO ECRÃ, em nenhuma das formas.
-        $this->assertDoesNotMatchRegularExpression('/\balunos?\s+[A-Z]\b/iu', (string) $text);
+        // Só seguiram valores agregados: nenhum «Aluno A» corresponde a alguém, e por
+        // isso nenhum nome real é posto no lugar de uma letra que o modelo inventou.
+        $names = $this->asTenant(fn (): array => array_column(app(BuildClassStatistics::class)->for($this->schoolClass())['students'], 'name'));
 
-        // E o que chega são nomes reais desta turma, primeiro e último (§40).
-        $this->assertMatchesRegularExpression('/\p{Lu}\p{L}+ \p{Lu}\p{L}+/u', (string) $text);
+        foreach ($names as $name) {
+            foreach (explode(' ', (string) $name) as $part) {
+                mb_strlen($part) >= 3 && $this->assertStringNotContainsString($part, (string) $text);
+            }
+        }
     }
 
     #[Test]
@@ -588,7 +596,7 @@ class ClassAnalysisTest extends TestCase
             $this->assertStringNotContainsString($fragment, $sent);
         }
 
-        $this->assertStringContainsString('Aluno A', $sent);
+        $this->assertStringNotContainsString('Aluno A', $sent);
     }
 
     #[Test]
@@ -609,25 +617,25 @@ class ClassAnalysisTest extends TestCase
         /** @var array<string, mixed> $analysis */
         $analysis = session('aiAnalysis');
 
-        // «O Aluno A» não pode virar «O Marta Tomás»: o artigo sai com o
-        // pseudónimo, e ninguém infere género nenhum a partir de um nome (§42).
-        $this->assertDoesNotMatchRegularExpression('/\bO \p{Lu}/u', (string) $analysis['summary']);
+        // Sem mapa de pseudónimos no modo agregado, «O Aluno A» nunca vira «O Marta
+        // Tomás»: nenhum nome real é posto no lugar do que o modelo inventou (§42).
+        $this->assertSame('O Aluno A manteve o nível.', (string) $analysis['summary']);
     }
 
     /**
-     * THE SAME FLOOR AS THE RESULTS READING. With fewer than three students with
-     * a result, the class average is (nearly) one student's result: nothing is
-     * sent, the teacher is told why, and the button does not promise a retry.
+     * THE FLOOR OF THE AGGREGATED READING. With fewer than five students with a
+     * result, an aggregate is close to one student's result: nothing is sent,
+     * the teacher is told why, and the button does not promise a retry.
      */
     #[Test]
-    public function fewer_than_three_students_with_a_result_send_nothing_to_the_engine(): void
+    public function fewer_than_five_students_with_a_result_send_nothing_to_the_engine(): void
     {
         $engine = $this->analysing();
         $real = app(BuildClassStatistics::class);
         $this->partialMock(BuildClassStatistics::class, function ($mock) use ($real): void {
             $mock->shouldReceive('for')->andReturnUsing(function (...$arguments) use ($real): array {
                 $statistics = $real->for(...$arguments);
-                $statistics['summary']['students_with_result'] = 2;
+                $statistics['summary']['students_with_result'] = 4;
 
                 return $statistics;
             });
@@ -637,7 +645,7 @@ class ClassAnalysisTest extends TestCase
             ->from($this->statisticsUrl())
             ->post($this->url())
             ->assertRedirect($this->statisticsUrl())
-            ->assertSessionHas('aiAnalysisError', fn (array $error): bool => str_contains($error['message'], 'pelo menos 3 alunos com resultado')
+            ->assertSessionHas('aiAnalysisError', fn (array $error): bool => str_contains($error['message'], 'pelo menos 5 alunos com resultado')
                 && $error['retryable'] === false);
 
         $this->assertNull($engine->lastRequest());
@@ -697,11 +705,11 @@ class ClassAnalysisTest extends TestCase
     }
 
     #[Test]
-    public function exactly_three_students_with_a_result_is_enough_for_the_page_to_offer_the_analysis(): void
+    public function exactly_five_students_with_a_result_is_enough_for_the_page_to_offer_the_analysis(): void
     {
         $this->analysing();
         $builds = [];
-        $this->statisticsWith([CohortUniverse::AttendingOnly->value => 3], $builds);
+        $this->statisticsWith([CohortUniverse::AttendingOnly->value => 5], $builds);
 
         $this->actingAs($this->teacher)->get($this->statisticsUrl())->assertOk()
             ->assertInertia(fn ($page) => $page->where('ai.has_enough_evidence', true));
@@ -765,7 +773,10 @@ class ClassAnalysisTest extends TestCase
             $this->assertNull($engine->lastRequest());
         }
 
-        $statistics['summary']['students_with_result'] = ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT;
+        $statistics['summary']['students_with_result'] = ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT - 1;
+        $this->assertFalse(app(ClassAnalyst::class)->hasEnoughEvidence($statistics));
+
+        $statistics['summary']['students_with_result'] = ClassAnalysisContext::MINIMUM_STUDENTS_WITH_RESULT;
         $this->assertTrue(app(ClassAnalyst::class)->hasEnoughEvidence($statistics));
     }
 

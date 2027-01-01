@@ -45,8 +45,9 @@ use Throwable;
  * existe.
  *
  * Excluídas, em qualquer canal: contas de teste e de demonstração
- * (`is_test_account`, e a classificação de utilização «Teste e demonstração»
- * ou «Interna», `usage_classification`); contas suspensas;
+ * (`is_test_account`, a conta de demonstração interna `is_internal_demo`, e a
+ * classificação de utilização «Teste e demonstração» ou «Interna»,
+ * `usage_classification`); contas suspensas;
  * contas ou organizações encerradas ou em encerramento; e quem já tem o Pro
  * pago, outro Pro ou o Institucional em vigor ou agendado.
  */
@@ -333,10 +334,14 @@ final class TrialNotices
         };
     }
 
-    /** Uma conta de teste, de demonstração ou interna: nunca recebe avisos nem conta nos indicadores. */
+    /**
+     * Uma conta de teste, de demonstração ou interna: nunca recebe avisos nem conta nos indicadores. A conta de
+     * demonstração interna (`is_internal_demo`) está fora por si só, qualquer que seja a marca comercial.
+     */
     public static function isTestOrInternal(Organization $organization): bool
     {
-        return $organization->is_test_account
+        return $organization->isInternalDemo()
+            || $organization->is_test_account
             || in_array($organization->usage_classification, [UsageClassification::Test->value, UsageClassification::Internal->value], true);
     }
 

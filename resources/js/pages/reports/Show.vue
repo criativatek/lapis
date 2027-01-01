@@ -37,6 +37,7 @@ import { isPending, queueWrite } from '@/composables/teacherWrites';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { useTeacherWork } from '@/composables/useTeacherWork';
 import { requestLeaving, useUnsavedForm } from '@/composables/useUnsavedForms';
+import { writingAssistantUnavailableSentence } from '@/lib/writingAssistant';
 
 type Option = { value: string; label: string };
 
@@ -177,6 +178,13 @@ const props = defineProps<{
     rewriteError?: { section: string; message: string } | null;
 }>();
 
+/**
+ * O aviso do texto que pode seguir para a IA (Política, «Inteligência artificial», B):
+ * pede que não se introduzam nomes, contactos nem outros dados pessoais dos alunos.
+ */
+const REWRITE_PRIVACY_NOTICE =
+    'Este texto pode ser aperfeiçoado com inteligência artificial: não introduza nomes, contactos nem outros dados pessoais dos alunos. Os nomes da turma que a aplicação conhece são substituídos antes do envio.';
+
 // A finalized report opens on the document, because that is all it is now.
 const mode = ref<'edit' | 'preview'>(props.report.status === 'draft' ? 'edit' : 'preview');
 
@@ -200,6 +208,13 @@ const editing = ref<string | null>(null);
 const draftBody = ref('');
 
 const printable = computed(() => props.sections.filter((section) => section.included && section.has_content));
+
+// A frase de indisponibilidade do apoio à redação, quando alguma secção o poderia usar.
+const rewriteUnavailableSentence = computed(() =>
+    props.report.is_handover || props.ai.available || !props.sections.some((section) => section.can_rewrite === true)
+        ? ''
+        : writingAssistantUnavailableSentence(props.ai.reason),
+);
 
 const isDraft = computed(() => props.report.status === 'draft');
 
@@ -392,18 +407,28 @@ const planningNeedsDetail = computed(() =>
 
 // ------------------------------------------------------------------ sections
 
+// A secção aberta no editor, ou nenhuma. NUNCA SE PROCURA COM `editing` A NULL: as
+// secções de um relatório finalizado vêm do documento fixado, sem ulid (null), e
+// `null === null` fazia de todas elas «a secção em edição» — sair da página ou
+// descarregar o PDF pedia para guardar texto que ninguém escreveu.
+function sectionInEditor(): SectionPayload | undefined {
+    const ulid = editing.value;
+
+    return ulid === null ? undefined : props.sections.find((section) => section.ulid === ulid);
+}
+
 // O texto de uma secção em edição é trabalho do professor: sair, ou abrir outra secção,
 // pergunta antes de o deitar fora.
 const sectionWork = useTeacherWork({
     label: 'Texto de uma secção do relatório',
     isDirty: () => {
-        const current = props.sections.find((section) => section.ulid === editing.value);
+        const current = sectionInEditor();
 
         return current !== undefined && draftBody.value !== (current.body ?? '');
     },
     discard: () => cancelEditing(),
     save: () => {
-        const current = props.sections.find((section) => section.ulid === editing.value);
+        const current = sectionInEditor();
 
         return current === undefined ? Promise.resolve(true) : saveSection(current);
     },
@@ -900,6 +925,15 @@ function print(): void {
 
                     <!-- No checkbox where there is nothing to turn on, and no
                          blank where the checkbox would have been. -->
+                    <!-- Sem identidade configurada, o cabeçalho leva o nome da conta: diz-se
+                         aqui, junto das escolhas do documento, e não só na pré-visualização
+                         e no documento já fixado. Quem a preenche é quem gere a conta. -->
+                    <p v-else-if="!identity.is_configured" class="text-xs text-muted-foreground" data-testid="identity-missing-draft">
+                        <span class="font-medium text-foreground">Cabeçalho do documento.</span>
+                        A identidade da escola ainda não foi configurada, por isso o cabeçalho leva o nome da conta.
+                        O nome, os contactos e o logótipo da escola preenchem-se em Configurações → Identidade da escola
+                        (por quem gere a conta), antes de finalizar.
+                    </p>
                     <p v-else class="text-xs text-muted-foreground">
                         <span class="font-medium text-foreground">Logótipo da instituição.</span>
                         Ainda não foi carregado nenhum logótipo, por isso o cabeçalho leva apenas o nome e os
@@ -1210,6 +1244,16 @@ function print(): void {
                     atualizadas.
                 </p>
 
+                <!-- Porque não há «Aperfeiçoar redação», dito UMA vez para todas as
+                     secções, e não repetido em cada uma (ensaio de 31/12/2026). -->
+                <p
+                    v-if="can.update && rewriteUnavailableSentence !== ''"
+                    class="text-xs text-muted-foreground"
+                    data-testid="rewrite-unavailable"
+                >
+                    {{ rewriteUnavailableSentence }}
+                </p>
+
                 <article
                     v-for="section in sections"
                     :key="section.ulid"
@@ -1231,7 +1275,7 @@ function print(): void {
                             <!-- Nunca numa passagem de testemunho (E15-6): nenhuma
                                  secção dela chega a um motor de IA. -->
                             <SectionRewrite
-                                v-if="!report.is_handover"
+                                v-if="!report.is_handover && ai.available"
                                 :can-rewrite="section.can_rewrite === true"
                                 :may-name-students="section.may_name_students === true"
                                 :available="ai.available"
@@ -1255,11 +1299,23 @@ function print(): void {
                             <Button variant="ghost" size="sm" title="Regenerar a partir dos dados atuais" :disabled="isPending(`section:${section.ulid}`)" @click="regenerateSection(section)">
                                 <RefreshCw class="size-3.5" />
                             </Button>
-                            <Button v-if="editing !== section.ulid" variant="ghost" size="sm" @click="startEditing(section)">
+                            <Button v-if="editing === null || editing !== section.ulid" variant="ghost" size="sm" @click="startEditing(section)">
                                 <Pencil class="size-3.5" />
                             </Button>
                         </div>
                     </header>
+
+                    <!-- O aviso que a Política promete para o texto que pode seguir
+                         para a IA: sempre visível onde o «Aperfeiçoar redação» é
+                         oferecido, como na pergunta ao assistente e no objetivo das
+                         estratégias. -->
+                    <p
+                        v-if="can.update && ai.available && section.can_rewrite === true && !report.is_handover"
+                        class="mt-2 text-xs text-muted-foreground"
+                        data-test="rewrite-privacy-notice"
+                    >
+                        {{ REWRITE_PRIVACY_NOTICE }}
+                    </p>
 
                     <!-- Beside the paragraph it is about, and only there: the
                          request was held back and this is where the teacher
@@ -1267,13 +1323,13 @@ function print(): void {
                     <AiTextPrivacyNotice
                         v-if="privacySection === section.ulid"
                         :findings="rewritePrivacy.findings.value"
-                        notice=""
+                        :notice="REWRITE_PRIVACY_NOTICE"
                         action-label="Aperfeiçoar mesmo assim"
                         @edit="dismissRewritePrivacy()"
                         @proceed="rewritePrivacy.proceed()"
                     />
 
-                    <div v-if="editing === section.ulid" class="mt-3 space-y-2">
+                    <div v-if="editing !== null && editing === section.ulid" class="mt-3 space-y-2">
                         <textarea
                             v-model="draftBody"
                             rows="8"
@@ -1444,7 +1500,7 @@ function print(): void {
                     </div>
 
                     <div class="mt-8 space-y-7">
-                        <section v-for="section in printable" :key="section.ulid" class="space-y-2.5">
+                        <section v-for="section in printable" :key="section.key" class="space-y-2.5">
                             <h2 class="text-[0.95rem] font-semibold leading-snug">{{ section.heading }}</h2>
                             <!-- The blocks the exported file is built from, in
                                  the order the document has them: a paragraph is

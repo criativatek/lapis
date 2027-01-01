@@ -965,7 +965,7 @@ class ClassController extends Controller
             ['instruments', 'Novo elemento de avaliação', "/classes/{$ulid}/instruments/create", $canWrite && $writable('instruments')],
             ['classifications', 'Classificações', "/classes/{$ulid}/classifications", $readable('results')],
             ['evaluation-sheet', 'Pauta', "/classes/{$ulid}/pauta-avaliacao", $readable('results')],
-            ['results', 'Análise de resultados', "/classes/{$ulid}/results/estatistica", $readable('results')],
+            ['results', 'Acompanhamento da turma', "/classes/{$ulid}/results/estatistica", $readable('results')],
             ['records', 'Registos', "/classes/{$ulid}/records", $readable('records')],
             ['interventions', 'Estratégias e medidas', "/classes/{$ulid}/interventions", $readable('interventions')],
             ['self-assessments', 'Autoavaliação', "/classes/{$ulid}/self-assessments", $readable('self_assessments')],

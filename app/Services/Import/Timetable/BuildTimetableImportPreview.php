@@ -26,16 +26,21 @@ class BuildTimetableImportPreview
 
     public const REASON_NOT_CURRICULAR = 'not_curricular';
 
+    /** The block is of a turma the teacher only observes, or that is archived: no slot can be written there. */
+    public const REASON_NOT_WRITABLE = 'not_writable';
+
     public function __construct(protected DetectSlotConflicts $conflicts) {}
 
     /**
      * @param  Collection<int, SchoolClass>  $classes  the teacher's own turmas for the selected year, with `subject` and `recurringLessonSlots` loaded
+     * @param  array<int, true>|null  $writableIds  the ones a slot may be written to (null: all of them). The match runs on every turma the teacher has, so a block is never pinned to the wrong one; a block of a turma that cannot be written is shown apart, with its reason
      * @return array{groups: list<array<string, mixed>>, unassociated: list<array<string, mixed>>, classes: list<array<string, mixed>>}
      */
-    public function build(ParsedTimetable $timetable, Collection $classes): array
+    public function build(ParsedTimetable $timetable, Collection $classes, ?array $writableIds = null): array
     {
         $matcher = new MatchTimetableClasses($classes);
-        $everyClass = array_values($classes->map($this->classOption(...))->all());
+        $writable = $writableIds === null ? $classes : $classes->filter(fn (SchoolClass $class): bool => isset($writableIds[(int) $class->getKey()]))->values();
+        $everyClass = array_values($writable->map($this->classOption(...))->all());
 
         $groups = [];
         $unassociated = [];
@@ -55,11 +60,11 @@ class BuildTimetableImportPreview
             $match = $matcher->match($row->classRaw, $row->subjectRaw);
 
             if ($match->status === TimetableClassMatch::STATUS_AMBIGUOUS) {
-                $unassociated[] = $this->unassociatedRow(
-                    $row,
-                    self::REASON_AMBIGUOUS,
-                    array_map($this->classOption(...), $match->candidates),
-                );
+                $writableCandidates = array_values(array_filter($match->candidates, fn (SchoolClass $candidate): bool => $writableIds === null || isset($writableIds[(int) $candidate->getKey()])));
+                // Every candidate is observed or archived: the block cannot go to any of them, and that is the reason.
+                $unassociated[] = $writableCandidates === [] && $match->candidates !== []
+                    ? $this->unassociatedRow($row, self::REASON_NOT_WRITABLE, $everyClass)
+                    : $this->unassociatedRow($row, self::REASON_AMBIGUOUS, array_map($this->classOption(...), $writableCandidates));
 
                 continue;
             }
@@ -76,6 +81,12 @@ class BuildTimetableImportPreview
 
             $schoolClass = $match->schoolClass;
             $key = (int) $schoolClass->getKey();
+
+            if ($writableIds !== null && ! isset($writableIds[$key])) {
+                $unassociated[] = $this->unassociatedRow($row, self::REASON_NOT_WRITABLE, $everyClass);
+
+                continue;
+            }
 
             $groups[$key] ??= [
                 ...$this->classOption($schoolClass),

@@ -6,6 +6,7 @@ use App\Models\UsageDailyRollup;
 use App\Models\UsageEvent;
 use App\Models\UsageUserState;
 use App\Models\User;
+use App\Support\InternalDemo\InternalDemo;
 use App\Support\Retention\RetentionPolicy;
 use App\Support\Usage\UsageCoverage;
 use App\Support\Usage\UsageEventKind;
@@ -137,6 +138,8 @@ class AggregateUsage
             // Quem se opôs ou foi anonimizado nunca volta a ter agregados, mesmo
             // que esta passagem tenha começado antes da eliminação.
             ->whereNotIn('user_id', $this->excludedPeople())
+            // Nem o que tenha ficado de uma organização de demonstração interna.
+            ->whereNotIn('organization_id', InternalDemo::organizationIds())
             ->select(['id', 'user_id', 'organization_id', 'feature', 'event', 'kind', 'item_count', 'items_created', 'items_changed', 'items_unchanged'])
             ->orderBy('id')
             ->chunkById(2000, function ($rows) use (&$groups): void {
@@ -198,7 +201,8 @@ class AggregateUsage
     /**
      * Quem não pode ter métricas: anonimizado, que se opôs à recolha ou que
      * pediu o encerramento da conta (ForgetUsageData já apagou tudo dessa
-     * pessoa; isto impede que uma passagem o reconstitua).
+     * pessoa; isto impede que uma passagem o reconstitua). E quem pertence à
+     * conta de demonstração interna (`InternalDemo`), que não é utilização.
      */
     private function excludedPeople(): Builder
     {
@@ -207,7 +211,8 @@ class AggregateUsage
             ->where(fn (Builder $query) => $query
                 ->whereNotNull('anonymized_at')
                 ->orWhereNotNull('usage_opted_out_at')
-                ->orWhereNotNull('closure_requested_at'));
+                ->orWhereNotNull('closure_requested_at')
+                ->orWhereIn('id', InternalDemo::memberIds()));
     }
 
     /**
@@ -237,6 +242,7 @@ class AggregateUsage
             ->whereNull('anonymized_at')
             ->whereNull('usage_opted_out_at')
             ->whereNull('closure_requested_at')
+            ->whereNotIn('id', InternalDemo::memberIds())
             ->chunkById(500, function ($users) use ($now, &$touched): void {
                 $ids = $users->pluck('id')->all();
 
