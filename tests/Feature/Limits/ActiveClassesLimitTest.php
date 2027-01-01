@@ -205,7 +205,7 @@ class ActiveClassesLimitTest extends TestCase
         $this->assertStringContainsString('continua arquivada', $message);
         $this->assertTrue($this->isArchived($class));
         $this->assertSame(8, $this->activeClassCount());
-        $this->assertDatabaseMissing('audit_events', ['action' => 'class.restored']);
+        $this->assertDatabaseMissing('audit_events', ['event' => 'class.restored']);
     }
 
     #[Test]
