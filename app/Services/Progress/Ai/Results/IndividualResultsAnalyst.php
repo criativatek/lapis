@@ -30,6 +30,14 @@ use App\Support\Privacy\AiPayloadSanitizer;
  */
 class IndividualResultsAnalyst
 {
+    /**
+     * The largest request this reading makes. Its own ceiling, above the one for
+     * a paragraph being rewritten: a year of several domains is a list of short
+     * facts. Above it the teacher is asked to narrow the selection — nothing is
+     * cut in silence.
+     */
+    public const MAX_CHARACTERS = 12000;
+
     public function __construct(
         protected AiGateway $gateway,
         protected AiPayloadSanitizer $sanitizer,
@@ -70,6 +78,11 @@ class IndividualResultsAnalyst
             $evidence->limitations,
             fn (string $limitation): bool => $limitation !== ResultsEvidence::SCOPE_NOTE,
         )));
+    }
+
+    public function fits(ResultsEvidence $evidence): bool
+    {
+        return mb_strlen($this->context($evidence)->toPayload($this->sanitizer)->text) <= self::MAX_CHARACTERS;
     }
 
     /**

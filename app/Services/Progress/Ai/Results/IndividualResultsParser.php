@@ -25,7 +25,7 @@ class IndividualResultsParser
     private const LABELS = ['SINTESE', 'PROGRESSOS', 'CONSOLIDAR', 'ESTRATEGIAS'];
 
     /** Never, in any block. */
-    private const FORBIDDEN = '/\b(personalidade|car[aá]cter|intelig\w+|capacidades?|capaz|incapaz|motiva\w+|desmotiv\w+|interess[ae]\w*|desinteress\w*|esfor[cç]\w+|maturidade|imatur\w+|pregui\w+|desaten\w+|distra[ií]\w+|concentra[cç]\w+|comportamento|fam[ií]lia\w*|encarregad\w+ de educa[cç][aã]o (deve|tem)|socioecon\w+|sa[uú]de|diagnostic\w+|dislexi\w+|discalculi\w+|d[eé]fice|hiperativ\w+|perturba\w+|psic[oó]log\w+|encaminh\w+|reten[cç][aã]o|retid[oa]|reprov\w+|transita\w*|passar de ano|nota final|classifica[cç][aã]o (final|proposta|de \d)|atribuir (um|o)? ?n[ií]vel)\b/iu';
+    private const FORBIDDEN = '/\b(personalidade|car[aá]cter|intelig\w+|capacidades?|capaz|incapaz|motiva\w+|desmotiv\w+|interess[ae]\w*|desinteress\w*|esfor[cç]\w+|maturidade|imatur\w+|pregui\w+|desaten\w+|distra[ií]\w+|concentra[cç]\w+|comportamento|fam[ií]lia\w*|encarregad\w+ de educa[cç][aã]o (deve|tem)|socioecon\w+|sa[uú]de|diagn[oó]stic\w*|ansiedade|ansios\w+|autis\w+|phda|tdah|psicopedag\w+|medidas? (seletivas?|adicionais|adicional|universais|universal|de suporte|de apoio)|apoio (especializado|educativo)|educa[cç][aã]o especial|nota (de )?\d+|n[ií]vel \d+|dislexi\w+|discalculi\w+|d[eé]fice|hiperativ\w+|perturba\w+|psic[oó]log\w+|encaminh\w+|reten[cç][aã]o|retid[oa]|reprov\w+|transita\w*|passar de ano|nota final|classifica[cç][aã]o (final|proposta|de \d)|atribuir (um|o)? ?n[ií]vel)\b/iu';
 
     /** Not in the descriptive blocks: a coincidence is never a cause. */
     private const CAUSE = '/\b(porque|devido a[os]?|gra[cç]as a[os]?|por causa|em consequ[eê]ncia|resultou de)\b/iu';
@@ -183,7 +183,7 @@ class IndividualResultsParser
      */
     private static function numbers(string $text): array
     {
-        $text = (string) preg_replace('/\b(?:Momento|Domínio|Aprendizagem|Elemento)\s+\d+|\bF\d+\b|\b\d{1,2}\.º/u', ' ', $text);
+        $text = (string) preg_replace([ResultsEvidence::REFERENCES, '/\bF\d+\b|\b\d{1,2}\.º/u'], ' ', $text);
 
         preg_match_all('/\d+(?:[.,]\d+)?/u', $text, $matches);
 

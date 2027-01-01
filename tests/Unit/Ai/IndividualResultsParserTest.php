@@ -68,6 +68,12 @@ class IndividualResultsParserTest extends TestCase
             'grade' => ['Propõe-se a classificação final indicada.'],
             'cause' => ['Subiu porque estudou mais.'],
             'trend with two moments' => ['Há uma tendência de subida.'],
+            'accented diagnosis' => ['Justifica-se um diagnóstico.'],
+            'anxiety' => ['Nota-se ansiedade nos testes.'],
+            'condition' => ['Pode tratar-se de PHDA.'],
+            'measure' => ['Ponderar medidas seletivas.'],
+            'support' => ['Propor apoio psicopedagógico.'],
+            'level' => ['Corresponde a um nível 3.'],
         ];
     }
 
@@ -88,6 +94,18 @@ class IndividualResultsParserTest extends TestCase
 
         $this->assertSame([], IndividualResultsParser::parse($answer, $this->evidence(1))?->progress);
         $this->assertSame([], IndividualResultsParser::parse($answer, $this->evidence())?->toConsolidate);
+    }
+
+    #[Test]
+    public function references_are_not_figures_in_any_spelling_and_come_back_named(): void
+    {
+        $analysis = IndividualResultsParser::parse('SINTESE: Nos momentos 1 e 2 há resultados no momento 2.', $this->evidence());
+
+        $this->assertSame(0, $analysis?->withheld);
+        $this->assertSame(
+            'Nos Intercalar de outubro e 1.º Semestre há resultados no 1.º Semestre.',
+            $analysis->toScreen($this->evidence())['summary'],
+        );
     }
 
     #[Test]

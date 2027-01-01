@@ -62,6 +62,10 @@ class StudentResultsAnalysisController extends Controller
             return $this->failed($evidence->reach(), false);
         }
 
+        if (! $this->analyst->fits($evidence)) {
+            return $this->failed('A seleção tem demasiados dados para um só pedido. Escolha menos momentos ou menos domínios.', false);
+        }
+
         /** @var User $user */
         $user = $request->user();
 

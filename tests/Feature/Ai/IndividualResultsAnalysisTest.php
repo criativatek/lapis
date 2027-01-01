@@ -6,6 +6,7 @@ use App\Actions\InternalDemo\InternalDemoScenario;
 use App\Actions\InternalDemo\ProvisionInternalDemoAccount;
 use App\Models\AiUsageEvent;
 use App\Models\Enrollment;
+use App\Models\EvaluationSheetExport;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
@@ -17,6 +18,7 @@ use App\Services\Progress\Ai\Results\BuildResultsEvidence;
 use App\Services\Progress\Ai\Results\IndividualResultsAnalyst;
 use App\Services\Progress\Ai\Results\IndividualResultsPrompt;
 use App\Services\Progress\Ai\Results\ResultsEvidence;
+use App\Support\Hashing\CanonicalPayload;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\EntitlementsSeeder;
@@ -247,6 +249,69 @@ class IndividualResultsAnalysisTest extends TestCase
         [$class, $enrollment] = $this->student(InternalDemoScenario::SMALL_CLASS, InternalDemoScenario::PLNM_POSITION);
 
         $this->actingAs($this->demoUser)->post($this->action($class, $enrollment))->assertSessionHas('aiResultsError');
+        $this->assertNull($this->engine->lastRequest());
+    }
+
+    // ------------------------------------------------------------------ o que o professor escolhe
+
+    #[Test]
+    public function the_chosen_interval_and_domains_are_the_only_ones_read(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+
+        [$moments, $domains] = $this->in($this->demo, function () use ($class): array {
+            $options = app(BuildResultsEvidence::class)->options($class);
+
+            return [array_column($options['moments'], 'key'), array_column($options['domains'], 'ulid', 'name')];
+        });
+        $read = fn (?string $from, ?string $to, array $only = []): ResultsEvidence => $this->in(
+            $this->demo,
+            fn (): ResultsEvidence => app(BuildResultsEvidence::class)->for($class, $enrollment, $from, $to, $only),
+        );
+
+        // Up to the first kept moment: the elements applied after it do not travel.
+        $first = $read(null, $moments[0]);
+        $this->assertCount(1, $first->elements);
+        $this->assertStringNotContainsString('momento não indicado', implode(' ', $first->facts));
+
+        // From the second on: what the first already contained is left out.
+        $this->assertCount(2, $read($moments[1], null)->elements);
+
+        $facts = implode(' ', $read(null, null, [$domains['Álgebra']])->facts);
+        $this->assertStringContainsString('Álgebra no Momento 1', $facts);
+        $this->assertStringNotContainsString('Geometria e Medida no Momento 1', $facts);
+        $this->assertStringNotContainsString('o mais alto é', $facts);
+    }
+
+    #[Test]
+    public function a_moment_under_other_weights_is_shown_and_never_compared(): void
+    {
+        [$class] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+
+        $this->in($this->demo, function () use ($class): void {
+            $export = EvaluationSheetExport::query()->where('class_id', $class->id)->orderBy('id')->firstOrFail();
+            $payload = $export->payload;
+            $payload['domains'][0]['weight_percent'] = '90.0000';
+            DB::table('evaluation_sheet_exports')->where('id', $export->id)->update([
+                'payload' => json_encode($payload),
+                'payload_hash' => CanonicalPayload::hash($payload),
+            ]);
+        });
+
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1);
+
+        $this->assertSame(2, $evidence->comparableMoments);
+        $this->assertStringContainsString('Momento 1 usa critérios', implode(' ', $evidence->limitations));
+        $this->assertStringNotContainsString('do Momento 1 para o Momento 2', implode(' ', $evidence->facts));
+    }
+
+    #[Test]
+    public function an_enrolment_of_another_class_is_not_found(): void
+    {
+        [$class] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        [, $other] = $this->student(InternalDemoScenario::SINGLE_CLASS, 1);
+
+        $this->actingAs($this->demoUser)->post($this->action($class, $other))->assertNotFound();
         $this->assertNull($this->engine->lastRequest());
     }
 

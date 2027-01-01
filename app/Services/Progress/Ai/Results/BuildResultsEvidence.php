@@ -17,6 +17,7 @@ use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentPointsSummary;
 use App\Services\Assessment\Progress\BuildStudentProgress;
 use App\Services\Assessment\ScaleProposalResolver;
+use App\Support\Assessment\PercentageDisplay;
 use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\SubjectLabels;
 use Illuminate\Support\Collection;
@@ -42,6 +43,12 @@ class BuildResultsEvidence
     /** The most recent elements that travel. */
     public const MAX_ELEMENTS = 20;
 
+    private const CUT_MOMENTS = 'Só os momentos mais recentes entram nesta leitura.';
+
+    private const CUT_DOMAINS = 'Só os primeiros domínios entram nesta leitura.';
+
+    private const CUT_ELEMENTS = 'Só os elementos mais recentes entram nesta leitura.';
+
     /** Learnings that travel: the lowest and the highest, this many of each. */
     public const MAX_LEARNINGS_PER_END = 5;
 
@@ -66,7 +73,10 @@ class BuildResultsEvidence
     public function for(SchoolClass $class, Enrollment $enrollment, ?string $from = null, ?string $to = null, array $domainUlids = [], bool $withClass = false): ResultsEvidence
     {
         $timeline = $this->timeline->for($class);
-        $points = $this->selected(TimelineSeries::of($timeline)['points'] ?? [], $from, $to);
+        $all = TimelineSeries::of($timeline)['points'] ?? [];
+        $interval = $this->selected($all, $from, $to);
+        $points = array_slice($interval, -self::MAX_MOMENTS);
+        $cuts = count($interval) > count($points) ? [self::CUT_MOMENTS] : [];
         $cells = $this->cellsOf($timeline, $enrollment);
 
         $moments = [];
@@ -81,10 +91,15 @@ class BuildResultsEvidence
         // Period id => the key of the latest selected moment of that period.
         $periods = $this->periodsOf($class, $timeline, $points);
 
-        $domains = array_slice(array_values(array_filter(
+        $chosen = array_values(array_filter(
             $timeline['domains'] ?? [],
             fn (array $domain): bool => $domainUlids === [] || in_array($domain['ulid'], $domainUlids, true),
-        )), 0, self::MAX_DOMAINS);
+        ));
+        $domains = array_slice($chosen, 0, self::MAX_DOMAINS);
+
+        if (count($chosen) > count($domains)) {
+            $cuts[] = self::CUT_DOMAINS;
+        }
 
         // One numbering for the whole request, in the profile's order.
         $labels = new DomainLabels;
@@ -105,7 +120,9 @@ class BuildResultsEvidence
         $overall = $this->entries($points, fn (string $key): ?array => $cells[$key]['result'] ?? null);
         $this->addSeries($facts, 'Resultado global', $overall, $moments);
 
-        $latestByDomain = [];
+        // Point key => domain reference => value: domains are only set beside each other at the same moment.
+        $byMoment = [];
+        $withResultDomains = 0;
 
         foreach ($domains as $domain) {
             $entries = $this->entries($points, fn (string $key): ?array => $cells[$key]['domains'][$domain['ulid']] ?? null);
@@ -117,18 +134,32 @@ class BuildResultsEvidence
 
             $reference = $domainReferences[$domain['ulid']];
             $this->addSeries($facts, $reference, $entries, $moments);
-            $latestByDomain[$reference] = (string) $withValue[array_key_last($withValue)]['value'];
+            $withResultDomains++;
+
+            foreach ($withValue as $entry) {
+                $byMoment[$entry['key']][$reference] = $this->shown((string) $entry['value']);
+            }
         }
 
-        $this->addExtremes($facts, $latestByDomain);
+        foreach (array_reverse($points) as $point) {
+            if (count($byMoment[$point['key']] ?? []) >= 2) {
+                $this->addExtremes($facts, $moments[$point['key']], $byMoment[$point['key']]);
 
-        $instruments = $this->instrumentsOf($class, $enrollment, array_keys($periods), $domainUlids);
+                break;
+            }
+        }
+
+        $instruments = $this->instrumentsOf($class, $enrollment, array_keys($periods), $this->momentsByPeriod($class, $timeline, $moments), $domainUlids);
+
+        if ($instruments['cut']) {
+            $cuts[] = self::CUT_ELEMENTS;
+        }
+
         [$elements, $withResult, $without] = $this->addElements(
             $facts,
             $class,
             $enrollment,
             $instruments['applicable'],
-            $this->momentsByPeriod($class, $timeline, $points, $moments),
             $domainReferences,
         );
         $learnings = $this->addLearnings($facts, $references, $class, $enrollment, array_column($instruments['applicable'], 'instrument'), $domainUlids, $domainReferences);
@@ -142,21 +173,23 @@ class BuildResultsEvidence
 
         $comparable = count(array_filter($overall, fn (array $entry): bool => $entry['value'] !== null && $entry['comparable']));
 
+        $limitations = $this->limitations(
+            $overall,
+            $moments,
+            $withResult,
+            $without,
+            $instruments['notApplicable'] || (bool) $enrollment->is_late_entry,
+            $comparable,
+            $withResultDomains,
+            $learnings,
+            $withClass && ! $this->mentionsClass($facts),
+        );
+
         return new ResultsEvidence(
             subject: SubjectLabels::forAi($class->subject->name),
             gradeLevel: $this->gradeLevel($class->grade_level),
             facts: $facts,
-            limitations: $this->limitations(
-                $overall,
-                $moments,
-                $withResult,
-                $without,
-                $instruments['notApplicable'] || (bool) $enrollment->is_late_entry,
-                $comparable,
-                count($latestByDomain),
-                $learnings,
-                $withClass && ! $this->mentionsClass($facts),
-            ),
+            limitations: [...$cuts, ...$limitations],
             references: $references,
             elements: $elements,
             elementsWithResult: $withResult,
@@ -218,7 +251,7 @@ class BuildResultsEvidence
             [$first, $last] = [$last, $first];
         }
 
-        return array_slice(array_slice($points, $first, $last - $first + 1), -self::MAX_MOMENTS);
+        return array_slice($points, $first, $last - $first + 1);
     }
 
     /**
@@ -264,7 +297,7 @@ class BuildResultsEvidence
         $usable = array_values(array_filter($entries, fn (array $entry): bool => $entry['comparable'] && $entry['value'] !== null));
 
         for ($index = 1; $index < count($usable); $index++) {
-            $movement = BuildResultsProgression::movement($usable[$index - 1]['value'], $usable[$index]['value']);
+            $movement = BuildResultsProgression::movement($this->shown($usable[$index - 1]['value']), $this->shown($usable[$index]['value']));
 
             if ($movement === null) {
                 continue;
@@ -305,14 +338,10 @@ class BuildResultsEvidence
 
     /**
      * @param  array<string, string>  $facts
-     * @param  array<string, string>  $latest  domain reference => latest value
+     * @param  array<string, string>  $latest  domain reference => value at this moment
      */
-    protected function addExtremes(array &$facts, array $latest): void
+    protected function addExtremes(array &$facts, string $moment, array $latest): void
     {
-        if (count($latest) < 2) {
-            return;
-        }
-
         uasort($latest, fn (string $first, string $second): int => Bc::compare(Bc::of($second), Bc::of($first)));
 
         $highest = (string) array_key_first($latest);
@@ -323,7 +352,8 @@ class BuildResultsEvidence
         }
 
         $this->add($facts, sprintf(
-            'No resultado mais recente de cada domínio, o mais alto é %s (%s) e o mais baixo é %s (%s).',
+            'No %s, o domínio com o resultado mais alto é %s (%s) e o mais baixo é %s (%s).',
+            $moment,
             $highest,
             $this->percent($latest[$highest]),
             $lowest,
@@ -354,26 +384,26 @@ class BuildResultsEvidence
     }
 
     /**
-     * The moments of each period, in order, with the date each was kept on (null
-     * for the period itself, which holds everything).
+     * Every moment of each period, in order, with the date it was kept on (null
+     * for the period itself, which holds everything). ALL of them, selected or
+     * not: which moment first contained an element does not depend on what the
+     * teacher chose to read.
      *
      * @param  array<string, mixed>  $timeline
-     * @param  list<array<string, mixed>>  $points
-     * @param  array<string, string>  $moments  point key => neutral reference
-     * @return array<int, list<array{reference: string, until: string|null}>>
+     * @param  array<string, string>  $selected  point key => neutral reference
+     * @return array<int, list<array{reference: string|null, until: string|null}>>
      */
-    protected function momentsByPeriod(SchoolClass $class, array $timeline, array $points, array $moments): array
+    protected function momentsByPeriod(SchoolClass $class, array $timeline, array $selected): array
     {
         $ids = $class->academicYear->periods()->pluck('id', 'ulid');
-        $ordered = array_column($timeline['points'] ?? [], null, 'key');
         $byPeriod = [];
 
-        foreach ($points as $point) {
-            $full = $ordered[$point['key']] ?? null;
-            $id = $full === null ? null : $ids->get($full['period_ulid']);
+        foreach (TimelineSeries::of($timeline)['points'] ?? [] as $entry) {
+            $point = array_column($timeline['points'], null, 'key')[$entry['key']];
+            $id = $ids->get($point['period_ulid']);
 
             if ($id !== null) {
-                $byPeriod[(int) $id][] = ['reference' => $moments[$point['key']], 'until' => $full['basis']['as_of'] ?? null];
+                $byPeriod[(int) $id][] = ['reference' => $selected[$entry['key']] ?? null, 'until' => $point['basis']['as_of'] ?? null];
             }
         }
 
@@ -381,11 +411,12 @@ class BuildResultsEvidence
     }
 
     /**
-     * The first moment that already contains an element applied on this day.
+     * The reference of the first moment that contains an element applied on this
+     * day, or null when that moment is outside the selection.
      *
-     * @param  list<array{reference: string, until: string|null}>  $moments
+     * @param  list<array{reference: string|null, until: string|null}>  $moments
      */
-    protected function momentOf(array $moments, string $appliedOn): string
+    protected function momentOf(array $moments, string $appliedOn): ?string
     {
         foreach ($moments as $moment) {
             if ($moment['until'] === null || $appliedOn <= $moment['until']) {
@@ -393,7 +424,7 @@ class BuildResultsEvidence
             }
         }
 
-        return 'momento não indicado';
+        return null;
     }
 
     /**
@@ -401,10 +432,11 @@ class BuildResultsEvidence
      * marked on, split into the ones that apply to this student and the rest.
      *
      * @param  list<int>  $periodIds
+     * @param  array<int, list<array{reference: string|null, until: string|null}>>  $momentsByPeriod
      * @param  list<string>  $domainUlids
-     * @return array{applicable: list<array{instrument: Instrument, period: int}>, notApplicable: bool}
+     * @return array{applicable: list<array{instrument: Instrument, period: int, moment: string}>, notApplicable: bool, cut: bool}
      */
-    protected function instrumentsOf(SchoolClass $class, Enrollment $enrollment, array $periodIds, array $domainUlids): array
+    protected function instrumentsOf(SchoolClass $class, Enrollment $enrollment, array $periodIds, array $momentsByPeriod, array $domainUlids): array
     {
         $instruments = Instrument::query()
             ->where('class_id', $class->getKey())
@@ -433,26 +465,35 @@ class BuildResultsEvidence
                 continue;
             }
 
+            $moment = $this->momentOf($momentsByPeriod[(int) $instrument->academic_period_id] ?? [], $instrument->applied_on->toDateString());
+
+            if ($moment === null) {
+                continue;
+            }
+
             if (InstrumentCompleteness::notApplicableReason($enrollment, $instrument, $windows) !== null) {
                 $notApplicable = true;
 
                 continue;
             }
 
-            $applicable[] = ['instrument' => $instrument, 'period' => (int) $instrument->academic_period_id];
+            $applicable[] = ['instrument' => $instrument, 'period' => (int) $instrument->academic_period_id, 'moment' => $moment];
         }
 
-        return ['applicable' => array_slice($applicable, -self::MAX_ELEMENTS), 'notApplicable' => $notApplicable];
+        return [
+            'applicable' => array_slice($applicable, -self::MAX_ELEMENTS),
+            'notApplicable' => $notApplicable,
+            'cut' => count($applicable) > self::MAX_ELEMENTS,
+        ];
     }
 
     /**
      * @param  array<string, string>  $facts
-     * @param  list<array{instrument: Instrument, period: int}>  $instruments
-     * @param  array<int, list<array{reference: string, until: string|null}>>  $momentsByPeriod
+     * @param  list<array{instrument: Instrument, period: int, moment: string}>  $instruments
      * @param  array<string, string>  $domainReferences
      * @return array{list<array{reference: string, title: string, type: string, applied_on: string, result: string|null}>, int, int}
      */
-    protected function addElements(array &$facts, SchoolClass $class, Enrollment $enrollment, array $instruments, array $momentsByPeriod, array $domainReferences): array
+    protected function addElements(array &$facts, SchoolClass $class, Enrollment $enrollment, array $instruments, array $domainReferences): array
     {
         if ($instruments === []) {
             return [[], 0, 0];
@@ -490,7 +531,7 @@ class BuildResultsEvidence
                 '%s (%s, %s%s): %s%s.',
                 $reference,
                 $type,
-                $this->momentOf($momentsByPeriod[$entry['period']] ?? [], $instrument->applied_on->toDateString()),
+                $entry['moment'],
                 $names === [] ? '' : '; domínios: '.implode(', ', $names),
                 $value === null ? 'sem resultado deste aluno' : $this->percent((string) $value).$this->level($band?->is_negative),
                 ($row['counts_toward_classification'] ?? false) ? '' : '; não entra no cálculo do resultado',
@@ -635,6 +676,12 @@ class BuildResultsEvidence
         }
     }
 
+    /** A result as every screen of the application writes it: cut to one decimal, never rounded up. */
+    protected function shown(string $value): string
+    {
+        return (string) PercentageDisplay::truncate($value);
+    }
+
     /** @param  array<string, string>  $facts */
     protected function mentionsClass(array $facts): bool
     {
@@ -698,7 +745,7 @@ class BuildResultsEvidence
         }
 
         if ($classWithheld) {
-            $limitations[] = 'A comparação com a turma não é mostrada: são necessários pelo menos 5 alunos com resultado.';
+            $limitations[] = 'Não há média da turma para mostrar nesta seleção: exige o resultado do período, deste aluno e de pelo menos 5 alunos.';
         }
 
         $limitations[] = ResultsEvidence::SCOPE_NOTE;
@@ -741,7 +788,7 @@ class BuildResultsEvidence
 
     protected function number(string $value): string
     {
-        return number_format((float) $value, 1, ',', '');
+        return str_replace('.', ',', $this->shown($value));
     }
 
     protected function percent(string $value): string

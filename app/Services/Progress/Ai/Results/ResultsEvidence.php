@@ -20,6 +20,13 @@ final readonly class ResultsEvidence
     public const SCOPE_NOTE = 'Só são analisados resultados de avaliação: não entram registos, medidas, intervenções, observações nem autoavaliação.';
 
     /**
+     * «Momento 2», «momentos 1 e 3», «Elemento 4»: numbers that name something,
+     * not figures. A number followed by a decimal or a percent sign is a figure
+     * and is never taken as part of the list.
+     */
+    public const REFERENCES = '/\b(?:momentos?|dom[ií]nios?|aprendizage(?:m|ns)|elementos?)\s+\d+(?!\d|[,.]\d|\s*%)(?:\s*(?:,|\be\b)\s*\d+(?!\d|[,.]\d|\s*%))*/iu';
+
+    /**
      * @param  array<string, string>  $facts  «F1» => neutral sentence
      * @param  list<string>  $limitations  neutral sentences
      * @param  array<string, string>  $references  neutral reference => the name on screen
@@ -66,14 +73,34 @@ final readonly class ResultsEvidence
         };
     }
 
-    /** Neutral references back to the names the teacher knows. */
+    /** Neutral references back to the names the teacher knows, «Momentos 1 e 3» included. */
     public function reveal(string $text): string
     {
-        return (string) preg_replace_callback(
-            '/\b(?:Momento|Domínio|Aprendizagem) \d+\b/u',
-            fn (array $match): string => $this->references[$match[0]] ?? $match[0],
-            $text,
-        );
+        return (string) preg_replace_callback(self::REFERENCES, function (array $match): string {
+            $kind = ['mom' => 'Momento', 'dom' => 'Domínio', 'apr' => 'Aprendizagem'][mb_strtolower(mb_substr($match[0], 0, 3))] ?? null;
+
+            if ($kind === null) {
+                return $match[0];
+            }
+
+            preg_match_all('/\d+/', $match[0], $numbers);
+            $names = [];
+
+            foreach ($numbers[0] as $number) {
+                $reference = $kind.' '.$number;
+
+                // A standard domain kept its own name: a number nobody assigned stays as written.
+                if (! isset($this->references[$reference])) {
+                    return $match[0];
+                }
+
+                $names[] = $this->references[$reference];
+            }
+
+            $last = array_pop($names);
+
+            return $names === [] ? (string) $last : implode(', ', $names).' e '.$last;
+        }, $text);
     }
 
     /**
