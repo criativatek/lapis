@@ -561,7 +561,7 @@ class BuildStudentContextPlan
     private function refusal(Organization $destination, User $actor): \Closure
     {
         $rolesByClass = DB::table('class_teachers')->where('user_id', $actor->getKey())->pluck('role', 'class_id')->all();
-        $restrictToTeachers = ! $destination->isPersonal() && ! $actor->owns($destination);
+        $restrictToTeachers = WritableClasses::restrictsToTeachers($destination);
 
         return function (SchoolClass $class) use ($rolesByClass, $restrictToTeachers): ?string {
             $role = $rolesByClass[$class->getKey()] ?? null;

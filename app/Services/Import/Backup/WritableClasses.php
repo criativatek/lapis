@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * O restauro respeita as turmas que quem restaura pode escrever — na turma e em tudo o que nela se escreve.
  *
  * `BuildImportPlan::classifyClasses` já recusava uma turma do ficheiro que existe no destino e que quem restaura
- * não pode escrever: arquivada, só observada, ou — numa instituição, por quem não é o responsável — não
+ * não pode escrever: arquivada, só observada, ou — numa instituição, responsável incluído — não
  * lecionada (product-direction §9.1 e §9.2). Mas o que se escreve nessa turma chega também por outras vias: uma
  * inscrição, um elemento de avaliação, um item ou uma aula que já existem no destino pela sua identidade.
  *
@@ -114,7 +114,7 @@ class WritableClasses
     public function __construct(private readonly Organization $destination, User $actor)
     {
         $rolesByClass = DB::table('class_teachers')->where('user_id', $actor->getKey())->pluck('role', 'class_id')->all();
-        $restrictToTeachers = ! $destination->isPersonal() && ! $actor->owns($destination);
+        $restrictToTeachers = self::restrictsToTeachers($destination);
 
         foreach (SchoolClass::query()->where('organization_id', $destination->getKey())->get(['id', 'archived_at']) as $class) {
             $reason = self::refusal($class, $rolesByClass[$class->getKey()] ?? null, $restrictToTeachers);
@@ -123,6 +123,15 @@ class WritableClasses
                 $this->refused[(int) $class->getKey()] = $reason;
             }
         }
+    }
+
+    /**
+     * Numa instituição só escreve numa turma quem a leciona — o responsável incluído, como na aplicação
+     * (`SchoolClassPolicy::update`). Numa conta pessoal a turma é sempre de quem a tem.
+     */
+    public static function restrictsToTeachers(Organization $destination): bool
+    {
+        return ! $destination->isPersonal();
     }
 
     /**
