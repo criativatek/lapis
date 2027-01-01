@@ -21,6 +21,7 @@ use App\Services\Classes\ClassTeachingHistory;
 use App\Services\Import\Backup\BuildImportPlan;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
+use App\Support\Import\Backup\ImportNoLongerConfirmableException;
 use App\Support\Import\Backup\RestoreBlockedException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Model;
@@ -128,7 +129,7 @@ class ExecuteDataImport
             $lockedImport = DataImport::query()->whereKey($import->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $lockedImport->status->canBeConfirmed()) {
-                throw new RuntimeException('Esta importação já não pode ser confirmada.');
+                throw ImportNoLongerConfirmableException::make();
             }
 
             $organization = Organization::query()->whereKey($lockedImport->organization_id)->lockForUpdate()->firstOrFail();

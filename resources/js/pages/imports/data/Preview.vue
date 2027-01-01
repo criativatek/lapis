@@ -1863,7 +1863,7 @@ const headingDescription = computed(() => {
                 </Dialog>
                 <Button
                     variant="outline"
-                    :disabled="cancelForm.processing"
+                    :disabled="cancelForm.processing || confirmForm.processing"
                     @click="cancelImport"
                     >Cancelar importação</Button
                 >
