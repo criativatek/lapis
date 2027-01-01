@@ -32,6 +32,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 ### Alterado
 
 - **Política de Privacidade, versão por data ainda não definida:** parágrafo novo na secção «Inteligência artificial» — na análise da estatística da turma são enviados apenas valores agregados, sem linha por aluno, e as contagens pequenas não permitem deduzir o grupo.
+- **A mesma versão:** o texto passa a dizer que também nas secções de relatório é mostrado o aviso para não introduzir nomes, contactos nem outros dados pessoais dos alunos, como a aplicação já mostra.
 
 ## [0.335.23] — 2027-01-01
 
