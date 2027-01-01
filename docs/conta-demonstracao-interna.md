@@ -89,6 +89,8 @@ E, para experimentar a sério (`InternalDemoScenario`), sempre com alunos «Fict
 | 5.º B | 2.º ciclo, Matemática | escala 1–5, quatro domínios com ponderações diferentes | 8 | questão-aula formativa (não conta), teste com um item em dois domínios, uma falta e um item por avaliar, trabalho de grupo com um «não aplicável», grelha de observação no período em curso com os descritores dos níveis na nota de cada critério, uma entrada tardia, desempenhos de excelente a com dificuldades |
 | 10.º A | secundário, Biologia e Geologia | escala 0–20, três domínios | 7 | diagnóstico (nunca conta), teste de 200 pontos com uma falta justificada e meio ponto, relatório laboratorial, uma entrada tardia |
 | 7.º B | 3.º ciclo, Português (o perfil da 7.º A) | — | 4 | turma pequena (3 alunos com resultado: a análise agregada, com o mínimo de 5, recusa e diz porquê) e um aluno em PLNM (disciplina alternativa) |
+| 8.º A | 3.º ciclo, Matemática | escala 1–5, três domínios | 6 | três momentos (duas intercalares guardadas e o período em curso): evolução positiva, negativa, domínios muito diferentes, entrada tardia com um só elemento, elementos incompletos |
+| 8.º B | 3.º ciclo, Matemática | o perfil da 8.º A | 1 | um único aluno com resultados |
 | Apoio a Matemática – 5.º | turma de apoio | — | 3 (do 5.º B) | a IA trata-a como Educação Especial e recusa |
 
 Também: caracterizações de turma e de aluno (textos genéricos), medidas de suporte (DL 54/2018), descritores, um relatório em rascunho por turma escolar e um relatório de aluno.

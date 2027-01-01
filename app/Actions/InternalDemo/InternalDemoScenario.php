@@ -10,10 +10,12 @@ use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
 use App\Models\ClassCharacterisation;
+use App\Models\ClassificationScope;
 use App\Models\DescriptorDimension;
 use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\EnrollmentCharacterisation;
+use App\Models\EvaluationSheetExport;
 use App\Models\Instrument;
 use App\Models\InstrumentType;
 use App\Models\Intervention;
@@ -31,6 +33,7 @@ use App\Models\ReportType;
 use App\Models\ResultState;
 use App\Models\Scale;
 use App\Models\SchoolClass;
+use App\Models\SheetMomentKind;
 use App\Models\StudentIdentity;
 use App\Models\Subject;
 use App\Models\SubjectParticipation;
@@ -38,6 +41,7 @@ use App\Models\SubjectParticipationReason;
 use App\Models\SupportMeasureCode;
 use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
+use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\CurrentPeriod;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\ProfileBuilder;
@@ -50,6 +54,7 @@ use App\Services\StudentEnrollmentService;
 use App\Support\Interventions\InterventionAuditProperties;
 use App\Support\Interventions\LegalFrameworkResolver;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
 
 /**
  * O cenário pedagógico ALARGADO da conta de demonstração interna: o que se junta à «7.º A»
@@ -118,7 +123,19 @@ class InternalDemoScenario
         'turma_biologia_10', 'elementos_biologia_10', 'relatorio_biologia_10',
         'turma_pequena', 'elementos_turma_pequena', 'relatorio_turma_pequena', 'plnm',
         'turma_apoio', 'caracterizacoes', 'medidas_inclusao', 'descritores', 'relatorio_aluno',
+        'turma_evolucao', 'elementos_evolucao', 'turma_um_aluno', 'elementos_um_aluno',
     ];
+
+    /**
+     * As turmas que mostram a leitura da evolução de um aluno: três momentos (duas intercalares
+     * guardadas e o período em curso) no 1.º período, e uma turma com um só aluno.
+     */
+    public const EVOLUTION_CLASS = '8.º A';
+
+    public const SINGLE_CLASS = '8.º B';
+
+    /** As intercalares guardadas, pela ordem: uma depois do 1.º elemento, outra depois do 2.º. */
+    public const INTERIM_LABELS = ['Intercalar 1 (demonstração)', 'Intercalar 2 (demonstração)'];
 
     public function __construct(
         protected ClassService $classes,
@@ -155,6 +172,12 @@ class InternalDemoScenario
         $state['caracterizacoes'] = $this->characterisationsComplete($year);
         $state['medidas_inclusao'] = $this->measuresComplete($year);
         $state['descritores'] = $teacher !== null && $this->descriptorsComplete($teacher);
+
+        foreach ($this->evolutionSpecs() as $key => $spec) {
+            $class = $this->findClass($year, $spec['label'], $spec['subject_code']);
+            $state['turma_'.$key] = $class !== null && $class->enrollments()->exists();
+            $state['elementos_'.$key] = $class !== null && $this->missingInstruments($class, $year, $spec) === [];
+        }
 
         $math = $this->findClass($year, self::MATH_CLASS, 'MAT5');
         $student = $math === null ? null : $this->enrollmentAt($math, self::STUDENT_REPORT_POSITION);
@@ -196,6 +219,125 @@ class InternalDemoScenario
         if ($student !== null && $this->draftStudentReport($student) === null) {
             app(CreateReport::class)->forStudent(enrollment: $student, author: $teacher, period: $current, title: self::STUDENT_REPORT_TITLE);
         }
+
+        // Sempre no fim: a numeração dos alunos que já existiam não se mexe.
+        $this->evolution($year, $teacher);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // A evolução de um aluno
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Cada elemento novo é criado e, se for um dos dois primeiros, o momento é guardado logo a
+     * seguir, como um professor faria numa intercalar. Nada é acrescentado a uma turma já completa.
+     */
+    protected function evolution(AcademicYear $year, User $teacher): void
+    {
+        $period = $this->firstPeriod($year);
+
+        foreach ($this->evolutionSpecs() as $key => $spec) {
+            $class = $this->classWithStudents($year, $spec, $teacher);
+
+            foreach ($spec['instruments'] as $index => $instrument) {
+                $one = [...$spec, 'instruments' => [$instrument]];
+
+                if ($this->missingInstruments($class, $year, $one) === []) {
+                    continue;
+                }
+
+                $this->instruments($class, $year, $one, $teacher);
+
+                if ($key === 'evolucao' && isset(self::INTERIM_LABELS[$index])) {
+                    $this->interim($class, $period, self::INTERIM_LABELS[$index], $instrument['offset'], $teacher);
+                }
+            }
+
+            // Um relatório em rascunho, como cada turma escolar da conta.
+            if ($this->draftClassReport($class) === null) {
+                app(CreateReport::class)->forClass(class: $class, author: $teacher, period: $this->currentPeriod($year), title: ProvisionInternalDemoAccount::REPORT_TITLE);
+            }
+        }
+    }
+
+    protected function interim(SchoolClass $class, AcademicPeriod $period, string $label, int $offset, User $teacher): void
+    {
+        if (EvaluationSheetExport::query()->where('class_id', $class->id)->where('moment_label', $label)->exists()) {
+            return;
+        }
+
+        app(CaptureEvaluationSheet::class)->capture(
+            class: $class,
+            period: $period,
+            scope: ClassificationScope::Period,
+            momentLabel: $label,
+            effectiveAt: Carbon::parse($this->scenarioDate($period, $offset)),
+            author: $teacher,
+            moment: SheetMomentKind::Interim,
+        );
+    }
+
+    /**
+     * 8.º A, Matemática, três elementos no 1.º período:
+     *  n.º 1 sobe de momento para momento; n.º 2 desce; n.º 3 tem domínios muito diferentes;
+     *  n.º 4 entra depois do 2.º elemento (um só elemento e entrada tardia); n.º 5 tem elementos
+     *  incompletos (uma falta e uma pergunta por avaliar); n.º 6 mantém-se.
+     * 8.º B tem um único aluno: não há colegas com quem comparar.
+     *
+     * @return array<string, ClassSpec>
+     */
+    protected function evolutionSpecs(): array
+    {
+        $profile = [
+            'name' => 'Matemática – 8.º Ano (demonstração)',
+            'scale' => 'Escala 1 a 5',
+            'grade_levels' => ['8.º'],
+            'domains' => [
+                ['name' => 'Números e Operações', 'weight' => '40'],
+                ['name' => 'Álgebra', 'weight' => '30'],
+                ['name' => 'Geometria e Medida', 'weight' => '30'],
+            ],
+        ];
+        $element = fn (string $title, int $offset, array $labels, array $marks): array => [
+            'title' => $title, 'type' => 'TEST', 'purpose' => 'summative', 'counts' => true,
+            'period' => 'first', 'offset' => $offset, 'total' => 100,
+            'items' => [
+                ['code' => '1', 'label' => $labels[0], 'points' => 40, 'domains' => ['Números e Operações' => 100]],
+                ['code' => '2', 'label' => $labels[1], 'points' => 30, 'domains' => ['Álgebra' => 100]],
+                ['code' => '3', 'label' => $labels[2], 'points' => 30, 'domains' => ['Geometria e Medida' => 100]],
+            ],
+            'marks' => $marks,
+        ];
+        $row = fn (int $first, int $second, int $third): array => ['1' => $first, '2' => $second, '3' => $third];
+        $labels = ['Potências e raízes', 'Equações do 1.º grau', 'Teorema de Pitágoras'];
+
+        return [
+            'evolucao' => [
+                'label' => self::EVOLUTION_CLASS, 'grade_level' => '8.º', 'subject_code' => 'MAT8', 'subject_name' => 'Matemática',
+                'profile' => $profile, 'roster' => 6, 'late' => [4 => 55],
+                'instruments' => [
+                    $element('Teste 1 – Evolução (demonstração)', 20, $labels, [
+                        1 => $row(18, 12, 13), 2 => $row(34, 26, 25), 3 => $row(36, 20, 9),
+                        5 => $row(26, 18, 17), 6 => $row(27, 21, 20),
+                    ]),
+                    $element('Teste 2 – Evolução (demonstração)', 45, $labels, [
+                        1 => $row(25, 17, 17), 2 => $row(28, 20, 19), 3 => $row(37, 19, 8),
+                        5 => ResultState::Absent->value, 6 => $row(27, 20, 21),
+                    ]),
+                    $element('Teste 3 – Evolução (demonstração)', 75, $labels, [
+                        1 => $row(33, 24, 23), 2 => $row(20, 13, 12), 3 => $row(38, 21, 8),
+                        4 => $row(29, 16, 18), 5 => ['1' => 24, '3' => 16], 6 => $row(27, 21, 20),
+                    ]),
+                ],
+            ],
+            'um_aluno' => [
+                'label' => self::SINGLE_CLASS, 'grade_level' => '8.º', 'subject_code' => 'MAT8', 'subject_name' => 'Matemática',
+                'profile' => $profile, 'roster' => 1, 'late' => [],
+                'instruments' => [
+                    $element('Ficha 1 – Um só aluno (demonstração)', 25, $labels, [1 => $row(30, 14, 19)]),
+                ],
+            ],
+        ];
     }
 
     // ---------------------------------------------------------------------------------------------

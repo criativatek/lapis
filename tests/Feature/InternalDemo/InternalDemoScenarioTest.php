@@ -97,13 +97,15 @@ class InternalDemoScenarioTest extends TestCase
         }
 
         $this->inDemo(function (): void {
-            $this->assertSame(5, SchoolClass::query()->count());
+            $this->assertSame(7, SchoolClass::query()->count());
 
             $expected = [
                 ProvisionInternalDemoAccount::CLASS_LABEL => ['7.º', 'PT7', 6],
                 InternalDemoScenario::MATH_CLASS => ['5.º', 'MAT5', 8],
                 InternalDemoScenario::BIOLOGY_CLASS => ['10.º', 'BG10', 7],
                 InternalDemoScenario::SMALL_CLASS => ['7.º', 'PT7', 4],
+                InternalDemoScenario::EVOLUTION_CLASS => ['8.º', 'MAT8', 6],
+                InternalDemoScenario::SINGLE_CLASS => ['8.º', 'MAT8', 1],
             ];
 
             foreach ($expected as $label => [$gradeLevel, $subjectCode, $students]) {
@@ -153,7 +155,7 @@ class InternalDemoScenarioTest extends TestCase
             $identities = StudentIdentity::query()->get();
             $names = $identities->pluck('display_name')->all();
 
-            $this->assertCount(25, $names);
+            $this->assertCount(32, $names);
             $this->assertSame(count($names), count(array_unique($names)));
 
             foreach ($identities as $identity) {
