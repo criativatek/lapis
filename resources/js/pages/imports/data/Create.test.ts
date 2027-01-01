@@ -5,6 +5,7 @@ import Create from './Create.vue';
 
 type PostOptions = {
     onHttpException?: (response?: { status?: number }) => boolean | void;
+    onSuccess?: (page: { props: Record<string, unknown> }) => void;
 };
 
 const state = vi.hoisted(() => ({
@@ -133,5 +134,26 @@ describe('Importar dados — o limite do servidor', () => {
         );
 
         expect(options.onHttpException?.({ status: 500 })).toBe(true);
+    });
+
+    it('mostra a explicação que chega depois do envio, com a página preservada', async () => {
+        const wrapper = mount(Create, {
+            props: { maxUploadBytes: 1024 * 1024, maxUploadLabel: '1 MB' },
+        });
+
+        await choose(wrapper, 1024);
+        await wrapper.find('form').trigger('submit');
+
+        const options = state.form!.post.mock.calls.at(-1)![1] as PostOptions;
+        options.onSuccess?.({
+            props: {
+                tooLarge:
+                    'Esta cópia é maior do que o que este servidor aceita.',
+            },
+        });
+        await nextTick();
+        expect(wrapper.find('[data-test="import-too-large"]').text()).toBe(
+            'Esta cópia é maior do que o que este servidor aceita.',
+        );
     });
 });

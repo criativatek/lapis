@@ -98,8 +98,10 @@ class DataImportController extends Controller
     /** A `backup-lapis.json` on its own keeps the limit it always had. */
     public const int MAX_JSON_KILOBYTES = 20480;
 
-    /** Session flash set when the server refused a restore request too big to read. */
-    public const string TOO_LARGE_FLASH = 'data_import_too_large';
+    /** Query string set when the server refused a restore request too big to read. */
+    public const string TOO_LARGE_QUERY = 'erro';
+
+    public const string TOO_LARGE_VALUE = 'tamanho';
 
     /**
      * The domains whose records, deleted in the destination after the export, may
@@ -150,9 +152,9 @@ class DataImportController extends Controller
             // sending, instead of a file that never reaches the application.
             'maxUploadBytes' => UploadLimit::bytes(),
             'maxUploadLabel' => UploadLimit::label(),
-            // Flashed by the handler of a request bigger than the server takes (bootstrap/app.php):
-            // said once, on the page the teacher lands on, and gone on the next visit.
-            'tooLarge' => $request->session()->get(self::TOO_LARGE_FLASH) === true ? $this->tooLargeMessage() : null,
+            // Set by the handler of a request bigger than the server takes (bootstrap/app.php).
+            // The page forgets it once another file is chosen, and the next send's own error wins.
+            'tooLarge' => $request->query(self::TOO_LARGE_QUERY) === self::TOO_LARGE_VALUE ? $this->tooLargeMessage() : null,
         ]);
     }
 

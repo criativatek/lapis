@@ -185,10 +185,11 @@ return Application::configure(basePath: dirname(__DIR__))
             // A backup copy bigger than the server takes: back to the import page, which says why
             // and what to do (`DataImportController::tooLargeMessage`), never a 413.
             if ($request->is('data-imports')) {
-                $session->flash(DataImportController::TOO_LARGE_FLASH, true);
+                // In the address, not the session: this handler runs before the cookies are
+                // decrypted, so a session flashed here would not be the teacher's.
                 $session->save();
 
-                return redirect()->route('data-imports.create');
+                return redirect()->route('data-imports.create', [DataImportController::TOO_LARGE_QUERY => DataImportController::TOO_LARGE_VALUE]);
             }
 
             Inertia::flash('toast', [

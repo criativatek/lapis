@@ -102,6 +102,12 @@ function submit(): void {
 
             return true;
         },
+        // The page is kept across the redirect (preserveState), so setup does not run again:
+        // the explanation of a request the server refused arrives in the new props.
+        onSuccess: (page) => {
+            serverTooLarge.value =
+                (page.props.tooLarge as string | null | undefined) ?? null;
+        },
         onFinish: () => form.reset('secret'),
     });
 }

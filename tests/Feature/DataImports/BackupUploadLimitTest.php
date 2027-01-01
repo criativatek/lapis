@@ -133,15 +133,42 @@ class BackupUploadLimitTest extends TestCase
 
         $this->actingAs($user)->withSession(['organization_id' => $organization->id])
             ->call('POST', '/data-imports', [], [], [], ['CONTENT_LENGTH' => (string) $tooBig])
-            ->assertRedirect(route('data-imports.create'))
-            ->assertSessionHas(DataImportController::TOO_LARGE_FLASH, true);
+            ->assertRedirect(route('data-imports.create', ['erro' => 'tamanho']));
 
-        $this->actingAs($user)->withSession(['organization_id' => $organization->id])->get('/data-imports/create')
+        $this->actingAs($user)->withSession(['organization_id' => $organization->id])->get('/data-imports/create?erro=tamanho')
             ->assertInertia(fn ($page) => $page->where('tooLarge', fn (?string $message): bool => $message !== null && str_contains($message, 'exporte-a de novo sem fotografias')));
+    }
 
-        // Said once: the next visit (a later error sent back to this page) does not repeat it.
-        $this->actingAs($user)->withSession(['organization_id' => $organization->id])->get('/data-imports/create')
-            ->assertInertia(fn ($page) => $page->where('tooLarge', null));
+    /**
+     * As a browser does it: the session travels in the encrypted cookie and nothing carries over
+     * in memory between requests. The handler runs before the cookies are decrypted, so the
+     * reason must not depend on the session (a flash there would be lost).
+     */
+    #[Test]
+    public function the_reason_reaches_the_teacher_with_the_real_session_cookie(): void
+    {
+        config(['session.driver' => 'file']);
+        [$user] = $this->teacher();
+        $name = (string) config('session.cookie');
+
+        $forget = function (): void {
+            $this->app['session']->forgetDrivers();
+            $this->app->forgetInstance('session.store');
+            $this->defaultCookies = [];
+            $this->unencryptedCookies = [];
+        };
+
+        $forget();
+        $first = $this->actingAs($user)->get('/data-imports/create')->assertOk();
+        $cookie = (string) $first->getCookie($name, false)?->getValue();
+
+        $forget();
+        $post = $this->call('POST', '/data-imports', [], [$name => $cookie], [], ['CONTENT_LENGTH' => (string) (PHP_INT_MAX - 1)]);
+        $post->assertRedirect(route('data-imports.create', ['erro' => 'tamanho']));
+
+        $forget();
+        $this->call('GET', (string) $post->headers->get('Location'), [], [$name => $cookie])
+            ->assertInertia(fn ($page) => $page->where('tooLarge', fn (?string $message): bool => $message !== null && str_contains($message, 'exporte-a de novo sem fotografias')));
     }
 
     #[Test]
