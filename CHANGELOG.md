@@ -44,6 +44,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 ### Caracterização
 - Na importação de um documento, a pré-visualização diz a redação e a data de referência com que leu as letras das medidas. Quando a leitura difere entre a redação de 2018 e a atual, pergunta de quando é o documento. Uma letra sem equivalente na redação escolhida não é associada a nenhuma medida.
 
+### Textos legais
+- Textos legais da IA da versão seguinte: descrição da análise da turma só com valores agregados e do aviso nas secções de relatório; continuam inativos até à data configurada.
+
 ### Interno
 - Planos: a migração de dados `2027_04_05_000100_publish_restore_in_every_plan` publica a versão seguinte de cada plano, sem alterar versões publicadas nem mover subscrições. `data_backup_restore` entra no Base; a chave nova `data_backup_history` fica no Pro e no Institucional e acompanha as exceções e concessões que nomeavam `data_backup_restore`.
 - Outras migrações: `2027_04_01_000100_add_legal_framework_code_to_characterisation_imports` e `2027_04_05_000200_add_encrypted_to_data_exports`, aditivas.
