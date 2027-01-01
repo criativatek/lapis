@@ -25,6 +25,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.25] — 2027-01-01
+
+> **As sugestões de estratégias e de redação lembram, junto da resposta, que a IA pode cometer erros.**
+
+### Alterado
+
+- Nas sugestões de estratégias pedagógicas (ficha de Evolução do aluno): «A IA apoia a escolha de estratégias e pode cometer erros. Avalie cada sugestão antes de a usar.»
+- Na sugestão de reescrita de uma secção de relatório: «A IA apoia a redação e pode cometer erros. Reveja o texto proposto antes de o usar.»
+- Sem passos nem confirmações novas; sem migrações.
+
 ## [0.335.23] — 2027-01-01
 
 > **A cópia dos seus dados passa a levar tudo o que regista, e um restauro dá os mesmos resultados.** A análise com IA da estatística da turma envia só valores agregados da turma. A ativação autónoma do Ensino Superior só abre quando os textos que a descrevem estão em vigor, e a IA pode ser desligada numa organização, a pedido. Um relatório finalizado deixa de avisar de alterações por guardar ao descarregar. Uma migração aditiva.

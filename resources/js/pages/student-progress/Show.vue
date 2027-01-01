@@ -26,6 +26,7 @@ import type {
 import PedagogicalProfileSummary from '@/components/accompaniment/PedagogicalProfileSummary.vue';
 import StudentNotebookSummary from '@/components/accompaniment/StudentNotebookSummary.vue';
 import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
+import AiDisclosure from '@/components/ai/AiDisclosure.vue';
 import AiNotice from '@/components/ai/AiNotice.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
@@ -2137,6 +2138,8 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                             <Button variant="ghost" size="sm" @click="dismissSuggestion">Ignorar</Button>
                         </div>
                     </div>
+
+                    <AiDisclosure context="strategies" />
                 </div>
             </section>
 
