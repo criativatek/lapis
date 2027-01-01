@@ -58,6 +58,13 @@ function requestExport(): void {
             : { protect: false },
     ).post('/data-exports', {
         preserveScroll: true,
+        // A copy asked for WITHOUT protection: the panel of an earlier protected one must not
+        // stay on screen as if it described this file. On a failure it stays (a key not yet saved).
+        onSuccess: () => {
+            if (!form.protect) {
+                sealed.value = null;
+            }
+        },
         onFinish: () =>
             form.reset(
                 'backup_password',
@@ -80,7 +87,9 @@ async function showSealed(): Promise<void> {
 
     sealed.value = props.sealed;
     copied.value = 'idle';
-    router.replaceProp('sealed', null);
+    // On the next task: called during the page swap of the POST itself, the history write
+    // would wait in Inertia's queue and the key would stay in `history.state`.
+    setTimeout(() => router.replaceProp('sealed', null));
     await nextTick();
     sealedPanel.value?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
     sealedPanel.value?.focus({ preventScroll: true });

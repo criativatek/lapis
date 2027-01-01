@@ -100,7 +100,7 @@ describe('Exportar os meus dados', () => {
         expect(wrapper.text()).toContain('sem acentos nem «ç»');
     });
 
-    it('mostra a chave de recuperação uma vez e tira-a das props da página', () => {
+    it('mostra a chave de recuperação uma vez e tira-a das props da página', async () => {
         const wrapper = mount(Index, {
             attachTo: document.body,
             props: {
@@ -120,6 +120,44 @@ describe('Exportar os meus dados', () => {
         expect(wrapper.find('[data-test="recovery-key-value"]').text()).toBe(
             'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH',
         );
+        // Only on the next task (see Index.vue): called during the page swap of the POST, the
+        // history write would wait in Inertia's queue. The mock only proves it is scheduled.
+        expect(replaceProp).not.toHaveBeenCalled();
+        await new Promise((resolve) => setTimeout(resolve));
         expect(replaceProp).toHaveBeenCalledWith('sealed', null);
+    });
+
+    it('tira o painel da cópia protegida quando a exportação seguinte é sem proteção', async () => {
+        const wrapper = mount(Index, {
+            props: {
+                organizationName: 'Org fictícia',
+                keepsHistory: false,
+                exports: [],
+                sealed: {
+                    recovery_key:
+                        'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH',
+                    reused: false,
+                    evaluation_sheets_omitted: false,
+                },
+            },
+        });
+        wrappers.push(wrapper);
+
+        await wrapper.find('[data-test="protect"]').trigger('click');
+        const button = wrapper
+            .findAll('button')
+            .find((candidate) => candidate.text() === 'Pedir exportação')!;
+        await button.trigger('click');
+
+        const form = (
+            wrapper.vm as unknown as {
+                $: { setupState: { form: { post: ReturnType<typeof vi.fn> } } };
+            }
+        ).$.setupState.form;
+        const options = form.post.mock.calls[0][1] as { onSuccess: () => void };
+        options.onSuccess();
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.find('[data-test="recovery-key"]').exists()).toBe(false);
     });
 });

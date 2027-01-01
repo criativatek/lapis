@@ -118,7 +118,7 @@ class DataExportController extends Controller
             // Printable ASCII only, and at most 99 characters: 7-Zip for Windows reads the password
             // in the system's code page and cuts it at 99, so «ç», «ã» or a longer phrase would
             // seal a copy that no longer opens outside the Lapispro.
-            'backup_password' => ['exclude_unless:protect,true,1', 'required', 'string', 'min:'.EncryptedBackup::MIN_PASSWORD_LENGTH, 'max:'.EncryptedBackup::MAX_PASSWORD_LENGTH, 'regex:/^[\x20-\x7E]+$/', 'confirmed',
+            'backup_password' => ['exclude_unless:protect,true,1', 'required', 'string', 'min:'.EncryptedBackup::MIN_PASSWORD_LENGTH, 'max:'.EncryptedBackup::MAX_PASSWORD_LENGTH, 'regex:/^[\x20-\x7E]+\z/', 'confirmed',
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     if (is_string($value) && count(array_unique(str_split($value))) < 5) {
                         $fail(__('A palavra-passe é demasiado fácil de adivinhar: use pelo menos cinco caracteres diferentes, por exemplo uma frase.'));

@@ -94,7 +94,7 @@ final class EncryptedBackup
      * symbols that read alike are forgiven), or null when it is not one — wrong length, a
      * symbol outside the alphabet, or check symbols that do not match (a typing mistake).
      */
-    public static function normalizeRecoveryKey(string $typed): ?string
+    public static function normalizeRecoveryKey(#[\SensitiveParameter] string $typed): ?string
     {
         $symbols = strtr(strtoupper(preg_replace('/[\s-]+/', '', $typed) ?? ''), ['O' => '0', 'I' => '1', 'L' => '1']);
 

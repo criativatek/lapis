@@ -473,7 +473,7 @@ ZIP **sem cifra** com três entradas:
   `copia-cifrada.zip`; com a palavra-passe abre-se `abrir-com-palavra-passe.zip`, lê-se a
   chave e abre-se `copia-cifrada.zip` com ela.
 - **Chave de recuperação:** 40 símbolos base32 de Crockford em oito grupos de cinco — 38 ao
-  acaso (190 bits) e 2 de controlo (uma chave mal escrita é recusada) —, gerada no momento ou
+  acaso (190 bits) e 2 de controlo (uma chave mal escrita é recusada em 1023 de cada 1024 casos) —, gerada no momento ou
   trazida de uma cópia anterior, mostrada uma vez e nunca guardada. Sendo a palavra-passe dos
   dados, a derivação fraca do formato (PBKDF2-SHA1, 1000 iterações) não a enfraquece.
   Reutilizada em várias cópias, a palavra-passe mais fraca dessas cópias abre-as todas.
