@@ -120,7 +120,7 @@ class AdaptationExceptionPortabilityTest extends TestCase
         $destination = $actor->personalOrganization();
         $this->grantAccompaniment($destination);
 
-        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_history')) {
             $this->subscribeOrganizationTo($destination, 'pro');
         }
 
@@ -182,7 +182,7 @@ class AdaptationExceptionPortabilityTest extends TestCase
         $file = $this->backupUpload();
         DB::table('assessment_adaptation_exceptions')->where('adaptation_code', 'separate_room')->update(['outcome' => 'not_applied']);
 
-        if (! app(Entitlements::class)->allowsFor($this->personal, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($this->personal, 'data_backup_history')) {
             $this->subscribeOrganizationTo($this->personal, 'pro');
         }
 

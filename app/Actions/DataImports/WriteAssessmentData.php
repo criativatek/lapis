@@ -6,6 +6,7 @@ use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
 use App\Models\Instrument;
 use App\Models\InstrumentGroup;
 use App\Models\InstrumentItem;
+use App\Models\InstrumentStatus;
 use App\Models\ItemDomainAllocation;
 use App\Models\Organization;
 use App\Models\SelfAssessment;
@@ -14,6 +15,7 @@ use App\Models\SelfAssessmentResponse;
 use App\Models\SelfAssessmentTemplate;
 use App\Models\StudentItemScore;
 use App\Support\Assessment\SelfAssessmentAnswerScale;
+use Illuminate\Support\Carbon;
 
 /**
  * Writes the assessment DATA tier a validated backup's plan already
@@ -134,6 +136,16 @@ class WriteAssessmentData
                     'purpose' => $row['purpose'], 'counts_toward_classification' => $row['counts_toward_classification'],
                     'total_points' => $row['total_points'], 'scale_id' => $this->resolveScaleId($row['scale'], $scalesByRef),
                     'weight' => $row['weight'], 'allow_bonus' => $row['allow_bonus'],
+                    // Schema v62. Quem anulou e quem concluiu não viajam. Um elemento anulado de um ficheiro
+                    // anterior não sabe a que estado voltar: a reversão leva-o a «em correção» (nunca a um estado
+                    // nulo, e nunca direto às estatísticas oficiais sem o professor o rever).
+                    'internal_notes' => $row['internal_notes'] ?? null,
+                    'cancellation_reason' => $row['cancellation_reason'] ?? null,
+                    'cancelled_at' => $this->instant($row['cancelled_at'] ?? null),
+                    'status_before_cancellation' => $row['status'] === InstrumentStatus::Cancelled->value
+                        ? ($row['status_before_cancellation'] ?? InstrumentStatus::InCorrection->value)
+                        : null,
+                    'completed_at' => $this->instant($row['completed_at'] ?? null),
                 ]);
                 $instrument->save();
                 $byUlid[$row['ulid']] = $instrument->getKey();
@@ -481,5 +493,13 @@ class WriteAssessmentData
         }
 
         return $created;
+    }
+
+    /**
+     * An instant of the file (ISO 8601, already validated) in the application's timezone.
+     */
+    private function instant(?string $value): ?Carbon
+    {
+        return $value === null ? null : Carbon::parse($value)->setTimezone((string) config('app.timezone'));
     }
 }

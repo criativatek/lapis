@@ -21,6 +21,7 @@ use App\Models\Subject;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Models\User;
+use App\Services\Characterisation\Import\CharacterisationImportRegime;
 use App\Services\Characterisation\RecordCharacterisation;
 use App\Services\StudentEnrollmentService;
 use App\Support\Characterisation\LegalCodeResolver;
@@ -293,8 +294,20 @@ class CharacterisationImportTest extends TestCase
         $this->enrol($this->user, $this->class, 'Ana Silva');
 
         // «b)» under «Medidas universais» is the curricular enrichment in the 2027 wording (the accommodations in 2018's).
+        // The file does not say which it is, so the teacher is asked; a class whose year began in 2026 is offered
+        // the 2018 wording first, and the 2027 one reads the letter as the 2027 wording names it.
         $this->preview("Nome\tMedidas universais\nAna Silva\tb)\n")
             ->assertOk()
+            ->assertJsonPath('regime.needs_choice', true)
+            ->assertJsonPath('regime.code', 'pt-inclusive-education-2018')
+            ->assertJsonPath('preview.rows.0.measures.0.code', 'curricular_accommodation');
+
+        $this->actingAs($this->user)->postJson(
+            "/classes/{$this->class->ulid}/characterisation-imports/preview",
+            ['pasted_text' => "Nome\tMedidas universais\nAna Silva\tb)\n", 'framework_code' => 'pt-inclusive-education-2027'],
+        )
+            ->assertOk()
+            ->assertJsonPath('regime.code', 'pt-inclusive-education-2027')
             ->assertJsonPath('preview.rows.0.measures.0.level', 'universal')
             ->assertJsonPath('preview.rows.0.measures.0.code', 'curricular_enrichment');
     }
@@ -458,8 +471,29 @@ class CharacterisationImportTest extends TestCase
             array_merge([
                 'source_kind' => 'paste',
                 'decisions' => $decisions,
+                ...$this->readingInForceToday($this->class),
             ], $overrides),
         );
+    }
+
+    /**
+     * What the preview returns when no row of the file reads differently:
+     * the wording in force today, dated today, signed for this class.
+     *
+     * @return array{framework_code: string, reading_date: string, regime_token: string}
+     */
+    private function readingInForceToday(SchoolClass $class): array
+    {
+        $regimes = app(CharacterisationImportRegime::class);
+        $framework = $regimes->inForceToday($class);
+        $this->assertNotNull($framework);
+        $date = Carbon::today()->toDateString();
+
+        return [
+            'framework_code' => $framework->code(),
+            'reading_date' => $date,
+            'regime_token' => $regimes->token($class, $framework->code(), $date),
+        ];
     }
 
     #[Test]
@@ -1032,6 +1066,7 @@ class CharacterisationImportTest extends TestCase
                     'raw_tokens' => [$code => 'ACNS'],
                     'annotations' => [$code => [['nested' => str_repeat('x', 5000)]]],
                 ]],
+                ...$this->readingInForceToday($this->class),
             ],
         )->assertStatus(422);
 

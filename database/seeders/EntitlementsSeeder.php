@@ -68,14 +68,23 @@ class EntitlementsSeeder extends Seeder
         // own rather than a mode of 'calendar'.
         'calendar_import' => 'Importação do Calendário da Escola',
         'lessons' => 'Aulas e Sumários',
-        // «Cópia de segurança completa e restauro» (Matriz §7, §17
-        // 'data_backup_restore'). NOT the export: exporting your own data
-        // and the RGPD export are ticked for every plan and stay ungated —
-        // that is portability, and §20 makes it a property of the platform
-        // rather than a paid feature. What this key gates is the other half,
-        // which §7 marks Pro: restoring a complete backup back into an
-        // organization, and the history of the backups themselves.
+        // «Restauro self-service» (Matriz §7, §17 'data_backup_restore').
+        // NOT the export: exporting your own data and the RGPD export are
+        // ticked for every plan and stay ungated — that is portability, and
+        // §20 makes it a property of the platform rather than a paid feature.
+        // What this key gates is putting a complete backup back into an
+        // organization. It was Pro until the restore was opened to Base: a
+        // teacher on Base could take a copy of their work and never put it
+        // back by themselves. It now sits in BASE_MODULES; nothing else about
+        // Base changed with it.
         'data_backup_restore' => 'Cópia de Segurança e Restauro',
+        // «Histórico de backups do utilizador» (Matriz §7), split out of
+        // 'data_backup_restore' when the restore moved to Base, so the
+        // history stays where §7 puts it — Pro and Institucional — and the
+        // move changes nothing but the restore. Gates the LIST of past
+        // exports (DataExportController::index); generating and downloading
+        // the export of the moment stay ungated.
+        'data_backup_history' => 'Histórico de Cópias de Segurança',
         // Relatórios stays in Base — a descriptive report is part of the core
         // offer. What separates the plans is whether the report may INTERPRET:
         // characterise behaviour and attitude, name difficulties, propose
@@ -193,13 +202,16 @@ class EntitlementsSeeder extends Seeder
         // Receber e responder a pedidos de colaboração, acompanhar compromissos e a
         // modalidade individual (decisão de 2026-12-12).
         'collaboration',
+        // Repor uma cópia de segurança, em todos os planos. Em produção chega pela
+        // migração de dados `2027_04_05_000100`, com a mesma composição (o mesmo hash).
+        'data_backup_restore',
     ];
 
     protected const PRO_MODULES = [
         ...self::BASE_MODULES,
         'calendar_import', 'lessons', 'ai_assistance', 'advanced_analytics', 'template_sharing',
         'self_assessment_links', 'correction_grid_import', 'inovar_export',
-        'report_pedagogical_analysis', 'data_backup_restore',
+        'report_pedagogical_analysis', 'data_backup_history',
         'ai_pedagogical_analysis', 'ai_assessment', 'ai_followup', 'ai_strategies', 'ai_reports',
         // Iniciar pedidos diretos a outros profissionais (decisão de 2026-12-12).
         'collaboration_initiate',

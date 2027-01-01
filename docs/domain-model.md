@@ -1222,6 +1222,15 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   secções alteradas.
 - **`enrollment_characterisation_source_measures`**: medidas reconhecidas numa
   importação.
+- A redação das letras das medidas: o lote (`characterisation_import_batches`)
+  e cada medida de origem guardam em `legal_framework_code` a redação do
+  DL 54/2018 pela qual o ficheiro foi lido. As letras das medidas universais
+  mudaram com o DL 208/2026 e um documento não diz de quando é: a
+  pré-visualização lê o ficheiro pelas duas redações e, se alguma linha muda de
+  medida, o professor indica de quando é o documento (sugere-se a redação do
+  início do ano letivo da turma). As medidas criadas ficam datadas pela data de
+  referência dessa redação. A confirmação recusa se a redação mudar desde a
+  pré-visualização. Nas importações anteriores a coluna fica a `NULL`.
 - **`class_notebook_entries`**: caderno da turma. Registos do professor sobre a
   turma enquanto grupo, com autor, eliminação lógica e `lock_version`.
 

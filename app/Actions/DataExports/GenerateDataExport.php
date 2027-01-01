@@ -70,6 +70,7 @@ use App\Models\User;
 use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Services\Audit\AuditLog;
+use App\Services\Classes\ClassIdentityTones;
 use App\Services\Evidence\Followup\RecordFollowupExport;
 use App\Services\HigherEducation\Export\HigherEducationXlsxWriter;
 use App\Services\HigherEducation\HigherEducationUnitView;
@@ -79,6 +80,7 @@ use App\Services\Reporting\Export\PdfRenderer;
 use App\Services\Reporting\Export\ReportDocumentBuilder;
 use App\Services\Timetable\ActivitySessionsXlsxWriter;
 use App\Support\Assessment\DecisionScale;
+use App\Support\Backup\BackupImages;
 use App\Support\ExperimentalAreas\ExperimentalAreaRecords;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
 use App\Support\Lessons\LessonOutcomeDetails;
@@ -152,8 +154,15 @@ class GenerateDataExport
         protected RecordFollowupExport $followupExport,
     ) {}
 
-    public function generate(Organization $organization, User $user): DataExport
+    /**
+     * @param  (callable(string): string)|null  $seal  turns the plain ZIP (relative path) into the file
+     *                                                 to hand out (relative path) BEFORE the export is
+     *                                                 ready — a protected copy is never downloadable in
+     *                                                 the clear, not even for a moment
+     */
+    public function generate(Organization $organization, User $user, ?callable $seal = null, bool $includeImages = false): DataExport
     {
+
         $this->audit->record(
             'data_export.requested',
             $organization,
@@ -172,11 +181,17 @@ class GenerateDataExport
 
             Storage::disk('local')->makeDirectory("data-exports/{$token}");
 
-            $sheetsOmitted = $this->buildZip($absolutePath, $organization, $user);
+            [$sheetsOmitted, $images] = $this->buildZip($absolutePath, $organization, $user, $includeImages);
+
+            if ($seal !== null) {
+                $relativePath = $seal($relativePath);
+                $absolutePath = Storage::disk('local')->path($relativePath);
+            }
 
             $export->update([
                 'status' => 'ready',
                 'evaluation_sheets_omitted' => $sheetsOmitted,
+                'encrypted' => $seal !== null,
                 'disk_path' => $relativePath,
                 'byte_size' => filesize($absolutePath) ?: null,
                 'failed_reason' => null,
@@ -187,9 +202,16 @@ class GenerateDataExport
                 'data_export.generated',
                 $organization,
                 summary: "Exportação de dados de {$user->name} gerada.",
+                // Whether photos of students left in the file, and how many — never which.
+                properties: $images === null ? [] : ['images' => $images],
             );
         } catch (Throwable $exception) {
             $export->update(['status' => 'failed', 'failed_reason' => substr($exception->getMessage(), 0, 255)]);
+
+            // Nothing of a failed export stays on the disk: not the plain ZIP, not a half-sealed one.
+            if (isset($token)) {
+                Storage::disk('local')->deleteDirectory("data-exports/{$token}");
+            }
 
             throw $exception;
         }
@@ -198,9 +220,9 @@ class GenerateDataExport
     }
 
     /**
-     * @return bool whether the saved Pautas and the moments were left out of the file (size)
+     * @return array{0: bool, 1: array{photos: int, logo: bool, omitted: int}|null} whether the saved Pautas and the moments were left out (size), and what the file carries of the optional images
      */
-    protected function buildZip(string $absolutePath, Organization $organization, User $user): bool
+    protected function buildZip(string $absolutePath, Organization $organization, User $user, bool $includeImages = false): array
     {
         $classes = SchoolClass::query()
             ->whereHas('teachers', fn ($query) => $query->whereKey($user->getKey()))
@@ -516,6 +538,12 @@ class GenerateDataExport
             ->merge($profiles->pluck('subject_id'))->merge($domains->pluck('subject_id'))
             // Schema v62 — the subject of a lesson sequence.
             ->merge($completeness['references']['subject_ids'])->filter()->unique())->get();
+
+        // Schema v62 — numa conta pessoal, todas as disciplinas são do professor: também as que ainda não têm
+        // turma, perfil nem sequência. Numa instituição as disciplinas são da escola e só viajam as que a cópia usa.
+        if ($organization->isPersonal()) {
+            $subjects = $subjects->merge(Subject::query()->whereNotIn('id', $subjects->modelKeys())->get())->values();
+        }
         // Schema v62 — the exceptions to the school calendar of the years this file carries.
         $calendarExceptionRows = app(CompletenessBackupRows::class)->calendarExceptions($academicYears);
 
@@ -770,11 +798,13 @@ class GenerateDataExport
             $zip->addFromString($name, $bytes);
         }
 
-        $zip->addFromString('README.txt', $this->readme($organization, $omitSheets));
+        $images = $includeImages ? $this->addImages($zip, $students, $organization, $user) : null;
+
+        $zip->addFromString('README.txt', $this->readme($organization, $omitSheets, $images));
 
         $zip->close();
 
-        return $omitSheets;
+        return [$omitSheets, $images];
     }
 
     // ------------------------------------------------------------- XLSX sheets
@@ -1984,6 +2014,8 @@ class GenerateDataExport
             'name' => $domain->name,
             'code' => $domain->code,
             'subject' => $domain->subject?->name,
+            // Schema v62 — a referência estável da disciplina: o nome não é único na conta.
+            'subject_ulid' => $domain->subject?->ulid,
             'parent_domain_ulid' => $this->domainUlid($domain->parent_domain_id, $refs),
             'sequence' => $domain->sequence,
             'is_active' => $domain->is_active,
@@ -2000,6 +2032,8 @@ class GenerateDataExport
             'academic_year' => $profile->academicYear?->label,
             'academic_year_ulid' => $profile->academicYear?->ulid,
             'subject' => $profile->subject?->name,
+            // Schema v62 — a referência estável da disciplina: o nome não é único na conta.
+            'subject_ulid' => $profile->subject?->ulid,
             'grade_levels' => $profile->gradeLevels->pluck('grade_level')->all(),
             'is_institutional_template' => $profile->is_institutional_template,
             // Um perfil arquivado continua arquivado depois do restauro (schema v30).
@@ -2068,9 +2102,10 @@ class GenerateDataExport
 
     /**
      * @param  BackupRefs  $refs
+     * @param  array<int, string>  $tones  class_id => the exporter's colour for the class (ClassIdentityTones)
      * @return array<string, mixed>
      */
-    protected function classRow(SchoolClass $class, array $refs): array
+    protected function classRow(SchoolClass $class, array $refs, array $tones = []): array
     {
         return [
             'ulid' => $class->ulid,
@@ -2078,10 +2113,18 @@ class GenerateDataExport
             // Novo na v8. Sem ele uma turma de apoio restaurada voltava
             // silenciosamente a ser uma turma normal.
             'is_support_class' => $class->is_support_class,
+            // Schema v62 — o ano de escolaridade da turma (7.º, 10.º…); sem ele a turma restaurada perdia-o.
+            'grade_level' => $class->grade_level,
             'status' => $class->status->value,
+            // Schema v62 — a data de arquivo: sem ela, uma turma arquivada voltava como ativa.
+            'archived_at' => $class->archived_at?->toIso8601String(),
+            // Schema v62 — a cor que o exportador deu à turma (cada professor tem a sua).
+            'identity_tone' => $tones[$class->getKey()] ?? null,
             'academic_year' => $class->academicYear->label,
             'academic_year_ulid' => $class->academicYear->ulid,
             'subject' => $class->subject?->name,
+            // Schema v62 — a referência estável da disciplina: o nome não é único na conta.
+            'subject_ulid' => $class->subject?->ulid,
             'assessment_profile_version_ulid' => $class->assessment_profile_version_id === null
                 ? null
                 : $refs['profileVersionsById']->get($class->assessment_profile_version_id)?->ulid,
@@ -2108,6 +2151,14 @@ class GenerateDataExport
             'scale' => $this->scaleRefById($instrument->scale_id, $refs),
             'weight' => $instrument->weight,
             'allow_bonus' => $instrument->allow_bonus,
+            // Schema v62 — as notas internas, a anulação (motivo, data e o estado a que a reversão volta) e a
+            // data da correção concluída. Sem o estado anterior, reverter a anulação de um elemento restaurado
+            // deixava-o sem estado.
+            'internal_notes' => $instrument->internal_notes,
+            'cancellation_reason' => $instrument->cancellation_reason,
+            'cancelled_at' => $instrument->cancelled_at?->toIso8601String(),
+            'status_before_cancellation' => $instrument->status_before_cancellation,
+            'completed_at' => $instrument->completed_at?->toIso8601String(),
         ];
     }
 
@@ -2264,7 +2315,7 @@ class GenerateDataExport
      * Schema v34 — a support student as it travels in the file: ulid, pseudonym
      * and (while the exporter may still read it) the identification they chose.
      *
-     * @return array{ulid: string, pseudonym_code: string, display_name: string|null}
+     * @return array{ulid: string, pseudonym_code: string, display_name: string|null, birth_date: string|null}
      */
     protected function supportStudentBlock(Student $student): array
     {
@@ -2272,6 +2323,8 @@ class GenerateDataExport
             'ulid' => $student->ulid,
             'pseudonym_code' => $student->pseudonym_code,
             'display_name' => isset($this->readableSupportStudents[$student->getKey()]) ? $student->identity?->display_name : null,
+            // Schema v62 — the date of birth, under the same rule as the name.
+            'birth_date' => isset($this->readableSupportStudents[$student->getKey()]) ? $student->identity?->birth_date?->toDateString() : null,
         ];
     }
 
@@ -2311,6 +2364,8 @@ class GenerateDataExport
                     'ulid' => $student->ulid,
                     'pseudonym_code' => $student->pseudonym_code,
                     'display_name' => $identifiable ? $student->identity?->display_name : null,
+                    // Schema v62 — the date of birth, under the same rule as the name.
+                    'birth_date' => $identifiable ? $student->identity?->birth_date?->toDateString() : null,
                 ],
                 // The principal one (the first of the list) — kept for readers of a backup ≤44.
                 'responsibility' => $accompaniment->responsibility->value,
@@ -2759,6 +2814,14 @@ class GenerateDataExport
             'concluded_on' => $intervention->concluded_on?->toDateString(),
             'review_on' => $intervention->review_on?->toDateString(),
             'available_for_reports' => $intervention->available_for_reports,
+            // Schema v62 — «destacar no relatório»: sem ele a estratégia restaurada deixava de ser citada nos relatórios.
+            'include_in_report' => $intervention->include_in_report,
+            // Schema v62 — o que o formulário da estratégia regista e as medidas ancoradas já levavam.
+            'intervention_type_label' => $intervention->intervention_type_label,
+            'purpose' => $intervention->purpose?->value,
+            'frequency' => $intervention->frequency,
+            'tracking_indicator' => $intervention->tracking_indicator,
+            'origin' => $intervention->origin?->value,
             'support_measure_level' => $intervention->support_measure_level,
             'support_measure_code' => $intervention->support_measure_code,
             'evaluation_adaptation_code' => $intervention->evaluation_adaptation_code,
@@ -3257,6 +3320,8 @@ class GenerateDataExport
         $evaluationSheetExports ??= new Collection;
         $assessmentMoments ??= new Collection;
         $adaptationExceptions ??= new Collection;
+        // Schema v62 — a cor que o exportador deu a cada turma (cada professor tem a sua).
+        $tones = app(ClassIdentityTones::class)->forTeacher((int) $user->getKey(), $classes->pluck('id')->all());
 
         // Estudantes com inscrições em anos do Ensino Superior: os únicos cujo número de processo viaja (v56).
         $higherClassIds = $classes->filter(fn (SchoolClass $class): bool => $class->academicYear->education_level === EducationLevel::Higher)->pluck('id')->flip();
@@ -3354,7 +3419,7 @@ class GenerateDataExport
             'profile_version_domains' => $profileVersions->flatMap(fn (AssessmentProfileVersion $version): array => $this->profileVersionDomainRows($version, $refs))->values(),
             'profile_version_periods' => $profileVersions->flatMap(fn (AssessmentProfileVersion $version): array => $this->profileVersionPeriodRows($version, $refs))->values(),
 
-            'classes' => $classes->map(fn (SchoolClass $class): array => $this->classRow($class, $refs))->values(),
+            'classes' => $classes->map(fn (SchoolClass $class): array => $this->classRow($class, $refs, $tones))->values(),
             // Schema v56 — `school_number` SÓ para estudantes com inscrições em anos do Ensino Superior (no superior o
             // número é a chave da importação de listas). A cópia escolar fica igual: um estudante só da escola não o leva.
             'students' => $students->map(function (Student $student) use ($higherStudentIds): array {
@@ -3644,9 +3709,94 @@ class GenerateDataExport
     /**
      * @param  bool  $omittedSheets  the Pautas and the moments did not fit in what the importer reads
      */
-    protected function readme(Organization $organization, bool $omittedSheets = false): string
+    /**
+     * The optional images (`BackupImages`): the photos of the students this export carries and,
+     * for the owner of the organization, the school logo, each within the limit of its upload
+     * and all within their own total. Only files that are really there and really images: what
+     * would not pass the restore's checks is left out and counted, never written.
+     *
+     * @param  Collection<int, Student>  $students
+     * @return array{photos: int, logo: bool, omitted: int}
+     */
+    protected function addImages(ZipArchive $zip, Collection $students, Organization $organization, User $user): array
+    {
+        $disk = Storage::disk('local');
+        $index = ['student_photos' => [], 'school_logo' => null];
+        $total = 0;
+        $omitted = 0;
+
+        foreach ($students as $student) {
+            $path = $student->identity?->photo_path;
+
+            if (! is_string($path) || $path === '') {
+                continue;
+            }
+
+            // The photos the application itself would still show (an active enrolment in a
+            // school class — `StudentPolicy::viewPhoto`): a student who left or was transferred
+            // does not travel with a photo.
+            if (Gate::forUser($user)->denies('viewPhoto', $student)) {
+                continue;
+            }
+
+            if (! $disk->exists($path)) {
+                $omitted++;
+
+                continue;
+            }
+
+            // From the disk, never through memory: `addFile` streams at `close()`, so three hundred
+            // megabytes of photographs never sit in the PHP process at once.
+            $absolute = $disk->path($path);
+            $size = (int) filesize($absolute);
+            $extension = BackupImages::extensionOfFile($absolute);
+
+            if ($extension === null || $size > BackupImages::MAX_PHOTO_BYTES
+                || $total + $size > BackupImages::MAX_TOTAL_BYTES || count($index['student_photos']) >= BackupImages::MAX_PHOTOS) {
+                $omitted++;
+
+                continue;
+            }
+
+            $entry = "imagens/alunos/{$student->ulid}.{$extension}";
+            $zip->addFile($absolute, $entry);
+            $zip->setCompressionName($entry, ZipArchive::CM_STORE);
+            $index['student_photos'][] = ['student_ulid' => $student->ulid, 'entry' => $entry, 'sha256' => (string) hash_file('sha256', $absolute)];
+            $total += $size;
+        }
+
+        $logoPath = $user->owns($organization) ? $organization->identity?->logo_path : null;
+
+        if (is_string($logoPath) && $logoPath !== '' && $disk->exists($logoPath)) {
+            $absolute = $disk->path($logoPath);
+            $size = (int) filesize($absolute);
+            $extension = BackupImages::extensionOfFile($absolute);
+
+            if ($extension !== null && $size <= BackupImages::MAX_LOGO_BYTES && BackupImages::isValidLogo((string) $disk->get($logoPath)) && $total + $size <= BackupImages::MAX_TOTAL_BYTES) {
+                $entry = "imagens/logotipo.{$extension}";
+                $zip->addFile($absolute, $entry);
+                $index['school_logo'] = ['entry' => $entry, 'sha256' => (string) hash_file('sha256', $absolute)];
+            } else {
+                $omitted++;
+            }
+        }
+
+        $zip->addFromString(BackupImages::INDEX_ENTRY, (string) json_encode($index, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+
+        return ['photos' => count($index['student_photos']), 'logo' => $index['school_logo'] !== null, 'omitted' => $omitted];
+    }
+
+    /**
+     * @param  array{photos: int, logo: bool, omitted: int}|null  $images  null = the images were not asked for
+     */
+    protected function readme(Organization $organization, bool $omittedSheets = false, ?array $images = null): string
     {
         $hours = $this->retentionPolicy->dataExportAvailabilityHours();
+        $imagesNote = $images === null ? '' : "imagens/\n  As fotografias dos alunos inscritos ({$images['photos']})".($images['logo'] ? ' e o logótipo da escola' : '')
+            .", pedidas ao exportar. São fotografias de alunos, muitos deles menores:\n  guarde esta cópia num local seguro.".($images['omitted'] > 0 ? " {$images['omitted']} imagem(ns) ficaram de fora\n  (não eram imagens válidas ou ultrapassavam o tamanho que o restauro lê)." : '')."\n";
+        $imagesLine = $images === null
+            ? "as fotografias dos alunos e o logótipo da escola (pode incluí-los,\n            se quiser, ao pedir a exportação); "
+            : '';
         $omission = $omittedSheets
             ? "\nAs pautas guardadas e os momentos de consolidação não foram incluídos em\nbackup-lapis.json: com eles o ficheiro ultrapassaria o tamanho que o restauro\naceita. Continuam na sua conta.\n"
             : '';
@@ -3674,9 +3824,9 @@ class GenerateDataExport
         fatores, passkeys, tokens de sessão ou de convite, nem segredos de
         configuração da plataforma.
 
+        {$imagesNote}
         O que esta cópia NÃO leva (e por isso um restauro não repõe):
-          - as fotografias dos alunos e o logótipo da escola (ficheiros de
-            imagem); o cabeçalho da escola nos documentos também não;
+          - {$imagesLine}o cabeçalho da escola nos documentos também não;
           - o número de aluno, exceto no Ensino Superior;
           - o trabalho de colegas: rascunhos de relatórios, caderno da turma,
             lembretes, calendário e sequências de aulas de outras pessoas;
@@ -3694,7 +3844,15 @@ class GenerateDataExport
           - as aceitações de termos e condições, a faturação, a subscrição, o
             suporte, a utilização e a inteligência artificial.
         O texto pedagógico (caracterização, registos, comentários) vai em claro
-        dentro do ficheiro: guarde-o num local seguro.
+        dentro deste ficheiro: guarde-o num local seguro.
+
+        Cópias protegidas com palavra-passe: se pediu a exportação com
+        palavra-passe, recebeu este ficheiro dentro de «copia-cifrada.zip»
+        (ZIP com AES-256), que se abre com a chave de recuperação, ou com a
+        palavra-passe através de «abrir-com-palavra-passe.zip». O LEIA-ME.txt
+        que vem ao lado explica como se abre com o 7-Zip, sem o Lapispro. Depois
+        de aberta, a cópia fica em claro no seu computador: apague-a quando
+        já não precisar dela.
 
         Este ficheiro fica disponível durante {$hours} horas e é depois
         removido automaticamente — não é um backup técnico da plataforma.

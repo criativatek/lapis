@@ -74,7 +74,7 @@ class DescriptorPortabilityTest extends TestCase
 
     private function backupUpload(User $user, Organization $organization): UploadedFile
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 
@@ -113,7 +113,7 @@ class DescriptorPortabilityTest extends TestCase
 
     private function restore(Organization $organization, User $actor, UploadedFile $file): DataImport
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 
@@ -225,7 +225,7 @@ class DescriptorPortabilityTest extends TestCase
             }
         });
 
-        if (! app(Entitlements::class)->allowsFor($personal, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($personal, 'data_backup_history')) {
             $this->subscribeOrganizationTo($personal, 'pro');
         }
         $this->actAs($this->owner, $personal)->post('/data-imports', ['file' => $file])->assertSessionHasNoErrors();
