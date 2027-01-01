@@ -86,7 +86,7 @@ class CompleteBackupTest extends TestCase
         $this->assertSame('Aluna atenta, gosta de desafios.', $characterisation['summary']);
         $this->assertSame('Ansiedade em testes.', $characterisation['barriers']);
         $this->assertSame(self::SCENARIO_TEACHER_EMAIL, $characterisation['updated_by_email']);
-        $this->assertSame([['ulid' => $characterisation['source_measures'][0]['ulid'], 'support_measure_level' => 'universal', 'support_measure_code' => 'pedagogical_differentiation', 'original_code' => 'DP', 'unresolved_annotations' => null, 'confirmed_by_email' => self::SCENARIO_TEACHER_EMAIL, 'confirmed_at' => $characterisation['source_measures'][0]['confirmed_at']]], $characterisation['source_measures']);
+        $this->assertSame([['ulid' => $characterisation['source_measures'][0]['ulid'], 'support_measure_level' => 'universal', 'support_measure_code' => 'pedagogical_differentiation', 'original_code' => 'DP', 'legal_framework_code' => null, 'unresolved_annotations' => null, 'confirmed_by_email' => self::SCENARIO_TEACHER_EMAIL, 'confirmed_at' => $characterisation['source_measures'][0]['confirmed_at']]], $characterisation['source_measures']);
         $this->assertStringNotContainsString('Aluna atenta', (string) DB::table('enrollment_characterisations')->value('summary'), 'Cifrado em repouso.');
         $this->assertSame('Frequenta PLNM no mesmo horário.', $json['subject_participations'][0]['note']);
         $this->assertSame(['5'], array_column(array_column($json['domain_appreciation_decisions'], 'scale_level'), 'code'));
