@@ -51,7 +51,7 @@ trait RestoresHigherEducationBackups
         $zip->addFromString('backup-lapis.json', (string) json_encode($mutate === null ? $json : $mutate($json)));
         $zip->close();
 
-        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($destination, 'data_backup_history')) {
             $this->subscribeOrganizationTo($destination, 'pro');
         }
 

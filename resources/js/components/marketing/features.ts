@@ -523,7 +523,7 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: Lock,
                 title: 'Os seus dados, sempre seus',
-                body: 'Exporte tudo num ZIP com Excel, JSON e os relatórios em PDF, em qualquer plano. No plano Pro, restaure uma cópia de segurança com pré-visualização.',
+                body: 'Exporte tudo num ZIP com Excel, JSON e os relatórios em PDF e restaure uma cópia de segurança com pré-visualização, em qualquer plano.',
             },
             {
                 icon: FileText,

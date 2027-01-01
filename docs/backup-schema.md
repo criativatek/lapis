@@ -415,7 +415,7 @@ leciona) e, para o que é pessoal, só o que é do próprio exportador.
 
 | Coleção | Forma | Regras do restauro |
 |---|---|---|
-| `enrollment_characterisations` | `ulid`, `enrollment_ulid`, `summary`, `strengths`, `interests`, `needs`, `barriers`, `participation` (≤5000 cada; cifrados em repouso), `updated_by_email`, `last_updated_at`, `source_measures[]` (`ulid`, `support_measure_level`, `support_measure_code`, `original_code` — o código tal como estava escrito —, `unresolved_annotations`, `confirmed_by_email`, `confirmed_at`) | Uma por inscrição. A inscrição tem de resolver (`new` ou `existing`); se a inscrição do destino já tem caracterização, `existing` (igual) ou `conflict` (diferente, fica a do destino). As medidas de origem só se escrevem com a caracterização; o lote de importação não viaja. Sem revisões. |
+| `enrollment_characterisations` | `ulid`, `enrollment_ulid`, `summary`, `strengths`, `interests`, `needs`, `barriers`, `participation` (≤5000 cada; cifrados em repouso), `updated_by_email`, `last_updated_at`, `source_measures[]` (`ulid`, `support_measure_level`, `support_measure_code`, `original_code` — o código tal como estava escrito —, `legal_framework_code` — a redação pela qual esse código foi lido; opcional, `null` ou um dos códigos conhecidos (um desconhecido recusa a linha) —, `unresolved_annotations`, `confirmed_by_email`, `confirmed_at`) | Uma por inscrição. A inscrição tem de resolver (`new` ou `existing`); se a inscrição do destino já tem caracterização, `existing` (igual) ou `conflict` (diferente, fica a do destino). As medidas de origem só se escrevem com a caracterização; o lote de importação não viaja. Sem revisões. |
 | `class_characterisations` | `ulid`, `class_ulid`, `summary`, `updated_by_email`, `last_updated_at` | Uma por turma, com as mesmas regras. |
 | `domain_appreciation_decisions` | `ulid`, `enrollment_ulid`, `academic_period_ulid`, `scope` (`period`/`accumulated`), `domain_ulid`, `scale_level` (`{scale, code}`), `decided_by_email` | Uma por (inscrição, período, âmbito, domínio). Uma decisão de uma conta que o restauro não consegue associar **não é atribuída a quem restaura**: fica `invalid`, a pauta volta à proposta e a decisão volta ao professor (§3.3). Na escrita verifica-se, como em `DecideDomainAppreciation`, que o domínio é do perfil da turma e o nível da escala desse perfil. |
 | `subject_participations` | `ulid`, `enrollment_ulid`, `state`, `reason`, `reason_detail` (≤64), `note` (≤255, cifrada), `effective_from`, `effective_until` | As janelas de uma inscrição nunca se sobrepõem: no ficheiro, a segunda é recusada; contra o destino, uma janela que se sobreponha a outra já registada é `conflict`. **Entra no cálculo** (`ClassCohort`): sem ela, um restauro voltava a contar o aluno nos resultados da disciplina. |
@@ -425,6 +425,70 @@ leciona) e, para o que é pessoal, só o que é do próprio exportador.
 | `lesson_sequences` | `ulid`, `author_email`, `subject_ulid`, `academic_year_ulid`, `grade_level` (≤16), `name` (≤160), `items[]` (`ulid`, `summary`, `private_notes`, `resources`, `homework`, ≤16000 cada; a ordem é a do ficheiro) | **Só para a mesma conta**. A disciplina e o ano têm de resolver (viajam no ficheiro). A mesma sequência (ano, disciplina, nome) desta conta é `existing`. |
 | `student_distinctions` | `student_ulids` (o par) | A marca «são alunos diferentes» entre dois alunos que o ficheiro leva. Sem `ulid`: o par é a identidade. |
 | `students[].birth_date` | `AAAA-MM-DD` ou `null` | Escrita só num aluno criado pelo restauro; um aluno que já existe não muda. Uma data impossível ou futura lê-se como «sem data». |
+| `accompaniments[].student.birth_date`, `timetable_activities[].participants[].student.birth_date`, `timetable_activity_occurrences[].participants[].student.birth_date` | `AAAA-MM-DD` ou `null` | A data de nascimento de um aluno **sem turma** (só acompanhado ou só no apoio), com a mesma regra do nome: só viaja quando o nome viaja. Escrita só no aluno que o restauro cria. |
+| `classes[].grade_level` | texto (≤16) ou `null` | O ano de escolaridade da turma («7.º»…). Escrito só na turma que o restauro cria; numa turma que já existe não entra na comparação. Ausente num ficheiro anterior ⇒ sem ano, como antes. |
+| `interventions[].include_in_report` | booleano | «Destacar no relatório» de uma estratégia ou medida da turma (os relatórios só citam as destacadas). Ausente num ficheiro anterior ⇒ não destacada, como esse código a restaurava. |
+| `interventions[]`: `intervention_type_label`, `purpose`, `frequency`, `tracking_indicator`, `origin` | texto (≤255, ≤200, ≤300) ou valor do vocabulário | O que o formulário da estratégia regista (as medidas ancoradas já os levavam). Um valor inválido ou ausente ⇒ sem valor; nunca recusa a linha. |
+| `subjects[]` (âmbito) | a mesma forma | Numa conta **pessoal** viajam todas as disciplinas da conta, também as que ainda não têm turma, perfil nem sequência (antes perdiam-se). Numa instituição as disciplinas são da escola e só viajam as que a cópia usa. Restaurar numa **instituição** não cria as disciplinas sem uso (`unsupported`, com o motivo). |
+| `classes[].subject_ulid`, `assessment_profiles[].subject_ulid`, `domains[].subject_ulid` | ulid ou `null` | A referência estável da disciplina: o nome não é único na conta (o formulário não o exige e o Ensino Superior cria de propósito uma disciplina com o nome de outra). Com ela, a linha resolve só pela referência. Sem ela (até à v61, e as turmas, perfis e domínios das cópias v62 escritas antes desta correção), pelo nome, como sempre: num nome repetido, nunca ao acaso: ver «Disciplinas com o mesmo nome numa cópia sem referência estável», abaixo. Uma disciplina conta como usada se uma linha a aponta pela referência ou se uma linha sem referência traz o seu nome. |
+| `classes[].identity_tone` | cor do vocabulário ou `null` | A cor que o exportador deu à turma. Ausente ou desconhecida ⇒ escolhe-se uma, como antes. |
+| `classes[].archived_at` | instante ISO 8601 ou `null` | Uma turma arquivada volta arquivada (antes voltava ativa). Uma data futura, anterior a 1970 ou inválida ⇒ não arquivada. Consequência: como a turma arquivada não aceita escrita (papel na turma, #565), uma **segunda** restauração que traga linhas novas para essa turma recusa-as — para as recuperar, reativa-se a turma antes de restaurar. |
+| `instruments[]`: `internal_notes` (≤20000), `cancellation_reason` (≤255), `cancelled_at`, `status_before_cancellation`, `completed_at` | texto, instante ISO 8601 ou estado | As notas internas, a anulação e a data da correção concluída. Quem anulou e quem concluiu não viajam. Um elemento anulado de um ficheiro sem `status_before_cancellation` restaura-se com «em correção» como estado a que a reversão volta (antes ficava sem estado, e reverter a anulação falhava): nunca entra nas estatísticas oficiais sem o professor o rever. Datas anteriores a 1970 ou futuras ⇒ sem data. |
+
+**Verificação da recuperação integral** (`tests/Feature/Backup/FullTeacherRecoveryTest.php`): o trabalho de um ano
+de uma professora fictícia, restaurado numa conta e numa organização vazias, compara-se tabela a tabela e campo a
+campo (regra em `tests/Concerns/ComparesOrganizationsTableByTable.php`) e pelos valores calculados. Encontrou e
+corrigiu, ainda dentro da v62 (por publicar), as linhas da tabela a partir de `accompaniments[].student.birth_date`
+(data de nascimento do aluno sem turma, disciplinas sem turma, ano de escolaridade e arquivo da turma, destaque e campos das estratégias,
+notas e anulação dos elementos) e ainda: a marca de entrada tardia (`enrollments.is_late_entry`), que não viaja e passa a derivar-se da data no
+restauro, pela regra da aplicação (inscrição posterior ao início do ano da turma); e a ligação de uma grelha do
+Ensino Superior à linha do histórico que a sua confirmação escreveu (`higher_education_grid_students.transferred_event_id`),
+que se perdia quando o restauro regenerava o ulid dessa linha (agora só se liga a um evento da mesma unidade e da
+mesma inscrição). A marca de entrada tardia deriva-se também num ficheiro anterior: um ficheiro v60/v61 restaura
+agora essa marca, que antes ficava sempre desligada. O que o ensaio viu não voltar tal como estava está declarado
+no teste, com o motivo; o que o cenário não preenche (aulas e sumários, presenças, planos, lembretes, horário,
+materiais, etiquetas do diário, seguimentos de registos, âncoras de leitura, exceções de adaptação, correções do
+superior) tem os seus próprios testes de ida e volta, mas não foi comparado campo a campo neste ensaio.
+
+**Disciplinas com o mesmo nome numa cópia sem referência estável** (`SubjectAmbiguity`). Numa cópia em que as
+turmas, os perfis ou os domínios apontam a disciplina só pelo nome (v60, v61 e as v62 escritas antes de
+`subject_ulid`), o restauro nunca escolhe «a primeira» nem «a última»:
+
+- **Deteção, antes do restauro.** Um nome é ambíguo quando o ficheiro o dá a duas ou mais disciplinas (ou a
+  nenhuma, tendo a conta duas ou mais com esse nome). Com uma só disciplina desse nome no ficheiro, não há nada a
+  decidir e nada muda (decisão assumida: uma homónima diferente na conta não faz perguntar).
+- **Candidatas.** As disciplinas do ficheiro com esse nome que o restauro consegue usar (novas, ou que já existem na
+  conta — também as que lá existem com outros dados, que passam a ser a da conta) e as da conta com o mesmo nome que
+  nenhuma delas já é, do mesmo regime (escola ou Ensino Superior). Uma disciplina do ficheiro que não se consegue
+  usar (em conflito sem correspondência) nunca se oferece. As turmas da conta que se mostram para ajudar a decidir
+  são todas numa conta pessoal ou para o responsável; para os outros membros, só as suas.
+- **Conjuntos.** Um perfil, os domínios do perfil e o domínio-pai de um domínio têm forçosamente a mesma disciplina
+  e resolvem-se juntos. Uma turma é um conjunto sozinha: a aplicação deixa uma turma usar um perfil de outra
+  disciplina, por isso a turma e o perfil nunca se juntam por dedução.
+- **Regras automáticas, só as provadamente inequívocas.** (1) Se elementos do conjunto já existem na conta
+  (o mesmo ulid) e apontam todos para a mesma disciplina, e ela é exatamente uma das candidatas, o conjunto é dela.
+  (2) Por exclusão, só com o ficheiro completo (nenhuma turma, perfil, domínio, sequência ou disciplina recusada na
+  validação): estas cópias só levavam disciplinas usadas; se sobra um só conjunto por resolver e uma só disciplina
+  do ficheiro com esse nome que nenhuma sequência aponta e nenhum conjunto resolvido usa — e o restauro a consegue
+  usar —, é dela. O código da disciplina nas linhas e a regra «só uma das homónimas tem turmas» seriam seguros, mas
+  estas cópias não têm essa informação: não se inventam.
+- **O professor, só quando é indispensável.** A pré-visualização mostra «Disciplinas com o mesmo nome» e uma janela
+  com cada conjunto por resolver (turmas com o ano, o número de alunos e o perfil que usam; perfis com o ano, as
+  turmas que os usam e os domínios) e as candidatas (com o código e, se já existem na conta, as suas turmas).
+  Escolhe uma disciplina ou «não restaurar estes elementos» (os alunos de uma turma que não se restaura continuam a
+  ser restaurados, sem essa turma — está dito na janela). A escolha fica no instantâneo da importação
+  (`subject_choices`, validada contra a análise atual, gravada sob bloqueio e só numa importação ainda por
+  confirmar) e entra na impressão digital do plano: se o destino ou a escolha mudarem depois da pré-visualização, a
+  confirmação é recusada; e, havendo homónimas, a confirmação exige essa impressão digital.
+- **Junções impossíveis.** Dois conjuntos levados para a mesma disciplina com elementos que lá teriam a mesma
+  identidade (o mesmo código de domínio, o mesmo perfil no mesmo ano, a mesma turma no mesmo ano) voltam a ficar por
+  decidir, com o motivo — a base de dados recusá-los-ia a meio do restauro.
+- **Nunca ao acaso, e nada a meio.** Enquanto houver um conjunto por decidir, o restauro inteiro fica bloqueado
+  (`subject_pending`; o executor recusa antes de escrever). Um conjunto «não restaurar» fica recusado com o motivo;
+  o resto restaura-se. Uma disciplina homónima do ficheiro que, depois das escolhas, nenhuma linha usa não é criada.
+  Cancelar a importação não deixa nada gravado.
+- **Sem passo a mais** para quem não tem disciplinas homónimas, e uma cópia com `subject_ulid` nunca pergunta. Um
+  grupo resolvido só pelas regras automáticas aparece numa linha informativa, sem pedir nada.
 
 **O papel na turma conta também para o que já existe.** Uma inscrição ou uma turma que já existe no destino só
 recebe estas linhas se quem restaura puder escrever nela: a mesma recusa das turmas do ficheiro (arquivada, só
@@ -453,6 +517,75 @@ exportação, é recusado com «O backup está danificado.» (antes desta versã
 errada levantava um aviso do PHP que a aplicação transformava numa página de erro; agora é o mesmo «danificado»). Não há assinatura
 do ficheiro: uma alteração feita à mão que mantenha o JSON válido passa pela validação linha a linha (lista
 branca, tipos, limites, referências, âmbito), mas não é detetada como alteração.
+
+## Fotografias e logótipo (entradas próprias, sem mudança de esquema)
+
+Por escolha expressa ao exportar («Incluir as fotografias dos alunos e o logótipo da escola»,
+desligada por omissão, com o aviso de que as fotografias de menores passam a circular no
+ficheiro). Estão em `App\Support\Backup\BackupImages`, fora do `backup-lapis.json`:
+
+| Entrada | O que é |
+|---|---|
+| `imagens/indice.json` | que fotografia é de que aluno (`student_ulid`), e o logótipo, cada um com o SHA-256 dos bytes |
+| `imagens/alunos/<ulid>.jpg\|png\|webp` | uma por aluno que a cópia leva, tal como foi carregada |
+| `imagens/logotipo.jpg\|png\|webp` | o logótipo, só na cópia do responsável da organização |
+
+- **Limites:** as imagens contam à parte dos 50 MB do resto do ficheiro — 5 MB por fotografia
+  e 2 MB o logótipo (os limites dos carregamentos), 300 MB e 1500 fotografias no total. O
+  carregamento do restauro aceita até 20 MB mais esse total. A exportação nunca escreve o que o
+  restauro recusaria: o que não couber fica de fora e o README diz quantas.
+- **Leitura:** no carregamento, cada imagem só é lida se o índice a nomear, com um nome do
+  padrão fechado, dentro do limite (verificado antes de ler), com o SHA-256 certo e se os bytes
+  forem mesmo JPEG, PNG ou WebP; o logótipo também com 32 a 4000 píxeis de lado. As imagens
+  aceites ficam numa pasta privada junto ao carregamento, apagada com ele (confirmação,
+  cancelamento, falha ou expiração).
+- **Restauro:** só acrescenta — uma fotografia num aluno que ficou sem ela, por quem pode gerir
+  a lista de uma turma onde o aluno está; o logótipo numa escola sem logótipo, só pelo
+  responsável. Se o restauro falhar, os ficheiros escritos são apagados.
+- **Com a cópia protegida,** as imagens vão dentro de `copia-lapispro.zip`, cifradas como o resto.
+- **Compatibilidade:** uma versão anterior da aplicação ignora as imagens se a cópia couber nos seus limites (500 entradas, 20 MB por entrada, 50 MB no total) e recusa a cópia se não couber; uma cópia sem imagens não muda. Numa reposição de código para uma versão anterior, as cópias que não couberem nesses limites só voltam a restaurar-se com esta.
+
+## Cópia protegida com palavra-passe (invólucro, sem mudança de esquema)
+
+A cifra é um **invólucro** à volta da cópia normal: o `backup-lapis.json` e o resto do ZIP
+não mudam, e o esquema também não. Está em `App\Support\Backup\EncryptedBackup`.
+
+**Formato aberto, que se abre sem o Lapispro.** ZIP com AES-256 (WinZip AE-2), que o
+7-Zip, o PeaZip, o WinZip, o Keka e o `7z` de Linux abrem. O ficheiro descarregado é um
+ZIP **sem cifra** com três entradas:
+
+| Entrada | O que é |
+|---|---|
+| `LEIA-ME.txt` | como abrir, sem dados pessoais |
+| `copia-cifrada.zip` | ZIP com AES-256 cuja palavra-passe é a **chave de recuperação**; uma só entrada, `copia-lapispro.zip`, que é a cópia normal inteira (folha de cálculo, JSON, PDF, README), para que nem os nomes dos ficheiros de dentro fiquem à vista |
+| `abrir-com-palavra-passe.zip` | ZIP com AES-256 cuja palavra-passe é a do **professor**; leva `chave-de-recuperacao.txt` |
+
+- **Duas portas, uma cifra dos dados.** Com a chave de recuperação abre-se
+  `copia-cifrada.zip`; com a palavra-passe abre-se `abrir-com-palavra-passe.zip`, lê-se a
+  chave e abre-se `copia-cifrada.zip` com ela.
+- **Chave de recuperação:** 40 símbolos base32 de Crockford em oito grupos de cinco — 38 ao
+  acaso (190 bits) e 2 de controlo (uma chave mal escrita é recusada em 1023 de cada 1024 casos) —, gerada no momento ou
+  trazida de uma cópia anterior, mostrada uma vez e nunca guardada. Sendo a palavra-passe dos
+  dados, a derivação fraca do formato (PBKDF2-SHA1, 1000 iterações) não a enfraquece.
+  Reutilizada em várias cópias, a palavra-passe mais fraca dessas cópias abre-as todas.
+- **Palavra-passe do professor:** 12 a 99 caracteres ASCII imprimíveis, com pelo menos cinco
+  diferentes. Sem acentos nem «ç» e até 99 porque o 7-Zip para Windows lê a palavra-passe na
+  página de códigos do sistema e corta-a aos 99; com outra regra a cópia deixaria de abrir
+  fora do Lapispro. Os espaços nas pontas contam (não passam pelo `TrimStrings`). A porta que
+  abre é tão forte como ela.
+- **Integridade e forma:** o AE-2 autentica cada entrada (HMAC-SHA1); o ZIP exterior tem CRC.
+  Só se aceita a forma exata que a aplicação escreve: três entradas exteriores sem cifra, os dois
+  ZIP guardados sem compressão e não maiores do que o pacote (nada se expande antes de o segredo
+  ser verificado) e, dentro de cada um, uma só entrada com AES-256 (nunca em claro nem com a
+  cifra antiga do ZIP; a da chave com 1 KB no máximo). O resto é «danificado».
+- **Nunca em claro por engano:** a cópia é selada antes de a exportação ficar pronta; uma falha
+  deixa a exportação falhada e nada no disco.
+- **Nada se guarda:** a palavra-passe e a chave passam pela memória do servidor ao cifrar e
+  ao restaurar; não vão para a base de dados, para os registos nem para a sessão
+  (`dontFlash`). O ZIP em claro é apagado logo a seguir a ser cifrado; no restauro, a cópia
+  aberta é um ficheiro temporário apagado no fim da leitura.
+- **Compatibilidade:** uma cópia sem proteção, de qualquer versão, restaura como antes. A
+  cópia protegida é reconhecida pelas entradas, não pelo nome.
 
 ## O que nunca é importado
 
@@ -501,10 +634,8 @@ plataforma — esta fatia também nunca escreve:
   inscrição tardia é derivada das datas, §11.4); não há nada a levar.
 - A configuração pessoal da Sala de Aula (`classroom_settings`, `classroom_items`): preferências do ecrã, ficam
   fora das cópias da organização (já o dizia o *docblock* da migração).
-- As fotografias dos alunos (`student_identities.photo_path`, até 5 MB cada, guardadas tal como foram carregadas) e
-  o cabeçalho e o logótipo da escola (`organization_identities`): ficheiros de imagem que não cabem nos limites do
-  restauro (20 MB por entrada, 50 MB no total) sem mudar o formato do ficheiro; fica para decisão (ver «Dívida
-  futura»).
+- O cabeçalho da escola (`organization_identities`, os textos). As fotografias dos alunos e o logótipo viajam só
+  por escolha expressa ao exportar (ver «Fotografias e logótipo»).
 - O número de aluno fora do Ensino Superior (`students[].school_number`, v56): decisão anterior, mantida.
 - As aceitações e os pedidos das áreas experimentais viajam só como CSV de consulta
   (`configuracao/areas-experimentais.csv`) e não se restauram.
@@ -1914,8 +2045,5 @@ causa de um restauro.
 - `enrollment_instrument_applicability` (exceções à regra derivada de
   inscrição tardia) — sem nenhum ponto de escrita na aplicação (verificado na
   v62); não é exportada
-- Fotografias dos alunos e logótipo da escola — exigem levar ficheiros no ZIP e
-  repô-los no restauro; as fotografias não cabem nos limites atuais (ver «O que
-  nunca é importado»). Por decidir
-- Cifrar o ficheiro da cópia — por decidir (o ficheiro leva texto sobre alunos
-  em claro)
+- Fotografias e logótipo: só se acrescentam (uma fotografia existente não é
+  substituída pela da cópia)

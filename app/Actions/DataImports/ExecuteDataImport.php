@@ -3,6 +3,7 @@
 namespace App\Actions\DataImports;
 
 use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
+use App\Http\Controllers\DataImportController;
 use App\Models\AssessmentProfile;
 use App\Models\ClassTeachingStartReason;
 use App\Models\DataImport;
@@ -19,12 +20,16 @@ use App\Services\Assessment\Moments\ConvertLegacyAssessmentRecords;
 use App\Services\Audit\AuditLog;
 use App\Services\Classes\ClassTeachingHistory;
 use App\Services\Import\Backup\BuildImportPlan;
+use App\Services\Import\Backup\BuildReplacementPlan;
+use App\Services\Import\Backup\RestoreLimits;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
 use App\Support\Import\Backup\ImportNoLongerConfirmableException;
 use App\Support\Import\Backup\RestoreBlockedException;
 use App\Support\Tenancy\CurrentOrganization;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -46,7 +51,11 @@ use Throwable;
  *
  * Only rows classified `new` by the plan are ever written. `existing`,
  * `conflict`, `invalid` and `unsupported` are all skipped — never merged,
- * never overwritten (§12).
+ * never overwritten (§12). The ONE exception is the restore with replacement,
+ * an express choice confirmed against its own preview: then, and only for the
+ * `conflict` rows `BuildReplacementPlan` names (scores, comments on a student,
+ * the text of a record), the backup's values are written over the current ones
+ * by `ApplyReplacements`, inside this same transaction.
  *
  * Fatia 6.1+ (schema_version 5, docs/backup-schema.md) delegates the
  * pedagogical tiers to three collaborators, run in the same dependency
@@ -94,6 +103,10 @@ class ExecuteDataImport
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
+        private readonly RestoreLimits $restoreLimits,
+        private readonly BuildReplacementPlan $replacementPlanner,
+        private readonly ApplyReplacements $replacements,
+        private readonly WriteBackupImages $imagesWriter,
     ) {}
 
     /**
@@ -112,8 +125,9 @@ class ExecuteDataImport
     /**
      * @param  array<string, list<string>>  $recover  the deleted records to bring back, by domain
      * @param  string|null  $expectedFingerprint  the fingerprint of the preview the teacher confirmed (`BuildImportPlan`); mandatory when $recover is not empty
+     * @param  array<string, string>  $replace  the restore WITH REPLACEMENT the teacher chose and confirmed: domain => the fingerprint of that domain in the replacement preview (`BuildReplacementPlan`); empty = insert only, the default
      */
-    public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null): DataImport
+    public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null, array $replace = []): DataImport
     {
         // A backup restored during a recovery would write self-assessments,
         // templates and answers while the self-assessment is read-only. Refused
@@ -125,7 +139,27 @@ class ExecuteDataImport
 
         $recover = array_filter(array_map(fn (array $ulids): array => array_values(array_unique($ulids)), $recover), fn (array $ulids): bool => $ulids !== []);
 
-        $finished = DB::transaction(function () use ($import, $actor, $recover, $expectedFingerprint): DataImport {
+        try {
+            $finished = $this->transaction($import, $actor, $recover, $expectedFingerprint, $replace);
+        } catch (Throwable $exception) {
+            // The images are files, outside the transaction that was just rolled back.
+            $this->imagesWriter->discardWritten();
+
+            throw $exception;
+        }
+
+        $this->integrateLegacyAssessmentRecords($finished);
+
+        return $finished;
+    }
+
+    /**
+     * @param  array<string, list<string>>  $recover
+     * @param  array<string, string>  $replace
+     */
+    private function transaction(DataImport $import, User $actor, array $recover, ?string $expectedFingerprint, array $replace): DataImport
+    {
+        return DB::transaction(function () use ($import, $actor, $recover, $expectedFingerprint, $replace): DataImport {
             $lockedImport = DataImport::query()->whereKey($import->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $lockedImport->status->canBeConfirmed()) {
@@ -142,8 +176,14 @@ class ExecuteDataImport
             // destination changed since — something deleted or edited — the choice they
             // confirmed no longer describes it, and nothing is written.
             $plan = $this->planner->build($canonical, $organization, $actor, []);
+            $basePlanRows = $plan['rows'];
 
             if ($expectedFingerprint !== null && ! hash_equals($plan['fingerprint'], $expectedFingerprint)) {
+                throw RestoreBlockedException::staleAnalysis();
+            }
+
+            // Com disciplinas homónimas, a correspondência só vale contra a pré-visualização em que foi vista.
+            if ($plan['subject_ambiguities'] !== [] && $expectedFingerprint === null) {
                 throw RestoreBlockedException::staleAnalysis();
             }
 
@@ -157,6 +197,28 @@ class ExecuteDataImport
                 $this->assertSelectionHonoured($plan['rows'], $recover);
             }
 
+            // The replacement is computed against the plan WITHOUT a recovery selection — the
+            // one the replacement preview was computed on — and only for the domains the teacher
+            // chose, each against its own fingerprint. The fingerprint carries what each row
+            // holds now, so a row edited, deleted or moved since the preview changes it and
+            // nothing is written; `ApplyReplacements` re-reads every row under a lock as well.
+            $replacementChanges = [];
+
+            if ($replace !== []) {
+                $replacement = $this->replacementPlanner->build($canonical, $basePlanRows, $organization, $actor);
+                $byDomain = collect($replacement['domains'])->keyBy('domain');
+
+                foreach ($replace as $domain => $fingerprint) {
+                    $current = $byDomain->get($domain);
+
+                    if ($current === null || $current['count'] === 0 || ! hash_equals($current['fingerprint'], $fingerprint)) {
+                        throw RestoreBlockedException::staleAnalysis();
+                    }
+                }
+
+                $replacementChanges = array_values(array_filter($replacement['changes'], fn (array $change): bool => array_key_exists($change['domain'], $replace)));
+            }
+
             $rows = $plan['rows'];
 
             // O PLANO TRAZ MOTIVOS BLOQUEANTES (números de lição que colidem com
@@ -167,6 +229,15 @@ class ExecuteDataImport
             if ($plan['blocking'] !== []) {
                 throw new RestoreBlockedException($plan['blocking']);
             }
+
+            // Disciplinas homónimas por decidir: nunca se restaura «ao acaso», e nada é gravado.
+            if ($plan['subject_pending'] > 0) {
+                throw new RestoreBlockedException([(string) __('Há disciplinas com o mesmo nome nesta cópia e não é possível saber, com segurança, a qual pertencem algumas turmas, perfis ou domínios. Indique a correspondência em «Disciplinas com o mesmo nome».')]);
+            }
+
+            // The plan's limits, measured for real: the usage before any writer, compared
+            // with the usage after the last one (`RestoreLimits`).
+            $usageBefore = $this->restoreLimits->usage($organization);
 
             // After the blocking check, before any writer: the recovered records are back
             // by the time their dependents are written, and every writer sees them as
@@ -184,6 +255,13 @@ class ExecuteDataImport
             $classModels = $this->writeClasses($rows['classes'], $organization, $actor, $structure['academicYearsByUlid'], $structure['subjectsByUlid'], $structure['profileVersionsByUlid']);
             $studentModels = $this->writeStudents($rows['students'], $organization);
             $enrollmentSummary = $this->writeEnrollments($rows['enrollments'], $classModels, $studentModels);
+
+            // The optional images (photos and logo), read and checked at upload: insert-only, by
+            // the rules of the uploads — after the enrolments, whose classes say who may put a
+            // student's photo. Their files are discarded if this transaction fails.
+            $imageCounts = $this->imagesWriter->write(
+                (array) ($canonical[DataImportController::IMAGES_KEY] ?? []), $studentModels['byUlid'], $organization, $actor,
+            );
 
             // O1, à escrita: nenhum dado de modelo escolar cai num ano ou numa unidade do Ensino Superior, lido o
             // nível real do destino — mesmo que um plano o deixasse passar. Antes de qualquer escritor escolar.
@@ -410,6 +488,19 @@ class ExecuteDataImport
                 $this->recordsWriter->evidenceRecordUlids,
             );
 
+            // After the last writer, inside the transaction: if this restore made the active
+            // classes or students grow past the plan's limit, nothing of it stays. Like the
+            // lesson numbers, a refusal and not a failure — the import stays confirmable.
+            // The replacement, last and in the same transaction: a failure in it — or anywhere
+            // before — rolls back everything this confirmation wrote, inserts included.
+            $replacedCounts = $replacementChanges === [] ? [] : $this->replacements->apply($replacementChanges, $lockedImport, $actor);
+
+            $overLimit = $this->restoreLimits->exceededAfter($organization, $usageBefore);
+
+            if ($overLimit !== []) {
+                throw new RestoreBlockedException($overLimit);
+            }
+
             $summary = [
                 'classes' => $this->tally($rows['classes'], $classModels['createdCount']),
                 'students' => $this->tally($rows['students'], $studentModels['createdCount']),
@@ -520,6 +611,11 @@ class ExecuteDataImport
                 'rectifications_without_original_author' => collect($rows['classifications'])
                     ->filter(fn (array $row): bool => $row['classification'] === 'new' && ($row['rectifier_unidentified'] ?? false) === true)
                     ->count(),
+                // The restore with replacement: how many rows took the backup's values, by domain.
+                'replaced' => $replacedCounts,
+                'student_photos_restored' => $imageCounts['photos_restored'],
+                'student_photos_kept' => $imageCounts['photos_kept'],
+                'school_logo_restored' => $imageCounts['logo_restored'] ? 1 : 0,
             ];
 
             // The snapshot goes in the same write that makes the session final: once
@@ -550,6 +646,8 @@ class ExecuteDataImport
                     // E06: a recuperação seletiva num só evento agregado — quantos
                     // por domínio, nunca quais nem o seu conteúdo.
                     'recovered_by_domain' => array_filter($recoveredCounts),
+                    // Restauro com substituição: só as contagens por domínio.
+                    'replaced_by_domain' => array_filter($replacedCounts),
                     'skipped_count' => $summary['classes']['skipped'] + $summary['students']['skipped'] + $summary['enrollments']['skipped'],
                     'conflict_count' => ($plan['counts']['classes']['conflict'] ?? 0) + ($plan['counts']['students']['conflict'] ?? 0) + ($plan['counts']['enrollments']['conflict'] ?? 0),
                     'rectifications_without_original_author' => $summary['rectifications_without_original_author'],
@@ -564,10 +662,6 @@ class ExecuteDataImport
 
             return $lockedImport;
         });
-
-        $this->integrateLegacyAssessmentRecords($finished);
-
-        return $finished;
     }
 
     /**
@@ -677,7 +771,10 @@ class ExecuteDataImport
                     'subject_id' => $row['subject_id'] ?? $this->resolveId($row['subject_ulid'] ?? null, $subjectsByUlid),
                     'label' => $row['label'],
                     'is_support_class' => ($row['is_support_class'] ?? false) === true,
+                    // Schema v62 — ausente num ficheiro anterior ⇒ sem ano de escolaridade, como antes.
+                    'grade_level' => $row['grade_level'] ?? null,
                     'status' => $row['status'],
+                    'archived_at' => isset($row['archived_at']) ? Carbon::parse((string) $row['archived_at'])->setTimezone((string) config('app.timezone')) : null,
                     'assessment_profile_version_id' => $profileVersionId,
                 ]);
                 $class->save();
@@ -688,7 +785,8 @@ class ExecuteDataImport
                     app(ClassTeachingHistory::class)->starting(
                         ClassTeachingStartReason::Restored,
                         $actor,
-                        fn () => $class->teachers()->attach($actor, ['role' => 'owner']),
+                        // A cor que a professora lhe tinha dado (v62); sem ela, escolhe-se uma, como antes.
+                        fn () => $class->teachers()->attach($actor, ['role' => 'owner'] + (isset($row['identity_tone']) ? ['identity_tone' => $row['identity_tone']] : [])),
                     );
                 } else {
                     $needingReassignment++;
@@ -761,6 +859,8 @@ class ExecuteDataImport
     {
         $byUlid = [];
         $created = 0;
+        /** @var array<int, CarbonInterface|null> $yearStarts */
+        $yearStarts = [];
 
         foreach ($rows as $row) {
             // `history_anchor` (issue #189): an enrolment whose state changed since the
@@ -782,6 +882,10 @@ class ExecuteDataImport
                 continue;
             }
 
+            // A marca de entrada tardia não viaja: deriva-se da data, pela regra da aplicação
+            // (`StudentEnrollmentService`: inscrição posterior ao início do ano da turma).
+            $yearStarts[$classId] ??= SchoolClass::query()->with('academicYear')->find($classId)?->academicYear?->starts_on;
+
             $enrollment = new Enrollment;
             $enrollment->forceFill([
                 'ulid' => $this->writableUlid($row),
@@ -792,6 +896,7 @@ class ExecuteDataImport
                 'enrolled_on' => $row['enrolled_on'],
                 'left_on' => $row['left_on'],
                 'class_number' => $row['class_number'],
+                'is_late_entry' => $yearStarts[$classId] !== null && Carbon::parse((string) $row['enrolled_on'])->greaterThan($yearStarts[$classId]),
             ]);
             $enrollment->save();
             $byUlid[$row['ulid']] = $enrollment->getKey();

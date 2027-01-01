@@ -1923,16 +1923,17 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // The two halves of this page pair are different rows of Matriz Mestre §7
     // and always were: «Exportação dos próprios dados» and «Exportação RGPD»
     // are ticked for every plan — §20 makes portability a property of the
-    // platform, not a paid feature — while «Backup completo self-service» and
-    // «Restauro self-service» are marked Pro and Institucional. Until this
-    // realignment neither half was gated at all, so a Base organization could
-    // restore a complete backup over its own data. Exporting stays exactly
-    // where it was; only putting a backup back is Pro.
+    // platform, not a paid feature. Restoring was Pro and Institucional until
+    // it was opened to Base; every plan now holds the key, and it stays on
+    // the route so a subscription that lapsed, a suspended one or an explicit
+    // lock still closes the wizard. The history of past exports is the part
+    // that stays Pro, under `data_backup_history` (DataExportController).
     Route::middleware(['module:data_backup_restore', 'usage:import_export'])->group(function () {
         Route::get('data-imports/create', [DataImportController::class, 'create'])->name('data-imports.create');
         Route::post('data-imports', [DataImportController::class, 'store'])->name('data-imports.store');
         Route::get('data-imports/{data_import}', [DataImportController::class, 'edit'])->name('data-imports.edit');
         Route::post('data-imports/{data_import}/confirm', [DataImportController::class, 'confirm'])->name('data-imports.confirm');
+        Route::post('data-imports/{data_import}/subject-choices', [DataImportController::class, 'subjectChoices'])->name('data-imports.subject-choices');
         Route::delete('data-imports/{data_import}', [DataImportController::class, 'destroy'])->name('data-imports.destroy');
     });
 

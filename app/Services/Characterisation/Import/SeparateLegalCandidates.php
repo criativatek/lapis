@@ -5,6 +5,7 @@ namespace App\Services\Characterisation\Import;
 use App\Models\SupportMeasureLevel;
 use App\Support\Characterisation\CodeConfidence;
 use App\Support\Characterisation\LegalCodeResolver;
+use Carbon\CarbonInterface;
 
 /**
  * Splits an imported cell's text into what is worth asking
@@ -108,6 +109,10 @@ class SeparateLegalCandidates
      *                                                 will have — never a stricter, contextless
      *                                                 guess that rejects what the real call would
      *                                                 have accepted.
+     * @param  CarbonInterface|null  $on  The date the file is read on — the same one
+     *                                    the real resolver call receives, so the probe
+     *                                    below never judges a statement by a different
+     *                                    wording than the one that will resolve it.
      * @return list<string> Legal-candidate statements, in the cell's own
      *                      order, ready to be joined with "\n" and handed to
      *                      LegalCodeResolver::resolveCell(). Empty when the
@@ -118,7 +123,7 @@ class SeparateLegalCandidates
      *                      resolution's rawToken still reads exactly what
      *                      the school's file said.
      */
-    public function candidatesFor(string $cell, ?SupportMeasureLevel $columnLevel = null): array
+    public function candidatesFor(string $cell, ?SupportMeasureLevel $columnLevel = null, ?CarbonInterface $on = null): array
     {
         $candidates = [];
 
@@ -126,7 +131,23 @@ class SeparateLegalCandidates
             $candidate = $this->leadingCodeRun($statement);
 
             if ($candidate !== null) {
-                $candidates[] = $candidate;
+                // A letter followed by the measure's own name («MU a)
+                // Diferenciação pedagógica») is ONE statement about one
+                // measure, and the name is what says which wording the letter
+                // was written in. Cutting the name off would let the letter
+                // be read, alone, as whatever measure holds it today — so
+                // when the rest of the statement names a measure by itself,
+                // the whole statement goes to the resolver, which then sees
+                // the letters and the names together and refuses to pick one
+                // when they disagree. Only a measure named IN WORDS keeps the
+                // statement whole — an acronym in the prose («Preencher
+                // ACNS») is the second run this class never resumes — and
+                // rest that names nothing stays cut off.
+                $rest = $this->restAfter($statement, $candidate);
+
+                $candidates[] = $rest !== '' && $this->resolver->namesAMeasure($rest)
+                    ? trim($statement)
+                    : $candidate;
 
                 continue;
             }
@@ -136,7 +157,7 @@ class SeparateLegalCandidates
             // already yielded a shape-based run (however partial) is never
             // re-examined here: see the class docblock on why a second run
             // is never resumed after prose has interrupted the first one.
-            if ($this->wholeStatementIsRecognised($statement, $columnLevel)) {
+            if ($this->wholeStatementIsRecognised($statement, $columnLevel, $on)) {
                 $candidates[] = $statement;
             }
         }
@@ -155,15 +176,35 @@ class SeparateLegalCandidates
      * reconhecido". Treating THAT as recognition would undo the entire point
      * of this class.
      */
-    private function wholeStatementIsRecognised(string $statement, ?SupportMeasureLevel $columnLevel): bool
+    private function wholeStatementIsRecognised(string $statement, ?SupportMeasureLevel $columnLevel, ?CarbonInterface $on): bool
     {
-        foreach ($this->resolver->resolveCell($statement, $columnLevel) as $resolution) {
-            if ($resolution->confidence !== CodeConfidence::Unrecognised || $resolution->isResource()) {
+        foreach ($this->resolver->resolveCell($statement, $columnLevel, $on) as $resolution) {
+            // A measure the wording does not have is still a measure the
+            // school named: it must reach the preview, said to have no
+            // equivalent, never vanish as if it were prose.
+            if ($resolution->confidence !== CodeConfidence::Unrecognised || $resolution->isResource() || $resolution->withoutEquivalent) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * The statement with its code run taken out, stripped of the punctuation
+     * that joins a letter to a name («MU a) — diferenciação pedagógica»).
+     */
+    private function restAfter(string $statement, string $codeRun): string
+    {
+        $position = strpos($statement, $codeRun);
+
+        if ($position === false) {
+            return '';
+        }
+
+        $rest = substr($statement, 0, $position).' '.substr($statement, $position + strlen($codeRun));
+
+        return preg_replace('/^[\s\-–—:,.()]+|[\s\-–—:,.()]+$/u', '', $rest) ?? '';
     }
 
     /**
@@ -257,7 +298,9 @@ class SeparateLegalCandidates
             return 'connector';
         }
 
-        if (preg_match('/^[a-z]\)$/ui', $word) === 1) {
+        // An alínea, also with the punctuation that follows it in a list
+        // («a),», «b))», «c);») or alone in its own parentheses («(b)»).
+        if (preg_match('/^\(?[a-z]\)[),;]*$/ui', $word) === 1) {
             return 'code';
         }
 

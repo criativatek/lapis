@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DataImportController;
 use App\Http\Middleware\EndDueClassSubstitutions;
 use App\Http\Middleware\EnforceInternalDemoSession;
 use App\Http\Middleware\EnforceSupportSessionAccountBoundaries;
@@ -46,6 +47,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+
+        // The password of a protected copy and the secret that opens one are used byte for byte
+        // by 7-Zip outside the Lapispro: spaces at the ends are part of them, never trimmed.
+        $middleware->trimStrings(except: ['backup_password', 'backup_password_confirmation', 'secret']);
 
         $middleware->web(append: [
             HandleAppearance::class,
@@ -139,6 +144,9 @@ return Application::configure(basePath: dirname(__DIR__))
          * than replacing them.
          */
         $exceptions->dontFlash('ai_credential');
+        // A palavra-passe de uma cópia protegida, a chave de recuperação e o segredo com que se
+        // abre uma cópia no restauro: nunca guardados, também não numa validação falhada.
+        $exceptions->dontFlash(['backup_password', 'backup_password_confirmation', 'recovery_key', 'secret']);
 
         // Uma GRAVAÇÃO do Inertia com a sessão terminada não se redireciona para a entrada: o
         // ecrã de login substituía a página e levava o que o professor tinha escrito. Com 401,
@@ -173,6 +181,16 @@ return Application::configure(basePath: dirname(__DIR__))
             $session->setId($request->cookies->get($session->getName()));
             $session->start();
             $request->setLaravelSession($session);
+
+            // A backup copy bigger than the server takes: back to the import page, which says why
+            // and what to do (`DataImportController::tooLargeMessage`), never a 413.
+            if ($request->is('data-imports')) {
+                // In the address, not the session: this handler runs before the cookies are
+                // decrypted, so a session flashed here would not be the teacher's.
+                $session->save();
+
+                return redirect()->route('data-imports.create', [DataImportController::TOO_LARGE_QUERY => DataImportController::TOO_LARGE_VALUE]);
+            }
 
             Inertia::flash('toast', [
                 'type' => 'error',
