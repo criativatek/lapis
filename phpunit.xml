@@ -54,5 +54,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- A lista do ensaio individual da Sala de Aula nunca vem do .env de quem corre os testes. -->
+        <env name="LAPIS_CLASSROOM_PILOT_USER_IDS" value="" force="true"/>
     </php>
 </phpunit>

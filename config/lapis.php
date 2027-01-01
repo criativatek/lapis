@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\Classroom\ClassroomAccess;
+
 return [
 
     /*
@@ -1082,7 +1084,8 @@ return [
     | frases, sinal sonoro e cortina. DESLIGADA por omissão: com a flag
     | desligada a rota responde 404 e nenhuma entrada a mostra. É o contrato
     | para a experimentação numa aula real antes de qualquer exposição pública
-    | — liga-se só por CLASSROOM_ENABLED=true num ambiente escolhido.
+    | — liga-se por CLASSROOM_ENABLED=true num ambiente escolhido ou, só para
+    | algumas contas, por LAPIS_CLASSROOM_PILOT_USER_IDS.
     |
     | Não toca em planos, módulos nem limites. As preferências e os textos do
     | próprio professor ficam na conta (`classroom_settings` e
@@ -1092,7 +1095,10 @@ return [
     */
 
     'classroom' => [
-        'enabled' => (bool) env('CLASSROOM_ENABLED', false),
+        'enabled' => filter_var(env('CLASSROOM_ENABLED', false), FILTER_VALIDATE_BOOL),
+        // Ensaio individual, com a flag desligada: ids de utilizador separados por
+        // vírgulas (App\Support\Classroom\ClassroomAccess). Nunca escrever ids no repositório.
+        'pilot_user_ids' => ClassroomAccess::parseUserIds(env('LAPIS_CLASSROOM_PILOT_USER_IDS')),
     ],
 
     /*

@@ -2,11 +2,24 @@
 
 O ecrã que o professor projeta na aula: temporizador, leitura individual, ambientes, frases, sinal sonoro e cortina. **Está desligado por omissão** (`CLASSROOM_ENABLED`, `config('lapis.classroom.enabled')`). Ligá-lo num ambiente é uma decisão do responsável, não um passo técnico.
 
+## Ensaio individual
+
+Com a flag desligada, `LAPIS_CLASSROOM_PILOT_USER_IDS` (ids de utilizador separados por vírgulas, só no `.env` do servidor) dá a Sala de Aula apenas a essas contas: entrada «Sala de Aula» no menu, botão na página da aula e rotas. A pergunta é uma só (`App\Support\Classroom\ClassroomAccess::allows()`).
+
+- Não se estende a colegas da mesma organização nem muda permissões: uma aula alheia continua a dar 404.
+- Numa sessão de suporte técnico não abre.
+- Não cria nem altera classificações ou registos; grava só as preferências e os textos do próprio professor.
+- Desliga-se tirando o id da lista (e repondo a cache de configuração: `php artisan config:cache`).
+
+## Projetor em ecrã duplicado
+
+Com o ecrã duplicado, a turma vê tudo o que o professor vê. A Sala de Aula não traz dados de alunos, mas **as páginas anteriores trazem-nos** (a página da aula mostra a assiduidade; o Painel pode mostrar nomes). Por isso: abrir a Sala de Aula **antes** de ligar ou destapar o projetor (ou com o Windows em «Apenas ecrã do PC», Win+P), e só depois duplicar. À saída, o ecrã neutro pede essa confirmação. Ligar o «Não incomodar» do Windows evita notificações do email e de outras aplicações.
+
 ## Desligada quer dizer inexistente
 
-- Todas as rotas (`sala-de-aula`, `sala-de-aula/preferencias`, `sala-de-aula/itens/*`) respondem **404** com a flag desligada. O middleware `classroom` (`EnsureClassroomEnabled`) corre antes da resolução dos parâmetros e da validação: um item que existe não se distingue de um que não existe.
+- Todas as rotas (`sala-de-aula`, `sala-de-aula/preferencias`, `sala-de-aula/itens/*`) respondem **404** a quem não tem a Sala de Aula (flag desligada e fora da lista do ensaio). O middleware `classroom` (`EnsureClassroomEnabled`) corre antes da resolução dos parâmetros e da validação: um item que existe não se distingue de um que não existe.
 - A página da aula só mostra o botão «Sala de Aula» com a flag ligada (`classroom_url` é `null` desligada).
-- Não há entrada no menu lateral nem no Painel.
+- A entrada «Sala de Aula» do menu lateral (abaixo de «Aulas e Sumários») só existe para quem a tem; no Painel não há atalho.
 - `.env.example` nunca a liga.
 
 ## O que se projeta
