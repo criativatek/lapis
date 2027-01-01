@@ -116,7 +116,7 @@ describe('SubjectHomonymsDialog', () => {
             find('[data-test="subject-homonyms-dialog"]')?.textContent ?? '';
 
         expect(text).toContain('«Matemática»: 3 disciplinas possíveis');
-        expect(text).toContain('ficam os dois nessa disciplina');
+        expect(text).toContain('ficam ambos nessa disciplina');
         expect(text).toContain('Matemática (código MAT7)');
         expect(text).toContain('Já existe nesta conta — turmas 9.º X.');
         expect(text).toContain('Turma 7.º A');
@@ -214,6 +214,98 @@ describe('SubjectHomonymsDialog', () => {
         expect(text).toContain('usado por 7.º A');
         expect(text).toContain('Domínios: Conhecimentos, Raciocínio');
         expect(text).not.toContain('Os alunos da turma');
+    });
+
+    it('escolher a disciplina de um perfil sugere a mesma à turma que o usa', async () => {
+        const linked = group();
+        linked.components = [
+            {
+                key: 'elements-1',
+                automatic: null,
+                choice: null,
+                classes: [
+                    {
+                        label: '7.º A',
+                        academic_year: '2026/2027',
+                        students: 2,
+                        profile: 'Matemática 7.º ano',
+                    },
+                ],
+                profiles: [],
+                domains: [],
+            },
+            {
+                key: 'elements-3',
+                automatic: null,
+                choice: null,
+                classes: [],
+                profiles: [
+                    {
+                        name: 'Matemática 7.º ano',
+                        academic_year: '2026/2027',
+                        classes: ['7.º A'],
+                    },
+                ],
+                domains: ['Conhecimentos'],
+            },
+        ];
+        await mountDialog([linked]);
+
+        (
+            find(
+                '[data-test="subject-choice-elements-3-file:B"]',
+            ) as HTMLInputElement
+        ).click();
+        await flushPromises();
+
+        expect(
+            (
+                find(
+                    '[data-test="subject-choice-elements-1-file:B"]',
+                ) as HTMLInputElement
+            ).checked,
+        ).toBe(true);
+    });
+
+    it('os domínios de uma versão anterior dizem de onde vêm e não podem ficar de fora', async () => {
+        const legacy = group();
+        legacy.components = [
+            {
+                key: 'elements-4',
+                automatic: null,
+                choice: null,
+                classes: [],
+                profiles: [],
+                domains: ['Conhecimentos'],
+                context: ['Perfil «Matemática 7.º ano», versão 1'],
+                can_skip: false,
+            },
+        ];
+        await mountDialog([legacy]);
+        const text =
+            find('[data-test="subject-set-elements-4"]')?.textContent ?? '';
+
+        expect(text).toContain(
+            'versão anterior do perfil «Matemática 7.º ano», versão 1',
+        );
+        expect(find('[data-test="subject-choice-elements-4-skip"]')).toBeNull();
+    });
+
+    it('depois de uma junção impossível, a escolha desfeita volta a aparecer marcada', async () => {
+        const reopened = group();
+        reopened.components[0] = {
+            ...reopened.components[0],
+            previous_choice: 'file:A',
+        };
+        await mountDialog([reopened]);
+
+        expect(
+            (
+                find(
+                    '[data-test="subject-choice-elements-1-file:A"]',
+                ) as HTMLInputElement
+            ).checked,
+        ).toBe(true);
     });
 
     it('mostra o motivo de uma junção impossível', async () => {

@@ -165,7 +165,14 @@ final class SubjectAmbiguity
                 $chosen = $choices[$groupKey][$set['key']] ?? null;
                 // Uma escolha explícita prevalece sobre a automática (só existe quando o conjunto foi mostrado com
                 // opções, depois de uma junção impossível).
-                $explicit = is_string($chosen) && ($chosen === self::SKIP || isset($candidates[$chosen])) ? $chosen : null;
+                // Um conjunto com elementos que já existem na conta fica com a disciplina deles: escolher outra (ou
+                // «não restaurar») não mudaria nada no que já lá está, e a pré-visualização diria o contrário.
+                $explicit = $set['reason'] !== 'existing' && is_string($chosen) && ($chosen === self::SKIP || isset($candidates[$chosen])) ? $chosen : null;
+
+                if ($explicit === self::SKIP && ! $this->canSkip($set['elements'])) {
+                    $explicit = null;
+                }
+
                 $resolution[$index] = $explicit ?? $set['automatic'];
 
                 if ($explicit !== null && $set['automatic'] !== null && $explicit !== $set['automatic']) {
@@ -175,10 +182,19 @@ final class SubjectAmbiguity
 
             $problems = [];
 
+            $previous = [];
+
             foreach ($this->collisions($sets, $resolution, $canonical) as $index => $problem) {
+                $problems[$problem] = true;
+
+                // O que já existe na conta fica como está; reabre-se o outro lado da junção.
+                if ($sets[$index]['reason'] === 'existing') {
+                    continue;
+                }
+
+                $previous[$index] = $resolution[$index];
                 $resolution[$index] = null;
                 $sets[$index] = ['automatic' => null, 'reason' => null] + $sets[$index];
-                $problems[$problem] = true;
             }
 
             $components = [];
@@ -211,7 +227,11 @@ final class SubjectAmbiguity
                     $canonical[$element['domain']][$element['index']] = $this->resolved($canonical[$element['domain']][$element['index']], $choice, $candidates);
                 }
 
-                $components[] = $this->describeSet($set['key'], $set['elements'], $canonical, $set['reason'], $choice);
+                $components[] = $this->describeSet($set['key'], $set['elements'], $canonical, $set['reason'], $choice) + [
+                    // A escolha que a junção impossível desfez, para a janela a mostrar de novo em vez de a apagar.
+                    'previous_choice' => $previous[$index] ?? null,
+                    'can_skip' => $this->canSkip($set['elements']),
+                ];
             }
 
             // Uma disciplina do ficheiro que nenhum conjunto ficou a usar (e que nenhuma sequência nem medida aponta)
@@ -257,13 +277,24 @@ final class SubjectAmbiguity
             foreach ($group['components'] as $component) {
                 $value = $submitted[$group['key']][$component['key']] ?? null;
 
-                if (is_string($value) && ($value === self::SKIP || in_array($value, $candidateKeys, true))) {
+                if (is_string($value) && (($value === self::SKIP && ($component['can_skip'] ?? true)) || in_array($value, $candidateKeys, true))) {
                     $accepted[$group['key']][$component['key']] = $value;
                 }
             }
         }
 
         return $accepted;
+    }
+
+    /**
+     * Whether a set may be left out: a set of domains without its profile (an earlier version of a profile
+     * that changed subject) may not — the version would be restored without them.
+     *
+     * @param  list<array{domain: string, index: int, ulid: string, name: string}>  $elements
+     */
+    private function canSkip(array $elements): bool
+    {
+        return collect($elements)->contains(fn (array $element): bool => $element['domain'] !== 'domains');
     }
 
     /**
@@ -392,29 +423,51 @@ final class SubjectAmbiguity
             }
         };
 
-        // Os domínios de uma versão juntam-se entre si; o perfil junta-se só aos da sua versão mais recente. Um
-        // perfil pode ter mudado de disciplina (a versão antiga, congelada, fica com os domínios da anterior), por
-        // isso as versões anteriores não arrastam o perfil nem se juntam à mais recente por dedução.
+        // O perfil junta-se aos domínios de TODAS as suas versões — salvo prova de que não podem ser da mesma
+        // disciplina: dois domínios diferentes com o mesmo código (o índice único é por organização, disciplina e
+        // código). Isso só acontece quando o perfil mudou de disciplina; então o perfil fica com os domínios da
+        // versão mais recente e cada versão anterior forma um conjunto próprio, com o nome do perfil e a versão.
         $profileOfVersion = $this->profileOfVersion($canonical);
         $latestVersion = $this->latestVersionOfProfile($canonical);
-        $firstDomainOfVersion = [];
+        $domainsOfVersion = [];
 
         foreach ($canonical['profile_version_domains'] ?? [] as $weight) {
             $version = is_array($weight) ? (string) ($weight['version_ulid'] ?? '') : '';
-            $profile = $profileOfVersion[$version] ?? null;
 
-            if ($profile === null || ! is_string($weight['domain_ulid'] ?? null)) {
-                continue;
+            if (isset($profileOfVersion[$version]) && is_string($weight['domain_ulid'] ?? null)) {
+                $domainsOfVersion[$version][] = $weight['domain_ulid'];
             }
+        }
 
-            if (isset($firstDomainOfVersion[$version])) {
-                $union('domains:'.$firstDomainOfVersion[$version], 'domains:'.$weight['domain_ulid']);
-            } else {
-                $firstDomainOfVersion[$version] = $weight['domain_ulid'];
+        $codeOf = [];
+
+        foreach ($canonical['domains'] ?? [] as $domain) {
+            if (is_array($domain) && is_string($domain['ulid'] ?? null)) {
+                $codeOf[$domain['ulid']] = mb_strtolower(Str::ascii((string) ($domain['code'] ?? '')));
             }
+        }
 
-            if (($latestVersion[$profile] ?? null) === $version) {
-                $union('assessment_profiles:'.$profile, 'domains:'.$weight['domain_ulid']);
+        $versionsOfProfile = [];
+
+        foreach ($domainsOfVersion as $version => $domainUlids) {
+            $versionsOfProfile[$profileOfVersion[$version]][] = $version;
+        }
+
+        foreach ($versionsOfProfile as $profile => $versions) {
+            $all = array_values(array_unique(array_merge(...array_map(fn (string $version): array => $domainsOfVersion[$version], $versions))));
+            $codes = array_map(fn (string $ulid): string => $codeOf[$ulid] ?? $ulid, $all);
+            $split = count($codes) !== count(array_unique($codes));
+
+            foreach ($versions as $version) {
+                $domainUlids = $domainsOfVersion[$version];
+
+                foreach ($domainUlids as $domainUlid) {
+                    $union('domains:'.$domainUlids[0], 'domains:'.$domainUlid);
+                }
+
+                if (! $split || ($latestVersion[$profile] ?? null) === $version) {
+                    $union('assessment_profiles:'.$profile, 'domains:'.$domainUlids[0]);
+                }
             }
         }
 
@@ -602,7 +655,8 @@ final class SubjectAmbiguity
             return $row + ['subject_ambiguous' => $choice === null ? 'pending' : 'skipped'];
         }
 
-        return array_merge($row, ['subject_ulid' => $candidates[$choice]['ulid']]);
+        // Levada para uma disciplina que a conta já tem: nunca se funde, pelo nome, com o que lá existe.
+        return array_merge($row, ['subject_ulid' => $candidates[$choice]['ulid']], $candidates[$choice]['origin'] === 'destination' ? ['subject_joined' => true] : []);
     }
 
     /**
@@ -665,7 +719,45 @@ final class SubjectAmbiguity
                 'classes' => $classesOfProfile[$element['ulid']] ?? [],
             ], array_filter($set, fn (array $element): bool => $element['domain'] === 'assessment_profiles'))),
             'domains' => array_values(array_map(fn (array $element): string => (string) ($rowOf($element)['name'] ?? ''), array_filter($set, fn (array $element): bool => $element['domain'] === 'domains'))),
+            // Domínios sem o seu perfil (a versão anterior de um perfil que mudou de disciplina): de que perfil e versão são.
+            'context' => $this->versionsOfDomains($set, $canonical, $profileNames),
         ];
+    }
+
+    /**
+     * «Perfil «X», versão N» for the domains of a set that has no profile and no class.
+     *
+     * @param  list<array{domain: string, index: int, ulid: string, name: string}>  $set
+     * @param  array<string, mixed>  $canonical
+     * @param  array<string, string>  $profileNames
+     * @return list<string>
+     */
+    private function versionsOfDomains(array $set, array $canonical, array $profileNames): array
+    {
+        if (collect($set)->contains(fn (array $element): bool => $element['domain'] !== 'domains')) {
+            return [];
+        }
+
+        $domainUlids = array_flip(array_column($set, 'ulid'));
+        $versions = [];
+
+        foreach ($canonical['assessment_profile_versions'] ?? [] as $version) {
+            if (is_array($version) && is_string($version['ulid'] ?? null)) {
+                $versions[$version['ulid']] = $version;
+            }
+        }
+
+        $labels = [];
+
+        foreach ($canonical['profile_version_domains'] ?? [] as $weight) {
+            $version = is_array($weight) ? ($versions[(string) ($weight['version_ulid'] ?? '')] ?? null) : null;
+
+            if ($version !== null && isset($domainUlids[(string) ($weight['domain_ulid'] ?? '')])) {
+                $labels[] = (string) __('Perfil «:name», versão :number', ['name' => $profileNames[(string) ($version['profile_ulid'] ?? '')] ?? '', 'number' => (string) ($version['version_number'] ?? '')]);
+            }
+        }
+
+        return array_values(array_unique($labels));
     }
 
     private function key(string $kind, string $value): string

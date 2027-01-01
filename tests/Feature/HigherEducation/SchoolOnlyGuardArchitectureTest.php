@@ -71,7 +71,7 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
             "\$taught = \$classIds === [] ? [] : SchoolClass::query()->taughtBy(\$viewer)->whereIn('id', \$classIds)" => 'os ids vêm de inscrições já separadas por regime (as UC vão para `hidden` por desenho, A3); só marca quais as turmas lecionadas.',
         ],
         'Services/Import/Backup/SubjectAmbiguity.php' => [
-            '->when(! $seesAllClasses, fn ($query) => $query->taughtBy($actor))' => 'só as designações das turmas de UMA disciplina, para o professor a reconhecer na pré-visualização do restauro; uma disciplina do superior mostra as suas unidades, e nenhuma turma é lida, escrita nem associada.',
+            '->when(! $seesAllClasses, fn ($query) => $query->taughtBy($actor))' => 'só as designações das turmas de UMA disciplina, para o professor a reconhecer na pré-visualização do restauro; uma disciplina do superior mostra as suas unidades, e nenhuma turma é escrita nem associada (só se leem as designações).',
         ],
         'Services/HigherEducation/StudentList/StudentListImport.php' => [
             '$observed = $this->studentsOf($this->institutionUnits($class)->taughtBy($teacher)' => 'procura de propósito as UC do superior que o docente observa: `institutionUnits()` só traz anos `forHigherEducation()` da mesma instituição; serve para nunca associar nem nomear essas fichas.',

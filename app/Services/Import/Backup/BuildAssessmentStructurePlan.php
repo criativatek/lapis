@@ -503,7 +503,9 @@ class BuildAssessmentStructurePlan
                     return $this->deletedRow($match, $row['ulid'], $recover, $actor, $destination, ['name' => $row['name']]);
                 }
 
-                if ($match !== null) {
+                // Um perfil que o professor levou para uma disciplina homónima da conta nunca se funde, pelo nome, com
+                // um perfil que lá já existe: a guarda da identidade, abaixo, deixa-o em conflito.
+                if ($match !== null && ! isset($row['subject_joined'])) {
                     $diverges = $match->name !== $row['name'];
 
                     return ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => $diverges ? 'conflict' : 'existing', 'reason' => $diverges ? $this->conflictReason() : null, 'existing_id' => $match->getKey()];

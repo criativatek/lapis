@@ -42,6 +42,12 @@ export type SubjectSet = {
         classes?: string[];
     }[];
     domains: string[];
+    /** Domínios sem o seu perfil: de que perfil e versão são. */
+    context?: string[];
+    /** A escolha que uma junção impossível desfez (para não a apagar). */
+    previous_choice?: string | null;
+    /** Um conjunto só de domínios de uma versão anterior não pode ficar de fora. */
+    can_skip?: boolean;
 };
 
 export type SubjectAmbiguityGroup = {
@@ -73,8 +79,10 @@ function initialChoices(): Record<string, Record<string, string>> {
         choices[group.key] = {};
 
         for (const set of group.components) {
-            if (set.automatic === null && set.choice !== null) {
-                choices[group.key][set.key] = set.choice;
+            const known = set.choice ?? set.previous_choice ?? null;
+
+            if (set.automatic === null && known !== null) {
+                choices[group.key][set.key] = known;
             }
         }
     }
@@ -145,7 +153,37 @@ function setTitle(set: SubjectSet): string {
         return `Perfil de avaliação «${set.profiles[0].name}»`;
     }
 
+    if ((set.context ?? []).length > 0) {
+        return `Domínios da ${(set.context ?? []).join(', ').replace('Perfil', 'versão anterior do perfil')}`;
+    }
+
     return `Domínios ${set.domains.join(', ')}`;
+}
+
+/**
+ * Escolher a disciplina de um perfil sugere a mesma às turmas que o usam e ainda não têm escolha —
+ * a professora pode sempre mudá-la (nada se junta por dedução no servidor).
+ */
+function suggestForClasses(
+    group: SubjectAmbiguityGroup,
+    set: SubjectSet,
+): void {
+    const profile = set.profiles[0]?.name;
+    const chosen = choices.value[group.key]?.[set.key];
+
+    if (!profile || !chosen) {
+        return;
+    }
+
+    for (const other of group.components) {
+        if (
+            other.automatic === null &&
+            !choices.value[group.key][other.key] &&
+            other.classes.some((item) => item.profile === profile)
+        ) {
+            choices.value[group.key][other.key] = chosen;
+        }
+    }
 }
 
 const form = useForm<{ choices: Record<string, Record<string, string>> }>({
@@ -206,7 +244,7 @@ function save(): void {
                             ? 'disciplina possível'
                             : 'disciplinas possíveis'
                     }}. Se escolher a mesma disciplina para duas turmas ou
-                    perfis, ficam os dois nessa disciplina.
+                    perfis, ficam ambos nessa disciplina.
                 </p>
 
                 <ul
@@ -257,6 +295,10 @@ function save(): void {
                                 {{ (item.classes ?? []).join(', ') }}</template
                             >
                         </li>
+                        <li v-if="(set.context ?? []).length > 0">
+                            {{ (set.context ?? []).join('; ') }}; tem de ficar
+                            numa disciplina.
+                        </li>
                         <li v-if="set.domains.length > 0">
                             Domínios: {{ set.domains.join(', ') }}
                         </li>
@@ -283,6 +325,7 @@ function save(): void {
                                 class="mt-1 size-4 shrink-0"
                                 :name="`${group.key}-${set.key}`"
                                 :value="candidate.key"
+                                @change="suggestForClasses(group, set)"
                                 :data-test="`subject-choice-${set.key}-${candidate.key}`"
                             />
                             <span class="text-sm">
@@ -294,6 +337,7 @@ function save(): void {
                             </span>
                         </label>
                         <label
+                            v-if="set.can_skip !== false"
                             class="flex min-h-11 cursor-pointer items-start gap-2 rounded-md px-2 py-2 hover:bg-muted/60"
                         >
                             <input
