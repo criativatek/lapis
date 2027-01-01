@@ -91,6 +91,7 @@ E, para experimentar a sério (`InternalDemoScenario`), sempre com alunos «Fict
 | 7.º B | 3.º ciclo, Português (o perfil da 7.º A) | — | 4 | turma pequena (3 alunos com resultado: a análise agregada, com o mínimo de 5, recusa e diz porquê) e um aluno em PLNM (disciplina alternativa) |
 | 8.º A | 3.º ciclo, Matemática | escala 1–5, três domínios | 6 | três momentos (duas intercalares guardadas e o período em curso): evolução positiva, negativa, domínios muito diferentes, entrada tardia com um só elemento, elementos incompletos |
 | 8.º B | 3.º ciclo, Matemática | o perfil da 8.º A | 1 | um único aluno com resultados |
+| 7.º C (ano letivo anterior, arquivada) | 3.º ciclo, Matemática | escala 1–5, três domínios | 5 | os dois semestres avaliados e uma intercalar: evolução positiva, negativa, domínios muito diferentes, uma falta |
 | Apoio a Matemática – 5.º | turma de apoio | — | 3 (do 5.º B) | a IA trata-a como Educação Especial e recusa |
 
 Também: caracterizações de turma e de aluno (textos genéricos), medidas de suporte (DL 54/2018), descritores, um relatório em rascunho por turma escolar e um relatório de aluno.

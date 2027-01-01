@@ -4,6 +4,7 @@ namespace Tests\Feature\InternalDemo;
 
 use App\Actions\InternalDemo\InternalDemoScenario;
 use App\Actions\InternalDemo\ProvisionInternalDemoAccount;
+use App\Models\AcademicYear;
 use App\Models\AssessmentProfileVersion;
 use App\Models\ClassCharacterisation;
 use App\Models\DescriptorDimension;
@@ -24,11 +25,14 @@ use App\Models\SubjectParticipation;
 use App\Models\SubjectParticipationReason;
 use App\Models\User;
 use App\Services\Assessment\Ai\ResultsAnalyst;
+use App\Services\Progress\Ai\Results\BuildResultsEvidence;
+use App\Support\Retention\AcademicYearRetentionClassifier;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -97,7 +101,7 @@ class InternalDemoScenarioTest extends TestCase
         }
 
         $this->inDemo(function (): void {
-            $this->assertSame(7, SchoolClass::query()->count());
+            $this->assertSame(8, SchoolClass::query()->count());
 
             $expected = [
                 ProvisionInternalDemoAccount::CLASS_LABEL => ['7.º', 'PT7', 6],
@@ -106,6 +110,7 @@ class InternalDemoScenarioTest extends TestCase
                 InternalDemoScenario::SMALL_CLASS => ['7.º', 'PT7', 4],
                 InternalDemoScenario::EVOLUTION_CLASS => ['8.º', 'MAT8', 6],
                 InternalDemoScenario::SINGLE_CLASS => ['8.º', 'MAT8', 1],
+                InternalDemoScenario::PREVIOUS_CLASS => ['7.º', 'MAT7', 5],
             ];
 
             foreach ($expected as $label => [$gradeLevel, $subjectCode, $students]) {
@@ -155,7 +160,7 @@ class InternalDemoScenarioTest extends TestCase
             $identities = StudentIdentity::query()->get();
             $names = $identities->pluck('display_name')->all();
 
-            $this->assertCount(32, $names);
+            $this->assertCount(37, $names);
             $this->assertSame(count($names), count(array_unique($names)));
 
             foreach ($identities as $identity) {
@@ -330,6 +335,41 @@ class InternalDemoScenarioTest extends TestCase
 
         Artisan::call('lapis:demo-account:create');
         $this->assertStringNotContainsString('=criar', Artisan::output());
+    }
+
+    #[Test]
+    public function the_previous_year_has_two_evaluated_periods_and_stays_out_of_the_current_one(): void
+    {
+        $this->apply();
+
+        $this->inDemo(function (): void {
+            $class = $this->classLabelled(InternalDemoScenario::PREVIOUS_CLASS);
+            $years = AcademicYear::query()->get();
+            $classifier = app(AcademicYearRetentionClassifier::class);
+            $current = $classifier->currentYearFor($years);
+
+            $this->assertSame('2025/2026', $class->academicYear->label);
+            $this->assertSame('2026/2027', $current->label);
+            $this->assertTrue($classifier->classify($years, $current)->firstOrFail(fn (array $row): bool => $row['year']->is($class->academicYear))['within_retention']);
+            // Arquivada: não ocupa o limite de turmas ativas, e continua consultável por quem a leciona.
+            $this->assertTrue($class->isArchived());
+            $this->assertTrue(Gate::forUser($this->demo()->owner)->allows('view', $class));
+            $this->assertTrue(Gate::forUser($this->demo()->owner)->allows('requestAiReading', $class));
+
+            foreach ($class->academicYear->periods()->orderBy('sequence')->get() as $period) {
+                $this->assertSame(2, $class->instruments()->where('academic_period_id', $period->id)->count(), $period->label);
+            }
+
+            foreach ($class->instruments as $instrument) {
+                $this->assertLessThan('2026-09-01', $instrument->applied_on->toDateString());
+            }
+
+            $reading = fn (int $position): string => implode(' ', app(BuildResultsEvidence::class)->for($class, $this->enrollmentAt($class, $position))->facts);
+            $this->assertStringContainsString('Resultado global: subida consistente ao longo de 3 momentos comparáveis.', $reading(1));
+            $this->assertStringContainsString('Resultado global: descida consistente ao longo de 3 momentos comparáveis.', $reading(2));
+        });
+
+        $this->assertSame(0, Artisan::call('lapis:demo-account:verify'), Artisan::output());
     }
 
     #[Test]
