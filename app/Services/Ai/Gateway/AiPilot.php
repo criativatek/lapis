@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\Auth;
  * FICTITIOUS STUDENTS UNLESS SAID OTHERWISE. Without `real_data`, a class is
  * allowed only when every student in it is named as the demonstration names
  * them; one real name and the class is refused.
+ *
+ * THE PERSON'S OWN SANDBOX (`PilotSandbox`) needs no organization id in the
+ * list, and `real_data` never applies to it.
  */
 class AiPilot
 {
@@ -43,10 +46,19 @@ class AiPilot
 
         $organization = $tenancy->get();
 
-        return $this->listed('user_ids', (int) $user->getKey())
-            && $this->listed('organization_ids', (int) $organization->getKey())
-            && (int) $organization->owner_id === (int) $user->getKey()
-            && (int) $class->organization_id === (int) $organization->getKey()
+        if (! $this->listed('user_ids', (int) $user->getKey())
+            || (int) $organization->owner_id !== (int) $user->getKey()
+            || (int) $class->organization_id !== (int) $organization->getKey()) {
+            return false;
+        }
+
+        // A organização de ensaio da própria pessoa não precisa de estar na lista, e nunca aceita
+        // dados reais, diga `real_data` o que disser (`PilotSandbox`).
+        if ($organization->isPilotSandbox()) {
+            return (int) $organization->sandbox_of_user_id === (int) $user->getKey() && $this->onlyFictitious($class);
+        }
+
+        return $this->listed('organization_ids', (int) $organization->getKey())
             && (config('lapis.ai.pilot.real_data') === true || $this->onlyFictitious($class));
     }
 

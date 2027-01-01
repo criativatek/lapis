@@ -163,7 +163,11 @@ class AnonymiseClosedAccount
     {
         $personal = $user->ownedOrganizations()
             ->where('type', OrganizationType::Personal)
+            ->whereNull('sandbox_of_user_id')
             ->first();
+        // A organização de ensaio (`PilotSandbox`) só tem dados fictícios, mas pode ter texto que a
+        // pessoa escreveu: os seus textos, documentos e ficheiros saem também.
+        $sandbox = $user->ownedOrganizations()->whereNotNull('sandbox_of_user_id')->first();
 
         $removed = [
             'student_identities' => 0,
@@ -242,7 +246,26 @@ class AnonymiseClosedAccount
             }
         }
 
-        DB::transaction(function () use ($user, $personal, $sheetFilesGone, &$removed): void {
+        $sandboxFilesGone = [];
+
+        if ($sandbox !== null) {
+            $files = $this->deleteEvaluationSheetFiles($sandbox);
+            $sandboxFilesGone = $files['gone'];
+            $removed['evaluation_sheet_files'] += count($sandboxFilesGone);
+
+            if ($files['failed'] > 0) {
+                throw new ClosureFilesRemain(0, $files['failed'], $files['failures']);
+            }
+        }
+
+        DB::transaction(function () use ($user, $personal, $sandbox, $sheetFilesGone, $sandboxFilesGone, &$removed): void {
+            if ($sandbox !== null) {
+                StudentIdentity::withoutGlobalScope('organization')->where('organization_id', $sandbox->getKey())->delete();
+                $this->eraseIndividualTexts($sandbox);
+                $this->eraseFrozenDocuments($sandbox, $sandboxFilesGone);
+                $sandbox->forceFill(['name' => __('Organização encerrada')])->save();
+            }
+
             if ($personal !== null) {
                 // EXPLICITLY SCOPED, and it has to be. This command closes
                 // accounts across every organization on the platform, not just

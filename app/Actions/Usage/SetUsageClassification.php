@@ -39,7 +39,7 @@ class SetUsageClassification
                 ->firstOrFail();
 
             // A conta de demonstração interna fica em «Teste e demonstração» (`ProvisionInternalDemoAccount`).
-            if ($locked->isInternalDemo() && $classification !== UsageClassification::Test) {
+            if (($locked->isInternalDemo() || $locked->isPilotSandbox()) && $classification !== UsageClassification::Test) {
                 throw ValidationException::withMessages(['classification' => (string) __('A conta de demonstração interna fica sempre em «Teste e demonstração».')]);
             }
 

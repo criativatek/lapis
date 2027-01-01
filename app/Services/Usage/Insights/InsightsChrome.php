@@ -70,6 +70,7 @@ final class InsightsChrome
         $accounts = Organization::query()
             // A conta de demonstração interna não é uma conta a acompanhar (`InternalDemo`).
             ->where('is_internal_demo', false)
+            ->whereNull('sandbox_of_user_id')
             ->with('owner:id,name')
             ->get(['ulid', 'name', 'type', 'owner_id', 'usage_classification'])
             ->map(fn (Organization $organization): array => [
@@ -109,7 +110,7 @@ final class InsightsChrome
 
         $notes = [];
 
-        $unclassified = Organization::query()->where('usage_classification', 'unclassified')->where('is_internal_demo', false)->count();
+        $unclassified = Organization::query()->where('usage_classification', 'unclassified')->where('is_internal_demo', false)->whereNull('sandbox_of_user_id')->count();
 
         if ($unclassified > 0) {
             $notes[] = $unclassified === 1

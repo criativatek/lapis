@@ -25,6 +25,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.27] — 2027-01-01
+
+> **Fica preparada a «organização de ensaio» do piloto: um espaço à parte, só com alunos fictícios.** Para as escolas, nada muda. Traz uma migração, só com uma coluna nova.
+
+### Piloto (desligado)
+- Quem for indicado na configuração do servidor pode ter uma segunda organização, só com dados fictícios, para experimentar a análise individual na própria conta. Escolhe-se no seletor de organização, e uma faixa diz que se está nela; a conta continua a abrir na organização habitual.
+- Nessa organização só se gravam alunos «Fictícia N»/«Fictício N», não se convida nem se partilha, e nada conta nas métricas nem nos indicadores.
+
+### Interno
+- Coluna `organizations.sandbox_of_user_id` e comandos `lapis:pilot-sandbox:create|verify|retire` (docs/organizacao-de-ensaio.md).
+
 ## [0.335.26] — 2027-01-01
 
 > **«Analisar evolução com IA», ainda só na organização de demonstração interna: as conclusões passam a poder ser conferidas.** Para as escolas, muda apenas o nome de um registo de atividade. Sem migrações.

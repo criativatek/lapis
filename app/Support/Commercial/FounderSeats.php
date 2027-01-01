@@ -357,7 +357,8 @@ class FounderSeats
     {
         // A conta de demonstração interna nunca ocupa um dos lugares (`InternalDemo`): o ponto
         // único por onde passam a reserva e a confirmação. Sem lugar, segue o preço de tabela.
-        if ($organization->isInternalDemo()) {
+        // Nem a organização de ensaio (`PilotSandbox`).
+        if ($organization->isInternalDemo() || $organization->isPilotSandbox()) {
             return null;
         }
 

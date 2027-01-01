@@ -42,8 +42,10 @@ class AiFeatureSwitches
     {
         $tenancy = app(CurrentOrganization::class);
 
+        // A organização de ensaio do piloto também (`PilotSandbox`): quem lá entra continua a ter de
+        // passar por `AiPilot`, turma a turma.
         return ! $useCase->isInternalDemoOnly()
-            || ($tenancy->isResolved() && $tenancy->get()->isInternalDemo());
+            || ($tenancy->isResolved() && ($tenancy->get()->isInternalDemo() || $tenancy->get()->isPilotSandbox()));
     }
 
     /**

@@ -341,6 +341,7 @@ final class TrialNotices
     public static function isTestOrInternal(Organization $organization): bool
     {
         return $organization->isInternalDemo()
+            || $organization->isPilotSandbox()
             || $organization->is_test_account
             || in_array($organization->usage_classification, [UsageClassification::Test->value, UsageClassification::Internal->value], true);
     }
