@@ -97,6 +97,8 @@ class CompletenessBackupRows
                     'support_measure_level' => $measure->support_measure_level?->value,
                     'support_measure_code' => $measure->support_measure_code?->value,
                     'original_code' => (string) $measure->raw_token,
+                    // A redação pela qual `original_code` foi lido. Aditivo e opcional (v62).
+                    'legal_framework_code' => $measure->legal_framework_code,
                     'unresolved_annotations' => $measure->unresolved_annotations,
                     'confirmed_by_email' => $emailOf($measure->confirmed_by),
                     'confirmed_at' => $measure->confirmed_at?->toIso8601String(),

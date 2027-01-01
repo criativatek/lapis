@@ -265,7 +265,7 @@ class PersonalTagsKeepPedagogicalContentTest extends TestCase
 
     private function restore(Organization $organization, User $actor, UploadedFile $file): void
     {
-        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_restore')) {
+        if (! app(Entitlements::class)->allowsFor($organization, 'data_backup_history')) {
             $this->subscribeOrganizationTo($organization, 'pro');
         }
 

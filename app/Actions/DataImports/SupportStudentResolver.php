@@ -27,7 +27,7 @@ class SupportStudentResolver
     public function __construct(protected StudentEnrollmentService $students) {}
 
     /**
-     * @param  array{ulid: string, pseudonym_code: string, display_name: string|null}  $embedded
+     * @param  array{ulid: string, pseudonym_code: string, display_name: string|null, birth_date?: string|null}  $embedded
      * @param  array<string, int>  $studentsByUlid  os alunos que este restauro escreveu ou encontrou
      */
     public function resolve(array $embedded, array $studentsByUlid, Organization $organization): int
@@ -72,6 +72,8 @@ class SupportStudentResolver
             $student->identity()->create([
                 'organization_id' => $organization->getKey(),
                 'display_name' => $embedded['display_name'],
+                // Schema v62 — absent in an older file.
+                'birth_date' => $embedded['birth_date'] ?? null,
             ]);
         }
 

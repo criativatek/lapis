@@ -78,12 +78,14 @@ class LandingPageTest extends TestCase
         // A Base organization can open the year it defined…
         $this->assertContains('calendar', $keys['base']);
 
-        // …and cannot read the school's .xlsx into it, nor put a complete
-        // backup back over its own data.
+        // …and cannot read the school's .xlsx into it. Putting a backup back is
+        // every plan's; the list of past exports stays Pro.
         $this->assertNotContains('calendar_import', $keys['base']);
-        $this->assertNotContains('data_backup_restore', $keys['base']);
+        $this->assertContains('data_backup_restore', $keys['base']);
+        $this->assertNotContains('data_backup_history', $keys['base']);
         $this->assertContains('calendar_import', $keys['pro']);
         $this->assertContains('data_backup_restore', $keys['pro']);
+        $this->assertContains('data_backup_history', $keys['pro']);
 
         // Exporting is nobody's entitlement, in any plan: §20 makes
         // portability a property of the platform. A key appearing here would

@@ -27,6 +27,7 @@ use App\Support\Interventions\ActiveSupportMeasures;
 use App\Support\Interventions\InterventionAuditProperties;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -41,8 +42,10 @@ use Illuminate\Support\Facades\DB;
  * rather than a rule someone has to remember.
  *
  * It resolves the applicable `InterventionLegalFramework` once per import —
- * from `$class->organization` at the moment of confirmation, the same source
- * `LegalFrameworkResolver` gives the manual form — and asks it, and only it,
+ * the wording the preview read the file by, which the controller has already
+ * checked against the token the preview signed; or, when none is given, the
+ * one `LegalFrameworkResolver` gives for `$class->organization` at the moment
+ * of confirmation, the same source the manual form uses — and asks it, and only it,
  * what level a measure sits at. That is a lookup, not a parse — it turns no
  * text into decisions, and it is here precisely so that the level written to
  * a child's record is the law's answer rather than the client's. It used to
@@ -78,6 +81,13 @@ class ApplyCharacterisationImport
 
     /**
      * @param  list<array{enrollment_ulid: string, sections?: array<string, string|null>, measure_codes?: list<string>, raw_tokens?: array<string, string>}>  $decisions
+     * @param  InterventionLegalFramework|null  $framework  The wording the preview read the file
+     *                                                      by, as the confirmation returned it. Null
+     *                                                      keeps the old reading: the wording in
+     *                                                      force on the day of confirmation.
+     * @param  CarbonInterface|null  $readingDate  The date the file was read on under that
+     *                                             wording — the start date of every measure
+     *                                             this import creates.
      * @return array{batch: CharacterisationImportBatch, written: int, skipped: int}
      */
     public function apply(
@@ -86,13 +96,24 @@ class ApplyCharacterisationImport
         string $sourceKind,
         ?string $originalFilename,
         User $confirmedBy,
+        ?InterventionLegalFramework $framework = null,
+        ?CarbonInterface $readingDate = null,
     ): array {
-        return DB::transaction(function () use ($class, $decisions, $sourceKind, $originalFilename, $confirmedBy) {
+        return DB::transaction(function () use ($class, $decisions, $sourceKind, $originalFilename, $confirmedBy, $framework, $readingDate) {
             // Read once, through the class. Resolving each ULID with its own
             // query would be a query per student AND would need the tenant
             // scope restating every time; going through the relation applies
             // both the class and the organization boundary in one place.
             $enrollments = $class->enrollments()->get()->keyBy('ulid');
+
+            // Resolved once per import, not once per row: a batch never
+            // straddles two wordings. Either the one the preview read the file
+            // by — chosen by the teacher when the letters read differently —
+            // or, when the caller names none, the one in force today, dated
+            // today, as before.
+            $startedOn = $readingDate !== null ? Carbon::instance($readingDate)->startOfDay() : Carbon::now();
+            $framework ??= $this->frameworks->for($class->organization, $startedOn);
+            $frameworkCode = $framework->hasLegalTaxonomy() ? $framework->code() : null;
 
             $batch = new CharacterisationImportBatch([
                 'class_id' => $class->getKey(),
@@ -101,16 +122,9 @@ class ApplyCharacterisationImport
                 'row_count' => count($decisions),
                 'confirmed_by' => $confirmedBy->getKey(),
                 'confirmed_at' => Carbon::now(),
+                'legal_framework_code' => $frameworkCode,
             ]);
             $batch->save();
-
-            // Resolved once per import, not once per row: it is always "as the
-            // teacher confirms this, today" — a batch never straddles two
-            // regimes because opening the preview and clicking "confirmar"
-            // happen in the same instant as far as the law is concerned.
-            $startedOn = Carbon::now();
-            $framework = $this->frameworks->for($class->organization, $startedOn);
-            $frameworkCode = $framework->hasLegalTaxonomy() ? $framework->code() : null;
 
             $written = 0;
             $skipped = 0;
@@ -144,7 +158,7 @@ class ApplyCharacterisationImport
                     $class,
                     $enrollment,
                     $decision,
-                    $startedOn,
+                    $this->startFor($enrollment, $startedOn, $framework),
                     $frameworkCode,
                     $confirmedBy,
                     $batch,
@@ -160,6 +174,25 @@ class ApplyCharacterisationImport
 
             return ['batch' => $batch, 'written' => $written, 'skipped' => $skipped];
         });
+    }
+
+    /**
+     * A measure never starts before the student joined the class. When the
+     * reading date is earlier than the enrolment — a student who arrived after
+     * the start of the school year — the measure starts on the enrolment date
+     * instead, provided the same wording still covers it; otherwise the
+     * reading date stands, because a measure read by one wording cannot be
+     * dated inside another.
+     */
+    private function startFor(Enrollment $enrollment, Carbon $startedOn, InterventionLegalFramework $framework): Carbon
+    {
+        $enrolledOn = $enrollment->enrolled_on;
+
+        if ($enrolledOn->greaterThan($startedOn) && $enrolledOn->lessThanOrEqualTo(Carbon::now()) && $framework->coversDate($enrolledOn)) {
+            return Carbon::instance($enrolledOn)->startOfDay();
+        }
+
+        return $startedOn;
     }
 
     /**
@@ -293,6 +326,7 @@ class ApplyCharacterisationImport
                 'import_batch_id' => $batch->getKey(),
                 'confirmed_by' => $confirmedBy->getKey(),
                 'confirmed_at' => Carbon::now(),
+                'legal_framework_code' => $framework->hasLegalTaxonomy() ? $framework->code() : null,
             ]);
             $measure->save();
 

@@ -38,10 +38,12 @@ use Illuminate\Support\Carbon;
  * @property int|null $import_batch_id
  * @property int|null $confirmed_by
  * @property Carbon|null $confirmed_at
+ * @property string|null $legal_framework_code A redação pela qual `raw_token` foi lido
+ *                                             (null nas medidas anteriores a esta coluna).
  */
 #[Fillable([
     'enrollment_characterisation_id', 'support_measure_level', 'support_measure_code', 'raw_token',
-    'unresolved_annotations', 'import_batch_id', 'confirmed_by', 'confirmed_at',
+    'unresolved_annotations', 'import_batch_id', 'confirmed_by', 'confirmed_at', 'legal_framework_code',
 ])]
 class EnrollmentCharacterisationSourceMeasure extends Model
 {
