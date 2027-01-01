@@ -72,7 +72,13 @@ class IndividualResultsParser
      * itself evolution, a trend or progress: «não há base para dúvidas: Álgebra
      * melhorou» claims a change and is checked like any other.
      */
-    private const DENIED = '/\bn[aã]o\b[^.,;:]{0,40}?\b(falar|base|poss[ií]vel|permite\w*)\b[^.,;:]{0,30}?\b(evolu[cç]\w+|tend[eê]ncia\w*|progressos?|regress\w+)(\s+(ou|nem|e)\s+(de\s+)?(evolu[cç]\w+|tend[eê]ncia\w*|progressos?|regress\w+))*/iu';
+    private const DENIED = '/\bn[aã]o\b[^.,;:]{0,40}?\b(falar|base|poss[ií]vel|permit\w+)\b[^.,;:]{0,30}?\b(evolu[cç]\w+|tend[eê]ncia\w*|progressos?|regress\w+)(\s+(ou|nem|e)\s+(de\s+)?(evolu[cç]\w+|tend[eê]ncia\w*|progressos?|regress\w+))*/iu';
+
+    /**
+     * «Ainda não há dados suficientes para avaliar a evolução»: the same denial,
+     * worded as what is missing to judge it.
+     */
+    private const MISSING = '/\bn[aã]o\b[^.,;:]{0,20}?\b(h[aá]|existem?|temos|disp(omos|[oõ]e))\b[^.,;:]{0,30}?\b(dados|elementos|informa[cç][aã]o|momentos|resultados)\b[^.,;:]{0,40}?\b(avaliar|falar|analisar|ler|verificar|identificar|concluir|comparar|apreciar)\b[^.,;:]{0,20}?\b(evolu[cç]\w+|tend[eê]ncia\w*|progressos?|regress\w+)(\s+(ou|nem|e)\s+(de\s+)?(evolu[cç]\w+|tend[eê]ncia\w*|progressos?|regress\w+))*/iu';
 
     /** In a suggestion only what claims a change already happened. */
     private const HAPPENED = '/\b(melhorou|progrediu|subiu|desceu|regrediu|piorou|evoluiu|houve (um[a]? )?(regress|progress|melhori|evolu)\w*)\b/iu';
@@ -175,6 +181,35 @@ class IndividualResultsParser
         $clean = (string) preg_replace(['/\s*[\[(][^\])]*\bF\d+\b[^\])]*[\])]/u', '/\s*\bF\d+\b/u'], '', $line);
 
         return [trim((string) preg_replace('/\s+([.,;:])/u', '$1', $clean)), $facts];
+    }
+
+    /**
+     * «O global resulta da melhoria em Álgebra» says which results make up
+     * another, not why the student got them: that «resulta de» is set aside.
+     * Followed by anything else (effort, attitude, home) it stays a cause.
+     */
+    private static function withoutResultSources(string $sentence, ResultsEvidence $evidence): string
+    {
+        $results = ['resultados?', 'dom[ií]nios?', 'aprendizagem \d+', 'elemento \d+'];
+
+        foreach (array_keys($evidence->facts) as $id) {
+            $subject = $evidence->subjectOf($id);
+
+            if ($subject !== null && $subject !== BuildResultsEvidence::OVERALL) {
+                $results[] = preg_quote($subject, '/');
+                $short = self::shortName($subject, $evidence);
+
+                if ($short !== null) {
+                    $results[] = preg_quote($short, '/');
+                }
+            }
+        }
+
+        return (string) preg_replace(
+            '/\b(resulta(m)?|resultou) d[aeo]s? ((melhoria|subida|descida|quebra)s? (em|n[ao]s?|d[aeo]s?) )?('.implode('|', array_unique($results)).')(?![\p{L}\d])/iu',
+            ' ',
+            $sentence,
+        );
     }
 
     /**
@@ -583,11 +618,11 @@ class IndividualResultsParser
         }
 
         // What is left once the pieces that deny a change are set aside: everything else is a claim.
-        $claims = (string) preg_replace(self::DENIED, ' ', $sentence);
+        $claims = (string) preg_replace([self::DENIED, self::MISSING], ' ', $sentence);
 
         if ($descriptive) {
             if (preg_match(self::CLASSMATES, $sentence) === 1
-                || preg_match(self::CAUSE, $sentence) === 1
+                || preg_match(self::CAUSE, self::withoutResultSources($sentence, $evidence)) === 1
                 || (! $evidence->allowsTrend() && preg_match(self::TREND, $claims) === 1)
                 || (! $evidence->mentionsClass() && preg_match('/\bturma\b/iu', $sentence) === 1)
                 || ! self::coherent($claims, $evidence)

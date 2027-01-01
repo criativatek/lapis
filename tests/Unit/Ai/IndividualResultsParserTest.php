@@ -453,6 +453,7 @@ class IndividualResultsParserTest extends TestCase
             'a guide to keep' => ['ESTRATEGIAS', 'Propor um guião que o aluno poderá ter consigo na resolução.'],
             'not linking representations' => ['ESTRATEGIAS', 'Trabalhar representações que o aluno ainda não liga com facilidade.'],
             'advice in the summary' => ['SINTESE', 'Deve-se consolidar o resultado global.'],
+            'what a result is made of' => ['SINTESE', 'O resultado global resulta dos resultados em Álgebra.'],
             'movement named backwards' => ['SINTESE', 'Comparando o Momento 2 com o Momento 1, o resultado global passou de 50 % para 55 %.'],
         ];
     }
@@ -474,6 +475,8 @@ class IndividualResultsParserTest extends TestCase
             'a forecast of a grade' => ['O aluno poderá obter uma classificação positiva.'],
             'an explanation' => ['O resultado deve-se à falta de estudo.'],
             'not caring' => ['O aluno não liga nenhuma às aulas.'],
+            'effort as the source' => ['O resultado global resulta da falta de estudo.'],
+            'a trait behind a rise' => ['O resultado global resulta da melhoria da atenção.'],
             'movement the other way' => ['Comparando o Momento 2 com o Momento 1, o resultado global passou de 55 % para 50 %.'],
         ];
     }
@@ -483,6 +486,33 @@ class IndividualResultsParserTest extends TestCase
     public function forecasts_causes_and_attitude_are_still_refused(string $sentence): void
     {
         $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$sentence, $this->attributed()));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function absentBasis(): array
+    {
+        return [
+            'not enough data' => ['Ainda não há dados suficientes para avaliar a evolução.'],
+            'no elements' => ['Não existem ainda elementos que permitam avaliar progressos.'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('absentBasis')]
+    public function saying_there_is_no_basis_to_judge_change_passes_with_one_moment(string $sentence): void
+    {
+        $evidence = new ResultsEvidence(
+            'Matemática',
+            '8.º ano',
+            ['F1' => 'Resultado global no Momento 1: 43,0 %, abaixo do nível positivo.'],
+            [],
+            $this->attributed()->references,
+            [],
+            1,
+            1,
+        );
+
+        $this->assertSame($sentence, IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence)?->summary);
     }
 
     /** @return array<string, array{string, bool}> */
