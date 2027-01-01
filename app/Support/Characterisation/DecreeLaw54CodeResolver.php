@@ -90,6 +90,41 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
         return $framework->levelFor($code);
     }
 
+    public function namesAMeasure(string $text): bool
+    {
+        if (! $this->organization->isResolved()) {
+            return false;
+        }
+
+        $haystack = $this->fold($text);
+        $singular = $this->singularise($haystack);
+        $names = [];
+
+        foreach (SupportMeasureCode::cases() as $case) {
+            $names[] = $case->label();
+        }
+
+        foreach ($this->frameworks->versionsFor($this->organization->get()) as $version) {
+            foreach (SupportMeasureCode::cases() as $case) {
+                $designation = $version->legalReferenceFor($case)?->designation;
+
+                if ($designation !== null) {
+                    $names[] = $designation;
+                }
+            }
+        }
+
+        foreach ($names as $name) {
+            $needle = $this->fold($name);
+
+            if ($needle !== '' && (str_contains($haystack, $needle) || str_contains($singular, $this->singularise($needle)))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * The framework in force on the applicable date.
      *
@@ -136,6 +171,16 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
         $annotations = $this->extractAnnotations($statement);
         $codes = $this->extractCodes($statement, $framework);
         $statedLevel = $this->extractLevel($statement) ?? $columnLevel;
+
+        // A level, letters AND measures named outright, in one statement
+        // («MU a) b) — acomodações curriculares», «MS b) + ACNS»). Every letter
+        // is read by its alínea; every name has to be one of those readings.
+        if ($codes !== [] && $statedLevel !== null && $annotations !== []) {
+            return array_merge(
+                $this->lettersWithNames($statement, $statedLevel, $annotations, $codes, $framework),
+                $this->extractUnknownAcronyms($statement, $framework),
+            );
+        }
 
         if ($codes !== []) {
             return array_map(
@@ -191,6 +236,69 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
         return [CodeResolution::unrecognised(
             rawToken: $statement,
             note: (string) __('Sem código reconhecido.'),
+        )];
+    }
+
+    /**
+     * Letters and names written together. When every name is the measure one
+     * of the letters holds in this wording, each letter is read by its alínea
+     * — a name beside its own letter adds nothing and loses nothing. When a
+     * name is NOT what any of the letters holds here — a measure of another
+     * wording («MU a) Diferenciação pedagógica» read in 2027), or another
+     * measure of this one («MU b) Acomodações curriculares» read in 2027) —
+     * the statement disagrees with itself in this wording: nothing in it is
+     * resolved, and it is shown as a question rather than guessed at.
+     *
+     * @param  list<string>  $letters
+     * @param  list<SupportMeasureCode>  $codes
+     * @return list<CodeResolution>
+     */
+    private function lettersWithNames(
+        string $statement,
+        SupportMeasureLevel $level,
+        array $letters,
+        array $codes,
+        InterventionLegalFramework $framework,
+    ): array {
+        $byLetter = array_map(
+            fn (string $letter) => $this->forSubparagraph($statement, $level, $letter, $framework),
+            $letters,
+        );
+
+        $letterCodes = array_values(array_filter(array_map(
+            fn (CodeResolution $resolution) => $resolution->isStorable() ? $resolution->code : null,
+            $byLetter,
+        )));
+
+        $unaccounted = array_values(array_filter(
+            $codes,
+            fn (SupportMeasureCode $code) => ! in_array($code, $letterCodes, true),
+        ));
+
+        if ($unaccounted === []) {
+            return $byLetter;
+        }
+
+        $withoutEquivalent = false;
+        $names = [];
+
+        foreach ($unaccounted as $code) {
+            if ($framework->levelFor($code) === null) {
+                $withoutEquivalent = true;
+                $names[] = '«'.$code->label().'»';
+            } else {
+                $names[] = '«'.$framework->measureLabel($code).'»';
+            }
+        }
+
+        return [CodeResolution::ambiguous(
+            rawToken: $statement,
+            level: $level,
+            unresolvedAnnotations: $letters,
+            note: (string) __('O texto nomeia :names, que nesta redação não corresponde às alíneas indicadas. Não foi associada a nenhuma medida.', [
+                'names' => implode(', ', $names),
+            ]),
+            withoutEquivalent: $withoutEquivalent,
         )];
     }
 

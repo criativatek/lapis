@@ -16,6 +16,7 @@ use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -339,6 +340,80 @@ class CharacterisationImportRegimeTest extends TestCase
             ->assertJsonCount(1, 'preview.rows.0.measures')
             ->assertJsonPath('preview.rows.0.measures.0.code', SupportMeasureCode::CurricularAccommodation->value)
             ->assertJsonPath('regime.without_equivalent', []);
+    }
+
+    /**
+     * Letters and names written together: every letter is read, and a name that is not what one of the
+     * letters holds in the wording read makes the whole statement a visible question. Nothing is dropped.
+     *
+     * @return array<string, array{0: string, 1: list<string>, 2: list<string>}>
+     */
+    public static function lettersWithNames(): array
+    {
+        $accommodation = SupportMeasureCode::CurricularAccommodation->value;
+        $differentiation = SupportMeasureCode::PedagogicalDifferentiation->value;
+        $enrichment = SupportMeasureCode::CurricularEnrichment->value;
+
+        return [
+            'a name beside its own letter, among others' => [
+                'MU a) b) c) - acomodações curriculares',
+                [$differentiation, $accommodation, $enrichment],
+                [$accommodation, $enrichment, SupportMeasureCode::ProSocialBehaviourPromotion->value],
+            ],
+            'a 2018-only name covering one of three letters' => [
+                'MU a) b) e) (inclui diferenciação pedagógica)',
+                [$differentiation, $accommodation, SupportMeasureCode::AcademicFocusSmallGroup->value],
+                [],
+            ],
+            'a name and a second letter with its own name' => [
+                'MU a) diferenciação pedagógica, b) acomodações curriculares',
+                [$differentiation, $accommodation],
+                [],
+            ],
+            'a name followed by a second level and letter' => [
+                'MU a) Diferenciação pedagógica, MU b)',
+                [$differentiation, $accommodation],
+                [],
+            ],
+            'a second measure by name that no letter holds' => [
+                'MS b) + apoio tutorial',
+                [],
+                [],
+            ],
+        ];
+    }
+
+    /**
+     * @param  list<string>  $in2018
+     * @param  list<string>  $in2027
+     */
+    #[Test]
+    #[DataProvider('lettersWithNames')]
+    public function letters_and_names_written_together_are_all_read_or_all_asked_about(string $cell, array $in2018, array $in2027): void
+    {
+        foreach ([self::WORDING_2018 => $in2018, self::WORDING_2027 => $in2027] as $wording => $expected) {
+            $response = $this->preview($cell, $wording)->assertOk();
+
+            $this->assertSame($expected, array_column($response->json('preview.rows.0.measures'), 'code'), "{$cell} read by {$wording}");
+
+            if ($expected === []) {
+                // Never in silence: the statement is on screen, unresolved.
+                $this->assertNotSame([], $response->json('preview.rows.0.unresolved'), "{$cell} read by {$wording}");
+                $this->assertSame($cell, $response->json('preview.rows.0.unresolved.0.raw_token'));
+            }
+        }
+    }
+
+    #[Test]
+    public function a_name_with_an_acronym_beside_it_is_still_read_with_its_letter(): void
+    {
+        foreach (['MU a) Diferenciação pedagógica ACNS', 'MU a) - Diferenciação pedagógica (DT)'] as $cell) {
+            $this->preview($cell, self::WORDING_2027)
+                ->assertOk()
+                ->assertJsonPath('preview.rows.0.measures', [])
+                ->assertJsonPath('preview.rows.0.unresolved.0.raw_token', $cell)
+                ->assertJsonPath('preview.rows.0.unresolved.0.confidence', 'ambiguous');
+        }
     }
 
     // ------------------------------------------------ a confirmação e a pré-visualização

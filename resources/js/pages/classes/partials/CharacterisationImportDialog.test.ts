@@ -1203,6 +1203,138 @@ describe('CharacterisationImportDialog — data do documento (redação das letr
         expect(wrapper.text()).toContain('0 de 1 linhas serão importadas');
     });
 
+    it('a date chosen while another request is running is read once that request ends', async () => {
+        const wrapper = mountDialog();
+        const rowWithSuggestion = {
+            ...previewRow(1, 'Ana Silva'),
+            unresolved: [
+                {
+                    raw_token: 'ACN5',
+                    confidence: 'unrecognised',
+                    confidence_label: 'Não reconhecido',
+                    level: null,
+                    level_label: null,
+                    code: null,
+                    code_label: null,
+                    unresolved_annotations: [],
+                    scope: 'institutional',
+                    note: null,
+                    storable: false,
+                    family: null,
+                    family_label: null,
+                    has_structured_destination: false,
+                    extraction_confidence: 0.3,
+                    suggested_correction: { token: 'ACNS', expansion: null },
+                },
+            ],
+        };
+        let finishSuggestion: (value: Response) => void = () => {};
+        (fetch as unknown as ReturnType<typeof vi.fn>)
+            .mockResolvedValueOnce(
+                jsonResponse(
+                    previewResponse([rowWithSuggestion], [], {
+                        regime: regime(),
+                    }),
+                ),
+            )
+            .mockReturnValueOnce(
+                new Promise<Response>((resolve) => {
+                    finishSuggestion = resolve;
+                }),
+            )
+            .mockResolvedValueOnce(
+                jsonResponse(
+                    previewResponse([previewRow(1, 'Ana Silva')], [], {
+                        regime: regime({
+                            code: 'pt-inclusive-education-2027',
+                            token: 'token-2027',
+                        }),
+                    }),
+                ),
+            );
+
+        await openPreview(wrapper);
+
+        // «Aceitar correção» is on its way when the teacher picks the other date.
+        await wrapper
+            .findAll('button')
+            .find((b) => b.text().includes('Aceitar correção'))
+            ?.trigger('click');
+        await wrapper.findAll('input[type="radio"]')[1].trigger('change');
+        finishSuggestion(
+            jsonResponse(
+                previewResponse([previewRow(1, 'Ana Silva')], [], {
+                    regime: regime(),
+                }),
+            ),
+        );
+        await flushPromises();
+        await flushPromises();
+
+        // The choice is read once that request ends — shown and confirmed as such.
+        const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
+        expect(calls).toHaveLength(3);
+        expect((calls[2][1].body as FormData).get('framework_code')).toBe(
+            'pt-inclusive-education-2027',
+        );
+        expect(
+            (
+                wrapper.findAll('input[type="radio"]')[1]
+                    .element as HTMLInputElement
+            ).checked,
+        ).toBe(true);
+
+        const confirm = wrapper
+            .findAll('button')
+            .find((b) => b.text().includes('Confirmar importação'));
+        await confirm?.trigger('click');
+        expect(post.mock.calls[0][1]).toMatchObject({
+            framework_code: 'pt-inclusive-education-2027',
+            regime_token: 'token-2027',
+        });
+    });
+
+    it('keeps a decision made while the other date is being read', async () => {
+        const wrapper = mountDialog();
+        let finishSecond: (value: Response) => void = () => {};
+        (fetch as unknown as ReturnType<typeof vi.fn>)
+            .mockResolvedValueOnce(
+                jsonResponse(
+                    previewResponse([previewRow(1, 'Ana Silva')], [], {
+                        regime: regime(),
+                    }),
+                ),
+            )
+            .mockReturnValueOnce(
+                new Promise<Response>((resolve) => {
+                    finishSecond = resolve;
+                }),
+            );
+
+        await openPreview(wrapper);
+        await wrapper.findAll('input[type="radio"]')[1].trigger('change');
+
+        // Unticked while the 2027 reading is on its way.
+        wrapper
+            .findComponent({ name: 'Checkbox' })
+            .vm.$emit('update:modelValue', false);
+        await flushPromises();
+
+        finishSecond(
+            jsonResponse(
+                previewResponse([previewRow(1, 'Ana Silva')], [], {
+                    regime: regime({
+                        code: 'pt-inclusive-education-2027',
+                        token: 'token-2027',
+                    }),
+                }),
+            ),
+        );
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('0 de 1 linhas serão importadas');
+    });
+
     it('shows why a confirmation was refused instead of swallowing it', async () => {
         const wrapper = mountDialog();
         (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(

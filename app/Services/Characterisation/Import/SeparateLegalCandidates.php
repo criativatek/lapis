@@ -138,14 +138,14 @@ class SeparateLegalCandidates
                 // be read, alone, as whatever measure holds it today — so
                 // when the rest of the statement names a measure by itself,
                 // the whole statement goes to the resolver, which then sees
-                // the letter and the name together and refuses to pick one
-                // when they disagree. Only a rest written wholly in words
-                // counts — a rest with a code shape of its own («Preencher
+                // the letters and the names together and refuses to pick one
+                // when they disagree. Only a measure named IN WORDS keeps the
+                // statement whole — an acronym in the prose («Preencher
                 // ACNS») is the second run this class never resumes — and
                 // rest that names nothing stays cut off.
                 $rest = $this->restAfter($statement, $candidate);
 
-                $candidates[] = $rest !== '' && $this->leadingCodeRun($rest) === null && $this->wholeStatementIsRecognised($rest, $columnLevel, $on)
+                $candidates[] = $rest !== '' && $this->resolver->namesAMeasure($rest)
                     ? trim($statement)
                     : $candidate;
 

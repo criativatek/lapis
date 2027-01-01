@@ -317,6 +317,28 @@ type CarriedRowDecision = Pick<
     'included' | 'enrollmentUlid' | 'sections'
 > & { rawName: string };
 let carriedRowDecisions: Map<number, CarriedRowDecision> | null = null;
+// Pedido em curso só por mudança de redação: as decisões copiam-se no último
+// momento antes de a pré-visualização anterior sair do ecrã.
+let carryRowDecisions = false;
+// O ciclo de chooseFramework() está a correr.
+let choosingFramework = false;
+// O professor escolheu outra data enquanto corria outro pedido (ex.: «Aceitar
+// correção»): quando esse acabar, lê-se pela escolha feita.
+let frameworkFollowUpPending = false;
+
+function snapshotRowDecisions(): Map<number, CarriedRowDecision> {
+    return new Map(
+        rows.value.map((state) => [
+            state.row.row_number,
+            {
+                rawName: state.row.raw_name,
+                included: state.included,
+                enrollmentUlid: state.enrollmentUlid,
+                sections: { ...state.sections },
+            },
+        ]),
+    );
+}
 
 // Um erro da confirmação (ex.: a leitura mudou desde a pré-visualização) —
 // mostrado junto ao botão, nunca engolido.
@@ -403,6 +425,7 @@ function resetToInput(): void {
     clearCorrections();
     clearSubmittedExtractedTable();
     frameworkChoice.value = null;
+    frameworkFollowUpPending = false;
 }
 
 // Usada pelo "Escolher outro ficheiro" e pelo "Voltar" do seletor de tabelas
@@ -416,6 +439,7 @@ function backToInputStep(): void {
     clearCorrections();
     clearSubmittedExtractedTable();
     frameworkChoice.value = null;
+    frameworkFollowUpPending = false;
 }
 
 function onFileChange(event: Event): void {
@@ -587,6 +611,7 @@ async function postPreview(body: FormData): Promise<void> {
         // herdar linhas da anterior, mesmo que esta chamada não tenha passado
         // por resetToInput()/backToInputStep() (ex.: escolher uma tabela
         // diferente no seletor do .docx chama loadPreview() diretamente).
+        carriedRowDecisions = carryRowDecisions ? snapshotRowDecisions() : null;
         clearPreviewState();
         previewData.value = typedPayload;
 
@@ -621,7 +646,19 @@ async function postPreview(body: FormData): Promise<void> {
     } catch {
         loadError.value = 'Não foi possível ler o ficheiro.';
     } finally {
+        carriedRowDecisions = null;
         loading.value = false;
+
+        if (frameworkFollowUpPending && !choosingFramework) {
+            frameworkFollowUpPending = false;
+
+            if (
+                frameworkChoice.value !== null &&
+                previewData.value?.regime?.code !== frameworkChoice.value
+            ) {
+                void chooseFramework(frameworkChoice.value);
+            }
+        }
     }
 }
 
@@ -948,24 +985,26 @@ async function chooseFramework(code: string): Promise<void> {
     selectedFrameworkCode.value = code;
     frameworkChoice.value = code;
 
-    // Um pedido já a decorrer (ex.: setas do teclado a passar pelas opções)
-    // é seguido de outro com a última escolha, no ciclo abaixo — nunca dois
-    // em paralelo a chegar por ordem trocada.
-    if (loading.value || previewData.value?.regime?.code === code) {
+    // Um pedido já a decorrer é seguido de outro com a última escolha —
+    // nunca dois em paralelo a chegar por ordem trocada: dentro deste ciclo
+    // (setas do teclado a passar pelas opções), ou no fim de outro pedido
+    // (postPreview() retoma a escolha pendente).
+    if (choosingFramework) {
         return;
     }
 
-    carriedRowDecisions = new Map(
-        rows.value.map((state) => [
-            state.row.row_number,
-            {
-                rawName: state.row.raw_name,
-                included: state.included,
-                enrollmentUlid: state.enrollmentUlid,
-                sections: { ...state.sections },
-            },
-        ]),
-    );
+    if (loading.value) {
+        frameworkFollowUpPending = true;
+
+        return;
+    }
+
+    if (previewData.value?.regime?.code === code) {
+        return;
+    }
+
+    choosingFramework = true;
+    carryRowDecisions = true;
 
     try {
         let requested: string | null = null;
@@ -982,7 +1021,8 @@ async function chooseFramework(code: string): Promise<void> {
             }
         }
     } finally {
-        carriedRowDecisions = null;
+        carryRowDecisions = false;
+        choosingFramework = false;
     }
 
     // Se falhou, a escolha volta à redação da pré-visualização que está no
