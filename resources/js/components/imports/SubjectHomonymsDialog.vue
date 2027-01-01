@@ -35,8 +35,10 @@ export type SubjectSet = {
         academic_year: string | null;
         students: number;
         profile?: string | null;
+        profile_key?: string | null;
     }[];
     profiles: {
+        key?: string;
         name: string;
         academic_year: string | null;
         classes?: string[];
@@ -154,7 +156,7 @@ function setTitle(set: SubjectSet): string {
     }
 
     if ((set.context ?? []).length > 0) {
-        return `Domínios da ${(set.context ?? []).join(', ').replace('Perfil', 'versão anterior do perfil')}`;
+        return `Domínios — ${(set.context ?? []).join('; ')}`;
     }
 
     return `Domínios ${set.domains.join(', ')}`;
@@ -164,26 +166,40 @@ function setTitle(set: SubjectSet): string {
  * Escolher a disciplina de um perfil sugere a mesma às turmas que o usam e ainda não têm escolha —
  * a professora pode sempre mudá-la (nada se junta por dedução no servidor).
  */
+// As turmas cuja disciplina foi sugerida pelo perfil e que a professora ainda não mexeu.
+const suggested = ref<Record<string, true>>({});
+
 function suggestForClasses(
     group: SubjectAmbiguityGroup,
     set: SubjectSet,
 ): void {
-    const profile = set.profiles[0]?.name;
+    const profileKeys = set.profiles
+        .map((item) => item.key)
+        .filter((key): key is string => Boolean(key));
     const chosen = choices.value[group.key]?.[set.key];
 
-    if (!profile || !chosen) {
+    if (profileKeys.length === 0 || !chosen) {
         return;
     }
 
     for (const other of group.components) {
-        if (
-            other.automatic === null &&
-            !choices.value[group.key][other.key] &&
-            other.classes.some((item) => item.profile === profile)
-        ) {
+        const usesProfile = other.classes.some(
+            (item) =>
+                item.profile_key && profileKeys.includes(item.profile_key),
+        );
+        const untouched =
+            !choices.value[group.key][other.key] ||
+            suggested.value[`${group.key}/${other.key}`];
+
+        if (other.automatic === null && usesProfile && untouched) {
             choices.value[group.key][other.key] = chosen;
+            suggested.value[`${group.key}/${other.key}`] = true;
         }
     }
+}
+
+function touched(group: SubjectAmbiguityGroup, set: SubjectSet): void {
+    delete suggested.value[`${group.key}/${set.key}`];
 }
 
 const form = useForm<{ choices: Record<string, Record<string, string>> }>({
@@ -267,6 +283,14 @@ function save(): void {
                     <legend class="px-1 text-sm font-medium">
                         {{ setTitle(set) }}
                     </legend>
+                    <p
+                        v-if="suggested[`${group.key}/${set.key}`]"
+                        class="text-xs text-muted-foreground"
+                        data-test="subject-suggested"
+                    >
+                        Disciplina sugerida pelo perfil que a turma usa; pode
+                        mudá-la.
+                    </p>
                     <ul class="text-sm text-muted-foreground">
                         <li
                             v-for="item in set.classes"
@@ -296,8 +320,8 @@ function save(): void {
                             >
                         </li>
                         <li v-if="(set.context ?? []).length > 0">
-                            {{ (set.context ?? []).join('; ') }}; tem de ficar
-                            numa disciplina.
+                            Uma versão deste perfil com outra disciplina: tem de
+                            ficar numa disciplina.
                         </li>
                         <li v-if="set.domains.length > 0">
                             Domínios: {{ set.domains.join(', ') }}
@@ -325,7 +349,10 @@ function save(): void {
                                 class="mt-1 size-4 shrink-0"
                                 :name="`${group.key}-${set.key}`"
                                 :value="candidate.key"
-                                @change="suggestForClasses(group, set)"
+                                @change="
+                                    touched(group, set);
+                                    suggestForClasses(group, set);
+                                "
                                 :data-test="`subject-choice-${set.key}-${candidate.key}`"
                             />
                             <span class="text-sm">

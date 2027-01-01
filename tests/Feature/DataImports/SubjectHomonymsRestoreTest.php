@@ -104,9 +104,10 @@ class SubjectHomonymsRestoreTest extends TestCase
         $this->assertSame(['7.º A', '8.º C'], collect($group['components'])->flatMap(fn (array $set): array => array_column($set['classes'], 'label'))->sort()->values()->all());
         // O que ajuda a decidir: o ano, o número de alunos, o perfil e os domínios — nunca o nome de um aluno.
         $seventh = collect($group['components'])->first(fn (array $set): bool => ($set['classes'][0]['label'] ?? null) === '7.º A');
-        $this->assertSame([['label' => '7.º A', 'academic_year' => '2026/2027', 'students' => 2, 'profile' => 'Matemática 7.º ano']], $seventh['classes']);
+        $this->assertSame(['label' => '7.º A', 'academic_year' => '2026/2027', 'students' => 2, 'profile' => 'Matemática 7.º ano'], array_diff_key($seventh['classes'][0], ['profile_key' => true]));
         $profile = collect($group['components'])->first(fn (array $set): bool => ($set['profiles'][0]['name'] ?? null) === 'Matemática 7.º ano');
-        $this->assertSame([['name' => 'Matemática 7.º ano', 'academic_year' => '2026/2027', 'classes' => ['7.º A']]], $profile['profiles']);
+        $this->assertSame(['name' => 'Matemática 7.º ano', 'academic_year' => '2026/2027', 'classes' => ['7.º A']], array_diff_key($profile['profiles'][0], ['key' => true]));
+        $this->assertSame($seventh['classes'][0]['profile_key'], $profile['profiles'][0]['key'], 'A turma aponta o perfil pela chave, não pelo nome.');
         $this->assertSame(['Conhecimentos', 'Raciocínio'], collect($profile['domains'])->sort()->values()->all());
         $this->assertStringNotContainsString('Aluno', (string) json_encode($group));
 
@@ -277,6 +278,36 @@ class SubjectHomonymsRestoreTest extends TestCase
     }
 
     #[Test]
+    public function with_three_versions_only_the_conflicting_one_is_set_apart(): void
+    {
+        // v1 com «Conhecimentos» da MAT8; v2 com «Conhecimentos» e «Raciocínio» da MAT7; v3 (rascunho) com «Saberes»
+        // da MAT7. Só a v1 conflitua: a v2 continua com o perfil, mesmo não sendo a mais recente.
+        $this->bothInUse(withEighth: false);
+        $this->inOrganization($this->source, function (): void {
+            $profile = AssessmentProfile::query()->where('name', 'Matemática 7.º ano')->sole();
+            $v2 = AssessmentProfileVersion::query()->where('assessment_profile_id', $profile->id)->sole();
+            $eighth = Subject::query()->where('code', 'MAT8')->sole();
+            $legacy = Domain::create(['subject_id' => $eighth->id, 'name' => 'Conhecimentos', 'code' => 'CONHECIMENTOS', 'sequence' => 1, 'is_active' => true]);
+            $saberes = Domain::create(['subject_id' => $profile->subject_id, 'name' => 'Saberes', 'code' => 'SABERES', 'sequence' => 3, 'is_active' => true]);
+            $v1 = AssessmentProfileVersion::query()->whereKey($v2->id)->sole()->replicate(['ulid', 'active_flag'])->forceFill(['version_number' => 0, 'status' => 'superseded']);
+            $v1->save();
+            DB::table('profile_version_domains')->insert(['assessment_profile_version_id' => $v1->id, 'domain_id' => $legacy->id, 'weight_percent' => 100, 'sequence' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            $v3 = AssessmentProfileVersion::query()->whereKey($v2->id)->sole()->replicate(['ulid', 'active_flag'])->forceFill(['version_number' => 3, 'status' => 'draft']);
+            $v3->save();
+            DB::table('profile_version_domains')->insert(['assessment_profile_version_id' => $v3->id, 'domain_id' => $saberes->id, 'weight_percent' => 100, 'sequence' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        });
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($this->older($this->export(), 62), $owner, $destination);
+        $group = $this->plan($import, $owner, $destination)['subject_ambiguities'][0];
+
+        $loose = collect($group['components'])->filter(fn (array $set): bool => $set['profiles'] === [] && $set['classes'] === [])->values();
+        $this->assertCount(1, $loose);
+        $this->assertSame(['Conhecimentos'], $loose[0]['domains']);
+        $profileSet = collect($group['components'])->first(fn (array $set): bool => $set['profiles'] !== []);
+        $this->assertSame(['Conhecimentos', 'Raciocínio', 'Saberes'], collect($profileSet['domains'])->sort()->values()->all());
+    }
+
+    #[Test]
     public function a_draft_version_with_renamed_domains_stays_with_its_profile(): void
     {
         // A versão ativa tem «Conhecimentos» e «Raciocínio»; um rascunho mudou-lhes o nome (domínios novos na mesma
@@ -307,42 +338,12 @@ class SubjectHomonymsRestoreTest extends TestCase
     }
 
     #[Test]
-    public function a_choice_never_moves_what_already_exists_in_the_account(): void
-    {
-        // Na própria conta, os conjuntos resolvem-se pelo que existe. Escolher «não restaurar» (ou outra disciplina)
-        // para um deles não mudaria o que lá está — a escolha não é aceite como se mudasse.
-        $this->bothInUse();
-        $import = $this->upload($this->older($this->export(), 62), $this->teacher, $this->source);
-        $group = $this->plan($import, $this->teacher, $this->source)['subject_ambiguities'][0];
-        $set = collect($group['components'])->first(fn (array $set): bool => ($set['classes'][0]['label'] ?? null) === '8.º C');
-        $this->assertSame('existing', $set['automatic']);
-
-        $this->actingAs($this->teacher)->withSession(['organization_id' => $this->source->id])->post("/data-imports/{$import->ulid}/subject-choices", [
-            'choices' => [$group['key'] => [$set['key'] => SubjectAmbiguity::SKIP]],
-        ])->assertRedirect();
-        $plan = $this->plan($import, $this->teacher, $this->source);
-        $after = collect($plan['subject_ambiguities'][0]['components'])->firstWhere('key', $set['key']);
-        $this->assertSame('existing', $after['automatic']);
-        $this->assertSame('existing', collect($plan['rows']['classes'])->firstWhere('label', '8.º C')['classification']);
-    }
-
-    #[Test]
     public function joining_to_the_accounts_subject_where_a_profile_with_the_same_name_already_lives_never_fails_halfway(): void
     {
         $this->bothInUse();
         $file = $this->older($this->export(), 62);
-        // Um perfil que esta instalação não conhece (a cópia veio de outra): nada o associa pelo ulid.
-        $unknown = '01JZZZZZZZZZZZZZZZZZZZZZZY';
-        foreach ($file['assessment_profiles'] as $index => $row) {
-            if ($row['name'] === 'Matemática 8.º ano') {
-                foreach ($file['assessment_profile_versions'] as $versionIndex => $version) {
-                    if ($version['profile_ulid'] === $row['ulid']) {
-                        $file['assessment_profile_versions'][$versionIndex]['profile_ulid'] = $unknown;
-                    }
-                }
-                $file['assessment_profiles'][$index]['ulid'] = $unknown;
-            }
-        }
+        // O perfil da cópia existe noutra conta desta instalação (o ulid é conhecido): é o caminho em que, antes,
+        // se associava pelo nome ao perfil da conta. Levado para a disciplina da conta, nunca se funde.
         [$owner, $destination] = $this->emptyAccount();
         $this->inOrganization($destination, function (): void {
             $year = AcademicYear::create(['label' => '2026/2027', 'starts_on' => '2026-09-14', 'ends_on' => '2027-06-30', 'status' => 'active', 'country_code' => 'PT']);
@@ -463,9 +464,8 @@ class SubjectHomonymsRestoreTest extends TestCase
         $import = $this->upload($file, $this->teacher, $this->source);
         $plan = $this->plan($import, $this->teacher, $this->source);
 
-        $this->assertNotEmpty($plan['subject_ambiguities']);
-        $this->assertFalse(collect($plan['subject_ambiguities'])->contains('needs_decision', true), 'O que já existe decide: sem passo para o professor.');
-        $this->assertSame(['existing', 'existing', 'existing', 'existing'], collect($plan['subject_ambiguities'][0]['components'])->pluck('automatic')->all());
+        // Tudo já existe na conta: nada é escrito, e nada há a decidir — nem sequer um grupo a mostrar.
+        $this->assertSame([], $plan['subject_ambiguities']);
         $this->assertSame(0, $plan['subject_pending']);
     }
 

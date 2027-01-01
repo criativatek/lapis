@@ -229,6 +229,7 @@ describe('SubjectHomonymsDialog', () => {
                         academic_year: '2026/2027',
                         students: 2,
                         profile: 'Matemática 7.º ano',
+                        profile_key: 'profile-7',
                     },
                 ],
                 profiles: [],
@@ -241,6 +242,7 @@ describe('SubjectHomonymsDialog', () => {
                 classes: [],
                 profiles: [
                     {
+                        key: 'profile-7',
                         name: 'Matemática 7.º ano',
                         academic_year: '2026/2027',
                         classes: ['7.º A'],
@@ -265,6 +267,22 @@ describe('SubjectHomonymsDialog', () => {
                 ) as HTMLInputElement
             ).checked,
         ).toBe(true);
+        expect(find('[data-test="subject-suggested"]')).not.toBeNull();
+
+        // Mudar o perfil acompanha a sugestão enquanto a turma não for mexida.
+        (
+            find(
+                '[data-test="subject-choice-elements-3-file:A"]',
+            ) as HTMLInputElement
+        ).click();
+        await flushPromises();
+        expect(
+            (
+                find(
+                    '[data-test="subject-choice-elements-1-file:A"]',
+                ) as HTMLInputElement
+            ).checked,
+        ).toBe(true);
     });
 
     it('os domínios de uma versão anterior dizem de onde vêm e não podem ficar de fora', async () => {
@@ -286,7 +304,7 @@ describe('SubjectHomonymsDialog', () => {
             find('[data-test="subject-set-elements-4"]')?.textContent ?? '';
 
         expect(text).toContain(
-            'versão anterior do perfil «Matemática 7.º ano», versão 1',
+            'Perfil «Matemática 7.º ano», versão 1',
         );
         expect(find('[data-test="subject-choice-elements-4-skip"]')).toBeNull();
     });

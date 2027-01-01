@@ -54,6 +54,9 @@ use Illuminate\Support\Str;
  */
 final class SubjectAmbiguity
 {
+    /** @var array<string, true> the domains some profile version of the file weighs */
+    private array $versionDomainUlids = [];
+
     /** Onde a escolha do professor fica guardada, dentro do instantâneo da importação. */
     public const string CHOICES_KEY = 'subject_choices';
 
@@ -78,6 +81,14 @@ final class SubjectAmbiguity
 
         if ($elements === []) {
             return $empty;
+        }
+
+        $this->versionDomainUlids = [];
+
+        foreach ($canonical['profile_version_domains'] ?? [] as $weight) {
+            if (is_array($weight) && is_string($weight['domain_ulid'] ?? null)) {
+                $this->versionDomainUlids[$weight['domain_ulid']] = true;
+            }
         }
 
         $fileUlids = array_flip(array_filter(array_map(fn (mixed $row): ?string => is_array($row) && is_string($row['ulid'] ?? null) ? $row['ulid'] : null, $canonical['subjects'] ?? [])));
@@ -140,11 +151,22 @@ final class SubjectAmbiguity
 
             // 1.ª regra: um conjunto com elementos que já existem nesta conta é da disciplina deles.
             foreach ($this->sets($groupElements, $canonical) as $set) {
+                // Tudo o que o conjunto tem já existe na conta: nada dele é escrito, e nada há a decidir.
+                $allExisting = collect($set)->every(fn (array $element): bool => isset($existingSubjects[$element['domain'].':'.$element['ulid']]));
+
+                if ($allExisting) {
+                    continue;
+                }
+
                 $automatic = $this->byExisting($set, $candidates, $existingSubjects);
                 $sets[] = [
                     'key' => $this->key('elements', implode(',', array_map(fn (array $element): string => $element['domain'].':'.$element['ulid'], $set))),
                     'elements' => $set, 'automatic' => $automatic, 'reason' => $automatic === null ? null : 'existing',
                 ];
+            }
+
+            if ($sets === []) {
+                continue;
             }
 
             // 2.ª regra, por exclusão (só com o ficheiro completo; ver o cabeçalho).
@@ -294,7 +316,17 @@ final class SubjectAmbiguity
      */
     private function canSkip(array $elements): bool
     {
-        return collect($elements)->contains(fn (array $element): bool => $element['domain'] !== 'domains');
+        return collect($elements)->contains(fn (array $element): bool => $element['domain'] !== 'domains') || ! $this->belongsToAVersion($elements);
+    }
+
+    /**
+     * Whether some domain of a set of domains is weighted by a profile version of the file.
+     *
+     * @param  list<array{domain: string, index: int, ulid: string, name: string}>  $elements
+     */
+    private function belongsToAVersion(array $elements): bool
+    {
+        return $this->versionDomainUlids !== [] && collect($elements)->contains(fn (array $element): bool => isset($this->versionDomainUlids[$element['ulid']]));
     }
 
     /**
@@ -453,10 +485,19 @@ final class SubjectAmbiguity
             $versionsOfProfile[$profileOfVersion[$version]][] = $version;
         }
 
+        $numberOf = [];
+
+        foreach ($canonical['assessment_profile_versions'] ?? [] as $version) {
+            if (is_array($version) && is_string($version['ulid'] ?? null)) {
+                $numberOf[$version['ulid']] = (int) ($version['version_number'] ?? 0);
+            }
+        }
+
         foreach ($versionsOfProfile as $profile => $versions) {
-            $all = array_values(array_unique(array_merge(...array_map(fn (string $version): array => $domainsOfVersion[$version], $versions))));
-            $codes = array_map(fn (string $ulid): string => $codeOf[$ulid] ?? $ulid, $all);
-            $split = count($codes) !== count(array_unique($codes));
+            // Da versão mais recente para trás: cada versão junta-se ao perfil enquanto não trouxer um domínio com um
+            // código que o perfil já tem noutro domínio; só a que conflitua (e as que dela dependem) fica à parte.
+            usort($versions, fn (string $left, string $right): int => ($numberOf[$right] ?? 0) <=> ($numberOf[$left] ?? 0));
+            $codesWithProfile = [];
 
             foreach ($versions as $version) {
                 $domainUlids = $domainsOfVersion[$version];
@@ -465,8 +506,16 @@ final class SubjectAmbiguity
                     $union('domains:'.$domainUlids[0], 'domains:'.$domainUlid);
                 }
 
-                if (! $split || ($latestVersion[$profile] ?? null) === $version) {
-                    $union('assessment_profiles:'.$profile, 'domains:'.$domainUlids[0]);
+                $conflicts = collect($domainUlids)->contains(fn (string $ulid): bool => isset($codesWithProfile[$codeOf[$ulid] ?? $ulid]) && $codesWithProfile[$codeOf[$ulid] ?? $ulid] !== $ulid);
+
+                if ($conflicts && ($latestVersion[$profile] ?? null) !== $version) {
+                    continue;
+                }
+
+                $union('assessment_profiles:'.$profile, 'domains:'.$domainUlids[0]);
+
+                foreach ($domainUlids as $domainUlid) {
+                    $codesWithProfile[$codeOf[$domainUlid] ?? $domainUlid] = $domainUlid;
                 }
             }
         }
@@ -637,7 +686,7 @@ final class SubjectAmbiguity
             $indexes = array_values(array_unique($entry['sets']));
 
             foreach ($indexes as $index) {
-                $colliding[$index] = (string) __('Duas escolhas juntam na mesma disciplina elementos que não podem ficar juntos (:what aparece nos dois). Escolha disciplinas diferentes ou não restaure um deles.', ['what' => $entry['what']]);
+                $colliding[$index] = (string) __('Duas escolhas juntam na mesma disciplina elementos que não podem ficar juntos (:what aparece nos dois). Escolha disciplinas diferentes ou, se puder, não restaure um deles.', ['what' => $entry['what']]);
             }
         }
 
@@ -712,9 +761,11 @@ final class SubjectAmbiguity
                 return [
                     'label' => (string) ($row['label'] ?? ''), 'academic_year' => $year($row), 'students' => (int) ($studentsByClass[$element['ulid']] ?? 0),
                     'profile' => $profile === null ? null : ($profileNames[$profile] ?? null),
+                    'profile_key' => $profile === null ? null : $this->key('profile', $profile),
                 ];
             }, array_filter($set, fn (array $element): bool => $element['domain'] === 'classes'))),
             'profiles' => array_values(array_map(fn (array $element): array => [
+                'key' => $this->key('profile', $element['ulid']),
                 'name' => (string) ($rowOf($element)['name'] ?? ''), 'academic_year' => $year($rowOf($element)),
                 'classes' => $classesOfProfile[$element['ulid']] ?? [],
             ], array_filter($set, fn (array $element): bool => $element['domain'] === 'assessment_profiles'))),
