@@ -25,6 +25,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.25] — 2027-01-01
+
+> **A análise da turma protege melhor as contagens pequenas, as sugestões da IA lembram que ela pode errar e as turmas arquivadas deixam de contar para os limites do plano.** Repor uma cópia numa escola respeita as permissões de quem a repõe. «Analisar evolução com IA» está em preparação, só na organização de demonstração interna. Sem migrações.
+
+### Inteligência artificial
+- A análise da turma reforça a supressão de contagens pequenas, também por diferença entre valores.
+- Nas sugestões de estratégias pedagógicas (ficha de Evolução do aluno): «A IA apoia a escolha de estratégias e pode cometer erros. Avalie cada sugestão antes de a usar.»
+- Na sugestão de reescrita de uma secção de relatório: «A IA apoia a redação e pode cometer erros. Reveja o texto proposto antes de o usar.»
+- Em preparação, por agora só na organização de demonstração interna, com dados fictícios: «Analisar evolução com IA», na Evolução do aluno. É uma leitura dos resultados de avaliação do próprio aluno, com cálculos feitos pelo Lapispro; o pedido não leva nome, turma, datas nem texto escrito pelo professor; o professor edita, copia ou descarta, e nada é gravado. Para as escolas, nada muda.
+
+### Cópias e limites do plano
+- As turmas arquivadas não contam para o limite de turmas, como a informação dos planos já dizia; os alunos que só estão em turmas arquivadas não contam para o limite de alunos.
+- Reativar uma turma verifica se há lugar para ela e para os alunos que voltam a contar. Sem lugar, a turma continua arquivada, com todos os dados, e a mensagem diz o que fazer. Numa turma arquivada há uma só ação, «Reativar turma».
+- Quando a reposição de uma cópia é recusada pelos limites, a mensagem diz quantas turmas a cópia tem e como proceder com as de anos anteriores.
+- Numa instituição, o restauro respeita as permissões efetivas de quem o faz: quem não é o responsável não cria a estrutura comum (anos letivos, períodos, disciplinas, escalas, domínios e perfis de avaliação), e só se escreve numa turma existente de quem a leciona. A pré-visualização diz o que fica de fora, e porquê, antes de confirmar.
+
+### Atividade
+- Os atos da equipa da plataforma aparecem «por Lapispro»; o que é feito em acesso técnico aparece como «Suporte técnico Lapispro». Quem usa a conta continua identificado, e o autor real continua registado.
+- A libertação automática de um lugar ou de uma reserva caducada fica sem autor.
+
+### Interno
+- Caso de uso `individual_results_analysis`, com interruptor próprio desligado por omissão e excluído no código fora da organização de demonstração interna. A síntese de acompanhamento continua fechada.
+- Conta de demonstração: `lapis:demo-account:create --apply` acrescenta o que falta para experimentar a análise (turmas 8.º A, 8.º B e uma turma arquivada do ano letivo anterior).
+- Sem migrações, sem variáveis novas e sem alterações aos textos legais.
+
 ## [0.335.24] — 2027-01-01
 
 > **Repor uma cópia de segurança passa a estar disponível em todos os planos.** Quando a cópia traz registos alterados depois de ser feita, pode escolher repor os valores da cópia. As cópias podem ser protegidas com palavra-passe e levar, por escolha expressa, as fotografias dos alunos e o logótipo da escola. Na importação de caracterizações, as letras das medidas são lidas pela redação que o documento usa. Três migrações.
