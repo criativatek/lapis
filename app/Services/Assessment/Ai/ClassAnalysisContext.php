@@ -28,6 +28,12 @@ use App\Support\Privacy\SubjectLabels;
  *      a group (the distribution and the success, which describe the same
  *      students; the evolution; a domain's success) is small, NO NUMBER of that
  *      group travels — only «não mostrada (há contagens pequenas)».
+ *      THE SAME HOLDS ACROSS GROUPS. No two counts of this request that describe
+ *      the same students may differ by 1 or 2: the «sem resultado» of the class
+ *      and of every domain are one group; every total the request gives, or lets
+ *      be derived (with a result, the class, each domain, the levels, the success,
+ *      the evolution), is compared with every other; and the levels are compared
+ *      with the success, side by side of the scale.
  *   4. PERCENTAGES TO THE UNIT. Every figure is on the 0–100 scale the read model
  *      normalises to, and travels rounded to the unit. No individual minimum or
  *      maximum is sent: an extreme is a person.
@@ -93,24 +99,57 @@ final class ClassAnalysisContext
         $levels = self::levelLabels($scale, $bands);
         $withResult = self::intOrNull($summary['students_with_result'] ?? null);
 
+        $domains = is_array($statistics['domain_statistics'] ?? null)
+            ? DomainLabels::inStableOrder(array_filter($statistics['domain_statistics'], 'is_array'))
+            : [];
+
+        // «Sem resultado» of the class and of each domain, as ONE group: any two of
+        // them 1 or 2 apart would say that 1 or 2 students lack one and not the other.
+        $without = self::intOrNull($summary['students_without_result'] ?? null);
+        $domainWithout = [];
+
+        foreach ($domains as $domain) {
+            if (self::domainHasFigures($domain)) {
+                $domainWithout[] = self::intOrNull($domain['students_without_result'] ?? null);
+            }
+        }
+
+        $coverageCollapsed = self::coverageReveals([$without, ...$domainWithout]);
+
+        // Every total of students the request gives or lets be derived. The class
+        // total (and, from it, each domain's students with a result) is only known
+        // when «sem resultado» travels exact: with «menos de 3» or withheld, nothing
+        // follows from it.
+        $classTotal = ! $coverageCollapsed && $withResult !== null && $without !== null && ! self::isSmall($without)
+            ? $withResult + $without
+            : null;
+        $totals = [$withResult, $classTotal];
+
+        foreach ($classTotal === null ? [] : $domainWithout as $count) {
+            $totals[] = $count === null || self::isSmall($count) ? null : $classTotal - $count;
+        }
+
         // The distribution and the success count the same students: a small cell in
         // either collapses both, or one would give the other back.
         $bandCounts = array_map(fn (array $band): ?int => self::intOrNull($band['count'] ?? null), $bands);
-        $successCounts = [self::intOrNull($success['succeeded'] ?? null), self::intOrNull($success['failed'] ?? null)];
-        // Também as DIFERENÇAS entre os três totais que descrevem estes alunos (os com
-        // resultado, a soma dos níveis e a soma do sucesso): a distribuição pode contar a
-        // acumulada e o sucesso deixar alunos por classificar, e uma diferença de 1 ou 2
-        // diria quantos.
-        // E um quarto total, o da turma, quando «sem resultado» segue exato (3 ou mais):
-        // com «menos de 3» o total não se conhece e nada se deduz dele.
-        $without = self::intOrNull($summary['students_without_result'] ?? null);
-        $classTotal = $withResult !== null && $without !== null && ! self::isSmall($without) ? $withResult + $without : null;
-        $placedCollapsed = self::hasSmall($bandCounts, null) || self::hasSmall($successCounts, null)
-            || self::smallGap($withResult, self::sum($bandCounts))
-            || self::smallGap($withResult, self::sum($successCounts))
-            || self::smallGap(self::sum($bandCounts), self::sum($successCounts))
-            || self::smallGap($classTotal, self::sum($bandCounts))
-            || self::smallGap($classTotal, self::sum($successCounts));
+        $succeeded = self::intOrNull($success['succeeded'] ?? null);
+        $failed = self::intOrNull($success['failed'] ?? null);
+        $onScale = self::sum($bandCounts);
+        $classified = self::sum([$succeeded, $failed]);
+        $negative = self::sum(array_values(array_map(
+            fn (array $band): ?int => self::intOrNull($band['count'] ?? null),
+            array_filter($bands, fn (array $band): bool => ($band['is_negative'] ?? false) === true),
+        )));
+        // The levels may count the accumulated result while the success counts the
+        // grades given: the two sides of the scale must not differ by 1 or 2 either.
+        $placedCollapsed = self::hasSmall($bandCounts, null) || self::hasSmall([$succeeded, $failed], null)
+            || self::anySmallGap([...$totals, $onScale, $classified])
+            || self::smallGap($negative, $failed)
+            || self::smallGap($onScale === null || $negative === null ? null : $onScale - $negative, $succeeded);
+
+        if (! $placedCollapsed) {
+            $totals = [...$totals, $onScale, $classified];
+        }
 
         $context
             ->add('Dados enviados', 'apenas valores agregados da turma, sem nenhuma linha por aluno')
@@ -120,10 +159,10 @@ final class ClassAnalysisContext
             ->add('Escala', self::scaleLabel($scale))
             ->add('Leitura principal', self::nullableScalar($primary['label'] ?? null));
 
-        self::addSummary($context, $summary, $success, $bands, $levels, $withResult, $placedCollapsed);
+        self::addSummary($context, $summary, $success, $bands, $levels, $withResult, $placedCollapsed, $coverageCollapsed);
         self::addDistribution($context, $bands, $levels, $placedCollapsed);
-        self::addEvolution($context, is_array($statistics['evolution'] ?? null) ? $statistics['evolution'] : [], $withResult);
-        self::addDomains($context, $statistics['domain_statistics'] ?? []);
+        $totals[] = self::addEvolution($context, is_array($statistics['evolution'] ?? null) ? $statistics['evolution'] : [], $totals);
+        self::addDomains($context, $domains, $totals, $coverageCollapsed);
 
         return $context;
     }
@@ -161,6 +200,59 @@ final class ClassAnalysisContext
     }
 
     /**
+     * Whether any two of these totals differ by 1 or 2. An unknown one is not sent
+     * and compares with nothing.
+     *
+     * @param  array<array-key, int|null>  $totals
+     */
+    private static function anySmallGap(array $totals): bool
+    {
+        $known = array_values(array_unique(array_filter($totals, fn (?int $total): bool => $total !== null)));
+        sort($known);
+
+        for ($index = 1; $index < count($known); $index++) {
+            if (self::smallGap($known[$index - 1], $known[$index])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the «sem resultado» counts, written side by side, would give a small
+     * count away: two exact ones 1 or 2 apart, or a «menos de 3» next to an exact 3
+     * or 4 (the difference between them is then 1 or 2).
+     *
+     * @param  array<array-key, int|null>  $counts
+     */
+    private static function coverageReveals(array $counts): bool
+    {
+        $known = array_filter($counts, fn (?int $count): bool => $count !== null);
+        $exact = array_filter($known, fn (int $count): bool => ! self::isSmall($count));
+
+        if (self::anySmallGap($exact)) {
+            return true;
+        }
+
+        if (count($exact) === count($known)) {
+            return false;
+        }
+
+        // Against «menos de 3», an exact value other than zero needs a margin that
+        // holds whether the hidden count is 1 or 2.
+        return array_filter($exact, fn (int $count): bool => $count > 0 && $count < 2 * self::SMALL_CELL - 1) !== [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $domain
+     */
+    private static function domainHasFigures(array $domain): bool
+    {
+        return (self::intOrNull($domain['students_with_result'] ?? null) ?? 0) >= self::MINIMUM_RESULTS_PER_FIGURE;
+    }
+
+    /**
      * @param  array<array-key, int|null>  $counts
      */
     private static function sum(array $counts): ?int
@@ -179,7 +271,7 @@ final class ClassAnalysisContext
      * @param  list<array<string, mixed>>  $bands
      * @param  array<string, string>  $levels
      */
-    private static function addSummary(AiContext $context, array $summary, array $success, array $bands, array $levels, ?int $withResult, bool $placedCollapsed): void
+    private static function addSummary(AiContext $context, array $summary, array $success, array $bands, array $levels, ?int $withResult, bool $placedCollapsed, bool $coverageCollapsed): void
     {
         /** @var array<string, mixed>|null $band */
         $band = is_array($summary['most_common_band'] ?? null) ? $summary['most_common_band'] : null;
@@ -190,7 +282,7 @@ final class ClassAnalysisContext
         // would give back the students without one.
         $context
             ->add('Alunos com resultado', $withResult === null ? null : (string) $withResult)
-            ->add('Alunos sem resultado', self::count($without, null))
+            ->add('Alunos sem resultado', $coverageCollapsed ? self::COLLAPSED : self::count($without, null))
             ->add('Média da turma', $withResult !== null && $withResult >= self::MINIMUM_RESULTS_PER_FIGURE ? self::rounded($summary['primary_average'] ?? null) : null);
 
         // The most frequent level only when the distribution itself travels: with it
@@ -243,11 +335,13 @@ final class ClassAnalysisContext
 
     /**
      * @param  array<string, mixed>  $evolution
+     * @param  array<array-key, int|null>  $totals  the totals already in the request.
+     * @return int|null the comparable students, when that total travels.
      */
-    private static function addEvolution(AiContext $context, array $evolution, ?int $withResult): void
+    private static function addEvolution(AiContext $context, array $evolution, array $totals): ?int
     {
         if (! array_key_exists('comparable', $evolution) || $evolution['comparable'] === null) {
-            return;
+            return null;
         }
 
         $comparable = (int) $evolution['comparable'];
@@ -255,13 +349,13 @@ final class ClassAnalysisContext
         if ($comparable === 0) {
             $context->add('Evolução', 'sem comparação com o período anterior');
 
-            return;
+            return null;
         }
 
         if ($comparable < self::MINIMUM_RESULTS_PER_FIGURE) {
             $context->add('Evolução', 'não mostrada (menos de '.self::MINIMUM_RESULTS_PER_FIGURE.' alunos comparáveis)');
 
-            return;
+            return null;
         }
 
         $counts = [
@@ -269,13 +363,11 @@ final class ClassAnalysisContext
             self::intOrNull($evolution['stable'] ?? null),
             self::intOrNull($evolution['regressed'] ?? null),
         ];
-        // The comparable students, and the ones without a comparison: both a partition.
-        $collapsed = self::hasSmall($counts, null) || self::hasSmall([$comparable], $withResult);
-
-        if ($collapsed) {
+        // Its own cells, and the comparable students against every other total.
+        if (self::hasSmall($counts, null) || self::anySmallGap([...$totals, $comparable])) {
             $context->add('Evolução', self::COLLAPSED);
 
-            return;
+            return null;
         }
 
         $context
@@ -284,26 +376,46 @@ final class ClassAnalysisContext
             ->add('Evolução: progrediram (alunos)', (string) $counts[0])
             ->add('Evolução: mantiveram (alunos)', (string) $counts[1])
             ->add('Evolução: regrediram (alunos)', (string) $counts[2]);
+
+        return $comparable;
     }
 
     /**
-     * @param  mixed  $domains
+     * @param  array<array-key, array<string, mixed>>  $domains  in their stable order.
+     * @param  array<array-key, int|null>  $totals  the class totals already in the request.
      */
-    private static function addDomains(AiContext $context, $domains): void
+    private static function addDomains(AiContext $context, array $domains, array $totals, bool $coverageCollapsed): void
     {
-        if (! is_array($domains)) {
+        if ($domains === []) {
             return;
         }
 
-        $domains = DomainLabels::inStableOrder(array_filter($domains, 'is_array'));
         $labels = DomainLabels::forNames(array_map(fn (array $domain): mixed => $domain['label'] ?? null, $domains));
         $lines = [];
 
-        foreach ($domains as $domain) {
-            $label = $labels->label((string) self::nullableScalar($domain['label'] ?? null));
-            $withResult = self::intOrNull($domain['students_with_result'] ?? null) ?? 0;
+        // A success rate carries the students it is over: in a small class the
+        // percentage alone can give that number. It travels only when it is not 1 or
+        // 2 away from any total — and, across domains, all of them or none.
+        $successRows = [];
 
-            if ($withResult < self::MINIMUM_RESULTS_PER_FIGURE) {
+        foreach ($domains as $index => $domain) {
+            $succeeded = self::intOrNull($domain['succeeded'] ?? null);
+            $placed = self::intOrNull($domain['placed'] ?? null);
+
+            if (self::domainHasFigures($domain) && $succeeded !== null && $placed !== null
+                && $placed >= self::MINIMUM_RESULTS_PER_FIGURE && ! self::hasSmall([$succeeded], $placed)
+                && ! self::anySmallGap([...$totals, $placed])) {
+                $successRows[$index] = $placed;
+            }
+        }
+
+        if (self::anySmallGap($successRows)) {
+            $successRows = [];
+        }
+
+        foreach ($domains as $index => $domain) {
+            $label = $labels->label((string) self::nullableScalar($domain['label'] ?? null));
+            if (! self::domainHasFigures($domain)) {
                 $lines[] = $label.': menos de '.self::MINIMUM_RESULTS_PER_FIGURE.' resultados, valores não mostrados';
 
                 continue;
@@ -312,20 +424,15 @@ final class ClassAnalysisContext
             // Each figure needs its own students behind it (rule 2), counted for it.
             $accumulated = self::intOrNull($domain['accumulated_students_with_result'] ?? null) ?? 0;
             $comparable = self::intOrNull($domain['evolution_comparable_count'] ?? null) ?? 0;
-            $succeeded = self::intOrNull($domain['succeeded'] ?? null);
-            $placed = self::intOrNull($domain['placed'] ?? null);
             $without = self::intOrNull($domain['students_without_result'] ?? null);
-            $success = $succeeded !== null && $placed !== null && $placed >= self::MINIMUM_RESULTS_PER_FIGURE
-                && ! self::hasSmall([$succeeded], $placed)
-                ? self::rounded($domain['success_rate'] ?? null)
-                : null;
+            $success = isset($successRows[$index]) ? self::rounded($domain['success_rate'] ?? null) : null;
 
             $lines[] = $label
                 .': média '.(self::rounded($domain['period_average'] ?? null) ?? 'não disponível')
                 .', acumulada '.($accumulated >= self::MINIMUM_RESULTS_PER_FIGURE ? (self::rounded($domain['accumulated_average'] ?? null) ?? 'não disponível') : 'não mostrada')
                 .', evolução '.($comparable >= self::MINIMUM_RESULTS_PER_FIGURE ? (self::rounded($domain['evolution_average'] ?? null) ?? 'não disponível') : 'não mostrada')
                 .', sucesso '.($success === null ? 'não mostrado' : $success.'%')
-                .', sem resultado '.(self::count($without, null) ?? 'não disponível');
+                .', sem resultado '.($coverageCollapsed ? self::COLLAPSED : (self::count($without, null) ?? 'não disponível'));
         }
 
         $context->addList('Por domínio', $lines);
