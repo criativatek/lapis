@@ -2,6 +2,8 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
+import SubjectHomonymsDialog from '@/components/imports/SubjectHomonymsDialog.vue';
+import type { SubjectAmbiguityGroup } from '@/components/imports/SubjectHomonymsDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -110,6 +112,10 @@ type Plan = {
     blocking?: string[];
     /** Fingerprint of the analysed plan. */
     fingerprint?: string;
+    /** Disciplinas homónimas de uma cópia antiga (sem referência estável nas linhas). */
+    subject_ambiguities?: SubjectAmbiguityGroup[];
+    /** Conjuntos dessas disciplinas por decidir: enquanto houver, nada é restaurado. */
+    subject_pending?: number;
 };
 
 /**
@@ -636,6 +642,15 @@ const props = defineProps<{
 
 const blocking = computed(() => props.plan?.blocking ?? []);
 
+// Disciplinas com o mesmo nome: só há passo para o professor quando há mesmo uma decisão a tomar.
+const subjectGroups = computed(() =>
+    (props.plan?.subject_ambiguities ?? []).filter(
+        (group) => group.needs_decision,
+    ),
+);
+const subjectPending = computed(() => props.plan?.subject_pending ?? 0);
+const subjectDialogOpen = ref(subjectPending.value > 0);
+
 /**
  * Only groups that actually have something to show for this backup — a
  * purely structural restore should not render an empty "Documentos"
@@ -1020,7 +1035,8 @@ watch(
 const canSubmit = computed(
     () =>
         (props.plan?.can_confirm === true || selectedCount.value > 0) &&
-        blocking.value.length === 0,
+        blocking.value.length === 0 &&
+        subjectPending.value === 0,
 );
 
 function changedOf(counts: Counts | undefined): number {
@@ -1697,6 +1713,75 @@ const headingDescription = computed(() => {
                 lê. O resto dos dados restaura-se normalmente.
             </p>
 
+            <!-- Disciplinas com o mesmo nome numa cópia antiga: só quando há uma decisão a tomar. -->
+            <div
+                v-if="subjectGroups.length > 0"
+                :role="subjectPending > 0 ? 'alert' : undefined"
+                class="space-y-2 rounded-lg border p-4 text-sm"
+                :class="
+                    subjectPending > 0
+                        ? 'border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950'
+                        : 'border-border'
+                "
+                data-test="subject-homonyms"
+            >
+                <h2 class="font-medium">Disciplinas com o mesmo nome</h2>
+                <p v-if="subjectPending > 0">
+                    Esta cópia tem mais do que uma disciplina
+                    {{
+                        subjectGroups
+                            .map((group) => `«${group.name}»`)
+                            .join(', ')
+                    }}
+                    e não é possível saber, com segurança, a qual pertencem
+                    algumas turmas ou perfis. Indique a correspondência; até lá,
+                    nada é restaurado.
+                </p>
+                <p v-else>
+                    Indicou a que disciplina pertence cada turma e cada perfil.
+                    Pode rever a escolha antes de confirmar.
+                </p>
+                <ul
+                    v-for="group in subjectGroups.filter(
+                        (item) => (item.problems ?? []).length > 0,
+                    )"
+                    :key="`problems-${group.key}`"
+                    class="list-inside list-disc space-y-1 text-destructive"
+                    data-test="subject-homonyms-problems"
+                >
+                    <li v-for="problem in group.problems" :key="problem">
+                        {{ problem }}
+                    </li>
+                </ul>
+                <Button
+                    type="button"
+                    :variant="subjectPending > 0 ? 'default' : 'outline'"
+                    data-test="subject-homonyms-open"
+                    @click="subjectDialogOpen = true"
+                >
+                    {{
+                        subjectPending > 0
+                            ? 'Indicar a correspondência'
+                            : 'Rever a correspondência'
+                    }}
+                </Button>
+            </div>
+            <p
+                v-else-if="(plan?.subject_ambiguities ?? []).length > 0"
+                class="text-sm text-muted-foreground"
+                data-test="subject-homonyms-automatic"
+            >
+                Esta cópia tem disciplinas com o mesmo nome; foram associadas
+                automaticamente pelo que já existe nesta conta ou pelo que a
+                cópia usa.
+            </p>
+            <SubjectHomonymsDialog
+                v-if="subjectGroups.length > 0"
+                v-model:open="subjectDialogOpen"
+                :import-ulid="dataImport.ulid"
+                :groups="subjectGroups"
+            />
+
             <!-- Números de lição que colidem com aulas que o destino já tem:
                  o restauro inteiro fica por fazer até serem corrigidos. -->
             <div
@@ -1810,9 +1895,11 @@ const headingDescription = computed(() => {
                             {{
                                 canSubmit
                                     ? 'Importar dados'
-                                    : blocking.length > 0
-                                      ? 'Resolva a numeração das lições'
-                                      : 'Nada novo para importar'
+                                    : subjectPending > 0
+                                      ? 'Indique a correspondência das disciplinas'
+                                      : blocking.length > 0
+                                        ? 'Resolva a numeração das lições'
+                                        : 'Nada novo para importar'
                             }}
                         </Button>
                     </DialogTrigger>

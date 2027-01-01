@@ -126,7 +126,7 @@ class BuildImportPlan
      * @param  array<string, mixed>  $canonical
      * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
      * @param  array<string, list<string>>  $recover  the deleted records the teacher chose to bring back, by domain (`evidence_records`, `interventions`, `instruments`, `assessment_profiles`); nothing is recovered by omission
-     * @return array{rows: array<string, array<int, array<string, mixed>>>, counts: array<string, array<string, int>>, can_confirm: bool, blocking: list<string>, fingerprint: string}
+     * @return array{rows: array<string, array<int, array<string, mixed>>>, counts: array<string, array<string, int>>, can_confirm: bool, blocking: list<string>, fingerprint: string, subject_ambiguities: list<array<string, mixed>>, subject_pending: int}
      */
     public function build(array $canonical, Organization $destination, User $actor, array $rowIssues, array $recover = []): array
     {
@@ -157,6 +157,32 @@ class BuildImportPlan
             ->merge($this->pluckReferenced($withoutSubjectReference($canonical['assessment_profiles'] ?? []), 'subject'))
             ->merge($this->pluckReferenced($withoutSubjectReference($canonical['domains'] ?? []), 'subject'))->filter()->unique()->values();
         $subjects = $this->classifySubjects($canonical['subjects'] ?? [], $subjectNames, $destination, $subjectUlids, $subjectNamesWithoutReference);
+
+        // Disciplinas homónimas numa cópia sem referência estável nas linhas: nunca «a primeira» nem «a última».
+        // As linhas de um nome ambíguo ficam com a disciplina que é certa (ou que o professor escolheu) ou não
+        // entram, e o restauro fica bloqueado até decidir (ver SubjectAmbiguity).
+        // As linhas recusadas na validação ficam no instantâneo (`validation_issues`): lê-se daí, para a
+        // pré-visualização e a confirmação decidirem o mesmo, seja quem for que constrói o plano.
+        $storedIssues = is_array($canonical['validation_issues'] ?? null) ? $canonical['validation_issues'] : [];
+        $fileComplete = collect([...$storedIssues, ...$rowIssues])->filter(fn (mixed $issue): bool => is_array($issue))
+            ->whereIn('domain', SubjectAmbiguity::COMPLETENESS_DOMAINS)->isEmpty();
+        $ambiguity = app(SubjectAmbiguity::class)->analyse($canonical, $destination, $actor, $subjects['rows'], $fileComplete);
+        $canonical = $ambiguity['canonical'];
+        $classesIn = $canonical['classes'] ?? [];
+
+        foreach ($ambiguity['synthetic'] as $key => $row) {
+            $subjects['byName'][$key] = $row;
+        }
+
+        // Uma disciplina homónima do ficheiro que, depois das escolhas, nenhuma linha usa não é criada.
+        $unusedSubjects = array_flip($ambiguity['unused_subject_ulids']);
+
+        foreach ($subjects['rows'] as $index => $row) {
+            if (isset($unusedSubjects[(string) ($row['ulid'] ?? '')]) && $row['classification'] === 'new') {
+                $subjects['rows'][$index] = ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'unsupported',
+                    'reason' => $this->t('Não é criada: nenhuma turma, perfil ou domínio desta cópia ficou associado a esta disciplina.')];
+            }
+        }
 
         // O1 — o sentido inverso da separação entre regimes: os dados de modelo ESCOLAR nunca entram num ano
         // nem numa unidade curricular do Ensino Superior. Decide-se pelo NÍVEL do ano de destino (o que já existe
@@ -546,7 +572,7 @@ class BuildImportPlan
 
         // Computed BEFORE the validation issues join the rows: the executor never
         // gets them, and the two plans must hash the same thing.
-        $fingerprint = $this->fingerprint($rows);
+        $fingerprint = $this->fingerprint($rows, $ambiguity['signature']);
         $issuesByDomain = collect($rowIssues)->groupBy('domain');
 
         // Every domain, child rows included: a refused row of a flat child
@@ -593,8 +619,13 @@ class BuildImportPlan
             // `blocking`: motivos que impedem o restauro INTEIRO (nada é gravado a
             // meio). Hoje, números de lição que colidem com aulas do destino.
             'blocking' => $lessons['blocking'],
-            'can_confirm' => ($hasNew || $hasRecover) && $lessons['blocking'] === [],
+            // Também impede o restauro inteiro: conjuntos de disciplinas homónimas por decidir.
+            'can_confirm' => ($hasNew || $hasRecover) && $lessons['blocking'] === [] && $ambiguity['pending'] === 0,
             'fingerprint' => $fingerprint,
+            // Os grupos de disciplinas homónimas (só os de uma cópia sem referência estável nas linhas) e
+            // quantos conjuntos falta decidir.
+            'subject_ambiguities' => $ambiguity['groups'],
+            'subject_pending' => $ambiguity['pending'],
         ];
     }
 
@@ -926,8 +957,9 @@ class BuildImportPlan
      * classification and whether it can be recovered. Free text never enters.
      *
      * @param  array<string, array<int, array<string, mixed>>>  $rows
+     * @param  array<string, array<string, string>>  $subjectChoices
      */
-    private function fingerprint(array $rows): string
+    private function fingerprint(array $rows, array $subjectChoices = []): string
     {
         ksort($rows);
         $shape = [];
@@ -936,6 +968,12 @@ class BuildImportPlan
             foreach (array_values($domainRows) as $index => $row) {
                 $shape[$domain][] = [$row['ulid'] ?? $index, $row['classification'], $row['recoverable'] ?? null];
             }
+        }
+
+        // A correspondência das disciplinas homónimas (a automática e a do professor): duas escolhas diferentes
+        // podem dar as mesmas classificações, e a confirmação tem de ser a da pré-visualização.
+        if ($subjectChoices !== []) {
+            $shape['@subject_choices'] = $subjectChoices;
         }
 
         return hash('sha256', (string) json_encode($shape));
@@ -1223,7 +1261,7 @@ class BuildImportPlan
                     'classification' => 'invalid',
                     'reason' => ! $academicYearResolvable
                         ? $this->t('O ano letivo «:label» ainda não existe nesta organização.', ['label' => $row['academic_year']])
-                        : $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => $row['subject']]),
+                        : (SubjectReference::refusal($row) ?? $this->t('A disciplina «:name» ainda não existe nesta organização.', ['name' => $row['subject']])),
                 ];
             }
 
