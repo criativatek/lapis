@@ -194,7 +194,7 @@ class RestoreRespectsClassRoleTest extends TestCase
         [$organization, $head] = $this->institution();
         $teacher = $this->member($organization);
         $class = $this->classIn($organization, $teacher);
-        $this->inTenant($organization, fn () => $class->teachers()->attach($head, ['role' => 'teacher']));
+        $this->inTenant($organization, fn () => $class->teachers()->attach($head, ['role' => 'co_teacher']));
         $file = $this->exportOf($teacher, $organization);
 
         foreach ([$teacher, $head] as $actor) {
