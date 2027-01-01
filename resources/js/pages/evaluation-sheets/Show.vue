@@ -663,7 +663,7 @@ function submitSave(): void {
                         class="text-primary hover:underline inline-flex min-h-11 items-center md:min-h-0"
                         data-test="link-analysis"
                     >
-                        Análise da turma →
+                        Acompanhamento da turma →
                     </Link>
                 </div>
             </div>

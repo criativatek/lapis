@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
 import type { RectificationState } from '@/lib/rectification';
@@ -282,6 +282,14 @@ describe('classifications/Show — publicar e o momento final', () => {
         return wrapper.findAll('button').find((button) => button.text().includes('Publicar confirmadas'))!;
     }
 
+    /** Publicar pede confirmação: o pedido só sai pelo «Publicar» do diálogo. */
+    async function publishAndConfirm(wrapper: ReturnType<typeof mountConfirmed>): Promise<void> {
+        await publishButton(wrapper).trigger('click');
+        await flushPromises();
+        (document.body.querySelector('[data-testid="publish-confirm"]') as HTMLElement).click();
+        await flushPromises();
+    }
+
     it('a meio da unidade oferece a caixa, desmarcada, com o texto claro', () => {
         const wrapper = mountConfirmed({ state: 'optional', unit_label: '1.º Semestre' });
         const box = wrapper.get('[data-testid="consolidate-final"]');
@@ -302,11 +310,11 @@ describe('classifications/Show — publicar e o momento final', () => {
         routerPost.mockReset();
         const wrapper = mountConfirmed({ state: 'optional', unit_label: '1.º Semestre' });
 
-        await publishButton(wrapper).trigger('click');
+        await publishAndConfirm(wrapper);
         expect(routerPost.mock.calls[0][1]).toEqual({});
 
         await wrapper.get('[data-testid="consolidate-final"]').setValue(true);
-        await publishButton(wrapper).trigger('click');
+        await publishAndConfirm(wrapper);
         expect(routerPost.mock.calls[1][1]).toEqual({ consolidate_final: true });
     });
 
@@ -316,12 +324,42 @@ describe('classifications/Show — publicar e o momento final', () => {
 
         expect(wrapper.find('[data-testid="consolidate-final"]').exists()).toBe(false);
 
-        await publishButton(wrapper).trigger('click');
+        await publishAndConfirm(wrapper);
         expect(routerPost.mock.calls[0][1]).toEqual({});
     });
 
     it('sem a prop (servidor antigo) não há caixa', () => {
         expect(mountConfirmed(undefined).find('[data-testid="consolidate-final"]').exists()).toBe(false);
+    });
+
+    it('«Publicar confirmadas» pede confirmação, diz quantas e o que acontece, e «Cancelar» não publica nada', async () => {
+        routerPost.mockReset();
+        const wrapper = mountConfirmed(null);
+
+        await publishButton(wrapper).trigger('click');
+        await flushPromises();
+
+        expect(routerPost).not.toHaveBeenCalled();
+        const dialog = document.body.querySelector('[data-testid="publish-dialog"]')!;
+        expect(dialog.textContent).toContain('Publicar 1 classificação?');
+        expect(dialog.textContent).toContain('A classificação confirmada de «1.º Semestre» passa a publicada, exceto se o aluno tiver elementos de avaliação em revisão.');
+        expect(dialog.textContent).toContain('só se altera por retificação');
+
+        (document.body.querySelector('[data-testid="publish-cancel"]') as HTMLElement).click();
+        await flushPromises();
+        expect(routerPost).not.toHaveBeenCalled();
+    });
+
+    it('com a unidade terminada, o diálogo diz que publicar consolida o momento final', async () => {
+        document.body.innerHTML = '';
+        const wrapper = mountConfirmed({ state: 'automatic', unit_label: '1.º Semestre' });
+
+        await publishButton(wrapper).trigger('click');
+        await flushPromises();
+
+        const text = document.body.querySelector('[data-testid="publish-consequences"]')!.textContent;
+        expect(text).toContain('O momento final de «1.º Semestre» fica consolidado.');
+        expect(text).toContain('elementos de avaliação em revisão');
     });
 });
 

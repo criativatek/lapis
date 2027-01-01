@@ -39,6 +39,7 @@ import { useClassAccess } from '@/composables/useClassAccess';
 import { withoutYearWord } from '@/lib/gradeLevel';
 import { findPossibleStudents } from '@/lib/possibleStudents';
 import type { PossibleStudent } from '@/lib/possibleStudents';
+import { pendingTask, rememberPendingTask, storageOwner } from '@/lib/profileRequirement';
 import { statusToneClasses } from '@/lib/statusTone';
 import { preparePhotoForUpload } from '@/lib/studentPhoto';
 
@@ -318,6 +319,34 @@ const profileForm = useForm<{ assessment_profile_version_id: number | null }>({
 });
 
 const changingProfile = ref(false);
+
+/**
+ * O REGRESSO À TURMA depois de criar ou tornar disponível um perfil: a mesma tarefa em
+ * espera que o elemento de avaliação já usa (rememberPendingTask), com dono, validade de
+ * 24 h e limpeza à saída, e a faixa «Voltar…» que associa num gesto (ProfileReturnBanner).
+ * Antes, desta ligação não havia caminho de volta (ensaio transversal de 31/12/2026).
+ */
+function rememberClassForProfile(): void {
+    const owner = storageOwner((usePage().props as { auth?: Parameters<typeof storageOwner>[0] }).auth);
+    const current = pendingTask(owner);
+
+    // Já há uma tarefa desta turma com um rascunho do elemento de avaliação: não se lhe
+    // escreve por cima (com has_draft a false, «Cancelar» na faixa apagava-o sem perguntar).
+    if (current !== null && current.class_ulid === props.schoolClass.ulid && current.has_draft) {
+        return;
+    }
+
+    rememberPendingTask(
+        {
+            class_ulid: props.schoolClass.ulid,
+            class_label: props.schoolClass.label,
+            return_label: `Voltar à turma ${props.schoolClass.label}`,
+            return_url: `/classes/${props.schoolClass.ulid}`,
+            has_draft: false,
+        },
+        owner,
+    );
+}
 
 // O seletor separa os perfis em grupos, pela ordem em que o servidor os dá.
 const profileGroups = computed(() => {
@@ -1364,11 +1393,23 @@ const shortcutGroups = computed(() =>
                     para as propostas até serem associados aos domínios do novo
                     perfil. Depois da mudança, pode associá-los de uma só vez numa página própria.
                 </p>
+                <!-- Só há perfis de outras disciplinas: o caminho para criar um desta, com
+                     o regresso à turma (ensaio de 31/12/2026). -->
+                <p
+                    v-if="canManageProfiles && !availableProfiles.some((profile) => profile.same_subject)"
+                    class="basis-full text-xs"
+                    data-test="no-same-subject-profile"
+                >
+                    Ainda não há um perfil de {{ schoolClass.subject }} disponível.
+                    <Link href="/assessment-profiles" class="font-medium underline" data-test="profiles-from-class" @click="rememberClassForProfile">Criar ou reutilizar um perfil</Link>
+                </p>
             </form>
             <p v-else-if="canUpdate" class="text-xs" data-test="no-available-profiles">
                 Não há perfis disponíveis para este ano letivo nem para {{ schoolClass.subject }}<template v-if="profilesInPreparation"> (há perfis ainda em preparação)</template>.
                 <template v-if="canManageProfiles">
-                    <Link href="/assessment-profiles" class="font-medium underline">
+                    <!-- Ao sair por aqui fica uma tarefa em espera: depois de «Tornar disponível»,
+                         a faixa oferece o regresso à turma (ensaio de 31/12/2026). -->
+                    <Link href="/assessment-profiles" class="font-medium underline" data-test="profiles-from-class" @click="rememberClassForProfile">
                         {{ profilesInPreparation ? 'Tornar um perfil disponível' : 'Criar ou reutilizar um perfil' }}
                     </Link>
                 </template>

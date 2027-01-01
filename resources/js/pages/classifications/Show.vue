@@ -11,6 +11,7 @@ import FinalUnitNotice from '@/components/results/FinalUnitNotice.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote } from '@/lib/decidedValue';
 import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading, staleProposalReason } from '@/lib/finalClassification';
@@ -209,7 +210,53 @@ function propose(): void {
     );
 }
 
+/**
+ * PUBLICAR PEDE CONFIRMAÇÃO. Depois de publicada, uma classificação só muda por
+ * retificação, com motivo e histórico — e o botão publicava logo ao primeiro clique
+ * (ensaio transversal de 31/12/2026). O diálogo diz quantas, de que período e o que
+ * acontece a seguir; só «Publicar» do diálogo envia.
+ */
+const publishDialogOpen = ref(false);
+
+const publishTitle = computed(() =>
+    confirmedCount.value === 1 ? 'Publicar 1 classificação?' : `Publicar ${confirmedCount.value} classificações?`,
+);
+
+const publishConsequences = computed(() => {
+    const period = selectedPeriod.value?.label ?? '';
+    const lines = [
+        // O servidor retém as de quem tem elementos de avaliação em revisão (PublishClassifications):
+        // a exceção vai na mesma frase, para a primeira linha não prometer um número que não cumpre.
+        confirmedCount.value === 1
+            ? `A classificação confirmada de «${period}» passa a publicada, exceto se o aluno tiver elementos de avaliação em revisão.`
+            : `As ${confirmedCount.value} classificações confirmadas de «${period}» passam a publicadas, exceto as de alunos com elementos de avaliação em revisão.`,
+        'Depois de publicada, uma classificação só se altera por retificação, com motivo e histórico.',
+    ];
+
+    if (pending.value > 0) {
+        lines.push(pending.value === 1 ? 'A proposta por confirmar não é publicada.' : `As ${pending.value} propostas por confirmar não são publicadas.`);
+    }
+
+    // Com a unidade já terminada («automatic»), publicar consolida o momento final sempre
+    // (ConsolidateAssessmentMoment::onClassificationsPublished); a meio, só com a caixa marcada.
+    if (props.finalMoment?.state === 'automatic' || (offersEarlyFinal.value && consolidateFinal.value)) {
+        lines.push(`O momento final de «${props.finalMoment?.unit_label ?? ''}» fica consolidado.`);
+    }
+
+    return lines;
+});
+
+function askToPublish(): void {
+    if (selectedPeriod.value === null || confirmedCount.value === 0) {
+        return;
+    }
+
+    publishDialogOpen.value = true;
+}
+
 function publish(): void {
+    publishDialogOpen.value = false;
+
     if (selectedPeriod.value === null || confirmedCount.value === 0) {
         return;
     }
@@ -353,7 +400,7 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                     class="text-sm text-primary hover:underline inline-flex min-h-11 items-center md:min-h-0"
                     data-test="link-analysis"
                 >
-                    Análise da turma →
+                    Acompanhamento da turma →
                 </Link>
                 <Link
                     :href="`/classes/${schoolClass.ulid}/results/quadro-sintese`"
@@ -405,7 +452,8 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                         v-if="confirmedCount > 0"
                         type="button"
                         :disabled="publishing"
-                        @click="publish"
+                        data-testid="publish-confirmed"
+                        @click="askToPublish"
                     >
                         <Send class="size-4" />
                         Publicar confirmadas ({{ confirmedCount }})
@@ -420,6 +468,30 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                     </Button>
                 </div>
             </div>
+
+            <Dialog :open="publishDialogOpen" @update:open="(open: boolean) => (publishDialogOpen = open)">
+                <DialogContent class="max-w-lg" data-testid="publish-dialog">
+                    <DialogHeader>
+                        <DialogTitle>{{ publishTitle }}</DialogTitle>
+                        <!-- As consequências SÃO a descrição do diálogo: é o que o leitor de ecrã lê
+                             ao abrir, e não só «Confirme antes de publicar». -->
+                        <DialogDescription as-child class="space-y-1.5 rounded-md bg-muted/40 p-3 text-foreground">
+                            <ul data-testid="publish-consequences">
+                                <li v-for="line in publishConsequences" :key="line">{{ line }}</li>
+                            </ul>
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter class="gap-2">
+                        <Button type="button" variant="secondary" class="min-h-11" data-testid="publish-cancel" @click="publishDialogOpen = false">
+                            Cancelar
+                        </Button>
+                        <Button type="button" class="min-h-11" :disabled="publishing" data-testid="publish-confirm" @click="publish">
+                            <Send class="size-4" />
+                            Publicar
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             <!-- An accept/confirm that fails (stale proposal, already confirmed)
                  comes back with an error but no editor open — show it here so the

@@ -223,7 +223,18 @@ class FinalSynthesisComposer implements SectionComposer
         $average = Phrase::percentage($summary['primary_average'] ?? null);
         $success = is_array($summary['success'] ?? null) ? $summary['success'] : [];
         $placed = (int) ($success['placed'] ?? 0);
+        $without = (int) ($success['without_classification'] ?? 0);
         $rate = Phrase::percentage($success['rate'] ?? null);
+
+        // A TAXA LEVA A COBERTURA CONSIGO. «Uma taxa de sucesso de 100%» com dois de
+        // nove alunos classificados é verdadeira e engana quem só lê a última página:
+        // a «Síntese da avaliação global» já fazia a ressalva, a síntese final não
+        // (ensaio transversal de 31/12/2026). O valor não muda; muda o que o rodeia.
+        $coverage = $without > 0
+            ? ', calculada apenas sobre '
+                .Phrase::count($placed, 'aluno com classificação atribuída', 'alunos com classificação atribuída')
+                .' ('.Phrase::count($without, 'aluno ainda sem classificação', 'alunos ainda sem classificação').')'
+            : '';
 
         // Nothing to recap is not a paragraph saying there is nothing to
         // recap — the sections above already said so, once (§41).
@@ -240,7 +251,7 @@ class FinalSynthesisComposer implements SectionComposer
             $average !== null && $placed > 0 ? 'e' : null,
             $placed === 0 || $rate === null
                 ? null
-                : 'uma taxa de sucesso de '.$rate,
+                : 'uma taxa de sucesso de '.$rate.$coverage,
         );
 
         // THREE SENTENCES AT MOST, AND EACH ONE OMISSIBLE ON ITS OWN. Nothing
