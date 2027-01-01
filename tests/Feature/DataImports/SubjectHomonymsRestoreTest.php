@@ -308,6 +308,94 @@ class SubjectHomonymsRestoreTest extends TestCase
     }
 
     #[Test]
+    public function what_already_exists_still_counts_for_the_exclusion_so_a_new_class_is_asked_not_guessed(): void
+    {
+        // Na própria conta: a 7.º A (MAT7) e o perfil da 8.º (MAT8) já existem; a 8.º C chega com outra identidade
+        // (como se tivesse sido apagada), e há uma sequência na MAT8. A MAT7 está explicada pela 7.º A: a 8.º C não
+        // pode ser atribuída à MAT7 por exclusão — pergunta-se.
+        $this->bothInUse(sequenceOn: 'MAT8');
+        $json = $this->older($this->export(), 62);
+        foreach ($json['classes'] as $index => $row) {
+            if ($row['label'] === '8.º C') {
+                $old = $row['ulid'];
+                $json['classes'][$index]['ulid'] = '01JZZZZZZZZZZZZZZZZZZZZZZX';
+                $json['classes'][$index]['label'] = '8.º C (reposta)';
+                foreach ($json['enrollments'] as $enrollmentIndex => $enrollment) {
+                    if ($enrollment['class_ulid'] === $old) {
+                        $json['enrollments'][$enrollmentIndex]['class_ulid'] = '01JZZZZZZZZZZZZZZZZZZZZZZX';
+                    }
+                }
+            }
+        }
+        $import = $this->upload($json, $this->teacher, $this->source);
+        $plan = $this->plan($import, $this->teacher, $this->source);
+
+        $this->assertSame(1, $plan['subject_pending']);
+        $set = $plan['subject_ambiguities'][0]['components'][0];
+        $this->assertSame('8.º C (reposta)', $set['classes'][0]['label']);
+        $this->assertNull($set['automatic']);
+    }
+
+    #[Test]
+    public function a_homonym_nothing_uses_is_not_recreated_when_everything_else_already_exists(): void
+    {
+        // Na própria conta, tudo existe; a «Matemática» MAT8 sem uso foi apagada depois da cópia. Restaurar não a
+        // recria vazia.
+        $this->bothInUse(withEighth: false, sequenceOn: 'MAT8');
+        $json = $this->older($this->export(), 62);
+        $json['lesson_sequences'] = [];
+        $this->inOrganization($this->source, function (): void {
+            LessonSequence::query()->delete();
+            Subject::query()->where('code', 'MAT8')->delete();
+        });
+        $import = $this->upload($json, $this->teacher, $this->source);
+        $plan = $this->plan($import, $this->teacher, $this->source);
+
+        $this->assertSame([], $plan['subject_ambiguities']);
+        $this->assertNotSame('new', collect($plan['rows']['subjects'])->firstWhere('code', 'MAT8')['classification'] ?? 'ausente');
+    }
+
+    #[Test]
+    public function a_version_sharing_a_domain_with_a_conflicting_one_never_makes_the_profile_impossible(): void
+    {
+        // Na disciplina antiga (MAT8): v1 com «Conhecimentos» e «Números», v2 só com «Números» (partilhado). Depois
+        // o perfil mudou para a MAT7: v3 (atual) com «Conhecimentos» e «Raciocínio». A v1 e a v2 ficam juntas, à
+        // parte; o perfil fica com a v3 — e há sempre uma escolha que restaura tudo.
+        $this->bothInUse(withEighth: false);
+        $this->inOrganization($this->source, function (): void {
+            $profile = AssessmentProfile::query()->where('name', 'Matemática 7.º ano')->sole();
+            $current = AssessmentProfileVersion::query()->where('assessment_profile_id', $profile->id)->sole();
+            DB::table('assessment_profile_versions')->where('id', $current->id)->update(['version_number' => 3]);
+            $eighth = Subject::query()->where('code', 'MAT8')->sole();
+            $legacy = Domain::create(['subject_id' => $eighth->id, 'name' => 'Conhecimentos', 'code' => 'CONHECIMENTOS', 'sequence' => 1, 'is_active' => true]);
+            $numbers = Domain::create(['subject_id' => $eighth->id, 'name' => 'Números', 'code' => 'NUMEROS', 'sequence' => 2, 'is_active' => true]);
+            foreach ([1 => [$legacy, $numbers], 2 => [$numbers]] as $number => $domains) {
+                $version = $current->fresh()->replicate(['ulid', 'active_flag'])->forceFill(['version_number' => $number, 'status' => 'superseded']);
+                $version->save();
+                foreach ($domains as $sequence => $domain) {
+                    DB::table('profile_version_domains')->insert(['assessment_profile_version_id' => $version->id, 'domain_id' => $domain->id, 'weight_percent' => $domains === [$numbers] ? 100 : 50, 'sequence' => $sequence + 1, 'created_at' => now(), 'updated_at' => now()]);
+                }
+            }
+        });
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($this->older($this->export(), 62), $owner, $destination);
+        $group = $this->plan($import, $owner, $destination)['subject_ambiguities'][0];
+
+        $loose = collect($group['components'])->filter(fn (array $set): bool => $set['classes'] === [] && $set['profiles'] === [])->values();
+        $this->assertCount(1, $loose);
+        $this->assertSame(['Conhecimentos', 'Números'], collect($loose[0]['domains'])->sort()->values()->all());
+        $answers = ['7.º A' => 'MAT7', 'perfil:Matemática 7.º ano' => 'MAT7'];
+        foreach ($group['components'] as $set) {
+            if ($set['classes'] === [] && $set['profiles'] === []) {
+                $answers['domínio:'.$set['domains'][0]] = 'MAT8';
+            }
+        }
+        $this->choose($import, $owner, $destination, $group, $answers);
+        $plan = $this->plan($import, $owner, $destination);
+        $this->assertSame([], $plan['subject_ambiguities'][0]['problems'], 'O perfil nunca fica impossível de restaurar.');
+    }
+
+    #[Test]
     public function a_draft_version_with_renamed_domains_stays_with_its_profile(): void
     {
         // A versão ativa tem «Conhecimentos» e «Raciocínio»; um rascunho mudou-lhes o nome (domínios novos na mesma

@@ -150,28 +150,28 @@ final class SubjectAmbiguity
             $sets = [];
 
             // 1.ª regra: um conjunto com elementos que já existem nesta conta é da disciplina deles.
-            foreach ($this->sets($groupElements, $canonical) as $set) {
-                // Tudo o que o conjunto tem já existe na conta: nada dele é escrito, e nada há a decidir.
-                $allExisting = collect($set)->every(fn (array $element): bool => isset($existingSubjects[$element['domain'].':'.$element['ulid']]));
+            $exclusionSafe = $fileComplete;
 
-                if ($allExisting) {
-                    continue;
+            foreach ($this->sets($groupElements, $canonical) as $set) {
+                // Tudo o que o conjunto tem já existe na conta: nada dele é escrito e nada há a perguntar — mas conta
+                // para as regras (o que explica, e com que pode colidir). Se os seus elementos apontam para mais do que
+                // uma disciplina, não se sabe o que explica: a exclusão deixa de ser segura neste nome.
+                $hidden = collect($set)->every(fn (array $element): bool => isset($existingSubjects[$element['domain'].':'.$element['ulid']]));
+                $automatic = $this->byExisting($set, $candidates, $existingSubjects);
+
+                if ($hidden && $automatic === null) {
+                    $exclusionSafe = false;
                 }
 
-                $automatic = $this->byExisting($set, $candidates, $existingSubjects);
                 $sets[] = [
                     'key' => $this->key('elements', implode(',', array_map(fn (array $element): string => $element['domain'].':'.$element['ulid'], $set))),
-                    'elements' => $set, 'automatic' => $automatic, 'reason' => $automatic === null ? null : 'existing',
+                    'elements' => $set, 'automatic' => $automatic, 'reason' => $automatic === null ? null : 'existing', 'hidden' => $hidden,
                 ];
             }
 
-            if ($sets === []) {
-                continue;
-            }
-
             // 2.ª regra, por exclusão (só com o ficheiro completo; ver o cabeçalho).
-            if ($fileComplete) {
-                $unresolved = array_keys(array_filter($sets, fn (array $set): bool => $set['automatic'] === null));
+            if ($exclusionSafe) {
+                $unresolved = array_keys(array_filter($sets, fn (array $set): bool => $set['automatic'] === null && ! $set['hidden']));
                 $claimed = array_filter(array_column($sets, 'automatic'));
                 $mustBeUsed = array_values(array_filter($fromFile, fn (array $row): bool => ! isset($referencedBySequences[(string) $row['ulid']]) && ! in_array('file:'.$row['ulid'], $claimed, true)));
 
@@ -184,6 +184,12 @@ final class SubjectAmbiguity
             $resolution = [];
 
             foreach ($sets as $index => $set) {
+                if ($set['hidden']) {
+                    $resolution[$index] = $set['automatic'];
+
+                    continue;
+                }
+
                 $chosen = $choices[$groupKey][$set['key']] ?? null;
                 // Uma escolha explícita prevalece sobre a automática (só existe quando o conjunto foi mostrado com
                 // opções, depois de uma junção impossível).
@@ -225,6 +231,16 @@ final class SubjectAmbiguity
             foreach ($sets as $index => $set) {
                 $choice = $resolution[$index];
 
+                // Um conjunto que já existe todo na conta: explica a disciplina dele, e nada mais (não se escreve, não
+                // se pergunta, não se mostra).
+                if ($set['hidden']) {
+                    if ($choice !== null) {
+                        $chosenCandidates[$choice] = true;
+                    }
+
+                    continue;
+                }
+
                 if ($choice === null) {
                     $pending++;
                 } else {
@@ -258,12 +274,17 @@ final class SubjectAmbiguity
 
             // Uma disciplina do ficheiro que nenhum conjunto ficou a usar (e que nenhuma sequência nem medida aponta)
             // não é criada — só depois de tudo decidido, para a pré-visualização não anunciar o que a escolha muda.
-            $groupPending = collect($resolution)->contains(fn (?string $choice): bool => $choice === null);
+            $groupPending = collect($sets)->contains(fn (array $set, int $index): bool => $resolution[$index] === null);
 
             foreach ($groupPending ? [] : $fromFile as $row) {
                 if (! isset($chosenCandidates['file:'.$row['ulid']]) && ! isset($referencedBySequences[(string) $row['ulid']]) && ! isset($referencedByMeasures[(string) $row['ulid']])) {
                     $unused[] = (string) $row['ulid'];
                 }
+            }
+
+            // Só se mostra um nome com alguma coisa a restaurar.
+            if ($components === []) {
+                continue;
             }
 
             $groups[] = [
@@ -493,36 +514,51 @@ final class SubjectAmbiguity
             }
         }
 
-        foreach ($versionsOfProfile as $profile => $versions) {
-            // Da versão mais recente para trás: cada versão junta-se ao perfil enquanto não trouxer um domínio com um
-            // código que o perfil já tem noutro domínio; só a que conflitua (e as que dela dependem) fica à parte.
-            usort($versions, fn (string $left, string $right): int => ($numberOf[$right] ?? 0) <=> ($numberOf[$left] ?? 0));
-            $codesWithProfile = [];
-
-            foreach ($versions as $version) {
-                $domainUlids = $domainsOfVersion[$version];
-
-                foreach ($domainUlids as $domainUlid) {
-                    $union('domains:'.$domainUlids[0], 'domains:'.$domainUlid);
-                }
-
-                $conflicts = collect($domainUlids)->contains(fn (string $ulid): bool => isset($codesWithProfile[$codeOf[$ulid] ?? $ulid]) && $codesWithProfile[$codeOf[$ulid] ?? $ulid] !== $ulid);
-
-                if ($conflicts && ($latestVersion[$profile] ?? null) !== $version) {
-                    continue;
-                }
-
-                $union('assessment_profiles:'.$profile, 'domains:'.$domainUlids[0]);
-
-                foreach ($domainUlids as $domainUlid) {
-                    $codesWithProfile[$codeOf[$domainUlid] ?? $domainUlid] = $domainUlid;
-                }
+        // 1.º: os domínios de cada versão entre si, e cada domínio com o seu pai (pertencem à mesma disciplina).
+        foreach ($domainsOfVersion as $domainUlids) {
+            foreach ($domainUlids as $domainUlid) {
+                $union('domains:'.$domainUlids[0], 'domains:'.$domainUlid);
             }
         }
 
         foreach ($canonical['domains'] ?? [] as $domain) {
             if (is_array($domain) && is_string($domain['ulid'] ?? null) && is_string($domain['parent_domain_ulid'] ?? null)) {
                 $union('domains:'.$domain['ulid'], 'domains:'.$domain['parent_domain_ulid']);
+            }
+        }
+
+        // 2.º: da versão mais recente para trás, o perfil junta-se ao conjunto dos domínios de cada versão enquanto
+        // esse conjunto INTEIRO não trouxer um código que o perfil já tem noutro domínio.
+        foreach ($versionsOfProfile as $profile => $versions) {
+            usort($versions, fn (string $left, string $right): int => ($numberOf[$right] ?? 0) <=> ($numberOf[$left] ?? 0));
+            $codesWithProfile = [];
+
+            foreach ($versions as $version) {
+                $first = 'domains:'.$domainsOfVersion[$version][0];
+
+                if (! isset($byKey[$first])) {
+                    continue;
+                }
+
+                $root = $find($first);
+                $component = array_values(array_filter(array_keys($byKey), fn (string $key): bool => str_starts_with($key, 'domains:') && $find($key) === $root));
+                $conflicts = collect($component)->contains(function (string $key) use ($codeOf, $codesWithProfile): bool {
+                    $ulid = substr($key, strlen('domains:'));
+                    $code = $codeOf[$ulid] ?? $ulid;
+
+                    return isset($codesWithProfile[$code]) && $codesWithProfile[$code] !== $ulid;
+                });
+
+                if ($conflicts && ($latestVersion[$profile] ?? null) !== $version) {
+                    continue;
+                }
+
+                $union('assessment_profiles:'.$profile, $first);
+
+                foreach ($component as $key) {
+                    $ulid = substr($key, strlen('domains:'));
+                    $codesWithProfile[$codeOf[$ulid] ?? $ulid] = $ulid;
+                }
             }
         }
 

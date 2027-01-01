@@ -283,6 +283,26 @@ describe('SubjectHomonymsDialog', () => {
                 ) as HTMLInputElement
             ).checked,
         ).toBe(true);
+
+        // «Não restaurar» na turma é uma escolha dela: mudar o perfil já não a altera.
+        (
+            find(
+                '[data-test="subject-choice-elements-1-skip"]',
+            ) as HTMLInputElement
+        ).click();
+        (
+            find(
+                '[data-test="subject-choice-elements-3-file:B"]',
+            ) as HTMLInputElement
+        ).click();
+        await flushPromises();
+        expect(
+            (
+                find(
+                    '[data-test="subject-choice-elements-1-skip"]',
+                ) as HTMLInputElement
+            ).checked,
+        ).toBe(true);
     });
 
     it('os domínios de uma versão anterior dizem de onde vêm e não podem ficar de fora', async () => {
@@ -303,9 +323,8 @@ describe('SubjectHomonymsDialog', () => {
         const text =
             find('[data-test="subject-set-elements-4"]')?.textContent ?? '';
 
-        expect(text).toContain(
-            'Perfil «Matemática 7.º ano», versão 1',
-        );
+        expect(text).toContain('Perfil «Matemática 7.º ano», versão 1');
+        expect(text).toContain('não podem ficar de fora');
         expect(find('[data-test="subject-choice-elements-4-skip"]')).toBeNull();
     });
 

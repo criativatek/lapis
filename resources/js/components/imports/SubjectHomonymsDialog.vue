@@ -93,10 +93,16 @@ function initialChoices(): Record<string, Record<string, string>> {
 }
 
 const choices = ref(initialChoices());
+
+// As turmas cuja disciplina foi sugerida pelo perfil e que a professora ainda não mexeu.
+const suggested = ref<Record<string, true>>({});
+
 watch(
     () => props.groups,
     () => {
         choices.value = initialChoices();
+        // O que veio do servidor já é uma escolha guardada, não uma sugestão.
+        suggested.value = {};
     },
 );
 
@@ -166,8 +172,6 @@ function setTitle(set: SubjectSet): string {
  * Escolher a disciplina de um perfil sugere a mesma às turmas que o usam e ainda não têm escolha —
  * a professora pode sempre mudá-la (nada se junta por dedução no servidor).
  */
-// As turmas cuja disciplina foi sugerida pelo perfil e que a professora ainda não mexeu.
-const suggested = ref<Record<string, true>>({});
 
 function suggestForClasses(
     group: SubjectAmbiguityGroup,
@@ -179,6 +183,18 @@ function suggestForClasses(
     const chosen = choices.value[group.key]?.[set.key];
 
     if (profileKeys.length === 0 || !chosen) {
+        return;
+    }
+
+    // O perfil fica de fora: as turmas só com a sugestão dele voltam a ficar por escolher.
+    if (chosen === SKIP) {
+        for (const other of group.components) {
+            if (suggested.value[`${group.key}/${other.key}`]) {
+                delete choices.value[group.key][other.key];
+                delete suggested.value[`${group.key}/${other.key}`];
+            }
+        }
+
         return;
     }
 
@@ -320,8 +336,9 @@ function save(): void {
                             >
                         </li>
                         <li v-if="(set.context ?? []).length > 0">
-                            Uma versão deste perfil com outra disciplina: tem de
-                            ficar numa disciplina.
+                            Estes domínios são de uma versão deste perfil que
+                            usava outra disciplina. Indique qual; não podem
+                            ficar de fora.
                         </li>
                         <li v-if="set.domains.length > 0">
                             Domínios: {{ set.domains.join(', ') }}
@@ -374,6 +391,10 @@ function save(): void {
                                 :name="`${group.key}-${set.key}`"
                                 :value="SKIP"
                                 :data-test="`subject-choice-${set.key}-skip`"
+                                @change="
+                                    touched(group, set);
+                                    suggestForClasses(group, set);
+                                "
                             />
                             <span class="text-sm">
                                 Não restaurar estes elementos
