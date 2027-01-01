@@ -32,6 +32,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 ### Alterado
 
 - **Autor na auditoria da organização.** Pagamentos registados, anulados ou reembolsados, condição comercial, lugares e códigos, alterações de plano e de subscrição e a restante administração da conta feita pela plataforma aparecem «por Lapispro»; o início e o fim de um acesso técnico, «por Suporte técnico Lapispro». O autor real continua registado no trilho e no Backoffice. Os utilizadores e responsáveis da organização continuam identificados pelo nome. Sem migrações.
+- **Acesso técnico.** O que é feito em acesso técnico aparece como «Suporte técnico Lapispro» também no histórico de alunos que saíram e em «Trabalho de outros professores»; os resumos dizem «acesso técnico».
+- **Limpezas automáticas.** A libertação de um lugar ou de uma reserva caducada fica sem autor, em vez de ficar em nome de quem tinha sessão aberta.
 
 ## [0.335.23] — 2027-01-01
 

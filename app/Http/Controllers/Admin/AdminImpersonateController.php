@@ -50,7 +50,7 @@ class AdminImpersonateController extends Controller
         $this->audit(
             $organization,
             'admin.impersonation_started',
-            EndSupportSession::summary('Impersonação iniciada de', $target->email),
+            EndSupportSession::summary('Acesso técnico iniciado à conta', $target->email),
             [
                 'category' => $validated['category'],
                 'ticket_reference' => $validated['ticket_reference'] ?? null,

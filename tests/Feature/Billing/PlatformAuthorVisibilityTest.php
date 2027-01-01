@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBenefitType;
 use App\Models\VoucherRedemption;
+use App\Services\Audit\AuditLog;
 use App\Support\Audit\PlatformAuthorship;
 use App\Support\Commercial\FounderSeats;
 use App\Support\Tenancy\CurrentOrganization;
@@ -134,6 +135,13 @@ class PlatformAuthorVisibilityTest extends TestCase
             'commercial.payment_voided',
             'commercial.payment_recorded',
             'commercial.voucher_confirmed',
+        );
+        // O Backoffice não lista a confirmação do voucher; o autor dela está no trilho.
+        $this->assertBackofficeShowsTheAdmin(
+            'commercial.expired_request_confirmed',
+            'commercial.founder_seat_confirmed',
+            'commercial.payment_voided',
+            'commercial.payment_recorded',
         );
     }
 
@@ -320,5 +328,152 @@ class PlatformAuthorVisibilityTest extends TestCase
             4990,
             Carbon::now()->addDays(15)->endOfDay(),
         ));
+    }
+
+    #[Test]
+    public function privacy_acts_of_the_operator_read_lapispro_and_those_of_the_owner_keep_the_name(): void
+    {
+        app(CurrentOrganization::class)->runFor($this->organization, function (): void {
+            $audit = app(AuditLog::class);
+
+            foreach (['privacy.student_erased', 'privacy.student_unit_deleted', 'privacy.exports_purged'] as $event) {
+                $audit->record($event, null, $this->admin, 'Apagamento assistido.');
+            }
+
+            $audit->record('privacy.usage_metrics_opted_out', $this->owner, $this->owner, 'Oposição registada.');
+        });
+
+        $this->assertReadsAsPlatform('privacy.student_erased', 'privacy.student_unit_deleted', 'privacy.exports_purged');
+        $this->assertSame($this->owner->name, $this->authorOf('privacy.usage_metrics_opted_out'));
+    }
+
+    #[Test]
+    public function a_later_change_of_status_or_membership_does_not_change_a_platform_act(): void
+    {
+        app(ReleaseVoucherRedemption::class)->release($this->reservedVoucher(), $this->organization, 'Código desativado.', $this->admin);
+
+        $this->assertTrue($this->trail('commercial.voucher_reservation_released')->properties[PlatformAuthorship::MARK]);
+
+        $this->organization->members()->attach($this->admin, ['joined_at' => now()]);
+        $this->assertSame(PlatformAuthorship::AUTHOR, $this->authorOf('commercial.voucher_reservation_released'));
+
+        $this->organization->members()->detach($this->admin);
+        $this->admin->forceFill(['is_platform_admin' => false])->save();
+        $this->assertSame(PlatformAuthorship::AUTHOR, $this->authorOf('commercial.voucher_reservation_released'));
+    }
+
+    #[Test]
+    public function a_later_change_of_status_or_membership_does_not_change_a_users_act(): void
+    {
+        $colleague = User::factory()->create(['name' => 'Colega da Escola']);
+        $this->organization->members()->attach($colleague, ['joined_at' => now()]);
+
+        app(FounderSeats::class)->claim($this->organization, null, $colleague);
+
+        $colleague->forceFill(['is_platform_admin' => true])->save();
+        $this->organization->members()->detach($colleague);
+
+        $this->assertSame('Colega da Escola', $this->authorOf('commercial.founder_seat_claimed'));
+    }
+
+    #[Test]
+    public function a_backoffice_act_is_the_platforms_even_when_the_admin_belongs_to_the_organization(): void
+    {
+        $this->organization->members()->attach($this->admin, ['joined_at' => now()]);
+        $pending = $this->recordPayment(PaymentStatus::Pending);
+
+        $this->actingAs($this->admin)->post('/admin/commercial/payments/'.$pending->ulid.'/void', ['reason' => 'Registado em duplicado.'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(PlatformAuthorship::AUTHOR, $this->authorOf('commercial.payment_voided'));
+    }
+
+    #[Test]
+    public function rows_without_the_mark_are_still_judged_by_who_the_author_is(): void
+    {
+        $byAdmin = new AuditEvent(['event' => 'commercial.payment_voided', 'properties' => []]);
+        $byAdmin->setRelation('causer', $this->admin);
+        $byOwner = new AuditEvent(['event' => 'commercial.payment_voided', 'properties' => []]);
+        $byOwner->setRelation('causer', $this->owner);
+
+        $this->assertTrue(PlatformAuthorship::isPlatformAct($byAdmin, [$this->owner->id]));
+        $this->assertFalse(PlatformAuthorship::isPlatformAct($byOwner, [$this->owner->id]));
+    }
+
+    #[Test]
+    public function an_expired_seat_swept_during_another_organizations_request_has_no_author(): void
+    {
+        app(FounderSeats::class)->claim($this->organization, null, $this->owner);
+        [$other, $otherOwner] = $this->anotherOrganization();
+
+        $this->travelTo(Carbon::parse('2026-08-01 10:00'));
+        $this->actingAs($otherOwner);
+        app(FounderSeats::class)->claim($other, null, $otherOwner);
+
+        $released = $this->trail('commercial.founder_seat_released');
+        $this->assertSame($this->organization->id, $released->organization_id);
+        $this->assertNull($released->causer_id);
+    }
+
+    #[Test]
+    public function a_stale_voucher_reservation_cleared_by_another_organization_has_no_author(): void
+    {
+        $redemption = $this->reservedVoucher();
+        $voucher = $redemption->voucher()->firstOrFail();
+        [$other, $otherOwner] = $this->anotherOrganization();
+
+        $this->travelTo(Carbon::parse('2026-08-01 10:00'));
+        $this->actingAs($otherOwner);
+        app(CurrentOrganization::class)->runFor($other, fn () => app(RedeemVoucher::class)->reserve(
+            $voucher, $other, $otherOwner, Plan::where('key', 'pro')->firstOrFail(), 4990, Carbon::now()->addDays(15),
+        ));
+
+        $expired = $this->trail('commercial.voucher_reservation_expired');
+        $this->assertSame($this->organization->id, $expired->organization_id);
+        $this->assertNull($expired->causer_id);
+    }
+
+    #[Test]
+    public function an_old_cleanup_row_with_the_wrong_author_shows_no_name(): void
+    {
+        $stranger = User::factory()->create(['name' => 'Comprador de Outra Escola']);
+
+        app(CurrentOrganization::class)->runFor($this->organization, function () use ($stranger): void {
+            $audit = app(AuditLog::class);
+            $audit->record('commercial.voucher_reservation_expired', null, $stranger, 'Reserva caducada.');
+            $audit->record('commercial.founder_seat_released', null, $stranger, 'Reserva caducada.', ['reason' => 'reservation_expired']);
+        });
+
+        $this->assertNull($this->authorOf('commercial.voucher_reservation_expired'));
+        $this->assertNull($this->authorOf('commercial.founder_seat_released'));
+    }
+
+    #[Test]
+    public function old_technical_access_summaries_are_shown_without_the_internal_word(): void
+    {
+        app(CurrentOrganization::class)->runFor($this->organization, fn () => app(AuditLog::class)->record(
+            'admin.impersonation_started', null, $this->admin, 'Impersonação iniciada de alguem@example.invalid.',
+        ));
+
+        [$events] = $this->organizationActivity();
+
+        $this->assertSame('Acesso técnico iniciado à conta alguem@example.invalid.', $events->firstWhere('event', 'admin.impersonation_started')['summary']);
+    }
+
+    private function authorOf(string $event): ?string
+    {
+        [$events] = $this->organizationActivity();
+
+        return $events->firstWhere('event', $event)['causer'];
+    }
+
+    /** @return array{Organization, User} */
+    private function anotherOrganization(): array
+    {
+        $owner = User::factory()->withoutOrganization()->create();
+        $organization = Organization::factory()->institutional()->create(['owner_id' => $owner->id]);
+        $organization->members()->attach($owner, ['joined_at' => now()]);
+
+        return [$organization, $owner];
     }
 }

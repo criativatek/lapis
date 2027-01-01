@@ -322,19 +322,19 @@ class RedeemVoucher
         VoucherRedemption $redemption,
         string $summary,
     ): void {
-        $this->currentOrganization->runFor($organization, fn () => $this->audit->record(
-            $event,
-            $organization,
-            $actor,
-            summary: $summary,
-            properties: [
-                'voucher_code' => $voucher->code,
-                'voucher_id' => $voucher->getKey(),
-                'redemption_ulid' => $redemption->ulid,
-                'benefit_type' => $redemption->benefit_type->value,
-                'result_price_cents' => $redemption->result_price_cents,
-                'result_term_ends_at' => $redemption->result_term_ends_at?->toDateTimeString(),
-            ],
-        ));
+        $properties = [
+            'voucher_code' => $voucher->code,
+            'voucher_id' => $voucher->getKey(),
+            'redemption_ulid' => $redemption->ulid,
+            'benefit_type' => $redemption->benefit_type->value,
+            'result_price_cents' => $redemption->result_price_cents,
+            'result_term_ends_at' => $redemption->result_term_ends_at?->toDateTimeString(),
+        ];
+
+        // Sem ator é uma limpeza automática: fica sem autor, em vez de o herdar da
+        // sessão de quem por acaso a desencadeou.
+        $this->currentOrganization->runFor($organization, fn () => $actor === null
+            ? $this->audit->recordWithoutCauser($event, $organization, $summary, $properties)
+            : $this->audit->record($event, $organization, $actor, summary: $summary, properties: $properties));
     }
 }

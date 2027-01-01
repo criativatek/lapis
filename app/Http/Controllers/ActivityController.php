@@ -90,11 +90,12 @@ class ActivityController extends Controller
                 return [
                     'ulid' => $event->ulid,
                     'event' => $event->event,
-                    'summary' => $event->summary,
+                    'summary' => PlatformAuthorship::visibleSummary($event),
                     'causer' => match (true) {
-                        PlatformAuthorship::isSupportAccess($event) => PlatformAuthorship::SUPPORT_AUTHOR,
-                        $platformAct => PlatformAuthorship::AUTHOR,
+                        PlatformAuthorship::isAutomaticCleanup($event) => null,
+                        PlatformAuthorship::isSupportAccess($event),
                         $technicalAccess => PlatformAuthorship::SUPPORT_AUTHOR,
+                        $platformAct => PlatformAuthorship::AUTHOR,
                         default => $event->causer?->name,
                     },
                     'technical_access' => $technicalAccess,

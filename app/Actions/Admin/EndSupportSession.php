@@ -71,7 +71,7 @@ class EndSupportSession
                 $properties['ended_by'] = $endedBy;
             }
 
-            $this->record($organization, $technician, self::summary('Impersonação terminada de', $impersonated?->email), $properties);
+            $this->record($organization, $technician, self::summary('Acesso técnico terminado à conta', $impersonated?->email), $properties);
         }
 
         return $technician;
