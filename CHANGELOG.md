@@ -60,7 +60,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Planos: a migração de dados `2027_04_05_000100_publish_restore_in_every_plan` publica a versão seguinte de cada plano, sem alterar versões publicadas nem mover subscrições. `data_backup_restore` entra no Base; a chave nova `data_backup_history` fica no Pro e no Institucional e acompanha as exceções e concessões que nomeavam `data_backup_restore`.
 - Outras migrações: `2027_04_01_000100_add_legal_framework_code_to_characterisation_imports` e `2027_04_05_000200_add_encrypted_to_data_exports`, aditivas.
 - Variável nova, opcional: `LAPIS_WEB_SERVER_MAX_UPLOAD_MB` (vazia por omissão), para quando o limite de carregamento do servidor web é menor do que o do PHP. Publicação: confirmar no servidor a cifra AES-256 da libzip e os limites de carregamento (`docs/deployment.md`).
-- Cópia de segurança: o esquema mantém-se em 62; as imagens são entradas próprias do ficheiro e uma versão anterior ignora-as. `docs/backup-schema.md` e `docs/data-import.md` atualizados.
+- Cópia de segurança: o esquema mantém-se em 62; as imagens são entradas próprias do ficheiro, que uma versão anterior ignora se a cópia couber nos seus limites (500 entradas, 20 MB por entrada, 50 MB no total) e recusa se não couber. `docs/backup-schema.md` e `docs/data-import.md` atualizados.
 - Teste de recuperação integral do trabalho de um professor numa conta vazia, tabela a tabela.
 
 ## [0.335.23] — 2027-01-01

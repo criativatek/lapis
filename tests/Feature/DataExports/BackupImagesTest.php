@@ -3,6 +3,7 @@
 namespace Tests\Feature\DataExports;
 
 use App\Actions\DataExports\GenerateDataExport;
+use App\Actions\DataImports\WriteBackupImages;
 use App\Actions\DataImports\WritePersonalPlanning;
 use App\Http\Controllers\DataImportController;
 use App\Models\DataExport;
@@ -400,6 +401,57 @@ class BackupImagesTest extends TestCase
             ->get("/data-imports/{$import->ulid}")
             ->assertInertia(fn ($page) => $page->where('images.photos', 0)->where('images.logo', true)
                 ->where('images.kept', fn ($kept): bool => collect($kept)->contains(fn (array $entry): bool => $entry['count'] === 2 && str_contains($entry['reason'], 'ficam sem professor'))));
+    }
+
+    /**
+     * An archived class takes no change to its list: the preview says the photos stay in the file, and the
+     * restore does exactly that.
+     */
+    #[Test]
+    public function the_photos_of_an_archived_class_are_announced_as_kept_and_then_kept(): void
+    {
+        $this->inOrganization($this->source, fn () => SchoolClass::query()->get()->each(
+            fn (SchoolClass $class) => $class->forceFill(['archived_at' => now()])->save(),
+        ));
+        $file = $this->export(true);
+        [$user, $destination] = $this->newAccount();
+        $this->subscribeOrganizationTo($destination, 'pro');
+
+        $this->actingAs($user)->withSession(['organization_id' => $destination->id])->post('/data-imports', ['file' => $file])->assertSessionHasNoErrors();
+        $import = DataImport::withoutGlobalScope('organization')->where('organization_id', $destination->id)->latest('id')->firstOrFail();
+
+        $this->actingAs($user)->withSession(['organization_id' => $destination->id])
+            ->get("/data-imports/{$import->ulid}")
+            ->assertInertia(fn ($page) => $page->where('images.photos', 0)
+                ->where('images.kept', [['reason' => 'A turma fica arquivada; a fotografia fica no ficheiro.', 'count' => 2]]));
+
+        $this->confirmRestore($import, $destination, $user);
+
+        $summary = $import->fresh()->summary;
+        $this->assertSame(0, $summary['student_photos_restored']);
+        $this->assertSame(2, $summary['student_photos_kept']);
+    }
+
+    /** A class in a higher-education year is not one `write()` looks at (`inSchool()`): neither does the preview. */
+    #[Test]
+    public function the_preview_does_not_count_a_photo_through_a_higher_education_class(): void
+    {
+        [$user, $destination] = $this->newAccount();
+
+        $result = $this->inOrganization($destination, fn () => app(WriteBackupImages::class)->eligibility(
+            ['photos' => ['aluno' => 'x']],
+            [
+                'students' => [['ulid' => 'aluno', 'classification' => 'new']],
+                'enrollments' => [['ulid' => 'inscricao', 'classification' => 'new']],
+                'classes' => [['ulid' => 'turma', 'classification' => 'new', 'academic_year_ulid' => 'ano']],
+                'academic_years' => [['ulid' => 'ano', 'level' => 'higher']],
+            ],
+            ['enrollments' => [['ulid' => 'inscricao', 'student_ulid' => 'aluno', 'class_ulid' => 'turma']]],
+            $destination,
+            $user,
+        ));
+
+        $this->assertSame(0, $result['photos']);
     }
 
     #[Test]
