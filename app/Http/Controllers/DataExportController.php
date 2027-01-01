@@ -115,6 +115,8 @@ class DataExportController extends Controller
 
         $data = $request->validate([
             'protect' => ['sometimes', 'boolean'],
+            // The photos of the students and the school logo, by express choice (off by default).
+            'include_images' => ['sometimes', 'boolean'],
             // Printable ASCII only, and at most 99 characters: 7-Zip for Windows reads the password
             // in the system's code page and cuts it at 99, so «ç», «ã» or a longer phrase would
             // seal a copy that no longer opens outside the Lapispro.
@@ -134,6 +136,7 @@ class DataExportController extends Controller
         ]);
 
         $protect = (bool) ($data['protect'] ?? false);
+        $includeImages = (bool) ($data['include_images'] ?? false);
         $reusedKey = null;
 
         if ($protect) {
@@ -161,6 +164,7 @@ class DataExportController extends Controller
                 $organization,
                 $user,
                 $recoveryKey === null ? null : fn (string $plainPath): string => $this->seal($plainPath, (string) $password, $recoveryKey),
+                $includeImages,
             );
         } catch (\Throwable $exception) {
             report($exception);

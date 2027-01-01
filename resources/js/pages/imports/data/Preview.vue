@@ -311,6 +311,21 @@ const summaryGroups: {
     items: { key: string; label: string; tally?: boolean; unit?: string }[];
 }[] = [
     {
+        title: 'Fotografias e logótipo',
+        items: [
+            {
+                key: 'student_photos_restored',
+                label: 'Fotografias de alunos',
+                unit: 'reposta(s)',
+            },
+            {
+                key: 'school_logo_restored',
+                label: 'Logótipo da escola',
+                unit: 'reposto',
+            },
+        ],
+    },
+    {
         title: 'Substituídos pelos valores da cópia',
         items: [
             {
@@ -669,6 +684,8 @@ const props = defineProps<{
     areaNotices?: string[];
     /** O restauro com substituição: o que mudaria, sem os valores. */
     replacement?: Replacement | null;
+    /** As fotografias e o logótipo que a cópia traz: quantos, nunca quais. */
+    images?: { photos: number; logo: boolean; refused: number } | null;
 }>();
 
 const blocking = computed(() => props.plan?.blocking ?? []);
@@ -1843,6 +1860,29 @@ const headingDescription = computed(() => {
                         {{ message }}
                     </li>
                 </ul>
+            </div>
+
+            <div
+                v-if="props.images"
+                class="space-y-1 rounded-lg border border-border p-4 text-sm"
+                data-test="restore-images"
+            >
+                <h2 class="font-medium">Fotografias e logótipo</h2>
+                <p class="text-muted-foreground">
+                    A cópia traz {{ props.images.photos }}
+                    {{
+                        props.images.photos === 1 ? 'fotografia' : 'fotografias'
+                    }}
+                    de alunos<template v-if="props.images.logo">
+                        e o logótipo da escola</template
+                    >. Entram só nos alunos que ficam sem fotografia e numa
+                    escola sem logótipo; as que já existem não mudam.
+                    <template v-if="props.images.refused > 0"
+                        >{{ props.images.refused }} imagem(ns) ficaram de fora:
+                        não eram imagens válidas ou não correspondiam à
+                        cópia.</template
+                    >
+                </p>
             </div>
 
             <div

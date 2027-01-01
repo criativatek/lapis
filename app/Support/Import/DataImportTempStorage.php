@@ -80,6 +80,13 @@ class DataImportTempStorage
 
         $disk = Storage::disk(self::DISK);
 
+        // The images read out of the upload (`BackupImages`) go with it, whatever happens to it.
+        $images = $this->imagesDirectory($relativePath);
+
+        if ($disk->directoryExists($images)) {
+            $disk->deleteDirectory($images);
+        }
+
         if (! $disk->exists($relativePath)) {
             return $this->absenceIsProvable($relativePath)
                 ? RemovalOutcome::AlreadyAbsent
@@ -133,6 +140,16 @@ class DataImportTempStorage
         $extension = strtolower((string) pathinfo($originalFilename, PATHINFO_EXTENSION));
 
         return in_array($extension, self::SAFE_EXTENSIONS, true) ? $extension : null;
+    }
+
+    /**
+     * Where the images of an upload are kept until the import ends: next to it, named after it.
+     */
+    public function imagesDirectory(string $relativePath): string
+    {
+        $directory = dirname($relativePath);
+
+        return ($directory === '.' ? '' : $directory.'/').pathinfo($relativePath, PATHINFO_FILENAME).'-imagens';
     }
 
     public function root(): string

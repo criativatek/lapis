@@ -15,6 +15,7 @@ use App\Services\Import\Backup\ReadBackupUpload;
 use App\Services\Import\Backup\ValidateBackupPayload;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
+use App\Support\Backup\BackupImages;
 use App\Support\Backup\EncryptedBackup;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Conditions;
@@ -79,6 +80,16 @@ class DataImportController extends Controller
     public const string VALIDATION_ISSUES_KEY = 'validation_issues';
 
     /**
+     * The images read out of the upload (`BackupImages::extract()`): where each photo was kept,
+     * by student ulid, the logo, and how many were refused. Paths on the private disk, never
+     * the bytes; a key no backup collection uses, read only by `ExecuteDataImport`.
+     */
+    public const string IMAGES_KEY = 'backup_images';
+
+    /** 20 MB for a copy without images, as before, plus the images' own total. */
+    public const int MAX_UPLOAD_KILOBYTES = 20480 + BackupImages::MAX_TOTAL_BYTES / 1024;
+
+    /**
      * The domains whose records, deleted in the destination after the export, may
      * be brought back by express choice.
      *
@@ -139,7 +150,9 @@ class DataImportController extends Controller
             'file' => [
                 'required',
                 'file',
-                'max:20480',
+                // With the optional images the copy grows (BackupImages::MAX_TOTAL_BYTES on top
+                // of the 50 MB the reader allows the rest of the file).
+                'max:'.self::MAX_UPLOAD_KILOBYTES,
                 'extensions:zip,json',
                 'mimetypes:application/zip,application/x-zip-compressed,application/json,text/plain',
             ],
@@ -162,14 +175,23 @@ class DataImportController extends Controller
         $absolute = $this->storage->absolutePath($storedPath);
         $encrypted = $extension === 'zip' && EncryptedBackup::isPackage($absolute);
 
-        try {
-            $rawJson = match (true) {
-                $encrypted => $this->readProtected($absolute, (string) ($data['secret'] ?? '')),
-                $extension === 'zip' => $this->reader->readZip($absolute),
-                default => $this->reader->readJson($absolute),
-            };
+        $images = ['photos' => [], 'logo' => null, 'refused' => 0];
+        $validated = null;
 
-            $validated = $this->validator->validate($rawJson);
+        // A ZIP is read while its plain form exists (the upload itself, or the protected copy
+        // opened for a moment): the JSON, and then the images it carries (`BackupImages`), into a
+        // private directory next to the upload that goes with it.
+        $readZip = function (string $plainZip) use (&$validated, &$images, $storedPath): void {
+            $validated = $this->validator->validate($this->reader->readZip($plainZip));
+            $images = BackupImages::extract($plainZip, $this->storage->imagesDirectory($storedPath), $this->studentUlids($validated['canonical']));
+        };
+
+        try {
+            match (true) {
+                $encrypted => $this->readProtected($absolute, (string) ($data['secret'] ?? ''), $readZip),
+                $extension === 'zip' => $readZip($absolute),
+                default => $validated = $this->validator->validate($this->reader->readJson($absolute)),
+            };
         } catch (BackupValidationException $exception) {
             $this->storage->delete($storedPath);
 
@@ -177,6 +199,12 @@ class DataImportController extends Controller
             $field = $encrypted && in_array($exception->getMessage(), [BackupValidationException::secretRequired()->getMessage(), BackupValidationException::wrongSecret()->getMessage()], true) ? 'secret' : 'file';
 
             return back()->withErrors([$field => $exception->getMessage()]);
+        }
+
+        if ($validated === null) {
+            $this->storage->delete($storedPath);
+
+            return back()->withErrors(['file' => BackupValidationException::notAZipOrJson()->getMessage()]);
         }
 
         $dataImport = DataImport::create([
@@ -191,6 +219,7 @@ class DataImportController extends Controller
             'source_organization' => $validated['canonical']['organization'],
             'canonical_snapshot' => $validated['canonical'] + [
                 self::VALIDATION_ISSUES_KEY => $this->storableIssues($validated['rowIssues']),
+                self::IMAGES_KEY => $images,
             ],
             'requested_by' => $request->user()->getKey(),
             'expires_at' => now()->addHours($this->retentionPolicy->dataExportAvailabilityHours()),
@@ -214,9 +243,8 @@ class DataImportController extends Controller
      *
      * @throws BackupValidationException
      */
-    protected function readProtected(string $packagePath, #[\SensitiveParameter] string $secret): string
+    protected function readProtected(string $packagePath, #[\SensitiveParameter] string $secret, callable $read): void
     {
-
         if ($secret === '') {
             throw BackupValidationException::secretRequired();
         }
@@ -237,7 +265,7 @@ class DataImportController extends Controller
                 EncryptedBackup::open($packagePath, $plain, $secret, null);
             }
 
-            return $this->reader->readZip($plain);
+            $read($plain);
         } finally {
             if (is_file($plain)) {
                 @unlink($plain);
@@ -284,6 +312,8 @@ class DataImportController extends Controller
             'replacement' => $plan === null ? null : BuildReplacementPlan::forPreview(
                 $this->replacementPlanner->build($dataImport->canonical_snapshot ?? [], $plan['rows'], $organization, $request->user()),
             ),
+            // The images the copy carries (read at upload): how many, never which.
+            'images' => $plan === null ? null : $this->imagesSummary((array) ($dataImport->canonical_snapshot[self::IMAGES_KEY] ?? [])),
             'areaNotices' => $plan === null ? [] : $this->areaNotices($plan['counts']),
         ]);
     }
@@ -620,6 +650,36 @@ class DataImportController extends Controller
         }
 
         return $issues;
+    }
+
+    /**
+     * @param  array<string, mixed>  $images
+     * @return array{photos: int, logo: bool, refused: int}|null
+     */
+    private function imagesSummary(array $images): ?array
+    {
+        $photos = is_array($images['photos'] ?? null) ? count($images['photos']) : 0;
+        $logo = is_string($images['logo'] ?? null);
+        $refused = (int) ($images['refused'] ?? 0);
+
+        return $photos === 0 && ! $logo && $refused === 0 ? null : ['photos' => $photos, 'logo' => $logo, 'refused' => $refused];
+    }
+
+    /**
+     * @param  array<string, mixed>  $canonical
+     * @return array<string, true>
+     */
+    private function studentUlids(array $canonical): array
+    {
+        $ulids = [];
+
+        foreach (is_array($canonical['students'] ?? null) ? $canonical['students'] : [] as $student) {
+            if (is_array($student) && is_string($student['ulid'] ?? null)) {
+                $ulids[$student['ulid']] = true;
+            }
+        }
+
+        return $ulids;
     }
 
     /** Se a cópia traz anos ou registos do ensino superior. */

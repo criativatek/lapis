@@ -42,6 +42,8 @@ const exportError = computed(
 // Protected by default: the copy carries data about students, most of them minors.
 const form = useForm({
     protect: props.protectionAvailable,
+    // Off by default: the photos of students, most of them minors, would travel in the file.
+    include_images: false,
     backup_password: '',
     backup_password_confirmation: '',
     recovery_key: '',
@@ -55,7 +57,7 @@ function requestExport(): void {
                   ...data,
                   recovery_key: reuseKey.value ? data.recovery_key : '',
               }
-            : { protect: false },
+            : { protect: false, include_images: data.include_images },
     ).post('/data-exports', {
         preserveScroll: true,
         // A copy asked for WITHOUT protection: the panel of an earlier protected one must not
@@ -311,6 +313,42 @@ async function copyKey(): Promise<void> {
                         </p>
                     </div>
                 </div>
+            </div>
+
+            <div class="space-y-2 border-t border-border pt-3">
+                <div class="flex items-start gap-2">
+                    <Checkbox
+                        id="include-images"
+                        data-test="include-images"
+                        :model-value="form.include_images"
+                        @update:model-value="
+                            (checked) =>
+                                (form.include_images = checked === true)
+                        "
+                    />
+                    <Label
+                        for="include-images"
+                        class="leading-snug font-normal"
+                    >
+                        Incluir as fotografias dos alunos e o logótipo da escola
+                    </Label>
+                </div>
+                <p
+                    v-if="form.include_images"
+                    class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                    data-test="images-warning"
+                >
+                    As fotografias dos alunos, muitos deles menores, passam a
+                    circular no ficheiro, e o ficheiro fica maior.
+                    <template v-if="form.protect"
+                        >Vão protegidas com a mesma palavra-passe.</template
+                    >
+                    <strong v-else
+                        >Sem palavra-passe, quem tiver o ficheiro vê as
+                        fotografias.</strong
+                    >
+                    O logótipo só vai se for o responsável da conta.
+                </p>
             </div>
 
             <Button :disabled="form.processing" @click="requestExport">

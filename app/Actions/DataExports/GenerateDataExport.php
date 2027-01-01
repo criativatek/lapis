@@ -79,6 +79,7 @@ use App\Services\Reporting\Export\PdfRenderer;
 use App\Services\Reporting\Export\ReportDocumentBuilder;
 use App\Services\Timetable\ActivitySessionsXlsxWriter;
 use App\Support\Assessment\DecisionScale;
+use App\Support\Backup\BackupImages;
 use App\Support\ExperimentalAreas\ExperimentalAreaRecords;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
 use App\Support\Lessons\LessonOutcomeDetails;
@@ -158,7 +159,7 @@ class GenerateDataExport
      *                                                 ready — a protected copy is never downloadable in
      *                                                 the clear, not even for a moment
      */
-    public function generate(Organization $organization, User $user, ?callable $seal = null): DataExport
+    public function generate(Organization $organization, User $user, ?callable $seal = null, bool $includeImages = false): DataExport
     {
         $this->audit->record(
             'data_export.requested',
@@ -178,7 +179,7 @@ class GenerateDataExport
 
             Storage::disk('local')->makeDirectory("data-exports/{$token}");
 
-            $sheetsOmitted = $this->buildZip($absolutePath, $organization, $user);
+            $sheetsOmitted = $this->buildZip($absolutePath, $organization, $user, $includeImages);
 
             if ($seal !== null) {
                 $relativePath = $seal($relativePath);
@@ -217,7 +218,7 @@ class GenerateDataExport
     /**
      * @return bool whether the saved Pautas and the moments were left out of the file (size)
      */
-    protected function buildZip(string $absolutePath, Organization $organization, User $user): bool
+    protected function buildZip(string $absolutePath, Organization $organization, User $user, bool $includeImages = false): bool
     {
         $classes = SchoolClass::query()
             ->whereHas('teachers', fn ($query) => $query->whereKey($user->getKey()))
@@ -787,7 +788,9 @@ class GenerateDataExport
             $zip->addFromString($name, $bytes);
         }
 
-        $zip->addFromString('README.txt', $this->readme($organization, $omitSheets));
+        $images = $includeImages ? $this->addImages($zip, $students, $organization, $user) : null;
+
+        $zip->addFromString('README.txt', $this->readme($organization, $omitSheets, $images));
 
         $zip->close();
 
@@ -3661,9 +3664,77 @@ class GenerateDataExport
     /**
      * @param  bool  $omittedSheets  the Pautas and the moments did not fit in what the importer reads
      */
-    protected function readme(Organization $organization, bool $omittedSheets = false): string
+    /**
+     * The optional images (`BackupImages`): the photos of the students this export carries and,
+     * for the owner of the organization, the school logo, each within the limit of its upload
+     * and all within their own total. Only files that are really there and really images: what
+     * would not pass the restore's checks is left out and counted, never written.
+     *
+     * @param  Collection<int, Student>  $students
+     * @return array{photos: int, logo: bool, omitted: int}
+     */
+    protected function addImages(ZipArchive $zip, Collection $students, Organization $organization, User $user): array
+    {
+        $disk = Storage::disk('local');
+        $index = ['student_photos' => [], 'school_logo' => null];
+        $total = 0;
+        $omitted = 0;
+
+        foreach ($students as $student) {
+            $path = $student->identity?->photo_path;
+
+            if (! is_string($path) || $path === '' || ! $disk->exists($path)) {
+                continue;
+            }
+
+            $bytes = (string) $disk->get($path);
+            $extension = BackupImages::extensionOf($bytes);
+
+            if ($extension === null || strlen($bytes) > BackupImages::MAX_PHOTO_BYTES
+                || $total + strlen($bytes) > BackupImages::MAX_TOTAL_BYTES || count($index['student_photos']) >= BackupImages::MAX_PHOTOS) {
+                $omitted++;
+
+                continue;
+            }
+
+            $entry = "imagens/alunos/{$student->ulid}.{$extension}";
+            $zip->addFromString($entry, $bytes);
+            $zip->setCompressionName($entry, ZipArchive::CM_STORE);
+            $index['student_photos'][] = ['student_ulid' => $student->ulid, 'entry' => $entry, 'sha256' => hash('sha256', $bytes)];
+            $total += strlen($bytes);
+        }
+
+        $logoPath = $user->owns($organization) ? $organization->identity?->logo_path : null;
+
+        if (is_string($logoPath) && $logoPath !== '' && $disk->exists($logoPath)) {
+            $bytes = (string) $disk->get($logoPath);
+            $extension = BackupImages::extensionOf($bytes);
+
+            if ($extension !== null && BackupImages::isValidLogo($bytes) && $total + strlen($bytes) <= BackupImages::MAX_TOTAL_BYTES) {
+                $entry = "imagens/logotipo.{$extension}";
+                $zip->addFromString($entry, $bytes);
+                $index['school_logo'] = ['entry' => $entry, 'sha256' => hash('sha256', $bytes)];
+            } else {
+                $omitted++;
+            }
+        }
+
+        $zip->addFromString(BackupImages::INDEX_ENTRY, (string) json_encode($index, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+
+        return ['photos' => count($index['student_photos']), 'logo' => $index['school_logo'] !== null, 'omitted' => $omitted];
+    }
+
+    /**
+     * @param  array{photos: int, logo: bool, omitted: int}|null  $images  null = the images were not asked for
+     */
+    protected function readme(Organization $organization, bool $omittedSheets = false, ?array $images = null): string
     {
         $hours = $this->retentionPolicy->dataExportAvailabilityHours();
+        $imagesNote = $images === null ? '' : "imagens/\n  As fotografias dos alunos ({$images['photos']})".($images['logo'] ? ' e o logótipo da escola' : '')
+            .", pedidas ao exportar. São fotografias de alunos, muitos deles menores:\n  guarde esta cópia num local seguro.".($images['omitted'] > 0 ? " {$images['omitted']} imagem(ns) ficaram de fora\n  (não eram imagens válidas ou ultrapassavam o tamanho que o restauro lê)." : '')."\n";
+        $imagesLine = $images === null
+            ? "as fotografias dos alunos e o logótipo da escola (pode incluí-los,\n            se quiser, ao pedir a exportação); "
+            : '';
         $omission = $omittedSheets
             ? "\nAs pautas guardadas e os momentos de consolidação não foram incluídos em\nbackup-lapis.json: com eles o ficheiro ultrapassaria o tamanho que o restauro\naceita. Continuam na sua conta.\n"
             : '';
@@ -3691,9 +3762,9 @@ class GenerateDataExport
         fatores, passkeys, tokens de sessão ou de convite, nem segredos de
         configuração da plataforma.
 
+        {$imagesNote}
         O que esta cópia NÃO leva (e por isso um restauro não repõe):
-          - as fotografias dos alunos e o logótipo da escola (ficheiros de
-            imagem); o cabeçalho da escola nos documentos também não;
+          - {$imagesLine}o cabeçalho da escola nos documentos também não;
           - o número de aluno, exceto no Ensino Superior;
           - o trabalho de colegas: rascunhos de relatórios, caderno da turma,
             lembretes, calendário e sequências de aulas de outras pessoas;

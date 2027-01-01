@@ -23,7 +23,7 @@ inferida, nunca escrita à força. O professor decide; o sistema propõe.
 O ficheiro carregado é ou o ZIP completo que `GenerateDataExport` produz
 (`technicalBackup()`), ou apenas o `backup-lapis.json` lá dentro,
 carregado isoladamente. Extensões aceites: `.zip`, `.json`. Limite de
-carregamento: 20 MB (`max:20480` no Form Request) — antes de qualquer leitura
+carregamento: 20 MB mais o total das imagens facultativas (`DataImportController::MAX_UPLOAD_KILOBYTES`) — antes de qualquer leitura
 do conteúdo.
 
 ## Schema version
