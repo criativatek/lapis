@@ -71,7 +71,7 @@ function mountWith(
                 can_confirm: canConfirm,
                 fingerprint: 'base',
             },
-            replacement,
+            replacement: replacement as never,
         },
     });
 
@@ -129,7 +129,7 @@ describe('restore with replacement', () => {
         const section = wrapper.find('[data-test="restore-replace"]');
 
         expect(section.text()).toContain(
-            'Pontuações por questão: repor os valores da cópia em 1',
+            'Repor 1 pontuação da cópia (Pontuações por questão)',
         );
         expect(section.text()).toContain('hoje 2 pontos; na cópia 8 pontos');
         expect(section.text()).toMatch(
@@ -176,7 +176,7 @@ describe('restore with replacement', () => {
         );
         expect(confirm).toBeDefined();
         expect(document.body.textContent).toContain(
-            'Serão repostos os valores da cópia em 1 registo(s) que escolheu',
+            'Serão repostos os valores da cópia em 1 item que escolheu',
         );
         confirm!.click();
 

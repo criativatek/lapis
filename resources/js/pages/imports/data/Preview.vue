@@ -1081,6 +1081,24 @@ const replacementTotal = computed(() =>
 );
 const replacing = computed(() => replacementTotal.value > 0);
 
+// «Repor 1 pontuação» / «Repor 3 pontuações»: the noun of each domain.
+const replaceNouns: Record<string, [string, string]> = {
+    student_item_scores: ['pontuação', 'pontuações'],
+    instrument_student_comments: ['comentário', 'comentários'],
+    evidence_records: ['texto de registo', 'textos de registos'],
+};
+
+function replaceLabel(domain: string, count: number): string {
+    const [one, many] = replaceNouns[domain] ?? ['valor', 'valores'];
+
+    return `Repor ${count === 1 ? `1 ${one}` : `${count} ${many}`} da cópia`;
+}
+
+// Only when something can actually be replaced do the other texts mention it.
+const replaceOffered = computed(() =>
+    (props.replacement?.domains ?? []).some((domain) => domain.count > 0),
+);
+
 function setReplace(domain: string, checked: boolean | 'indeterminate'): void {
     replaceSelection.value = {
         ...replaceSelection.value,
@@ -1533,8 +1551,10 @@ const headingDescription = computed(() => {
                     </li>
                     <li>
                         <strong>Alterados:</strong> já existem na conta com
-                        dados diferentes; mantém-se a versão atual, salvo o que
-                        escolher repor abaixo.
+                        dados diferentes; mantém-se a versão atual<template
+                            v-if="replaceOffered"
+                            >, salvo o que escolher repor abaixo</template
+                        >.
                     </li>
                     <li>
                         <strong>Eliminados:</strong> foram eliminados na conta
@@ -1902,8 +1922,10 @@ const headingDescription = computed(() => {
                     >
                         <strong>{{ issueLabel(entry) }}</strong> —
                         <template v-if="entry.row.changed"
-                            >Alterado (fica a versão atual, salvo o que escolher
-                            repor) ·
+                            >Alterado (fica a versão atual<template
+                                v-if="replaceOffered"
+                                >, salvo o que escolher repor</template
+                            >) ·
                         </template>
                         {{ entry.row.reason }}
                     </li>
@@ -1954,8 +1976,10 @@ const headingDescription = computed(() => {
                         <Label
                             :for="`replace-${domain.domain}`"
                             class="leading-snug"
-                            >{{ domain.label }}: repor os valores da cópia em
-                            {{ domain.count }}</Label
+                            >{{ replaceLabel(domain.domain, domain.count) }}
+                            <span class="text-muted-foreground"
+                                >({{ domain.label }})</span
+                            ></Label
                         >
                     </div>
                     <h3 v-else class="font-medium">{{ domain.label }}</h3>
@@ -2077,8 +2101,12 @@ const headingDescription = computed(() => {
                                 </template>
                                 <template v-if="replacing"
                                     >Serão repostos os valores da cópia em
-                                    {{ replacementTotal }} registo(s) que
-                                    escolheu; o resto dos dados existentes não
+                                    {{ replacementTotal }}
+                                    {{
+                                        replacementTotal === 1
+                                            ? 'item que escolheu'
+                                            : 'itens que escolheu'
+                                    }}; o resto dos dados existentes não
                                     muda.</template
                                 >
                                 <template v-else

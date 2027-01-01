@@ -2,6 +2,7 @@
 
 namespace App\Services\Import\Backup;
 
+use App\Models\AuditEvent;
 use App\Models\Enrollment;
 use App\Models\EvidenceRecord;
 use App\Models\Instrument;
@@ -16,6 +17,7 @@ use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Services\Assessment\InstrumentCompleteness;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -82,6 +84,7 @@ class BuildReplacementPlan
     {
         $this->abilities = [];
         $this->refusingByInstrument = [];
+        $this->otherWriters = [];
 
         $byDomain = [
             'student_item_scores' => $this->scores($canonical, $rows, $actor),
@@ -247,6 +250,13 @@ class BuildReplacementPlan
             return (string) __('Lançada por outro professor da turma: fica como está.');
         }
 
+        // «Faltou», «Não aplicável» and the other states without a value carry no author
+        // (`RecordScores` only stamps `assessed_by` with a value): with another teacher who writes
+        // in the class, it may be theirs, and it stays.
+        if ($score->assessed_by === null && $this->hasOtherWriters($class, $actor)) {
+            return (string) __('Marcada sem autor registado numa turma com outros professores: fica como está.');
+        }
+
         if ($instrument->status === InstrumentStatus::Completed) {
             return (string) __('A correção do elemento está concluída: reabra-a para substituir as pontuações.');
         }
@@ -278,6 +288,36 @@ class BuildReplacementPlan
             Enrollment::query()->where('class_id', $instrument->class_id)->pluck('id')->all(),
             $instrument->applied_on,
         )->mapWithKeys(fn (Enrollment $enrollment): array => [(int) $enrollment->getKey() => true])->all();
+    }
+
+    /** @var array<int, bool> */
+    private array $otherWriters = [];
+
+    private function hasOtherWriters(SchoolClass $class, User $actor): bool
+    {
+        return $this->otherWriters[(int) $class->getKey()] ??= DB::table('class_teachers')
+            ->where('class_id', $class->getKey())
+            ->where('user_id', '!=', $actor->getKey())
+            ->where('role', '!=', 'observer')
+            ->exists();
+    }
+
+    /**
+     * Whether someone else edited the record after it was written: the last `record.updated`
+     * of the record in the audit trail (the normal edit writes one; the record has no
+     * `updated_by`).
+     */
+    private function editedBySomeoneElse(EvidenceRecord $record, User $actor): bool
+    {
+        $causer = AuditEvent::query()->withoutGlobalScopes()
+            ->where('organization_id', $record->organization_id)
+            ->where('event', 'record.updated')
+            ->where('subject_type', class_basename($record))
+            ->where('subject_id', $record->getKey())
+            ->orderByDesc('id')
+            ->value('causer_id');
+
+        return $causer !== null && (int) $causer !== (int) $actor->getKey();
     }
 
     private function isOwn(mixed $authorId, User $actor): bool
@@ -434,6 +474,14 @@ class BuildReplacementPlan
                 continue;
             }
 
+            // Permission first: a class the plan refused (archived, observed, not taught) is not in
+            // the class map below, and would read as «moved».
+            if (! $this->can($actor, 'writeRecords', $class)) {
+                $refusals[] = (string) __('Não pode escrever registos nesta turma (só a observa, não a leciona ou está arquivada).');
+
+                continue;
+            }
+
             // The SAME record: the same student, class and kind as in the backup. A record moved to
             // another student (or class, or kind) since the copy never receives the old text.
             $fileEnrollment = is_string($file['enrollment_ulid'] ?? null) ? ($enrollments[$file['enrollment_ulid']] ?? -1) : null;
@@ -447,13 +495,7 @@ class BuildReplacementPlan
                 continue;
             }
 
-            if (! $this->can($actor, 'writeRecords', $class)) {
-                $refusals[] = (string) __('Não pode escrever registos nesta turma (só a observa, não a leciona ou está arquivada).');
-
-                continue;
-            }
-
-            if (! $this->isOwn($record->created_by, $actor)) {
+            if (! $this->isOwn($record->created_by, $actor) || $this->editedBySomeoneElse($record, $actor)) {
                 $refusals[] = (string) __('Escrito por outro professor da turma: fica como está.');
 
                 continue;
