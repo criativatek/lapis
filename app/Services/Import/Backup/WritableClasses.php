@@ -114,7 +114,7 @@ class WritableClasses
     public function __construct(private readonly Organization $destination, User $actor)
     {
         $rolesByClass = DB::table('class_teachers')->where('user_id', $actor->getKey())->pluck('role', 'class_id')->all();
-        $restrictToTeachers = ! $destination->isPersonal() && ! $actor->owns($destination);
+        $restrictToTeachers = self::restrictsToTeachers($destination);
 
         foreach (SchoolClass::query()->where('organization_id', $destination->getKey())->get(['id', 'archived_at']) as $class) {
             $reason = self::refusal($class, $rolesByClass[$class->getKey()] ?? null, $restrictToTeachers);
@@ -123,6 +123,15 @@ class WritableClasses
                 $this->refused[(int) $class->getKey()] = $reason;
             }
         }
+    }
+
+    /**
+     * Numa instituição só escreve numa turma quem a leciona — o responsável incluído, como na aplicação
+     * (`SchoolClassPolicy::update`). Numa conta pessoal a turma é sempre de quem a tem.
+     */
+    public static function restrictsToTeachers(Organization $destination): bool
+    {
+        return ! $destination->isPersonal();
     }
 
     /**

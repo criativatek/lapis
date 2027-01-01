@@ -28,8 +28,8 @@ use ZipArchive;
 
 /**
  * O restauro respeita o papel na turma. Uma turma que já existe só recebe dados
- * de quem a leciona (ou do responsável da instituição, ou de quem tem a conta
- * pessoal), e nunca enquanto estiver arquivada: a linha da turma fica `invalid`
+ * de quem a leciona (o responsável da instituição incluído, só se a lecionar) ou
+ * de quem tem a conta pessoal, e nunca enquanto estiver arquivada: a linha da turma fica `invalid`
  * com a razão e nada é escrito nela. O resto do ficheiro restaura-se.
  */
 class RestoreRespectsClassRoleTest extends TestCase
@@ -147,7 +147,7 @@ class RestoreRespectsClassRoleTest extends TestCase
     #[Test]
     public function a_member_who_does_not_teach_a_class_cannot_restore_into_it(): void
     {
-        [$organization, $head] = $this->institution();
+        [$organization] = $this->institution();
         $teacher = $this->member($organization);
         $stranger = $this->member($organization);
         $class = $this->classIn($organization, $teacher);
@@ -170,11 +170,31 @@ class RestoreRespectsClassRoleTest extends TestCase
     }
 
     #[Test]
-    public function the_class_teacher_and_the_head_of_the_institution_still_restore(): void
+    public function the_head_of_the_institution_who_does_not_teach_the_class_cannot_restore_into_it(): void
+    {
+        [$organization, $head] = $this->institution();
+        $teacher = $this->member($organization);
+        $this->classIn($organization, $teacher);
+        $file = $this->exportOf($teacher, $organization);
+
+        $this->dropEnrollments();
+        $import = $this->upload($file, $head, $organization);
+        $row = $this->classRow($import, $head, $organization);
+
+        $this->assertSame('invalid', $row['classification']);
+        $this->assertSame('Não leciona esta turma: não pode restaurar dados para ela.', $row['reason']);
+
+        $this->confirm($import, $head, $organization);
+        $this->assertSame(0, $this->enrollments(), 'Na turma de um colega o responsável não escreve, nem pelo restauro.');
+    }
+
+    #[Test]
+    public function the_class_teacher_still_restores_and_so_does_a_head_who_teaches_it(): void
     {
         [$organization, $head] = $this->institution();
         $teacher = $this->member($organization);
         $class = $this->classIn($organization, $teacher);
+        $this->inTenant($organization, fn () => $class->teachers()->attach($head, ['role' => 'teacher']));
         $file = $this->exportOf($teacher, $organization);
 
         foreach ([$teacher, $head] as $actor) {

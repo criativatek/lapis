@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature\DataImports;
+
+use App\Models\AcademicYear;
+use App\Models\AssessmentProfile;
+use App\Models\AssessmentProfileVersion;
+use App\Models\DataExport;
+use App\Models\DataImport;
+use App\Models\DataImportStatus;
+use App\Models\Domain;
+use App\Models\Organization;
+use App\Models\OrganizationSubscription;
+use App\Models\Plan;
+use App\Models\ProfileVersionDomain;
+use App\Models\Scale;
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Models\SubscriptionStatus;
+use App\Models\User;
+use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * Um restauro não dá a quem o faz mais do que as permissões que já tem. A estrutura de uma organização
+ * (anos letivos, períodos, disciplinas, escalas, domínios, perfis) é de quem a gere; um membro que não é o
+ * responsável de uma instituição não a cria pelo restauro. Só dados fictícios.
+ */
+class RestoreEffectivePermissionsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+    }
+
+    /** @return array{Organization, User} */
+    private function institution(): array
+    {
+        $head = User::factory()->create();
+        $organization = Organization::factory()->institutional()->create(['owner_id' => $head->id]);
+        $organization->members()->attach($head, ['joined_at' => now()]);
+        OrganizationSubscription::withoutGlobalScope('organization')->create([
+            'organization_id' => $organization->id,
+            'plan_id' => Plan::where('key', 'institutional')->firstOrFail()->id,
+            'status' => SubscriptionStatus::Active,
+            'starts_at' => now(),
+        ]);
+
+        return [$organization, $head];
+    }
+
+    /** A cópia pessoal de um professor com ano, disciplina, domínio, perfil e turma. */
+    private function personalBackup(User $teacher): UploadedFile
+    {
+        $organization = $teacher->personalOrganization();
+
+        app(CurrentOrganization::class)->runFor($organization, function () use ($organization, $teacher): void {
+            $year = AcademicYear::factory()->recycle($organization)->create(['label' => '2026/2027', 'starts_on' => '2026-09-01', 'ends_on' => '2027-08-31']);
+            $subject = Subject::factory()->recycle($organization)->create(['name' => 'Disciplina Fictícia']);
+            $domain = Domain::factory()->recycle($organization)->create(['subject_id' => $subject->id]);
+            $profile = AssessmentProfile::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id, 'name' => 'Perfil Fictício']);
+            $version = AssessmentProfileVersion::factory()->recycle($organization)->create(['assessment_profile_id' => $profile->id]);
+            ProfileVersionDomain::query()->create(['assessment_profile_version_id' => $version->id, 'domain_id' => $domain->id, 'weight_percent' => 100, 'sequence' => 1]);
+            $class = SchoolClass::factory()->recycle($organization)->create([
+                'academic_year_id' => $year->id, 'subject_id' => $subject->id, 'label' => '7.º F', 'assessment_profile_version_id' => $version->id,
+            ]);
+            $class->teachers()->attach($teacher, ['role' => 'owner']);
+        });
+
+        $this->actingAs($teacher)->withSession(['organization_id' => $organization->id])->post('/data-exports')->assertRedirect();
+        $export = DataExport::withoutGlobalScope('organization')->where('requested_by', $teacher->id)->latest('id')->firstOrFail();
+
+        return new UploadedFile(Storage::disk('local')->path($export->disk_path), 'backup.zip', 'application/zip', null, true);
+    }
+
+    private function restore(UploadedFile $file, User $actor, Organization $organization): DataImport
+    {
+        $this->actingAs($actor)->withSession(['organization_id' => $organization->id])->post('/data-imports', ['file' => $file])->assertSessionHasNoErrors();
+        $import = DataImport::withoutGlobalScope('organization')->where('organization_id', $organization->id)->latest('id')->firstOrFail();
+        $this->actingAs($actor)->withSession(['organization_id' => $organization->id])->post("/data-imports/{$import->ulid}/confirm")->assertSessionHasNoErrors();
+
+        return $import->fresh();
+    }
+
+    /** @return array<string, int> */
+    private function structureOf(Organization $organization): array
+    {
+        $counts = [];
+
+        foreach ([AcademicYear::class, Subject::class, Domain::class, AssessmentProfile::class, Scale::class, SchoolClass::class] as $model) {
+            $counts[class_basename($model)] = $model::withoutGlobalScopes()->where('organization_id', $organization->id)->count();
+        }
+
+        return $counts;
+    }
+
+    #[Test]
+    public function a_member_creates_no_school_structure_through_a_restore(): void
+    {
+        [$institution] = $this->institution();
+        $member = User::factory()->create();
+        $institution->members()->attach($member, ['joined_at' => now()]);
+        $file = $this->personalBackup($member);
+        $before = $this->structureOf($institution);
+
+        // O que a pessoa não pode fazer à mão nesta instituição...
+        app(CurrentOrganization::class)->runFor($institution, function () use ($member): void {
+            foreach ([AcademicYear::class, Subject::class, Scale::class, AssessmentProfile::class] as $model) {
+                $this->assertFalse(Gate::forUser($member)->allows('create', $model), $model);
+            }
+        });
+
+        // ...também não o faz pelo restauro.
+        $this->restore($file, $member, $institution);
+
+        $this->assertSame($before, $this->structureOf($institution));
+    }
+
+    #[Test]
+    public function the_head_of_the_institution_restores_the_same_structure(): void
+    {
+        [$institution, $head] = $this->institution();
+        $file = $this->personalBackup($head);
+
+        $import = $this->restore($file, $head, $institution);
+
+        $this->assertSame(DataImportStatus::Imported, $import->status);
+        $counts = $this->structureOf($institution);
+        $this->assertSame(1, $counts['AcademicYear']);
+        $this->assertSame(1, $counts['Subject']);
+        $this->assertSame(1, $counts['Domain']);
+        $this->assertSame(1, $counts['AssessmentProfile']);
+        $this->assertSame(1, $counts['SchoolClass']);
+    }
+
+    #[Test]
+    public function a_member_still_restores_a_class_into_structure_that_already_exists(): void
+    {
+        [$institution, $head] = $this->institution();
+        $member = User::factory()->create();
+        $institution->members()->attach($member, ['joined_at' => now()]);
+        $file = $this->personalBackup($member);
+        app(CurrentOrganization::class)->runFor($institution, function () use ($institution, $member): void {
+            $source = $member->personalOrganization();
+            $year = AcademicYear::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
+            $subject = Subject::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
+            AcademicYear::factory()->recycle($institution)->create(['label' => $year->label, 'starts_on' => $year->starts_on, 'ends_on' => $year->ends_on, 'status' => $year->status]);
+            Subject::factory()->recycle($institution)->create(['name' => $subject->name, 'code' => $subject->code]);
+        });
+
+        $this->restore($file, $member, $institution);
+
+        $counts = $this->structureOf($institution);
+        $this->assertSame(0, $counts['AssessmentProfile']);
+        $this->assertSame(0, $counts['Domain']);
+        $this->assertSame(1, $counts['SchoolClass']);
+    }
+}

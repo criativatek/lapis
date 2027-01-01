@@ -63,25 +63,36 @@ class BuildAssessmentStructurePlan
         User $actor,
         array $recoverProfiles = [],
     ): array {
-        $periodRows = $this->classifyAcademicPeriods($periodsIn, $destination, $academicYearsByLabel);
+        $mayCreate = StructureAuthority::mayCreate($destination, $actor);
+        $authorise = fn (array $row): array => StructureAuthority::refuseNew($row, $mayCreate);
+
+        $periodRows = array_map($authorise, $this->classifyAcademicPeriods($periodsIn, $destination, $academicYearsByLabel));
         $periodsByUlid = collect($periodRows)->keyBy('ulid');
 
         $scaleResolution = $this->classifyScales($scalesIn, $destination);
 
+        if (! $mayCreate) {
+            // As escalas por criar (destino 0) deixam de servir de referência ao que as usaria.
+            $scaleResolution = [
+                'rows' => array_map($authorise, $scaleResolution['rows']),
+                'byRef' => $scaleResolution['byRef']->reject(fn (array $scale): bool => $scale['destination_id'] === 0),
+            ];
+        }
+
         $instrumentTypeResolution = $this->classifyInstrumentTypes($instrumentTypesIn, $destination);
 
         $domainResolution = $this->classifyDomains($domainsIn, $destination, $subjectsByName);
-        $domainRows = $domainResolution['rows'];
+        $domainRows = array_map($authorise, $domainResolution['rows']);
         $domainsByUlid = collect($domainRows)->keyBy('ulid');
 
-        $profileRows = $this->classifyProfiles($profilesIn, $destination, $academicYearsByLabel, $subjectsByName, $actor, $recoverProfiles);
+        $profileRows = array_map($authorise, $this->classifyProfiles($profilesIn, $destination, $academicYearsByLabel, $subjectsByName, $actor, $recoverProfiles));
         $profilesByUlid = collect($profileRows)->keyBy('ulid');
 
-        $profileVersionRows = $this->classifyProfileVersions($profileVersionsIn, $destination, $profilesByUlid, $scaleResolution);
+        $profileVersionRows = array_map($authorise, $this->classifyProfileVersions($profileVersionsIn, $destination, $profilesByUlid, $scaleResolution));
         $profileVersionsByUlid = collect($profileVersionRows)->keyBy('ulid');
 
-        $profileVersionDomainRows = $this->classifyProfileVersionDomains($profileVersionDomainsIn, $profileVersionsByUlid, $domainsByUlid);
-        $profileVersionPeriodRows = $this->classifyProfileVersionPeriods($profileVersionPeriodsIn, $profileVersionsByUlid, $periodsByUlid);
+        $profileVersionDomainRows = array_map($authorise, $this->classifyProfileVersionDomains($profileVersionDomainsIn, $profileVersionsByUlid, $domainsByUlid));
+        $profileVersionPeriodRows = array_map($authorise, $this->classifyProfileVersionPeriods($profileVersionPeriodsIn, $profileVersionsByUlid, $periodsByUlid));
 
         return [
             'rows' => [

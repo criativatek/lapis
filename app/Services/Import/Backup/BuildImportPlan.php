@@ -146,6 +146,10 @@ class BuildImportPlan
             ->merge($this->pluckReferenced($canonical['assessment_profiles'] ?? [], 'subject'))
             ->merge($this->pluckReferenced($canonical['domains'] ?? [], 'subject'))->filter()->unique()->values();
         $academicYears = $this->classifyAcademicYears($canonical['academic_years'] ?? [], $academicYearLabels, $destination, (int) ($canonical['schema_version'] ?? 0));
+        // Numa instituição, quem não é o responsável não cria estrutura pelo restauro (StructureAuthority).
+        $mayCreateStructure = StructureAuthority::mayCreate($destination, $actor);
+        $authorise = fn (array $row): array => StructureAuthority::refuseNew($row, $mayCreateStructure);
+        $academicYears = ['rows' => array_map($authorise, $academicYears['rows']), 'byLabel' => $academicYears['byLabel']->map($authorise)];
         // O que o ficheiro usa, para saber que disciplinas leva sem uso: pela referência estável onde a linha a tem
         // (v62: turmas, perfis, domínios e sequências) e pelo nome nas linhas que não a têm (ficheiros anteriores, e
         // as turmas, perfis e domínios das cópias v62 escritas antes desta correção) — o mesmo padrão dos anos.
@@ -158,6 +162,7 @@ class BuildImportPlan
             ->merge($this->pluckReferenced($withoutSubjectReference($canonical['assessment_profiles'] ?? []), 'subject'))
             ->merge($this->pluckReferenced($withoutSubjectReference($canonical['domains'] ?? []), 'subject'))->filter()->unique()->values();
         $subjects = $this->classifySubjects($canonical['subjects'] ?? [], $subjectNames, $destination, $subjectUlids, $subjectNamesWithoutReference);
+        $subjects = ['rows' => array_map($authorise, $subjects['rows']), 'byName' => $subjects['byName']->map($authorise)];
 
         // Disciplinas homónimas numa cópia sem referência estável nas linhas: nunca «a primeira» nem «a última».
         // As linhas de um nome ambíguo ficam com a disciplina que é certa (ou que o professor escolheu) ou não
@@ -1197,7 +1202,7 @@ class BuildImportPlan
         // O restauro respeita o papel na turma: quem lá está só a observar, quem a não leciona
         // (numa instituição, e não sendo o responsável) e uma turma arquivada não recebem dados.
         $rolesByClass = DB::table('class_teachers')->where('user_id', $actor->getKey())->pluck('role', 'class_id')->all();
-        $restrictToTeachers = ! $destination->isPersonal() && ! $actor->owns($destination);
+        $restrictToTeachers = WritableClasses::restrictsToTeachers($destination);
         $byBusinessKey = SchoolClass::query()->where('organization_id', $destination->getKey())->get()
             ->keyBy(fn (SchoolClass $class): string => "{$class->academic_year_id}:".($class->subject_id ?? 'null').":{$class->label}");
 
