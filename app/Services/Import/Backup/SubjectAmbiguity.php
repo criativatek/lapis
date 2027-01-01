@@ -669,7 +669,7 @@ final class SubjectAmbiguity
      * The sets that, taken to the same subject, would put two elements with the same identity there (what the
      * database would refuse halfway through the restore): set index => the reason, in the teacher's words.
      *
-     * @param  list<array{key: string, elements: list<array{domain: string, index: int, ulid: string, name: string}>, automatic: string|null, reason: string|null}>  $sets
+     * @param  list<array{key: string, elements: list<array{domain: string, index: int, ulid: string, name: string}>, automatic: string|null, reason: string|null, hidden: bool}>  $sets
      * @param  array<int, string|null>  $resolution
      * @param  array<string, mixed>  $canonical
      * @return array<int, string>
@@ -719,7 +719,7 @@ final class SubjectAmbiguity
 
             $indexes = array_values(array_unique($entry['sets']));
 
-            $withExisting = collect($indexes)->contains(fn (int $index): bool => $sets[$index]['hidden'] ?? false);
+            $withExisting = collect($indexes)->contains(fn (int $index): bool => $sets[$index]['hidden']);
 
             foreach ($indexes as $index) {
                 $colliding[$index] = $withExisting
