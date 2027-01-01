@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
+use Illuminate\Support\Str;
 
 /**
  * Disciplinas com o mesmo nome numa cópia que não leva a referência estável nas linhas.
@@ -97,6 +98,17 @@ final class SubjectAmbiguity
         $existingSubjects = $this->existingSubjectIds($elements, $destination);
         $referencedBySequences = array_flip(array_filter(array_map(fn (mixed $row): ?string => is_array($row) && is_string($row['subject_ulid'] ?? null) ? $row['subject_ulid'] : null, $canonical['lesson_sequences'] ?? [])));
         $higherYears = $this->higherYearUlids($canonical);
+        $referencedByMeasures = [];
+
+        foreach ($canonical['accompaniments'] ?? [] as $accompaniment) {
+            foreach (is_array($accompaniment) && is_array($accompaniment['measures'] ?? null) ? $accompaniment['measures'] : [] as $measure) {
+                foreach (is_array($measure) && is_array($measure['subject_ulids'] ?? null) ? $measure['subject_ulids'] : [] as $ulid) {
+                    if (is_string($ulid)) {
+                        $referencedByMeasures[$ulid] = true;
+                    }
+                }
+            }
+        }
         $seesAllClasses = $destination->isPersonal() || (int) $destination->owner_id === (int) $actor->getKey();
         $groups = [];
         $synthetic = [];
@@ -114,7 +126,8 @@ final class SubjectAmbiguity
             }
 
             $groupElements = array_values(array_filter($elements, fn (array $element): bool => $element['name'] === $name));
-            $higher = collect($groupElements)->contains(fn (array $element): bool => isset($higherYears[(string) ($canonical[$element['domain']][$element['index']]['academic_year_ulid'] ?? '')]));
+            // As disciplinas só do Ensino Superior só se oferecem quando todos os elementos do nome são do superior.
+            $higher = collect($groupElements)->every(fn (array $element): bool => isset($higherYears[(string) ($canonical[$element['domain']][$element['index']]['academic_year_ulid'] ?? '')]));
             $destinationSubjects = array_values(array_filter($destinationByName->get($name, collect())->all(), fn (Subject $subject): bool => $higher || isset($schoolSubjectIds[(int) $subject->getKey()])));
             $candidates = $this->candidates($fromFile, $destinationSubjects, $actor, $seesAllClasses);
 
@@ -150,7 +163,14 @@ final class SubjectAmbiguity
 
             foreach ($sets as $index => $set) {
                 $chosen = $choices[$groupKey][$set['key']] ?? null;
-                $resolution[$index] = $set['automatic'] ?? (is_string($chosen) && ($chosen === self::SKIP || isset($candidates[$chosen])) ? $chosen : null);
+                // Uma escolha explícita prevalece sobre a automática (só existe quando o conjunto foi mostrado com
+                // opções, depois de uma junção impossível).
+                $explicit = is_string($chosen) && ($chosen === self::SKIP || isset($candidates[$chosen])) ? $chosen : null;
+                $resolution[$index] = $explicit ?? $set['automatic'];
+
+                if ($explicit !== null && $set['automatic'] !== null && $explicit !== $set['automatic']) {
+                    $sets[$index] = ['automatic' => null, 'reason' => null] + $set;
+                }
             }
 
             $problems = [];
@@ -194,9 +214,12 @@ final class SubjectAmbiguity
                 $components[] = $this->describeSet($set['key'], $set['elements'], $canonical, $set['reason'], $choice);
             }
 
-            // Uma disciplina do ficheiro que nenhum conjunto ficou a usar (e nenhuma sequência aponta) não é criada.
-            foreach ($fromFile as $row) {
-                if (! isset($chosenCandidates['file:'.$row['ulid']]) && ! isset($referencedBySequences[(string) $row['ulid']])) {
+            // Uma disciplina do ficheiro que nenhum conjunto ficou a usar (e que nenhuma sequência nem medida aponta)
+            // não é criada — só depois de tudo decidido, para a pré-visualização não anunciar o que a escolha muda.
+            $groupPending = collect($resolution)->contains(fn (?string $choice): bool => $choice === null);
+
+            foreach ($groupPending ? [] : $fromFile as $row) {
+                if (! isset($chosenCandidates['file:'.$row['ulid']]) && ! isset($referencedBySequences[(string) $row['ulid']]) && ! isset($referencedByMeasures[(string) $row['ulid']])) {
                     $unused[] = (string) $row['ulid'];
                 }
             }
@@ -369,12 +392,28 @@ final class SubjectAmbiguity
             }
         };
 
+        // Os domínios de uma versão juntam-se entre si; o perfil junta-se só aos da sua versão mais recente. Um
+        // perfil pode ter mudado de disciplina (a versão antiga, congelada, fica com os domínios da anterior), por
+        // isso as versões anteriores não arrastam o perfil nem se juntam à mais recente por dedução.
         $profileOfVersion = $this->profileOfVersion($canonical);
+        $latestVersion = $this->latestVersionOfProfile($canonical);
+        $firstDomainOfVersion = [];
 
         foreach ($canonical['profile_version_domains'] ?? [] as $weight) {
-            $profile = is_array($weight) ? ($profileOfVersion[(string) ($weight['version_ulid'] ?? '')] ?? null) : null;
+            $version = is_array($weight) ? (string) ($weight['version_ulid'] ?? '') : '';
+            $profile = $profileOfVersion[$version] ?? null;
 
-            if ($profile !== null && is_string($weight['domain_ulid'] ?? null)) {
+            if ($profile === null || ! is_string($weight['domain_ulid'] ?? null)) {
+                continue;
+            }
+
+            if (isset($firstDomainOfVersion[$version])) {
+                $union('domains:'.$firstDomainOfVersion[$version], 'domains:'.$weight['domain_ulid']);
+            } else {
+                $firstDomainOfVersion[$version] = $weight['domain_ulid'];
+            }
+
+            if (($latestVersion[$profile] ?? null) === $version) {
                 $union('assessment_profiles:'.$profile, 'domains:'.$weight['domain_ulid']);
             }
         }
@@ -398,6 +437,33 @@ final class SubjectAmbiguity
 
             return $set;
         }, $sets));
+    }
+
+    /**
+     * The most recent version of each profile (the highest number).
+     *
+     * @param  array<string, mixed>  $canonical
+     * @return array<string, string> profile ulid => version ulid
+     */
+    private function latestVersionOfProfile(array $canonical): array
+    {
+        $latest = [];
+        $numbers = [];
+
+        foreach ($canonical['assessment_profile_versions'] ?? [] as $version) {
+            if (! is_array($version) || ! is_string($version['ulid'] ?? null) || ! is_string($version['profile_ulid'] ?? null)) {
+                continue;
+            }
+
+            $number = (int) ($version['version_number'] ?? 0);
+
+            if (! isset($numbers[$version['profile_ulid']]) || $number > $numbers[$version['profile_ulid']]) {
+                $numbers[$version['profile_ulid']] = $number;
+                $latest[$version['profile_ulid']] = $version['ulid'];
+            }
+        }
+
+        return $latest;
     }
 
     /**
@@ -474,7 +540,7 @@ final class SubjectAmbiguity
      */
     private function collisions(array $sets, array $resolution, array $canonical): array
     {
-        /** @var array<string, array{what: string, sets: list<int>}> $seen */
+        /** @var array<string, array{what: string, elements: list<string>, sets: list<int>}> $seen */
         $seen = [];
 
         foreach ($sets as $index => $set) {
@@ -487,13 +553,22 @@ final class SubjectAmbiguity
             foreach ($set['elements'] as $element) {
                 $row = $canonical[$element['domain']][$element['index']];
                 $year = (string) ($row['academic_year_ulid'] ?? $row['academic_year'] ?? '');
+                // Como o MySQL compara (`utf8mb4_unicode_ci`: sem maiúsculas nem acentos). Sem ano, não há colisão:
+                // o índice aceita vários NULL.
+                $fold = fn (mixed $value): string => mb_strtolower(Str::ascii((string) $value));
                 [$what, $identity] = match ($element['domain']) {
-                    'domains' => ['o domínio «'.($row['name'] ?? '').'»', mb_strtolower((string) ($row['code'] ?? ''))],
-                    'assessment_profiles' => ['o perfil «'.($row['name'] ?? '').'»', $year.'|'.mb_strtolower((string) ($row['name'] ?? ''))],
-                    default => ['a turma «'.($row['label'] ?? '').'»', $year.'|'.mb_strtolower((string) ($row['label'] ?? ''))],
+                    'domains' => ['o domínio «'.($row['name'] ?? '').'»', $fold($row['code'] ?? '')],
+                    'assessment_profiles' => ['o perfil «'.($row['name'] ?? '').'»', $year === '' ? null : $year.'|'.$fold($row['name'] ?? '')],
+                    default => ['a turma «'.($row['label'] ?? '').'»', $year === '' ? null : $year.'|'.$fold($row['label'] ?? '')],
                 };
+
+                if ($identity === null) {
+                    continue;
+                }
+
                 $key = $choice."\0".$element['domain']."\0".$identity;
                 $seen[$key]['what'] = $what;
+                $seen[$key]['elements'][] = $element['domain'].':'.$element['ulid'];
                 $seen[$key]['sets'][] = $index;
             }
         }
@@ -501,11 +576,12 @@ final class SubjectAmbiguity
         $colliding = [];
 
         foreach ($seen as $entry) {
-            $indexes = array_values(array_unique($entry['sets']));
-
-            if (count($indexes) < 2) {
+            // Dois elementos diferentes com a mesma identidade na mesma disciplina — de dois conjuntos, ou do mesmo.
+            if (count(array_unique($entry['elements'])) < 2) {
                 continue;
             }
+
+            $indexes = array_values(array_unique($entry['sets']));
 
             foreach ($indexes as $index) {
                 $colliding[$index] = (string) __('Duas escolhas juntam na mesma disciplina elementos que não podem ficar juntos (:what aparece nos dois). Escolha disciplinas diferentes ou não restaure um deles.', ['what' => $entry['what']]);

@@ -518,6 +518,16 @@ class BuildAssessmentStructurePlan
             $identitySubjectId = $subject['existing_id'] ?? null;
 
             if ($identityYearId !== null && $identitySubjectId !== null) {
+                // Um perfil VIVO com a mesma identidade (outro ulid — por exemplo, a disciplina homónima escolhida na
+                // pré-visualização, ou uma cópia de outra instalação): não se associa nem se duplica.
+                $live = AssessmentProfile::query()->where('organization_id', $destination->getKey())
+                    ->where('academic_year_id', $identityYearId)->where('subject_id', $identitySubjectId)->where('name', $row['name'])->first();
+
+                if ($live !== null) {
+                    return ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'conflict',
+                        'reason' => $this->t('Já existe nesta conta outro perfil com o mesmo nome, no mesmo ano e na mesma disciplina. Não é associado automaticamente: o que dele depende neste backup não é restaurado.')];
+                }
+
                 $sameIdentity = AssessmentProfile::onlyTrashed()->where('organization_id', $destination->getKey())
                     ->where('academic_year_id', $identityYearId)->where('subject_id', $identitySubjectId)->where('name', $row['name'])->first();
 

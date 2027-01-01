@@ -116,7 +116,7 @@ describe('SubjectHomonymsDialog', () => {
             find('[data-test="subject-homonyms-dialog"]')?.textContent ?? '';
 
         expect(text).toContain('«Matemática»: 3 disciplinas possíveis');
-        expect(text).toContain('junta-os nessa disciplina');
+        expect(text).toContain('ficam os dois nessa disciplina');
         expect(text).toContain('Matemática (código MAT7)');
         expect(text).toContain('Já existe nesta conta — turmas 9.º X.');
         expect(text).toContain('Turma 7.º A');

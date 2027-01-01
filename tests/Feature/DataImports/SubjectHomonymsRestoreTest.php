@@ -4,6 +4,8 @@ namespace Tests\Feature\DataImports;
 
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
+use App\Models\AssessmentProfile;
+use App\Models\AssessmentProfileVersion;
 use App\Models\DataExport;
 use App\Models\DataImport;
 use App\Models\Domain;
@@ -220,6 +222,102 @@ class SubjectHomonymsRestoreTest extends TestCase
         $this->confirm($import, $owner, $destination, $plan['fingerprint']);
         $this->assertSame(['7.º A' => 'MAT7', '8.º C' => 'MAT8'], $this->classSubjects($destination));
         $this->assertSame(1, $this->inOrganization($destination, fn (): int => Subject::query()->where('code', 'MAT8')->count()));
+    }
+
+    #[Test]
+    public function a_profile_that_changed_subject_keeps_each_version_with_its_own_domains(): void
+    {
+        // O perfil do 7.º A foi criado na MAT8 e depois mudou para a MAT7: a versão antiga (congelada) fica com os
+        // domínios da MAT8, a atual com os da MAT7. Nada se junta por dedução, e nada rebenta a meio.
+        $this->bothInUse(withEighth: false);
+        $this->inOrganization($this->source, function (): void {
+            $profile = AssessmentProfile::query()->where('name', 'Matemática 7.º ano')->sole();
+            $old = AssessmentProfileVersion::query()->where('assessment_profile_id', $profile->id)->sole();
+            $eighth = Subject::query()->where('code', 'MAT8')->sole();
+            $legacy = Domain::create(['subject_id' => $eighth->id, 'name' => 'Conhecimentos', 'code' => 'CONHECIMENTOS', 'sequence' => 1, 'is_active' => true]);
+            // A versão 1 (antiga) passa a ter os domínios da MAT8; a versão 2 (atual) fica com os da MAT7.
+            DB::table('assessment_profile_versions')->where('id', $old->id)->update(['status' => 'superseded']);
+            $current = $old->replicate(['ulid', 'active_flag'])->forceFill(['version_number' => 2, 'status' => 'active']);
+            $current->save();
+            DB::table('profile_version_domains')->where('assessment_profile_version_id', $old->id)->get()->each(function (object $row) use ($current): void {
+                DB::table('profile_version_domains')->insert(['assessment_profile_version_id' => $current->id, 'domain_id' => $row->domain_id, 'weight_percent' => $row->weight_percent, 'sequence' => $row->sequence, 'created_at' => now(), 'updated_at' => now()]);
+            });
+            DB::table('profile_version_domains')->where('assessment_profile_version_id', $old->id)->delete();
+            DB::table('profile_version_domains')->insert(['assessment_profile_version_id' => $old->id, 'domain_id' => $legacy->id, 'weight_percent' => 100, 'sequence' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('assessment_profiles')->where('id', $profile->id)->update(['current_version_id' => $current->id]);
+        });
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($this->older($this->export(), 62), $owner, $destination);
+        $group = $this->plan($import, $owner, $destination)['subject_ambiguities'][0];
+
+        $legacySet = collect($group['components'])->first(fn (array $set): bool => $set['profiles'] === [] && $set['classes'] === []);
+        $this->assertNotNull($legacySet, 'Os domínios da versão antiga são um conjunto próprio.');
+        $this->assertSame(['Conhecimentos'], $legacySet['domains']);
+
+        // A professora junta tudo na MAT7: os dois «Conhecimentos» colidiriam — volta a pedir, com o motivo.
+        $this->choose($import, $owner, $destination, $group, ['7.º A' => 'MAT7', 'domínio:Conhecimentos' => 'MAT7']);
+        $plan = $this->plan($import, $owner, $destination);
+        $this->assertFalse($plan['can_confirm']);
+        $this->assertNotEmpty($plan['subject_ambiguities'][0]['problems']);
+
+        // Com a versão antiga na MAT8, restaura-se tudo, cada um na sua.
+        $this->choose($import, $owner, $destination, $group, ['7.º A' => 'MAT7', 'domínio:Conhecimentos' => 'MAT8']);
+        $plan = $this->plan($import, $owner, $destination);
+        $this->confirm($import, $owner, $destination, $plan['fingerprint']);
+        $this->assertSame(2, $this->inOrganization($destination, fn (): int => Domain::query()->where('name', 'Conhecimentos')->count()));
+    }
+
+    #[Test]
+    public function while_something_is_pending_the_homonyms_of_the_file_are_not_announced_as_left_out(): void
+    {
+        $this->bothInUse();
+        [$owner, $destination] = $this->emptyAccount();
+        $import = $this->upload($this->older($this->export(), 62), $owner, $destination);
+        $plan = $this->plan($import, $owner, $destination);
+
+        $this->assertSame(['new', 'new'], collect($plan['rows']['subjects'])->where('name', 'Matemática')->pluck('classification')->values()->all());
+    }
+
+    #[Test]
+    public function after_a_collision_an_explicit_choice_prevails_over_the_automatic_one(): void
+    {
+        // Na própria conta, os quatro conjuntos resolvem-se pelo que existe. Um ficheiro com um domínio a mais na
+        // MAT8 com o código de um da MAT7 não muda isso; uma escolha explícita para um conjunto automático vale.
+        $this->bothInUse();
+        $import = $this->upload($this->older($this->export(), 62), $this->teacher, $this->source);
+        $group = $this->plan($import, $this->teacher, $this->source)['subject_ambiguities'][0];
+        $set = collect($group['components'])->first(fn (array $set): bool => ($set['classes'][0]['label'] ?? null) === '8.º C');
+        $this->assertSame('existing', $set['automatic']);
+
+        $this->actingAs($this->teacher)->withSession(['organization_id' => $this->source->id])->post("/data-imports/{$import->ulid}/subject-choices", [
+            'choices' => [$group['key'] => [$set['key'] => SubjectAmbiguity::SKIP]],
+        ])->assertRedirect();
+        $after = collect($this->plan($import, $this->teacher, $this->source)['subject_ambiguities'][0]['components'])->firstWhere('key', $set['key']);
+        $this->assertNull($after['automatic']);
+        $this->assertSame(SubjectAmbiguity::SKIP, $after['choice']);
+    }
+
+    #[Test]
+    public function joining_to_the_accounts_subject_where_a_profile_with_the_same_name_already_lives_never_fails_halfway(): void
+    {
+        $this->bothInUse();
+        $file = $this->older($this->export(), 62);
+        [$owner, $destination] = $this->emptyAccount();
+        $this->inOrganization($destination, function (): void {
+            $year = AcademicYear::create(['label' => '2026/2027', 'starts_on' => '2026-09-14', 'ends_on' => '2027-06-30', 'status' => 'active', 'country_code' => 'PT']);
+            $mine = Subject::create(['name' => 'Matemática', 'code' => 'MAT']);
+            app(ProfileBuilder::class)->create(['academic_year_id' => $year->id, 'subject_id' => $mine->id, 'name' => 'Matemática 8.º ano'], Scale::where('name', 'Escala 1 a 5')->firstOrFail()->id, [['name' => 'Cálculo', 'weight' => 100]]);
+        });
+        $import = $this->upload($file, $owner, $destination);
+        $group = $this->plan($import, $owner, $destination)['subject_ambiguities'][0];
+
+        $this->choose($import, $owner, $destination, $group, ['7.º A' => 'MAT7', '8.º C' => 'MAT']);
+        $plan = $this->plan($import, $owner, $destination);
+        $eighthProfile = collect($plan['rows']['assessment_profiles'])->firstWhere('name', 'Matemática 8.º ano');
+        // Nunca «novo» (a base de dados recusá-lo-ia a meio do restauro): ou se reconhece o da conta, ou fica em conflito.
+        $this->assertContains($eighthProfile['classification'], ['existing', 'conflict']);
+        $this->confirm($import, $owner, $destination, $plan['fingerprint']);
+        $this->assertSame(['7.º A' => 'MAT7', '8.º C' => 'MAT'], $this->classSubjects($destination));
     }
 
     #[Test]

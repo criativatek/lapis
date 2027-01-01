@@ -1722,6 +1722,18 @@ const needingReassignment = computed(() => {
                     Indicou a que disciplina pertence cada turma e cada perfil.
                     Pode rever a escolha antes de confirmar.
                 </p>
+                <ul
+                    v-for="group in subjectGroups.filter(
+                        (item) => (item.problems ?? []).length > 0,
+                    )"
+                    :key="`problems-${group.key}`"
+                    class="list-inside list-disc space-y-1 text-destructive"
+                    data-test="subject-homonyms-problems"
+                >
+                    <li v-for="problem in group.problems" :key="problem">
+                        {{ problem }}
+                    </li>
+                </ul>
                 <Button
                     type="button"
                     :variant="subjectPending > 0 ? 'default' : 'outline'"

@@ -152,12 +152,25 @@ const form = useForm<{ choices: Record<string, Record<string, string>> }>({
     choices: {},
 });
 
+const saveError = computed(
+    () =>
+        (form.errors as Record<string, string | undefined>).subject_choices ??
+        'Não foi possível guardar a correspondência. Reveja as escolhas e tente de novo.',
+);
+
 function save(): void {
     form.choices = JSON.parse(JSON.stringify(choices.value));
     form.post(`/data-imports/${props.importUlid}/subject-choices`, {
         preserveScroll: true,
         onSuccess: () => {
-            open.value = false;
+            // Uma junção impossível volta com o motivo: a janela fica aberta para o mostrar.
+            const hasProblems = decisionGroups.value.some(
+                (group) => (group.problems ?? []).length > 0,
+            );
+
+            if (!hasProblems) {
+                open.value = false;
+            }
         },
     });
 }
@@ -192,8 +205,8 @@ function save(): void {
                         group.candidates.length === 1
                             ? 'disciplina possível'
                             : 'disciplinas possíveis'
-                    }}. Escolher a mesma para dois elementos junta-os nessa
-                    disciplina.
+                    }}. Se escolher a mesma disciplina para duas turmas ou
+                    perfis, ficam os dois nessa disciplina.
                 </p>
 
                 <ul
@@ -267,7 +280,7 @@ function save(): void {
                             <input
                                 v-model="choices[group.key][set.key]"
                                 type="radio"
-                                class="mt-1 size-4"
+                                class="mt-1 size-4 shrink-0"
                                 :name="`${group.key}-${set.key}`"
                                 :value="candidate.key"
                                 :data-test="`subject-choice-${set.key}-${candidate.key}`"
@@ -286,7 +299,7 @@ function save(): void {
                             <input
                                 v-model="choices[group.key][set.key]"
                                 type="radio"
-                                class="mt-1 size-4"
+                                class="mt-1 size-4 shrink-0"
                                 :name="`${group.key}-${set.key}`"
                                 :value="SKIP"
                                 :data-test="`subject-choice-${set.key}-skip`"
@@ -316,8 +329,7 @@ function save(): void {
                     class="text-sm text-destructive"
                     role="alert"
                 >
-                    Não foi possível guardar a correspondência. Reveja as
-                    escolhas e tente de novo.
+                    {{ saveError }}
                 </p>
                 <p
                     class="text-sm text-muted-foreground"
