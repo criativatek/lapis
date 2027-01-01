@@ -26,6 +26,8 @@ use App\Models\SubjectParticipationReason;
 use App\Models\User;
 use App\Services\Assessment\Ai\ResultsAnalyst;
 use App\Services\Progress\Ai\Results\BuildResultsEvidence;
+use App\Support\Limits\LimitKey;
+use App\Support\Limits\Limits;
 use App\Support\Retention\AcademicYearRetentionClassifier;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -369,7 +371,15 @@ class InternalDemoScenarioTest extends TestCase
             $this->assertStringContainsString('Resultado global: descida consistente ao longo de 3 momentos comparáveis.', $reading(2));
         });
 
-        $this->assertSame(0, Artisan::call('lapis:demo-account:verify'), Artisan::output());
+        $code = Artisan::call('lapis:demo-account:verify');
+        $output = Artisan::output();
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString('alunos_na_organizacao=37', $output);
+
+        // A organização de demonstração está no Pro, sem limite de turmas nem de alunos ativos.
+        foreach (LimitKey::cases() as $key) {
+            $this->assertTrue(app(Limits::class)->limitFor($this->demo(), $key)->isUnlimited(), $key->value);
+        }
     }
 
     #[Test]

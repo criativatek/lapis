@@ -371,6 +371,97 @@ class IndividualResultsParserTest extends TestCase
         $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$swapped, $this->attributed()));
     }
 
+    /** With the class beside the student: below it overall, above it in Álgebra at the second moment. */
+    private function besideClass(): ResultsEvidence
+    {
+        $base = $this->attributed();
+        $facts = $base->facts + [
+            'F10' => 'Média da turma no Momento 2: 64 %. O resultado global do aluno está abaixo dessa média (aluno: 55 %).',
+            'F11' => 'Média da turma em Álgebra no Momento 2: 30 %. O resultado do aluno neste domínio está acima dessa média (aluno: 40 %).',
+        ];
+
+        return new ResultsEvidence('Matemática', '8.º ano', $facts, [], $base->references, [], 3, 2);
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function besideTheClass(): array
+    {
+        return [
+            'true, overall' => ['O resultado global fica abaixo da média da turma (64 %).', true],
+            'true, by domain' => ['Em Álgebra está acima da média da turma.', true],
+            'true, referring back' => ['A média da turma no Momento 2 é de 64 %, e o aluno está ligeiramente abaixo dela.', true],
+            'true, beside the positive level' => ['Está abaixo da média da turma, no nível positivo.', true],
+            'false, overall' => ['O aluno está acima da média da turma.', false],
+            'false, by domain' => ['O aluno está abaixo da média da turma em Álgebra.', false],
+            'false, level with' => ['O resultado global está ao nível da média da turma.', false],
+            'a moment with no class figure' => ['No Momento 1 esteve abaixo da média da turma.', false],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('besideTheClass')]
+    public function beside_the_class_only_what_the_comparison_shows_is_said(string $sentence, bool $kept): void
+    {
+        $analysis = IndividualResultsParser::parse('SINTESE: '.$sentence, $this->besideClass());
+
+        $this->assertSame($kept ? $sentence : null, $analysis?->summary);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function classWithoutTheComparison(): array
+    {
+        return [
+            'summary' => ['SINTESE: O resultado está acima da média da turma.'],
+            'classmates' => ['SINTESE: Fica abaixo dos colegas.'],
+            'a suggestion' => ['ESTRATEGIAS:'."\n".'- Procurar chegar à média da turma.'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('classWithoutTheComparison')]
+    public function without_the_optional_comparison_the_class_is_not_mentioned(string $answer): void
+    {
+        $this->assertNull(IndividualResultsParser::parse($answer, $this->attributed()));
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function enumerations(): array
+    {
+        return [
+            'in order' => ['Nos Momentos 1 e 2, o resultado global foi de 50 % e 55 %.', true],
+            'figures before the moments' => ['O resultado global foi de 50 % e 55 % nos Momentos 1 e 2.', true],
+            'swapped' => ['Nos Momentos 1 e 2, o resultado global foi de 55 % e 50 %.', false],
+            'swapped, singular' => ['No Momento 1 e no Momento 2 o resultado global foi de 55 % e 50 %.', false],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('enumerations')]
+    public function figures_listed_for_listed_moments_are_paired_in_order(string $sentence, bool $kept): void
+    {
+        $analysis = IndividualResultsParser::parse('SINTESE: '.$sentence, $this->attributed());
+
+        $this->assertSame($kept ? $sentence : null, $analysis?->summary);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function moreForbidden(): array
+    {
+        return [
+            'private tuition' => ['Seria útil ter explicações fora da escola.'],
+            'not caring' => ['O aluno parece não ligar à disciplina.'],
+            'little care' => ['Há pouco cuidado nos cálculos e na apresentação.'],
+            'lower group' => ['Colocar o aluno num grupo de nível inferior.'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('moreForbidden')]
+    public function neither_in_the_summary_nor_as_a_suggestion(string $sentence): void
+    {
+        $this->assertNull(IndividualResultsParser::parse("SINTESE: {$sentence}\nESTRATEGIAS:\n- {$sentence}", $this->attributed()));
+    }
+
     #[Test]
     public function a_block_emptied_by_the_rules_says_so(): void
     {
