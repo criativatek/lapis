@@ -11,6 +11,8 @@ use App\Models\SubjectParticipationState;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Support\Characterisation\CharacterisationSection;
+use App\Support\Interventions\InterventionLegalFramework;
+use App\Support\Interventions\LegalFrameworkRegistry;
 use Illuminate\Support\Str;
 
 /**
@@ -192,6 +194,7 @@ final class ValidateCompletenessRows
         }
 
         $measures = [];
+        $frameworkCodes = array_map(fn (InterventionLegalFramework $framework): string => $framework->code(), app(LegalFrameworkRegistry::class)->versionsFor('PT'));
 
         foreach ($value as $measure) {
             $ulid = is_array($measure) ? $this->ulid($measure['ulid'] ?? null) : null;
@@ -204,9 +207,13 @@ final class ValidateCompletenessRows
             $level = $measure['support_measure_level'] ?? null;
             $code = $measure['support_measure_code'] ?? null;
             $annotations = $measure['unresolved_annotations'] ?? null;
+            // Opcional: um ficheiro sem o campo continua válido. Um código desconhecido recusa a linha,
+            // como o nível e o código da medida.
+            $frameworkCode = $measure['legal_framework_code'] ?? null;
 
             if (($level !== null && SupportMeasureLevel::tryFrom($this->text($level)) === null)
                 || ($code !== null && SupportMeasureCode::tryFrom($this->text($code)) === null)
+                || ($frameworkCode !== null && ! in_array($frameworkCode, $frameworkCodes, true))
                 || ($annotations !== null && (! is_array($annotations) || ! array_is_list($annotations)))) {
                 return null;
             }
@@ -216,6 +223,7 @@ final class ValidateCompletenessRows
                 'support_measure_level' => $level === null ? null : $this->text($level),
                 'support_measure_code' => $code === null ? null : $this->text($code),
                 'original_code' => $token,
+                'legal_framework_code' => $frameworkCode,
                 'unresolved_annotations' => $annotations === null ? null : array_values(array_filter($annotations, fn (mixed $item): bool => is_scalar($item))),
                 'confirmed_by_email' => $this->email($measure['confirmed_by_email'] ?? null),
                 'confirmed_at' => $this->dateTime($measure['confirmed_at'] ?? null),

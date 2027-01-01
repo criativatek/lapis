@@ -751,7 +751,7 @@ class FullTeacherRecoveryTest extends TestCase
             (new EnrollmentCharacterisationSourceMeasure)->forceFill([
                 'organization_id' => $organization->id, 'enrollment_characterisation_id' => $characterisation->id,
                 'support_measure_level' => 'universal', 'support_measure_code' => 'pedagogical_differentiation',
-                'raw_token' => 'DP', 'unresolved_annotations' => null, 'confirmed_by' => $teacher->id, 'confirmed_at' => '2026-10-02 09:31:00',
+                'raw_token' => 'DP', 'legal_framework_code' => 'pt-inclusive-education-2018', 'unresolved_annotations' => null, 'confirmed_by' => $teacher->id, 'confirmed_at' => '2026-10-02 09:31:00',
             ])->save();
             (new ClassCharacterisation)->forceFill([
                 'organization_id' => $organization->id, 'class_id' => $class->id,
