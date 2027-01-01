@@ -16,7 +16,6 @@ use App\Models\ClassGroupMembership;
 use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\ClassNotebookEntry;
-use App\Models\ClassTeacher;
 use App\Models\DataExport;
 use App\Models\DiaryTag;
 use App\Models\Domain;
@@ -71,6 +70,7 @@ use App\Models\User;
 use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Services\Audit\AuditLog;
+use App\Services\Classes\ClassIdentityTones;
 use App\Services\Evidence\Followup\RecordFollowupExport;
 use App\Services\HigherEducation\Export\HigherEducationXlsxWriter;
 use App\Services\HigherEducation\HigherEducationUnitView;
@@ -2081,10 +2081,11 @@ class GenerateDataExport
      * @param  BackupRefs  $refs
      * @return array<string, mixed>
      */
-    protected function classRow(SchoolClass $class, array $refs, ?User $exporter = null): array
+    /**
+     * @param  array<int, string>  $tones  class_id => the exporter's colour for the class (ClassIdentityTones)
+     */
+    protected function classRow(SchoolClass $class, array $refs, array $tones = []): array
     {
-        $pivot = $exporter === null ? null : $class->teachers->firstWhere('id', $exporter->getKey())?->pivot;
-
         return [
             'ulid' => $class->ulid,
             'label' => $class->label,
@@ -2097,7 +2098,7 @@ class GenerateDataExport
             // Schema v62 — a data de arquivo: sem ela, uma turma arquivada voltava como ativa.
             'archived_at' => $class->archived_at?->toIso8601String(),
             // Schema v62 — a cor que o exportador deu à turma (cada professor tem a sua).
-            'identity_tone' => $pivot instanceof ClassTeacher ? $pivot->identity_tone?->value : null,
+            'identity_tone' => $tones[$class->getKey()] ?? null,
             'academic_year' => $class->academicYear->label,
             'academic_year_ulid' => $class->academicYear->ulid,
             'subject' => $class->subject?->name,
@@ -3298,6 +3299,8 @@ class GenerateDataExport
         $evaluationSheetExports ??= new Collection;
         $assessmentMoments ??= new Collection;
         $adaptationExceptions ??= new Collection;
+        // Schema v62 — a cor que o exportador deu a cada turma (cada professor tem a sua).
+        $tones = app(ClassIdentityTones::class)->forTeacher((int) $user->getKey(), $classes->modelKeys());
 
         // Estudantes com inscrições em anos do Ensino Superior: os únicos cujo número de processo viaja (v56).
         $higherClassIds = $classes->filter(fn (SchoolClass $class): bool => $class->academicYear->education_level === EducationLevel::Higher)->pluck('id')->flip();
@@ -3395,7 +3398,7 @@ class GenerateDataExport
             'profile_version_domains' => $profileVersions->flatMap(fn (AssessmentProfileVersion $version): array => $this->profileVersionDomainRows($version, $refs))->values(),
             'profile_version_periods' => $profileVersions->flatMap(fn (AssessmentProfileVersion $version): array => $this->profileVersionPeriodRows($version, $refs))->values(),
 
-            'classes' => $classes->map(fn (SchoolClass $class): array => $this->classRow($class, $refs, $user))->values(),
+            'classes' => $classes->map(fn (SchoolClass $class): array => $this->classRow($class, $refs, $tones))->values(),
             // Schema v56 — `school_number` SÓ para estudantes com inscrições em anos do Ensino Superior (no superior o
             // número é a chave da importação de listas). A cópia escolar fica igual: um estudante só da escola não o leva.
             'students' => $students->map(function (Student $student) use ($higherStudentIds): array {

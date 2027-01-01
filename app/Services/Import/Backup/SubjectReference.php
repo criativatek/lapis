@@ -12,10 +12,11 @@ use Illuminate\Support\Collection;
  * segunda disciplina com o nome de uma que já existe. Um ulid que o ficheiro não tem é uma linha sem
  * disciplina (inválida), nunca «a disciplina com o mesmo nome».
  *
- * Ficheiros sem a referência (até à v61, e os da v62 escritos antes desta correção): pelo nome, como
- * sempre. Com dois nomes iguais no ficheiro, ganha a disciplina que alguma linha do ficheiro usa; entre
- * duas igualmente usadas, fica o comportamento de antes (a última). Esses ficheiros nunca levavam
- * disciplinas sem uso, por isso nada muda para eles.
+ * Linhas sem a referência (até à v61, e as turmas, perfis e domínios das cópias v62 escritas antes desta
+ * correção): pelo nome, como sempre — com dois nomes iguais no ficheiro, a última. Essas cópias só levavam
+ * disciplinas usadas; a única regra nova é que uma disciplina que a cópia leva sem uso nunca tira o nome a
+ * outra. LIMITAÇÃO conhecida, anterior: nesses ficheiros, duas disciplinas homónimas ambas em uso continuam
+ * ambíguas e as linhas vão para a última.
  *
  * A coleção que o plano das disciplinas devolve (`byName`) tem uma entrada por nome e outra por
  * `ulid:<ulid>`; esta classe escolhe a certa.

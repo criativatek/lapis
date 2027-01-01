@@ -359,24 +359,51 @@ class FullTeacherRecoveryTest extends TestCase
     {
         [$teacher, $personal] = $this->personalAccount('Professora Fictícia da Escola');
         $this->subscribeOrganizationTo($personal, 'pro');
-        $this->inTenant($personal, function () use ($teacher): void {
+        $this->inTenant($personal, function () use ($teacher, $personal): void {
             $year = AcademicYear::create(['label' => '2026/2027', 'starts_on' => '2026-09-14', 'ends_on' => '2027-06-30', 'status' => 'active', 'country_code' => 'PT']);
             $used = Subject::create(['name' => 'Ciências Naturais', 'code' => 'CN']);
             Subject::create(['name' => 'Oficina de Escrita', 'code' => 'OE']);
+            $history = Subject::create(['name' => 'História', 'code' => 'HIS']);
             $class = SchoolClass::create(['academic_year_id' => $year->id, 'subject_id' => $used->id, 'label' => '6.º A', 'grade_level' => '6.º', 'status' => 'active']);
             $class->teachers()->attach($teacher, ['role' => 'owner']);
+            // Uma sequência noutra disciplina: a referência estável das sequências não pode fazer a disciplina da
+            // turma passar por «sem uso» num ficheiro em que a turma só a traz pelo nome.
+            (new LessonSequence)->forceFill(['organization_id' => $personal->id, 'user_id' => $teacher->id, 'subject_id' => $history->id, 'academic_year_id' => $year->id, 'grade_level' => '6', 'name' => 'Os Descobrimentos'])->save();
         });
 
         $file = $this->exportBackup($teacher, $personal);
-        $this->assertSame(['Ciências Naturais', 'Oficina de Escrita'], collect($this->zipJson($file)['subjects'])->pluck('name')->sort()->values()->all(), 'A cópia pessoal leva todas as disciplinas.');
-
+        $json = $this->zipJson($file);
+        $this->assertSame(['Ciências Naturais', 'História', 'Oficina de Escrita'], collect($json['subjects'])->pluck('name')->sort()->values()->all(), 'A cópia pessoal leva todas as disciplinas.');
         $school = $this->institution($teacher);
-        $import = $this->upload($file, $teacher, $school);
-        $plan = $this->inTenant($school, fn (): array => app(BuildImportPlan::class)->build($import->canonical_snapshot ?? [], $school, $teacher, []));
-        $byName = collect($plan['rows']['subjects'])->keyBy('name');
+        $plan = function (array $json) use ($file, $teacher, $school): array {
+            $import = $this->upload($this->withJson($file, $json), $teacher, $school);
 
-        $this->assertSame('new', $byName['Ciências Naturais']['classification']);
-        $this->assertSame('unsupported', $byName['Oficina de Escrita']['classification'], 'A disciplina sem uso não entra no catálogo da escola.');
+            return $this->inTenant($school, fn (): array => app(BuildImportPlan::class)->build($import->canonical_snapshot ?? [], $school, $teacher, []));
+        };
+        $classification = fn (array $plan, string $domain, string $key, string $value): ?string => collect($plan['rows'][$domain])->firstWhere($key, $value)['classification'] ?? null;
+
+        // 1. A cópia tal como sai: a disciplina sem uso não entra no catálogo da escola; as usadas, sim.
+        $current = $plan($json);
+        $this->assertSame('new', $classification($current, 'subjects', 'name', 'Ciências Naturais'));
+        $this->assertSame('new', $classification($current, 'subjects', 'name', 'História'));
+        $this->assertSame('unsupported', $classification($current, 'subjects', 'name', 'Oficina de Escrita'), 'A disciplina sem uso não entra no catálogo da escola.');
+        $this->assertSame('new', $classification($current, 'classes', 'label', '6.º A'));
+
+        // 2. Como a escreviam as cópias v62 anteriores a esta correção: as turmas sem `subject_ulid` (as sequências
+        // com ela) e só as disciplinas usadas. A turma e a sua disciplina continuam a entrar.
+        $older = $json;
+        foreach ($older['classes'] as $index => $row) {
+            unset($older['classes'][$index]['subject_ulid']);
+        }
+        $older['subjects'] = array_values(array_filter($older['subjects'], fn (array $row): bool => $row['name'] !== 'Oficina de Escrita'));
+        $previous = $plan($older);
+        $this->assertSame('new', $classification($previous, 'subjects', 'name', 'Ciências Naturais'));
+        $this->assertSame('new', $classification($previous, 'classes', 'label', '6.º A'));
+
+        // 3. Uma referência estável que o ficheiro não leva nunca se resolve pelo nome.
+        $forged = $json;
+        $forged['classes'][0]['subject_ulid'] = (string) Str::ulid();
+        $this->assertSame('invalid', $classification($plan($forged), 'classes', 'label', '6.º A'));
     }
 
     /** @return array<string, mixed> */

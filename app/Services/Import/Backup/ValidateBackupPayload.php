@@ -1418,14 +1418,15 @@ class ValidateBackupPayload
     }
 
     /**
-     * An instant (ISO 8601) that is a real moment from 1970 (the columns are TIMESTAMP in MySQL) up to now;
+     * An instant (ISO 8601) that is a real moment from 02/01/1970 (the columns are TIMESTAMP in MySQL) up to now;
      * anything else is «none».
      */
     private function pastInstant(mixed $value): ?string
     {
         $timestamp = is_string($value) && $value !== '' ? strtotime($value) : false;
 
-        return $timestamp !== false && $timestamp >= 0 && $timestamp <= now()->getTimestamp() ? $value : null;
+        // Um dia depois da época: o TIMESTAMP do MySQL começa em 1970-01-01 00:00:01 UTC, e um fuso não o faz cair antes.
+        return $timestamp !== false && $timestamp >= 86400 && $timestamp <= now()->getTimestamp() ? $value : null;
     }
 
     /**

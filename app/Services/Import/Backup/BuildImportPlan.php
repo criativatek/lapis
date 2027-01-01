@@ -145,13 +145,18 @@ class BuildImportPlan
             ->merge($this->pluckReferenced($canonical['assessment_profiles'] ?? [], 'subject'))
             ->merge($this->pluckReferenced($canonical['domains'] ?? [], 'subject'))->filter()->unique()->values();
         $academicYears = $this->classifyAcademicYears($canonical['academic_years'] ?? [], $academicYearLabels, $destination, (int) ($canonical['schema_version'] ?? 0));
-        // As disciplinas que alguma linha do ficheiro usa pela referência estável (v62): num nome repetido, ganham
-        // às que o ficheiro leva sem uso (ver SubjectReference).
+        // O que o ficheiro usa, para saber que disciplinas leva sem uso: pela referência estável onde a linha a tem
+        // (v62: turmas, perfis, domínios e sequências) e pelo nome nas linhas que não a têm (ficheiros anteriores, e
+        // as turmas, perfis e domínios das cópias v62 escritas antes desta correção) — o mesmo padrão dos anos.
+        $withoutSubjectReference = fn (mixed $rows): array => array_values(array_filter(is_array($rows) ? $rows : [], fn (mixed $row): bool => is_array($row) && ($row['subject_ulid'] ?? null) === null));
         $subjectUlids = $this->pluckReferenced($classesIn, 'subject_ulid')
             ->merge($this->pluckReferenced($canonical['assessment_profiles'] ?? [], 'subject_ulid'))
             ->merge($this->pluckReferenced($canonical['domains'] ?? [], 'subject_ulid'))
             ->merge($this->pluckReferenced($canonical['lesson_sequences'] ?? [], 'subject_ulid'))->filter()->unique()->values();
-        $subjects = $this->classifySubjects($canonical['subjects'] ?? [], $subjectNames, $destination, $subjectUlids);
+        $subjectNamesWithoutReference = $this->pluckReferenced($withoutSubjectReference($classesIn), 'subject')
+            ->merge($this->pluckReferenced($withoutSubjectReference($canonical['assessment_profiles'] ?? []), 'subject'))
+            ->merge($this->pluckReferenced($withoutSubjectReference($canonical['domains'] ?? []), 'subject'))->filter()->unique()->values();
+        $subjects = $this->classifySubjects($canonical['subjects'] ?? [], $subjectNames, $destination, $subjectUlids, $subjectNamesWithoutReference);
 
         // O1 — o sentido inverso da separação entre regimes: os dados de modelo ESCOLAR nunca entram num ano
         // nem numa unidade curricular do Ensino Superior. Decide-se pelo NÍVEL do ano de destino (o que já existe
@@ -1051,9 +1056,10 @@ class BuildImportPlan
      * @param  array<int, array<string, mixed>>  $rowsIn
      * @param  Collection<int, non-falsy-string>  $referencedNames
      * @param  Collection<int, non-falsy-string>|null  $referencedUlids  the subjects some row of the file uses by `subject_ulid`
+     * @param  Collection<int, non-falsy-string>|null  $namesWithoutReference  the subject names of the rows that carry no `subject_ulid`
      * @return array{rows: array<int, array<string, mixed>>, byName: Collection<string, array<string, mixed>>}
      */
-    private function classifySubjects(array $rowsIn, Collection $referencedNames, Organization $destination, ?Collection $referencedUlids = null): array
+    private function classifySubjects(array $rowsIn, Collection $referencedNames, Organization $destination, ?Collection $referencedUlids = null, ?Collection $namesWithoutReference = null): array
     {
         $lookups = $this->ulidLookups(Subject::class, collect($rowsIn)->pluck('ulid'), $destination);
         $existingByCode = Subject::query()->where('organization_id', $destination->getKey())
@@ -1062,10 +1068,12 @@ class BuildImportPlan
             ->whereIn('name', $referencedNames)->get()->groupBy('name');
 
         $usedUlids = array_flip(($referencedUlids ?? collect())->all());
-        $usedNames = array_flip($referencedNames->all());
+        $usedNames = array_flip(($namesWithoutReference ?? $referencedNames)->all());
         $institutional = ! $destination->isPersonal();
+        // Usada é a que alguma linha aponta pela referência estável, ou cujo nome uma linha sem referência traz.
+        $isUnused = fn (array $row): bool => is_string($row['ulid'] ?? null) && ! isset($usedUlids[$row['ulid']]) && ! isset($usedNames[$row['name']]);
 
-        $rows = collect($rowsIn)->map(function (array $row) use ($lookups, $existingByCode, $usedUlids, $usedNames, $institutional): array {
+        $rows = collect($rowsIn)->map(function (array $row) use ($lookups, $existingByCode, $isUnused, $institutional): array {
             $existing = $lookups['existing']->get($row['ulid']);
             $match = $existing ?? $existingByCode->get($row['code']);
             $diverges = $match !== null && ($match->name !== $row['name'] || $match->code !== $row['code']);
@@ -1079,11 +1087,8 @@ class BuildImportPlan
             }
 
             // Uma disciplina que nenhuma linha do ficheiro usa (uma conta pessoal leva-as todas, v62) não entra no
-            // catálogo de uma instituição: as disciplinas da escola são da escola. Pela referência estável quando o
-            // ficheiro a tem; num ficheiro sem ela, pelo nome (e esses ficheiros só levavam disciplinas usadas).
-            $unused = $usedUlids !== [] ? ! isset($usedUlids[$row['ulid']]) : ! isset($usedNames[$row['name']]);
-
-            if ($institutional && $unused) {
+            // catálogo de uma instituição: as disciplinas da escola são da escola.
+            if ($institutional && $isUnused($row)) {
                 return ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => 'unsupported',
                     'reason' => $this->t('Disciplina sem turma, perfil nem sequência neste ficheiro: não é criada no catálogo da instituição.')];
             }
@@ -1109,18 +1114,12 @@ class BuildImportPlan
 
         /** @var Collection<string, array<string, mixed>> $byName */
         $byName = collect();
-        $used = array_flip(($referencedUlids ?? collect())->all());
-        // Num nome repetido: a que o ficheiro usa ganha à que leva sem uso, e uma que se resolve ganha a uma recusada
-        // (um conflito de código). Entre iguais, fica o comportamento de sempre: a última.
-        $rank = fn (array $row): int => (isset($row['ulid']) && isset($used[$row['ulid']]) ? 2 : 0)
-            + (in_array($row['classification'], ['new', 'existing'], true) ? 1 : 0);
-        /** @var array<string, int> $rankByName */
-        $rankByName = [];
 
         foreach ($all as $row) {
-            if (! isset($rankByName[$row['name']]) || $rank($row) >= $rankByName[$row['name']]) {
+            // Pelo nome, como sempre (a última): é o recurso das linhas sem referência estável, e os ficheiros sem
+            // ela só levavam disciplinas usadas. A única diferença: uma disciplina sem uso nunca tira o nome a outra.
+            if (! isset($byName[$row['name']]) || ! $isUnused($row)) {
                 $byName[$row['name']] = $row;
-                $rankByName[$row['name']] = $rank($row);
             }
 
             // Pela referência estável (v62), que nunca é ambígua.
