@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Actions\Admin\EndSupportSession;
 use App\Actions\Commercial\ConfirmBankTransferRequest;
 use App\Actions\Commercial\CorrectSubscriptionPayment;
 use App\Actions\Commercial\RecordSubscriptionPayment;
@@ -458,6 +459,33 @@ class PlatformAuthorVisibilityTest extends TestCase
         [$events] = $this->organizationActivity();
 
         $this->assertSame('Acesso técnico iniciado à conta alguem@example.invalid.', $events->firstWhere('event', 'admin.impersonation_started')['summary']);
+    }
+
+    #[Test]
+    public function a_technical_access_to_a_removed_account_does_not_repeat_the_word(): void
+    {
+        $expected = 'Acesso técnico terminado à conta removida.';
+
+        $this->assertSame($expected, EndSupportSession::summary('Acesso técnico terminado à conta', null));
+
+        foreach (['Impersonação terminada de conta removida.', $expected] as $stored) {
+            $this->assertSame($expected, PlatformAuthorship::visibleSummary(
+                new AuditEvent(['event' => 'admin.impersonation_stopped', 'summary' => $stored]),
+            ));
+        }
+    }
+
+    #[Test]
+    public function a_caller_cannot_override_the_platform_mark(): void
+    {
+        app(CurrentOrganization::class)->runFor($this->organization, function (): void {
+            $audit = app(AuditLog::class);
+            $audit->record('commercial.payment_voided', null, $this->admin, 'Anulado.', [PlatformAuthorship::MARK => false]);
+            $audit->record('commercial.founder_seat_released', null, $this->owner, 'Libertado.', [PlatformAuthorship::MARK => true]);
+        });
+
+        $this->assertTrue($this->trail('commercial.payment_voided')->properties[PlatformAuthorship::MARK]);
+        $this->assertFalse($this->trail('commercial.founder_seat_released')->properties[PlatformAuthorship::MARK]);
     }
 
     private function authorOf(string $event): ?string

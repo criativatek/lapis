@@ -80,7 +80,7 @@ class EndSupportSession
     /** O resumo da auditoria cabe sempre na coluna (`audit_events.summary`, 255). */
     public static function summary(string $prefix, ?string $email): string
     {
-        return Str::limit("{$prefix} ".($email ?? 'conta removida').'.', 252);
+        return Str::limit("{$prefix} ".($email ?? 'removida').'.', 252);
     }
 
     protected function organizationOf(Session $session, ?User $impersonated): ?Organization

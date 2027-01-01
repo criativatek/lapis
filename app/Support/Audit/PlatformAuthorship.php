@@ -115,6 +115,8 @@ final class PlatformAuthorship
         }
 
         return strtr($event->summary, [
+            // A conta já não existia: sem repetir «conta». `strtr` escolhe a chave mais longa.
+            'Impersonação terminada de conta removida' => 'Acesso técnico terminado à conta removida',
             'Impersonação iniciada de' => 'Acesso técnico iniciado à conta',
             'Impersonação terminada de' => 'Acesso técnico terminado à conta',
         ]);

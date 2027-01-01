@@ -55,7 +55,7 @@ class AuditLog
         // Nos eventos que tanto o cliente como a plataforma executam, fica escrito
         // de que lado veio este (ver `PlatformAuthorship`).
         if (PlatformAuthorship::isShared($event)) {
-            $properties[PlatformAuthorship::MARK] ??= PlatformAuthorship::actsForPlatform($causer);
+            $properties[PlatformAuthorship::MARK] = PlatformAuthorship::actsForPlatform($causer);
         }
 
         return AuditEvent::create([
