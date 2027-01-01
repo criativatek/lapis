@@ -30,8 +30,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **Repor uma cópia numa escola respeita as permissões de quem a repõe.**
 
 ### Cópia de segurança dos seus dados
-- Numa instituição, quem não é o responsável deixa de criar anos letivos, períodos, disciplinas, escalas, domínios ou perfis de avaliação ao repor uma cópia. A pré-visualização diz o que fica de fora; um elemento de avaliação que use um domínio por criar também não entra.
-- Numa instituição, o restauro só escreve numa turma de quem a leciona, o responsável incluído, como no resto da aplicação.
+- Numa instituição, quem não é o responsável deixa de criar anos letivos, períodos, disciplinas, escalas, domínios ou perfis de avaliação ao repor uma cópia. A pré-visualização diz o que fica de fora.
+- Numa instituição, o restauro só escreve numa turma já existente de quem a leciona, o responsável incluído. As turmas novas criadas pelo restauro ficam sem professor até o responsável as atribuir, e a pré-visualização diz isso.
+- Um elemento de avaliação que use um domínio ou uma escala que não vai existir na conta fica de fora por inteiro, com o motivo, em vez de entrar incompleto.
 - Numa instituição, um aluno só é criado quando a sua inscrição numa turma também entra.
 - Quando um registo é reposto sem a apreciação rápida, por a escala não estar disponível, a pré-visualização e o resultado do restauro dizem-no.
 

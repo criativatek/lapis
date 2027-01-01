@@ -647,9 +647,10 @@ class BuildImportPlan
     }
 
     /**
-     * Numa instituição um aluno só se cria inscrevendo-o numa turma onde se escreve. Um aluno novo cuja inscrição
-     * não vai entrar (turma recusada ou por criar) ficaria solto na organização: a linha é recusada com o motivo.
-     * Numa conta pessoal há alunos sem turma (acompanhamentos e apoios) e nada muda.
+     * Numa instituição um aluno só se cria inscrevendo-o numa turma onde se escreve — ninguém, o responsável
+     * incluído, o cria solto (num acompanhamento só se criam alunos numa conta pessoal). Um aluno novo cuja
+     * inscrição não vai entrar fica de fora, com o motivo. Numa conta pessoal há alunos sem turma
+     * (acompanhamentos e apoios) e nada muda.
      *
      * @param  array<string, array<int, array<string, mixed>>>  $rows
      * @return array<string, array<int, array<string, mixed>>>
@@ -662,9 +663,33 @@ class BuildImportPlan
 
         $enrolled = collect($rows['enrollments'])->where('classification', 'new')->pluck('student_ulid')->flip();
 
-        $rows['students'] = array_map(fn (array $row): array => ($row['classification'] ?? null) === 'new' && ! $enrolled->has($row['ulid'])
-            ? [...$row, 'classification' => 'invalid', 'reason' => $this->t('A inscrição deste aluno não pode ser restaurada: numa instituição, um aluno não é criado sem turma.')]
-            : $row, $rows['students']);
+        $refused = [];
+
+        $rows['students'] = array_map(function (array $row) use ($enrolled, &$refused): array {
+            if (($row['classification'] ?? null) !== 'new' || $enrolled->has($row['ulid'])) {
+                return $row;
+            }
+
+            $refused[(string) $row['ulid']] = true;
+
+            return [...$row, 'classification' => 'invalid', 'reason' => $this->t('A inscrição deste aluno não é restaurada, e numa instituição um aluno não se cria sem turma.')];
+        }, $rows['students']);
+
+        // O que estava preso a um aluno recusado (por exemplo, «são alunos diferentes») deixa de aparecer como
+        // novo: a pré-visualização mostra o que se vai aplicar.
+        foreach ($rows as $domain => $domainRows) {
+            if ($domain === 'students' || $domain === 'enrollments') {
+                continue;
+            }
+
+            $rows[$domain] = array_map(function (array $row) use ($refused): array {
+                $students = [$row['student_ulid'] ?? null, ...($row['student_ulids'] ?? [])];
+
+                return ($row['classification'] ?? null) === 'new' && array_filter($students, fn (mixed $ulid): bool => is_string($ulid) && isset($refused[$ulid])) !== []
+                    ? [...$row, 'classification' => 'invalid', 'reason' => $this->t('O aluno a que isto diz respeito não é restaurado.')]
+                    : $row;
+            }, $domainRows);
+        }
 
         return $rows;
     }

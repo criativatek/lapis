@@ -977,6 +977,13 @@ const restoreWarnings = computed<{ warning: string; count: number }[]>(() => {
     }));
 });
 
+// Numa instituição o restauro não atribui professores: as turmas novas ficam por atribuir.
+const leavesClassesUnassigned = computed(
+    () =>
+        props.destination.type === 'institutional' &&
+        (props.plan?.counts.classes?.new ?? 0) > 0,
+);
+
 /**
  * Rows that WILL be imported and change what the results show (schema v62:
  * a window of non-attendance or a decision per domain for a student who is
@@ -2036,6 +2043,15 @@ const headingDescription = computed(() => {
                     </li>
                 </ul>
             </div>
+
+            <p
+                v-if="leavesClassesUnassigned"
+                class="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200"
+                data-test="unassigned-classes"
+            >
+                As turmas novas ficam sem professor até o responsável as
+                atribuir.
+            </p>
 
             <div
                 v-if="resultsNotices.length > 0"

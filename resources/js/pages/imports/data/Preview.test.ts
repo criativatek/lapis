@@ -240,6 +240,41 @@ describe('imports/data/Preview — retificações sem autor original', () => {
     });
 });
 
+describe('imports/data/Preview — turmas novas numa instituição', () => {
+    function mountFor(type: string) {
+        const wrapper = mount(Preview, {
+            props: {
+                dataImport: {
+                    ulid: '01J0000000000000000000000D',
+                    status: 'pending',
+                    status_label: 'Por confirmar',
+                    original_filename: 'backup.zip',
+                    source_schema_version: 62,
+                    source_app_version: '0.335.24',
+                    source_generated_at: null,
+                    source_organization: null,
+                    summary: null,
+                    failure_reason: null,
+                },
+                destination: { name: 'Org fictícia', type },
+                plan: {
+                    rows: { classes: [{ classification: 'new', reason: null, label: '7.º F' }] },
+                    counts: { classes: tally({ new: 1 }) },
+                    can_confirm: true,
+                },
+            },
+        });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    it('diz que ficam sem professor até serem atribuídas, e só numa instituição', () => {
+        expect(mountFor('institutional').get('[data-test="unassigned-classes"]').text()).toBe('As turmas novas ficam sem professor até o responsável as atribuir.');
+        expect(mountFor('personal').find('[data-test="unassigned-classes"]').exists()).toBe(false);
+    });
+});
+
 describe('imports/data/Preview — apreciação rápida não reposta', () => {
     it('diz no resultado quantas apreciações rápidas ficaram por repor', () => {
         const text = mountFollowupPreview({ quick_ratings_not_restored: 2 }).text();

@@ -4,6 +4,7 @@ namespace Tests\Feature\DataImports;
 
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
+use App\Models\AccompanimentResponsibility;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
 use App\Models\DataExport;
@@ -16,7 +17,9 @@ use App\Models\EvidenceRecord;
 use App\Models\Instrument;
 use App\Models\InstrumentItem;
 use App\Models\ItemDomainAllocation;
+use App\Models\Module;
 use App\Models\Organization;
+use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\ProfileVersionDomain;
@@ -27,12 +30,15 @@ use App\Models\Subject;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\StudentEnrollmentService;
+use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\SubscribesOrganizations;
 use Tests\TestCase;
 
 /**
@@ -43,6 +49,7 @@ use Tests\TestCase;
 class RestoreEffectivePermissionsTest extends TestCase
 {
     use RefreshDatabase;
+    use SubscribesOrganizations;
 
     protected function setUp(): void
     {
@@ -110,6 +117,28 @@ class RestoreEffectivePermissionsTest extends TestCase
         return $import->fresh();
     }
 
+    /** O mesmo ano, com os mesmos períodos, criado na organização de destino. */
+    private function yearWithPeriods(Organization $destination, AcademicYear $source): AcademicYear
+    {
+        $year = AcademicYear::factory()->recycle($destination)->create(['label' => $source->label, 'starts_on' => $source->starts_on, 'ends_on' => $source->ends_on, 'status' => $source->status]);
+
+        foreach (AcademicPeriod::withoutGlobalScopes()->where('academic_year_id', $source->id)->get() as $period) {
+            $copy = $period->replicate(['ulid']);
+            $copy->forceFill(['organization_id' => $destination->id, 'academic_year_id' => $year->id])->save();
+        }
+
+        return $year;
+    }
+
+    private function grantAccompaniment(Organization $organization): void
+    {
+        OrganizationModuleOverride::withoutGlobalScope('organization')->updateOrCreate(
+            ['organization_id' => $organization->id, 'module_id' => Module::where('key', 'accompaniment')->firstOrFail()->id],
+            ['enabled' => true],
+        );
+        app(Entitlements::class)->flush();
+    }
+
     /** @return array<string, int> */
     private function structureOf(Organization $organization): array
     {
@@ -175,7 +204,7 @@ class RestoreEffectivePermissionsTest extends TestCase
             $source = $member->personalOrganization();
             $year = AcademicYear::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
             $subject = Subject::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
-            AcademicYear::factory()->recycle($institution)->create(['label' => $year->label, 'starts_on' => $year->starts_on, 'ends_on' => $year->ends_on, 'status' => $year->status]);
+            $this->yearWithPeriods($institution, $year);
             Subject::factory()->recycle($institution)->create(['name' => $subject->name, 'code' => $subject->code]);
         });
 
@@ -214,7 +243,7 @@ class RestoreEffectivePermissionsTest extends TestCase
         app(CurrentOrganization::class)->runFor($institution, function () use ($institution, $source): void {
             $year = AcademicYear::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
             $subject = Subject::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
-            AcademicYear::factory()->recycle($institution)->create(['label' => $year->label, 'starts_on' => $year->starts_on, 'ends_on' => $year->ends_on, 'status' => $year->status]);
+            $this->yearWithPeriods($institution, $year);
             Subject::factory()->recycle($institution)->create(['name' => $subject->name, 'code' => $subject->code]);
         });
 
@@ -229,6 +258,109 @@ class RestoreEffectivePermissionsTest extends TestCase
         $this->assertSame(1, $import->fresh()->summary['quick_ratings_not_restored']);
         $restored = EvidenceRecord::withoutGlobalScope('organization')->where('organization_id', $institution->id)->sole();
         $this->assertNull($restored->quick_rating_scale_level_id);
+    }
+
+    /** Um elemento não entra com menos itens, pontuações ou totais do que na cópia. */
+    #[Test]
+    public function an_element_with_an_item_on_a_scale_only_the_head_may_create_does_not_come_in_at_all(): void
+    {
+        [$member, $institution, $file] = $this->memberCopyWithOwnStructureOnTheElement(function (Organization $source): void {
+            $scale = Scale::factory()->create(['organization_id' => $source->id, 'name' => 'Escala própria fictícia', 'kind' => 'custom']);
+            $scale->levels()->create(['code' => 'A', 'label' => 'Nível A', 'sequence' => 1]);
+            $first = InstrumentItem::query()->firstOrFail();
+            InstrumentItem::factory()->recycle($source)->create([
+                'instrument_id' => $first->instrument_id, 'instrument_group_id' => $first->instrument_group_id,
+                'code' => 'Q-escala', 'label' => 'Q-escala', 'sequence' => 2, 'scale_id' => $scale->id,
+            ]);
+        });
+
+        // O domínio já existe na instituição, igual ao da cópia: o que falta é só a escala.
+        app(CurrentOrganization::class)->runFor($institution, function () use ($institution, $member): void {
+            $domain = Domain::withoutGlobalScopes()->where('organization_id', $member->personalOrganization()->id)->firstOrFail();
+            Domain::factory()->recycle($institution)->create(['subject_id' => Subject::query()->firstOrFail()->id, 'code' => $domain->code, 'name' => $domain->name]);
+        });
+
+        $this->assertElementStaysOut($file, $member, $institution, 'o item «Q-escala» usa uma escala que só o responsável pode criar');
+    }
+
+    #[Test]
+    public function an_element_with_a_domain_that_differs_here_does_not_come_in_at_all(): void
+    {
+        [$member, $institution, $file] = $this->memberCopyWithOwnStructureOnTheElement(fn () => null);
+        app(CurrentOrganization::class)->runFor($institution, function () use ($institution, $member): void {
+            // O domínio existe na instituição com a mesma disciplina e o mesmo código: em conflito, não se associa.
+            $domain = Domain::withoutGlobalScopes()->where('organization_id', $member->personalOrganization()->id)->firstOrFail();
+            Domain::factory()->recycle($institution)->create([
+                'subject_id' => Subject::query()->firstOrFail()->id, 'code' => $domain->code, 'name' => 'Outro nome',
+            ]);
+        });
+
+        $this->assertElementStaysOut($file, $member, $institution, 'usa um domínio que não está disponível nesta conta ou é diferente do da cópia');
+    }
+
+    /**
+     * @return array{User, Organization, UploadedFile} um membro, uma instituição com o ano e a disciplina da cópia dele
+     */
+    private function memberCopyWithOwnStructureOnTheElement(Closure $addToSource): array
+    {
+        [$institution] = $this->institution();
+        $member = User::factory()->create();
+        $institution->members()->attach($member, ['joined_at' => now()]);
+        $source = $member->personalOrganization();
+        $this->personalBackup($member);
+        app(CurrentOrganization::class)->runFor($source, fn () => $addToSource($source));
+        $file = $this->exportOf($member, $source);
+        app(CurrentOrganization::class)->runFor($institution, function () use ($institution, $source): void {
+            $year = AcademicYear::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
+            $subject = Subject::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
+            $this->yearWithPeriods($institution, $year);
+            Subject::factory()->recycle($institution)->create(['name' => $subject->name, 'code' => $subject->code]);
+        });
+
+        return [$member, $institution, $file];
+    }
+
+    private function assertElementStaysOut(UploadedFile $file, User $member, Organization $institution, string $why): void
+    {
+        $this->actingAs($member)->withSession(['organization_id' => $institution->id])->post('/data-imports', ['file' => $file])->assertSessionHasNoErrors();
+        $import = DataImport::withoutGlobalScope('organization')->where('organization_id', $institution->id)->latest('id')->firstOrFail();
+
+        $this->actingAs($member)->withSession(['organization_id' => $institution->id])->get("/data-imports/{$import->ulid}")
+            ->assertInertia(fn ($page) => $page->where('plan.rows.instruments.0.classification', 'invalid')
+                ->where('plan.rows.instruments.0.reason', fn (string $reason): bool => str_contains($reason, $why))
+                ->where('plan.rows.instrument_items', fn ($rows): bool => collect($rows)->every(fn ($row): bool => $row['classification'] === 'invalid' && str_starts_with((string) $row['label'], 'Item «'))));
+        $this->actingAs($member)->withSession(['organization_id' => $institution->id])->post("/data-imports/{$import->ulid}/confirm")->assertSessionHasNoErrors();
+
+        $this->assertSame(DataImportStatus::Imported, $import->fresh()->status);
+        $this->assertSame(0, Instrument::withoutGlobalScopes()->where('organization_id', $institution->id)->count());
+        $this->assertSame(0, InstrumentItem::withoutGlobalScopes()->where('organization_id', $institution->id)->count());
+    }
+
+    /** Um aluno sem turma só nasce onde também nasce à mão: numa conta pessoal, e em nenhuma instituição. */
+    #[Test]
+    public function a_student_without_a_class_is_restored_only_where_one_can_be_created_by_hand(): void
+    {
+        [$institution, $head] = $this->institution();
+        $payload = ['mode' => 'new', 'identification_kind' => 'pseudonym', 'responsibilities' => [AccompanimentResponsibility::cases()[0]->value], 'professional_id' => $head->id, 'confirm_new' => true];
+
+        $this->grantAccompaniment($institution);
+        $refused = $this->actingAs($head)->withSession(['organization_id' => $institution->id])->post('/acompanhamento', $payload)->assertForbidden();
+        $this->assertSame('Só se criam alunos num acompanhamento numa conta pessoal.', $refused->exception?->getMessage());
+
+        $teacher = User::factory()->create();
+        $source = $teacher->personalOrganization();
+        $this->subscribeOrganizationTo($source, 'pro');
+        $this->grantAccompaniment($source);
+        $this->actingAs($teacher)->withSession(['organization_id' => $source->id])->post('/acompanhamento', $payload)->assertSessionHasNoErrors();
+        $this->assertSame(1, Student::withoutGlobalScopes()->where('organization_id', $source->id)->count(), 'À mão, cria-se.');
+        $file = $this->exportOf($teacher, $source);
+        $destination = Organization::factory()->withMember($teacher)->create(['owner_id' => $teacher->id, 'name' => 'Destino fictício']);
+        $this->subscribeOrganizationTo($destination, 'pro');
+        $this->grantAccompaniment($destination);
+
+        $this->restore($file, $teacher, $destination);
+
+        $this->assertSame(1, Student::withoutGlobalScopes()->where('organization_id', $destination->id)->count());
     }
 
     #[Test]

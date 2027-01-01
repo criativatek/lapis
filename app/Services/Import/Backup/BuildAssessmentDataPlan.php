@@ -80,21 +80,21 @@ class BuildAssessmentDataPlan
         array $instrumentTypeResolution,
         array $recoverInstruments = [],
     ): array {
-        // Um elemento com cotação num domínio que quem restaura não pode criar não entra: sem a alocação, ficaria a
-        // não contar em nenhum domínio e com resultados diferentes dos da cópia (StructureAuthority).
-        $refusedDomains = $domainsByUlid->filter(fn (array $domain): bool => ($domain['structure_refused'] ?? false) === true);
-        $itemsOnRefused = collect($itemDomainAllocationsIn)->filter(fn (array $row): bool => $refusedDomains->has($row['domain_ulid']))->pluck('item_ulid')->flip();
-        $instrumentsOnRefused = collect($instrumentItemsIn)->filter(fn (array $row): bool => $itemsOnRefused->has($row['ulid']))->pluck('instrument_ulid')->flip();
+        // Um elemento não entra incompleto: se um item dele usa um domínio ou uma escala que não vai existir no
+        // destino, fica de fora o elemento inteiro, com o motivo nele.
+        ['instruments' => $incomplete, 'items' => $blockedItems] = $this->incompleteElements(
+            $instrumentsIn, $instrumentItemsIn, $itemDomainAllocationsIn, $domainsByUlid, $scaleResolution,
+        );
+
         $instrumentRows = $this->classifyInstruments($instrumentsIn, $destination, $classesByUlid, $periodsByUlid, $instrumentTypeResolution, $scaleResolution, $actor, $recoverInstruments);
-        $instrumentRows = $this->withoutRefusedDomain($instrumentRows, $instrumentsOnRefused);
+        $instrumentRows = $this->refuseIncompleteInstruments($instrumentRows, $incomplete);
         $instrumentsByUlid = collect($instrumentRows)->keyBy('ulid');
 
         $instrumentGroupRows = $this->classifyInstrumentGroups($instrumentGroupsIn, $destination, $instrumentsByUlid);
         $instrumentGroupsByUlid = collect($instrumentGroupRows)->keyBy('ulid');
 
         $instrumentItemRows = $this->classifyInstrumentItems($instrumentItemsIn, $destination, $instrumentsByUlid, $instrumentGroupsByUlid, $scaleResolution);
-        // Também um item novo num elemento que já existe.
-        $instrumentItemRows = $this->withoutRefusedDomain($instrumentItemRows, $itemsOnRefused);
+        $instrumentItemRows = $this->explainBlockedItems($instrumentItemRows, $instrumentItemsIn, $instrumentsIn, $incomplete, $blockedItems);
         $instrumentItemsByUlid = collect($instrumentItemRows)->keyBy('ulid');
 
         $itemDomainAllocationRows = $this->classifyItemDomainAllocations($itemDomainAllocationsIn, $instrumentItemsByUlid, $domainsByUlid);
@@ -130,16 +130,150 @@ class BuildAssessmentDataPlan
     }
 
     /**
+     * Os itens que ficariam sem o seu domínio ou a sua escala, e os elementos que os têm.
+     *
+     * @param  array<int, array<string, mixed>>  $instrumentsIn
+     * @param  array<int, array<string, mixed>>  $itemsIn
+     * @param  array<int, array<string, mixed>>  $allocationsIn
+     * @param  Collection<string, array<string, mixed>>  $domainsByUlid
+     * @param  ScaleResolution  $scaleResolution
+     * @return array{instruments: array<string, array{cause: string, item: string|null}>, items: array<string, string>}
+     */
+    private function incompleteElements(array $instrumentsIn, array $itemsIn, array $allocationsIn, Collection $domainsByUlid, array $scaleResolution): array
+    {
+        // As escalas próprias que a cópia traz: por ulid, se só o responsável as pode criar.
+        $scalesInFile = [];
+
+        foreach ($scaleResolution['rows'] as $row) {
+            $scalesInFile[(string) ($row['ulid'] ?? '')] = ($row['structure_refused'] ?? false) === true;
+        }
+
+        // Uma referência a uma escala que a cópia nem traz (ficheiro alterado) invalida só o item, como sempre;
+        // o que aqui fica de fora por inteiro é a escala que vem na cópia e não vai existir na conta.
+        $scaleCause = function (?array $ref) use ($scaleResolution, $scalesInFile): ?string {
+            $ulid = (string) ($ref['ulid'] ?? '');
+
+            if ($this->resolveScaleRef($ref, $scaleResolution)['resolvable'] || ! isset($scalesInFile[$ulid])) {
+                return null;
+            }
+
+            return $scalesInFile[$ulid] ? 'scale_owner' : 'scale';
+        };
+
+        $blockedItems = [];
+
+        foreach ($allocationsIn as $allocation) {
+            $domain = $domainsByUlid->get($allocation['domain_ulid']);
+
+            if ($domain === null || ! in_array($domain['classification'], ['new', 'existing'], true)) {
+                $blockedItems[(string) $allocation['item_ulid']] = ($domain['structure_refused'] ?? false) === true ? 'domain_owner' : 'domain';
+            }
+        }
+
+        $instruments = [];
+
+        foreach ($itemsIn as $item) {
+            $cause = $scaleCause($item['scale']);
+
+            if ($cause !== null) {
+                $blockedItems[(string) $item['ulid']] = $cause;
+            }
+
+            if (isset($blockedItems[(string) $item['ulid']])) {
+                $instruments[(string) $item['instrument_ulid']] ??= ['cause' => $blockedItems[(string) $item['ulid']], 'item' => (string) ($item['label'] ?? $item['code'])];
+            }
+        }
+
+        foreach ($instrumentsIn as $instrument) {
+            $cause = $scaleCause($instrument['scale']);
+
+            if ($cause !== null) {
+                $instruments[(string) $instrument['ulid']] ??= ['cause' => $cause, 'item' => null];
+            }
+        }
+
+        return ['instruments' => $instruments, 'items' => $blockedItems];
+    }
+
+    /**
+     * O que falta e o que fazer, para um item ou para o elemento.
+     */
+    private function missingStructure(string $cause): string
+    {
+        return match ($cause) {
+            'scale_owner' => $this->t('usa uma escala que só o responsável pode criar. Peça ao responsável que a crie e volte a carregar a cópia.'),
+            'domain_owner' => $this->t('usa um domínio que só o responsável pode criar. Peça ao responsável que o crie e volte a carregar a cópia.'),
+            'scale' => $this->t('usa uma escala que não está disponível nesta conta. Acerte a escala e volte a carregar a cópia.'),
+            default => $this->t('usa um domínio que não está disponível nesta conta ou é diferente do da cópia. Acerte o domínio e volte a carregar a cópia.'),
+        };
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>  $rows
-     * @param  Collection<array-key, mixed>  $refused  os ulids (como chaves) que ficam de fora
+     * @param  array<string, array{cause: string, item: string|null}>  $incomplete
      * @return array<int, array<string, mixed>>
      */
-    private function withoutRefusedDomain(array $rows, Collection $refused): array
+    private function refuseIncompleteInstruments(array $rows, array $incomplete): array
     {
-        return array_map(fn (array $row): array => ($row['classification'] ?? null) === 'new' && $refused->has($row['ulid'])
-            // O título e o rótulo ficam: a pré-visualização diz que elemento não entra.
-            ? [...array_intersect_key($row, ['title' => true, 'label' => true]), 'ulid' => $row['ulid'], 'classification' => 'invalid', 'reason' => $this->t('Este elemento de avaliação usa um domínio que não existe nesta organização e que só o responsável pode criar: não é restaurado.')]
-            : $row, $rows);
+        return array_map(function (array $row) use ($incomplete): array {
+            $missing = $incomplete[(string) ($row['ulid'] ?? '')] ?? null;
+
+            if ($missing === null || ($row['classification'] ?? null) !== 'new') {
+                return $row;
+            }
+
+            $what = $missing['item'] === null
+                ? $this->t('o elemento')
+                : $this->t('o item «:item»', ['item' => $missing['item']]);
+
+            return [
+                // O título fica: a pré-visualização diz que elemento não entra.
+                ...array_intersect_key($row, ['title' => true]),
+                'ulid' => $row['ulid'], 'classification' => 'invalid',
+                'reason' => $this->t('Este elemento de avaliação não é restaurado: :what :why', ['what' => $what, 'why' => $this->missingStructure($missing['cause'])]),
+            ];
+        }, $rows);
+    }
+
+    /**
+     * Cada item que fica de fora diz qual é e porquê; os de um elemento recusado remetem para ele.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @param  array<int, array<string, mixed>>  $itemsIn
+     * @param  array<int, array<string, mixed>>  $instrumentsIn
+     * @param  array<string, array{cause: string, item: string|null}>  $incomplete
+     * @param  array<string, string>  $blockedItems
+     * @return array<int, array<string, mixed>>
+     */
+    private function explainBlockedItems(array $rows, array $itemsIn, array $instrumentsIn, array $incomplete, array $blockedItems): array
+    {
+        $items = collect($itemsIn)->keyBy('ulid');
+        $titles = collect($instrumentsIn)->pluck('title', 'ulid');
+
+        return array_map(function (array $row) use ($items, $titles, $incomplete, $blockedItems): array {
+            $item = $items->get($row['ulid'] ?? '');
+            $classification = $row['classification'] ?? null;
+
+            if ($item === null || ! in_array($classification, ['new', 'invalid'], true)) {
+                return $row;
+            }
+
+            $name = (string) ($item['label'] ?? $item['code']);
+            $cause = $blockedItems[(string) $row['ulid']] ?? null;
+            $elementRefused = $classification === 'invalid' && isset($incomplete[(string) $item['instrument_ulid']]);
+
+            if ($cause === null && ! $elementRefused) {
+                return $row;
+            }
+
+            return [
+                'ulid' => $row['ulid'], 'classification' => 'invalid',
+                'label' => $this->t('Item «:item» de «:title»', ['item' => $name, 'title' => (string) $titles->get($item['instrument_ulid'])]),
+                'reason' => $cause !== null
+                    ? $this->t('Este item não é restaurado: :why', ['why' => $this->missingStructure($cause)])
+                    : $this->t('Não entra porque o seu elemento de avaliação não é restaurado: veja o motivo no elemento.'),
+            ];
+        }, $rows);
     }
 
     /**
