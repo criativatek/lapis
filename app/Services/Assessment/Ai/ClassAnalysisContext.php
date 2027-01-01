@@ -66,6 +66,9 @@ final class ClassAnalysisContext
 
     public const COLLAPSED = 'não mostrada (há contagens pequenas)';
 
+    /** The one success band whose smallest possible population can fix a count. */
+    private const BAND_NEEDING_SEVEN = '25 a 49%';
+
     /**
      * Qualitative mentions common to Portuguese schools. A level labelled with one
      * of these, or with a plain number, travels as it is; any other label is
@@ -147,7 +150,7 @@ final class ClassAnalysisContext
         self::addSummary($context, $summary, $success, $bands, $levels, $withResult, $placedCollapsed, self::partialGivenAway($domains, $withResult, self::intOrNull($summary['partial_coverage_count'] ?? null)));
         self::addDistribution($context, $bands, $levels, $placedCollapsed);
         self::addEvolution($context, is_array($statistics['evolution'] ?? null) ? $statistics['evolution'] : [], $totals);
-        self::addDomains($context, $domains);
+        self::addDomains($context, $domains, $withResult, $without);
 
         return $context;
     }
@@ -219,6 +222,23 @@ final class ClassAnalysisContext
         }
 
         return array_filter($domains, fn (array $domain): bool => ! self::domainHasFigures($domain)) !== [];
+    }
+
+    /**
+     * Whether a domain's success band would fix the «menos de 3» without a result.
+     * The rate is over the accumulated reading, which also has students with no
+     * result in this period, and «25 a 49%» with no small count needs 7 students
+     * or more (the other bands, 5 or 6): beside 5 with a result, it would say
+     * that exactly 2 have none.
+     *
+     * DECIDED ONLY BY WHAT THE REQUEST ITSELF SAYS, never by the number of
+     * students the rate is over: a rule on that hidden number would say something
+     * about it every time the rate does travel.
+     */
+    private static function bandFixesWithout(string $band, ?int $withResult, ?int $without): bool
+    {
+        return $band === self::BAND_NEEDING_SEVEN && $without !== null && self::isSmall($without)
+            && $withResult !== null && 7 - $withResult >= 2;
     }
 
     /**
@@ -356,8 +376,9 @@ final class ClassAnalysisContext
 
     /**
      * @param  array<array-key, array<string, mixed>>  $domains  in their stable order.
+     * @param  int|null  $without  the students of the class without a result.
      */
-    private static function addDomains(AiContext $context, array $domains): void
+    private static function addDomains(AiContext $context, array $domains, ?int $withResult, ?int $without): void
     {
         if ($domains === []) {
             return;
@@ -383,6 +404,10 @@ final class ClassAnalysisContext
                 && ! self::hasSmall([$succeeded], $placed)
                 ? self::rateBand($domain['success_rate'] ?? null)
                 : null;
+
+            if ($success !== null && self::bandFixesWithout($success, $withResult, $without)) {
+                $success = null;
+            }
 
             $lines[] = $label
                 .': média '.(self::rounded($domain['period_average'] ?? null) ?? 'não disponível')
@@ -530,7 +555,7 @@ final class ClassAnalysisContext
 
         return match (true) {
             (float) $plain < 25 => 'menos de 25%',
-            (float) $plain < 50 => '25 a 49%',
+            (float) $plain < 50 => self::BAND_NEEDING_SEVEN,
             (float) $plain < 75 => '50 a 74%',
             default => '75% ou mais',
         };

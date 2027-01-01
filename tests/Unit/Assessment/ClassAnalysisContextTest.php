@@ -549,6 +549,35 @@ class ClassAnalysisContextTest extends TestCase
         $this->assertStringNotContainsString('62', $domains);
     }
 
+    /**
+     * 5 with a result and «menos de 3» without: «25 a 49%» needs 7 students or
+     * more, so it would say that exactly 2 have no result.
+     */
+    #[Test]
+    public function a_domain_success_band_never_fixes_the_students_without_a_result(): void
+    {
+        // [with a result, without, students the rate is over, succeeded, rate, what travels]
+        $cases = [
+            [5, 2, 7, 3, '42.9', 'não mostrado'],
+            [5, 1, 8, 3, '37.5', 'não mostrado'],
+            [5, 2, 5, 0, '0.0', 'menos de 25%'],
+            [5, 2, 6, 3, '50.0', '50 a 74%'],
+            [5, 2, 8, 8, '100.0', '75% ou mais'],
+            [5, 3, 7, 3, '42.9', '25 a 49%'],
+            [6, 2, 8, 3, '37.5', '25 a 49%'],
+        ];
+
+        foreach ($cases as [$withResult, $without, $placed, $succeeded, $rate, $expected]) {
+            $statistics = $this->withDomains([$without]);
+            $statistics['summary']['students_with_result'] = $withResult;
+            $statistics['summary']['students_without_result'] = $without;
+            $statistics['domain_statistics'][0] = [...$statistics['domain_statistics'][0], 'students_with_result' => 5,
+                'succeeded' => $succeeded, 'placed' => $placed, 'success_rate' => $rate];
+
+            $this->assertStringEndsWith('sucesso '.$expected, $this->fields($statistics)['Por domínio'], "{$withResult}/{$without}/{$placed}");
+        }
+    }
+
     /** 6 with a result, at most 4 in the domain, at most 2 partial: exactly 2. */
     #[Test]
     public function a_small_partial_coverage_is_omitted_beside_a_domain_without_figures_that_would_fix_it(): void
