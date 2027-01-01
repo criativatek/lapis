@@ -639,6 +639,16 @@ const summaryGroups: {
         ],
     },
     {
+        title: 'Não reposto',
+        items: [
+            {
+                key: 'quick_ratings_not_restored',
+                label: 'Apreciações rápidas (a escala não está disponível)',
+                unit: 'não repostas',
+            },
+        ],
+    },
+    {
         title: 'Autoria',
         items: [
             {

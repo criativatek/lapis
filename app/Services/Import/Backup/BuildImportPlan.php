@@ -351,6 +351,7 @@ class BuildImportPlan
             $recover['interventions'] ?? [],
             array_values(array_filter(array_column($canonical['assessment_moments'] ?? [], 'ulid'), 'is_string')),
             $this->momentClassUlids($canonical['assessment_moments'] ?? []),
+            $structure['scaleResolution'],
         );
 
         // Schema v25 (E08) — the saved Pautas and the consolidation moments: after the interim

@@ -11,6 +11,8 @@ use App\Models\DataImport;
 use App\Models\DataImportStatus;
 use App\Models\Domain;
 use App\Models\Enrollment;
+use App\Models\EvidenceKind;
+use App\Models\EvidenceRecord;
 use App\Models\Instrument;
 use App\Models\InstrumentItem;
 use App\Models\ItemDomainAllocation;
@@ -88,6 +90,11 @@ class RestoreEffectivePermissionsTest extends TestCase
             ItemDomainAllocation::query()->create(['instrument_item_id' => $item->id, 'domain_id' => $domain->id, 'allocation_percent' => 100]);
         });
 
+        return $this->exportOf($teacher, $organization);
+    }
+
+    private function exportOf(User $teacher, Organization $organization): UploadedFile
+    {
         $this->actingAs($teacher)->withSession(['organization_id' => $organization->id])->post('/data-exports')->assertRedirect();
         $export = DataExport::withoutGlobalScope('organization')->where('requested_by', $teacher->id)->latest('id')->firstOrFail();
 
@@ -182,6 +189,46 @@ class RestoreEffectivePermissionsTest extends TestCase
         $this->assertSame(1, $counts['Enrollment']);
         // O domínio não existe e o membro não o cria: o elemento que o usa não entra sem ele.
         $this->assertSame(0, $counts['Instrument']);
+    }
+
+    #[Test]
+    public function a_quick_rating_on_a_scale_that_will_not_exist_is_said_before_and_after(): void
+    {
+        [$institution] = $this->institution();
+        $member = User::factory()->create();
+        $institution->members()->attach($member, ['joined_at' => now()]);
+        $source = $member->personalOrganization();
+        $this->personalBackup($member);
+        // Uma apreciação rápida numa escala própria, que o membro não pode criar na instituição.
+        app(CurrentOrganization::class)->runFor($source, function () use ($source, $member): void {
+            $scale = Scale::factory()->create(['organization_id' => $source->id, 'name' => 'Escala própria fictícia', 'kind' => 'custom']);
+            $level = $scale->levels()->create(['code' => 'A', 'label' => 'Nível A', 'sequence' => 1]);
+            $class = SchoolClass::query()->firstOrFail();
+            EvidenceRecord::create([
+                'class_id' => $class->id, 'enrollment_id' => $class->enrollments()->firstOrFail()->id,
+                'occurred_at' => '2026-10-21 09:00:00', 'kind' => EvidenceKind::Note, 'description' => 'Registo fictício.',
+                'quick_rating_scale_level_id' => $level->id, 'created_by' => $member->id,
+            ]);
+        });
+        $file = $this->exportOf($member, $source);
+        app(CurrentOrganization::class)->runFor($institution, function () use ($institution, $source): void {
+            $year = AcademicYear::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
+            $subject = Subject::withoutGlobalScopes()->where('organization_id', $source->id)->firstOrFail();
+            AcademicYear::factory()->recycle($institution)->create(['label' => $year->label, 'starts_on' => $year->starts_on, 'ends_on' => $year->ends_on, 'status' => $year->status]);
+            Subject::factory()->recycle($institution)->create(['name' => $subject->name, 'code' => $subject->code]);
+        });
+
+        $this->actingAs($member)->withSession(['organization_id' => $institution->id])->post('/data-imports', ['file' => $file])->assertSessionHasNoErrors();
+        $import = DataImport::withoutGlobalScope('organization')->where('organization_id', $institution->id)->latest('id')->firstOrFail();
+        $warning = 'A apreciação rápida deste registo não é reposta: a escala não está disponível.';
+
+        $this->actingAs($member)->withSession(['organization_id' => $institution->id])->get("/data-imports/{$import->ulid}")
+            ->assertInertia(fn ($page) => $page->where('plan.rows.evidence_records', fn ($rows): bool => collect($rows)->contains(fn ($row): bool => ($row['warning'] ?? null) === $warning)));
+        $this->actingAs($member)->withSession(['organization_id' => $institution->id])->post("/data-imports/{$import->ulid}/confirm")->assertSessionHasNoErrors();
+
+        $this->assertSame(1, $import->fresh()->summary['quick_ratings_not_restored']);
+        $restored = EvidenceRecord::withoutGlobalScope('organization')->where('organization_id', $institution->id)->sole();
+        $this->assertNull($restored->quick_rating_scale_level_id);
     }
 
     #[Test]

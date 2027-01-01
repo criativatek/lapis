@@ -240,6 +240,15 @@ describe('imports/data/Preview — retificações sem autor original', () => {
     });
 });
 
+describe('imports/data/Preview — apreciação rápida não reposta', () => {
+    it('diz no resultado quantas apreciações rápidas ficaram por repor', () => {
+        const text = mountFollowupPreview({ quick_ratings_not_restored: 2 }).text();
+
+        expect(text).toContain('Apreciações rápidas (a escala não está disponível)');
+        expect(text).toContain('2 não repostas');
+    });
+});
+
 describe('imports/data/Preview — acompanhamento dos registos (v15)', () => {
     it('mostra os dois domínios, o conflito com a frase do plano e o restauro incompleto à parte da autoria', () => {
         const wrapper = mountFollowupPreview();
