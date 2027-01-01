@@ -192,6 +192,16 @@ describe('IndividualAnalysisCard', () => {
         expect(card.text()).toContain('Há um resultado no nível positivo.');
     });
 
+    it('does not repeat the evidence under a reading of the same choice', async () => {
+        const card = mountCard(panel({ result: reading }));
+
+        expect(card.find('[data-test="individual-analysis-preview"]').exists()).toBe(false);
+
+        await card.setProps({ panel: panel({ result: reading, preview: { ...evidence, scope: 'Todo o ano, Álgebra, sem média da turma' } }) });
+
+        expect(card.find('[data-test="individual-analysis-preview"]').exists()).toBe(true);
+    });
+
     it('never shows a reading of another enrolment', () => {
         const card = mountCard(panel({ result: { ...reading, enrollment_ulid: 'outro' } }));
 

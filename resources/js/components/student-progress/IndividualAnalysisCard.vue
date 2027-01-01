@@ -365,7 +365,8 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
             </div>
         </div>
 
-        <details v-if="panel.preview" class="mt-2">
+        <!-- Beside a reading only when the choice now on screen is not the one that was read. -->
+        <details v-if="panel.preview && reading?.evidence.scope !== panel.preview.scope" class="mt-2" data-test="individual-analysis-preview">
             <summary :class="SUMMARY">Ver as evidências e as limitações desta seleção (sem IA)</summary>
             <details v-for="group in panel.preview.groups" :key="group.title" class="ml-2">
                 <summary :class="SUMMARY">{{ group.title }} ({{ group.facts.length }})</summary>
