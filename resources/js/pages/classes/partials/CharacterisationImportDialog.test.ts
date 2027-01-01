@@ -1114,6 +1114,95 @@ describe('CharacterisationImportDialog — data do documento (redação das letr
         );
     });
 
+    it('cannot confirm while the other date is being read, and falls back to the date on screen if that fails', async () => {
+        const wrapper = mountDialog();
+        let failSecond: (value: Response) => void = () => {};
+        (fetch as unknown as ReturnType<typeof vi.fn>)
+            .mockResolvedValueOnce(
+                jsonResponse(
+                    previewResponse([previewRow(1, 'Ana Silva')], [], {
+                        regime: regime(),
+                    }),
+                ),
+            )
+            .mockReturnValueOnce(
+                new Promise<Response>((resolve) => {
+                    failSecond = resolve;
+                }),
+            );
+
+        await openPreview(wrapper);
+
+        await wrapper.findAll('input[type="radio"]')[1].trigger('change');
+        await flushPromises();
+
+        // While the 2027 reading is on its way, the 2018 reading on screen cannot be confirmed.
+        const confirm = () =>
+            wrapper
+                .findAll('button')
+                .find((b) => b.text().includes('Confirmar importação'));
+        expect(confirm()?.attributes('disabled')).toBeDefined();
+        await confirm()?.trigger('click');
+        expect(post).not.toHaveBeenCalled();
+
+        failSecond(jsonResponse({ message: 'Erro do servidor.' }, false));
+        await flushPromises();
+
+        // The request failed: the option shown is again the one the confirmation would send.
+        const radios = wrapper.findAll('input[type="radio"]');
+        expect((radios[0].element as HTMLInputElement).checked).toBe(true);
+        expect((radios[1].element as HTMLInputElement).checked).toBe(false);
+
+        await confirm()?.trigger('click');
+        expect(post.mock.calls[0][1]).toMatchObject({
+            framework_code: 'pt-inclusive-education-2018',
+            regime_token: 'token-2018',
+        });
+    });
+
+    it('keeps what the teacher decided on each row when only the date changes', async () => {
+        const wrapper = mountDialog();
+        (fetch as unknown as ReturnType<typeof vi.fn>)
+            .mockResolvedValueOnce(
+                jsonResponse(
+                    previewResponse([previewRow(1, 'Ana Silva')], [], {
+                        regime: regime(),
+                    }),
+                ),
+            )
+            .mockResolvedValueOnce(
+                jsonResponse(
+                    previewResponse([previewRow(1, 'Ana Silva')], [], {
+                        regime: regime({
+                            code: 'pt-inclusive-education-2027',
+                            token: 'token-2027',
+                        }),
+                    }),
+                ),
+            );
+
+        await openPreview(wrapper);
+
+        // The teacher unticks the row and rewrites its text.
+        await wrapper
+            .find('textarea:not(#characterisation-paste)')
+            .setValue('Texto revisto pelo professor.');
+        const checkbox = wrapper.findComponent({ name: 'Checkbox' });
+        checkbox.vm.$emit('update:modelValue', false);
+        await flushPromises();
+
+        await wrapper.findAll('input[type="radio"]')[1].trigger('change');
+        await flushPromises();
+
+        expect(
+            (
+                wrapper.find('textarea:not(#characterisation-paste)')
+                    .element as HTMLTextAreaElement
+            ).value,
+        ).toBe('Texto revisto pelo professor.');
+        expect(wrapper.text()).toContain('0 de 1 linhas serão importadas');
+    });
+
     it('shows why a confirmation was refused instead of swallowing it', async () => {
         const wrapper = mountDialog();
         (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(

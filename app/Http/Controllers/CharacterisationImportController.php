@@ -384,13 +384,16 @@ class CharacterisationImportController extends Controller
             'needs_choice' => $needsChoice,
             'divergent_row_count' => count($divergentRows),
             'suggested_code' => $needsChoice ? $suggested->code() : null,
+            // Why that one is suggested: the start of the class's school year,
+            // or — when the year has not begun yet — today.
+            'suggested_because' => $this->regimes->schoolYearHasStarted($class) ? 'school_year_start' : 'today',
             'options' => $needsChoice
                 ? array_map(fn (InterventionLegalFramework $version): array => [
                     'code' => $version->code(),
                     'label' => $this->regimes->optionLabel($version),
                 ], $versions)
                 : [],
-            'without_equivalent' => $this->regimes->withoutEquivalent($previews, $chosen->code()),
+            'without_equivalent' => $this->regimes->withoutEquivalent($previews[$chosen->code()]),
             'token' => $this->regimes->token($class, $chosen->code(), $readingDateString),
         ]];
     }
@@ -776,7 +779,18 @@ class CharacterisationImportController extends Controller
      */
     private function confirmedReading(SchoolClass $class, array $data): ?array
     {
+        $refusal = ValidationException::withMessages([
+            'regime' => __('A leitura das medidas já não corresponde à pré-visualização. Volte a pré-visualizar o ficheiro antes de confirmar.'),
+        ]);
+
         if ($this->regimes->versions($class) === []) {
+            // No wording to read letters by — but a preview that named one
+            // was made under a framework that is no longer there. Writing
+            // its measures now would drop them in silence.
+            if (filled($data['regime_token'] ?? null) || filled($data['framework_code'] ?? null)) {
+                throw $refusal;
+            }
+
             return null;
         }
 
@@ -797,10 +811,6 @@ class CharacterisationImportController extends Controller
         if (blank($code) && blank($date) && blank($token) && ! $carriesMeasures) {
             return null;
         }
-
-        $refusal = ValidationException::withMessages([
-            'regime' => __('A leitura das medidas já não corresponde à pré-visualização. Volte a pré-visualizar o ficheiro antes de confirmar.'),
-        ]);
 
         if (! is_string($code) || ! is_string($date) || ! is_string($token) || ! $this->regimes->verify($class, $code, $date, $token)) {
             throw $refusal;

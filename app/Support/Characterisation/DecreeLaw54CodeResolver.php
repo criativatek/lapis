@@ -232,6 +232,7 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
                 rawToken: $statement,
                 level: $level,
                 unresolvedAnnotations: [$letter],
+                withoutEquivalent: true,
                 note: (string) __('A alínea :letter não tem equivalente nas medidas :level desta redação. Não foi associada a nenhuma medida.', [
                     'letter' => $letter,
                     'level' => match ($level) {
@@ -248,7 +249,7 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
                 rawToken: $statement,
                 level: $level,
                 unresolvedAnnotations: [$letter],
-                note: (string) __('O enquadramento em vigor não identifica uma medida única para :letter neste nível.', ['letter' => $letter]),
+                note: (string) __('Esta redação não identifica uma medida única para :letter neste nível.', ['letter' => $letter]),
             );
         }
 
@@ -278,7 +279,8 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
             return CodeResolution::unrecognised(
                 rawToken: $statement,
                 scope: AcronymScope::National,
-                note: (string) __('O enquadramento aplicável nesta data não nomeia esta medida.'),
+                note: (string) __('Esta medida não tem equivalente nesta redação. Não foi associada a nenhuma medida.'),
+                withoutEquivalent: true,
             );
         }
 

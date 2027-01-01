@@ -131,7 +131,23 @@ class SeparateLegalCandidates
             $candidate = $this->leadingCodeRun($statement);
 
             if ($candidate !== null) {
-                $candidates[] = $candidate;
+                // A letter followed by the measure's own name («MU a)
+                // Diferenciação pedagógica») is ONE statement about one
+                // measure, and the name is what says which wording the letter
+                // was written in. Cutting the name off would let the letter
+                // be read, alone, as whatever measure holds it today — so
+                // when the rest of the statement names a measure by itself,
+                // the whole statement goes to the resolver, which then sees
+                // the letter and the name together and refuses to pick one
+                // when they disagree. Only a rest written wholly in words
+                // counts — a rest with a code shape of its own («Preencher
+                // ACNS») is the second run this class never resumes — and
+                // rest that names nothing stays cut off.
+                $rest = $this->restAfter($statement, $candidate);
+
+                $candidates[] = $rest !== '' && $this->leadingCodeRun($rest) === null && $this->wholeStatementIsRecognised($rest, $columnLevel, $on)
+                    ? trim($statement)
+                    : $candidate;
 
                 continue;
             }
@@ -163,12 +179,32 @@ class SeparateLegalCandidates
     private function wholeStatementIsRecognised(string $statement, ?SupportMeasureLevel $columnLevel, ?CarbonInterface $on): bool
     {
         foreach ($this->resolver->resolveCell($statement, $columnLevel, $on) as $resolution) {
-            if ($resolution->confidence !== CodeConfidence::Unrecognised || $resolution->isResource()) {
+            // A measure the wording does not have is still a measure the
+            // school named: it must reach the preview, said to have no
+            // equivalent, never vanish as if it were prose.
+            if ($resolution->confidence !== CodeConfidence::Unrecognised || $resolution->isResource() || $resolution->withoutEquivalent) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * The statement with its code run taken out, stripped of the punctuation
+     * that joins a letter to a name («MU a) — diferenciação pedagógica»).
+     */
+    private function restAfter(string $statement, string $codeRun): string
+    {
+        $position = strpos($statement, $codeRun);
+
+        if ($position === false) {
+            return '';
+        }
+
+        $rest = substr($statement, 0, $position).' '.substr($statement, $position + strlen($codeRun));
+
+        return preg_replace('/^[\s\-–—:,.()]+|[\s\-–—:,.()]+$/u', '', $rest) ?? '';
     }
 
     /**

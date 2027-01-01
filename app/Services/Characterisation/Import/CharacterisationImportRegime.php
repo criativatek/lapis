@@ -181,33 +181,22 @@ final class CharacterisationImportRegime
     }
 
     /**
-     * What the chosen wording cannot name: source text another wording reads
-     * as a measure, and the chosen one does not read as any. Listed so the
-     * preview can say so in plain words — never associated to a different
-     * measure in its place.
+     * What the chosen wording cannot name: source text read as a measure, or
+     * a letter, that this wording does not have. Listed so the preview can
+     * say so in plain words — never associated to a different measure in its
+     * place. Read from the chosen reading itself, so text whose measure IS
+     * written from another cell of the row is never listed as lost.
      *
-     * @param  array<string, CharacterisationPreview>  $previews  keyed by framework code
      * @return list<array{row_number: int, raw_token: string}>
      */
-    public function withoutEquivalent(array $previews, string $chosenCode): array
+    public function withoutEquivalent(CharacterisationPreview $chosen): array
     {
-        if (! isset($previews[$chosenCode])) {
-            return [];
-        }
-
-        $chosen = $this->storableCounts($previews[$chosenCode]);
         $missing = [];
 
-        foreach ($previews as $code => $preview) {
-            if ($code === $chosenCode) {
-                continue;
-            }
-
-            foreach ($this->storableCounts($preview) as $rowNumber => $tokens) {
-                foreach ($tokens as $rawToken => $count) {
-                    if ($count > ($chosen[$rowNumber][$rawToken] ?? 0)) {
-                        $missing[$rowNumber.'|'.$rawToken] = ['row_number' => $rowNumber, 'raw_token' => (string) $rawToken];
-                    }
+        foreach ($chosen->rows as $row) {
+            foreach ($row->unresolved as $resolution) {
+                if ($resolution->withoutEquivalent) {
+                    $missing[$row->rowNumber.'|'.$resolution->rawToken] = ['row_number' => $row->rowNumber, 'raw_token' => $resolution->rawToken];
                 }
             }
         }
@@ -239,24 +228,11 @@ final class CharacterisationImportRegime
         return implode("\n", $parts);
     }
 
-    /**
-     * @return array<int, array<string, int>> row number => raw token => storable measures read from it
-     */
-    private function storableCounts(CharacterisationPreview $preview): array
+    public function schoolYearHasStarted(SchoolClass $class): bool
     {
-        $counts = [];
+        $startsOn = $class->academicYear?->starts_on;
 
-        foreach ($preview->rows as $row) {
-            foreach ($row->measures as $measure) {
-                if (! $measure->isStorable()) {
-                    continue;
-                }
-
-                $counts[$row->rowNumber][$measure->rawToken] = ($counts[$row->rowNumber][$measure->rawToken] ?? 0) + 1;
-            }
-        }
-
-        return $counts;
+        return $startsOn !== null && ! CarbonImmutable::instance($startsOn)->startOfDay()->greaterThan(CarbonImmutable::today());
     }
 
     private function covering(SchoolClass $class, CarbonInterface $date): ?InterventionLegalFramework

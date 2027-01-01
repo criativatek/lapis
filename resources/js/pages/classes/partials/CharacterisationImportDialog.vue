@@ -71,6 +71,8 @@ type Resolution = {
     family: string | null;
     family_label: string | null;
     has_structured_destination: boolean;
+    // A redação lida não tem esta medida (ou esta letra, neste nível).
+    without_equivalent?: boolean;
     // §18 — EXTRACTION confidence ("did I read this cell right?"), never
     // CodeConfidence ("do I know what it means?" — that's `confidence`
     // above). Null for every source but OCR; see PreviewRow::extractionArray().
@@ -156,6 +158,9 @@ type Regime = {
     needs_choice: boolean;
     divergent_row_count: number;
     suggested_code: string | null;
+    // Porque se sugere essa: o início do ano letivo da turma ou, se o ano
+    // ainda não começou, hoje.
+    suggested_because: 'school_year_start' | 'today';
     options: RegimeOption[];
     without_equivalent: { row_number: number; raw_token: string }[];
     token: string;
@@ -299,6 +304,20 @@ const corrections = reactive<Record<string, string>>({});
 // cada nova pré-visualização da mesma fonte e é limpa quando começa outra.
 const frameworkChoice = ref<string | null>(null);
 
+// O que os botões de opção mostram. Muda ao clicar e, se o pedido falhar,
+// volta à redação da pré-visualização que está no ecrã — nunca fica uma
+// opção marcada que não é a que a confirmação enviaria.
+const selectedFrameworkCode = ref<string | null>(null);
+
+// Ao mudar só a redação, as decisões que o professor já tomou em cada linha
+// (marcada ou não, aluno associado à mão, texto editado) passam para a nova
+// pré-visualização: a redação muda as medidas, não quem é cada linha.
+type CarriedRowDecision = Pick<
+    RowState,
+    'included' | 'enrollmentUlid' | 'sections'
+> & { rawName: string };
+let carriedRowDecisions: Map<number, CarriedRowDecision> | null = null;
+
 // Um erro da confirmação (ex.: a leitura mudou desde a pré-visualização) —
 // mostrado junto ao botão, nunca engolido.
 const submitError = ref<string | null>(null);
@@ -335,6 +354,7 @@ watch(
 // submetível, sem nunca ter vindo da tabela que está agora em ecrã.
 function clearPreviewState(): void {
     previewData.value = null;
+    submitError.value = null;
     Object.keys(rowStates).forEach((key) => delete rowStates[Number(key)]);
     clearStructuralState();
     pendingSourceKind.value = null;
@@ -607,6 +627,19 @@ async function postPreview(body: FormData): Promise<void> {
 
 function populateRowStates(rows: PreviewRow[]): void {
     rows.forEach((row) => {
+        const carried = carriedRowDecisions?.get(row.row_number);
+
+        if (carried !== undefined && carried.rawName === row.raw_name) {
+            rowStates[row.row_number] = {
+                row,
+                included: carried.included,
+                enrollmentUlid: carried.enrollmentUlid,
+                sections: { ...carried.sections },
+            };
+
+            return;
+        }
+
         rowStates[row.row_number] = {
             row,
             // Só as linhas pré-selecionadas pelo servidor começam marcadas —
@@ -616,6 +649,9 @@ function populateRowStates(rows: PreviewRow[]): void {
             sections: { ...row.sections },
         };
     });
+
+    selectedFrameworkCode.value =
+        frameworkChoice.value ?? previewData.value?.regime?.code ?? null;
 }
 
 /**
@@ -909,13 +945,54 @@ function applyStructuralCorrections(): void {
  * — é o servidor que lê as letras, nunca o cliente a trocar medidas.
  */
 async function chooseFramework(code: string): Promise<void> {
-    if (previewData.value?.regime?.code === code) {
+    selectedFrameworkCode.value = code;
+    frameworkChoice.value = code;
+
+    // Um pedido já a decorrer (ex.: setas do teclado a passar pelas opções)
+    // é seguido de outro com a última escolha, no ciclo abaixo — nunca dois
+    // em paralelo a chegar por ordem trocada.
+    if (loading.value || previewData.value?.regime?.code === code) {
         return;
     }
 
-    frameworkChoice.value = code;
+    carriedRowDecisions = new Map(
+        rows.value.map((state) => [
+            state.row.row_number,
+            {
+                rawName: state.row.raw_name,
+                included: state.included,
+                enrollmentUlid: state.enrollmentUlid,
+                sections: { ...state.sections },
+            },
+        ]),
+    );
 
-    await postPreview(buildPreviewBody(null));
+    try {
+        let requested: string | null = null;
+
+        while (
+            frameworkChoice.value !== requested &&
+            previewData.value?.regime?.code !== frameworkChoice.value
+        ) {
+            requested = frameworkChoice.value;
+            await postPreview(buildPreviewBody(null));
+
+            if (loadError.value !== null) {
+                break;
+            }
+        }
+    } finally {
+        carriedRowDecisions = null;
+    }
+
+    // Se falhou, a escolha volta à redação da pré-visualização que está no
+    // ecrã — é essa que a confirmação enviaria.
+    const shown = previewData.value?.regime?.code ?? null;
+
+    if (shown !== frameworkChoice.value) {
+        frameworkChoice.value = shown;
+        selectedFrameworkCode.value = shown;
+    }
 }
 
 function isWithoutEquivalent(rowNumber: number, rawToken: string): boolean {
@@ -1700,7 +1777,7 @@ function closeDialog(): void {
                                 de medida conforme a data. A escolha vale para
                                 todo o ficheiro.
                             </p>
-                            <fieldset class="grid gap-1.5" :disabled="loading">
+                            <fieldset class="grid gap-1.5" :aria-busy="loading">
                                 <legend class="sr-only">
                                     Data do documento
                                 </legend>
@@ -1715,7 +1792,7 @@ function closeDialog(): void {
                                         class="mt-1"
                                         :value="option.code"
                                         :checked="
-                                            previewData.regime.code ===
+                                            selectedFrameworkCode ===
                                             option.code
                                         "
                                         @change="chooseFramework(option.code)"
@@ -1730,8 +1807,13 @@ function closeDialog(): void {
                                             "
                                             class="text-xs text-muted-foreground"
                                         >
-                                            — sugerido pelo início do ano letivo
-                                            da turma
+                                            {{
+                                                previewData.regime
+                                                    .suggested_because ===
+                                                'today'
+                                                    ? '— sugerido pela data de hoje'
+                                                    : '— sugerido pelo início do ano letivo da turma'
+                                            }}
                                         </span>
                                     </span>
                                 </label>
@@ -1762,7 +1844,8 @@ function closeDialog(): void {
                             Medidas lidas pelo {{ previewData.regime.wording }},
                             com data de referência
                             {{ previewData.regime.reading_date_label }} — é a
-                            data de início das medidas importadas.
+                            data de início das medidas importadas (para quem
+                            entrou na turma depois, a data de entrada).
                         </p>
                         <div
                             v-if="
@@ -1785,9 +1868,8 @@ function closeDialog(): void {
                                 </li>
                             </ul>
                             <p class="text-muted-foreground">
-                                Estas letras não correspondem a nenhuma medida
-                                nesta redação e não foram associadas a outra
-                                medida.
+                                Estas letras ou medidas não existem nesta
+                                redação e não foram associadas a outra medida.
                             </p>
                         </div>
                     </section>
@@ -2247,7 +2329,9 @@ function closeDialog(): void {
                         >
                         <Button
                             type="button"
-                            :disabled="submitting || confirmableCount === 0"
+                            :disabled="
+                                submitting || loading || confirmableCount === 0
+                            "
                             @click="submitImport"
                         >
                             <Loader2

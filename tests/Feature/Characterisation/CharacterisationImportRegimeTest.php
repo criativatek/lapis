@@ -289,6 +289,58 @@ class CharacterisationImportRegimeTest extends TestCase
             ->assertJsonPath('regime.without_equivalent', []);
     }
 
+    #[Test]
+    public function a_letter_written_with_the_name_of_a_measure_the_wording_does_not_have_is_not_read_as_the_letter(): void
+    {
+        // In 2027 «MU a)» alone is the accommodations — but the name beside it says the
+        // document speaks the 2018 wording. The two are never resolved to either one.
+        $this->preview('MU a) Diferenciação pedagógica', self::WORDING_2027)
+            ->assertOk()
+            ->assertJsonPath('preview.rows.0.measures', [])
+            ->assertJsonPath('preview.rows.0.unresolved.0.raw_token', 'MU a) Diferenciação pedagógica')
+            ->assertJsonPath('preview.rows.0.unresolved.0.without_equivalent', true)
+            ->assertJsonPath('regime.without_equivalent', [['row_number' => 1, 'raw_token' => 'MU a) Diferenciação pedagógica']]);
+
+        // Read by 2018, the letter and the name agree: one measure, not two.
+        $this->preview('MU a) Diferenciação pedagógica', self::WORDING_2018)
+            ->assertOk()
+            ->assertJsonCount(1, 'preview.rows.0.measures')
+            ->assertJsonPath('preview.rows.0.measures.0.code', SupportMeasureCode::PedagogicalDifferentiation->value)
+            ->assertJsonPath('preview.rows.0.measures.0.raw_token', 'MU a) Diferenciação pedagógica');
+    }
+
+    #[Test]
+    public function a_letter_that_contradicts_the_name_beside_it_is_asked_about_not_resolved(): void
+    {
+        // «MU b) Acomodações curriculares»: 2018's letter and name. In 2027 «b)» is the enrichment.
+        $this->preview('MU b) Acomodações curriculares', self::WORDING_2027)
+            ->assertOk()
+            ->assertJsonPath('preview.rows.0.measures', [])
+            ->assertJsonPath('preview.rows.0.unresolved.0.confidence', 'ambiguous');
+
+        $this->preview('MU b) Acomodações curriculares', self::WORDING_2018)
+            ->assertOk()
+            ->assertJsonPath('preview.rows.0.measures.0.code', SupportMeasureCode::CurricularAccommodation->value);
+    }
+
+    #[Test]
+    public function a_name_in_its_own_statement_is_never_dropped_and_never_listed_as_lost_when_its_measure_is_written(): void
+    {
+        // Separate statements: the letter reads as 2027's accommodations; the 2018-only
+        // name cannot vanish as prose — it is shown, without equivalent.
+        $this->preview('MU a); Diferenciação pedagógica', self::WORDING_2027)
+            ->assertOk()
+            ->assertJsonPath('preview.rows.0.measures.0.code', SupportMeasureCode::CurricularAccommodation->value)
+            ->assertJsonPath('regime.without_equivalent', [['row_number' => 1, 'raw_token' => 'Diferenciação pedagógica']]);
+
+        // The same measure by letter and by name is one measure, and nothing is «lost».
+        $this->preview('MU a); Acomodações curriculares', self::WORDING_2027)
+            ->assertOk()
+            ->assertJsonCount(1, 'preview.rows.0.measures')
+            ->assertJsonPath('preview.rows.0.measures.0.code', SupportMeasureCode::CurricularAccommodation->value)
+            ->assertJsonPath('regime.without_equivalent', []);
+    }
+
     // ------------------------------------------------ a confirmação e a pré-visualização
 
     #[Test]
@@ -311,6 +363,19 @@ class CharacterisationImportRegimeTest extends TestCase
         // No reading at all, with measures to write.
         $this->confirmFromPreview($preview, ['framework_code' => null, 'reading_date' => null, 'regime_token' => null])
             ->assertSessionHasErrors('regime');
+
+        $this->writtenNothing();
+    }
+
+    #[Test]
+    public function a_reading_made_under_a_framework_that_is_no_longer_there_is_refused(): void
+    {
+        $preview = $this->preview('MU b)', self::WORDING_2018)->assertOk();
+
+        // The organization's jurisdiction changes between the two steps: no wording remains.
+        $this->user->personalOrganization()->forceFill(['jurisdiction' => 'FR'])->save();
+
+        $this->confirmFromPreview($preview)->assertSessionHasErrors('regime');
 
         $this->writtenNothing();
     }
