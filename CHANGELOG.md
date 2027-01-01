@@ -39,6 +39,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   resultado, arredondada e sem contagens.
 - Caso de uso próprio, com interruptor próprio, fechado a todas as organizações exceto a de demonstração interna. A
   síntese de acompanhamento continua fechada.
+- Só quem avalia a turma pode pedir a análise. Faltas são ditas como faltas e nunca lidas como resultados.
 - Conta de demonstração: turmas 8.º A (três momentos) e 8.º B (um só aluno), acrescentadas ao correr de novo o comando.
 
 ## [0.335.24] — 2027-01-01

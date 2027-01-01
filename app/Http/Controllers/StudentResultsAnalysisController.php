@@ -17,14 +17,12 @@ use Illuminate\Support\Facades\Gate;
 /**
  * «Analisar evolução com IA» — one POST, one reading, nothing written.
  *
- * The figures are rebuilt here from the teacher's choice of moments and domains;
+ * The figures are rebuilt here from the teacher's choice of period and domains;
  * nothing the browser holds is forwarded. The answer is flashed to the session,
  * like every other AI reading, and is gone on the next visit.
  */
 class StudentResultsAnalysisController extends Controller
 {
-    private const POINT_KEY = '/^(period|moment):[0-9a-z]{26}$/';
-
     public function __construct(
         protected IndividualResultsAnalyst $analyst,
         protected BuildResultsEvidence $evidence,
@@ -33,11 +31,12 @@ class StudentResultsAnalysisController extends Controller
     public function __invoke(Request $request, SchoolClass $class, Enrollment $enrollment): RedirectResponse
     {
         Gate::authorize('view', $class);
+        // Asking spends requests: only who assesses the class, not who merely reads it.
+        Gate::authorize('assess', $class);
         abort_if((int) $enrollment->class_id !== (int) $class->getKey(), 404);
 
         $validated = $request->validate([
-            'from' => ['nullable', 'string', 'regex:'.self::POINT_KEY],
-            'to' => ['nullable', 'string', 'regex:'.self::POINT_KEY],
+            'period' => ['nullable', 'string', 'size:26'],
             'domains' => ['nullable', 'array', 'max:'.BuildResultsEvidence::MAX_DOMAINS],
             'domains.*' => ['string', 'size:26'],
             'with_class' => ['nullable', 'boolean'],
@@ -52,8 +51,7 @@ class StudentResultsAnalysisController extends Controller
         $evidence = $this->evidence->for(
             $class,
             $enrollment,
-            $validated['from'] ?? null,
-            $validated['to'] ?? null,
+            $validated['period'] ?? null,
             array_values($validated['domains'] ?? []),
             (bool) ($validated['with_class'] ?? false),
         );

@@ -265,14 +265,11 @@ class BuildAssessmentTimelineTest extends TestCase
             'app/Services/Progress/Ai/Results/BuildResultsEvidence.php',
         ], $users);
 
-        // The student page is a Base page with a Pro section: its one call to the timeline sits inside the
-        // `allowsAdvancedAnalytics` branch, so a Base organization never builds it.
+        // The student page is a Base page with Pro sections: its one call to the timeline is taken only
+        // with `allowsAdvancedAnalytics`, so a Base organization never builds it.
         $source = (string) file_get_contents(base_path('app/Http/Controllers/StudentProgressController.php'));
         $this->assertSame(1, substr_count($source, '$this->timeline->for('));
-        $this->assertGreaterThan(
-            (int) strpos($source, '...($allowsAdvancedAnalytics ? ['),
-            (int) strpos($source, '$this->timeline->for('),
-        );
+        $this->assertStringContainsString('$timeline = $allowsAdvancedAnalytics ? $this->timeline->for($class) : null;', $source);
 
         // Every route that reaches the controller is behind the module's gate.
         $reaching = collect(app('router')->getRoutes()->getRoutes())

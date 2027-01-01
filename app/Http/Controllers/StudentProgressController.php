@@ -371,6 +371,9 @@ class StudentProgressController extends Controller
 
         $comments = $this->instrumentComments($class, $enrollment);
 
+        // Built once: «Ao longo do ano» and «Analisar evolução com IA» read the same one.
+        $timeline = $allowsAdvancedAnalytics ? $this->timeline->for($class) : null;
+
         return Inertia::render('student-progress/Show', [
             ...$this->factualPayload($progress, $allowsAdvancedAnalytics),
             // Deterministic, from the figures already in the payload. No AI is
@@ -418,7 +421,7 @@ class StudentProgressController extends Controller
             ] : []),
             // «Analisar evolução com IA». AUSENTE enquanto a funcionalidade estiver
             // excluída para esta turma: as páginas das escolas não mudam.
-            ...$this->individualAnalysisProps($request, $class, $enrollment),
+            ...$this->individualAnalysisProps($request, $class, $enrollment, $timeline),
             // GATED ON THE SERVER. A Base organization's props simply do not
             // contain this key — never computed and hidden with v-if, because
             // that would still ship the interpretation to the browser.
@@ -428,7 +431,7 @@ class StudentProgressController extends Controller
                 // discipline: the key does not exist for Base (nor for a suspended organization, for
                 // which `allows()` is false), and the timeline is not even built.
                 'yearReading' => $this->studentYear->for(
-                    $this->timeline->for($class),
+                    $timeline,
                     (string) $enrollment->ulid,
                     $validated['de'] ?? null,
                     $validated['para'] ?? null,
@@ -1087,10 +1090,13 @@ class StudentProgressController extends Controller
         };
     }
 
-    /** @return array<string, mixed> */
-    protected function individualAnalysisProps(Request $request, SchoolClass $class, Enrollment $enrollment): array
+    /**
+     * @param  array<string, mixed>|null  $timeline
+     * @return array<string, mixed>
+     */
+    protected function individualAnalysisProps(Request $request, SchoolClass $class, Enrollment $enrollment, ?array $timeline): array
     {
-        $panel = app(IndividualAnalysisPanel::class)->for($request, $class, $enrollment);
+        $panel = app(IndividualAnalysisPanel::class)->for($request, $class, $enrollment, $timeline);
 
         return $panel === null ? [] : ['individualAnalysis' => $panel];
     }

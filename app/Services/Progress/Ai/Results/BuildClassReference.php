@@ -2,6 +2,7 @@
 
 namespace App\Services\Progress\Ai\Results;
 
+use App\Domain\Assessment\Bc;
 use App\Models\AcademicPeriod;
 use App\Models\Domain;
 use App\Models\SchoolClass;
@@ -28,7 +29,7 @@ class BuildClassReference
     ) {}
 
     /**
-     * @param  array<int, string>  $periods  period id => neutral moment reference
+     * @param  array<int, array{moment: string, overall: string, domains: array<string, string>}>  $periods  period id => this student's own figures
      * @param  array<string, string>  $domains  domain ulid => neutral domain reference
      * @return list<string> one sentence per figure that may be shown
      */
@@ -44,18 +45,32 @@ class BuildClassReference
 
         foreach (AcademicPeriod::query()->whereIn('id', array_keys($periods))->orderBy('sequence')->get() as $period) {
             $statistics = $this->statistics->for($class, $period, progression: $progression);
-            $moment = $periods[(int) $period->getKey()];
+            $student = $periods[(int) $period->getKey()];
             $summary = $statistics['summary'] ?? [];
 
             if ($this->mayShow($summary['students_with_result'] ?? 0, $summary['class_average'] ?? null)) {
-                $sentences[] = sprintf('Média da turma no %s: %s %%.', $moment, $this->rounded($summary['class_average']));
+                $sentences[] = sprintf(
+                    'Média da turma no %s: %s %%. O resultado global do aluno está %s dessa média (aluno: %s %%, arredondado à unidade como a média).',
+                    $student['moment'],
+                    $this->rounded($summary['class_average']),
+                    $this->beside($student['overall'], (string) $summary['class_average']),
+                    $this->rounded($student['overall']),
+                );
             }
 
             foreach (DomainLabels::inStableOrder((array) ($statistics['domain_statistics'] ?? [])) as $row) {
                 $ulid = $ulids->get($row['domain_id']);
 
-                if ($ulid !== null && $this->mayShow($row['students_with_result'] ?? 0, $row['period_average'] ?? null)) {
-                    $sentences[] = sprintf('Média da turma em %s no %s: %s %%.', $domains[$ulid], $moment, $this->rounded($row['period_average']));
+                if ($ulid !== null && isset($student['domains'][$ulid])
+                    && $this->mayShow($row['students_with_result'] ?? 0, $row['period_average'] ?? null)) {
+                    $sentences[] = sprintf(
+                        'Média da turma em %s no %s: %s %%. O resultado do aluno neste domínio está %s dessa média (aluno: %s %%).',
+                        $domains[$ulid],
+                        $student['moment'],
+                        $this->rounded($row['period_average']),
+                        $this->beside($student['domains'][$ulid], (string) $row['period_average']),
+                        $this->rounded($student['domains'][$ulid]),
+                    );
                 }
             }
         }
@@ -63,13 +78,23 @@ class BuildClassReference
         return $sentences;
     }
 
+    /** Decided on the figures as the engine holds them, never on the rounded ones. */
+    protected function beside(string $student, string $average): string
+    {
+        return match (Bc::compare(Bc::of($student), Bc::of($average))) {
+            1 => 'acima',
+            -1 => 'abaixo',
+            default => 'ao nível',
+        };
+    }
+
     protected function mayShow(mixed $studentsWithResult, mixed $average): bool
     {
         return (int) $studentsWithResult >= ClassAnalysisContext::MINIMUM_RESULTS_PER_FIGURE && is_numeric($average);
     }
 
-    protected function rounded(mixed $average): string
+    protected function rounded(mixed $value): string
     {
-        return (string) (int) round((float) $average);
+        return (string) (int) round((float) $value);
     }
 }

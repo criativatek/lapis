@@ -5,6 +5,7 @@ namespace Tests\Feature\Ai;
 use App\Actions\InternalDemo\InternalDemoScenario;
 use App\Actions\InternalDemo\ProvisionInternalDemoAccount;
 use App\Models\AiUsageEvent;
+use App\Models\AuditEvent;
 use App\Models\Enrollment;
 use App\Models\EvaluationSheetExport;
 use App\Models\Organization;
@@ -25,8 +26,10 @@ use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\SubscribesOrganizations;
 use Tests\TestCase;
@@ -229,8 +232,8 @@ class IndividualResultsAnalysisTest extends TestCase
 
         // An absence is a gap, never a zero.
         $incomplete = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 5);
-        $this->assertStringContainsString('sem resultado deste aluno', implode(' ', $incomplete->facts));
-        $this->assertStringContainsString('Não contam como zero', implode(' ', $incomplete->limitations));
+        $this->assertStringContainsString(', Momento 2; domínios: Números e Operações, Álgebra, Geometria e Medida): faltou.', implode(' ', $incomplete->facts));
+        $this->assertStringContainsString('Elementos a que o aluno faltou: 1.', implode(' ', $incomplete->limitations));
         $this->assertStringNotContainsString(' 0,0 %', implode(' ', $incomplete->facts));
 
         // One student in the class: no minimum of classmates.
@@ -255,32 +258,136 @@ class IndividualResultsAnalysisTest extends TestCase
     // ------------------------------------------------------------------ o que o professor escolhe
 
     #[Test]
-    public function the_chosen_interval_and_domains_are_the_only_ones_read(): void
+    public function a_chosen_period_is_read_with_everything_it_contains(): void
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
 
-        [$moments, $domains] = $this->in($this->demo, function () use ($class): array {
+        [$period, $domains] = $this->in($this->demo, function () use ($class): array {
             $options = app(BuildResultsEvidence::class)->options($class);
 
-            return [array_column($options['moments'], 'key'), array_column($options['domains'], 'ulid', 'name')];
+            return [$options['periods'][0]['ulid'], array_column($options['domains'], 'ulid', 'name')];
         });
-        $read = fn (?string $from, ?string $to, array $only = []): ResultsEvidence => $this->in(
+        $read = fn (?string $chosen, array $only = []): ResultsEvidence => $this->in(
             $this->demo,
-            fn (): ResultsEvidence => app(BuildResultsEvidence::class)->for($class, $enrollment, $from, $to, $only),
+            fn (): ResultsEvidence => app(BuildResultsEvidence::class)->for($class, $enrollment, $chosen, $only),
         );
 
-        // Up to the first kept moment: the elements applied after it do not travel.
-        $first = $read(null, $moments[0]);
-        $this->assertCount(1, $first->elements);
-        $this->assertStringNotContainsString('momento não indicado', implode(' ', $first->facts));
+        // The period holds its kept moments and every element applied in it.
+        $chosen = $read($period);
+        $this->assertCount(3, $chosen->elements);
+        $this->assertSame(3, $chosen->comparableMoments);
+        $this->assertSame($read(null)->facts, $chosen->facts);
+        $this->assertStringContainsString('Elemento 1 (Teste global, Momento 1;', implode(' ', $chosen->facts));
+        $this->assertStringContainsString('Elemento 3 (Teste global, Momento 3;', implode(' ', $chosen->facts));
 
-        // From the second on: what the first already contained is left out.
-        $this->assertCount(2, $read($moments[1], null)->elements);
-
-        $facts = implode(' ', $read(null, null, [$domains['Álgebra']])->facts);
+        $facts = implode(' ', $read(null, [$domains['Álgebra']])->facts);
         $this->assertStringContainsString('Álgebra no Momento 1', $facts);
         $this->assertStringNotContainsString('Geometria e Medida no Momento 1', $facts);
         $this->assertStringNotContainsString('o mais alto é', $facts);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function statusesTheEngineDoesNotRead(): array
+    {
+        return ['a draft' => ['draft'], 'a cancelled element' => ['cancelled']];
+    }
+
+    #[Test]
+    #[DataProvider('statusesTheEngineDoesNotRead')]
+    public function an_element_the_engine_does_not_read_is_not_evidence(string $status): void
+    {
+        [$class] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        DB::table('instruments')->where('class_id', $class->id)->where('title', 'like', 'Teste 3%')->update(['status' => $status]);
+
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1);
+
+        $this->assertCount(2, $evidence->elements);
+        $this->assertStringNotContainsString('Teste 3', implode(' ', $evidence->references));
+        $this->assertStringContainsString('em 2 questões', implode(' ', $evidence->facts));
+        $this->assertStringNotContainsString('em 3 questões', implode(' ', $evidence->facts));
+    }
+
+    #[Test]
+    public function an_absence_counted_as_zero_is_still_said_as_an_absence(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        DB::table('assessment_profile_versions')->where('id', $class->assessment_profile_version_id)->update(['absence_mode' => 'zero_all']);
+        DB::table('student_item_scores')->where('enrollment_id', $enrollment->id)
+            ->update(['result_state' => 'absent', 'points_earned' => null, 'state_reason' => 'Faltou.']);
+
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $facts = implode(' ', $evidence->facts);
+
+        // The two kept moments are photographs and keep what they showed; the live period says «faltou».
+        $this->assertStringContainsString('Resultado global no Momento 3: faltou.', $facts);
+        $this->assertStringContainsString('Elemento 1 (Teste global, Momento 1; domínios: Números e Operações, Álgebra, Geometria e Medida): faltou.', $facts);
+
+        foreach ([' 0,0 %', 'desceu', 'para o Momento 3'] as $performance) {
+            $this->assertStringNotContainsString($performance, $facts, $performance);
+        }
+
+        $this->assertSame(0, $evidence->elementsWithResult);
+        $this->assertStringContainsString('No Momento 3 o aluno faltou', implode(' ', $evidence->limitations));
+    }
+
+    #[Test]
+    public function a_diagnosis_does_not_count_as_a_learning(): void
+    {
+        [$class] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        DB::table('instruments')->where('class_id', $class->id)->where('title', 'like', 'Teste 1%')
+            ->update(['purpose' => 'diagnostic', 'counts_toward_classification' => false]);
+
+        $facts = implode(' ', $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1)->facts);
+
+        $this->assertStringContainsString('em 2 questões', $facts);
+        $this->assertStringNotContainsString('em 3 questões', $facts);
+    }
+
+    // ------------------------------------------------------------------ quem pode pedir
+
+    #[Test]
+    public function someone_who_does_not_assess_the_class_cannot_spend_a_request(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        Gate::before(fn (User $user, string $ability): ?bool => $ability === 'assess' ? false : null);
+
+        $this->actingAs($this->demoUser)->get($this->page($class, $enrollment))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('individualAnalysis.available', false)
+                ->where('individualAnalysis.reason', 'not_assessor')
+                ->etc());
+        $this->actingAs($this->demoUser)->post($this->action($class, $enrollment))->assertForbidden();
+        $this->assertNull($this->engine->lastRequest());
+    }
+
+    #[Test]
+    public function a_demonstration_session_leaves_its_own_trail_of_the_request(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $admin = User::factory()->create(['email' => 'administradora-ficticia@example.test']);
+        $admin->forceFill(['is_platform_admin' => true, 'is_support_technician' => true])->save();
+        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+
+        $this->actingAs($admin)->post("/admin/accounts/{$this->demo->ulid}/demo-session")->assertRedirect('/dashboard');
+        app()->forgetScopedInstances();
+        $this->post($this->action($class, $enrollment))->assertSessionHas('aiResults');
+
+        $event = AuditEvent::query()->withoutGlobalScopes()->where('event', 'admin.demo_session_ai_request')->sole();
+        $this->assertSame($admin->id, (int) $event->causer_id);
+        $this->assertSame(AiUseCase::IndividualResultsAnalysis->value, $event->properties['use_case']);
+    }
+
+    #[Test]
+    public function technical_access_is_refused_on_this_route_even_in_the_demonstration_account(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+
+        $this->actingAs($this->demoUser)
+            ->withSession(['impersonator_id' => 999, 'support_organization_id' => $this->demo->id])
+            ->post($this->action($class, $enrollment))
+            ->assertSessionMissing('aiResults');
+
+        $this->assertNull($this->engine->lastRequest());
     }
 
     #[Test]
@@ -327,7 +434,7 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->assertNotEmpty($lines);
 
         foreach ($lines as $line) {
-            $this->assertMatchesRegularExpression('/^Média da turma( em .+)? no Momento \d: \d+ %\.$/u', $line);
+            $this->assertMatchesRegularExpression('/^Média da turma( em .+)? no Momento \d: \d+ %\. O resultado (global do aluno|do aluno neste domínio) está (acima|abaixo|ao nível) dessa média \(aluno: \d+ %[^)]*\)\.$/u', $line);
         }
 
         $this->assertStringNotContainsString('Média da turma', implode(' ', $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1)->facts));

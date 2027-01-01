@@ -116,6 +116,113 @@ class IndividualResultsParserTest extends TestCase
         $this->assertSame([], IndividualResultsParser::parse($answer, $this->evidence())?->progress);
     }
 
+    /** Two comparable moments: the overall result fell, one domain rose. */
+    private function mixed(): ResultsEvidence
+    {
+        return new ResultsEvidence(
+            subject: 'Matemática',
+            gradeLevel: '8.º ano',
+            facts: [
+                'F1' => 'Resultado global no Momento 1: 60,0 %, no nível positivo.',
+                'F2' => 'Resultado global no Momento 2: 40,0 %, abaixo do nível positivo.',
+                'F3' => 'Resultado global: do Momento 1 para o Momento 2 desceu 20,0 pontos.',
+                'F4' => 'Domínio 2: do Momento 1 para o Momento 2 subiu 5,0 pontos.',
+                'F5' => 'Domínio 1 no Momento 2: 55,0 %, no nível positivo.',
+            ],
+            limitations: [],
+            references: ['Momento 1' => 'Intercalar 1', 'Momento 2' => 'Semestre'],
+            elements: [],
+            elementsWithResult: 3,
+            comparableMoments: 2,
+        );
+    }
+
+    /** @return array<string, array{string}> */
+    public static function sentencesThatDoNotHold(): array
+    {
+        return [
+            'figure after a reference and a comma' => ['Do Momento 1 para o Momento 2, 35 pontos de diferença.'],
+            'figure after «e»' => ['Nos domínios 1 e 2 e 95 por cento das questões houve acerto.'],
+            'figure after an element nobody listed' => ['No elemento 3, 87 em cem.'],
+            'rise the facts deny' => ['O resultado global subiu do Momento 1 para o Momento 2.'],
+            'fall of a domain with no fall' => ['O Domínio 2 desceu.'],
+            'attention' => ['O aluno precisa de mais atenção nas aulas.'],
+            'autonomy and attitude' => ['O aluno revela pouca autonomia e pouco empenho, com uma atitude passiva.'],
+            'learning difficulties' => ['Os resultados sugerem dificuldades de aprendizagem específicas.'],
+            'referral' => ['Referenciar o aluno à EMAEI e à terapia da fala.'],
+            'passing' => ['Com estes resultados a aprovação está em risco.'],
+            'level in words' => ['Estes resultados correspondem a um nível dois.'],
+            'ranking' => ['O aluno está abaixo dos colegas e no fim da turma.'],
+            'class without a class figure' => ['Fica acima do que é habitual na turma.'],
+            'ability' => ['O aluno é capaz de resolver questões do Domínio 1.'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('sentencesThatDoNotHold')]
+    public function only_the_sentence_that_does_not_hold_is_removed(string $sentence): void
+    {
+        $analysis = IndividualResultsParser::parse('SINTESE: Há resultados em dois momentos. '.$sentence, $this->mixed());
+
+        $this->assertSame('Há resultados em dois momentos.', $analysis?->summary);
+        $this->assertSame(1, $analysis->withheld);
+    }
+
+    #[Test]
+    public function a_refused_summary_does_not_take_the_other_blocks_with_it(): void
+    {
+        $analysis = IndividualResultsParser::parse(
+            "**SÍNTESE:** O aluno é capaz de muito.\n**PROGRESSOS:**\n- nenhum\n**ESTRATÉGIAS:**\n- Propor exercícios curtos.",
+            $this->mixed(),
+        );
+
+        $this->assertSame('', $analysis?->summary);
+        $this->assertSame(['Propor exercícios curtos.'], $analysis->strategies);
+    }
+
+    #[Test]
+    public function with_one_moment_nothing_is_said_to_have_changed_in_any_block(): void
+    {
+        $analysis = IndividualResultsParser::parse(
+            "SINTESE: Há resultados. O aluno melhorou e progrediu claramente, com evolução positiva.\nCONSOLIDAR:\n- Os resultados desceram e houve regressão [F1].\nESTRATEGIAS:\n- Como o aluno subiu, manter o trabalho.\n- Propor exercícios para melhorar a leitura.",
+            $this->evidence(1),
+        );
+
+        $this->assertSame('Há resultados.', $analysis?->summary);
+        $this->assertSame([], $analysis->toConsolidate);
+        $this->assertSame(['Propor exercícios para melhorar a leitura.'], $analysis->strategies);
+    }
+
+    /** @return array<string, array{string, int}> */
+    public static function progressClaims(): array
+    {
+        return [
+            'the overall result backed by another line’s rise' => ['- O resultado global melhorou [F4].', 0],
+            'a rise cited beside the fall of the same result' => ['- O resultado global melhorou [F3, F4].', 0],
+            'the domain that did rise' => ['- O Domínio 2 melhorou [F4].', 1],
+            'a fall called progress' => ['- Houve uma descida [F3].', 0],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('progressClaims')]
+    public function progress_cites_a_rise_of_what_it_talks_about(string $line, int $kept): void
+    {
+        $analysis = IndividualResultsParser::parse("SINTESE: Há resultados.\nPROGRESSOS:\n".$line, $this->mixed());
+
+        $this->assertCount($kept, $analysis->progress ?? []);
+    }
+
+    #[Test]
+    public function fact_codes_never_reach_the_screen_and_only_real_references_are_renamed(): void
+    {
+        $analysis = IndividualResultsParser::parse("SINTESE: Há resultados (ver F1).\nCONSOLIDAR:\n- Rever o Domínio 1 [F1-F3].", $this->mixed());
+
+        $this->assertSame('Há resultados.', $analysis?->summary);
+        $this->assertSame('Rever o Domínio 1.', $analysis->toConsolidate[0]['text']);
+        $this->assertSame('No Intercalar 1, 2 pontos; do Semestre, 12 pontos.', $this->mixed()->reveal('No Momento 1, 2 pontos; do momento 2, 12 pontos.'));
+    }
+
     #[Test]
     public function an_answer_with_no_usable_summary_is_no_answer(): void
     {

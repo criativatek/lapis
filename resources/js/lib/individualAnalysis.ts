@@ -1,15 +1,10 @@
 /** «Analisar evolução com IA»: what `IndividualAnalysisPanel` sends to Evolução do Aluno. */
 export type IndividualAnalysisEvidence = {
-    facts: { id: string; text: string }[];
+    groups: { title: string; facts: { id: string; text: string }[] }[];
     limitations: string[];
-    elements: {
-        reference: string;
-        title: string;
-        type: string;
-        applied_on: string;
-        result: string | null;
-    }[];
+    elements: { reference: string; title: string; type: string; applied_on: string; result: string | null }[];
     reach: string;
+    has_evidence: boolean;
 };
 
 export type IndividualAnalysisLine = { text: string; facts: string[] };
@@ -19,11 +14,9 @@ export type IndividualAnalysisPanel = {
     reason: string | null;
     enrollment_ulid: string;
     action: string;
-    evidence: IndividualAnalysisEvidence | null;
-    options: {
-        moments: { key: string; label: string }[];
-        domains: { ulid: string; name: string }[];
-    };
+    /** What can be read: the whole year first, then each period, each with its own evidence. */
+    selections: { value: string; label: string; evidence: IndividualAnalysisEvidence }[];
+    domains: { ulid: string; name: string }[];
     result: {
         enrollment_ulid: string;
         analysis: {
