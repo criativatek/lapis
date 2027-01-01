@@ -47,6 +47,10 @@ class HigherEducationConditionsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The capability is granted «from now» for 90 days, and several cases travel to dates of January 2027: the
+        // clock starts on a fixed day before them, so a run on 2027-01-01 does not grant it after the moment a case
+        // travels to (which is what made the case of 01/01 fail on that day).
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 12:00:00', 'Europe/Lisbon'));
         $this->seed(EntitlementsSeeder::class);
         $this->withoutVite();
         [$this->teacher, $this->organization] = $this->personalAccount('Docente Fictícia Condições');
