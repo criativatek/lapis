@@ -375,6 +375,16 @@ class CharacterisationImportRegimeTest extends TestCase
                 [$differentiation, $accommodation],
                 [],
             ],
+            'a letter closing an aside in the prose is not an alínea' => [
+                'MU a) diferenciação pedagógica (aluno do 7.º B)',
+                [$differentiation],
+                [],
+            ],
+            'an annex letter in an aside adds no measure' => [
+                'MU a) acomodações curriculares (ver anexo C)',
+                [],
+                [$accommodation],
+            ],
             'a second measure by name that no letter holds' => [
                 'MS b) + apoio tutorial',
                 [],

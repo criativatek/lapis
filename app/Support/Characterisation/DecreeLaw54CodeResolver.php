@@ -438,13 +438,43 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
     /**
      * Sub-paragraph letters, e.g. "a)" or "b)".
      *
+     * A letter that only CLOSES a parenthesis opened earlier in the prose —
+     * «(aluno do 7.º B)», «(ver anexo C)» — is the end of an aside, not an
+     * alínea, and reading it as one would add a measure nobody wrote. «(b)»,
+     * the letter alone in its own parentheses, is still an alínea.
+     *
      * @return list<string>
      */
     private function extractAnnotations(string $statement): array
     {
-        preg_match_all('/\b([a-z])\)/u', mb_strtolower($statement), $matches);
+        // Read left to right: an alínea's own «)» closes nothing, a bare «(»
+        // opens an aside and a bare «)» closes one.
+        preg_match_all('/(\()([a-z])\)|\b([a-z])\)|(\()|(\))/u', mb_strtolower($statement), $matches, PREG_SET_ORDER);
 
-        return array_values(array_unique(array_map(fn (string $letter) => $letter.')', $matches[1])));
+        $letters = [];
+        $asides = 0;
+
+        foreach ($matches as $match) {
+            if (($match[2] ?? '') !== '') {
+                // «(b)» — the letter alone in its own parentheses.
+                $letters[] = $match[2].')';
+            } elseif (($match[3] ?? '') !== '') {
+                if ($asides > 0) {
+                    // Closes the aside, not an alínea.
+                    $asides--;
+
+                    continue;
+                }
+
+                $letters[] = $match[3].')';
+            } elseif (($match[4] ?? '') !== '') {
+                $asides++;
+            } elseif ($asides > 0) {
+                $asides--;
+            }
+        }
+
+        return array_values(array_unique($letters));
     }
 
     /**
