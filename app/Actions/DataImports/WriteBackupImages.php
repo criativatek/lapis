@@ -154,7 +154,7 @@ class WriteBackupImages
 
             // As `writeClasses()` maps them: an existing class, or one whose data changed (anchor).
             if ((($class['classification'] ?? null) === 'existing' || ($class['history_anchor'] ?? false) === true) && isset($class['existing_id'])) {
-                $model = SchoolClass::query()->find($class['existing_id']);
+                $model = SchoolClass::query()->inSchool()->find($class['existing_id']);
 
                 if ($model instanceof SchoolClass && Gate::forUser($actor)->allows('manageRoster', $model)) {
                     return null;
@@ -216,7 +216,7 @@ class WriteBackupImages
     {
         $classIds = Enrollment::query()->where('student_id', $studentId)->pluck('class_id')->unique();
 
-        return SchoolClass::query()->whereKey($classIds)->get()
+        return SchoolClass::query()->inSchool()->whereKey($classIds)->get()
             ->contains(fn (SchoolClass $class): bool => Gate::forUser($actor)->allows('manageRoster', $class));
     }
 }
