@@ -83,8 +83,13 @@ class DataImportTempStorage
         // The images read out of the upload (`BackupImages`) go with it, whatever happens to it.
         $images = $this->imagesDirectory($relativePath);
 
-        // A folder that could not be deleted keeps the pointer: the prune retries it.
-        if ($disk->directoryExists($images) && ! $disk->deleteDirectory($images)) {
+        // A folder that could not be deleted keeps the pointer (the prune retries it), but the
+        // upload itself is still deleted now.
+        $imagesFailed = $disk->directoryExists($images) && ! $disk->deleteDirectory($images);
+
+        if ($imagesFailed) {
+            $disk->delete($relativePath);
+
             return RemovalOutcome::Failed;
         }
 

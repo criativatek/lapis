@@ -23,8 +23,13 @@ inferida, nunca escrita à força. O professor decide; o sistema propõe.
 O ficheiro carregado é ou o ZIP completo que `GenerateDataExport` produz
 (`technicalBackup()`), ou apenas o `backup-lapis.json` lá dentro,
 carregado isoladamente. Extensões aceites: `.zip`, `.json`. Limite de
-carregamento: 50 MB mais o total das imagens facultativas para um ZIP (`DataImportController::MAX_UPLOAD_KILOBYTES`), 20 MB para um `backup-lapis.json` sozinho (`MAX_JSON_KILOBYTES`). Para as cópias com fotografias chegarem à aplicação, os limites de carregamento do PHP e do servidor web têm de os acomodar — antes de qualquer leitura
-do conteúdo.
+carregamento, verificado antes de qualquer leitura do conteúdo: 50 MB mais o
+total das imagens facultativas para um ZIP
+(`DataImportController::MAX_UPLOAD_KILOBYTES`), 20 MB para um
+`backup-lapis.json` sozinho (`MAX_JSON_KILOBYTES`). Para as cópias com
+fotografias chegarem à aplicação, os limites de carregamento do PHP
+(`upload_max_filesize`, `post_max_size`) e do servidor web têm de aceitar pelo
+menos 350 MB, com tempos limite adequados.
 
 ## Schema version
 

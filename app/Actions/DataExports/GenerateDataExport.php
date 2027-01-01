@@ -3750,7 +3750,7 @@ class GenerateDataExport
     protected function readme(Organization $organization, bool $omittedSheets = false, ?array $images = null): string
     {
         $hours = $this->retentionPolicy->dataExportAvailabilityHours();
-        $imagesNote = $images === null ? '' : "imagens/\n  As fotografias dos alunos ({$images['photos']})".($images['logo'] ? ' e o logótipo da escola' : '')
+        $imagesNote = $images === null ? '' : "imagens/\n  As fotografias dos alunos inscritos ({$images['photos']})".($images['logo'] ? ' e o logótipo da escola' : '')
             .", pedidas ao exportar. São fotografias de alunos, muitos deles menores:\n  guarde esta cópia num local seguro.".($images['omitted'] > 0 ? " {$images['omitted']} imagem(ns) ficaram de fora\n  (não eram imagens válidas ou ultrapassavam o tamanho que o restauro lê)." : '')."\n";
         $imagesLine = $images === null
             ? "as fotografias dos alunos e o logótipo da escola (pode incluí-los,\n            se quiser, ao pedir a exportação); "

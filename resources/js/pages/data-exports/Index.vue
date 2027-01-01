@@ -330,7 +330,8 @@ async function copyKey(): Promise<void> {
                         for="include-images"
                         class="leading-snug font-normal"
                     >
-                        Incluir as fotografias dos alunos e o logótipo da escola
+                        Incluir as fotografias dos alunos inscritos e o logótipo
+                        da escola
                     </Label>
                 </div>
                 <p

@@ -504,4 +504,35 @@ class BackupImagesTest extends TestCase
         $this->assertGreaterThan(120 * 1024 * 1024, filesize($zip->getPathname()));
         $this->assertLessThan(64 * 1024 * 1024, $peak, 'As fotografias não passam pela memória do processo.');
     }
+
+    /** The preview counts the enrolments the restore creates: an existing student whose enrolment comes back gets the photo, and the preview says so. */
+    #[Test]
+    public function the_preview_counts_the_enrolment_the_restore_brings_back(): void
+    {
+        [$studentId, $enrollmentId] = $this->inOrganization($this->source, function (): array {
+            $class = SchoolClass::query()->where('label', '7.º A')->firstOrFail();
+            $student = Student::factory()->recycle($this->source)->create();
+            $identity = StudentIdentity::create(['student_id' => $student->id, 'organization_id' => $this->source->id, 'display_name' => 'Carla Fictícia']);
+            $enrollment = Enrollment::factory()->recycle($this->source)->create(['class_id' => $class->id, 'student_id' => $student->id, 'class_number' => 20, 'enrolled_on' => '2025-09-01']);
+            app(StudentPhotoService::class)->storeBytes($identity, self::png(64, 64, [5, 5, 5]), 'png');
+
+            return [$student->id, $enrollment->id];
+        });
+        $file = $this->export(true);
+
+        $this->inOrganization($this->source, function () use ($studentId, $enrollmentId): void {
+            Enrollment::query()->whereKey($enrollmentId)->forceDelete();
+            StudentIdentity::query()->where('student_id', $studentId)->firstOrFail()->update(['photo_path' => null]);
+        });
+
+        $this->subscribeOrganizationTo($this->source, 'pro');
+        $this->actingAs($this->teacher)->withSession(['organization_id' => $this->source->id])->post('/data-imports', ['file' => $file])->assertSessionHasNoErrors();
+        $import = DataImport::withoutGlobalScope('organization')->where('organization_id', $this->source->id)->latest('id')->firstOrFail();
+
+        $this->actingAs($this->teacher)->withSession(['organization_id' => $this->source->id])
+            ->get("/data-imports/{$import->ulid}")->assertInertia(fn ($page) => $page->where('images.photos', 1));
+
+        $this->confirmRestore($import, $this->source, $this->teacher);
+        $this->assertSame(1, $import->fresh()->summary['student_photos_restored']);
+    }
 }

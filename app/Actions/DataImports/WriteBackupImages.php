@@ -86,8 +86,12 @@ class WriteBackupImages
     {
         $students = collect($rows['students'] ?? [])->keyBy('ulid');
         $classes = collect($rows['classes'] ?? [])->keyBy('ulid');
+        // Only the enrolments this restore WILL create (`new` in the plan): `write()` runs after
+        // them, so they count — for a new student and for one that already exists alike.
+        $newEnrollments = collect($rows['enrollments'] ?? [])->where('classification', 'new')->pluck('ulid')->flip();
         $classesOfStudent = collect(is_array($canonical['enrollments'] ?? null) ? $canonical['enrollments'] : [])
-            ->filter(fn (mixed $row): bool => is_array($row))->groupBy('student_ulid')->map(fn ($group) => $group->pluck('class_ulid')->all());
+            ->filter(fn (mixed $row): bool => is_array($row) && $newEnrollments->has($row['ulid'] ?? null))
+            ->groupBy('student_ulid')->map(fn ($group) => $group->pluck('class_ulid')->all());
         $eligible = 0;
         $kept = [];
 
@@ -125,18 +129,22 @@ class WriteBackupImages
         if (($classification === 'existing' || ($student['history_anchor'] ?? false) === true) && isset($student['existing_id'])) {
             $identity = StudentIdentity::query()->where('student_id', $student['existing_id'])->first();
 
-            return match (true) {
-                $identity === null => (string) __('O aluno ainda não tem nome na conta.'),
-                $identity->photo_path !== null => (string) __('O aluno já tem fotografia: fica a de hoje.'),
-                ! $this->canManageRosterOf((int) $student['existing_id'], $actor) => (string) __('Não gere a lista de nenhuma turma deste aluno.'),
-                default => null,
-            };
-        }
+            if ($identity === null) {
+                return (string) __('O aluno ainda não tem nome na conta.');
+            }
 
-        if ($classification !== 'new') {
+            if ($identity->photo_path !== null) {
+                return (string) __('O aluno já tem fotografia: fica a de hoje.');
+            }
+
+            if ($this->canManageRosterOf((int) $student['existing_id'], $actor)) {
+                return null;
+            }
+        } elseif ($classification !== 'new') {
             return (string) __('O aluno não é restaurado.');
         }
 
+        // The classes of the enrolments this restore creates for the student.
         foreach ($classUlids as $classUlid) {
             $class = $classes->get((string) $classUlid);
 
@@ -144,7 +152,8 @@ class WriteBackupImages
                 return null;
             }
 
-            if (in_array($class['classification'] ?? null, ['existing', 'conflict'], true) && isset($class['existing_id'])) {
+            // As `writeClasses()` maps them: an existing class, or one whose data changed (anchor).
+            if ((($class['classification'] ?? null) === 'existing' || ($class['history_anchor'] ?? false) === true) && isset($class['existing_id'])) {
                 $model = SchoolClass::query()->find($class['existing_id']);
 
                 if ($model instanceof SchoolClass && Gate::forUser($actor)->allows('manageRoster', $model)) {
@@ -190,7 +199,11 @@ class WriteBackupImages
         }
 
         $target = SchoolLogoService::DIRECTORY.'/'.Str::uuid().'.'.$extension;
-        $disk->put($target, $bytes);
+
+        if (! $disk->put($target, $bytes)) {
+            throw new \RuntimeException('Não foi possível guardar o logótipo do backup.');
+        }
+
         $this->written[] = $target;
 
         $identity ??= new OrganizationIdentity;

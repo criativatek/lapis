@@ -1109,6 +1109,13 @@ const replacementTotal = computed(() =>
 );
 const replacing = computed(() => replacementTotal.value > 0);
 
+// A restore that brings only photos or the logo (nothing new otherwise): the dialog says that.
+const imagesOnly = computed(
+    () =>
+        totalNew.value === 0 &&
+        ((props.images?.photos ?? 0) > 0 || props.images?.logo === true),
+);
+
 // «Repor 1 pontuação» / «Repor 3 pontuações»: the noun of each domain.
 const replaceNouns: Record<string, [string, string]> = {
     student_item_scores: ['pontuação', 'pontuações'],
@@ -2148,7 +2155,9 @@ const headingDescription = computed(() => {
                                 <template
                                     v-if="
                                         totalNew > 0 ||
-                                        (selectedCount === 0 && !replacing)
+                                        (selectedCount === 0 &&
+                                            !replacing &&
+                                            !imagesOnly)
                                     "
                                     >{{
                                         totalNew === 1
@@ -2166,6 +2175,9 @@ const headingDescription = computed(() => {
                                             : `Entram ${props.images?.photos} fotografias de alunos.`
                                     }}
                                 </template>
+                                <template v-if="props.images?.logo"
+                                    >Entra o logótipo da escola.</template
+                                >
                                 <template v-if="selectedCount > 0"
                                     >{{
                                         selectedCount === 1
