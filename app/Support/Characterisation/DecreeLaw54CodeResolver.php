@@ -223,6 +223,26 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
             }
         }
 
+        if ($matches === []) {
+            // The letter names nothing at this level in THIS wording — a
+            // measure of another wording (the PIT, revoked; a measure the
+            // later wording added), or no measure at all. Said as such, and
+            // never moved onto whichever measure now holds a nearby letter.
+            return CodeResolution::ambiguous(
+                rawToken: $statement,
+                level: $level,
+                unresolvedAnnotations: [$letter],
+                note: (string) __('A alínea :letter não tem equivalente nas medidas :level desta redação. Não foi associada a nenhuma medida.', [
+                    'letter' => $letter,
+                    'level' => match ($level) {
+                        SupportMeasureLevel::Universal => __('universais'),
+                        SupportMeasureLevel::Selective => __('seletivas'),
+                        SupportMeasureLevel::Additional => __('adicionais'),
+                    },
+                ]),
+            );
+        }
+
         if (count($matches) !== 1) {
             return CodeResolution::ambiguous(
                 rawToken: $statement,
@@ -236,7 +256,7 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
             rawToken: $statement,
             code: $matches[0],
             level: $level,
-            note: (string) __('Resolvido pela alínea :letter do enquadramento em vigor.', ['letter' => $letter]),
+            note: (string) __('Resolvido pela alínea :letter da redação aplicada.', ['letter' => $letter]),
         );
     }
 

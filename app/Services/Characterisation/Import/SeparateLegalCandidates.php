@@ -5,6 +5,7 @@ namespace App\Services\Characterisation\Import;
 use App\Models\SupportMeasureLevel;
 use App\Support\Characterisation\CodeConfidence;
 use App\Support\Characterisation\LegalCodeResolver;
+use Carbon\CarbonInterface;
 
 /**
  * Splits an imported cell's text into what is worth asking
@@ -108,6 +109,10 @@ class SeparateLegalCandidates
      *                                                 will have — never a stricter, contextless
      *                                                 guess that rejects what the real call would
      *                                                 have accepted.
+     * @param  CarbonInterface|null  $on  The date the file is read on — the same one
+     *                                    the real resolver call receives, so the probe
+     *                                    below never judges a statement by a different
+     *                                    wording than the one that will resolve it.
      * @return list<string> Legal-candidate statements, in the cell's own
      *                      order, ready to be joined with "\n" and handed to
      *                      LegalCodeResolver::resolveCell(). Empty when the
@@ -118,7 +123,7 @@ class SeparateLegalCandidates
      *                      resolution's rawToken still reads exactly what
      *                      the school's file said.
      */
-    public function candidatesFor(string $cell, ?SupportMeasureLevel $columnLevel = null): array
+    public function candidatesFor(string $cell, ?SupportMeasureLevel $columnLevel = null, ?CarbonInterface $on = null): array
     {
         $candidates = [];
 
@@ -136,7 +141,7 @@ class SeparateLegalCandidates
             // already yielded a shape-based run (however partial) is never
             // re-examined here: see the class docblock on why a second run
             // is never resumed after prose has interrupted the first one.
-            if ($this->wholeStatementIsRecognised($statement, $columnLevel)) {
+            if ($this->wholeStatementIsRecognised($statement, $columnLevel, $on)) {
                 $candidates[] = $statement;
             }
         }
@@ -155,9 +160,9 @@ class SeparateLegalCandidates
      * reconhecido". Treating THAT as recognition would undo the entire point
      * of this class.
      */
-    private function wholeStatementIsRecognised(string $statement, ?SupportMeasureLevel $columnLevel): bool
+    private function wholeStatementIsRecognised(string $statement, ?SupportMeasureLevel $columnLevel, ?CarbonInterface $on): bool
     {
-        foreach ($this->resolver->resolveCell($statement, $columnLevel) as $resolution) {
+        foreach ($this->resolver->resolveCell($statement, $columnLevel, $on) as $resolution) {
             if ($resolution->confidence !== CodeConfidence::Unrecognised || $resolution->isResource()) {
                 return true;
             }

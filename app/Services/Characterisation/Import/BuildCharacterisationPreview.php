@@ -13,6 +13,7 @@ use App\Support\Characterisation\CodeResolution;
 use App\Support\Characterisation\LegalCodeResolver;
 use App\Support\Characterisation\SuggestAcronymCorrection;
 use App\Support\Interventions\MeasuresReachingEnrollment;
+use Carbon\CarbonInterface;
 
 /**
  * Turns a table into a proposal: who each row is about, what it says, and where
@@ -60,8 +61,12 @@ class BuildCharacterisationPreview
      *                                              it only changes what gets handed to it, exactly
      *                                              as if the teacher had typed the correction
      *                                              herself.
+     * @param  CarbonInterface|null  $on  The date the file is read on — which wording of
+     *                                    the law its letters are read by. Null keeps the
+     *                                    resolver's own default (the wording in force
+     *                                    today). See CharacterisationImportRegime.
      */
-    public function build(SchoolClass $class, TableGrid $grid, array $corrections = []): CharacterisationPreview
+    public function build(SchoolClass $class, TableGrid $grid, array $corrections = [], ?CarbonInterface $on = null): CharacterisationPreview
     {
         $columns = $this->classifier->classify($grid);
         $match = $this->matcher->forClass($class);
@@ -106,7 +111,7 @@ class BuildCharacterisationPreview
                 continue;
             }
 
-            $resolved = $this->resolutionsFor($grid, $index, $row, $columns, $corrections);
+            $resolved = $this->resolutionsFor($grid, $index, $row, $columns, $corrections, $on);
             $rowMatch = $match($name, $processNumber);
             $sections = $this->sectionsFor($grid, $row, $columns);
             $enrollment = $rowMatch->enrollmentUlid === null ? null : $this->enrollmentFor($class, $rowMatch->enrollmentUlid);
@@ -199,7 +204,7 @@ class BuildCharacterisationPreview
      * @param  array<string, string>  $corrections
      * @return array{measures: list<CodeResolution>, resources: list<CodeResolution>, unresolved: list<CodeResolution>, extractionConfidence: array<int, ?float>, suggestions: array<int, AcronymSuggestion>}
      */
-    private function resolutionsFor(TableGrid $grid, int $rowIndex, array $row, array $columns, array $corrections): array
+    private function resolutionsFor(TableGrid $grid, int $rowIndex, array $row, array $columns, array $corrections, ?CarbonInterface $on): array
     {
         $measures = [];
         $resources = [];
@@ -245,7 +250,7 @@ class BuildCharacterisationPreview
             // decision (applied to every Measures/Resources column, not only
             // alsoFreeText ones) and why a second run is never resumed after
             // prose interrupts a statement.
-            $candidates = $this->separator->candidatesFor($value, $column->level);
+            $candidates = $this->separator->candidatesFor($value, $column->level, $on);
 
             if ($candidates === []) {
                 continue;
@@ -256,7 +261,7 @@ class BuildCharacterisationPreview
             // it, so every resolution this cell produces shares it.
             $cellConfidence = $grid->confidence($rowIndex, $column->index);
 
-            foreach ($this->resolver->resolveCell(implode("\n", $candidates), $column->level) as $resolution) {
+            foreach ($this->resolver->resolveCell(implode("\n", $candidates), $column->level, $on) as $resolution) {
                 $extractionConfidence[spl_object_id($resolution)] = $cellConfidence;
 
                 match (true) {
