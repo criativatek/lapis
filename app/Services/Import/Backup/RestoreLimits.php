@@ -135,6 +135,14 @@ class RestoreLimits
      */
     private function message(LimitKey $key, int $limit, int $used, int $adds): string
     {
+        // A copy bigger than the limit on its own: reducing the account would not make it fit.
+        if ($adds > $limit) {
+            return match ($key) {
+                LimitKey::ActiveClasses => (string) __('Este restauro acrescenta :adds turmas ativas e o limite do plano é :limit: mesmo numa conta sem turmas não caberia. Restaure a cópia numa conta com outro plano.', ['adds' => (string) $adds, 'limit' => (string) $limit]),
+                LimitKey::ActiveStudents => (string) __('Este restauro acrescenta :adds alunos ativos e o limite do plano é :limit: mesmo numa conta sem alunos não caberia. Restaure a cópia numa conta com outro plano.', ['adds' => (string) $adds, 'limit' => (string) $limit]),
+            };
+        }
+
         return match ($key) {
             LimitKey::ActiveClasses => (string) __('A conta tem :used turma(s) ativa(s), o limite do plano é :limit e este restauro acrescenta :adds. Para restaurar, reduza primeiro o número de turmas ativas, ou restaure a cópia numa conta com outro plano.', ['used' => (string) $used, 'adds' => (string) $adds, 'limit' => (string) $limit]),
             LimitKey::ActiveStudents => (string) __('A conta tem :used aluno(s) ativo(s), o limite do plano é :limit e este restauro acrescenta :adds. Para restaurar, reduza primeiro o número de alunos ativos, ou restaure a cópia numa conta com outro plano.', ['used' => (string) $used, 'adds' => (string) $adds, 'limit' => (string) $limit]),

@@ -191,7 +191,7 @@ class RestoreOnBasePlanTest extends TestCase
         $this->actingAs($teacher)->withSession(['organization_id' => $destination->id])
             ->post("/data-imports/{$import->ulid}/confirm")->assertRedirect()->assertSessionHasErrors('import');
 
-        $this->assertStringContainsString('o limite do plano é 1 e este restauro acrescenta 2', (string) session('errors')->first('import'));
+        $this->assertStringContainsString('Este restauro acrescenta 2 alunos ativos e o limite do plano é 1', (string) session('errors')->first('import'));
 
         $this->assertSame(0, $this->classCount($destination));
         $this->assertSame(DataImportStatus::Validated, $import->fresh()->status);
