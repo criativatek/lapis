@@ -25,6 +25,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.26] — 2027-01-01
+
+> **Manutenção interna.** Sem migrações.
+
+### Interno
+- Sala de Aula (continua desligada): ensaio individual no servidor por `LAPIS_CLASSROOM_PILOT_USER_IDS` (ids de utilizador, só no `.env`). Menu, botão da aula e rotas fazem a mesma pergunta (`ClassroomAccess`); não se estende aos colegas da organização nem abre numa sessão de suporte. `CLASSROOM_ENABLED` passa a ser lida com `filter_var`.
+- Testes que fotografam a base passam a ler só as tabelas da base em uso (em MySQL com testes em paralelo, a listagem incluía as tabelas das outras bases).
+
 ## [0.335.25] — 2027-01-01
 
 > **A análise da turma protege melhor as contagens pequenas, as sugestões da IA lembram que ela pode errar e as turmas arquivadas deixam de contar para os limites do plano.** Repor uma cópia numa escola respeita as permissões de quem a repõe. «Analisar evolução com IA» está em preparação, só na organização de demonstração interna. Sem migrações.

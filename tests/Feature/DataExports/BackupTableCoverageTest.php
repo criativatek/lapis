@@ -157,7 +157,7 @@ class BackupTableCoverageTest extends TestCase
     #[Test]
     public function every_table_of_an_organization_is_either_carried_by_the_backup_or_excluded_with_a_reason(): void
     {
-        $tenantTables = collect(Schema::getTables())->pluck('name')
+        $tenantTables = collect(Schema::getTables(Schema::getCurrentSchemaName()))->pluck('name')
             ->filter(fn (string $table): bool => Schema::hasColumn($table, 'organization_id'))
             ->sort()->values()->all();
 

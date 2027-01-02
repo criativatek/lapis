@@ -35,6 +35,7 @@ use App\Services\Lessons\LessonPreparationContext;
 use App\Services\Lessons\LessonReminders;
 use App\Services\Lessons\NonTeachingDayConflicts;
 use App\Services\Lessons\ShiftLessonPlanning;
+use App\Support\Classroom\ClassroomAccess;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Lessons\LessonNumberingFreeze;
 use App\Support\Lessons\LessonOutcomeDetails;
@@ -179,8 +180,8 @@ class LessonController extends Controller implements HasMiddleware
                 // «8.º F» ou «8.º F · T1» — composto no servidor para que o
                 // título, o cabeçalho e o `<Head>` digam todos a mesma coisa.
                 'context_label' => $lesson->contextLabel(),
-                // A Sala de Aula desta aula (Fase 1, experimental): só com a flag ligada.
-                'classroom_url' => config('lapis.classroom.enabled') ? route('classroom.index', ['aula' => $lesson->ulid]) : null,
+                // A Sala de Aula desta aula (experimental): só para quem a tem.
+                'classroom_url' => ClassroomAccess::allows($this->user($request)) ? route('classroom.index', ['aula' => $lesson->ulid]) : null,
                 'class_group_label' => $lesson->classGroup?->label,
                 'school_class' => [
                     'ulid' => $lesson->schoolClass->ulid,

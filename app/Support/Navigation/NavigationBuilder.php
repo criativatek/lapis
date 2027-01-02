@@ -5,6 +5,7 @@ namespace App\Support\Navigation;
 use App\Http\Middleware\RequireDemoClass;
 use App\Models\OrganizationType;
 use App\Models\User;
+use App\Support\Classroom\ClassroomAccess;
 use App\Support\Entitlements\Entitlements;
 use App\Support\SupportSessions\ReservedAreas;
 use App\Support\Tenancy\CurrentOrganization;
@@ -92,6 +93,11 @@ class NavigationBuilder
             // middleware `demo-class` faz às rotas `/demonstracao/*` — o menu nunca aponta
             // para um 404. O módulo (`classes`) já foi verificado acima, como no grupo.
             if (! empty($item['demo_class']) && ! RequireDemoClass::enabled()) {
+                continue;
+            }
+
+            // «Sala de Aula»: só para quem a tem (todos ou a lista do ensaio individual).
+            if (! empty($item['classroom']) && ! ClassroomAccess::allows(Auth::user())) {
                 continue;
             }
 
