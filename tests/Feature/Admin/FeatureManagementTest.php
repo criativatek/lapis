@@ -1,0 +1,576 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Models\AuditEvent;
+use App\Models\CapabilityGrant;
+use App\Models\FeatureFollowup;
+use App\Models\Module;
+use App\Models\PlatformSetting;
+use App\Models\User;
+use App\Support\FeatureCatalog\FeatureStatusResolver;
+use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * Backoffice > Funcionalidades: quem entra, que estado se mostra, o que nunca sai, e o
+ * acompanhamento manual.
+ */
+class FeatureManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function admin(): User
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_platform_admin' => true])->save();
+
+        return $admin;
+    }
+
+    /** @return array{state: string, explanation: string, incoherences: list<string>} */
+    private function statusFor(string $id): array
+    {
+        $status = app()->make(FeatureStatusResolver::class)->statusOf($id);
+
+        return ['state' => $status['state']->value, 'explanation' => $status['explanation'], 'incoherences' => $status['incoherences']];
+    }
+
+    /** @return array<string, mixed> */
+    private function followup(array $overrides = []): array
+    {
+        return [
+            'decision_state' => 'none', 'reason_category' => null, 'reason' => null, 'owner_label' => null,
+            'priority' => null, 'next_step' => null, 'review_on' => null, 'notes' => null,
+            ...$overrides,
+        ];
+    }
+
+    private function grant(string $module): void
+    {
+        $organization = User::factory()->create()->personalOrganization();
+
+        $this->runInOrganization($organization, function () use ($module): void {
+            CapabilityGrant::create(['source' => 'direct', 'starts_at' => now()->subDay(), 'expires_at' => now()->addMonth()])
+                ->modules()->attach(Module::where('key', $module)->value('id'));
+        });
+    }
+
+    private function runInOrganization(mixed $organization, \Closure $callback): void
+    {
+        app(CurrentOrganization::class)->runFor($organization, $callback);
+    }
+
+    // ------------------------------------------------------------------ Acesso
+
+    #[Test]
+    public function a_guest_is_sent_to_the_login(): void
+    {
+        $this->get('/admin/features')->assertRedirect('/login');
+    }
+
+    #[Test]
+    public function a_teacher_is_refused_everywhere(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/admin/features')->assertForbidden();
+        $this->get('/admin/features/sala-de-aula')->assertForbidden();
+        $this->get('/admin/features/export')->assertForbidden();
+        $this->put('/admin/features/sala-de-aula/followup', $this->followup())->assertForbidden();
+
+        $this->assertSame(0, FeatureFollowup::count());
+    }
+
+    #[Test]
+    public function nothing_is_written_during_a_support_session(): void
+    {
+        // Em acesso técnico age-se como o professor: a área nem se abre.
+        $this->actingAs(User::factory()->create())->withSession(['impersonator_id' => $this->admin()->id])
+            ->get('/admin/features')->assertForbidden();
+
+        $this->actingAs($this->admin())->withSession(['impersonator_id' => $this->admin()->id])
+            ->put('/admin/features/sala-de-aula/followup', $this->followup(['next_step' => 'x']))->assertForbidden();
+
+        $this->assertSame(0, FeatureFollowup::count());
+    }
+
+    #[Test]
+    public function an_admin_sees_the_list_and_a_sheet(): void
+    {
+        $this->actingAs($this->admin())->get('/admin/features')->assertOk()->assertInertia(
+            fn (AssertableInertia $page) => $page->component('admin/features/Index')
+                ->has('rows')->has('indicators')->where('indicators.0.key', 'total'),
+        );
+
+        $this->get('/admin/features/sala-de-aula')->assertOk()->assertInertia(
+            fn (AssertableInertia $page) => $page->component('admin/features/Show')
+                ->where('feature.id', 'sala-de-aula')->where('feature.published', true)->has('feature.gates', 1),
+        );
+
+        $this->get('/admin/features/nao-existe')->assertNotFound();
+    }
+
+    // ------------------------------------------------------------------ Estado efetivo
+
+    #[Test]
+    public function a_switch_decides_between_off_and_available(): void
+    {
+        config(['lapis.classroom.enabled' => false, 'lapis.classroom.pilot_user_ids' => []]);
+        $this->assertSame('off', $this->statusFor('sala-de-aula')['state']);
+        $this->assertStringContainsString('desligado', $this->statusFor('sala-de-aula')['explanation']);
+
+        config(['lapis.classroom.enabled' => true]);
+        $this->assertSame('experimental', $this->statusFor('sala-de-aula')['state']);
+    }
+
+    #[Test]
+    public function an_individual_trial_of_the_classroom_is_a_pilot(): void
+    {
+        config(['lapis.classroom.enabled' => false, 'lapis.classroom.pilot_user_ids' => [987654]]);
+
+        $this->assertSame('pilot', $this->statusFor('sala-de-aula')['state']);
+        $this->assertStringContainsString('(1)', $this->statusFor('sala-de-aula')['explanation']);
+    }
+
+    #[Test]
+    public function a_future_legal_date_schedules_and_says_the_configuration_is_already_active(): void
+    {
+        $this->travelTo('2027-01-02 12:00:00');
+        config([
+            'lapis.higher_education.self_service_enabled' => true,
+            'lapis.higher_education.experimental_until' => '2027-08-31',
+            'lapis.legal.higher_education_effective_from' => '2027-01-04',
+        ]);
+
+        $status = $this->statusFor('superior-autoativacao');
+        $this->assertSame('scheduled', $status['state']);
+        $this->assertSame('Disponível a partir de 04/01/2027. A configuração está ativa, aguardando a entrada em vigor das condições.', $status['explanation']);
+
+        $this->travelTo('2027-01-04 00:30:00');
+        $this->assertSame('experimental', $this->statusFor('superior-autoativacao')['state']);
+
+        $this->travelTo('2027-09-01 12:00:00');
+        $this->assertSame('off', $this->statusFor('superior-autoativacao')['state']);
+    }
+
+    #[Test]
+    public function a_module_follows_the_plans_and_the_grants(): void
+    {
+        $this->assertSame('available', $this->statusFor('aulas-sumarios')['state']);
+        $this->assertStringContainsString('Pro', $this->statusFor('aulas-sumarios')['explanation']);
+
+        $this->assertSame('off', $this->statusFor('superior-modulo')['state']);
+
+        $this->grant('higher_education');
+
+        $this->assertSame('pilot', $this->statusFor('superior-modulo')['state']);
+        $this->assertStringContainsString('(1)', $this->statusFor('superior-modulo')['explanation']);
+    }
+
+    #[Test]
+    public function an_experimental_area_closed_to_new_accounts_still_counts_who_has_it(): void
+    {
+        config(['lapis.experimental_areas.accompaniment.activation' => 'off']);
+        $this->assertSame('off', $this->statusFor('ee-inclusao')['state']);
+
+        $this->grant('accompaniment');
+
+        $this->assertSame('pilot', $this->statusFor('ee-inclusao')['state']);
+        $this->assertStringContainsString('(1)', $this->statusFor('ee-inclusao')['explanation']);
+    }
+
+    #[Test]
+    public function depending_on_a_pilot_feature_is_also_pilot(): void
+    {
+        config(['lapis.experimental_areas.accompaniment.activation' => 'off', 'lapis.higher_education.grid_comments' => true]);
+        $this->grant('accompaniment');
+        $this->grant('higher_education');
+
+        $this->assertSame('pilot', $this->statusFor('evolucao-por-objetivo')['state']);
+        $this->assertSame('pilot', $this->statusFor('superior-comentarios-grelha')['state']);
+    }
+
+    #[Test]
+    public function higher_education_counts_the_teachers_own_activation(): void
+    {
+        $this->travelTo('2027-01-02 12:00:00');
+        config([
+            'lapis.higher_education.self_service_enabled' => true,
+            'lapis.higher_education.experimental_until' => '2027-08-31',
+            'lapis.legal.higher_education_effective_from' => '2027-01-04',
+        ]);
+        $this->assertSame('scheduled', $this->statusFor('superior-modulo')['state']);
+
+        $this->travelTo('2027-01-05 12:00:00');
+        $this->assertSame('experimental', $this->statusFor('superior-modulo')['state']);
+    }
+
+    #[Test]
+    public function colleague_search_and_ai_follow_every_condition_the_application_checks(): void
+    {
+        config([
+            'lapis.personal_collaboration_enabled' => true,
+            'lapis.legal.personal_collaboration_effective_from' => null,
+            'lapis.legal.colleague_search_effective_from' => '2020-01-01',
+        ]);
+        $this->assertSame('off', $this->statusFor('pesquisa-colegas-nome')['state']);
+
+        config(['lapis.legal.personal_collaboration_effective_from' => '2020-01-01']);
+        $this->assertSame('available', $this->statusFor('pesquisa-colegas-nome')['state']);
+        $this->assertStringContainsString('Pro', $this->statusFor('pesquisa-colegas-nome')['explanation']);
+
+        config(['lapis.ai.driver' => 'fake', 'lapis.ai.budget.monthly_cents' => null]);
+        PlatformSetting::current()->forceFill(['ai_enabled_features' => ['help_answer']])->save();
+        $this->assertSame('off', $this->statusFor('ia-assistente-ajuda')['state']);
+    }
+
+    #[Test]
+    public function notes_are_not_copied_into_the_audit_trail(): void
+    {
+        $this->actingAs($this->admin())->put('/admin/features/sala-de-aula/followup', $this->followup(['notes' => 'texto livre']));
+
+        $event = AuditEvent::query()->withoutGlobalScope('organization')->where('event', 'admin.feature_followup_updated')->sole();
+        $this->assertTrue($event->properties['notes_changed']);
+        $this->assertStringNotContainsString('texto livre', (string) json_encode($event->properties));
+    }
+
+    #[Test]
+    public function real_data_can_be_open_to_chosen_accounts_only(): void
+    {
+        $this->grant('higher_education');
+        config([
+            'lapis.higher_education.real_data_enabled' => false, 'lapis.higher_education.real_data_organizations' => [987654],
+            'lapis.legal.higher_education_conditions_published_on' => '2020-01-01',
+        ]);
+
+        $this->assertSame('pilot', $this->statusFor('superior-dados-reais')['state']);
+
+        config(['lapis.higher_education.real_data_organizations' => []]);
+        $this->assertSame('off', $this->statusFor('superior-dados-reais')['state']);
+    }
+
+    #[Test]
+    public function ai_states_come_from_the_switches_and_the_code(): void
+    {
+        config(['lapis.ai.driver' => 'fake']);
+        $this->assertSame('off', $this->statusFor('ia-assistente-ajuda')['state']);
+
+        PlatformSetting::current()->forceFill(['ai_enabled_features' => ['help_answer', 'individual_results_analysis', 'followup_synthesis']])->save();
+
+        $this->assertSame('available', $this->statusFor('ia-assistente-ajuda')['state']);
+        $this->assertSame('demo_only', $this->statusFor('ia-analise-individual')['state']);
+        // Excluída no código: o que estiver guardado não conta.
+        $this->assertSame('blocked', $this->statusFor('ia-sintese-acompanhamento')['state']);
+
+        config(['lapis.ai.driver' => null]);
+        $this->assertSame('off', $this->statusFor('ia-assistente-ajuda')['state']);
+    }
+
+    #[Test]
+    public function a_closed_dependency_closes_and_is_flagged_when_the_switch_is_on(): void
+    {
+        config([
+            'lapis.material_sharing_enabled' => true,
+            'lapis.legal.material_sharing_effective_from' => '2020-01-01',
+            'lapis.personal_collaboration_enabled' => false,
+        ]);
+
+        $status = $this->statusFor('partilha-materiais');
+        $this->assertSame('off', $status['state']);
+        $this->assertNotEmpty($status['incoherences']);
+
+        config(['lapis.personal_collaboration_enabled' => true]);
+        $this->assertSame('available', $this->statusFor('partilha-materiais')['state']);
+        $this->assertSame([], $this->statusFor('partilha-materiais')['incoherences']);
+    }
+
+    #[Test]
+    public function code_disabled_and_unverifiable_features_say_so(): void
+    {
+        $this->assertSame('blocked', $this->statusFor('registos-recriar-removido')['state']);
+        $this->assertSame('unknown', $this->statusFor('plano-institucional')['state']);
+        $this->assertSame('platform_only', $this->statusFor('conta-demonstracao-interna')['state']);
+    }
+
+    // ------------------------------------------------------------------ O que nunca sai
+
+    #[Test]
+    public function no_configured_value_ever_reaches_the_pages_or_the_export(): void
+    {
+        $secrets = ['PT50-SEGREDO-IBAN', 'ghp_segredo_token', 'dono/repositorio-privado', 'sk-ant-segredo', 987654321];
+        config([
+            'billing.bank_transfer.iban' => $secrets[0],
+            'lapis.support.github.token' => $secrets[1],
+            'lapis.support.github.repository' => $secrets[2],
+            'lapis.ai.key' => $secrets[3],
+            'lapis.higher_education.real_data_organizations' => [$secrets[4]],
+            'lapis.classroom.pilot_user_ids' => [$secrets[4]],
+        ]);
+
+        $this->actingAs($this->admin());
+
+        $bodies = [
+            $this->get('/admin/features')->getContent(),
+            $this->get('/admin/features/pagamento-transferencia')->getContent(),
+            $this->get('/admin/features/exportar-reporte-github')->getContent(),
+            $this->get('/admin/features/superior-dados-reais')->getContent(),
+            $this->get('/admin/features/export')->streamedContent(),
+        ];
+
+        foreach ($bodies as $body) {
+            foreach ($secrets as $secret) {
+                $this->assertStringNotContainsString((string) $secret, $body);
+                $this->assertStringNotContainsString(str_replace('/', '\\/', (string) $secret), $body);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Acompanhamento
+
+    #[Test]
+    public function saving_the_follow_up_is_audited_with_before_and_after_and_changes_no_access(): void
+    {
+        config(['lapis.classroom.enabled' => false, 'lapis.classroom.pilot_user_ids' => []]);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->put('/admin/features/sala-de-aula/followup', $this->followup(['owner_label' => 'Equipa', 'next_step' => 'Ensaiar', 'review_on' => '2027-02-01']))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/admin/features/sala-de-aula/followup', $this->followup(['owner_label' => 'Equipa', 'next_step' => 'Decidir', 'review_on' => '2027-02-01']));
+
+        $this->assertSame(1, FeatureFollowup::count());
+        $this->assertSame('off', $this->statusFor('sala-de-aula')['state']);
+
+        $events = AuditEvent::query()->withoutGlobalScope('organization')->where('event', 'admin.feature_followup_updated')->orderBy('id')->get();
+        $this->assertCount(2, $events);
+        $this->assertNull($events[1]->organization_id);
+        $this->assertSame($admin->id, $events[1]->causer_id);
+        $this->assertSame(['next_step' => 'Ensaiar'], $events[1]->properties['before']);
+        $this->assertSame(['next_step' => 'Decidir'], $events[1]->properties['after']);
+
+        $this->get('/admin/features/sala-de-aula')->assertInertia(
+            fn (AssertableInertia $page) => $page->where('feature.followup.next_step', 'Decidir')
+                ->has('history', 2)->where('history.0.author', $admin->name)->where('history.0.changes.0.field', 'Próximo passo'),
+        );
+    }
+
+    #[Test]
+    public function suspending_needs_a_reason_and_unknown_features_are_refused(): void
+    {
+        $this->actingAs($this->admin());
+
+        $this->put('/admin/features/sala-de-aula/followup', $this->followup(['decision_state' => 'suspended']))->assertSessionHasErrors('reason');
+        $this->put('/admin/features/sala-de-aula/followup', $this->followup(['priority' => 'urgente']))->assertSessionHasErrors('priority');
+        $this->put('/admin/features/nao-existe/followup', $this->followup())->assertNotFound();
+
+        $this->assertSame(0, FeatureFollowup::count());
+    }
+
+    // ------------------------------------------------------------------ Indicadores, filtros, CSV
+
+    /** @return list<string> */
+    private function ids(TestResponse $response): array
+    {
+        return array_column($response->viewData('page')['props']['rows'], 'id');
+    }
+
+    #[Test]
+    public function the_two_highlighted_filters_and_the_search_narrow_the_list(): void
+    {
+        config(['lapis.classroom.enabled' => false, 'lapis.classroom.pilot_user_ids' => []]);
+        $this->actingAs($this->admin());
+        $this->put('/admin/features/sala-de-aula/followup', $this->followup(['decision_state' => 'awaiting_decision']));
+
+        $this->assertSame(['sala-de-aula'], $this->ids($this->get('/admin/features?view=awaiting')));
+
+        $unavailable = $this->ids($this->get('/admin/features?view=unavailable'));
+        $this->assertContains('sala-de-aula', $unavailable);
+        $this->assertNotContains('aulas-sumarios', $unavailable);
+
+        $this->assertSame(['sala-de-aula', 'modo-projecao'], $this->ids($this->get('/admin/features?q=sala+de+aula')));
+        $this->assertContains('aulas-sumarios', $this->ids($this->get('/admin/features?plan=pro')));
+        $this->assertNotContains('aulas-sumarios', $this->ids($this->get('/admin/features?plan=base')));
+    }
+
+    #[Test]
+    public function the_indicator_counts_match_the_filtered_lists(): void
+    {
+        $this->actingAs($this->admin());
+        $indicators = $this->get('/admin/features')->viewData('page')['props']['indicators'];
+
+        foreach ($indicators as $indicator) {
+            $view = $indicator['key'] === 'total' ? '' : $indicator['key'];
+            $this->assertCount($indicator['count'], $this->ids($this->get('/admin/features?view='.$view)), $indicator['key']);
+        }
+    }
+
+    #[Test]
+    public function a_justified_suspension_is_not_counted_as_forgotten_until_its_review_date(): void
+    {
+        config(['lapis.classroom.enabled' => false, 'lapis.classroom.pilot_user_ids' => []]);
+        $this->travelTo('2027-01-02 12:00:00');
+        $this->actingAs($this->admin());
+        $this->put('/admin/features/sala-de-aula/followup', $this->followup(['decision_state' => 'suspended', 'reason' => 'Aguarda ensaio', 'review_on' => '2027-06-01']));
+
+        $this->travelTo('2027-04-01 12:00:00');
+        $this->assertNotContains('sala-de-aula', $this->ids($this->get('/admin/features?view=stale')));
+
+        $this->travelTo('2027-07-01 12:00:00');
+        $this->assertContains('sala-de-aula', $this->ids($this->get('/admin/features?view=stale')));
+        $this->assertContains('sala-de-aula', $this->ids($this->get('/admin/features?review=overdue')));
+    }
+
+    #[Test]
+    public function the_export_carries_the_filtered_rows_and_neutralises_formulas(): void
+    {
+        $this->actingAs($this->admin());
+        $this->put('/admin/features/sala-de-aula/followup', $this->followup(['decision_state' => 'awaiting_decision', 'next_step' => '=HYPERLINK("x")']));
+
+        $response = $this->get('/admin/features/export?view=awaiting')->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $response->headers->get('content-type'));
+
+        $lines = array_values(array_filter(explode("\n", $response->streamedContent())));
+        $this->assertCount(2, $lines);
+        $this->assertStringContainsString('Sala de Aula', $lines[1]);
+        $this->assertStringContainsString("'=HYPERLINK", $lines[1]);
+    }
+
+    // ------------------------------------------------------------------ Importação do acompanhamento
+
+    private function seedFile(array $features): string
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'acompanhamento');
+        file_put_contents($path, (string) json_encode(['version' => 1, 'features' => $features]));
+
+        return $path;
+    }
+
+    #[Test]
+    public function the_local_file_brings_decisions_and_what_is_not_in_the_application(): void
+    {
+        $file = $this->seedFile([
+            ['id' => 'sala-de-aula', 'decision_state' => 'awaiting_decision', 'reason_category' => 'product'],
+            ['id' => 'ideia-ficticia', 'name' => 'Ideia fictícia', 'area' => 'Avaliação', 'description' => 'Só um exemplo.', 'development' => 'study', 'decision_state' => 'awaiting_decision'],
+        ]);
+        $admin = $this->admin();
+
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file, '--author' => $admin->email])->assertSuccessful();
+
+        $this->assertSame(2, FeatureFollowup::count());
+        $events = AuditEvent::query()->withoutGlobalScope('organization')->where('event', 'admin.feature_followup_updated')->get();
+        $this->assertCount(2, $events);
+        $this->assertSame([$admin->id, $admin->id], $events->pluck('causer_id')->all());
+
+        $this->actingAs($admin);
+        $this->assertEqualsCanonicalizing(['sala-de-aula', 'ideia-ficticia'], $this->ids($this->get('/admin/features?view=awaiting')));
+        $this->assertContains('ideia-ficticia', $this->ids($this->get('/admin/features?view=in_development')));
+        $this->get('/admin/features/ideia-ficticia')->assertOk()->assertInertia(
+            fn (AssertableInertia $page) => $page->where('feature.private', true)->where('feature.state', 'not_published'),
+        );
+        $this->put('/admin/features/ideia-ficticia/followup', $this->followup(['next_step' => 'Avaliar']))->assertSessionHasNoErrors();
+        $this->assertSame('Ideia fictícia', FeatureFollowup::where('feature_id', 'ideia-ficticia')->value('name'));
+    }
+
+    #[Test]
+    public function importing_again_changes_nothing_and_never_overwrites_unless_asked(): void
+    {
+        $file = $this->seedFile([['id' => 'sala-de-aula', 'next_step' => 'Do ficheiro']]);
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file])->assertSuccessful();
+        FeatureFollowup::query()->update(['next_step' => 'Escrito no Backoffice']);
+
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file])->assertSuccessful();
+        $this->assertSame('Escrito no Backoffice', FeatureFollowup::query()->value('next_step'));
+        $this->assertSame(1, AuditEvent::query()->withoutGlobalScope('organization')->where('event', 'admin.feature_followup_updated')->count());
+
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file, '--overwrite' => true])->assertSuccessful();
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file, '--overwrite' => true])->assertSuccessful();
+        $this->assertSame('Do ficheiro', FeatureFollowup::query()->value('next_step'));
+        $this->assertSame(2, AuditEvent::query()->withoutGlobalScope('organization')->where('event', 'admin.feature_followup_updated')->count());
+    }
+
+    #[Test]
+    public function a_line_that_has_since_entered_the_catalogue_keeps_only_its_follow_up(): void
+    {
+        $file = $this->seedFile([
+            ['id' => 'sala-de-aula', 'name' => 'Nome antigo', 'area' => 'Antiga', 'development' => 'branch', 'next_step' => 'Ensaiar'],
+            ['id' => 'aulas-sumarios', 'name' => 'Só descrição', 'area' => 'Aulas', 'development' => 'study'],
+        ]);
+
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file])->assertSuccessful();
+
+        $followup = FeatureFollowup::query()->sole();
+        $this->assertSame(['sala-de-aula', null, 'Ensaiar'], [$followup->feature_id, $followup->name, $followup->next_step]);
+    }
+
+    #[Test]
+    public function one_bad_entry_imports_nothing_and_a_dry_run_writes_nothing(): void
+    {
+        $good = ['id' => 'sala-de-aula', 'next_step' => 'x'];
+
+        foreach ([['id' => 'sala-de-aula', 'priority' => ''], ['id' => 'aulas-sumarios', 'review_on' => ''], ['id' => 'sem-nome-nem-catalogo'], ['id' => 'aulas-sumarios', 'decision_state' => 'suspended'], ['id' => 'aulas-sumarios', 'coluna' => 'x']] as $bad) {
+            $this->artisan('lapis:feature-catalog:import-followups', ['file' => $this->seedFile([$good, $bad])])->assertFailed();
+        }
+
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $this->seedFile([$good]), '--author' => 'ninguem@exemplo.test'])->assertFailed();
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $this->seedFile([$good]), '--dry-run' => true])->assertSuccessful();
+
+        $this->assertSame(0, FeatureFollowup::count());
+    }
+
+    #[Test]
+    public function colleague_collaboration_says_what_inviting_requires_and_real_data_is_never_for_everyone(): void
+    {
+        config(['lapis.personal_collaboration_enabled' => true]);
+        $this->assertStringContainsString('Convidar exige o plano Pro', $this->statusFor('colaboracao-pessoal')['explanation']);
+
+        $this->grant('higher_education');
+        config(['lapis.higher_education.real_data_enabled' => true, 'lapis.legal.higher_education_conditions_published_on' => '2020-01-01']);
+        $this->assertSame('pilot', $this->statusFor('superior-dados-reais')['state']);
+        $this->assertStringContainsString('não às que se ativaram sozinhas', $this->statusFor('superior-dados-reais')['explanation']);
+    }
+
+    // ------------------------------------------------------------------ Custo
+
+    /** @return array<string, array{string}> */
+    public static function pages(): array
+    {
+        return ['lista' => ['/admin/features'], 'ficha' => ['/admin/features/partilha-materiais']];
+    }
+
+    #[Test]
+    #[DataProvider('pages')]
+    public function the_number_of_queries_does_not_grow_with_the_data(string $url): void
+    {
+        $admin = $this->admin();
+        $count = function () use ($url, $admin): int {
+            $this->app->forgetScopedInstances();
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($admin)->get($url)->assertOk();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+
+        $this->put('/admin/features/aulas-sumarios/followup', $this->followup());
+        $this->actingAs($admin)->put('/admin/features/aulas-sumarios/followup', $this->followup(['next_step' => 'a']));
+        $count();
+        $before = $count();
+
+        foreach (['sala-de-aula', 'turma-demonstracao', 'partilha-materiais', 'superior-modulo'] as $feature) {
+            $this->put("/admin/features/{$feature}/followup", $this->followup(['next_step' => 'b']));
+        }
+
+        $this->grant('higher_education');
+        $this->grant('accompaniment');
+
+        $this->assertSame($before, $count());
+        $this->assertLessThan(30, $before);
+    }
+}

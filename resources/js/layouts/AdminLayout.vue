@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Activity, ArrowLeft, Banknote, FlaskConical, KeyRound, LifeBuoy, LogOut, Mail, ShieldCheck, Sparkles, UserPlus, Users, UserX } from '@lucide/vue';
+import { Activity, ArrowLeft, Banknote, FlaskConical, KeyRound, LifeBuoy, ListChecks, LogOut, Mail, ShieldCheck, Sparkles, UserPlus, Users, UserX } from '@lucide/vue';
 import { computed } from 'vue';
 import type { Component } from 'vue';
 import { Toaster } from '@/components/ui/sonner';
@@ -25,6 +25,7 @@ const baseNav: NavItem[] = [
     { label: 'Comercial', href: '/admin/commercial', icon: Banknote, active: (path: string) => path.startsWith('/admin/commercial') },
     { label: 'Capacidades', href: '/admin/capabilities', icon: KeyRound, active: (path: string) => path.startsWith('/admin/capabilities') },
     { label: 'Áreas experimentais', href: '/admin/experimental-access', icon: FlaskConical, active: (path: string) => path.startsWith('/admin/experimental-access') },
+    { label: 'Funcionalidades', href: '/admin/features', icon: ListChecks, active: (path: string) => path.startsWith('/admin/features') },
     { label: 'Suporte', href: '/admin/support', icon: LifeBuoy, active: (path: string) => path.startsWith('/admin/support') },
     { label: 'Encerramentos', href: '/admin/closures', icon: UserX, active: (path: string) => path.startsWith('/admin/closures'), alert: 'closureIncidents' },
     { label: 'Email (SMTP)', href: '/admin/settings', icon: Mail, active: (path: string) => path === '/admin/settings' },

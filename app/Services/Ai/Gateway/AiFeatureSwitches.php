@@ -25,6 +25,21 @@ class AiFeatureSwitches
         return $useCase->isSwitchable() && in_array($useCase->value, $this->stored(), strict: true);
     }
 
+    /**
+     * Todas as funcionalidades ligadas, com uma só leitura — a mesma regra de `isOn()`.
+     *
+     * @return list<AiUseCase>
+     */
+    public function switchedOn(): array
+    {
+        $stored = $this->stored();
+
+        return array_values(array_filter(
+            AiUseCase::cases(),
+            fn (AiUseCase $useCase): bool => $useCase->isSwitchable() && in_array($useCase->value, $stored, strict: true),
+        ));
+    }
+
     /** Se alguma funcionalidade desta capacidade está ligada. */
     public function anyOn(AiCapability $capability): bool
     {
