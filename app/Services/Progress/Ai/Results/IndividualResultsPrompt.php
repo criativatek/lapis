@@ -13,7 +13,7 @@ namespace App\Services\Progress\Ai\Results;
  */
 class IndividualResultsPrompt
 {
-    public const VERSION = 'lapis-individual-results/2';
+    public const VERSION = 'lapis-individual-results/3';
 
     public static function text(): string
     {
@@ -37,8 +37,11 @@ class IndividualResultsPrompt
 
             NÃO SE ESCREVEM FRASES SOBRE O ALUNO. A escolha é feita em listas fechadas, do que os factos sustentam; as frases são escritas pelo Lapispro. A resposta é APENAS um objeto JSON, sem texto antes ou depois.
             PROMPT,
-            "SECÇÕES e modelos que cada uma aceita (até três entradas por secção; em «consolidar» não contam para esse limite os sujeitos com o resultado mais recente abaixo do nível positivo ou com uma descida; «sintese» reúne o essencial, incluindo o que está conseguido; uma secção sem base fica vazia; «sabe_fazer» não aceita o sujeito «Resultado global», e aí «estavel» só conta com o resultado mais recente no nível positivo):\n".$sections,
+            "SECÇÕES e modelos que cada uma aceita (até três entradas por secção; «consolidar» e «mantem» não têm limite e só recebem dificuldades: resultado mais recente abaixo do nível positivo ou regressão; «progressos» não recebe uma recuperação ainda por confirmar; «sintese» reúne o essencial, incluindo o que está conseguido; uma secção sem base fica vazia; «sabe_fazer» não aceita o sujeito «Resultado global», e aí «estavel» só conta com o resultado mais recente no nível positivo):\n".$sections,
             "MODELOS:\n".$templates,
+            <<<'PROMPT'
+            Os modelos são CATEGORIAS: a aplicação calcula quais os factos sustentam e recusa as outras. A escolha é só entre as da lista; nunca se inventa outra. Uma variação, sozinha, não é progresso nem regressão. Uma descida já recuperada não é uma dificuldade atual. A estabilidade num nível positivo não é ausência de progresso.
+            PROMPT,
             <<<'PROMPT'
             Cada entrada é {"modelo": "...", "sujeito": "...", "fact_ids": ["F3"]}. O «sujeito» é escrito exatamente como nos factos: «Resultado global», o nome ou a referência de um domínio, «Elemento 2» ou «Aprendizagem 3». Todos os «fact_ids» citados têm de ser sobre esse sujeito.
 

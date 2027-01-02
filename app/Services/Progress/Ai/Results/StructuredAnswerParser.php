@@ -76,10 +76,11 @@ final class StructuredAnswerParser
 
         // A conclusion to act on that the engine put only in the synthesis goes to its section too.
         foreach ($sections[AnalysisSection::Synthesis->value] as $line) {
-            foreach ([AnalysisSection::Progress, AnalysisSection::Consolidate] as $section) {
+            foreach ([AnalysisSection::Progress, AnalysisSection::Consolidate, AnalysisSection::Persisting] as $section) {
                 $key = $section->value.'|'.$line['template']->value.'|'.$line['subject'];
 
-                if (in_array($line['template'], $section->templates(), true) && ! isset($said[$key])) {
+                if (in_array($line['template'], $section->templates(), true) && ! isset($said[$key])
+                    && $section->admits($line['template'], $line['subject'], $evidence)) {
                     $said[$key] = true;
                     $sections[$section->value][] = $line;
                 }
@@ -87,7 +88,7 @@ final class StructuredAnswerParser
         }
 
         foreach (AnalysisSection::cases() as $section) {
-            [$sections[$section->value], $cut] = self::withinCeiling($section, $sections[$section->value], $evidence);
+            [$sections[$section->value], $cut] = self::withinCeiling($section, $sections[$section->value]);
 
             foreach ($sections[$section->value] as $line) {
                 $visible[$line['template']->value.'|'.$line['subject']] = true;
@@ -138,38 +139,17 @@ final class StructuredAnswerParser
     }
 
     /**
-     * Three per section. In «O que consolidar» a subject in difficulty does not take one of the
-     * three — no difficulty is left out for want of room — and everything else does.
+     * Three per section, by subject and template; the sections of difficulties have no ceiling. In
+     * «O que consolidar» several entries about one subject are one line on screen.
      *
      * @param  list<array{subject: string, template: ClaimTemplate, facts: list<string>}>  $lines
      * @return array{list<array{subject: string, template: ClaimTemplate, facts: list<string>}>, list<array{subject: string, template: ClaimTemplate, facts: list<string>}>} shown, cut
      */
-    private static function withinCeiling(AnalysisSection $section, array $lines, ResultsEvidence $evidence): array
+    private static function withinCeiling(AnalysisSection $section, array $lines): array
     {
-        $shown = [];
-        $cut = [];
-        // Subjects, not entries: movement and action about one subject are one line on screen.
-        $places = [];
-
-        foreach ($lines as $line) {
-            $subject = $line['subject'];
-            $free = $section === AnalysisSection::Consolidate && $evidence->inDifficulty($subject);
-            $place = $section === AnalysisSection::Consolidate ? $subject : $line['template']->value.'|'.$subject;
-
-            if (! $free && ! isset($places[$place]) && count($places) >= AnalysisSection::MAX_CLAIMS) {
-                $cut[] = $line;
-
-                continue;
-            }
-
-            if (! $free) {
-                $places[$place] = true;
-            }
-
-            $shown[] = $line;
-        }
-
-        return [$shown, $cut];
+        return $section->hasCeiling()
+            ? [array_slice($lines, 0, AnalysisSection::MAX_CLAIMS), array_slice($lines, AnalysisSection::MAX_CLAIMS)]
+            : [$lines, []];
     }
 
     /**

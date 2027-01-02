@@ -270,7 +270,7 @@ class PilotSandboxTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('individualAnalysis.available', true)->etc());
         $this->post(route('student-progress.analyse-results', $parameters))->assertSessionHas('aiResults');
-        $this->assertSame(['sintese', 'consolidar'], array_column(session('aiResults')['analysis']['sections'], 'key'));
+        $this->assertSame(['sintese'], array_column(session('aiResults')['analysis']['sections'], 'key'));
     }
 
     // ------------------------------------------------------------ só alunos fictícios, um só membro

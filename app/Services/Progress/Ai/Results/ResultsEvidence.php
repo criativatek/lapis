@@ -2,8 +2,6 @@
 
 namespace App\Services\Progress\Ai\Results;
 
-use App\Domain\Assessment\Bc;
-use App\Support\Assessment\PercentageDisplay;
 use Closure;
 
 /**
@@ -45,7 +43,8 @@ final readonly class ResultsEvidence
      * @param  string  $selection  a fingerprint of the choice; never sent
      * @param  list<string>  $learningKeys  the choice of learnings that was obeyed; never sent
      * @param  list<string>  $oscillating  the subjects whose own figures go up and down; never sent
-     * @param  array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string}>  $meta  what each fact is about; never sent
+     * @param  array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, level?: int|null, level_name?: string|null, single?: string, partial?: bool, comparable?: bool}>  $meta  what each fact is about; never sent
+     * @param  list<string>  $stale  the subjects with no result at the most recent moment
      */
     public function __construct(
         public ?string $subject,
@@ -65,7 +64,43 @@ final readonly class ResultsEvidence
         public array $learningKeys = [],
         public array $meta = [],
         public array $oscillating = [],
+        public array $stale = [],
     ) {}
+
+    /** A subject's comparable results, moment by moment, read into the pedagogical categories. */
+    public function trajectory(string $subject): LearningTrajectory
+    {
+        $points = [];
+
+        foreach ($this->meta as $fact) {
+            if ($fact['subject'] === $subject && $fact['kind'] === 'value' && isset($fact['value']) && ($fact['comparable'] ?? true)) {
+                $points[] = [
+                    'moment' => (int) ($fact['moment'] ?? 0),
+                    'value' => (string) $fact['value'],
+                    'negative' => $fact['side'] === null ? null : $fact['side'] === 'negative',
+                    'level' => $fact['level'] ?? null,
+                    'level_name' => $fact['level_name'] ?? null,
+                    'partial' => (bool) ($fact['partial'] ?? false),
+                ];
+            }
+        }
+
+        usort($points, fn (array $first, array $second): int => $first['moment'] <=> $second['moment']);
+
+        return new LearningTrajectory($points, in_array($subject, $this->stale, true));
+    }
+
+    /** @return list<string> the facts that give each result of a subject */
+    public function valueFacts(string $subject): array
+    {
+        return array_keys(array_filter($this->meta, fn (array $fact): bool => $fact['subject'] === $subject && $fact['kind'] === 'value'));
+    }
+
+    /** @return list<string> every subject some fact is about */
+    public function subjects(): array
+    {
+        return array_values(array_unique(array_column($this->meta, 'subject')));
+    }
 
     /** The side of the positive level of the MOST RECENT result of a subject, or null when it cannot be told. */
     public function latestSide(string $subject): ?string
@@ -99,36 +134,39 @@ final readonly class ResultsEvidence
         return $found;
     }
 
-    /**
-     * How far a subject moved along its WHOLE comparable line, from the first moment to the last:
-     * never over whichever step an engine happened to cite. Only called for a subject that moved one
-     * way, so the steps add up to the difference between the ends.
-     *
-     * @return array{from: int, to: int, points: string}|null
-     */
-    public function movementOver(string $subject): ?array
+    /** The most recent moment of the reading that has a result of a line. */
+    public function latestMoment(): int
     {
-        $steps = array_filter($this->meta, fn (array $fact): bool => $fact['subject'] === $subject && $fact['kind'] === 'movement');
+        $moments = array_column(array_filter($this->meta, fn (array $fact): bool => $fact['kind'] === 'value' && ! isset($fact['single'])), 'moment');
 
-        if ($steps === []) {
-            return null;
-        }
-
-        $from = min(array_map(fn (array $fact): int => (int) ($fact['from'] ?? 0), $steps));
-        $to = max(array_map(fn (array $fact): int => (int) ($fact['moment'] ?? 0), $steps));
-        $points = '0';
-
-        foreach ($steps as $fact) {
-            $points = Bc::add($points, Bc::of((string) ($fact['points'] ?? '0')));
-        }
-
-        return ['from' => $from, 'to' => $to, 'points' => (string) PercentageDisplay::truncate($points)];
+        return $moments === [] ? 0 : (int) max($moments);
     }
 
-    /** Below the positive level at the most recent result, or shown going down. */
+    /**
+     * Whether a subject is one element, or one learning of one element, from a moment before the
+     * most recent one: what it shows is no longer the present.
+     *
+     * @param  list<string>  $kinds  'element', 'learning'
+     */
+    public function isPast(string $subject, array $kinds = ['element', 'learning']): bool
+    {
+        foreach ($this->meta as $fact) {
+            if ($fact['subject'] === $subject && in_array($fact['single'] ?? null, $kinds, true)) {
+                return (int) ($fact['moment'] ?? 0) < $this->latestMoment();
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Below the positive level at the most recent result, or in regression. A fall that stayed at the
+     * positive level, or was recovered from, is not a current difficulty.
+     */
     public function inDifficulty(string $subject): bool
     {
-        return $this->latestSide($subject) === 'negative' || $this->fell($subject);
+        return ! $this->isPast($subject, ['element'])
+            && ($this->latestSide($subject) === 'negative' || $this->trajectory($subject)->regression());
     }
 
     /** @return list<string> the facts that give each step of a subject's line */
@@ -260,6 +298,54 @@ final readonly class ResultsEvidence
     }
 
     /**
+     * A step is shown to the teacher as a variation and its two values, with no judgement: whether
+     * it is progress or a regression is a reading of the whole line, never of one step. The fact
+     * itself, which is what travels, is left as it is.
+     */
+    private function onScreen(string $id, string $text): string
+    {
+        $step = $this->meta[$id] ?? null;
+
+        // Nor is a repeated sense, by itself, «consistent» progress or regression.
+        if ($step !== null && $step['kind'] === 'trend' && in_array($step['direction'], ['up', 'down'], true)) {
+            return sprintf(
+                '%s: sentido %s dos resultados por momento, ao longo de %d momentos comparáveis.',
+                $step['subject'],
+                $step['direction'] === 'up' ? 'ascendente' : 'descendente',
+                $this->trajectory($step['subject'])->count(),
+            );
+        }
+
+        if ($step === null || $step['kind'] !== 'movement') {
+            return $text;
+        }
+
+        $values = [];
+
+        foreach ($this->trajectory($step['subject'])->points as $point) {
+            $values[$point['moment']] = str_replace('.', ',', $point['value']).' %';
+        }
+
+        $from = (int) ($step['from'] ?? 0);
+        $to = (int) ($step['moment'] ?? 0);
+        $points = str_replace('.', ',', (string) preg_replace('/\.0+$/', '', (string) ($step['points'] ?? '0')));
+
+        if (! isset($values[$from], $values[$to])) {
+            return $text;
+        }
+
+        return sprintf(
+            '%s: do Momento %d para o Momento %d, %s → %s (%s).',
+            $step['subject'],
+            $from,
+            $to,
+            $values[$from],
+            $values[$to],
+            $step['direction'] === 'flat' ? 'sem alteração' : ($step['direction'] === 'up' ? 'mais ' : 'menos ').$points.($points === '1' ? ' ponto' : ' pontos'),
+        );
+    }
+
+    /**
      * What the screen shows, with or without an answer from an engine: the
      * facts grouped by what they are about.
      *
@@ -275,7 +361,7 @@ final readonly class ResultsEvidence
         $learnings = [];
 
         foreach ($this->facts as $id => $text) {
-            $fact = ['id' => $id, 'text' => $this->reveal($text), 'sources' => $this->sources[$id] ?? []];
+            $fact = ['id' => $id, 'text' => $this->reveal($this->onScreen($id, $text)), 'sources' => $this->sources[$id] ?? []];
             $subject = $this->subjectOf($id);
 
             match (true) {
