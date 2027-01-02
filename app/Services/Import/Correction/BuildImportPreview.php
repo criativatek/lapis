@@ -16,6 +16,7 @@ use App\Domain\Import\Correction\OverallSourceScale;
 use App\Models\CorrectionImport;
 use App\Models\Enrollment;
 use App\Models\Instrument;
+use App\Models\InstrumentItem;
 use App\Models\InstrumentStatus;
 use App\Models\ResultState;
 use App\Models\SchoolClass;
@@ -667,6 +668,63 @@ class BuildImportPreview
 
         foreach ($this->missingFromFile($students, $class, $mapping, $instrument) as $issue) {
             $issues[] = $issue;
+        }
+
+        foreach ($this->outOfRangeIssues($grid, $mapping, $instrument) as $issue) {
+            $issues[] = $issue;
+        }
+
+        return $issues;
+    }
+
+    /**
+     * The marks the confirmation would refuse (RecordScores): above the question's cotação, or
+     * negative outside a deduction (a bonus question with cotação 0). Said here, one per cell, with
+     * the row and the student, so the teacher corrects the file before confirming instead of
+     * finding out at the last step. Only for marks that land on the questions of an existing
+     * element — those are the ones whose range is already known.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function outOfRangeIssues(CanonicalCorrectionGrid $grid, ImportMapping $mapping, ?Instrument $instrument): array
+    {
+        if ($instrument === null || $mapping->createsInstrument() || $mapping->importsOverallResult() || $mapping->importsGroupResults()) {
+            return [];
+        }
+
+        $issues = [];
+
+        foreach ($grid->results as $result) {
+            if ($result->isCorrect !== null || ! is_numeric($result->pointsEarned) || $mapping->enrollmentFor($result->studentSourceKey) === null) {
+                continue;
+            }
+
+            $itemId = $mapping->items[$result->itemSourceKey] ?? null;
+            $item = $itemId === null ? null : $instrument->items->firstWhere('id', (int) $itemId);
+
+            if (! $item instanceof InstrumentItem) {
+                continue;
+            }
+
+            $earned = (float) $result->pointsEarned;
+            $student = $grid->student($result->studentSourceKey);
+            $row = preg_match('/(\d+)$/', $result->studentSourceKey, $match) === 1 ? $match[1] : null;
+            $who = trim(($row !== null ? (string) __('Linha :row', ['row' => $row]).', ' : '').($student->displayName ?? ''), ', ');
+            $value = $this->decimal((string) $result->pointsEarned);
+
+            $problem = match (true) {
+                $earned < 0 && ! $item->takesNegativeMarks() => (string) __('a nota :value na questão :code é inferior a 0. Só uma questão de bónus com cotação 0 aceita valores negativos.', ['value' => $value, 'code' => $item->code]),
+                $item->points_possible !== null && $earned > (float) $item->points_possible => (string) __('a nota :value na questão :code excede a cotação máxima (:max).', ['value' => $value, 'code' => $item->code, 'max' => $this->decimal((string) $item->points_possible)]),
+                default => null,
+            };
+
+            if ($problem !== null) {
+                $issues[] = ImportIssue::make(
+                    IssueCode::ScoreOutOfRange,
+                    $who.': '.$problem.' '.(string) __('Corrija o ficheiro e volte a carregá-lo.'),
+                    ['student' => $result->studentSourceKey, 'item' => $result->itemSourceKey],
+                )->toArray();
+            }
         }
 
         return $issues;

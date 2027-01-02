@@ -312,3 +312,108 @@ describe('instruments/Grid — gravação automática', () => {
         expect(status(wrapper)).toBe('A guardar…');
     });
 });
+
+describe('instruments/Grid — nota negativa fora de um desconto', () => {
+    const wrappers: VueWrapper[] = [];
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        inertia.post.mockReset();
+        localStorage.clear();
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    });
+
+    afterEach(() => {
+        for (const wrapper of wrappers.splice(0)) {
+            wrapper.unmount();
+        }
+
+        vi.useRealTimers();
+    });
+
+    // Duas questões normais (A e B) e um desconto (D: bónus com cotação 0).
+    type ScoreRow = { enrollment_id: number; instrument_item_id: number; result_state: string; points_earned: number | null; state_reason: string | null; lock_version: number };
+
+    function twoQuestions(scoresOverride?: ScoreRow[]) {
+        const base = props();
+        const items = [
+            { ...item, id: 31, code: 'A' },
+            { ...item, id: 32, code: 'B' },
+            { ...item, id: 33, code: 'D', is_bonus: true, points_possible: 0 },
+        ];
+        const scores: ScoreRow[] = scoresOverride ?? items.map((entry) => ({ enrollment_id: 11, instrument_item_id: entry.id, result_state: 'pending', points_earned: null, state_reason: null, lock_version: 7 }));
+        const wrapper = mount(Grid, { props: { ...base, items, scores } });
+
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    async function type(wrapper: VueWrapper, column: number, points: string): Promise<void> {
+        const input = wrapper.get(`input[data-cell="0-${column}"]`);
+
+        await input.setValue(points);
+        await input.trigger('blur');
+    }
+
+    function guardar(wrapper: VueWrapper) {
+        return wrapper.findAll('button').find((button) => button.text() === 'Guardar')!;
+    }
+
+    it('A = −3 fica fora do lote e marcado; B = 13 é gravado; o «Guardar» diz o aluno e a questão', async () => {
+        const wrapper = twoQuestions();
+
+        await type(wrapper, 0, '-3');
+        await type(wrapper, 1, '13');
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(inertia.post).toHaveBeenCalledTimes(1);
+        expect(postCalls()[0].data.cells).toEqual([
+            { enrollment_id: 11, instrument_item_id: 32, result_state: 'assessed', points_earned: 13, state_reason: null, lock_version: 7 },
+        ]);
+        resolveSaved(postCalls()[0], 8);
+        await nextTick();
+
+        expect(wrapper.find('[data-testid="negative-score-marker"]').exists()).toBe(true);
+        expect(wrapper.get('input[data-cell="0-0"]').attributes('aria-invalid')).toBe('true');
+        expect(wrapper.get('[data-testid="negative-score-message"]').text()).toBe(
+            'Nota negativa em A, Aluno Teste. Só uma questão de bónus com cotação 0 aceita valores negativos. Corrija a nota para 0 ou mais.',
+        );
+        expect(guardar(wrapper).attributes('disabled')).toBeDefined();
+
+        // Corrigida, segue sozinha.
+        await type(wrapper, 0, '3');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(inertia.post).toHaveBeenCalledTimes(2);
+        expect(postCalls()[1].data.cells[0]).toMatchObject({ instrument_item_id: 31, points_earned: 3 });
+        expect(wrapper.find('[data-testid="negative-score-message"]').exists()).toBe(false);
+    });
+
+    it('o desconto continua a aceitar −2 e a gravar sozinho', async () => {
+        const wrapper = twoQuestions();
+
+        await type(wrapper, 2, '-2');
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(inertia.post).toHaveBeenCalledTimes(1);
+        expect(postCalls()[0].data.cells[0]).toMatchObject({ instrument_item_id: 33, points_earned: -2 });
+        expect(wrapper.find('[data-testid="negative-score-marker"]').exists()).toBe(false);
+    });
+
+    it('uma negativa antiga, carregada e não tocada, não desativa nada', async () => {
+        const wrapper = twoQuestions([
+            { enrollment_id: 11, instrument_item_id: 31, result_state: 'assessed', points_earned: -3, state_reason: null, lock_version: 7 },
+            { enrollment_id: 11, instrument_item_id: 32, result_state: 'pending', points_earned: null, state_reason: null, lock_version: 7 },
+            { enrollment_id: 11, instrument_item_id: 33, result_state: 'pending', points_earned: null, state_reason: null, lock_version: 7 },
+        ]);
+
+        expect(wrapper.find('[data-testid="negative-score-marker"]').exists()).toBe(false);
+
+        await type(wrapper, 1, '13');
+        expect(wrapper.find('[data-testid="negative-score-message"]').exists()).toBe(false);
+        expect(guardar(wrapper).attributes('disabled')).toBeUndefined();
+
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(postCalls()[0].data.cells.map((cell) => cell.instrument_item_id)).toEqual([32]);
+    });
+});

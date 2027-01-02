@@ -906,6 +906,57 @@ const hasOverMaxCell = computed(() =>
     props.students.some((student) => props.items.some((item) => isOverMax(student, item))),
 );
 
+/**
+ * Uma nota negativa ESCRITA AQUI numa questão que não é de desconto: o servidor recusa-a
+ * (RecordScores), e recusaria com ela todo o lote. Como o excesso de cotação, fica fora da
+ * gravação automática, marcada na célula, e o «Guardar» espera que seja corrigida. Só conta uma
+ * célula alterada: uma nota antiga, carregada assim e não tocada, não prende nada.
+ */
+function keyIsNegativeOutsideDeduction(key: string): boolean {
+    if (!dirty.has(key)) {
+        return false;
+    }
+
+    const [, itemId] = key.split(':').map(Number);
+    const item = props.items.find((candidate) => candidate.id === itemId);
+    const current = cells[key];
+
+    return item !== undefined && !isDeduction(item) && current !== undefined && current.state === 'assessed' && current.points !== null && current.points < 0;
+}
+
+function isNegativeOutsideDeduction(student: Student, item: Item): boolean {
+    return keyIsNegativeOutsideDeduction(cellKey(student.enrollment_id, item.id));
+}
+
+/** A primeira célula nessa situação, para a mensagem dizer onde está: o aluno e a questão. */
+const negativeOutsideDeduction = computed<{ student: Student; item: Item; count: number } | null>(() => {
+    const keys = [...dirty].filter(keyIsNegativeOutsideDeduction);
+
+    if (keys.length === 0) {
+        return null;
+    }
+
+    const [enrollmentId, itemId] = keys[0].split(':').map(Number);
+    const student = props.students.find((candidate) => candidate.enrollment_id === enrollmentId);
+    const item = props.items.find((candidate) => candidate.id === itemId);
+
+    return student && item ? { student, item, count: keys.length } : null;
+});
+
+const NEGATIVE_HINT = 'Só uma questão de bónus com cotação 0 aceita valores negativos. Corrija a nota para 0 ou mais.';
+
+const negativeMessage = computed<string | null>(() => {
+    const found = negativeOutsideDeduction.value;
+
+    if (found === null) {
+        return null;
+    }
+
+    const others = found.count > 1 ? ` (e mais ${found.count - 1})` : '';
+
+    return `Nota negativa em ${found.item.code}, ${found.student.name}${others}. ${NEGATIVE_HINT}`;
+});
+
 function onStateChange(student: Student, item: Item, state: string): void {
     const current = cell(student.enrollment_id, item.id);
 
@@ -1350,12 +1401,13 @@ function subtotalNote(student: Student, section: Section): string | null {
  * A cotação do grupo que o motor conta para este aluno, quando é MENOR do que a do grupo: uma questão
  * «Não aplicável» (ou outra que não conta) sai do denominador, e 13/20 mostrava 65 % onde o cálculo dá
  * 13/16 = 81,25 %. O número vem do SERVIDOR (InstrumentPointsSummary, por grupo), nunca de uma réplica
- * aqui. Só com o grupo resolvido (nada por avaliar), sem ausência integral e sem células por guardar —
- * as mesmas condições da percentagem; fora delas fica a cotação do grupo. null quando não muda.
+ * aqui. Só com as questões normais do grupo resolvidas, sem ausência integral e sem células por guardar;
+ * fora disso fica a cotação do grupo. Um bónus por avaliar não conta: não entra na cotação, e não pode
+ * fazer voltar o 13/20 (como no servidor, que só olha para as questões normais). null quando não muda.
  */
 function sectionEffectiveMax(student: Student, section: Section): number | null {
     const figure = props.points?.[String(student.enrollment_id)]?.groups[String(section.index)];
-    const complete = section.items.every((item) => {
+    const complete = section.items.filter((item) => !item.is_bonus).every((item) => {
         const current = cells[cellKey(student.enrollment_id, item.id)];
 
         return current !== undefined && current.state !== 'pending';
@@ -1376,7 +1428,12 @@ function sectionShownMax(student: Student, section: Section): number {
 function sectionEffectiveTitle(student: Student, section: Section): string {
     const value = formatPoints(sectionShownMax(student, section));
 
-    return `Nem todas as questões de «${section.label}» contam para este aluno (por exemplo, as marcadas «Não aplicável»): o grupo passa a valer ${value} pts, e a percentagem é calculada sobre esse valor.`;
+    return `Nem todas as questões de «${section.label}» contam para este aluno (por exemplo, as marcadas «Não aplicável»): a percentagem é calculada sobre ${value} pts avaliados, de ${formatPoints(section.max)}.`;
+}
+
+/** O aviso à vista, que tem de bastar sem o `title` (num ecrã tátil não há «pairar»). */
+function sectionEffectiveNote(student: Student, section: Section): string {
+    return `sobre ${formatPoints(sectionShownMax(student, section))} pts avaliados (de ${formatPoints(section.max)})`;
 }
 
 /** O subtotal de um grupo: a soma das classificações já registadas nas suas perguntas; null se nenhuma. */
@@ -1956,7 +2013,7 @@ function keyIsOverMax(key: string): boolean {
 function autosaveKeys(): string[] {
     // Uma célula com texto inválido fica de fora: o valor em `cells` é o último válido, e
     // não é o que está escrito na caixa.
-    return [...dirty].filter((key) => key !== editing.value?.key && !keyIsOverMax(key) && !(key in invalidRaw));
+    return [...dirty].filter((key) => key !== editing.value?.key && !keyIsOverMax(key) && !keyIsNegativeOutsideDeduction(key) && !(key in invalidRaw));
 }
 
 function scheduleAutosave(): void {
@@ -2397,7 +2454,7 @@ function canFlushOnLeave(): boolean {
         && !autosavePaused.value
         && !leaveFlushFailed.value
         && Object.keys(invalidRaw).length === 0
-        && ![...dirty].some(keyIsOverMax);
+        && ![...dirty].some((key) => keyIsOverMax(key) || keyIsNegativeOutsideDeduction(key));
 }
 
 /** A célula em edição deixa de o estar: o valor já está em `cells` desde que foi escrito. */
@@ -3479,6 +3536,10 @@ const saveHint = computed(() => {
         return 'Há notas acima da cotação máxima.';
     }
 
+    if (negativeMessage.value !== null) {
+        return negativeMessage.value;
+    }
+
     if (dirtyCount.value === 0) {
         return 'Nada por guardar.';
     }
@@ -3746,7 +3807,10 @@ function revertCancellation(): void {
                         <span v-if="hasInvalidCell" class="text-sm text-destructive">
                             Há classificações inválidas
                         </span>
-                        <Button :disabled="dirtyCount === 0 || saving || hasOverMaxCell || hasInvalidCell" :title="saveHint" @click="save">
+                        <span v-if="negativeMessage" class="text-sm text-destructive" role="status" data-testid="negative-score-message">
+                            {{ negativeMessage }}
+                        </span>
+                        <Button :disabled="dirtyCount === 0 || saving || hasOverMaxCell || hasInvalidCell || negativeMessage !== null" :title="saveHint" @click="save">
                             <Save class="size-4" /> Guardar
                         </Button>
                         <!-- Deliberately separate from Guardar: saving persists
@@ -4199,10 +4263,10 @@ function revertCancellation(): void {
                                     >com bónus: só a soma (o bónus conta por domínio)</span>
                                     <span
                                         v-if="sectionEffectiveMax(student, section) !== null"
-                                        class="block text-xs font-normal text-muted-foreground"
+                                        class="ml-auto block max-w-24 whitespace-normal text-xs font-normal text-muted-foreground"
                                         :title="sectionEffectiveTitle(student, section)"
                                         data-testid="subtotal-effective-note"
-                                    >passa a valer {{ formatPoints(sectionEffectiveMax(student, section)!) }} pts</span>
+                                    >{{ sectionEffectiveNote(student, section) }}</span>
                                     <span
                                         v-if="subtotalPercentExact(student, section) !== null && subtotalNote(student, section)"
                                         class="block text-xs font-normal text-muted-foreground"
@@ -4228,7 +4292,7 @@ function revertCancellation(): void {
                                     autocomplete="off"
                                     :data-min="minimumFor(item)"
                                     :data-max="item.points_possible"
-                                    :aria-invalid="isInvalidCell(student, item) ? 'true' : undefined"
+                                    :aria-invalid="isInvalidCell(student, item) || isNegativeOutsideDeduction(student, item) ? 'true' : undefined"
                                     :aria-describedby="isNoBonusCell(student, item) ? `no-bonus-${student.enrollment_id}-${item.id}` : isNotCountedCell(student, item) ? `not-counted-${student.enrollment_id}-${item.id}` : undefined"
                                     :value="displayedText(student, item)"
                                     :readonly="isReadOnly || isRowLocked(student)"
@@ -4238,7 +4302,7 @@ function revertCancellation(): void {
                                         isReadOnly || isRowLocked(student) ? 'cursor-default border-transparent opacity-100' : isInvalidCell(student, item) ? 'border-destructive' : 'border-input disabled:opacity-40',
                                     ]"
                                     :aria-label="`Nota de ${student.name}${items.length > 1 ? ' em ' + item.code : ''}`"
-                                    :title="isRowLocked(student) ? lockTitle(student) : isInvalidCell(student, item) ? 'Valor inválido: só números, com vírgula ou ponto decimal.' : isOverMax(student, item) ? `Excede a cotação máxima (${item.points_possible} pts).` : undefined"
+                                    :title="isRowLocked(student) ? lockTitle(student) : isInvalidCell(student, item) ? 'Valor inválido: só números, com vírgula ou ponto decimal.' : isOverMax(student, item) ? `Excede a cotação máxima (${item.points_possible} pts).` : isNegativeOutsideDeduction(student, item) ? NEGATIVE_HINT : undefined"
                                     @input="onPointsInput(student, item, ($event.target as HTMLInputElement).value)"
                                     @keydown="onKeydown($event, rowIndex, columnIndex, student, item)"
                                     @focus="onPointsFocus(student, item)"
@@ -4256,6 +4320,14 @@ function revertCancellation(): void {
                                 >
                                     <CircleAlert class="size-3.5" aria-hidden="true" />
                                     excede {{ item.points_possible }} pts
+                                </span>
+                                <span
+                                    v-if="isNegativeOutsideDeduction(student, item)"
+                                    class="inline-flex items-center gap-0.5 text-xs font-medium text-destructive"
+                                    data-testid="negative-score-marker"
+                                >
+                                    <CircleAlert class="size-3.5" aria-hidden="true" />
+                                    abaixo de 0
                                 </span>
                                 <span
                                     v-if="isNoBonusCell(student, item)"

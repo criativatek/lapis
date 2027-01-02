@@ -27,18 +27,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.335.31] — 2027-01-02
 
-> **Grelhas de correção: questões com grupos mais seguras.** Uma nota negativa só é aceite num desconto, a cópia de um elemento mantém os grupos, e o subtotal de um grupo com uma questão «Não aplicável» mostra a cotação que conta. Nenhuma classificação já registada muda. Sem migrações.
+> **Grelhas de correção: questões com grupos mais seguras.** Uma nota negativa nova só é aceite numa questão de bónus com cotação 0, a cópia de um elemento mantém os grupos, e o subtotal de um grupo com uma questão «Não aplicável» mostra a cotação que conta. Nenhuma classificação já registada muda. Sem migrações.
 
 ### Grelha de correção
-- Uma nota negativa numa questão que não é de desconto deixa de ser aceite, com a indicação da questão. Os descontos continuam a aceitar valores negativos.
-- O mesmo vale ao importar uma grelha preenchida em Excel: a importação é recusada e é dito em que questão está a nota. Nada é gravado até a nota ser corrigida.
-- Num grupo com uma questão «Não aplicável», o subtotal passa a mostrar a cotação que conta para esse aluno (por exemplo, 13/16 em vez de 13/20), com a indicação «passa a valer 16 pts». A percentagem não muda.
+- Uma nota negativa escrita numa questão que não é de bónus com cotação 0 fica assinalada na célula e não é gravada; a mensagem diz o aluno e a questão. As outras notas continuam a gravar-se sozinhas. Uma nota negativa antiga, que não seja alterada, fica como estava.
+- Uma questão com notas negativas lançadas só pode deixar de ser de bónus com cotação 0 depois de essas notas serem corrigidas; a mensagem diz qual é.
+- Ao importar uma grelha preenchida em Excel, as notas abaixo de 0 ou acima da cotação aparecem antes de confirmar, com a linha e o aluno. Nada é gravado até o ficheiro ser corrigido.
+- Num grupo com uma questão «Não aplicável», o subtotal passa a mostrar a cotação que conta para esse aluno (por exemplo, 13/16 em vez de 13/20), com «sobre 16 pts avaliados (de 20)». A percentagem não muda.
 
 ### Elementos de avaliação
-- Ao importar as questões de outro elemento da mesma disciplina, os grupos vêm também: o nome, a ordem e as questões de cada um.
+- Ao importar as questões de um elemento seu ou partilhado na sua escola, da mesma disciplina, os grupos vêm também: o nome, a ordem e as questões de cada um.
 
 ### Cópias de segurança
-- Ao restaurar, uma nota negativa numa questão que não é de desconto fica de fora, e a pré-visualização diz porquê. O resto da cópia é restaurado.
+- Ao restaurar, uma nota negativa já existente numa questão que não é de bónus com cotação 0 é reposta tal como estava, e a pré-visualização assinala-a com o elemento, a questão e o número do aluno.
 
 ## [0.335.28] — 2027-01-02
 

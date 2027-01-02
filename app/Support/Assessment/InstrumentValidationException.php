@@ -112,4 +112,12 @@ class InstrumentValidationException extends RuntimeException
             ['code' => $itemCode, 'min' => $minValue],
         ));
     }
+
+    public static function negativeScoresNeedADeduction(string $itemCode, string $lowest): self
+    {
+        return new self(__(
+            'A questão :code tem notas negativas lançadas (a mais baixa é :lowest). Só uma questão de bónus com cotação 0 aceita valores negativos: para mudar a cotação ou o bónus desta questão, corrija primeiro essas notas na grelha.',
+            ['code' => $itemCode, 'lowest' => str_replace('.', ',', $lowest)],
+        ));
+    }
 }

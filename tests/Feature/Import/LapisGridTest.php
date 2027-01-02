@@ -7,6 +7,7 @@ use App\Domain\Import\Correction\ImportMapping;
 use App\Domain\Import\Correction\LapisGridContract;
 use App\Domain\Import\Tabular\TabularColumn;
 use App\Models\CorrectionImport;
+use App\Models\CorrectionImportStatus;
 use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\Instrument;
@@ -739,11 +740,31 @@ class LapisGridTest extends CorrectionImportHttpTest
             'items' => $stored['items'],
         ]);
 
+        // Dito antes de confirmar, com a linha e o aluno; a confirmação fica bloqueada.
+        $preview = $this->props($import)['preview'];
+        $messages = array_column(array_filter($preview['issues'], fn (array $issue): bool => $issue['code'] === 'score_out_of_range'), 'message');
+        $this->assertCount(1, $messages, 'Só a Q1 da Ana: o desconto negativo é legítimo.');
+        $this->assertMatchesRegularExpression(
+            '/^Linha \d+, Ana Exemplo: a nota -3 na questão Q1 é inferior a 0\. Só uma questão de bónus com cotação 0 aceita valores negativos\. Corrija o ficheiro e volte a carregá-lo\.$/u',
+            $messages[array_key_first($messages)],
+        );
+        $this->assertFalse($preview['can_confirm']);
+
+        // A confirmação não abre com um problema por resolver.
+        $this->actingAs($this->teacher)
+            ->post("/imports/correction/{$import->ulid}/confirm")
+            ->assertForbidden();
+
+        // E se chegar lá mesmo assim (uma pré-visualização anterior), o RecordScores recusa o lote e a
+        // mensagem diz a questão, em vez de uma página de erro.
+        app(CurrentOrganization::class)->runFor($this->organization, fn () => CorrectionImport::query()
+            ->whereKey($import->getKey())->update(['status' => CorrectionImportStatus::Ready->value]));
+
         $this->actingAs($this->teacher)
             ->from("/imports/correction/{$import->ulid}")
             ->post("/imports/correction/{$import->ulid}/confirm")
             ->assertRedirect("/imports/correction/{$import->ulid}")
-            ->assertSessionHasErrors(['confirm' => 'A nota -3 na questão Q1 é inferior a 0. Só um item de desconto aceita valores negativos.']);
+            ->assertSessionHasErrors(['confirm' => 'A nota -3 na questão Q1 é inferior a 0. Só uma questão de bónus com cotação 0 aceita valores negativos: corrija a nota para 0 ou mais.']);
 
         // All or nothing: not even Bruno's 10, nor Ana's legitimate deduction.
         $this->assertSame(0, app(CurrentOrganization::class)->runFor($this->organization, fn (): int => StudentItemScore::count()));

@@ -111,7 +111,7 @@ class NegativeScoresTest extends TestCase
                 app(RecordScores::class)->save($instrument, [$this->cell($enrollment, $question, -3)], $this->user);
                 $this->fail('Uma nota negativa numa questão normal foi aceite.');
             } catch (ScoreExceedsMaximumException $exception) {
-                $this->assertSame('A nota -3 na questão Q1 é inferior a 0. Só um item de desconto aceita valores negativos.', $exception->getMessage());
+                $this->assertSame('A nota -3 na questão Q1 é inferior a 0. Só uma questão de bónus com cotação 0 aceita valores negativos: corrija a nota para 0 ou mais.', $exception->getMessage());
             }
 
             $this->assertSame(0, StudentItemScore::count(), 'Nada foi escrito.');
@@ -175,7 +175,7 @@ class NegativeScoresTest extends TestCase
             ->from("/instruments/{$instrument->ulid}")
             ->post("/instruments/{$instrument->ulid}/scores", ['cells' => [$this->cell($enrollment, $question, -3)]])
             ->assertRedirect("/instruments/{$instrument->ulid}")
-            ->assertSessionHasErrors(['cells' => 'A nota -3 na questão Q1 é inferior a 0. Só um item de desconto aceita valores negativos.']);
+            ->assertSessionHasErrors(['cells' => 'A nota -3 na questão Q1 é inferior a 0. Só uma questão de bónus com cotação 0 aceita valores negativos: corrija a nota para 0 ou mais.']);
 
         $this->assertSame(0, $this->inTenant(fn () => StudentItemScore::count()));
 

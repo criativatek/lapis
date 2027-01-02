@@ -17,6 +17,7 @@ use App\Models\StudentIdentity;
 use App\Models\StudentItemScore;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\Assessment\InstrumentPointsSummary;
 use App\Services\Import\Backup\BuildImportPlan;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
@@ -27,14 +28,14 @@ use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\SubscribesOrganizations;
 use Tests\TestCase;
-use ZipArchive;
 
 /**
- * Uma nota negativa numa cópia de segurança só se repõe num item de desconto (bónus com cotação 0).
- * Numa questão normal a célula fica de fora do restauro, com o motivo no plano; o resto da cópia
- * entra. É a mesma regra da grelha (RecordScores), que o restauro simples não atravessa.
+ * Uma nota negativa JÁ EXISTENTE numa questão que não é de desconto — gravada antes de a grelha a
+ * recusar — é restaurada tal como estava: a regra nova vale para introduzir e alterar notas, não
+ * para apagar história. O elemento concluído volta com todas as células e o resultado do aluno é o
+ * mesmo. A pré-visualização assinala cada uma (elemento, questão e n.º do aluno), sem a recusar.
  *
- * Ida e volta REAL: exportar → (adulterar o JSON) → apagar → restaurar.
+ * Ida e volta REAL: exportar → apagar → restaurar.
  */
 class NegativeScoresRestoreTest extends TestCase
 {
@@ -56,54 +57,63 @@ class NegativeScoresRestoreTest extends TestCase
     }
 
     #[Test]
-    public function a_negative_mark_on_an_ordinary_question_is_left_out_and_the_deduction_is_restored(): void
+    public function a_historical_negative_mark_is_restored_as_it_was_with_a_warning_and_the_result_is_unchanged(): void
     {
-        ['class' => $class, 'instrument' => $instrumentUlid, 'forged' => [$itemUlid, $enrollmentUlid]] = $this->scenario();
+        ['class' => $class, 'instrument' => $instrumentUlid] = $this->scenario();
 
-        $mutated = $this->rewriteBackup($this->backupUpload(), function (array $json) use ($itemUlid, $enrollmentUlid): array {
-            $json['student_item_scores'] = array_map(function (array $row) use ($itemUlid, $enrollmentUlid): array {
-                if ($row['item_ulid'] === $itemUlid && $row['enrollment_ulid'] === $enrollmentUlid) {
-                    $row['points_earned'] = '-3.0000';
-                }
+        $before = $this->inTenant(fn (): array => $this->snapshot($instrumentUlid));
+        $this->assertSame(['assessed', '-3.0000'], $before['cells']['Rui:Q1'], 'O cenário tem a nota antiga.');
+        $this->assertNotNull($before['results']['Rui'], 'Há resultado a comparar.');
 
-                return $row;
-            }, array_values($json['student_item_scores']));
-
-            return $json;
-        });
-
+        $backup = $this->backupUpload();
         $this->deletePedagogicalData($class);
+        $import = $this->uploadInto($backup);
 
-        $import = $this->uploadInto($mutated);
-
-        // A pré-visualização diz porque é que a célula fica de fora.
+        // A pré-visualização assinala-a, com o elemento, a questão e o número do aluno; não a recusa.
         $plan = $this->inTenant(fn (): array => app(BuildImportPlan::class)
             ->build($import->canonical_snapshot ?? [], $this->teacher->personalOrganization(), $this->teacher, []));
-        $refused = collect($plan['rows']['student_item_scores'])->where('classification', 'invalid')->values();
-        $this->assertCount(1, $refused);
-        $this->assertSame('Este registo de avaliação tem uma nota negativa numa questão que não é de desconto e não foi restaurado.', $refused[0]['reason']);
+        $scoreRows = collect($plan['rows']['student_item_scores']);
+        $this->assertSame(0, $scoreRows->where('classification', 'invalid')->count());
+        $this->assertSame(
+            ['Nota negativa fora de um desconto, restaurada como estava: «Ficha com desconto», questão Q1, aluno n.º 2.'],
+            $scoreRows->pluck('warning')->filter()->values()->all(),
+            'Só a nota da questão normal é assinalada; o desconto negativo não.',
+        );
 
         $this->actingAs($this->teacher)->withSession(['organization_id' => $this->teacher->personalOrganization()->id])
             ->post("/data-imports/{$import->ulid}/confirm")
             ->assertRedirect()
             ->assertSessionHasNoErrors();
 
-        $this->inTenant(function () use ($instrumentUlid): void {
-            $instrument = Instrument::where('ulid', $instrumentUlid)->firstOrFail();
-            $cells = StudentItemScore::query()->where('instrument_id', $instrument->id)->with(['item', 'enrollment.student.identity'])->get()
-                ->mapWithKeys(fn (StudentItemScore $score): array => [
-                    $score->enrollment->student->identity->display_name.':'.$score->item->code => [$score->result_state->value, (string) $score->points_earned],
-                ])->all();
-
-            $this->assertArrayNotHasKey('Rui:Q1', $cells, 'A nota negativa numa questão normal não entra.');
-            $this->assertSame([ResultState::Assessed->value, '7.0000'], $cells['Ana:Q1']);
-            $this->assertSame([ResultState::Assessed->value, '-2.0000'], $cells['Ana:D'], 'O desconto continua a repor-se negativo.');
-            $this->assertSame([ResultState::Assessed->value, '0.0000'], $cells['Rui:D']);
-        });
+        $after = $this->inTenant(fn (): array => $this->snapshot($instrumentUlid));
+        $this->assertSame('completed', $after['status'], 'O elemento volta concluído.');
+        $this->assertSame($before['cells'], $after['cells'], 'Todas as células voltam, a nota negativa incluída.');
+        $this->assertSame($before['results'], $after['results'], 'O resultado de cada aluno é o original.');
     }
 
     /**
-     * @return array{class: SchoolClass, instrument: string, forged: array{0: string, 1: string}}
+     * @return array{status: string, cells: array<string, array{0: string, 1: string}>, results: array<string, string|null>}
+     */
+    private function snapshot(string $instrumentUlid): array
+    {
+        $instrument = Instrument::where('ulid', $instrumentUlid)->with('items')->firstOrFail();
+        $scores = StudentItemScore::query()->where('instrument_id', $instrument->id)->with(['item', 'enrollment.student.identity'])->get();
+        $enrollments = Enrollment::query()->where('class_id', $instrument->class_id)->with('student.identity')->get();
+        $summaries = app(InstrumentPointsSummary::class)->forInstrument($instrument, $enrollments, $scores);
+
+        return [
+            'status' => $instrument->status->value,
+            'cells' => $scores->mapWithKeys(fn (StudentItemScore $score): array => [
+                $score->enrollment->student->identity->display_name.':'.$score->item->code => [$score->result_state->value, (string) $score->points_earned],
+            ])->sortKeys()->all(),
+            'results' => $enrollments->mapWithKeys(fn (Enrollment $enrollment): array => [
+                $enrollment->student->identity->display_name => $summaries[(int) $enrollment->id]['percent_exact'] ?? null,
+            ])->sortKeys()->all(),
+        ];
+    }
+
+    /**
+     * @return array{class: SchoolClass, instrument: string}
      */
     private function scenario(): array
     {
@@ -124,7 +134,7 @@ class NegativeScoresRestoreTest extends TestCase
             $instrument = Instrument::factory()->recycle($organization)->create([
                 'class_id' => $class->id, 'academic_period_id' => $period->id,
                 'instrument_type_id' => InstrumentType::where('code', 'TEST')->firstOrFail()->id,
-                'title' => 'Ficha com desconto', 'applied_on' => '2025-10-15', 'status' => 'in_correction', 'total_points' => 10,
+                'title' => 'Ficha com desconto', 'applied_on' => '2025-10-15', 'status' => 'completed', 'total_points' => 10,
             ]);
             $q1 = InstrumentItem::factory()->recycle($organization)->create([
                 'instrument_id' => $instrument->id, 'code' => 'Q1', 'sequence' => 1, 'points_possible' => 10,
@@ -135,11 +145,11 @@ class NegativeScoresRestoreTest extends TestCase
 
             $enrollments = [];
 
-            foreach (['Ana', 'Rui'] as $name) {
+            foreach (['Ana', 'Rui'] as $number => $name) {
                 $student = Student::factory()->recycle($organization)->create();
                 StudentIdentity::create(['student_id' => $student->id, 'organization_id' => $organization->id, 'display_name' => $name]);
                 $enrollments[$name] = Enrollment::factory()->recycle($organization)->create([
-                    'class_id' => $class->id, 'student_id' => $student->id, 'enrolled_on' => '2025-09-01',
+                    'class_id' => $class->id, 'student_id' => $student->id, 'enrolled_on' => '2025-09-01', 'class_number' => $number + 1,
                 ]);
             }
 
@@ -151,13 +161,13 @@ class NegativeScoresRestoreTest extends TestCase
 
             $score($q1, 'Ana', 7);
             $score($deduction, 'Ana', -2);
-            $score($q1, 'Rui', 5);
+            // Gravada antes de a grelha recusar negativas numa questão normal.
+            $score($q1, 'Rui', -3);
             $score($deduction, 'Rui', 0);
 
             return [
                 'class' => $class->fresh(),
                 'instrument' => $instrument->ulid,
-                'forged' => [$q1->ulid, $enrollments['Rui']->ulid],
             ];
         });
     }
@@ -170,23 +180,6 @@ class NegativeScoresRestoreTest extends TestCase
         $export = DataExport::withoutGlobalScope('organization')->where('requested_by', $this->teacher->id)->latest('id')->firstOrFail();
 
         return new UploadedFile(Storage::disk('local')->path($export->disk_path), 'backup.zip', 'application/zip', null, true);
-    }
-
-    /**
-     * @param  callable(array<string, mixed>): array<string, mixed>  $mutate
-     */
-    private function rewriteBackup(UploadedFile $file, callable $mutate): UploadedFile
-    {
-        $copy = tempnam(sys_get_temp_dir(), 'lapis-negative-backup-').'.zip';
-        copy($file->getPathname(), $copy);
-
-        $zip = new ZipArchive;
-        $this->assertTrue($zip->open($copy));
-        $json = $mutate(json_decode((string) $zip->getFromName('backup-lapis.json'), true));
-        $zip->addFromString('backup-lapis.json', (string) json_encode($json));
-        $zip->close();
-
-        return new UploadedFile($copy, 'backup.zip', 'application/zip', null, true);
     }
 
     private function uploadInto(UploadedFile $file): DataImport

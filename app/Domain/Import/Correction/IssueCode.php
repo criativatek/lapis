@@ -57,12 +57,16 @@ enum IssueCode: string
     /** The grid records a state («ausente»…) where the file carries a mark; the state is kept. */
     case StateKept = 'state_kept';
 
+    /** A mark outside its question's range: above the cotação, or negative outside a deduction. */
+    case ScoreOutOfRange = 'score_out_of_range';
+
     public function defaultSeverity(): IssueSeverity
     {
         return match ($this) {
             self::UnsupportedStructure,
             self::UnknownSourceScale,
             self::AmbiguousStudent,
+            self::ScoreOutOfRange,
             self::MissingPoints => IssueSeverity::Error,
 
             self::UnknownStudent,
