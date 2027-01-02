@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\AdminUsageAccessController;
 use App\Http\Controllers\Admin\AdminUsageClassificationController;
 use App\Http\Controllers\Admin\AdminUsageController;
 use App\Http\Controllers\Admin\AdminVoucherController;
+use App\Http\Middleware\HidePilotSandboxFromBackoffice;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -32,7 +33,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware(['auth', 'verified', 'platform-admin'])
+Route::middleware(['auth', 'verified', 'platform-admin', HidePilotSandboxFromBackoffice::class])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {

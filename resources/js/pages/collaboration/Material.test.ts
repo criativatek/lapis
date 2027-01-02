@@ -257,3 +257,24 @@ describe('Material', () => {
         );
     });
 });
+
+describe('Material, conta nova sem turmas', () => {
+    it('says the accepted share is kept in «Partilhados comigo» and links to creating the first class', () => {
+        const wrapper = mount(Material, {
+            props: props({ state: 'accepted', expires_on: null }, []),
+        });
+
+        const empty = wrapper.get('[data-testid="material-no-classes"]');
+        expect(empty.text()).toContain(
+            'A partilha fica guardada em «Partilhados comigo»: quando tiver uma turma, copie-a daí.',
+        );
+        expect(
+            wrapper
+                .get('[data-testid="material-create-class"]')
+                .attributes('href'),
+        ).toBe('/classes/create');
+        expect(
+            wrapper.find('[data-testid="material-copy-link"]').exists(),
+        ).toBe(false);
+    });
+});

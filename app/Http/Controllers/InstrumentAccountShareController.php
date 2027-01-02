@@ -85,7 +85,9 @@ class InstrumentAccountShareController extends Controller
 
         $this->shares->send($this->user($request), $instrument, (string) $validated['email'], $validated['message'] ?? null, (string) $validated['snapshot_hash']);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => self::sentMessage()]);
+        // Com os convites ligados a frase pede que se avise a pessoa: fica até ser fechada.
+        Inertia::flash('toast', ['type' => 'success', 'message' => self::sentMessage()]
+            + (MaterialSharing::invitationsEnabled() ? ['persistent' => true] : []));
 
         return back();
     }
@@ -119,10 +121,19 @@ class InstrumentAccountShareController extends Controller
     /**
      * A mesma frase para todos os endereços: com conta, sem conta, por confirmar, sem receber convites
      * ou bloqueados. Diz as condições em geral, nunca se este endereço as cumpre. A partilha aparece
-     * primeiro em «Convites»; só depois de aceite passa a «Partilhados comigo».
+     * primeiro em «Convites»; só depois de aceite passa a «Partilhados comigo». Com os convites a quem não
+     * tem conta ligados, uma frase mais curta, igual para todos, que diz que essa pessoa PODE receber um
+     * convite — nunca se o recebe (pode ter pedido para não os receber, ou um limite travou).
      */
     public static function sentMessage(): string
     {
+        if (MaterialSharing::invitationsEnabled()) {
+            // A data é a da validade, igual para todos os endereços: não diz nada sobre este.
+            $until = now()->addDays(MaterialSharing::limits()['pending_days'])->timezone('Europe/Lisbon')->format('d/m/Y');
+
+            return (string) __('Enviado. A pessoa pode ver a partilha na conta desse endereço; se não a tiver, pode receber um convite. Avise-a também: se criar conta com este endereço e o confirmar até :date, a partilha aparece-lhe.', ['date' => $until]);
+        }
+
         return (string) __('Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado e a pessoa receber convites, vê a partilha em «Colaboração › Materiais», no separador «Convites».');
     }
 

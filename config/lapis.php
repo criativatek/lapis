@@ -501,6 +501,19 @@ return [
             'exempt_alert_cents' => env('LAPIS_AI_BUDGET_EXEMPT_ALERT_CENTS'),
         ],
 
+        /*
+         | PILOTO de um caso de uso ainda só de demonstração (`AiPilot`). Desligado
+         | por omissão e só no servidor: identificadores internos (users.id e
+         | organizations.id), nunca um email. Sem `real_data`, só turmas em que
+         | todos os alunos são fictícios.
+         */
+        'pilot' => [
+            'enabled' => filter_var(env('LAPIS_AI_PILOT_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            'user_ids' => env('LAPIS_AI_PILOT_USER_IDS', ''),
+            'organization_ids' => env('LAPIS_AI_PILOT_ORGANIZATION_IDS', ''),
+            'real_data' => filter_var(env('LAPIS_AI_PILOT_REAL_DATA', false), FILTER_VALIDATE_BOOLEAN),
+        ],
+
         // Seconds. Short on purpose: a teacher waiting on a rephrase would
         // rather be told it failed than watch a spinner (§27).
         'timeout' => (int) env('LAPIS_AI_TIMEOUT', 20),
@@ -931,6 +944,22 @@ return [
         'pending' => 50,
         // Mensagem facultativa de quem partilha.
         'message_max' => 500,
+        // CONVITES A QUEM NÃO TEM CONTA (só com `legal.material_sharing_invitations_effective_from` em
+        // vigor): um único email transacional por partilha. Os limites nunca mudam a resposta a quem
+        // envia (MaterialShareInvitations): quando um trava, o convite simplesmente não sai.
+        'invitations' => [
+            // Convites enviados por conta, por dia (desde a meia-noite, hora de Lisboa).
+            'per_day' => 10,
+            // Convites à espera de resposta por conta, em simultâneo.
+            'pending' => 20,
+            // Convites que um mesmo endereço recebe, de todas as contas, em `window_days`.
+            'per_address' => 3,
+            // Com `refusals` convites recusados, com pedido para não receber mais ou expirados sem
+            // resposta em `window_days`, a conta deixa de convidar quem não tem conta enquanto lá
+            // estiverem (continua a partilhar com contas existentes).
+            'refusals' => 5,
+            'window_days' => 30,
+        ],
     ],
 
     /*

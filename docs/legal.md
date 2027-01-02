@@ -848,11 +848,21 @@ data, cada linha da tabela correspondente tem de estar cumprida e testada na imp
 | O endereço do convite é apagado quando o convite é aceite ou revogado e, nos restantes casos, no fim da validade | convites | o mesmo padrão do endereço da partilha |
 | **Quem bloqueou o remetente não recebe convite** | convites | **requisito:** se o endereço pertencer a quem bloqueou o remetente, não segue aviso nem convite, e a resposta a quem envia é a mesma |
 | **Limites e suspensão sem efeito visível** | convites | **requisito:** os limites de convites e a suspensão por recusas repetidas não mudam a resposta mostrada a quem envia |
-| O convite indica o nome da conta, o responsável, porque recebe, a origem do endereço, como recusar e, em parágrafo próprio, a oposição e o contacto de privacidade, com ligação à Política | convites | texto fixo do email de convite |
+| O convite indica o nome da conta (ou, quando esse nome contém um contacto, um endereço de sítio ou outros carateres além de letras, espaços, apóstrofos, hífenes e pontos de abreviatura, ou tem mais de 80 carateres, «Um utilizador do Lapispro»), o responsável, porque recebe, a origem do endereço, como recusar e, em parágrafo próprio, a oposição e o contacto de privacidade, com ligação à Política | convites | texto fixo do email de convite; `ContactDetails::plainName` |
 | Não se cria conta; aceitar exige criar conta e confirmar o mesmo endereço | convites | visibilidade pelo índice cego do email verificado; sem verificação automática ao aceitar |
 | Recusa pelo próprio email, sem conta | convites | rota pública de recusa por token |
 | Pedido para não voltar a receber convites de partilha: fica só o índice cego, sem prazo automático | convites | tabela de opt-out com o índice cego; nenhuma rotina a elimina |
 | Convite abusivo sem conta: pelo contacto de privacidade | convites | sem formulário de denúncia sem conta |
+
+**Convites: onde está cumprido.** As linhas «convites» estão implementadas e testadas em
+`MaterialShareInvitations`, `MaterialShareInvitationMail` e `MaterialShareInvitationController`
+(`MaterialShareInvitationTest`; detalhe em [partilha-de-materiais-entre-contas.md](partilha-de-materiais-entre-contas.md)
+§7). A Política diz, como o código faz, que o nome de quem partilha passa à indicação genérica «Um utilizador do
+Lapispro» quando contém um contacto, um endereço de sítio ou outros carateres além de letras, espaços, apóstrofos,
+hífenes e pontos de abreviatura, ou tem mais de 80 carateres. O pedido para não receber convites reconhece as
+variantes do mesmo endereço (`+sufixo` e, no Gmail, os pontos) e pode também ser registado pelo contacto de
+privacidade (`lapis:material-share-opt-out`); depois de recusar um convite, a ligação do email continua a permitir
+esse pedido até ao fim da validade.
 
 **Requer a validação jurídica que os outros textos destes documentos pedem.**
 

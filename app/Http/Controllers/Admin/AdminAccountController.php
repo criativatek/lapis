@@ -88,6 +88,8 @@ class AdminAccountController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $organizations = Organization::query()
+            // A organização de ensaio não é uma conta (`PilotSandbox`).
+            ->whereNull('sandbox_of_user_id')
             ->with('owner')
             ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->where('name', 'like', "%{$search}%")

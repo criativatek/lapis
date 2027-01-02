@@ -65,6 +65,7 @@ class AdminAccountClosureIncidentController extends Controller
 
         $accounts = Organization::query()
             ->where('type', OrganizationType::Personal)
+            ->whereNull('sandbox_of_user_id')
             ->whereIn('owner_id', $incidents->getCollection()->pluck('user_id')->all())
             ->pluck('ulid', 'owner_id');
 

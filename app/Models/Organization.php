@@ -37,6 +37,8 @@ use Illuminate\Support\Carbon;
  *                                  metrics and the automatic communications, and isolated from
  *                                  every cross-account feature (`InternalDemo`). Written only
  *                                  by `ProvisionInternalDemoAccount`.
+ * @property int|null $sandbox_of_user_id Set only on a pilot sandbox organization: whose it
+ *                                        is (`PilotSandbox`). Never a trait of the person.
  * @property string $usage_classification Para as métricas de utilização (`UsageClassification`);
  *                                        nasce `real` e só `SetUsageClassification` a escreve.
  * @property Carbon|null $usage_classified_at
@@ -92,6 +94,7 @@ class Organization extends Model
             'type' => OrganizationType::class,
             'is_test_account' => 'boolean',
             'is_internal_demo' => 'boolean',
+            'sandbox_of_user_id' => 'integer',
             'usage_classified_at' => 'datetime',
             'closure_requested_at' => 'datetime',
             'scheduled_deletion_at' => 'datetime',
@@ -158,6 +161,15 @@ class Organization extends Model
     public function isInternalDemo(): bool
     {
         return (bool) ($this->is_internal_demo ?? false);
+    }
+
+    /**
+     * The sandbox organization of one pilot person (fictitious data only), read
+     * through `PilotSandbox`. Written only by `ProvisionPilotSandbox`.
+     */
+    public function isPilotSandbox(): bool
+    {
+        return ($this->sandbox_of_user_id ?? null) !== null;
     }
 
     /**

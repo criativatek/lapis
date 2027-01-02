@@ -107,7 +107,7 @@ class VerifyInternalDemoAccount extends Command
 
         // Indicadores comerciais.
         $this->check('comercial_na_listagem_e_csv', $listing->query(new CommercialFilters)->where('organization_id', $organization->getKey())->count(), 0);
-        $realOrganizations = Organization::query()->where('is_internal_demo', false)->count();
+        $realOrganizations = Organization::query()->where('is_internal_demo', false)->whereNull('sandbox_of_user_id')->count();
         $this->check('comercial_total_sem_demo', (int) ($metrics->accounts()['total'] === $realOrganizations), 1);
         $this->check('comercial_lugar_fundador', DB::table('founder_seats')->where('organization_id', $organization->getKey())->count(), 0);
         $this->check('comercial_pagamentos', DB::table('subscription_payments')->where('organization_id', $organization->getKey())->count(), 0);

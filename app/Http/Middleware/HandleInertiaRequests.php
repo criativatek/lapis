@@ -27,6 +27,7 @@ use App\Support\Legal\TransversalAcceptance;
 use App\Support\Navigation\ClassSwitcher;
 use App\Support\Navigation\HigherEducationContext;
 use App\Support\Navigation\NavigationBuilder;
+use App\Support\PilotSandbox\PilotSandbox;
 use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Sharing\MaterialSharing;
@@ -445,6 +446,8 @@ class HandleInertiaRequests extends Middleware
             // A sessão de demonstração (conta interna, dados fictícios) — a faixa e o «Sair». A chave só
             // existe nessa sessão: as outras páginas ficam com as props exatamente como estavam.
             ...(InternalDemoSession::isActive() ? ['demoSession' => InternalDemoSession::banner()] : []),
+            // Na organização de ensaio do piloto, uma faixa diz onde se está (`PilotSandbox`).
+            ...(PilotSandbox::isCurrent() ? ['pilotSandbox' => true] : []),
             // Fatia 5 (§13-§14): the recovery-window banners. Backend decides
             // recoverable/eligible — the client only ever displays what it is
             // told, never recomputes the boundary.

@@ -114,7 +114,17 @@ final class InternalDemo
             return;
         }
 
-        $message = (string) __('Na conta de demonstração, os alunos chamam-se «Fictícia N» ou «Fictício N» (N é um número) e não têm fotografia, data de nascimento nem número de processo.');
+        self::rejectRealStudent($identity, (string) __('Na conta de demonstração, os alunos chamam-se «Fictícia N» ou «Fictício N» (N é um número) e não têm fotografia, data de nascimento nem número de processo.'));
+    }
+
+    /**
+     * A regra do aluno fictício, para quem já decidiu que ela se aplica (também a organização de
+     * ensaio, `PilotSandbox`).
+     *
+     * @throws ValidationException
+     */
+    public static function rejectRealStudent(StudentIdentity $identity, string $message): void
+    {
         // A chave do campo que o ecrã mostra: o nome, a fotografia, a data ou o número.
         $field = match (true) {
             preg_match(self::FICTITIOUS_STUDENT, (string) $identity->display_name) !== 1 => 'name',

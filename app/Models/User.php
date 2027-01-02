@@ -325,6 +325,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->organizations()
             ->where('organizations.type', OrganizationType::Personal)
             ->where('organizations.owner_id', $this->getKey())
+            // Nunca a organização de ensaio (`PilotSandbox`): é uma segunda, só com dados fictícios.
+            ->whereNull('organizations.sandbox_of_user_id')
             ->first();
     }
 
