@@ -332,6 +332,16 @@ class ItemLearningLinksTest extends TestCase
     }
 
     #[Test]
+    public function an_archived_class_refuses_the_association(): void
+    {
+        $entry = $this->learning($this->owner, 'Frações equivalentes');
+        $this->inTenant($this->school, fn () => SchoolClass::query()->whereKey($this->class->id)->update(['archived_at' => now()]));
+
+        $this->sync($this->owner, $this->item('Q1'), [$entry->ulid])->assertForbidden();
+        $this->assertSame([], $this->linksOf($this->item('Q1')));
+    }
+
+    #[Test]
     public function another_organizations_element_is_not_found(): void
     {
         [$stranger, $strangerOrganization] = $this->personalAccount('Outra Professora');

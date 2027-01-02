@@ -34,6 +34,10 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         // com a chave ligada, a escrita exige `writeRecords` na turma da advertência — WarningLinkTest e RecordPhaseOneReviewTest.
         'records.warning.link' => 'Fase 1 dos registos, atrás da chave (404 desligada) — WarningLinkTest',
         'records.warning.unlink' => 'Fase 1 dos registos, atrás da chave (404 desligada) — WarningLinkTest',
+        // Aprendizagens com identidade: atrás de `lapis.learnings.enabled`, desligada por omissão (404 a todos); com a
+        // chave ligada, a escrita exige `assess` na turma (como o «Conteúdo»), recusa observador, elemento anulado e
+        // sessão de suporte — ItemLearningLinksTest.
+        'instruments.items.learnings' => 'aprendizagens de uma questão, atrás da chave (404 desligada) — ItemLearningLinksTest',
         // Ensino Superior: área própria, fechada pela concessão `higher_education`;
         // a escrita exige `manageAssessmentMoments` numa turma de um ano do superior — HigherEducationWorkflowTest.
         'higher-education.regimes.update' => 'ensino superior experimental — HigherEducationWorkflowTest',
