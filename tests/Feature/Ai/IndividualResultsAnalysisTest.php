@@ -581,7 +581,9 @@ class IndividualResultsAnalysisTest extends TestCase
         $moving = ['ai_usage_events', 'ai_budget_operations', 'ai_budget_months', 'audit_events', 'sessions', 'cache', 'cache_locks', 'users', 'usage_events'];
         $snapshot = [];
 
-        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
+        // Só a base deste processo: sem esquema, o MySQL lista também as dos outros processos
+        // paralelos (onde um rollback de planos recria `module_plan`).
+        foreach (Schema::getTableListing(Schema::getCurrentSchemaName(), schemaQualified: false) as $table) {
             if (! in_array($table, $moving, true)) {
                 $snapshot[$table] = md5(json_encode(DB::table($table)->get()) ?: '');
             }
