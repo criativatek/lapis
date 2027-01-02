@@ -63,38 +63,43 @@ class IndividualResultsAnalyst
     }
 
     /** The request, field by field — everything that would leave. */
-    public function context(ResultsEvidence $evidence): AiContext
+    public function context(ResultsEvidence $evidence, AnalysisPurpose $purpose = AnalysisPurpose::General): AiContext
     {
         $context = AiContext::withoutPeople()
+            ->add('Finalidade', $purpose->guidance())
             ->add('Disciplina', $evidence->subject)
             ->add('Ano de escolaridade', $evidence->gradeLevel)
             ->add('Alcance desta leitura', $evidence->reach());
 
+        // The class figures are shown to the teacher and never sent: no claim may rest on them,
+        // and what is not needed does not travel.
         foreach ($evidence->facts as $id => $fact) {
-            $context->add($id, $fact);
+            if (! str_starts_with($fact, 'Média da turma')) {
+                $context->add($id, $fact);
+            }
         }
 
         return $context->addList('Limitação', array_values(array_filter(
             $evidence->limitations,
-            fn (string $limitation): bool => $limitation !== ResultsEvidence::SCOPE_NOTE,
+            fn (string $limitation): bool => $limitation !== ResultsEvidence::SCOPE_NOTE && ! str_contains($limitation, 'média da turma'),
         )));
     }
 
-    public function fits(ResultsEvidence $evidence): bool
+    public function fits(ResultsEvidence $evidence, AnalysisPurpose $purpose = AnalysisPurpose::General): bool
     {
-        return mb_strlen($this->context($evidence)->toPayload($this->sanitizer)->text) <= self::MAX_CHARACTERS;
+        return mb_strlen($this->context($evidence, $purpose)->toPayload($this->sanitizer)->text) <= self::MAX_CHARACTERS;
     }
 
     /**
      * @throws AiUnavailable|AiQuotaExceeded|AiRequestFailed
      */
-    public function analyse(SchoolClass $class, Enrollment $enrollment, ResultsEvidence $evidence, User $author): IndividualResultsAnalysis
+    public function analyse(SchoolClass $class, Enrollment $enrollment, ResultsEvidence $evidence, User $author, AnalysisPurpose $purpose = AnalysisPurpose::General): IndividualResultsAnalysis
     {
         if (! $evidence->hasEvidence()) {
             throw AiRequestFailed::unusableAnswer('this enrolment has no assessed element in the selection');
         }
 
-        $context = $this->context($evidence);
+        $context = $this->context($evidence, $purpose);
         $payload = $context->toPayload($this->sanitizer);
 
         $answer = $this->gateway->ask(new AiAsk(
@@ -105,7 +110,7 @@ class IndividualResultsAnalyst
             class: $class,
         ), $author);
 
-        $analysis = IndividualResultsParser::parse($answer->text, $evidence);
+        $analysis = StructuredAnswerParser::parse($answer->text, $evidence);
 
         // Dimensions only: neither the facts nor the answer are kept.
         $this->audit->record(
@@ -119,6 +124,7 @@ class IndividualResultsAnalyst
                 'field_count' => count($context->fields()),
                 'parsed' => $analysis !== null,
                 'withheld_sentences' => $analysis?->withheld,
+                'purpose' => $purpose->value,
                 'prompt_version' => IndividualResultsPrompt::VERSION,
             ],
         );

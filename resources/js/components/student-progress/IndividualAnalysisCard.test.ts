@@ -79,6 +79,10 @@ function panel(over: Partial<IndividualAnalysisPanel> = {}): IndividualAnalysisP
         domains: [],
         choice: { period: '', domains: [], with_class: false, learnings: [], without_learnings: false },
         max_learnings: 30,
+        purposes: [
+            { value: 'general', label: 'Análise pedagógica geral' },
+            { value: 'next_lesson', label: 'Preparar a próxima aula' },
+        ],
         preview: evidence,
         result: null,
         error: null,
@@ -89,14 +93,28 @@ function panel(over: Partial<IndividualAnalysisPanel> = {}): IndividualAnalysisP
 const reading = {
     enrollment_ulid: 'e1',
     analysis: {
-        summary: 'Há um resultado no nível positivo.',
-        progress: [],
-        to_consolidate: [{ text: 'Confirmar com um segundo elemento.', facts: ['F1'] }],
-        strategies: ['Recolher um segundo elemento curto.'],
+        sections: [
+            { key: 'sintese', title: 'Síntese', lines: [{ text: 'Resultado global: o resultado mais recente está no nível positivo.', facts: ['F1'] }] },
+            { key: 'sabe_fazer', title: 'O que sabe fazer', lines: [{ text: 'Álgebra: o resultado mais recente está no nível positivo.', facts: ['F1'] }] },
+        ],
+        strategies: [
+            {
+                subject: 'Resultado global',
+                facts: ['F1'],
+                aim: 'Confirmar com um segundo elemento.',
+                activity: 'Recolher um segundo elemento curto.',
+                differentiation: null,
+                resources: null,
+                check: 'Comparar as duas recolhas.',
+                next: 'Na próxima aula',
+            },
+        ],
+        checks: ['Resultado global: Comparar as duas recolhas. Na próxima aula.'],
         withheld: 0,
-        progress_withheld: false,
-        consolidate_withheld: false,
+        over_limit: 0,
     },
+    purpose: 'Análise pedagógica geral',
+    strategies_title: 'Estratégias sugeridas',
     evidence,
 };
 
@@ -112,7 +130,7 @@ describe('IndividualAnalysisCard', () => {
 
         await card.get('[data-test="individual-analysis-run"]').trigger('click');
 
-        expect(post).toHaveBeenCalledWith('/analise', { period: null, domains: [], with_class: false, learnings: [], without_learnings: false }, expect.anything());
+        expect(post).toHaveBeenCalledWith('/analise', { period: null, domains: [], with_class: false, learnings: [], without_learnings: false, purpose: 'general' }, expect.anything());
     });
 
     it('asks the server to describe a new choice, without asking the engine', async () => {
@@ -192,30 +210,34 @@ describe('IndividualAnalysisCard', () => {
         const result = card.get('[data-test="individual-analysis-result"]');
 
         expect(result.attributes('data-ai-generated')).toBe('true');
+        expect(result.text()).toContain('Resultado global: o resultado mais recente está no nível positivo.');
         expect(result.text()).toContain('Interpretação possível');
-        expect(result.text()).toContain('Com base em: Resultado global no 1.º Semestre');
+        // One element is named at once, with its date.
+        expect(result.get('[data-test="individual-analysis-basis"]').findAll('a')).toHaveLength(1);
+        expect(result.get('[data-test="individual-analysis-basis"]').text()).toContain('Com base em: Teste (02/10/2026)');
         expect(result.text()).not.toMatch(/\bF1\b/);
         expect(result.text()).toContain('Sugestão');
-        expect(result.text()).toContain('6. Limitações');
+        expect(result.text()).toContain('Limitações');
 
         await card.get('[data-test="individual-analysis-discard"]').trigger('click');
 
         expect(card.find('[data-test="individual-analysis-result"]').exists()).toBe(false);
     });
 
-    it('says what the reading is of, and when a block is empty because lines were removed', async () => {
+    it('says what the reading is of, and that parts of the answer were left out', async () => {
         const writeText = vi.fn().mockResolvedValue(undefined);
         clipboard(writeText);
-        const card = mountCard(panel({ result: { ...reading, analysis: { ...reading.analysis, progress_withheld: true } } }));
+        const card = mountCard(panel({ result: { ...reading, analysis: { ...reading.analysis, withheld: 1 } } }));
 
         expect(card.get('[data-test="individual-analysis-scope"]').text()).toContain('Leitura de: Todo o ano');
-        expect(card.text()).toContain('Algumas frases foram retiradas');
-        expect(card.text()).not.toContain('Sem progressos');
+        expect(card.text()).toContain('Algumas partes da resposta não tinham base');
+        // A dimension with nothing to say is not shown.
+        expect(card.find('[data-test="individual-analysis-section-progressos"]').exists()).toBe(false);
 
         await card.get('[data-test="individual-analysis-copy"]').trigger('click');
         await flushPromises();
         expect(writeText.mock.calls[0][0]).toContain('Leitura de: Todo o ano');
-        expect(writeText.mock.calls[0][0]).toContain('Algumas frases foram retiradas');
+        expect(writeText.mock.calls[0][0]).toContain('Algumas partes da resposta não tinham base');
     });
 
     it('keeps edits unless the teacher agrees to lose them, and copies what was edited', async () => {
@@ -226,7 +248,7 @@ describe('IndividualAnalysisCard', () => {
 
         await card.get('[data-test="individual-analysis-edit"]').trigger('click');
         const text = card.get('textarea');
-        expect((text.element as HTMLTextAreaElement).value).toContain('Sugestão: Recolher um segundo elemento curto.');
+        expect((text.element as HTMLTextAreaElement).value).toContain('Atividade: Recolher um segundo elemento curto.');
         await text.setValue('O meu texto.');
 
         post.mockClear();
@@ -272,7 +294,7 @@ describe('IndividualAnalysisCard', () => {
         await card.setProps({ panel: panel({ result: null, error: { message: 'Falhou.' } }) });
 
         expect(card.text()).toContain('Falhou.');
-        expect(card.text()).toContain('Há um resultado no nível positivo.');
+        expect(card.text()).toContain('o resultado mais recente está no nível positivo');
     });
 
     it('does not repeat the evidence under a reading of the same choice', async () => {
@@ -312,7 +334,7 @@ describe('IndividualAnalysisCard', () => {
     it('points each line of a reading at the elements it rests on', () => {
         const card = mountCard(panel({ result: reading }));
 
-        expect(card.get('[data-test="individual-analysis-result"]').text()).toContain('Teste (02/10/2026)');
+        expect(card.get('[data-test="individual-analysis-result"]').text()).toContain('Com base em:');
     });
 
     it('lets the teacher choose which learnings are asked about', async () => {
@@ -368,5 +390,65 @@ describe('IndividualAnalysisCard', () => {
         expect(html.indexOf('data-test="individual-evidence-table"')).toBeGreaterThan(html.indexOf('data-test="individual-analysis-copy"'));
         expect(result.get('[data-test="individual-analysis-facts"] summary').text()).toContain('(1 facto)');
         expect(result.get('[data-test="individual-analysis-facts"]').find('details').exists()).toBe(false);
+    });
+
+    it('asks with the chosen purpose, and opens the first dimensions only', async () => {
+        const card = mountCard(panel({ result: reading }));
+        post.mockClear();
+
+        expect(card.get('[data-test="individual-analysis-section-sintese"]').element.tagName).toBe('DIV');
+        expect(card.get('[data-test="individual-analysis-section-sabe_fazer"]').element.tagName).toBe('DETAILS');
+
+        await card.get('[data-test="individual-analysis-purpose"]').setValue('next_lesson');
+        await card.get('[data-test="individual-analysis-run"]').trigger('click');
+
+        expect(post).toHaveBeenCalledWith('/analise', expect.objectContaining({ purpose: 'next_lesson' }), expect.anything());
+    });
+
+    it('folds several elements into one line that opens with their dates, in conclusions and suggestions alike', () => {
+        const second = { ...evidence.table.elements[0], ulid: '02ELEMENTO', url: '/instruments/02ELEMENTO', title: 'Ficha', applied_on: '2026-11-20' };
+        const two = {
+            ...evidence,
+            groups: [{ title: 'Resultado global', facts: [{ ...evidence.groups[0].facts[0], sources: ['01ELEMENTO', '02ELEMENTO'] }] }],
+            table: { ...evidence.table, elements: [evidence.table.elements[0], second] },
+        };
+        const result = mountCard(panel({ result: { ...reading, evidence: two } })).get('[data-test="individual-analysis-result"]');
+        const bases = result.findAll('[data-test="individual-analysis-basis"]');
+
+        // Two conclusions and one suggestion.
+        expect(bases).toHaveLength(3);
+
+        for (const basis of bases) {
+            expect(basis.element.tagName).toBe('DETAILS');
+            expect(basis.attributes('open')).toBeUndefined();
+            expect(basis.get('summary').text()).toBe('Com base em 2 elementos');
+            expect(basis.get('summary').classes()).toContain('min-h-11');
+            expect(basis.findAll('a').map((link) => link.attributes('href'))).toEqual(['/instruments/01ELEMENTO', '/instruments/02ELEMENTO']);
+            expect(basis.text()).toContain('Ficha (20/11/2026)');
+            expect(basis.findAll('a')[0].classes()).toContain('min-h-11');
+        }
+    });
+
+    it('opens the difficulties that persist without being asked', () => {
+        const analysis = {
+            ...reading.analysis,
+            sections: [{ key: 'mantem', title: 'Dificuldades que se mantêm', lines: [{ text: 'Álgebra: o resultado mantém-se abaixo.', facts: ['F1'] }] }],
+        };
+        const card = mountCard(panel({ result: { ...reading, analysis } }));
+
+        expect(card.get('[data-test="individual-analysis-section-mantem"]').element.tagName).toBe('DIV');
+    });
+
+    it('says a section was full without calling it unfounded', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        clipboard(writeText);
+        const card = mountCard(panel({ result: { ...reading, analysis: { ...reading.analysis, over_limit: 2 } } }));
+
+        expect(card.get('[data-test="individual-analysis-over-limit"]').text()).toContain('ficaram de fora para a leitura não ficar demasiado longa');
+        expect(card.text()).not.toContain('não tinham base');
+
+        await card.get('[data-test="individual-analysis-copy"]').trigger('click');
+        await flushPromises();
+        expect(writeText.mock.calls[0][0]).toContain('ficaram de fora para a leitura não ficar demasiado longa');
     });
 });

@@ -17,13 +17,16 @@ use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Services\Assessment\BuildResultsProgression;
+use App\Services\Progress\Ai\Results\AnalysisPurpose;
 use App\Services\Progress\Ai\Results\BuildClassReference;
 use App\Services\Progress\Ai\Results\BuildResultsEvidence;
 use App\Services\Progress\Ai\Results\IndividualResultsAnalyst;
-use App\Services\Progress\Ai\Results\IndividualResultsParser;
 use App\Services\Progress\Ai\Results\IndividualResultsPrompt;
 use App\Services\Progress\Ai\Results\ResultsEvidence;
+use App\Services\Progress\Ai\Results\StructuredAnswerParser;
+use App\Services\Progress\Ai\Results\SuggestionGuard;
 use App\Support\Hashing\CanonicalPayload;
+use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\EntitlementsSeeder;
@@ -45,6 +48,8 @@ use Tests\TestCase;
 class IndividualResultsAnalysisTest extends TestCase
 {
     use RefreshDatabase, SubscribesOrganizations;
+
+    private const ANSWER = '{"sintese":[{"modelo":"convem_confirmar","sujeito":"Resultado global","fact_ids":["F1"]}]}';
 
     private Organization $demo;
 
@@ -106,15 +111,11 @@ class IndividualResultsAnalysisTest extends TestCase
     public function the_demonstration_organization_gets_a_reading_with_the_names_put_back(): void
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
-        $this->engine->willReturn(<<<'ANSWER'
-            SINTESE: Os resultados sobem entre o Momento 1 e o Momento 3. O Domínio 99 não existe.
-            PROGRESSOS:
-            - O resultado global aumenta de momento para momento [F4].
-            CONSOLIDAR:
-            - Convém acompanhar o Domínio 1 [F1].
-            ESTRATEGIAS:
-            - Propor 2 problemas curtos por quinzena, com um critério observável.
-            ANSWER);
+        $this->engine->willReturn((string) json_encode([
+            'sintese' => [['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F4']]],
+            'progressos' => [['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F4']], ['modelo' => 'progrediu', 'sujeito' => 'Domínio 99', 'fact_ids' => ['F4']]],
+            'estrategias' => [['sujeito' => 'Resultado global', 'fact_ids' => ['F1'], 'objetivo' => 'Consolidar o trabalho feito.', 'atividade' => 'Propor 2 problemas curtos por quinzena.']],
+        ]));
 
         $this->actingAs($this->demoUser)
             ->get($this->page($class, $enrollment))
@@ -126,9 +127,23 @@ class IndividualResultsAnalysisTest extends TestCase
         $result = session('aiResults');
 
         $this->assertTrue($result['ai_generated']);
-        $this->assertStringContainsString('Intercalar 1 (demonstração)', $result['analysis']['summary']);
-        $this->assertCount(1, $result['analysis']['progress']);
-        $this->assertSame(['F4'], $result['analysis']['progress'][0]['facts']);
+        // «Em que progride» keeps its line even when the synthesis says it too.
+        $this->assertSame(['sintese', 'progressos'], array_column($result['analysis']['sections'], 'key'));
+        $this->assertSame(
+            // The whole comparable line, not the step that was cited.
+            'Resultado global: os resultados subiram 17,6 pontos entre o Intercalar 1 (demonstração) e o 1.º Semestre.',
+            $result['analysis']['sections'][0]['lines'][0]['text'],
+        );
+        // The figure is the whole line's, so the basis is every step of it and every element.
+        $facts = $result['analysis']['sections'][0]['lines'][0]['facts'];
+        $this->assertCount(2, $facts);
+        $this->assertContains('F4', $facts);
+        $sources = collect($result['evidence']['groups'])->flatMap(fn (array $group): array => $group['facts'])
+            ->whereIn('id', $facts)->flatMap(fn (array $fact): array => $fact['sources'])->unique();
+        $this->assertCount(3, $sources);
+        $this->assertSame(1, $result['analysis']['withheld']);
+        $this->assertCount(1, $result['analysis']['strategies']);
+        $this->assertSame('Análise pedagógica geral', $result['purpose']);
         $this->assertNotEmpty($result['evidence']['limitations']);
         $this->assertSame(1, AiUsageEvent::query()->where('use_case', AiUseCase::IndividualResultsAnalysis->value)->where('status', 'succeeded')->count());
     }
@@ -170,7 +185,7 @@ class IndividualResultsAnalysisTest extends TestCase
     public function the_request_names_nobody_and_carries_no_teacher_text_or_follow_up_data(): void
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 3);
-        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+        $this->engine->willReturn(self::ANSWER);
 
         $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['with_class' => false]);
 
@@ -202,7 +217,7 @@ class IndividualResultsAnalysisTest extends TestCase
     public function reading_and_asking_write_nothing_but_the_meter_the_budget_and_the_trail(): void
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 2);
-        $this->engine->willReturn('SINTESE: Os resultados descem entre momentos.');
+        $this->engine->willReturn(self::ANSWER);
         $this->actingAs($this->demoUser)->get($this->page($class, $enrollment))->assertOk();
 
         $before = $this->snapshot();
@@ -392,7 +407,7 @@ class IndividualResultsAnalysisTest extends TestCase
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
         $key = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1)->table['learnings'][4]['key'];
-        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+        $this->engine->willReturn(self::ANSWER);
 
         $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['learnings' => [$key]]);
 
@@ -456,58 +471,117 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->assertTrue($evidence->oscillates);
         $this->assertStringContainsString('não mostram uma progressão contínua', implode(' ', $evidence->limitations));
 
-        $parsed = IndividualResultsParser::parse(
-            'SINTESE: Há uma progressão contínua ao longo dos elementos. Há resultados em três momentos.',
-            $evidence,
-        );
-
-        $this->assertSame('Há resultados em três momentos.', $parsed?->summary);
-
+        // No sentence about the student is the engine's; what remains free is a suggestion, and
+        // none of these gets through it either.
         foreach ([
             'Há uma progressão contínua ao longo dos elementos.',
-            'O aluno apresenta uma progressão constante ao longo do tempo.',
-            'Os resultados globais revelam uma melhoria progressiva e sustentada.',
-            'O desempenho global tem vindo a melhorar sem interrupções.',
-            'A evolução global é sempre positiva.',
-            'As Aprendizagens 1 e 4 mostram uma evolução positiva.',
-            'Nas Aprendizagens 1, 4 e 7 o aluno evoluiu.',
-            'Na Aprendizagem 1 houve evolução.',
-        ] as $sentence) {
-            $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence), $sentence);
-        }
-
-        foreach ([
+            'Manter a progressão constante do aluno.',
+            'Dar seguimento à melhoria progressiva e sustentada.',
             'Não há dúvida de uma progressão contínua.',
-            'Não se pode negar que há uma progressão contínua.',
-            'Regista um progresso contínuo.',
-            'Mostra um crescimento constante.',
-            'Há progressos sustentados.',
-            'O resultado global subiu sempre.',
-            'O resultado global tem melhorado sempre.',
-            'Há uma evolução crescente.',
-            'O Domínio 2 melhorou.',
-            'O Domínio 99 é o mais forte.',
-            // The verb does not escape into a part of the sentence that no longer names the learning.
-            'Aprendizagem 1: houve evolução.',
-            'Aprendizagem 1: evoluiu bastante.',
-            'Na Aprendizagem 1 o resultado estava abaixo do nível positivo, mas depois evoluiu.',
-            'As Aprendizagens 1 e 4: evolução positiva.',
+            'Aproveitar o progresso contínuo.',
+            'Apoiar o crescimento constante.',
+            'Como tem melhorado sempre, avançar.',
         ] as $sentence) {
-            $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence), $sentence);
+            $this->assertFalse(SuggestionGuard::allows($sentence), $sentence);
         }
 
-        foreach ([
-            'Não se pode falar de progressão contínua.',
-            'O resultado global subiu; na Aprendizagem 2 ficou abaixo do nível positivo.',
-        ] as $sentence) {
-            $this->assertSame($sentence, IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence)?->summary, $sentence);
+        $this->assertTrue($evidence->namesAnUnknownReference('Trabalhar o Domínio 2.'));
+        $this->assertFalse($evidence->namesAnUnknownReference('Trabalhar o Momento 2.'));
+    }
+
+    #[Test]
+    public function a_domain_that_only_goes_one_way_is_never_said_to_oscillate(): void
+    {
+        // 30 → 26,7 → 26,7 in Geometria and 90 → 92,5 → 95 in Números: the elements as a whole go up
+        // and down, these two do not.
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 3);
+
+        $this->assertNotContains('Geometria e Medida', $evidence->oscillating);
+        $this->assertNotContains('Números e Operações', $evidence->oscillating);
+
+        foreach (['Números e Operações' => 'progrediu', 'Geometria e Medida' => 'desceu'] as $subject => $template) {
+            $this->assertStringNotContainsString('oscila', $this->movementSentence($evidence, $template, $subject));
         }
+    }
 
-        $this->assertNull(IndividualResultsParser::parse("PROGRESSOS:\n- Aprendizagem 3: evolução positiva [F4].", $evidence));
+    #[Test]
+    public function a_movement_covers_the_whole_comparable_line_whatever_step_is_cited(): void
+    {
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 2);
 
-        // Saying it is NOT continuous is what the limitation itself says.
-        $denied = 'Os resultados dos elementos não mostram uma progressão contínua num só sentido.';
-        $this->assertSame($denied, IndividualResultsParser::parse('SINTESE: '.$denied, $evidence)?->summary);
+        foreach (['first', 'last'] as $cited) {
+            $sentence = $this->movementSentence($evidence, 'desceu', 'Álgebra', $cited);
+
+            $this->assertStringContainsString('desceram 21,1 pontos entre o Momento 1 e o Momento 3', $sentence, $cited);
+        }
+    }
+
+    /** The sentence the application writes for a movement of a subject, citing one of its steps. */
+    private function movementSentence(ResultsEvidence $evidence, string $template, string $subject, string $cited = 'last'): string
+    {
+        $steps = array_keys(array_filter($evidence->meta, fn (array $fact): bool => $fact['subject'] === $subject
+            && $fact['kind'] === 'movement' && $fact['direction'] !== 'flat'));
+        $this->assertNotEmpty($steps, $subject);
+        $parsed = StructuredAnswerParser::parse((string) json_encode([
+            'consolidar' => $template === 'desceu' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [$cited === 'first' ? $steps[0] : end($steps)]]] : [],
+            'progressos' => $template === 'progrediu' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [end($steps)]]] : [],
+        ]), $evidence);
+        $this->assertNotNull($parsed, $subject);
+
+        // The neutral sentence, with «Momento N» as the application builds it before putting names back.
+        $screen = $parsed->toScreen(new ResultsEvidence($evidence->subject, $evidence->gradeLevel, $evidence->facts, [], [], [], 3, 3, oscillates: $evidence->oscillates, meta: $evidence->meta, oscillating: $evidence->oscillating));
+
+        return $screen['sections'][0]['lines'][0]['text'];
+    }
+
+    #[Test]
+    public function citing_the_first_step_still_rests_the_line_on_the_three_elements(): void
+    {
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 2);
+        $steps = $evidence->movementFacts('Álgebra');
+        $parsed = StructuredAnswerParser::parse((string) json_encode([
+            'consolidar' => [['modelo' => 'desceu', 'sujeito' => 'Álgebra', 'fact_ids' => [$steps[0]]]],
+        ]), $evidence);
+
+        $this->assertNotNull($parsed);
+        $facts = $parsed->toScreen($evidence)['sections'][0]['lines'][0]['facts'];
+        $elements = array_unique(array_merge(...array_map(fn (string $id): array => $evidence->sources[$id] ?? [], $facts)));
+
+        $this->assertCount(3, $elements);
+    }
+
+    #[Test]
+    public function a_fall_with_a_pause_is_not_listed_as_a_line_with_no_direction(): void
+    {
+        // Geometria: 30 → 26,7 → 26,7.
+        $facts = implode(' ', $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 3)->facts);
+
+        $this->assertStringNotContainsString('Geometria e Medida: percurso variável', $facts);
+        $this->assertStringContainsString('Geometria e Medida: abaixo do nível positivo', $facts);
+    }
+
+    #[Test]
+    public function asking_to_confirm_everything_gives_the_difficulties_and_three_others_at_most(): void
+    {
+        foreach ([2, 3] as $student) {
+            $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, $student);
+            $claims = [];
+
+            foreach ($evidence->meta as $id => $fact) {
+                if ($fact['kind'] === 'value') {
+                    $claims[$fact['subject']] = ['modelo' => 'convem_confirmar', 'sujeito' => $fact['subject'], 'fact_ids' => [$id]];
+                }
+            }
+
+            $parsed = StructuredAnswerParser::parse((string) json_encode(['consolidar' => array_values($claims)]), $evidence);
+            $shown = array_values(array_unique(array_column($parsed?->sections['consolidar'] ?? [], 'subject')));
+            $difficulties = array_values(array_filter(array_keys($claims), $evidence->inDifficulty(...)));
+
+            $this->assertNotEmpty($difficulties);
+            $this->assertSame([], array_diff($difficulties, $shown), 'Nenhuma dificuldade fica de fora.');
+            $this->assertLessThanOrEqual(3, count(array_diff($shown, $difficulties)));
+            $this->assertGreaterThan(count($shown), count($claims), 'Nem tudo o que foi pedido entra.');
+        }
     }
 
     #[Test]
@@ -533,7 +607,7 @@ class IndividualResultsAnalysisTest extends TestCase
     public function the_learnings_can_all_be_left_out_without_saying_there_are_none(): void
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
-        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+        $this->engine->willReturn(self::ANSWER);
 
         $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['without_learnings' => true]);
 
@@ -592,6 +666,24 @@ class IndividualResultsAnalysisTest extends TestCase
         }
     }
 
+    #[Test]
+    public function the_purpose_changes_the_wording_asked_for_and_never_the_facts(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $sent = [];
+
+        foreach (AnalysisPurpose::cases() as $purpose) {
+            $this->engine->willReturn(self::ANSWER);
+            $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['purpose' => $purpose->value])->assertSessionHas('aiResults');
+            $content = (string) $this->engine->lastRequest()?->content;
+            $this->assertStringContainsString($purpose->guidance(), $content);
+            $sent[] = str_replace($purpose->guidance(), '', $content);
+        }
+
+        $this->assertCount(1, array_unique($sent));
+        $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['purpose' => 'outra'])->assertSessionHasErrors('purpose');
+    }
+
     // ------------------------------------------------------------------ quem pode pedir
 
     #[Test]
@@ -614,7 +706,7 @@ class IndividualResultsAnalysisTest extends TestCase
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
         DB::table('classes')->where('id', $class->id)->update(['status' => 'archived']);
-        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+        $this->engine->willReturn(self::ANSWER);
 
         $this->actingAs($this->demoUser)->get($this->page($class, $enrollment))
             ->assertInertia(fn (AssertableInertia $page) => $page->where('individualAnalysis.available', true)->etc());
@@ -662,7 +754,7 @@ class IndividualResultsAnalysisTest extends TestCase
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
         $admin = User::factory()->create(['email' => 'administradora-ficticia@example.test']);
         $admin->forceFill(['is_platform_admin' => true, 'is_support_technician' => true])->save();
-        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+        $this->engine->willReturn(self::ANSWER);
 
         $this->actingAs($admin)->post("/admin/accounts/{$this->demo->ulid}/demo-session")->assertRedirect('/dashboard');
         app()->forgetScopedInstances();
@@ -728,6 +820,11 @@ class IndividualResultsAnalysisTest extends TestCase
         $asked = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1, withClass: true);
         $lines = array_values(array_filter($asked->facts, fn (string $fact): bool => str_starts_with($fact, 'Média da turma')));
         $this->assertNotEmpty($lines);
+
+        // Shown to the teacher, never sent: no claim may rest on it.
+        $sent = $this->in($this->demo, fn () => app(IndividualResultsAnalyst::class)->context($asked)->toPayload(app(AiPayloadSanitizer::class))->text);
+        $this->assertStringNotContainsString('Média da turma', $sent);
+        $this->assertStringNotContainsString('média da turma', $sent);
 
         foreach ($lines as $line) {
             $this->assertMatchesRegularExpression('/^Média da turma( em .+)? no Momento \d: \d+ %\. O resultado (global do aluno|do aluno neste domínio) está (acima|abaixo|ao nível) dessa média\.$/u', $line);
