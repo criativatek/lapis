@@ -263,6 +263,10 @@ class BuildResultsEvidence
             $countedAsZero,
         );
 
+        // The same choice made in another order is the same choice.
+        $chosenKeys = $domainUlids;
+        sort($chosenKeys);
+
         $chosenPeriod = $periodUlid === null ? 'Todo o ano' : (string) $class->academicYear->periods()->where('ulid', $periodUlid)->value('label');
         $chosenDomains = $domainUlids === [] ? 'todos os domínios' : implode(', ', array_column($domains, 'name'));
         $chosenLearnings = $total === 0 ? '' : sprintf(', %d de %d aprendizagens', $learnings, $total);
@@ -288,7 +292,7 @@ class BuildResultsEvidence
             oscillates: $oscillates,
             scope: $chosenPeriod.', '.$chosenDomains.$chosenLearnings.', '.($this->mentionsClass($facts) ? 'com média da turma' : 'sem média da turma'),
             // Two choices may read the same in words: what was chosen is compared by its keys.
-            selection: sha1((string) json_encode([$periodUlid, $domainUlids, $withClass, $sent])),
+            selection: sha1((string) json_encode([$periodUlid, $chosenKeys, $withClass, $sent])),
             learningKeys: $learningKeys,
         );
     }

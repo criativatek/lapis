@@ -175,6 +175,7 @@ const blocks = computed(() => {
 
 const factOf = (evidence: IndividualAnalysisEvidence, id: string) =>
     evidence.groups.flatMap((group) => group.facts).find((fact) => fact.id === id);
+const countFacts = (evidence: IndividualAnalysisEvidence): number => evidence.groups.reduce((total, group) => total + group.facts.length, 0);
 const factText = (evidence: IndividualAnalysisEvidence, id: string): string => factOf(evidence, id)?.text ?? '';
 
 /** The elements a fact was read from, as the application names them. */
@@ -449,17 +450,15 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                         </ul>
                     </div>
 
-                    <details>
-                        <summary class="cursor-pointer py-3 sm:py-1" :class="HEADING">4. Evidências que fundamentam</summary>
-                        <details v-for="group in reading.evidence.groups" :key="group.title" class="ml-2">
-                            <summary :class="SUMMARY">{{ group.title }} ({{ group.facts.length }})</summary>
+                    <details data-test="individual-analysis-facts">
+                        <summary class="cursor-pointer py-3 sm:py-1" :class="HEADING">4. Evidências que fundamentam ({{ countFacts(reading.evidence) === 1 ? '1 facto' : `${countFacts(reading.evidence)} factos` }})</summary>
+                        <div v-for="group in reading.evidence.groups" :key="group.title" class="mt-2">
+                            <h4 class="text-xs font-medium">{{ group.title }}</h4>
                             <ul class="space-y-1">
                                 <li v-for="fact in group.facts" :key="fact.id" class="text-xs">{{ fact.text }}</li>
                             </ul>
-                        </details>
+                        </div>
                     </details>
-
-                    <IndividualEvidenceTable :table="reading.evidence.table" />
 
                     <div>
                         <h3 :class="HEADING">5. Estratégias sugeridas</h3>
@@ -502,6 +501,8 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                     Não foi possível copiar. Use «Editar» e copie o texto à mão.
                 </p>
 
+                <IndividualEvidenceTable :table="reading.evidence.table" />
+
                 <AiDisclosure />
             </div>
         </div>
@@ -509,16 +510,22 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
         <!-- Beside a reading only when the choice now on screen is not the one that was read. -->
         <details v-if="panel.preview && reading?.evidence.selection !== panel.preview.selection" class="mt-2" data-test="individual-analysis-preview">
             <summary :class="SUMMARY">Ver as evidências e as limitações desta seleção (sem IA)</summary>
-            <details v-for="group in panel.preview.groups" :key="group.title" class="ml-2">
-                <summary :class="SUMMARY">{{ group.title }} ({{ group.facts.length }})</summary>
+            <div v-for="group in panel.preview.groups" :key="group.title" class="mt-2">
+                <h4 class="text-xs font-medium">{{ group.title }}</h4>
                 <ul class="space-y-1">
                     <li v-for="fact in group.facts" :key="fact.id" class="text-xs">{{ fact.text }}</li>
                 </ul>
-            </details>
-            <IndividualEvidenceTable :table="panel.preview.table" />
+            </div>
             <ul class="mt-2 space-y-1 border-t border-border/60 pt-2">
                 <li v-for="(limitation, index) in panel.preview.limitations" :key="index" class="text-xs text-muted-foreground">{{ limitation }}</li>
             </ul>
         </details>
+
+        <IndividualEvidenceTable
+            v-if="panel.preview && reading?.evidence.selection !== panel.preview.selection"
+            :table="panel.preview.table"
+            :of-selection="reading !== null"
+            class="mt-2"
+        />
     </section>
 </template>
