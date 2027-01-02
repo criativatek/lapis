@@ -141,8 +141,7 @@ importância.
 ### 1.4 Estado (2026-12-10)
 
 Os passos 1 a 7 do ajustamento estão implementados em `main`, da
-0.233.0 à 0.238.0. **Ainda não estão disponíveis a utilizadores reais**: o módulo «Acompanhamento» está fora
-dos planos e só se abre por concessão.
+0.233.0 à 0.238.0. O módulo «Acompanhamento» está fora dos planos e abre-se por concessão.
 
 | Passo | Versão | Onde |
 |---|---|---|

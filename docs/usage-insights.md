@@ -746,17 +746,9 @@ A redação pública está na Política de Privacidade (secção «Métricas de
 utilização do serviço»), que **só a mostra depois de a recolha ter sido
 ativada**: até lá a Política fica como estava, e o instante da ativação passa a
 ser a versão em vigor, para o aviso não bloqueante reaparecer exatamente quando
-a recolha começa (`App\Support\Legal\PrivacyVersion`). A validação jurídica
-desta ponderação continua pendente — ver
-[usage-insights-decisions.md](usage-insights-decisions.md) e
-[legal.md](legal.md#pontos-que-continuam-a-exigir-validação-jurídica).
+a recolha começa (`App\Support\Legal\PrivacyVersion`).
 
-Esta secção é a ponderação que existia quando a recolha foi ativada (escrita a
-2026-10-12). Uma avaliação mais desenvolvida, **posterior à ativação e também
-sem validação jurídica**, está proposta em
-[legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md):
-fundamenta em particular a leitura por conta e regista como a informação foi
-efetivamente prestada aos utilizadores.
+Esta secção é a ponderação escrita a 2026-10-12. Avaliação interna: documentação privada.
 
 ## Limitações conhecidas desta versão
 

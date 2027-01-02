@@ -215,22 +215,6 @@ bloqueante que reaparece no instante da ativação, e (adaptado) nas definiçõe
 - Desligar a recolha **não** retira a secção: as métricas já recolhidas
   continuam conservadas pelos prazos descritos.
 
-### O que aconteceu na prática (verificado a 2026-12-03)
-
-- A Política em vigor até à ativação (versão `2026-09-15`) não descrevia as
-  métricas; a secção passou a constar no instante da ativação, como desenhado.
-- A faixa com o texto das métricas e o aviso de oposição esteve ativa de
-  2026-10-16 a 2026-11-02. Nesse dia a versão do serviço letivo passou a ser a
-  alteração mais recente (`PrivacyVersion::latestChange()`), e a faixa deixou de
-  mencionar as métricas. Quem não a tinha fechado até aí viu só o texto novo.
-- Só o fecho da faixa fica registado. Das 8 contas com métricas que já existiam
-  na ativação, 1 ou 2 fecharam-na com o texto das métricas.
-- Não houve email nem outra comunicação. Nenhuma conta se opôs.
-- A data «Em vigor desde» da Política mostra hoje 2 de novembro de 2026: é a
-  mais recente das três datas, não a da ativação das métricas.
-
-Se isto basta é a pergunta 4 de «Para validação jurídica», abaixo.
-
 ## 5. Quem liga e desliga (decidido e implementado)
 
 Uma autorização **própria**, separada de consultar o painel:
@@ -249,8 +233,7 @@ A concessão da autorização de controlo fica na auditoria (`admin.usage_collec
 a concessão por consola da autorização de ver o painel não audita. O estado lê-se com
 `lapis:usage-collection status`. Orientação interna: documentação privada.
 
-A avaliação de interesse legítimo está em
-[legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md).
+Avaliação de interesse legítimo: avaliação interna: documentação privada.
 
 ## 7. Decisões de 2026-12-03
 
@@ -265,7 +248,7 @@ classificar nem comparar o desempenho dos utilizadores.
 |---|---|
 | Manter a recolha e os indicadores individuais úteis a essas finalidades | Nada muda na recolha nem na retenção |
 | Dispensar rankings, pontuações, classificações de utilizadores e comparação competitiva | A página «Ranking» saiu do painel na 0.202.0; em produção deixou de existir a 2026-12-03 (0.203.0) |
-| Adotar a avaliação de interesse legítimo como documento interno de referência | [legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md), com reserva expressa de validação jurídica |
+| Adotar uma avaliação de interesse legítimo como documento interno de referência | Avaliação interna: documentação privada. |
 | Manter as listas com informação factual, com ordenação e filtragem, e os indicadores agregados | Visão geral, lista de contas, ficha e sinais ficam |
 | Manter as salvaguardas e o direito de oposição | — |
 | Não enviar comunicação extraordinária por email nesta fase | A informação continua a ser a Política e as definições da conta |

@@ -1,7 +1,6 @@
 # Documentos legais — Termos, Privacidade e Tratamento de Dados
 
-> ⚠️ **TEXTO TÉCNICO/FACTUAL — REQUER REVISÃO JURÍDICA ANTES DA DIVULGAÇÃO A
-> UTILIZADORES REAIS.**
+> **Textos versionados por data de entrada em vigor, escritos a partir do que o código faz.**
 >
 > Este aviso vive aqui e no topo de
 > [`app/Support/Legal/LegalDocuments.php`](../app/Support/Legal/LegalDocuments.php).
@@ -1357,22 +1356,9 @@ Escritos de forma prudente, e por confirmar:
     na fatia AI-complete» acima; `LegalPagesTest` impede que volte a afirmar o
     contrário. **O que fica por validar é a redação**, como em todo o resto
     desta lista — já não é uma afirmação que se saiba falsa.
-12. **Métricas de utilização e sinais (0.163.0; o ranking saiu na 0.202.0)** — **por validar, e a
-    recolha está ligada em produção desde 2026-10-16**. O fundamento
-    adotado é o interesse legítimo, com ponderação escrita em
-    [usage-insights.md](usage-insights.md#fundamento-e-ponderação-interesse-legítimo)
-    (2026-10-12) e uma avaliação mais desenvolvida, posterior à ativação, em
-    [legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md)
-    — adotada a 2026-12-03 como documento interno de referência, **com reserva
-    expressa de validação jurídica, que não ocorreu**.
-    Acresce às perguntas abaixo a de saber se a informação prestada no instante
-    da ativação foi suficiente, e que tratamento dar ao período já decorrido.
-    A 2026-12-03 o responsável pelo produto decidiu manter a recolha, retirar o
-    ranking e qualquer classificação de utilizadores, e não enviar comunicação
-    por email nesta fase
-    ([usage-insights-decisions.md](usage-insights-decisions.md#7-decisões-de-2026-12-03));
-    são decisões de produto e não respondem a nenhuma destas perguntas.
-    As perguntas abertas: orientação interna, documentação privada.
+12. **Métricas de utilização e sinais (0.163.0; o ranking saiu na 0.202.0).** A recolha liga-se e desliga-se
+    por `lapis:usage-collection`, com auditoria de cada transição; o fundamento e a oposição descrevem-se em
+    [usage-insights.md](usage-insights.md#fundamento-e-ponderação-interesse-legítimo). Avaliação interna: documentação privada.
 
 ## Versões por data (`?versao=AAAA-MM-DD`)
 

@@ -156,9 +156,7 @@ deixa a turma (ou fica observador durante um período de passagem, à escolha do
 é possível depois de o professor sair da organização.
 
 **E15-3. Quem inicia e quem autoriza.** — *Aprovada.*
-Está decidido que o responsável competente é o responsável da organização (4.6). *Proposta:* manter;
-a delegação (por exemplo, a uma direção pedagógica) segue a proposta de delegação já descrita para os
-acompanhamentos (§10.19), numa só decisão para as duas.
+Está decidido que o responsável competente é o responsável da organização. *Proposta:* manter.
 
 **E15-4. O que o substituto lê — as quatro categorias aplicadas à turma.** — *Aprovada com ajustamento; rascunhos de relatórios e planeamento decididos a 2026-12-12 (depois da 0.244.0).*
 *Proposta:* (a) **necessária à continuidade**, lida por inteiro: alunos e inscrições, perfil de

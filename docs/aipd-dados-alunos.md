@@ -2,8 +2,9 @@
 
 > **Natureza deste documento.** É uma **AIPD de referência** (art. 35.º do RGPD), preparada pelo produto a partir do
 > que o código e a documentação fazem hoje. Não é um parecer jurídico nem uma AIPD de uma escola concreta. Onde a
-> conclusão depende de interpretação jurídica, diz-se **«a validar»** e não se conclui. As medidas estão separadas em
-> **IMPLEMENTADO** (existe e foi conferido no código na data da revisão) e **PROPOSTO** (ainda não existe).
+> conclusão depende de interpretação jurídica, diz-se **«a validar»** e não se conclui. As medidas descritas são as
+> implementadas (conferidas no código na data da revisão). A avaliação do risco residual e as medidas ainda não em
+> produção: orientação interna: documentação privada.
 >
 > **Revisto a 2026-12-17**, sobre a versão 0.295.0. Rever sempre que mudar a natureza do tratamento (novas categorias,
 > nova capacidade de IA, novo fornecedor) e, no mínimo, uma vez por ano.
@@ -112,12 +113,11 @@ Há indícios de que uma AIPD é exigível, a **confirmar por jurista e, se apli
 dados da escola**: dados de menores (titulares vulneráveis); possíveis categorias especiais em larga escala; uso de
 tecnologia recente (IA); critérios da lista da CNPD (Regulamento n.º 1/2018, que a CNPD continua a indicar como
 referência) e art. 35.º, n.º 3, do RGPD. A eventual **consulta prévia** (art. 36.º) depende do risco residual após
-as medidas e é uma questão para o jurista.
+as medidas (avaliação interna, documentação privada).
 
 ## 4. Riscos para os titulares
 
-Escala: **probabilidade** (P) e **gravidade** (G) em baixa / média / alta, antes das medidas adicionais propostas
-(isto é, com as medidas já implementadas). São estimativas de produto, a rever com a escola e o jurista.
+Escala: **probabilidade** (P) e **gravidade** (G) em baixa / média / alta, com as medidas já implementadas. São estimativas de produto, a rever com a escola e o jurista.
 
 | # | Risco | P | G | Nota |
 |---|---|---|---|---|
@@ -135,7 +135,7 @@ Escala: **probabilidade** (P) e **gravidade** (G) em baixa / média / alta, ante
 | R12 | **Dificuldade no exercício de direitos** por o titular não ter conta nem relação direta com a plataforma | média | média | depende da repartição de responsabilidades (§6) |
 | R13 | **Exportações e cópias em claro** (o ficheiro de exportação pessoal leva em claro o conteúdo que na base está cifrado e, por escolha expressa, as fotografias dos alunos) | média | média | a exportação é do próprio utilizador; o ficheiro fica sob a sua guarda; as fotografias só vão por escolha expressa, desligada por omissão, com aviso; a cópia pode ir protegida com palavra-passe |
 
-## 5. Medidas existentes e propostas
+## 5. Medidas existentes
 
 ### 5.1 IMPLEMENTADO (conferido no código a 2026-12-17)
 

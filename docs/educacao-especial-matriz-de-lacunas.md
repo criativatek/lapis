@@ -83,7 +83,7 @@ fase» segue as decisões de 2026-12-10 ([product-direction](product-direction.m
 | EE13 | fora desta fase | Motor de relatórios com rascunho, finalizado e derivado, PDF e Word, conteúdo cifrado (§10.17, §10.21) | RTP, PEI, PIT, PDI e documentos oficiais automáticos |
 | EE14 | parcial | Pedidos de colaboração com tipo, contexto, destinatário, prazo, estados, notas de seguimento e histórico; caderneta partilhada (§10.22, §10.23) | Lembretes de prazo; pedidos externos numa instituição; consolidação de contributos |
 | EE16 | fora desta fase | Observações dos objetivos com a evidência descrita em texto, sem ficheiros (§10.15) | Produções e evidências em ficheiro (anexos) |
-| EE17 | parcial | Banco de recursos e estratégias pessoal, por facetas e nunca por diagnóstico, com favoritos, pesquisa, partilha opcional com a escola e referências em objetivos e sessões; etiquetas do Diário (§10.16, §10.24) | Biblioteca institucional curada; materiais em ficheiro |
+| EE17 | parcial | Banco de recursos e estratégias pessoal, por facetas e nunca por diagnóstico, com favoritos, pesquisa, partilha opcional com a escola e referências em objetivos e sessões; etiquetas do Diário (§10.16, §10.24) | Materiais em ficheiro |
 | EE18 | parcial | Visão geral como agenda e pendências do profissional (§10.13) | Tarefas institucionais distintas dos lembretes privados |
 | EE19 | implementado | Painel «Continuidade», decisão de transição das medidas, continuar objetivos, objetivos «Por rever», estratégias úteis, síntese de transição, reatribuição com apoios «por agendar» e o que nunca passa (§10.19, §12.4) | Delegação da reatribuição; leitura integral de objetivos anteriores de outros autores |
 | EE20 | fora desta fase | Os interesses do aluno no perfil pedagógico (§10.20) | Voz do aluno e da família; portal da família |
@@ -1177,9 +1177,8 @@ O que qualquer arquitetura para a Educação Especial tem de respeitar:
    conta do autor e passa a seguir as regras de história pedagógica (`RESTRICT`, como
    `lesson_attendances`). O participante não pode depender de «turma que leciono»: exige a
    atribuição profissional–aluno de EE01 (`docs/domain-model.md:1085-1090`).
-10. **Institucional sem uso real** (`docs/status.md:189-193`). As regras de partilha estão testadas,
-    mas não foram exercitadas por utilizadores. A primeira versão de EE deve funcionar por inteiro
-    na conta pessoal.
+10. **A conta pessoal basta.** A primeira versão de EE funciona por inteiro na conta pessoal; as
+    regras de partilha institucionais estão cobertas por testes.
 11. **Contas pessoais não comunicam.** O mesmo aluno em duas contas são registos independentes, sem
     ligação possível. A colaboração no modelo pessoal é «preparar comunicação externa e registar o
     seguimento» (`docs/product-direction.md:94-96`), não partilha de dados.

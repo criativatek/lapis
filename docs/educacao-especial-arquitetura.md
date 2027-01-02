@@ -260,7 +260,7 @@ Requisitos de arquitetura, não uma lista de verificação final:
 | Um módulo paralelo de medidas, diário ou agenda | Extensão dos mecanismos existentes; fronteira de 4.1 |
 | Pressupostos legais não confirmados em código | Designações e listas no enquadramento versionado; nada do que falta regulamentar |
 | Texto sensível sem proteção | Texto livre sobre alunos cifrado em repouso (§6, «Estado da cifra»); sem campos clínicos; avaliação de impacto: [aipd-dados-alunos.md](aipd-dados-alunos.md) |
-| Modelo institucional sem uso real | A primeira versão funciona por inteiro numa conta pessoal |
+| Dependência do modelo institucional | A primeira versão funciona por inteiro numa conta pessoal |
 | Dados novos fora da exportação e do encerramento | Entram nos três desde o primeiro incremento |
 
 ## 10. Ajustamentos da aprovação (2026-12-09)

@@ -2519,24 +2519,6 @@ decidida **num só sítio**: a habilidade `reassign` de `AccompanimentPolicy` (q
 mesma regra das atribuições). Os controladores e a página não repetem a verificação (há um teste estrutural que o
 garante).
 
-*Proposta de delegação (não implementada).* Se uma escola pedir que outra pessoa reatribua:
-
-- **Quem pode receber:** um membro ativo da instituição, escolhido pelo responsável — na prática, o coordenador
-  da Educação Especial ou de uma equipa (EMAEI). Nunca um professor por ser titular de uma turma, e nunca numa
-  conta pessoal.
-- **O que recebe:** só atribuir, terminar e reatribuir acompanhamentos **e** escolher os apoios que passam. Não
-  recebe leitura do conteúdo dos acompanhamentos («gerir não é ler»), nem a gestão da equipa ou da organização.
-- **Como se concede:** pelo responsável, na gestão da equipa, como uma concessão própria com **prazo** (por
-  omissão até ao fim do ano letivo, renovável), guardada numa tabela de delegações (organização, membro,
-  competência, desde, até, quem concedeu, quando foi revogada e por quem). Não é um papel novo nem uma coluna no
-  membro.
-- **Como se revoga:** pelo responsável, a qualquer momento, com efeito imediato; e sozinha quando o prazo acaba ou
-  quando o membro sai da organização. Revogar não desfaz nenhuma atribuição feita.
-- **Auditoria:** `accompaniment.delegation_granted` / `_renewed` / `_revoked` (ids, prazo); e cada atribuição ou
-  reatribuição feita por delegação leva `via = delegation` com o id da delegação. Sem nomes nem texto.
-- **Onde muda o código:** só em `mayManageAssignments` (ou numa habilidade irmã que ela consulte), por isso as
-  rotas, os controladores e as páginas ficam iguais.
-
 **O que nunca passa** (`CONTINUITY_NEVER_TRANSFERRED`), numa reatribuição ou numa sucessão qualquer: lembretes
 pessoais, etiquetas pessoais, **rascunhos** de sínteses, o sumário das sessões e os próximos passos **não
 partilhados**, as notas sobre outros alunos, a finalidade escrita pelo profissional anterior. Nada disto muda de dono nem se copia; a finalidade e a informação partilhada
@@ -2559,8 +2541,7 @@ partilhado, os objetivos e as medidas pelas suas regras e as sínteses **finaliz
   adequadas. «Deixou de ser adequada» não conta.
 - *Apoios numa reatribuição.* Quem reatribui escolhe os apoios que passam (nenhum por omissão); a participação
   antiga termina com a história e o novo profissional recebe o aluno «por agendar» (acima).
-- *Delegação da reatribuição.* Fica com o responsável, numa só habilidade; a proposta de delegação está acima e
-  não se implementou.
+- *Delegação da reatribuição.* Fica com o responsável, numa só habilidade.
 - *A ligação `continued_from_goal_id` no backup pessoal.* Viaja desde o esquema v40 (acima e §10.21), sem
   referências inválidas nem duplicados no restauro.
 
@@ -2655,42 +2636,6 @@ instituição ficam como estão, com a autoria.
 chave para `accompaniments`. A reversão recusa-se com perfis ou atividades gravados (rollback só de código).
 **Backup v39**: ver `docs/backup-schema.md` — viajam só as partes que o exportador escreveu por último; restauram-se
 numa conta pessoal, para a mesma conta, nunca por cima de um perfil que lá esteja; numa instituição não.
-
-**Questões em aberto** (para decisão de produto):
-
-- Uma atividade retirada apaga-se. Se se quiser saber, depois, que atividades o aluno teve num ano, o perfil passa
-  a precisar de história (uma data de fim por atividade em vez de a apagar).
-- Os observadores das turmas não leem o perfil. Se a leitura sem escrita lhes servir, é uma linha nova da tabela
-  de leitura, não uma exceção na política.
-- Um professor de uma turma arquivada perde o acesso no dia em que a turma se arquiva; numa mudança de ano, o
-  perfil continua para os professores das turmas novas. Pode justificar-se um período de leitura depois do fim do
-  ano letivo.
-
-#### Contactos dos encarregados de educação — proposta
-
-**Não implementado.** O que se propõe, para decisão:
-
-- **Onde vive.** Uma tabela própria, `student_guardian_contacts`, da organização e do aluno (como o perfil, não da
-  turma): nome, relação com o aluno (lista fechada: mãe, pai, outro familiar, tutor legal, outro), telefone e
-  email, ambos opcionais, e uma indicação de contacto preferencial. Texto cifrado em repouso, como a identidade
-  do aluno (`student_identities`) — e, como ela, apagado com a identidade quando o aluno sai da organização ou a
-  conta pessoal encerra. Nunca dados de saúde, morada, situação familiar ou financeira.
-- **Quem lê.** Uma linha `GUARDIAN_CONTACTS` em `StudentReadingTable`: por omissão, **só quem acompanha hoje** o
-  aluno e o **diretor de turma** (que ainda não existe como papel — entraria com a delegação de competências do
-  incremento K). Os professores da turma, não: o contacto com a família faz-se pela escola. Quem escreve: o
-  responsável da organização (ou quem ele delegar), nunca qualquer membro. Cada consulta fica auditada (ids, sem
-  conteúdo), como a retificação de classificações.
-- **Texto legal.** A Política de Privacidade passa a descrever uma categoria nova de titulares — os encarregados
-  de educação — com a finalidade (comunicação sobre o acompanhamento do aluno), o fundamento (o da escola
-  enquanto responsável pelo tratamento, que a Lapispro trata como subcontratante numa instituição; numa conta
-  pessoal, o do próprio professor), o prazo de conservação e os direitos. O acordo de subcontratação acrescenta a
-  categoria. Numa conta pessoal o professor declara, ao registar o primeiro contacto, que tem fundamento para o
-  fazer.
-- **Exportação.** Não viaja no backup pessoal por omissão (são dados pessoais de terceiros que o professor não
-  precisa de levar para outra conta). Na exportação da instituição, sim, para a própria instituição.
-- **Conservação.** Enquanto o aluno estiver inscrito na organização; um ano letivo depois da saída, apaga-se (o
-  mesmo prazo que se decidir para a identidade do aluno, §11). Nunca em pesquisas, notificações, emails, títulos
-  de página nem `AiContext`.
 
 ### 10.21 Cifra dos relatórios
 
@@ -3255,31 +3200,6 @@ emails, notificações, pesquisa global nem títulos de página («Biblioteca»)
 `.archived`, `.restored`, `.shared`, `.unshared`; `student_goal.resources_changed` (contagens acrescentadas e
 retiradas); nas sessões, a contagem `resources`. Rotas atrás de `module:accompaniment`, classificadas em
 `AccompanimentRoutesAreClassifiedTest`; a matriz dos atores está em `PedagogicalResourceRouteMatrixTest`.
-
-**Proposta (não implementada): biblioteca institucional curada.** Hoje a partilha é de pessoa para a escola, sem
-curadoria. Uma biblioteca institucional — a seleção que a escola recomenda — poderia assentar no que existe sem
-mudar a regra «nada privado se partilha sozinho»:
-
-- **Quem cura**: uma competência própria, `PedagogicalResourcePolicy::curate`, por omissão o responsável da
-  organização, delegável (como a atribuição de acompanhamentos, incremento K) a uma equipa (por exemplo, a EMAEI
-  ou a coordenação da Educação Especial).
-- **Como entra**: o autor **propõe** um recurso já partilhado; quem cura **aprova** ou **devolve** com uma nota.
-  A aprovação **copia** o recurso para um registo institucional (dono: a organização, com `approved_by`,
-  `approved_at` e a referência ao original), para que o autor possa continuar a editar o seu sem mudar o
-  aprovado; uma revisão do original propõe-se de novo.
-- **Leitura**: uma secção «Biblioteca da escola», só leitura para todos os membros, separada de «Partilhados na
-  escola»; as referências a um recurso aprovado sobrevivem à saída do autor.
-- **Fim de vida**: retirar da biblioteca institucional arquiva (nunca apaga), e o backup institucional — não o
-  pessoal — leva-a.
-
-**Questões em aberto** (para decisão de produto):
-
-- Os professores da turma não veem os recursos referidos num objetivo, mesmo partilhado («estratégias» partilhadas
-  são o texto do objetivo). Mostrar-lhes o título e a ligação dos recursos de um objetivo partilhado seria uma
-  linha nova de `StudentReadingTable`.
-- Quando um membro sai de uma instituição, os seus recursos partilhados continuam partilhados (com a autoria). Pode
-  preferir-se que deixem de o ser, ou que passem a uma biblioteca institucional curada.
-- O seletor oferece até 40 recursos por pesquisa; uma biblioteca grande pode pedir paginação.
 
 ### 10.25 Unificação de alunos (registos duplicados)
 

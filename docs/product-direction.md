@@ -1683,9 +1683,14 @@ atribuído a alunos.
 7. **Permissões e direitos funcionais dos planos ficam como estão.** Nenhuma alteração comercial.
 8. **Nada depende da IA.** Pode vir a apoiar a interpretação e a redação; o professor decide sempre.
 
-### 11.4 E17: propostas
+### 11.4 E17: propostas aprovadas — Decidido
 
-Orientação interna: documentação privada.
+| # | Proposta |
+|---|---|
+| P2 | A medida guarda a observação que a motivou (âncora de leitura) |
+| P1 | Da análise de resultados à medida ou à estratégia, com a seleção de alunos pronta |
+| P3 | Comparação antes/depois no domínio visado, sem veredicto |
+| P5 | Apreciação fundamentada da eficácia, apoiada no que já se regista |
 
 ### 11.5 E17: o que esta orientação não é — Decidido
 
