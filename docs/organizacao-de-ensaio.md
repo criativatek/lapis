@@ -27,6 +27,8 @@ A organização fica ainda com `is_test_account` e a classificação «Teste e d
 | Áreas experimentais e Ensino Superior | não se pedem nem se ativam a partir dela |
 | Alunos | só «Fictícia N»/«Fictício N», sem fotografia, data de nascimento nem número de processo, recusado na escrita (criar, importar, restaurar, fotografar) |
 
+**A Sala de Aula fica acessível nesta organização** quando a pessoa também está no piloto da Sala (`LAPIS_CLASSROOM_PILOT_USER_IDS`) ou quando a Sala está ligada para todos. É intencional: a Sala não mostra dados de alunos e não grava nada na organização. As preferências e os textos do próprio professor ficam na conta dele (`classroom_settings` e `classroom_items`), pelo que são os mesmos nas duas organizações.
+
 Pontos que **não** mudam, de propósito:
 
 - `SuppressInternalDemoMail`, `SupportNotifier`, `OnlineNow`, `InternalDemo::memberIds()` e `assertIsolated` por pessoa ou endereço: são regras sobre a pessoa, e a pessoa é real;

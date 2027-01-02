@@ -205,6 +205,33 @@ class PilotSandboxTest extends TestCase
         $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page->where('pilotSandbox', true));
     }
 
+    /**
+     * A Sala de Aula abre no ensaio a quem também está no piloto da Sala. É intencional: não tem dados de
+     * alunos e grava na conta da pessoa (`classroom_settings`), nunca numa organização.
+     */
+    #[Test]
+    public function the_classroom_pilot_opens_there_and_saves_only_to_the_persons_account(): void
+    {
+        config(['lapis.classroom.enabled' => false, 'lapis.classroom.pilot_user_ids' => [$this->person->getKey()]]);
+        $this->create();
+        $this->actingAs($this->person)->withSession(['organization_id' => $this->sandbox()->id]);
+        $real = $this->realState();
+        $students = DB::table('student_identities')->where('organization_id', $this->sandbox()->id)->count();
+
+        $this->get('/sala-de-aula')->assertOk();
+        $this->putJson('/sala-de-aula/preferencias', ['revision' => 0, 'preferences' => [
+            'ambiente' => 'biblioteca', 'som' => 'cristal', 'inicial' => 'nenhuma', 'marcadorFecho' => 'atual',
+            'mostrarHora' => true, 'aviso30' => false, 'inicialDestaque' => false, 'fraseModo' => 'sessao',
+            'fraseFixa' => null, 'fraseFimFixa' => null, 'rotacao' => 5, 'depoisDoFim' => 'manter',
+            'genero' => 'neutro', 'fav' => [], 'ocultas' => [],
+        ]])->assertOk();
+
+        $this->assertSame($this->sandbox()->id, session('organization_id'));
+        $this->assertSame([$this->person->getKey()], DB::table('classroom_settings')->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all());
+        $this->assertSame($real, $this->realState());
+        $this->assertSame($students, DB::table('student_identities')->where('organization_id', $this->sandbox()->id)->count());
+    }
+
     #[Test]
     public function retiring_takes_it_out_of_the_selector_and_keeps_the_data(): void
     {
