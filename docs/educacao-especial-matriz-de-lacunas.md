@@ -17,7 +17,7 @@ e 2): a auditoria EE01–EE24 e a matriz de lacunas que dela resulta.
   [product-direction.md](product-direction.md).
 - **Documentos irmãos:** [validação legislativa](educacao-especial-validacao-legislativa.md),
   [arquitetura](educacao-especial-arquitetura.md), [roadmap](educacao-especial-roadmap.md),
-  [decisões a aprovar](educacao-especial-decisoes.md).
+  [decisões](educacao-especial-decisoes.md).
 
 **Conclusão em quatro frases.** Nada de EE01 existe, e EE02, EE03, EE04 e EE18 existem só na forma
 «as minhas turmas»: são parciais para um docente curricular e inexistentes para quem acompanha
@@ -33,39 +33,34 @@ turma + inscrição.
 Estados possíveis, como o referencial define: existente, parcial, inexistente, redundante,
 desaconselhado. Nenhum item ficou classificado como «existente», «redundante» ou «desaconselhado»
 no seu todo; as partes a não construir estão em «Solução sugerida» e em
-[Sobreposições a evitar](#sobreposições-a-evitar). Complexidade: S (pequena), M (média), L (grande).
+[Sobreposições a evitar](#sobreposições-a-evitar).
 
-| ID | Área | Prioridade do referencial | Estado | O que se reutiliza | O que falta | Complexidade | Recomendação |
-|---|---|---|---|---|---|---|---|
-| EE01 | Perfil | P0 | inexistente | Pertença a várias organizações; padrão de política única delegável | Atribuição profissional–aluno com início, fim, autor e âmbito | M | fazer na 1.ª versão |
-| EE02 | Painel | P0 | parcial | Compositor do Painel, blocos por módulo, pendências derivadas | Blocos sobre alunos acompanhados, apoios do dia e revisões | S por bloco; M no total | fazer na 1.ª versão |
-| EE03 | Alunos | P0 | parcial | Diretório de alunos, a sua página e os seus testes | Alunos fora das turmas próprias; filtros por medidas e acompanhamento | M | fazer na 1.ª versão |
-| EE04 | Ficha individual | P0 | parcial | «Evolução do Aluno», caracterização, medidas, registos, relatório individual | Vista centrada no aluno; âncora para dados sem turma | L | fazer na 1.ª versão |
-| EE05 | Medidas | P0 | parcial | `Intervention` completa, catálogo legal versionado, revisões | Fim de vigência, responsáveis, várias disciplinas, âncora no aluno | S (passo 1); L (âncora) | fazer na 1.ª versão |
-| EE06 | Adaptações curriculares | P0 | parcial | Medida ACNS/ACS como `Intervention`; biblioteca pedagógica | Conteúdo estruturado; ligação a perfil e elementos de avaliação | M | fazer depois |
-| EE07 | Adaptações à avaliação | P0 | parcial | Catálogo de adaptações; medidas por aluno; Mapa de Medidas | Aviso no elemento de avaliação; lista operacional; validade | S/M | fazer na 1.ª versão |
-| EE08 | Horários e apoios | P0 | parcial | «Outras atividades», ocorrências virtuais, semana única | Alunos participantes, modalidade, local, aviso de sobreposição | M | fazer na 1.ª versão |
-| EE09 | Diário | P0 | parcial | Sessão com sumário e estado; padrão da assiduidade | Presença e nota por aluno; estado parcial; ligação a medidas | M/L | fazer na 1.ª versão |
-| EE10 | Objetivos | P1 | inexistente | Padrão das revisões; biblioteca de objetivos; «Evolução do aluno» | Entidade de objetivo, indicador tipado, observações datadas | L | fazer depois |
-| EE11 | Progresso | P1 | parcial | «Evolução do aluno» e o seu documento imprimível | Progresso por objetivo ou competência funcional | M | fazer depois |
-| EE12 | Eficácia | P1 | parcial | Revisões com apreciação, «Rever em», alerta no Painel | Decisão fundamentada como campo; «adequação» | S | fazer na 1.ª versão |
-| EE13 | Documentação | P1 | parcial (motor); inexistente (instrumentos) | Ciclo rascunho, finalizado, derivado; modelos; DOCX/PDF | Estados de aprovação, vários autores, documento sem turma | L | adiar |
-| EE14 | Colaboração | P1 | inexistente (entre utilizadores); parcial (pessoal) | Padrão caso, texto preparado, declaração de seguimento | Pedido com contexto, destinatário, prazo, resposta e histórico | M (pessoal); L (entre contas) | fazer depois |
-| EE15 | Equipas | P1 | inexistente | Pertença, auditoria, relatórios e modelos institucionais | Sinalizações, processos, tarefas, reuniões, decisões | L | adiar |
-| EE16 | Portefólio | P1 | inexistente (ficheiros); parcial (texto) | Registos, comentários, autoavaliações, linha do tempo | Carregar produções; ligar evidências a medidas e objetivos | S/M (fase 1); L (fase 2) | fazer depois |
-| EE17 | Recursos | P2 | parcial | Biblioteca pedagógica; pacote de configuração | Materiais e ficheiros; pesquisa por necessidade; partilha | S (texto); L (ficheiros) | fazer depois |
-| EE18 | Agenda | P0 | parcial | Acontecimentos, sessões, lembretes, dia e semana do Painel | Ligação a aluno; lembrete sem aula; tarefas institucionais | S/M | fazer na 1.ª versão |
-| EE19 | Continuidade | P1 | parcial | Inscrição como âncora; revisões; relatórios finalizados | Síntese de transição; revisão de medidas entre anos; histórico | M; L (atribuições temporais) | fazer depois |
-| EE20 | Aluno/família | P2 | parcial | Ligação assinada da autoavaliação | Voz do aluno e da família; partilha controlada | M | adiar |
-| EE21 | Relatórios | P1 | parcial | Motor de relatórios, modelos, derivação entre períodos | Síntese por medida, por objetivo, de transição; aluno transversal | M | fazer depois |
-| EE22 | LIA | P2 | parcial | Porta única de IA, saneamento, recusa de texto sensível | Casos de uso de EE | S por caso; L com dados de alunos | não fazer agora |
-| EE23 | Segurança | P0 | parcial | Isolamento, políticas, auditoria de escritas, porta única de IA | Autorização por atribuição; auditoria de acesso; cifra de campos novos | L no conjunto | fazer na 1.ª versão |
-| EE24 | Interoperabilidade | P2 | parcial | Importações e exportações por ficheiro; backup versionado | Formatos estruturados de EE; qualquer integração | M por formato; L (integração) | não fazer agora |
-
-Leitura da coluna «Recomendação»: «fazer na 1.ª versão» refere-se sempre à parte mínima descrita
-em «Solução sugerida» de cada item, não ao item inteiro do referencial. A ordem e o âmbito efetivos
-são decididos no [roadmap](educacao-especial-roadmap.md) e nas
-[decisões a aprovar](educacao-especial-decisoes.md).
+| ID | Área | Prioridade do referencial | Estado | O que se reutiliza | O que falta |
+|---|---|---|---|---|---|
+| EE01 | Perfil | P0 | inexistente | Pertença a várias organizações; padrão de política única delegável | Atribuição profissional–aluno com início, fim, autor e âmbito |
+| EE02 | Painel | P0 | parcial | Compositor do Painel, blocos por módulo, pendências derivadas | Blocos sobre alunos acompanhados, apoios do dia e revisões |
+| EE03 | Alunos | P0 | parcial | Diretório de alunos, a sua página e os seus testes | Alunos fora das turmas próprias; filtros por medidas e acompanhamento |
+| EE04 | Ficha individual | P0 | parcial | «Evolução do Aluno», caracterização, medidas, registos, relatório individual | Vista centrada no aluno; âncora para dados sem turma |
+| EE05 | Medidas | P0 | parcial | `Intervention` completa, catálogo legal versionado, revisões | Fim de vigência, responsáveis, várias disciplinas, âncora no aluno |
+| EE06 | Adaptações curriculares | P0 | parcial | Medida ACNS/ACS como `Intervention`; biblioteca pedagógica | Conteúdo estruturado; ligação a perfil e elementos de avaliação |
+| EE07 | Adaptações à avaliação | P0 | parcial | Catálogo de adaptações; medidas por aluno; Mapa de Medidas | Aviso no elemento de avaliação; lista operacional; validade |
+| EE08 | Horários e apoios | P0 | parcial | «Outras atividades», ocorrências virtuais, semana única | Alunos participantes, modalidade, local, aviso de sobreposição |
+| EE09 | Diário | P0 | parcial | Sessão com sumário e estado; padrão da assiduidade | Presença e nota por aluno; estado parcial; ligação a medidas |
+| EE10 | Objetivos | P1 | inexistente | Padrão das revisões; biblioteca de objetivos; «Evolução do aluno» | Entidade de objetivo, indicador tipado, observações datadas |
+| EE11 | Progresso | P1 | parcial | «Evolução do aluno» e o seu documento imprimível | Progresso por objetivo ou competência funcional |
+| EE12 | Eficácia | P1 | parcial | Revisões com apreciação, «Rever em», alerta no Painel | Decisão fundamentada como campo; «adequação» |
+| EE13 | Documentação | P1 | parcial (motor); inexistente (instrumentos) | Ciclo rascunho, finalizado, derivado; modelos; DOCX/PDF | Estados de aprovação, vários autores, documento sem turma |
+| EE14 | Colaboração | P1 | inexistente (entre utilizadores); parcial (pessoal) | Padrão caso, texto preparado, declaração de seguimento | Pedido com contexto, destinatário, prazo, resposta e histórico |
+| EE15 | Equipas | P1 | inexistente | Pertença, auditoria, relatórios e modelos institucionais | Sinalizações, processos, tarefas, reuniões, decisões |
+| EE16 | Portefólio | P1 | inexistente (ficheiros); parcial (texto) | Registos, comentários, autoavaliações, linha do tempo | Carregar produções; ligar evidências a medidas e objetivos |
+| EE17 | Recursos | P2 | parcial | Biblioteca pedagógica; pacote de configuração | Materiais e ficheiros; pesquisa por necessidade; partilha |
+| EE18 | Agenda | P0 | parcial | Acontecimentos, sessões, lembretes, dia e semana do Painel | Ligação a aluno; lembrete sem aula; tarefas institucionais |
+| EE19 | Continuidade | P1 | parcial | Inscrição como âncora; revisões; relatórios finalizados | Síntese de transição; revisão de medidas entre anos; histórico |
+| EE20 | Aluno/família | P2 | parcial | Ligação assinada da autoavaliação | Voz do aluno e da família; partilha controlada |
+| EE21 | Relatórios | P1 | parcial | Motor de relatórios, modelos, derivação entre períodos | Síntese por medida, por objetivo, de transição; aluno transversal |
+| EE22 | LIA | P2 | parcial | Porta única de IA, saneamento, recusa de texto sensível | Casos de uso de EE |
+| EE23 | Segurança | P0 | parcial | Isolamento, políticas, auditoria de escritas, porta única de IA | Autorização por atribuição; auditoria de acesso; cifra de campos novos |
+| EE24 | Interoperabilidade | P2 | parcial | Importações e exportações por ficheiro; backup versionado | Formatos estruturados de EE; qualquer integração |
 
 ## Estado em 0.238.0 (2026-12-10)
 
@@ -91,7 +86,6 @@ fase» segue as decisões de 2026-12-10 ([product-direction](product-direction.m
 | EE12 | implementado | Revisão com apreciação, implementação, adequação e decisão fundamentada; decisão de transição; «Adequada em parte» nas estratégias úteis (§10.1, §10.19) | — |
 | EE13 | fora desta fase | Motor de relatórios com rascunho, finalizado e derivado, PDF e Word, conteúdo cifrado (§10.17, §10.21) | RTP, PEI, PIT, PDI e documentos oficiais automáticos |
 | EE14 | parcial | Pedidos de colaboração com tipo, contexto, destinatário, prazo, estados, notas de seguimento e histórico; caderneta partilhada (§10.22, §10.23) | Lembretes de prazo; pedidos externos numa instituição; consolidação de contributos |
-| EE15 | por fazer | Responsabilidades do acompanhamento, incluindo a coordenação do plano do aluno (§10.11) | Sinalizações, processos, tarefas, reuniões e decisões de equipa |
 | EE16 | fora desta fase | Observações dos objetivos com a evidência descrita em texto, sem ficheiros (§10.15) | Produções e evidências em ficheiro (anexos) |
 | EE17 | parcial | Banco de recursos e estratégias pessoal, por facetas e nunca por diagnóstico, com favoritos, pesquisa, partilha opcional com a escola e referências em objetivos e sessões; etiquetas do Diário (§10.16, §10.24) | Biblioteca institucional curada (proposta, §10.24); materiais em ficheiro |
 | EE18 | parcial | Visão geral como agenda e pendências do profissional (§10.13) | Tarefas institucionais distintas dos lembretes privados |
@@ -100,7 +94,6 @@ fase» segue as decisões de 2026-12-10 ([product-direction](product-direction.m
 | EE21 | parcial | Sínteses de avaliação por aluno e intervalo, sem IA; a última síntese finalizada no painel «Continuidade» (§10.17, §10.19) **Desde a 0.269.0:** cada medida com o previsto, o registado sobre a aplicação e a apreciação em blocos separados, também numa secção opcional do relatório individual; escolha das medidas e dos objetivos a incluir (§10.17) | Sínteses de reuniões |
 | EE22 | fora desta fase | Nada do Acompanhamento entra em IA (`AccompanimentAiExclusionTest`) | LIA especializada |
 | EE23 | parcial | Um só ponto de acesso ao aluno (`StudentAccess`), tabela de leitura com um teste por tipo, 404 a quem não tem relação, matrizes de rotas, textos e relatórios cifrados, auditoria sem texto, nada em IA, pesquisa, emails ou títulos (§10.11–§10.24, §12.4) | Auditoria de acessos (leituras), não só de escritas; proteção de anexos, quando os houver |
-| EE24 | por fazer | Exportação pessoal versionada (esquema v43) com restauro numa conta pessoal ([backup-schema.md](backup-schema.md)) | Formatos estruturados de EE; integração externa |
 
 ## Estado em 0.335.13 (2026-12-29)
 
@@ -123,10 +116,7 @@ mantém-se como foi escrito.
   modalidade de apoio (`SupportModality`, apoios em vigor hoje) e «com medidas a rever»
   (`Intervention::scopeNeedingReview`). Os filtros da vista «Em curso» só encontram acompanhamentos em
   vigor hoje; nenhum alarga a lista própria (`AccompanimentListFilters`;
-  `tests/Feature/Accompaniment/AccompanimentListFiltersTest.php`). **Continuam por fazer:** escola (não há
-  entidade de escola dentro da organização), ciclo (não há regra que derive o ciclo do ano de
-  escolaridade, que é texto livre), filtro por outros profissionais (a lista é só a própria; a vista do
-  responsável da organização é outra) e grupos transversais de alunos.
+  `tests/Feature/Accompaniment/AccompanimentListFiltersTest.php`).
 - **EE14 — colaboração entre contas pessoais.** Implementada (`App\Actions\Collaboration`), atrás da chave
   `LAPIS_PERSONAL_COLLABORATION_ENABLED`, **desligada por omissão** (`config/lapis.php`,
   `personal_collaboration_enabled`); desligada, as rotas respondem 404

@@ -52,7 +52,7 @@ const queue: QueueItem[] = [q('summary', 'a', '/lessons/a', 'Registar'), q('corr
 function mountHero(over: { d?: DashboardData; queue?: QueueItem[]; assessments?: boolean; records?: boolean; nextStep?: { label: string; href: string }; waitingFor?: string; newAccompaniment?: { label: string; href: string } } = {}) {
     return mount(DashboardHero, {
         props: {
-            teacherName: 'Nelson Matias',
+            teacherName: 'Joana Ribeiro',
             data: over.d ?? data(),
             queue: over.queue ?? [],
             canOpenAssessments: over.assessments ?? true,
@@ -70,7 +70,7 @@ describe('DashboardHero', () => {
     it('mostra eyebrow e saudação, sem frase de estado nem ação primária', () => {
         const wrapper = mountHero({ queue });
 
-        expect(wrapper.find('h1').text()).toBe('Boa tarde, Nelson.');
+        expect(wrapper.find('h1').text()).toBe('Boa tarde, Joana.');
         expect(wrapper.get('[data-testid="hero-date"]').text()).toBe('Segunda-feira, 26 de outubro');
         expect(wrapper.get('[data-testid="hero-period"]').text()).toContain('1.º Período · 9.ª semana');
         expect(wrapper.find('[data-testid="status-phrase"]').exists()).toBe(false);

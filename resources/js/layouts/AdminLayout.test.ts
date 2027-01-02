@@ -5,7 +5,7 @@ import { defineComponent, h } from 'vue';
 import { remainingStorageKeys, seedTeacherStorage } from '@/testing/teacherStorage';
 import AdminLayout from './AdminLayout.vue';
 
-const auth = vi.hoisted(() => ({ user: { name: 'Nelson Matias' }, can_view_usage_insights: false }));
+const auth = vi.hoisted(() => ({ user: { name: 'Joana Ribeiro' }, can_view_usage_insights: false }));
 const shared = vi.hoisted(() => ({ adminAlerts: undefined as { closureIncidents?: number } | undefined }));
 
 vi.mock('@inertiajs/vue3', () => ({

@@ -82,17 +82,10 @@ da organização: acesso, plano, recolha, conservação e Política não mudam.
   decidiu»). As organizações existentes nunca decididas (`usage_classified_at`
   nulo) passaram a «real» por backfill único.
 
-### Decisão que precisa da tua resposta
+### Contas de teste e internas
 
-1. **Marcar as contas de teste e internas.** Com a regra de 2026-11-03 tudo conta
-   como «real»; falta marcar as de QA/teste e as internas. A lista foi obtida só em
-   leitura (consulta `SELECT` numa transação `READ ONLY`, compatível com a
-   versão instalada, sem publicar código nem migrar) e entregue **fora do
-   repositório**: este documento, a PR e os testes não têm nomes de
-   organizações reais. Para cada uma: «teste» ou «interna». Até lá
-   contam como «Utilização real». Depois do deploy, a classificação faz-se
-   na ficha da conta ou com `lapis:usage-classify {ulid} {classificação}
-   --operator=<email> --note="…"`.
+Orientação interna: documentação privada. A classificação de uma conta faz-se na sua ficha ou com
+`lapis:usage-classify {ulid} {classificação} --operator=<email> --note="…"`.
 
 ## 2. Conservação
 

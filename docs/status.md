@@ -140,35 +140,9 @@ Dívida de dados: um aluno aparece duplicado entre duas organizações da base d
 trabalho local (detetado a 2026-09-07). Não foi alterado, porque não se cruzam
 organizações.
 
-### 4.2 Questões de arquitetura por decidir
+### 4.2 Questões de arquitetura
 
-Nenhuma é uma proposta aprovada.
-
-1. **Titularidade do texto livre.** A issue #76 decidiu-a para as notas das
-   aulas (lembretes pessoais do autor, 0.203.0); os restantes sítios de texto
-   livre continuam com regras diferentes.
-2. **Pertença sem papéis.** Na organização há responsável e membros; os papéis
-   só existem na turma. A retificação e a reatribuição já atribuem competências
-   ao responsável que, numa escola, são de funções diferentes.
-3. **Resultados sempre recalculados.** Simples e coerente, mas um período
-   encerrado muda quando se corrige um elemento antigo. Persistir resultados
-   continua sem decisão.
-4. **Restauro como caminho de recuperação.** Foi pensado para uma conta vazia;
-   as lacunas das issues #61 e #66 foram fechadas na 0.204.0. Os dados de uma
-   inscrição cujo estado mudou desde a exportação passaram a ser recuperados
-   sem alterar esse estado (issue #189, 0.217.0;
-   [data-import.md](data-import.md#inscrição-cujo-estado-mudou-desde-a-exportação-issue-189)). Os perfis de avaliação
-   que nada utiliza passaram a ir no backup do responsável da organização, e
-   por isso são repostos e recuperáveis (issue #190; sem subir a versão do
-   esquema, ver [backup-schema.md](backup-schema.md#perfis-de-avaliação-ainda-não-utilizados-issue-190)).
-5. **Reversibilidade das versões.** Várias publicações não podem ser revertidas
-   depois de usadas; a recuperação depende de comandos de verificação e de chaves
-   de contenção ([deployment.md](deployment.md) e os documentos `*-recovery.md`).
-6. **Encerramento de período.** O estado `closed` existe; nada é congelado ao
-   fechar.
-7. **Retenção por antiguidade dos dados pedagógicos e da auditoria.** Os prazos
-   estão configurados; nenhuma eliminação por antiguidade está implementada para
-   eles ([data-lifecycle.md](data-lifecycle.md)).
+Orientação interna: documentação privada.
 
 ### 4.3 Enquadramento legal e operação
 
@@ -195,9 +169,7 @@ inclui a continuidade pedagógica e a substituição de docentes
 |---|---|---|
 | Como é representado | Organização `personal`, com um só membro, que é o responsável. | Organização `institutional`, com responsável e membros. |
 | Esquema de dados | O mesmo para os dois [C]. | O mesmo para os dois [C]. |
-| Uso real | Todas as contas em produção (changelog 0.190.0) [O]. | Nenhum conhecido [O]. |
 | Coberto por testes | Sim. | Sim: isolamento, «só as minhas turmas», papéis na turma, reatribuição, retificação pelo responsável. |
-| Exercitado por utilizadores | Sim. | Não. A issue #76 (corrigida na 0.203.0) era um defeito de partilha que o uso real teria mostrado. |
 
 **O que o institucional já tem** [C]: convites e gestão de membros, saída e
 remoção, transferência de responsabilidade, turmas a reatribuir, papéis na turma
@@ -216,14 +188,12 @@ aluno fora de uma turma existe, na área EE/Inclusão.
 As orientações em [product-direction.md](product-direction.md) são princípios
 para as decisões seguintes, não trabalho em curso.
 
-**Pendência futura do modelo institucional — encerramento definitivo da
-organização.** O pedido de encerramento de uma organização institucional abre
-uma janela de recuperação de 90 dias. Falta confirmar o que acontece no fim
-dessa janela e, se for o caso, resolver: `retention:execute` só executa o
-encerramento de contas pessoais, e nesta revisão não foi encontrado executor
-equivalente para a organização ([data-lifecycle.md](data-lifecycle.md),
-«Organização institucional encerrada: 90 dias»). Sem urgência enquanto não
-houver instituições em produção; a tratar antes de as haver.
+**Limitação conhecida — encerramento definitivo de uma organização
+institucional.** O pedido de encerramento abre uma janela de recuperação de
+90 dias; `retention:execute` só executa o encerramento de contas pessoais, e
+não há executor equivalente para a organização
+([data-lifecycle.md](data-lifecycle.md), «Organização institucional encerrada:
+90 dias»).
 
 ## 6. Trabalho em curso
 

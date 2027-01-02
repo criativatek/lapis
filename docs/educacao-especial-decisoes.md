@@ -1,14 +1,13 @@
-# Educação Especial e Inclusão — decisões a aprovar
+# Educação Especial e Inclusão — decisões
 
-Documento de trabalho da E13. Reúne as decisões do responsável do produto de que dependem a
-[arquitetura](educacao-especial-arquitetura.md) e o [roadmap](educacao-especial-roadmap.md). Os factos
+Documento de trabalho da E13. Regista as decisões aprovadas de que dependem a
+[arquitetura](educacao-especial-arquitetura.md) e a implementação. Os factos
 em que assentam estão na [matriz de lacunas](educacao-especial-matriz-de-lacunas.md) e na
 [validação legislativa](educacao-especial-validacao-legislativa.md).
 
-**Estatuto: DECIDIDO a 2026-12-09.** O responsável do produto aprovou as quinze decisões, com
-ajustamentos. A redação aprovada está em «Decisões aprovadas», logo abaixo, e é a que vale. As
-secções D1 a D15 mais abaixo conservam a proposta original e a sua fundamentação, como registo; onde
-diferirem da redação aprovada, prevalece esta.
+**Estatuto: DECIDIDO a 2026-12-09.** As quinze decisões foram aprovadas com ajustamentos; a
+redação aprovada está em «Decisões aprovadas», logo abaixo, e é a que vale. Proposta original e
+propostas em aberto — orientação interna: documentação privada.
 
 Data da proposta: 2026-12-09. Data da aprovação: 2026-12-09.
 
@@ -16,7 +15,7 @@ Data da proposta: 2026-12-09. Data da aprovação: 2026-12-09.
 
 ## Decisões aprovadas
 
-Autorizam a implementação dos incrementos A a E do [roadmap](educacao-especial-roadmap.md). Não
+Autorizam a implementação dos incrementos A a E. Não
 autorizam a publicação: nenhuma funcionalidade da E13 é publicada sem autorização própria.
 
 | # | Decisão aprovada |
@@ -32,7 +31,7 @@ autorizam a publicação: nenhuma funcionalidade da E13 é publicada sem autoriz
 | **D9** | **Informação sensível, com proteção reforçada desde o início.** Nesta primeira versão: sem campos clínicos; sem recolha de diagnósticos ou documentação de saúde como requisito funcional; sem anexos sensíveis; sem IA nos acompanhamentos; campos de texto protegidos; autorização contextual no servidor; sem exposição por pesquisas, notificações, relatórios, exportações ou registos técnicos. A ausência de campos clínicos não garante que o texto livre esteja isento de categorias especiais de dados: identificam-se as condições jurídicas e de avaliação de impacto necessárias antes de se permitir o tratamento efetivo dessa informação. |
 | **D10** | **Navegação: uma área própria, «Acompanhamento».** Reúne progressivamente a visão geral, os alunos acompanhados, os horários e apoios, o diário de intervenção, as medidas e adaptações relevantes, e a agenda e pendências. Integra-se na navegação existente, com a identidade visual do Lapispro, adapta-se às funções e permissões do profissional e não duplica informação nem componentes de Alunos, Horário e Painel. A Educação Especial é uma das suas principais utilizações, não a única. |
 | **D11** | **Revisão das medidas.** Distinguem-se observação, implementação, eficácia, adequação e decisão pedagógica fundamentada. Mantém-se a linguagem de observação existente e acrescentam-se os elementos necessários à decisão. Não se apresenta como demonstrada uma eficácia que não foi avaliada, e nenhuma decisão pedagógica é automática. |
-| **D12** | **Plano comercial.** Preços, planos, subscrições e condições comerciais não mudam. Prepara-se a disponibilização experimental a colaboradores selecionados pelos mecanismos de concessão existentes. A decisão comercial definitiva fica reservada ao responsável do produto. |
+| **D12** | **Módulo e planos.** Os planos não mudam. O módulo disponibiliza-se pelos mecanismos de concessão existentes. |
 | **D13** | **Documentação legal e pedagógica.** Não se implementa ainda a produção integral de RTP, PEI, PIT e PDI. A arquitetura fica preparada para a coexistência dos instrumentos e para a produção documental a partir da informação pedagógica existente. Não se criam modelos legais rígidos antes de confirmados os requisitos aplicáveis. |
 | **D14** | **Articulação E13, E14 e E15.** E13 é Educação Especial e Inclusão; E14, articulação entre profissionais; E15, continuidade pedagógica e substituição de docentes. As E14 e E15 têm orientações aprovadas em [product-direction.md](product-direction.md) (1.3 e secção 2), que se integram na arquitetura. Não são módulos independentes. |
 | **D15** | **Validação com docentes.** Prepara-se uma primeira versão adequada à validação por professores portugueses, incluindo docentes de Educação Especial, privilegiando o telemóvel e a rapidez dos registos, com cenários de validação simples. A indisponibilidade imediata dos docentes não impede a implementação já aprovada. Não se contactam terceiros sem autorização. |
@@ -72,124 +71,9 @@ síntese em [product-direction.md](product-direction.md) 8.9.
 
 ---
 
-## Como ler
+## Proposta original (D1 a D15)
 
-| Marca | Significado |
-|---|---|
-| **Bloqueia** | Sem esta decisão, o incremento indicado não começa. |
-| **Condiciona** | O incremento começa, mas a decisão muda o seu desenho. |
-| **Pode esperar** | Só é precisa para incrementos posteriores à primeira versão. |
-
-## Decisões
-
-### D1. Enquadramento legal de 2027 nas Estratégias e Medidas — **Bloqueia o incremento A; tem prazo**
-
-O Decreto-Lei n.º 208/2026 produz efeitos a 1 de janeiro de 2027 e altera as listas de medidas. A
-aplicação usa hoje o catálogo de 2018.
-
-- **Recomendação:** autorizar o incremento A como trabalho próprio, antes e independentemente da
-  Educação Especial, com a leitura final das listas por quem valida.
-- **Se nada se fizer:** a partir de janeiro, as medidas novas continuam a ser registadas com as
-  designações e os níveis de 2018.
-
-### D2. A espinha: o acompanhamento — **Bloqueia C, D e E**
-
-Aprovar que o acesso a um aluno passe a ter uma segunda origem, o acompanhamento (ligação
-profissional–aluno com início, fim, autor e tipo de responsabilidade), reutilizando o aluno existente,
-em vez de papéis profissionais ou de turmas de apoio.
-
-- **Recomendação:** aprovar.
-- **Alternativas rejeitadas na análise:** turma de apoio como contentor (obriga a turma e disciplina
-  fictícias); papel «docente de Educação Especial» no utilizador (acesso por perfil, que o referencial
-  proíbe); segunda entidade de aluno (duplicação).
-
-### D3. Aluno sem turma na conta pessoal — **Bloqueia C**
-
-Permitir criar um aluno diretamente num acompanhamento, sem inscrição numa turma, contando para o
-limite de alunos ativos do plano.
-
-- **Recomendação:** aprovar.
-
-### D4. Identificação do aluno acompanhado numa conta pessoal — **Bloqueia C**
-
-O referencial reserva o contexto pessoal a «instrumentos não identificativos». As contas pessoais já
-guardam hoje alunos identificados das turmas do professor.
-
-- **Opções:** (a) nome, como nas turmas; (b) só pseudónimo ou iniciais, à escolha do professor, com o
-  nome opcional; (c) só pseudónimo, sem campo de nome.
-- **Recomendação:** (b) na primeira versão, sem qualquer campo clínico, e com a questão jurídica
-  fechada antes de se alargar.
-
-### D5. Quem atribui um acompanhamento numa instituição — **Condiciona C**
-
-- **Recomendação:** o responsável da organização, num único ponto de decisão, delegável mais tarde
-  quando as funções profissionais forem definidas. O profissional nunca pesquisa alunos da
-  organização.
-- **A decidir mais tarde:** a quem se delega (coordenação da equipa multidisciplinar, por exemplo).
-
-### D6. O que lê quem acompanha um aluno de turmas alheias — **Condiciona C**
-
-- **Recomendação para a primeira versão:** identificação mínima, turma e ano; medidas ativas e
-  adaptações à avaliação; e o que o próprio regista. Resultados, registos, comentários e caracterização
-  escritos pelos professores da turma **não**.
-- **A decidir mais tarde:** que mais se abre, por tipo de informação, e com que consentimento.
-
-### D7. O que os professores da turma veem do acompanhamento — **Condiciona D**
-
-- **Recomendação para a primeira versão:** nada, salvo que o aluno tem um apoio em determinado horário
-  (sem conteúdo). A partilha de conteúdo fica para a regra de colaboração.
-
-### D8. Titularidade do diário de intervenção — **Bloqueia D**
-
-- **Recomendação:** uma sessão com alunos é história do acompanhamento, com autor, e não é eliminada
-  com a conta do autor. Numa instituição pertence à instituição; numa conta pessoal, ao professor.
-  Notas privadas do professor continuam privadas e nunca se transferem.
-
-### D9. Texto sensível — **Condiciona C e D**
-
-- **Recomendação:** nenhum campo clínico nem de diagnóstico; orientação visível para descrever
-  funcionamento, necessidades e estratégias; campos novos cifrados; sem anexos na primeira versão;
-  avaliação de impacto e validação jurídica antes de qualquer dado de saúde.
-
-### D10. Navegação — **Condiciona C e E**
-
-- **Opções:** (a) sem menu novo: Alunos, Horário e Painel; (b) uma entrada «Acompanhamento».
-- **Recomendação:** (a) na primeira versão, a rever depois da validação com docentes.
-
-### D11. Linguagem da revisão das medidas — **Condiciona B**
-
-O referencial usa «eficaz / parcialmente eficaz / sem eficácia demonstrada». A aplicação usa, de
-propósito, linguagem de observação («Evolução favorável observada»).
-
-- **Recomendação:** manter a linguagem de observação e acrescentar a **decisão** como campo próprio e
-  opcional. Não renomear valores guardados.
-
-### D12. Módulo e planos — **Condiciona a publicação, não o desenvolvimento**
-
-As funcionalidades novas ficam atrás de uma chave de módulo própria. Os apoios dependem do horário,
-que pertence hoje ao módulo das aulas.
-
-- **A decidir pelo responsável do produto:** em que plano ficam o acompanhamento e os apoios. Até lá,
-  piloto por concessão à organização; os planos não mudam.
-
-### D13. Documentos do processo (RTP, PEI, PIT, PDI) — **Pode esperar**
-
-- **Recomendação:** não iniciar antes de existir regulamentação e validação jurídica do regime
-  transitório. Quando avançar: documento gerado dos registos, com designações vindas do enquadramento
-  legal, e aprovação interna nunca apresentada como assinatura.
-
-### D14. Âmbito das E14 e E15 — **Condiciona o roadmap**
-
-Estas designações não têm definição escrita no repositório. A arquitetura tratou-as como a
-**colaboração entre profissionais** (secção 1.3 de product-direction) e a **continuidade pedagógica e
-substituição de docentes** (secção 2), assentes na mesma espinha.
-
-- **A confirmar:** se é este o âmbito pretendido.
-
-### D15. Validação com docentes — **Condiciona D**
-
-- **Recomendação:** antes de fechar a especificação do diário, validar com dois ou três docentes de
-  Educação Especial, com um protótipo do registo da sessão no telemóvel. Indicar quem contactar.
+Orientação interna: documentação privada.
 
 ## O que não precisa de decisão
 
@@ -229,44 +113,9 @@ Decisões do responsável do produto de 2026-12-10, aplicadas na 0.238.0; sínte
 - **Fora desta fase:** documentos oficiais automáticos, documentação clínica, portal da família, LIA
   especializada, anexos e IA.
 
-### Propostas por decidir
+### Propostas em aberto
 
-1. **Contactos dos encarregados de educação.** Tabela própria do aluno, cifrada; leem só quem acompanha hoje e
-   o diretor de turma, escreve o responsável; não viaja no backup pessoal; apaga-se um ano letivo depois da
-   saída do aluno (§10.20, «Contactos dos encarregados de educação — proposta»).
-2. **Observadores das turmas a ler o perfil pedagógico e a caderneta**, sem escrever: uma linha nova da tabela
-   de leitura (na caderneta, só os registos «Professores do aluno»), nunca uma exceção na política (§10.20,
-   §10.22).
-3. **História das atividades extraescolares:** uma data de fim por atividade, em vez de apagar a retirada, se
-   se quiser saber que atividades o aluno teve num ano (§10.20).
-4. **Período de leitura do perfil depois do fim do ano letivo** para o professor de uma turma que se arquiva,
-   que hoje perde o acesso nesse dia (§10.20).
-5. **Número de objetivos «Por rever» para o responsável** da instituição na confirmação de «Terminar»: hoje vê
-   a frase sem número, porque gere a atribuição e não lê o que nela se registou (§10.19).
-6. **Leitura integral de objetivos anteriores de outros autores** por quem acompanha hoje o aluno: hoje lê só o
-   que foi partilhado com a turma (regra `GOALS_HISTORY`), e continua-os nessa medida (§10.19).
-7. **Delegação da reatribuição:** concessão própria, com prazo e revogável, do responsável a um membro (por
-   exemplo, a coordenação da Educação Especial); só gerir, nunca ler o conteúdo; auditada (§10.19, «Proposta
-   de delegação»).
-8. **Última escolha de partilha da caderneta por aluno**, em vez de uma só por autor na organização; é uma
-   consulta diferente, sem mudar o esquema (§10.22).
-9. **«Equipa de acompanhamento» sem acompanhante:** hoje o registo fica só com o autor (e o formulário di-lo);
-   pode impedir-se a escolha com uma regra de validação (§10.22).
-10. **Responsabilidade competente nos pedidos:** o primeiro a responder assume o pedido, e a sua
-    indisponibilidade fecha-o para os outros; pode preferir-se que fique aberto aos restantes (§10.23).
-11. **Lembretes de prazo dos pedidos:** o prazo pretendido é hoje só informação, sem lembretes nem avisos
-    (§10.23).
-12. **Pedidos externos numa instituição** (por exemplo, a um serviço de fora da escola), que nesta versão só
-    existem numa conta pessoal (§10.23).
-13. **Recursos referidos visíveis aos professores da turma:** o título e a ligação dos recursos de um objetivo
-    partilhado, por uma linha nova da tabela de leitura (§10.24).
-14. **Recursos partilhados de quem sai da instituição:** hoje continuam partilhados, com a autoria; podem deixar
-    de o ser ou passar a uma biblioteca institucional curada (§10.24).
-15. **Biblioteca institucional curada:** quem cura aprova recursos propostos pelos autores, copiados para um
-    registo da organização, numa secção «Biblioteca da escola» só de leitura (§10.24, «Proposta»).
-16. **Reposição de versões anteriores e cifra das sínteses:** antes de voltar a uma versão anterior à cifra
-    dos relatórios corre-se `lapis:reports-unseal`; as sínteses ficam cifradas, salvo com
-    `--include-syntheses` — confirmar este percurso como o de reposição (§10.21).
+Orientação interna: documentação privada.
 
 ---
 
@@ -298,9 +147,6 @@ Especial. Aprovada; descrita em [domain-model.md](domain-model.md) §10.11.
 - **Exportação pessoal e restauro.** O acompanhamento viaja com a lista (esquema v45); os ficheiros anteriores,
   com uma só, restauram-se como antes.
 
-### Proposta por decidir
+### Proposta em aberto
 
-1. **Reatribuir a quem já acompanha o aluno.** Hoje a reatribuição a um membro que já acompanha o aluno nesse
-   período é recusada, com a indicação de acrescentar as responsabilidades ao acompanhamento que ele já tem e
-   terminar o outro. Pode oferecer-se esse gesto num só passo («juntar as responsabilidades ao acompanhamento
-   de …»), mantendo os objetivos, as medidas e os registos de cada acompanhamento onde estão (§10.19).
+Orientação interna: documentação privada.

@@ -35,7 +35,7 @@ Decisões do responsável do produto, sobre as propostas deste documento.
 |---|---|
 | **E15-1** | **Aprovada com ajustamento.** Substituição temporária: o titular mantém a titularidade; reutilizam-se as permissões existentes, mas o **substituto é distinto do coprofessor**. O fim previsto é uma pendência; o **fim efetivo é a cessação dos acessos** do substituto, e pode marcar-se com antecedência. Implementada na 0.243.0 (sem início em data futura). |
 | **E15-2** | **Aprovada com ajustamento.** Substituição definitiva, com um **acesso temporário e delimitado** do anterior titular para a passagem de testemunho. Implementada na 0.243.0. |
-| **E15-3** | **Aprovada.** Implementada na 0.243.0 (a delegação fica por fazer). |
+| **E15-3** | **Aprovada.** Implementada na 0.243.0. |
 | **E15-4** | **Aprovada com ajustamento.** Distingue-se o **planeamento pessoal** do **planeamento pedagógico institucional da turma**; a continuidade não depende da disponibilidade do professor ausente; a privacidade, a autoria e a titularidade preservam-se. Na 0.243.0: classificação dos dados da turma e garantia de que nada pessoal passa ao substituto; a distinção do planeamento foi decidida depois (ver «Decisões de 2026-12-12 (depois da 0.244.0)»): as sequências ficam pessoais. |
 | **E15-5** | **Aprovada.** Implementada na 0.252.0 («Enquanto esteve ausente»). |
 | **E15-6** | **Aprovada.** Implementada na 0.244.0. |
@@ -44,15 +44,7 @@ Decisões do responsável do produto, sobre as propostas deste documento.
 
 ### Prioridades de execução
 
-1. **E14-2 e E14-7** — regras dos pedidos (0.241.0).
-2. **E14-1** — entrada «Colaboração», independente da área «Educação Especial e Inclusão» (0.242.0; a colaboração direta entre contas pessoais fica desenhada).
-3. **E15-1 a E15-4** — substituição temporária e definitiva, e o que o substituto lê.
-4. **E15-5 e E15-6** — regresso do titular e síntese de passagem de testemunho.
-5. **E14-3 a E14-5** — horário, calendário e concretização.
-6. **E15-7** — transmissão entre contas pessoais.
-
-O que é independente pode avançar em paralelo. A colaboração direta entre contas pessoais avalia-se, no
-seu enquadramento e nas suas condições, sem atrasar o resto. Esta ordem substitui a da secção 3.
+Orientação interna: documentação privada.
 
 ## Decisões de 2026-12-12 (depois da 0.244.0)
 
@@ -65,10 +57,6 @@ Decisões do responsável do produto sobre os pontos que a 0.243.0 e a 0.244.0 d
 | **Colaboração direta entre contas pessoais** (E14-1) | **Desenho aprovado, com ajustamentos** ([colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md)): a identificação do aluno é mínima e **editável**, e associar o pedido a um aluno **não é obrigatório**; os avisos por email não levam **conteúdo pedagógico nem dados de alunos**; os utilizadores do plano **Base podem propor alternativas**; quando se trabalha num contexto institucional **prefere-se o mecanismo institucional**, sem impedir a colaboração pessoal legítima; os **limites e a validade dos convites** definem-se na especificação. **Implementada na 0.254.0** (chave `LAPIS_PERSONAL_COLLABORATION_ENABLED`). **Decisão definitiva de 2026-12-13: ativação global**, sem a ativação faseada por concessões (revogada), destinada a profissionais legitimados a intervir no percurso educativo dos alunos, sem exigir conta institucional da escola, com as capacidades dos planos já aprovadas (Base recebe, responde e propõe alternativas; Pro convida e inicia). As condições de ativação — textos legais com as responsabilidades sobre os dados comunicados, frase de minimização na interface, denúncia pelo suporte, ensaio de fim de vida — ficaram cumpridas na 0.259.0; o procedimento está em [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md), secções 9 e 13. |
 | **Pacote «turma» entre contas pessoais** (E15-7, segunda fase) | **Adiado.** A primeira fase (só documentação) está feita desde a 0.244.0. |
 | **Pedidos externos numa instituição** (E14-9) | **Adiado.** |
-
-**Ordem de trabalho a seguir:** concluir as respostas ao contributo 2 da Educação Especial e Inclusão
-([educacao-especial-contributos-docentes.md](educacao-especial-contributos-docentes.md)); depois E15-5
-(«Enquanto esteve ausente»); depois E14-3 a E14-5 (horário, calendário e concretização).
 
 ## 1. E14 — Articulação entre profissionais
 
@@ -147,12 +135,11 @@ pedido é sempre sobre um aluno.
 | Substituição definitiva | Feito (0.243.0) | Passagem de titularidade numa turma que tem professor, pelo responsável da organização; «Turmas a Reatribuir» para as que ficaram sem professor |
 | Histórico dos profissionais envolvidos | Feito (0.240.0) | Histórico da responsabilidade pela turma: quem, com que papel, de quando a quando e porquê; não é regra de acesso |
 | Início e fim da responsabilidade | Feito (0.243.0) | Registados quando acontecem; nas substituições, o fim previsto é uma pendência e o fim efetivo é o último dia de acesso |
-| Substituição temporária | Feito (0.243.0) | Página «Substituições» do responsável da organização; o substituto identifica-se como «Substituto(a)» e o titular mantém o acesso. Fica por fazer o início numa data futura |
+| Substituição temporária | Feito (0.243.0) | Página «Substituições» do responsável da organização; o substituto identifica-se como «Substituto(a)» e o titular mantém o acesso. |
 | Substituição iniciada sem o professor ausente | Feito (0.243.0) | Iniciada pelo responsável da organização, sem nenhum gesto do professor ausente |
 | Regresso do titular | Feito (0.252.0) | Vista «Enquanto esteve ausente», derivada, durante a substituição e até 90 dias depois |
 | Síntese de passagem de testemunho | Feito (0.244.0) | Relatório «Passagem de testemunho», sem IA, a partir do que está registado |
 | Quatro categorias de informação | Parcial | Decididas por tipo de dado no acompanhamento (tabela de leitura); por atribuir aos dados da turma |
-| Transmissão segura no modelo pessoal | Por fazer | A exportação é por professor e não por turma; o restauro noutra conta existe, sem autoria, mas não é uma transmissão por turma |
 | Continuidade no acompanhamento individual | Feito (E13) | Painel «Continuidade», reatribuição com apoios «por agendar» (§10.19) |
 
 ### 2.2 Propostas e estado
@@ -207,13 +194,6 @@ enquadramento próprio para a passagem de dados de alunos entre duas contas pess
 todos desde a última atribuição; durante quanto tempo se mostra o nome de um antigo membro; se o
 histórico deve sobreviver à eliminação definitiva da turma.
 
-## 3. Ordem de execução proposta (substituída pelas prioridades de 2026-12-12)
+## 3. Ordem de execução
 
-1. **E14-2 e E14-7** — regras dos pedidos; pequenas, sem esquema novo.
-2. **E15-1 a E15-3** — substituição temporária e definitiva numa instituição, sobre o histórico já
-   existente e os papéis já existentes.
-3. **E15-6** — síntese de passagem de testemunho; serve os dois modelos.
-4. **E15-5** — «Enquanto esteve ausente».
-5. **E14-1** — colaboração fora da área de Educação Especial e Inclusão; depende da decisão de plano.
-6. **E14-3 a E14-5** — horário, calendário e concretização.
-7. **E15-7** — transmissão entre contas pessoais.
+Orientação interna: documentação privada.
