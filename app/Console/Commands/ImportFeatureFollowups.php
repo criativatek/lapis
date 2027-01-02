@@ -29,7 +29,7 @@ class ImportFeatureFollowups extends Command
         {--overwrite : Atualiza também o que já tem registo, só nos campos presentes no ficheiro}
         {--dry-run : Valida e conta, sem gravar}';
 
-    protected $description = 'Carrega o acompanhamento das funcionalidades de um ficheiro JSON local (motivos, decisões, o que ainda não está na aplicação).';
+    protected $description = 'Carregamento do acompanhamento das funcionalidades a partir de um ficheiro JSON local (motivos, decisões, o que ainda não está na aplicação).';
 
     public function handle(FeatureCatalog $catalog, RecordFeatureFollowup $record): int
     {
