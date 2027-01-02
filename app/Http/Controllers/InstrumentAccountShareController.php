@@ -85,7 +85,9 @@ class InstrumentAccountShareController extends Controller
 
         $this->shares->send($this->user($request), $instrument, (string) $validated['email'], $validated['message'] ?? null, (string) $validated['snapshot_hash']);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => self::sentMessage()]);
+        // Com os convites ligados a frase pede que se avise a pessoa: fica até ser fechada.
+        Inertia::flash('toast', ['type' => 'success', 'message' => self::sentMessage()]
+            + (MaterialSharing::invitationsEnabled() ? ['persistent' => true] : []));
 
         return back();
     }

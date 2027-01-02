@@ -269,6 +269,7 @@ class MaterialShareInvitationTest extends TestCase
 
         $this->assertCount(1, array_unique(array_map('serialize', $answers)), 'A resposta não pode dizer se o endereço tem conta.');
         $this->assertSame(InstrumentAccountShareController::sentMessage(), $answers[0][1]['message']);
+        $this->assertTrue($answers[0][1]['persistent']);
         $this->assertSame('Enviado. A pessoa pode ver a partilha na conta desse endereço; se não a tiver, pode receber um convite. Avise-a também: se criar conta com este endereço e o confirmar até 29/10/2026, a partilha aparece-lhe.', $answers[0][1]['message']);
 
         // Um convite, só para o endereço sem conta; o aviso habitual, só para a conta confirmada; nada à por confirmar.
