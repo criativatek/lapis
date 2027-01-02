@@ -1538,7 +1538,10 @@ class InstrumentController extends Controller
         $presenter = app(CrossAccountSharePresenter::class);
 
         return [
-            'accountSharingSummary' => ['count' => $shares->sentOf($user, $instrument)->count()],
+            // `invites_without_account` só existe com os convites a quem não tem conta ligados: sem a
+            // data, a página fica byte a byte como era.
+            'accountSharingSummary' => ['count' => $shares->sentOf($user, $instrument)->count()]
+                + (MaterialSharing::invitationsEnabled() ? ['invites_without_account' => true] : []),
             'accountSharing' => Inertia::optional(fn (): array => [
                 'shares' => $shares->sentOf($user, $instrument)
                     ->with('recipient:id,name')

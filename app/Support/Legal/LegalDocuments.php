@@ -5,6 +5,7 @@ namespace App\Support\Legal;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Commercial\CommercialOffer;
 use App\Support\Retention\RetentionPolicy;
+use App\Support\Sharing\MaterialSharing;
 
 /**
  * ⚠️ TEXTO TÉCNICO/FACTUAL — REQUER REVISÃO JURÍDICA ANTES DA DIVULGAÇÃO A
@@ -715,12 +716,12 @@ class LegalDocuments
         $privacyContact = self::contact('privacy_email');
 
         return [
-            'Se o endereço indicado por quem partilha um material pedagógico não corresponder a uma conta do Lapispro, enviamos a essa pessoa um único email de convite por partilha, com a única finalidade de lhe entregar a partilha. O convite não inclui a mensagem de quem partilha, o título do material nem qualquer conteúdo comercial.',
-            'O que o convite diz: o nome da conta de quem partilha; que a '.self::entity().' é a responsável por este tratamento; por que razão a pessoa recebe a mensagem; que o seu endereço foi indicado por quem partilha; e como recusar o convite. Num parágrafo próprio, diz que a pessoa se pode opor a este tratamento e pedir para não voltar a receber convites de partilha de materiais, e indica o contacto '.$privacyContact.'. Tem uma ligação para esta Política.',
+            'Se o endereço indicado por quem partilha um material pedagógico não corresponder a uma conta do Lapispro, podemos enviar a essa pessoa um único email de convite por partilha, com a única finalidade de lhe entregar a partilha. O convite não inclui a mensagem de quem partilha, o título do material nem qualquer conteúdo comercial.',
+            'O que o convite diz: o nome da conta de quem partilha ou, quando esse nome contém um contacto, um endereço de sítio ou outros carateres além de letras, espaços, apóstrofos, hífenes e pontos de abreviatura, ou tem mais de 80 carateres, a indicação genérica «Um utilizador do Lapispro»; que a '.self::entity().' é a responsável por este tratamento; por que razão a pessoa recebe a mensagem; que o seu endereço foi indicado por quem partilha; e como recusar o convite. Num parágrafo próprio, diz que a pessoa se pode opor a este tratamento e pedir para não voltar a receber convites de partilha de materiais, e indica o contacto '.$privacyContact.'. Tem uma ligação para esta Política.',
             'Não criamos conta a ninguém: o convite só pode ser aceite depois de a pessoa criar conta, por iniciativa própria, e confirmar esse mesmo endereço.',
             'Fundamento: o envio do convite assenta no interesse legítimo de quem partilha em fazer chegar o material a um colega e no nosso interesse legítimo em entregá-lo (artigo 6.º, n.º 1, alínea f) do Regulamento). Ponderámos esses interesses contra os direitos de quem recebe e limitámos o tratamento ao necessário: um único convite por partilha, sem conteúdo comercial, com o endereço guardado cifrado e apagado quando deixa de ser preciso.',
             'Recusar e opor-se: quem recebe um convite pode recusá-lo a partir do próprio email, sem criar conta, e pedir para não voltar a receber convites de partilha de materiais. Nesse caso guardamos apenas uma representação irreversível do endereço, para não lhe voltarmos a enviar convites de partilha, enquanto não nos pedir que a retiremos; não está definido um prazo automático de eliminação, e por isso não indicamos um. Pode também opor-se a este tratamento a qualquer momento, escrevendo para '.$privacyContact.'.',
-            'Conservação: um convite sem resposta expira ao fim de '.$limits['invitation_days'].' dias. O endereço é apagado quando o convite é aceite ou revogado e, nos restantes casos, no fim da validade; os convites que terminaram sem aceitação são eliminados por uma rotina diária '.$limits['purge_after_days'].' dias depois do fim da sua validade.',
+            'Conservação: um convite sem resposta expira ao fim de '.$limits['invitation_days'].' dias. O endereço é apagado quando o convite é aceite ou revogado e, nos restantes casos, no fim da validade; os convites que terminaram sem aceitação são eliminados por uma rotina diária '.$limits['purge_after_days'].' dias depois do fim da sua validade. Para evitar envios repetidos ou em excesso, guardamos durante '.max(MaterialSharing::invitationLimits()['window_days'], MaterialSharing::limits()['repeat_after_days']).' dias um código do endereço para onde o convite saiu, que não permite voltar a lê-lo.',
             'Direitos de quem recebe um convite: tem os direitos de acesso, retificação, apagamento, limitação do tratamento e oposição, que exerce escrevendo para '.$privacyContact.', e o direito de apresentar reclamação à Comissão Nacional de Proteção de Dados (CNPD). Se considerar um convite abusivo, pode comunicá-lo pelo mesmo contacto.',
         ];
     }

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Entitlements\Entitlements;
 use App\Support\InternalDemo\InternalDemo;
+use App\Support\Legal\PrivacyVersion;
 use App\Support\Privacy\BlindIndex;
 use Carbon\CarbonImmutable;
 use Throwable;
@@ -59,6 +60,36 @@ final class MaterialSharing
     }
 
     /**
+     * OS CONVITES A QUEM NÃO TEM CONTA estão ligados: a partilha está ligada e a versão dos textos legais
+     * que os descreve já vigora (`lapis.legal.material_sharing_invitations_effective_from`, que só vale
+     * com a da partilha também em vigor — PrivacyVersion). Não há outra chave: a data é o interruptor.
+     * Sem ela, a um endereço sem conta nada é enviado, e as páginas ficam como eram.
+     */
+    public static function invitationsEnabled(): bool
+    {
+        return self::enabled() && PrivacyVersion::describesMaterialSharingInvitations();
+    }
+
+    /**
+     * Os limites dos convites a quem não tem conta (`lapis.material_sharing.invitations`). Nenhum muda a
+     * resposta a quem envia: quando um trava, o convite não sai.
+     *
+     * @return array{per_day: int, pending: int, per_address: int, refusals: int, window_days: int}
+     */
+    public static function invitationLimits(): array
+    {
+        $limits = (array) config('lapis.material_sharing.invitations', []);
+
+        return [
+            'per_day' => (int) ($limits['per_day'] ?? 10),
+            'pending' => (int) ($limits['pending'] ?? 20),
+            'per_address' => (int) ($limits['per_address'] ?? 3),
+            'refusals' => (int) ($limits['refusals'] ?? 5),
+            'window_days' => (int) ($limits['window_days'] ?? 30),
+        ];
+    }
+
+    /**
      * A versão dos textos legais que descreve a partilha já vigora: há uma data
      * (`lapis.legal.material_sharing_effective_from`, AAAA-MM-DD, válida) e já chegou, no fuso da
      * aplicação. Sem ela não se envia nada. A mesma leitura que PrivacyVersion faz das outras datas.
@@ -88,6 +119,35 @@ final class MaterialSharing
     public static function emailHash(string $email): string
     {
         return BlindIndex::of('material-share:'.mb_strtolower(trim($email)));
+    }
+
+    /**
+     * O índice cego do endereço CANÓNICO de um convite a quem não tem conta: em minúsculas, sem o
+     * `+sufixo` da parte local e, no Gmail (`gmail.com`, `googlemail.com`), sem os pontos dela. É o que
+     * o pedido para não receber convites e o limite por endereço reconhecem: `ana+x@gmail.com` e
+     * `a.na@googlemail.com` são o mesmo endereço. Prefixo próprio: não se cruza com `emailHash`.
+     */
+    public static function invitationAddressHash(string $email): string
+    {
+        $email = mb_strtolower(trim($email));
+        $at = mb_strrpos($email, '@');
+
+        if ($at !== false) {
+            $local = mb_substr($email, 0, $at);
+            $domain = mb_substr($email, $at + 1);
+            // Um `+` no início da parte local não é um sufixo: fica.
+            $plus = mb_strlen($local) > 1 ? mb_strpos($local, '+', 1) : false;
+            $local = $plus === false ? $local : mb_substr($local, 0, $plus);
+
+            if (in_array($domain, ['gmail.com', 'googlemail.com'], true)) {
+                $local = str_replace('.', '', $local);
+                $domain = 'gmail.com';
+            }
+
+            $email = $local.'@'.$domain;
+        }
+
+        return BlindIndex::of('material-share-invitation:'.$email);
     }
 
     public static function inSupportSession(): bool

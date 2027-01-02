@@ -680,3 +680,85 @@ describe('ShareWithAccountForm, review fixes', () => {
         expect(heading.classes()).not.toContain('outline-none');
     });
 });
+
+function accountDescription(): string | undefined {
+    return [...document.body.querySelectorAll('p')]
+        .find((element) =>
+            element.textContent?.includes('Só a estrutura é partilhada'),
+        )
+        ?.textContent?.trim();
+}
+
+describe('ShareWithAccountForm, convites a quem não tem conta', () => {
+    it('keeps the dialog description exactly as before while the invitations are off', async () => {
+        const wrapper = mount(ShareInstrumentDialog, {
+            props: { instrumentUlid: 'INS', accountSummary: { count: 0 } },
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-testid="share-instrument"]').trigger('click');
+        await flushPromises();
+
+        // O texto da main, com o espaço depois do ponto («alunos. Com»).
+        expect(accountDescription()).toBe(
+            'Só a estrutura é partilhada; nenhum dado de alunos. Com qualquer professor com conta no Lapispro, de qualquer escola.',
+        );
+    });
+
+    it('keeps the account wording while the invitations are off', () => {
+        const wrapper = mount(ShareWithAccountForm, {
+            props: { instrumentUlid: 'INS' },
+        });
+
+        expect(wrapper.find('label').text()).toBe(
+            'E-mail da pessoa, com conta no Lapispro',
+        );
+        expect(
+            wrapper.find('[data-testid="account-share-email-hint"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper
+                .get('[data-testid="account-share-email"]')
+                .attributes('aria-describedby'),
+        ).toBeUndefined();
+    });
+
+    it('says the person may get an invitation without the message or the title', () => {
+        const wrapper = mount(ShareWithAccountForm, {
+            props: { instrumentUlid: 'INS', invitesWithoutAccount: true },
+        });
+
+        expect(wrapper.find('label').text()).toBe('E-mail da pessoa');
+        const hint = wrapper.get('[data-testid="account-share-email-hint"]');
+        expect(hint.text()).toContain(
+            'Sem conta, pode receber por e-mail um convite com o seu nome, sem a mensagem nem o título.',
+        );
+        expect(
+            wrapper
+                .get('[data-testid="account-share-email"]')
+                .attributes('aria-describedby'),
+        ).toBe(hint.attributes('id'));
+    });
+
+    it('no longer asks for an account in the dialog', async () => {
+        const wrapper = mount(ShareInstrumentDialog, {
+            props: {
+                instrumentUlid: 'INS',
+                accountSummary: { count: 0, invites_without_account: true },
+            },
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-testid="share-instrument"]').trigger('click');
+        await flushPromises();
+
+        expect(accountDescription()).toBe(
+            'Só a estrutura é partilhada; nenhum dado de alunos. Com qualquer professor, de qualquer escola.',
+        );
+        expect(
+            document.body.querySelector(
+                '[data-testid="account-share-email-hint"]',
+            ),
+        ).not.toBeNull();
+    });
+});

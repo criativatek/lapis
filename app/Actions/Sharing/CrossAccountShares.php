@@ -22,10 +22,11 @@ use App\Support\InternalDemo\InternalDemo;
 use App\Support\Sharing\InstrumentShareSnapshot;
 use App\Support\Sharing\MaterialSharing;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 use function Illuminate\Support\defer;
 
@@ -37,7 +38,8 @@ use function Illuminate\Support\defer;
  * SEM ENUMERAÇÃO. A resposta a «enviar» é sempre a mesma, exista ou não uma conta com o endereço,
  * com o email confirmado ou não, tenha bloqueado quem envia ou não. A procura da conta e o aviso
  * por email correm DEPOIS da resposta (`defer`), para que o tempo de resposta também não diga nada.
- * Nesta versão, a um endereço sem conta nada é enviado.
+ * A um endereço sem conta nada é enviado — exceto, com os convites ligados
+ * (MaterialSharing::invitationsEnabled), UM convite transacional por partilha (MaterialShareInvitations).
  *
  * UMA RECUSA NÃO SE COMUNICA: para quem enviou, a partilha fica «à espera de resposta» e expira.
  *
@@ -52,6 +54,7 @@ class CrossAccountShares
         private readonly AuditLog $audit,
         private readonly PersonalCollaborationNotifier $notifier,
         private readonly InstrumentShareSnapshot $snapshots,
+        private readonly MaterialShareInvitations $invitations,
     ) {}
 
     /**
@@ -170,9 +173,28 @@ class CrossAccountShares
             return $share;
         });
 
-        // Depois da resposta: procurar a conta e avisar. Quem envia nunca sabe se houve aviso.
+        // Depois da resposta: procurar a conta e avisar — ou, sem conta e com os convites ligados,
+        // convidar. Quem envia nunca sabe se houve aviso nem convite.
         $senderId = (int) $sender->getKey();
-        defer(function () use ($senderId, $email, $notify): void {
+        $shareId = (int) $share->getKey();
+        defer(function () use ($senderId, $shareId, $email, $notify): void {
+            try {
+                $invite = MaterialSharing::invitationsEnabled() && ! MaterialShareInvitations::addressHasAccount($email);
+            } catch (Throwable $exception) {
+                // Só ids e a classe: a mensagem de um erro da base de dados pode trazer o endereço.
+                Log::warning('Partilha sem aviso nem convite: erro ao procurar a conta do endereço.', ['share_id' => $shareId, 'exception' => $exception::class]);
+
+                return;
+            }
+
+            if ($invite) {
+                // A regra de não repetir é a do próprio convite: conta os convites que SAÍRAM, e não um
+                // envio anterior cujo convite foi retido (MaterialShareInvitations::withheldReason).
+                $this->invitations->deliver($shareId, $senderId, $email);
+
+                return;
+            }
+
             if ($notify) {
                 $this->notifier->notifyNow($this->deliverableRecipient($senderId, $email), PersonalCollaborationNotice::MaterialShared);
             }
@@ -196,6 +218,8 @@ class CrossAccountShares
                 'recipient_id' => $recipient->getKey(),
                 'responded_at' => now(),
                 'email' => null,
+                // O convite, se o houve, é de uso único.
+                'token_hash' => null,
             ])->save();
 
             $this->audit->recordPlatform('cross_account_share.accepted', $recipient, (string) __('Partilha de material aceite.'), [
@@ -219,7 +243,9 @@ class CrossAccountShares
                 'status' => CollaborationInvitationStatus::Declined,
                 'responded_at' => now(),
                 // O endereço e a fotografia ficam até ao fim da validade (`sweep`): é o que quem
-                // enviou lê na sua lista, e vê-los desaparecer diria que foi recusada.
+                // enviou lê na sua lista, e vê-los desaparecer diria que foi recusada. O convite, se o
+                // houve, continua a servir até ao fim da validade só para pedir que não se volte a
+                // escrever ao endereço (MaterialShareInvitations::respond).
             ])->save();
 
             $this->audit->recordPlatform('cross_account_share.declined', $recipient, (string) __('Partilha de material recusada.'), [
@@ -260,6 +286,7 @@ class CrossAccountShares
                 'email' => null,
                 'message' => null,
                 'snapshot' => null,
+                'token_hash' => null,
             ])->save();
 
             $this->audit->recordPlatform('cross_account_share.revoked', $sender, (string) __('Partilha de material retirada.'), [
@@ -422,13 +449,21 @@ class CrossAccountShares
         $expired = CrossAccountShare::query()
             ->where('status', CollaborationInvitationStatus::Pending->value)
             ->where('expires_at', '<=', now())
-            ->update(['status' => CollaborationInvitationStatus::Expired->value, 'email' => null, 'message' => null, 'snapshot' => null, 'updated_at' => now()]);
+            ->update(['status' => CollaborationInvitationStatus::Expired->value, 'email' => null, 'message' => null, 'snapshot' => null, 'token_hash' => null, 'updated_at' => now()]);
 
         CrossAccountShare::query()
             ->where('status', CollaborationInvitationStatus::Declined->value)
             ->where('expires_at', '<=', now())
-            ->where(fn (Builder $query) => $query->whereNotNull('email')->orWhereNotNull('snapshot')->orWhereNotNull('message'))
-            ->update(['email' => null, 'message' => null, 'snapshot' => null, 'updated_at' => now()]);
+            ->where(fn (Builder $query) => $query->whereNotNull('email')->orWhereNotNull('snapshot')->orWhereNotNull('message')->orWhereNotNull('token_hash'))
+            ->update(['email' => null, 'message' => null, 'snapshot' => null, 'token_hash' => null, 'updated_at' => now()]);
+
+        // O índice do endereço do convite só serve o limite por endereço e a regra de repetição: passado o
+        // mais longo dos dois prazos, apaga-se (minimização). O pedido para não receber fica noutra tabela.
+        $invitationLimits = MaterialSharing::invitationLimits();
+        CrossAccountShare::query()
+            ->whereNotNull('invitation_address_hash')
+            ->where('invited_at', '<=', now()->subDays(max($invitationLimits['window_days'], $limits['repeat_after_days'])))
+            ->update(['invitation_address_hash' => null, 'updated_at' => now()]);
 
         // Só as que NUNCA foram aceites (`recipient_id` nulo): o registo de uma partilha aceite — mesmo
         // retirada depois — conserva-se enquanto existirem as contas envolvidas, já sem conteúdo.
@@ -461,7 +496,7 @@ class CrossAccountShares
     {
         $sent = CrossAccountShare::query()
             ->where('sender_id', $user->getKey())
-            ->where(fn (Builder $query) => $query->whereNotNull('snapshot')->orWhereNotNull('email')->orWhereNotNull('message')->orWhereNotNull('email_hash')
+            ->where(fn (Builder $query) => $query->whereNotNull('snapshot')->orWhereNotNull('email')->orWhereNotNull('message')->orWhereNotNull('email_hash')->orWhereNotNull('token_hash')
                 ->orWhereIn('status', [CollaborationInvitationStatus::Pending->value, CollaborationInvitationStatus::Accepted->value]))
             ->get(['id', 'status']);
 
@@ -473,6 +508,8 @@ class CrossAccountShares
                 'email' => null,
                 'email_hash' => null,
                 'message' => null,
+                'token_hash' => null,
+                'invitation_address_hash' => null,
                 'updated_at' => now(),
             ] + ($ended ? ['status' => CollaborationInvitationStatus::Revoked->value, 'revoked_at' => now()] : []));
         }
@@ -481,8 +518,8 @@ class CrossAccountShares
         $received = CrossAccountShare::query()
             ->where('recipient_id', $user->getKey())
             ->where('sender_id', '!=', $user->getKey())
-            ->where(fn (Builder $query) => $query->whereNotNull('snapshot')->orWhereNotNull('message')->orWhereNotNull('email')->orWhereNotNull('email_hash'))
-            ->update(['snapshot' => null, 'message' => null, 'email' => null, 'email_hash' => null, 'updated_at' => now()]);
+            ->where(fn (Builder $query) => $query->whereNotNull('snapshot')->orWhereNotNull('message')->orWhereNotNull('email')->orWhereNotNull('email_hash')->orWhereNotNull('token_hash'))
+            ->update(['snapshot' => null, 'message' => null, 'email' => null, 'email_hash' => null, 'token_hash' => null, 'invitation_address_hash' => null, 'updated_at' => now()]);
 
         return ['sent' => $sent->count(), 'received' => $received];
     }
@@ -508,14 +545,23 @@ class CrossAccountShares
             return 0;
         }
 
-        CrossAccountShare::query()->whereKey($ids->all())->whereIn('status', $waiting)->update([
+        $ended = [
             'status' => CollaborationInvitationStatus::Revoked->value,
             'revoked_at' => now(),
             'email' => null,
             'message' => null,
             'snapshot' => null,
+            'token_hash' => null,
             'updated_at' => now(),
-        ]);
+        ];
+
+        // Ainda dentro da validade: terminam por causa da saída e não contam para a suspensão dos convites
+        // (não dependem de quem envia). As que já tinham terminado sem resposta (validade passada, à espera
+        // da rotina) já contavam, e continuam a contar.
+        CrossAccountShare::query()->whereKey($ids->all())->whereIn('status', $waiting)->where('expires_at', '>', now())
+            ->update($ended + ['ended_on_departure' => true]);
+        CrossAccountShare::query()->whereKey($ids->all())->whereIn('status', $waiting)->where('expires_at', '<=', now())
+            ->update($ended);
 
         $this->audit->record('cross_account_share.revoked_on_departure', null, $actor ?? $member, (string) __('Partilhas de elementos com outras contas, à espera de resposta, terminadas porque um membro deixou a escola.'), [
             'member_id' => (int) $member->getKey(),
@@ -533,13 +579,7 @@ class CrossAccountShares
      */
     private function fromActiveSenders(Builder $query): Builder
     {
-        return $query->whereExists(fn (QueryBuilder $senders) => $senders
-            ->selectRaw('1')
-            ->from('users')
-            ->whereColumn('users.id', 'cross_account_shares.sender_id')
-            ->whereNull('users.deactivated_at')
-            ->whereNull('users.anonymized_at')
-            ->whereNull('users.closure_requested_at'));
+        return $query->fromActiveSenders();
     }
 
     private function lockedVisibleTo(CrossAccountShare $share, User $recipient): CrossAccountShare
