@@ -46,13 +46,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Seguem até 30 aprendizagens, que o professor pode escolher ou deixar de fora, e o que fica de fora é dito.
 - Suficiência por domínio e por aprendizagem: «Evidência limitada», «A confirmar» ou «Evidência consistente». Quando os resultados sobem e descem, não se fala em progressão contínua.
 - A tabela, os nomes, os títulos e as datas não fazem parte do pedido enviado à IA.
+- O pedido desta análise passa a aparecer como «Análise da evolução pedida à IA».
 
 ### Interno (piloto; funcionalidade desligada)
 - Quem for indicado na configuração do servidor pode ter uma segunda organização, só com dados fictícios, para experimentar a análise individual na própria conta. Escolhe-se no seletor de organização, e uma faixa diz que se está nela; a conta continua a abrir na organização habitual.
 - Nessa organização só se gravam alunos «Fictícia N»/«Fictício N», não se convida nem se partilha, e nada conta nas métricas nem nos indicadores. Para as escolas, nada muda.
-
-### Registo de atividade
-- O pedido desta análise passa a aparecer como «Análise da evolução pedida à IA».
 
 ### Interno
 - Fica preparada, e desligada, a possibilidade de uma conta nomeada na configuração do servidor experimentar a análise individual (`LAPIS_AI_PILOT_*`). Enquanto não for expressamente permitido o contrário, só em turmas com alunos fictícios.
