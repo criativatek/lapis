@@ -22,13 +22,14 @@
             "depends_on": [],
             "gates": [
                 {
-                    "type": "switch",
-                    "config": "lapis.classroom.enabled"
+                    "type": "all_or_list",
+                    "config": "lapis.classroom.enabled",
+                    "list": "lapis.classroom.pilot_user_ids"
                 }
             ],
             "route": "classroom.index",
             "teacher": {
-                "path": "Painel do Professor → Aulas e Sumários → abrir a aula → Sala de Aula (só com o interruptor ligado)",
+                "path": "Menu → Sala de Aula; ou Aulas e Sumários → abrir a aula → Sala de Aula (só para quem a tem)",
                 "help_article": null,
                 "discovery": "high"
             },

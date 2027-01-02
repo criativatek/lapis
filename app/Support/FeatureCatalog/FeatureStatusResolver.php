@@ -273,7 +273,7 @@ class FeatureStatusResolver
 
         return $chosen > 0
             ? new GateResult(GateResult::PASS, "Aberta apenas a contas escolhidas ({$chosen}).", audience: 'pilot', switchedOn: true)
-            : new GateResult(GateResult::CLOSED, 'Fechada: nem aberta a todas, nem com contas escolhidas.');
+            : new GateResult(GateResult::CLOSED, 'Fechada: interruptor do servidor desligado e sem contas escolhidas.');
     }
 
     private function date(string $key): ?CarbonImmutable

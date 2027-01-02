@@ -150,7 +150,7 @@ trait ComparesOrganizationsTableByTable
      */
     private function rowsByTable(Organization $organization): array
     {
-        $tables = collect(Schema::getTables())->pluck('name')->reject(fn (string $table): bool => in_array($table, self::PLATFORM_TABLES, true))->sort()->values()->all();
+        $tables = collect(Schema::getTables(Schema::getCurrentSchemaName()))->pluck('name')->reject(fn (string $table): bool => in_array($table, self::PLATFORM_TABLES, true))->sort()->values()->all();
         $idsByTable = [];
         $rowsByTable = [];
 

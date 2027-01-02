@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.335.26] — 2027-01-01
+## [0.335.27] — 2027-01-02
 
 > **A administração da plataforma passa a ter uma vista das funcionalidades: o que existe, o que está disponível e o que está à espera.** Não muda nada para os professores e não liga nem desliga funcionalidades. Uma migração aditiva.
 
@@ -33,6 +33,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 - Backoffice > «Funcionalidades» (só administradores da plataforma): catálogo versionado, estado efetivo calculado pela própria aplicação com a explicação em linguagem corrente, indicadores, filtros, exportação CSV e ficha de cada funcionalidade.
 - Acompanhamento manual (situação, responsável, próximo passo, reapreciação, justificação, notas), auditado com o antes e o depois (`docs/gestao-de-funcionalidades.md`).
+
+## [0.335.26] — 2027-01-01
+
+> **Manutenção interna.** Sem migrações.
+
+### Interno
+- Sala de Aula (continua desligada): ensaio individual no servidor por `LAPIS_CLASSROOM_PILOT_USER_IDS` (ids de utilizador, só no `.env`). Menu, botão da aula e rotas fazem a mesma pergunta (`ClassroomAccess`); não se estende aos colegas da organização nem abre numa sessão de suporte. `CLASSROOM_ENABLED` passa a ser lida com `filter_var`.
+- Testes que fotografam a base passam a ler só as tabelas da base em uso (em MySQL com testes em paralelo, a listagem incluía as tabelas das outras bases).
 
 ## [0.335.25] — 2027-01-01
 

@@ -2,11 +2,24 @@
 
 O ecrã que o professor projeta na aula: temporizador, leitura individual, ambientes, frases, sinal sonoro e cortina. **Está desligado por omissão** (`CLASSROOM_ENABLED`, `config('lapis.classroom.enabled')`). Ligá-lo num ambiente é uma decisão do responsável, não um passo técnico.
 
+## Ensaio individual
+
+Com a flag desligada, `LAPIS_CLASSROOM_PILOT_USER_IDS` (ids de utilizador separados por vírgulas, só no `.env` do servidor) dá a Sala de Aula apenas a essas contas: entrada «Sala de Aula» no menu, botão na página da aula e rotas. A pergunta é uma só (`App\Support\Classroom\ClassroomAccess::allows()`).
+
+- Não se estende a colegas da mesma organização nem muda permissões: uma aula alheia continua a dar 404.
+- Numa sessão de suporte técnico não abre.
+- Não cria nem altera classificações ou registos; grava só as preferências e os textos do próprio professor.
+- Desliga-se tirando o id da lista (e repondo a cache de configuração: `php artisan config:cache`).
+
+## Projetor em ecrã duplicado
+
+Com o ecrã duplicado, a turma vê tudo o que o professor vê. A Sala de Aula não traz dados de alunos, mas **as páginas anteriores trazem-nos** (a página da aula mostra a assiduidade; o Painel pode mostrar nomes). Por isso: abrir a Sala de Aula **antes** de ligar ou destapar o projetor (ou com o Windows em «Apenas ecrã do PC», Win+P), e só depois duplicar. À saída, o ecrã neutro pede essa confirmação. Ligar o «Não incomodar» do Windows evita notificações do email e de outras aplicações.
+
 ## Desligada quer dizer inexistente
 
-- Todas as rotas (`sala-de-aula`, `sala-de-aula/preferencias`, `sala-de-aula/itens/*`) respondem **404** com a flag desligada. O middleware `classroom` (`EnsureClassroomEnabled`) corre antes da resolução dos parâmetros e da validação: um item que existe não se distingue de um que não existe.
-- A página da aula só mostra o botão «Sala de Aula» com a flag ligada (`classroom_url` é `null` desligada).
-- Não há entrada no menu lateral nem no Painel.
+- Todas as rotas (`sala-de-aula`, `sala-de-aula/preferencias`, `sala-de-aula/itens/*`) respondem **404** a quem não tem a Sala de Aula (flag desligada e fora da lista do ensaio). O middleware `classroom` (`EnsureClassroomEnabled`) corre antes da resolução dos parâmetros e da validação: um item que existe não se distingue de um que não existe.
+- A página da aula só mostra o botão «Sala de Aula» a quem a tem: flag ligada ou conta do ensaio individual (para os outros, `classroom_url` é `null`).
+- A entrada «Sala de Aula» do menu lateral (abaixo de «Aulas e Sumários») só existe para quem a tem; no Painel não há atalho.
 - `.env.example` nunca a liga.
 
 ## O que se projeta
@@ -64,7 +77,7 @@ Limpezas no navegador:
 - `reading` e `closing` são únicos por pessoa; no máximo 200 frases e 50 atividades (a 201.ª frase e a 51.ª atividade são recusadas logo na página, sem tirar nada da lista).
 - Cada criação leva uma chave aleatória (`client_key`): se a resposta se perder e o pedido se repetir, o servidor atualiza o item já criado em vez de o duplicar. «Eliminar» um item cuja criação ficou sem resposta apaga-o também no servidor.
 - «Retomar» um sumário ou TPC volta a fazer a verificação de dados pessoais (o texto pode ter mudado na aula), também quando a página volta com a cortina posta.
-- Pedidos JSON no grupo `web` (CSRF). Uma sessão de suporte não lê nem grava estes textos (a página recebe a conta vazia; as gravações dão 403).
+- Pedidos JSON no grupo `web` (CSRF). Uma sessão de suporte não lê nem grava estes textos: com a flag ligada, a página recebe a conta vazia e as gravações dão 403; no ensaio individual (flag desligada), todas as rotas dão 404.
 - As gravações levam `X-Classroom-Scope`, um HMAC **só da pessoa**: se outra pessoa entrou entretanto no mesmo navegador, o servidor recusa (409). Mudar de organização noutro separador não o invalida.
 - As posições das frases e atividades ficam fixas (uma nova recebe a seguinte); apagar ou acrescentar não regrava as outras. As frases mostram-se por ordem crescente, as atividades a mais recente primeiro.
 - Respostas perdidas: repetir uma criação com a mesma `client_key` aplica o conteúdo mais recente se ninguém lhe mexeu (revisão 1); se outro dispositivo já o alterou, 409. Um 409 que devolve o que a própria página enviou (a resposta perdeu-se) não é conflito: aprende-se a revisão e grava-se o mais recente.

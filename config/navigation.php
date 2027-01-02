@@ -37,6 +37,7 @@
 | demo_class: shown only while the demo class is switched on
 | (`lapis.demo_class_enabled`, read through RequireDemoClass::enabled() — the
 | same question the `demo-class` route middleware asks).
+classroom: shown only to whoever has the Sala de Aula (ClassroomAccess::allows()).
 |
 | THE `key` IS AN IDENTIFIER AND THE `label` IS COPY. Renaming a label changes
 | what a teacher reads; renaming a key would change a route, because
@@ -193,6 +194,9 @@ return [
                 // sidebar — presentation only, nothing about who may see it —
                 // and the board icon says «aula» before the label is read.
                 ['key' => 'lessons', 'label' => 'Aulas e Sumários', 'icon' => 'Presentation', 'module' => 'lessons', 'phase' => 5, 'description' => 'Registar aulas e sumários.', 'route' => 'lessons.index', 'built' => true, 'priority' => true],
+                // Só para quem tem a Sala de Aula (ClassroomAccess), a mesma pergunta das rotas:
+                // para os outros, o menu fica exatamente como estava.
+                ['key' => 'classroom', 'label' => 'Sala de Aula', 'icon' => 'Projector', 'module' => null, 'phase' => 5, 'route' => 'classroom.index', 'built' => true, 'classroom' => true, 'description' => 'O ecrã para projetar na aula: temporizador, leitura e cortina.'],
             ],
         ],
 

@@ -122,12 +122,21 @@ class FeatureManagementTest extends TestCase
     #[Test]
     public function a_switch_decides_between_off_and_available(): void
     {
-        config(['lapis.classroom.enabled' => false]);
+        config(['lapis.classroom.enabled' => false, 'lapis.classroom.pilot_user_ids' => []]);
         $this->assertSame('off', $this->statusFor('sala-de-aula')['state']);
         $this->assertStringContainsString('desligado', $this->statusFor('sala-de-aula')['explanation']);
 
         config(['lapis.classroom.enabled' => true]);
         $this->assertSame('experimental', $this->statusFor('sala-de-aula')['state']);
+    }
+
+    #[Test]
+    public function an_individual_trial_of_the_classroom_is_a_pilot(): void
+    {
+        config(['lapis.classroom.enabled' => false, 'lapis.classroom.pilot_user_ids' => [987654]]);
+
+        $this->assertSame('pilot', $this->statusFor('sala-de-aula')['state']);
+        $this->assertStringContainsString('(1)', $this->statusFor('sala-de-aula')['explanation']);
     }
 
     #[Test]
@@ -303,6 +312,7 @@ class FeatureManagementTest extends TestCase
             'lapis.support.github.repository' => $secrets[2],
             'lapis.ai.key' => $secrets[3],
             'lapis.higher_education.real_data_organizations' => [$secrets[4]],
+            'lapis.classroom.pilot_user_ids' => [$secrets[4]],
         ]);
 
         $this->actingAs($this->admin());
@@ -328,7 +338,7 @@ class FeatureManagementTest extends TestCase
     #[Test]
     public function saving_the_follow_up_is_audited_with_before_and_after_and_changes_no_access(): void
     {
-        config(['lapis.classroom.enabled' => false]);
+        config(['lapis.classroom.enabled' => false, 'lapis.classroom.pilot_user_ids' => []]);
         $admin = $this->admin();
 
         $this->actingAs($admin)->put('/admin/features/sala-de-aula/followup', $this->followup(['owner_label' => 'Equipa', 'next_step' => 'Ensaiar', 'review_on' => '2027-02-01']))
@@ -374,7 +384,7 @@ class FeatureManagementTest extends TestCase
     #[Test]
     public function the_two_highlighted_filters_and_the_search_narrow_the_list(): void
     {
-        config(['lapis.classroom.enabled' => false]);
+        config(['lapis.classroom.enabled' => false, 'lapis.classroom.pilot_user_ids' => []]);
         $this->actingAs($this->admin());
         $this->put('/admin/features/sala-de-aula/followup', $this->followup(['decision_state' => 'awaiting_decision']));
 
@@ -405,7 +415,7 @@ class FeatureManagementTest extends TestCase
     #[Test]
     public function a_justified_suspension_is_not_counted_as_forgotten_until_its_review_date(): void
     {
-        config(['lapis.classroom.enabled' => false]);
+        config(['lapis.classroom.enabled' => false, 'lapis.classroom.pilot_user_ids' => []]);
         $this->travelTo('2027-01-02 12:00:00');
         $this->actingAs($this->admin());
         $this->put('/admin/features/sala-de-aula/followup', $this->followup(['decision_state' => 'suspended', 'reason' => 'Aguarda ensaio', 'review_on' => '2027-06-01']));

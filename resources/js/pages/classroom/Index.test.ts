@@ -53,6 +53,37 @@ afterEach(() => {
 });
 
 describe('classroom/Index', () => {
+    it(
+        'sem aula diz como chegar ao sumário e ao TPC; com aula não diz nada',
+        { timeout: 20_000 },
+        async () => {
+            const without = mount(Index, {
+                props: { context: null, storage_scope: 'scope' },
+                attachTo: document.body,
+            });
+
+            await nextTick();
+            expect(
+                without.find('[data-test="classroom-no-lesson-hint"]').text(),
+            ).toBe(
+                'Para mostrar o sumário e o TPC, abra a Sala de Aula a partir da página da aula.',
+            );
+            without.unmount();
+
+            const withContext = mount(Index, {
+                props: { context, storage_scope: 'scope' },
+                attachTo: document.body,
+            });
+
+            await nextTick();
+            expect(
+                withContext
+                    .find('[data-test="classroom-no-lesson-hint"]')
+                    .exists(),
+            ).toBe(false);
+        },
+    );
+
     // O primeiro mount arranca a frio (o palco e os diálogos): com a suite em paralelo passa dos 5 s.
     it(
         'shows the lesson context and the summary only with a context',
