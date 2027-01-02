@@ -12,6 +12,7 @@ use App\Support\ExperimentalAreas\ExperimentalArea;
 use App\Support\ExperimentalAreas\ExperimentalAreaConditions;
 use App\Support\ExperimentalAreas\ExperimentalAreaPages;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
+use App\Support\PilotSandbox\PilotSandbox;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -41,6 +42,7 @@ class AdminExperimentalAccessController extends Controller
         $admin = $this->user($request);
         $requests = ExperimentalAccessRequest::query()
             ->withoutGlobalScope('organization')
+            ->whereNotIn('organization_id', PilotSandbox::organizationIds())
             ->with(['organization:id,ulid,name,owner_id,timezone', 'organization.owner:id,email', 'decider:id,name', 'declineLifter:id,name', 'capabilityGrant' => fn ($query) => $query->withoutGlobalScope('organization')])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->orderByDesc('id')
@@ -110,9 +112,9 @@ class AdminExperimentalAccessController extends Controller
                 'isOpen' => $area->isOpen((string) config('app.timezone')),
                 'closedReason' => self::closedReason($area),
                 'endsOn' => $area->endsAt((string) config('app.timezone'))?->setTimezone((string) config('app.timezone'))->format('d/m/Y'),
-                'pending' => ExperimentalAccessRequest::query()->withoutGlobalScope('organization')
+                'pending' => ExperimentalAccessRequest::query()->withoutGlobalScope('organization')->whereNotIn('organization_id', PilotSandbox::organizationIds())
                     ->where('module_key', $area->key())->where('status', ExperimentalAccessRequestStatus::Pending->value)->count(),
-                'lastPendingUlid' => ExperimentalAccessRequest::query()->withoutGlobalScope('organization')
+                'lastPendingUlid' => ExperimentalAccessRequest::query()->withoutGlobalScope('organization')->whereNotIn('organization_id', PilotSandbox::organizationIds())
                     ->where('module_key', $area->key())->where('status', ExperimentalAccessRequestStatus::Pending->value)->orderByDesc('id')->value('ulid'),
             ], ExperimentalAreas::all()),
         ]);
@@ -172,7 +174,7 @@ class AdminExperimentalAccessController extends Controller
             // O último pedido pendente que o operador tinha à vista: só se aprova até esse.
             'up_to' => ['required', 'string', 'max:26'],
         ]);
-        $upTo = ExperimentalAccessRequest::query()->withoutGlobalScope('organization')
+        $upTo = ExperimentalAccessRequest::query()->withoutGlobalScope('organization')->whereNotIn('organization_id', PilotSandbox::organizationIds())
             ->where('ulid', (string) $validated['up_to'])->where('module_key', (string) $validated['area'])->firstOrFail();
 
         $result = $this->decide->approveAllPending(ExperimentalAreas::for((string) $validated['area']), $this->user($request), $upTo->id);
@@ -228,7 +230,7 @@ class AdminExperimentalAccessController extends Controller
 
     private function find(string $ulid): ExperimentalAccessRequest
     {
-        return ExperimentalAccessRequest::query()->withoutGlobalScope('organization')->where('ulid', $ulid)->firstOrFail();
+        return ExperimentalAccessRequest::query()->withoutGlobalScope('organization')->whereNotIn('organization_id', PilotSandbox::organizationIds())->where('ulid', $ulid)->firstOrFail();
     }
 
     private function user(Request $request): User

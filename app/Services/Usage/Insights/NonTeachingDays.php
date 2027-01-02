@@ -3,6 +3,7 @@
 namespace App\Services\Usage\Insights;
 
 use App\Models\AcademicCalendarExceptionType;
+use App\Support\PilotSandbox\PilotSandbox;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -33,7 +34,7 @@ final class NonTeachingDays
 
         $organizationsOf = [];
         foreach (array_chunk($userIds, 500) as $chunk) {
-            foreach (DB::table('organization_memberships')->whereIn('user_id', $chunk)->get(['user_id', 'organization_id']) as $row) {
+            foreach (DB::table('organization_memberships')->whereIn('user_id', $chunk)->whereNotIn('organization_id', PilotSandbox::organizationIds())->get(['user_id', 'organization_id']) as $row) {
                 $organizationsOf[(int) $row->organization_id][] = (int) $row->user_id;
             }
         }

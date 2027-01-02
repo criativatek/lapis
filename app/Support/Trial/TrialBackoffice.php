@@ -251,6 +251,7 @@ final class TrialBackoffice
             ->whereNotNull('trials.ends_at')
             ->where('organizations.is_test_account', false)
             ->where('organizations.is_internal_demo', false)
+            ->whereNull('organizations.sandbox_of_user_id')
             ->whereNotIn('organizations.usage_classification', [UsageClassification::Test->value, UsageClassification::Internal->value]);
     }
 

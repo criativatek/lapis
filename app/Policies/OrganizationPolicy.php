@@ -45,7 +45,7 @@ class OrganizationPolicy
     {
         // A conta de demonstração interna não compra nada: nem pedido de pagamento, nem lugar de
         // Membro Fundador, nem alerta no Backoffice comercial (`InternalDemo`).
-        return $user->owns($organization) && ! $organization->isInternalDemo();
+        return $user->owns($organization) && ! $organization->isInternalDemo() && ! $organization->isPilotSandbox();
     }
 
     /**

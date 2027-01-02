@@ -43,6 +43,10 @@ class SetUsageClassification
                 throw ValidationException::withMessages(['classification' => (string) __('A conta de demonstração interna fica sempre em «Teste e demonstração».')]);
             }
 
+            if ($locked->isPilotSandbox() && $classification !== UsageClassification::Test) {
+                throw ValidationException::withMessages(['classification' => (string) __('A organização de ensaio fica sempre em «Teste e demonstração».')]);
+            }
+
             $previous = UsageClassification::from((string) ($locked->usage_classification ?? 'unclassified'));
 
             if ($previous === $classification) {

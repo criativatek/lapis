@@ -8,6 +8,7 @@ use App\Models\OrganizationInvitation;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\InternalDemo\InternalDemo;
+use App\Support\PilotSandbox\PilotSandbox;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -44,6 +45,7 @@ class CreateOrRenewOrganizationInvitation
 
         // A conta de demonstração interna não convida nem é convidada para organização nenhuma (`InternalDemo`).
         InternalDemo::assertIsolated('email', users: [$inviter], emails: [$email], organizations: [$organization]);
+        PilotSandbox::assertNotSandbox('email', $organization);
 
         $alreadyMember = $organization->members()
             ->whereRaw('lower(users.email) = ?', [$email])

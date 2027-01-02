@@ -6,6 +6,7 @@ use App\Actions\Commercial\RequestBankTransferPayment;
 use App\Models\PaymentStatus;
 use App\Models\SubscriptionPayment;
 use App\Support\InternalDemo\InternalDemo;
+use App\Support\PilotSandbox\PilotSandbox;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -52,7 +53,7 @@ class PendingTransferRequests
             ->where('status', PaymentStatus::Pending)
             ->where('provider', RequestBankTransferPayment::PROVIDER)
             // Nem os da conta de demonstração interna, que não é carteira (`InternalDemo`).
-            ->whereNotIn('organization_id', InternalDemo::organizationIds())
+            ->whereNotIn('organization_id', PilotSandbox::excludedOrganizationIds())
             ->orderBy('created_at')
             ->orderBy('id')
             ->get();

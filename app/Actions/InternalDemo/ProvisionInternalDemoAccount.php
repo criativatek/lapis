@@ -279,6 +279,30 @@ class ProvisionInternalDemoAccount
     }
 
     /**
+     * O mesmo cenário fictício noutra organização (a de ensaio, `ProvisionPilotSandbox`). Chamam-se
+     * dentro do `runFor` dela.
+     *
+     * @return array<string, bool>
+     */
+    public function fictitiousScenarioState(): array
+    {
+        return $this->scenarioState();
+    }
+
+    public function buildFictitiousScenario(User $teacher): void
+    {
+        $this->buildScenario($teacher);
+    }
+
+    /**
+     * @return array<string, int|string|null>
+     */
+    public function fictitiousScenarioIds(Organization $organization): array
+    {
+        return $this->ids($organization);
+    }
+
+    /**
      * @return array<string, bool>
      */
     protected function scenarioState(): array

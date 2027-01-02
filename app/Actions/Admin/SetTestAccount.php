@@ -62,6 +62,10 @@ class SetTestAccount
                 throw ValidationException::withMessages(['is_test_account' => (string) __('A conta de demonstração interna é sempre uma conta de teste.')]);
             }
 
+            if ($locked->isPilotSandbox() && ! $isTestAccount) {
+                throw ValidationException::withMessages(['is_test_account' => (string) __('A organização de ensaio é sempre de teste.')]);
+            }
+
             $previous = (bool) $locked->is_test_account;
             $note = $note === null ? null : (trim($note) === '' ? null : trim($note));
 

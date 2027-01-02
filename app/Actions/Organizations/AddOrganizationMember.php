@@ -5,6 +5,7 @@ namespace App\Actions\Organizations;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\InternalDemo\InternalDemo;
+use App\Support\PilotSandbox\PilotSandbox;
 use Illuminate\Support\Carbon;
 
 /**
@@ -30,6 +31,8 @@ class AddOrganizationMember
     {
         // A conta de demonstração interna fica sozinha na sua organização, e ninguém dela entra noutra (`InternalDemo`).
         InternalDemo::assertIsolated('email', users: [$user], organizations: [$organization]);
+        // A organização de ensaio tem um só membro, o dono (`PilotSandbox`).
+        PilotSandbox::assertNotSandbox('email', $organization);
 
         if ($organization->members()->whereKey($user->getKey())->exists()) {
             return false;

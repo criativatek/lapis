@@ -30,6 +30,8 @@ final class PersonProfiles
             $rows = DB::table('organization_memberships as m')
                 ->join('organizations as o', 'o.id', '=', 'm.organization_id')
                 ->whereIn('m.user_id', $chunk->values()->all())
+                // A organização de ensaio não marca a pessoa (`PilotSandbox`).
+                ->whereNull('o.sandbox_of_user_id')
                 ->orderBy('o.name')
                 ->get(['m.user_id', 'o.id as organization_id', 'o.name', 'o.usage_classification']);
 

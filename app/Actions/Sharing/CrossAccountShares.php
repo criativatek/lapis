@@ -19,6 +19,7 @@ use App\Support\Collaboration\ContactDetails;
 use App\Support\Collaboration\PersonalCollaborationNotice;
 use App\Support\Collaboration\PersonalCollaborationNotifier;
 use App\Support\InternalDemo\InternalDemo;
+use App\Support\PilotSandbox\PilotSandbox;
 use App\Support\Sharing\InstrumentShareSnapshot;
 use App\Support\Sharing\MaterialSharing;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,6 +75,8 @@ class CrossAccountShares
 
         // A conta de demonstração interna não partilha nem recebe (`InternalDemo`).
         InternalDemo::assertIsolated('email', users: [$sender], emails: [$email]);
+        // Nada sai da organização de ensaio (`PilotSandbox`).
+        PilotSandbox::assertNotSandbox('email', $instrument->organization()->first());
 
         $this->ensureWithinLimits($sender);
         $this->ensureMayRepeat($sender, $instrument, MaterialSharing::emailHash($email));
@@ -121,6 +124,7 @@ class CrossAccountShares
             // Depois dos bloqueios, como as outras leituras: a conta de demonstração interna não
             // partilha nem recebe, e um elemento dela também não sai (`InternalDemo`).
             InternalDemo::assertIsolated('email', users: [$sender], emails: [$email], organizations: [$organization]);
+            PilotSandbox::assertNotSandbox('email', $organization);
 
             $this->ensureWithinLimits($sender);
             $this->ensureMayRepeat($sender, $instrument, $hash);

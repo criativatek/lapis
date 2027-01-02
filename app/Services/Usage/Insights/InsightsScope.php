@@ -146,7 +146,9 @@ final class InsightsScope
             ->whereNull('u.usage_opted_out_at')
             ->whereNull('u.closure_requested_at')
             // A conta de demonstração interna não está em segmento nenhum (`InternalDemo`).
-            ->where('o.is_internal_demo', false);
+            ->where('o.is_internal_demo', false)
+            // Nem a organização de ensaio; a pessoa conta pela sua organização real.
+            ->whereNull('o.sandbox_of_user_id');
 
         $isStaff = fn (Builder $inner) => $inner
             ->where('u.is_platform_admin', true)

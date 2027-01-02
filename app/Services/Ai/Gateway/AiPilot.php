@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\Auth;
  * allowed only when every student in it is named as the demonstration names
  * them, with no photograph, birth date or school number; one that is not and
  * the class is refused. With `real_data`, only classes the person teaches.
+ *
+ * THE PERSON'S OWN SANDBOX (`PilotSandbox`) needs no organization id in the
+ * list, and `real_data` never applies to it.
  */
 class AiPilot
 {
@@ -40,8 +43,8 @@ class AiPilot
             return false;
         }
 
-        // Real data only in a class the person teaches and may write in.
-        if (config('lapis.ai.pilot.real_data') === true) {
+        // The sandbox never takes real data, say `real_data` what it may.
+        if (! $tenancy->get()->isPilotSandbox() && config('lapis.ai.pilot.real_data') === true) {
             /** @var User $user */
             $user = Auth::user();
 
@@ -72,9 +75,15 @@ class AiPilot
 
         $organization = $tenancy->get();
 
-        return $this->listed('user_ids', (int) $user->getKey())
-            && $this->listed('organization_ids', (int) $organization->getKey())
-            && (int) $organization->owner_id === (int) $user->getKey();
+        if (! $this->listed('user_ids', (int) $user->getKey())
+            || (int) $organization->owner_id !== (int) $user->getKey()) {
+            return false;
+        }
+
+        // The person's own sandbox, or an organization named in the list.
+        return $organization->isPilotSandbox()
+            ? (int) $organization->sandbox_of_user_id === (int) $user->getKey()
+            : $this->listed('organization_ids', (int) $organization->getKey());
     }
 
     private function listed(string $key, int $id): bool

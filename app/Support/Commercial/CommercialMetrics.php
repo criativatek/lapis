@@ -8,6 +8,7 @@ use App\Models\PaymentStatus;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionStatus;
 use App\Support\InternalDemo\InternalDemo;
+use App\Support\PilotSandbox\PilotSandbox;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -65,9 +66,9 @@ final class CommercialMetrics
      */
     public function accounts(): array
     {
-        $total = Organization::query()->where('is_internal_demo', false)->count();
+        $total = Organization::query()->where('is_internal_demo', false)->whereNull('sandbox_of_user_id')->count();
         $inForce = $this->effective->inForce()
-            ->reject(fn (OrganizationSubscription $subscription): bool => in_array((int) $subscription->organization_id, $this->internalDemoIds(), true));
+            ->reject(fn (OrganizationSubscription $subscription): bool => in_array((int) $subscription->organization_id, $this->excludedIds(), true));
 
         $byPlan = $inForce
             ->groupBy(fn (OrganizationSubscription $subscription): string => $subscription->plan->key)
@@ -103,7 +104,7 @@ final class CommercialMetrics
             'paying' => SubscriptionPayment::query()
                 ->withoutGlobalScope('organization')
                 ->revenue()
-                ->whereNotIn('organization_id', InternalDemo::organizationIds())
+                ->whereNotIn('organization_id', PilotSandbox::excludedOrganizationIds())
                 ->distinct()
                 ->count('organization_id'),
         ];
@@ -155,7 +156,7 @@ final class CommercialMetrics
         $currencies = SubscriptionPayment::query()
             ->withoutGlobalScope('organization')
             ->revenue()
-            ->whereNotIn('organization_id', InternalDemo::organizationIds())
+            ->whereNotIn('organization_id', PilotSandbox::excludedOrganizationIds())
             ->distinct()
             ->pluck('currency');
 
@@ -167,16 +168,16 @@ final class CommercialMetrics
     }
 
     /** @var list<int>|null */
-    private ?array $internalDemoIds = null;
+    private ?array $excludedIds = null;
 
     /**
-     * The internal demo organizations, read once per snapshot.
+     * The internal demo and pilot sandbox organizations, read once per snapshot.
      *
      * @return list<int>
      */
-    protected function internalDemoIds(): array
+    protected function excludedIds(): array
     {
-        return $this->internalDemoIds ??= array_values(InternalDemo::organizationIds()
+        return $this->excludedIds ??= array_values(PilotSandbox::excludedOrganizationIds()
             ->pluck('id')
             ->map(fn (mixed $id): int => (int) $id)
             ->all());
@@ -198,7 +199,7 @@ final class CommercialMetrics
         return SubscriptionPayment::query()
             ->withoutGlobalScope('organization')
             ->where('status', PaymentStatus::Paid)
-            ->whereNotIn('organization_id', InternalDemo::organizationIds())
+            ->whereNotIn('organization_id', PilotSandbox::excludedOrganizationIds())
             ->when($from !== null, fn (Builder $query) => $query->where('paid_at', '>=', $from))
             ->when($to !== null, fn (Builder $query) => $query->where('paid_at', '<=', $to));
     }

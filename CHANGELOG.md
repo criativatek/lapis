@@ -27,7 +27,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.335.27] — 2027-01-02
 
-> **Na análise individual, ainda só na demonstração interna, as conclusões passam a poder ser conferidas; na pauta, o contador diz «situações a verificar».** Fica preparado, e desligado, o convite de partilha a um professor sem conta. Duas migrações aditivas.
+> **Na análise individual, ainda só na demonstração interna, as conclusões passam a poder ser conferidas; na pauta, o contador diz «situações a verificar».** Ficam preparados, e desligados, o convite de partilha a um professor sem conta e a «organização de ensaio» do piloto, um espaço à parte, só com alunos fictícios. Três migrações aditivas.
 
 ### Pauta de Avaliação
 - O contador junto a «Preparar fecho» passa a dizer «situações a verificar». A mesma expressão aparece na leitura de preparação do fecho e no texto lido pelos leitores de ecrã. O que é contado não muda.
@@ -45,6 +45,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Suficiência por domínio e por aprendizagem: «Evidência limitada», «A confirmar» ou «Evidência consistente». Quando os resultados sobem e descem, não se fala em progressão contínua.
 - A tabela, os nomes, os títulos e as datas não fazem parte do pedido enviado à IA.
 
+### Piloto (desligado)
+- Quem for indicado na configuração do servidor pode ter uma segunda organização, só com dados fictícios, para experimentar a análise individual na própria conta. Escolhe-se no seletor de organização, e uma faixa diz que se está nela; a conta continua a abrir na organização habitual.
+- Nessa organização só se gravam alunos «Fictícia N»/«Fictício N», não se convida nem se partilha, e nada conta nas métricas nem nos indicadores. Para as escolas, nada muda.
+
 ### Registo de atividade
 - O pedido desta análise passa a aparecer como «Análise da evolução pedida à IA».
 
@@ -52,6 +56,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Fica preparada, e desligada, a possibilidade de uma conta nomeada na configuração do servidor experimentar a análise individual (`LAPIS_AI_PILOT_*`). Enquanto não for expressamente permitido o contrário, só em turmas com alunos fictícios.
 - Convites de partilha: data própria, `LAPIS_LEGAL_MATERIAL_SHARING_INVITATIONS_DATE`, vazia; o pedido para não receber regista-se com `lapis:material-share-opt-out`.
 - Migrações `2027_04_06_000100_create_material_share_opt_outs_table` e `2027_04_06_000200_add_invited_at_to_cross_account_shares`, aditivas.
+- Organização de ensaio: coluna `organizations.sandbox_of_user_id` (migração `2027_04_06_000100_add_sandbox_of_user_id_to_organizations`) e comandos `lapis:pilot-sandbox:create|verify|retire` (`docs/organizacao-de-ensaio.md`).
 
 ## [0.335.26] — 2027-01-01
 
