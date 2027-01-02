@@ -22,7 +22,7 @@ use Illuminate\Support\Collection;
 
 /**
  * O que muda, aluno a aluno, quando se corrige a cotação ou a configuração de
- * um elemento que já tem resultados (R7, DEC-RESP-20261225-L 13.2).
+ * um elemento que já tem resultados (R7, 13.2).
  *
  * Só LÊ. Quem mostra um estado hipotético (InstrumentBuilder::update) escreve-o
  * numa transação, lê aqui o «antes» e o «depois» com o motor de sempre e
@@ -162,7 +162,7 @@ class InstrumentChangeImpact
 
         $cohort = ClassCohort::enrollmentsFor($class);
         $outcomes = $this->calculator->forInstrumentCohort($class, $fresh, $cohort);
-        // «Neste elemento» é a CLASSIFICAÇÃO DO ELEMENTO (DEC-RESP-20261227-S): a pontuação obtida
+        // «Neste elemento» é a CLASSIFICAÇÃO DO ELEMENTO: a pontuação obtida
         // sobre a cotação aplicável, pela fonte única; os domínios continuam a ser os do motor.
         $points = (new InstrumentPointsSummary)->forInstrumentWithOutcomes(
             $fresh,

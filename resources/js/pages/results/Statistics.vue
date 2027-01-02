@@ -492,7 +492,7 @@ const CARD = `${card('plain')} p-5`;
 const stats = computed(() => props.statistics);
 
 /**
- * D-6 (DEC-RESP-20261225-L): «Faltou» com o número de alunos nessa situação. Uma linha por leitura, só
+ * D-6: «Faltou» com o número de alunos nessa situação. Uma linha por leitura, só
  * quando há alguém; os números vêm prontos do servidor e nenhuma média muda por eles.
  */
 const absenceLines = computed(() => {

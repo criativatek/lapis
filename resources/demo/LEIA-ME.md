@@ -51,7 +51,7 @@ desaparecerem, ajustam-se **os dados fictícios**, nunca o motor.
   (n.º 7), «não aplicável» na apresentação oral (n.º 12), elemento diagnóstico,
   classificações por registar no «Texto de opinião» (n.ºs 2, 4, 9 e 11) e
   níveis 1 a 5 (n.º 15 no nível 1, n.º 3 no nível 5).
-- **Bónus.** Por decisão do responsável, as células de bónus sem atribuição
+- **Bónus.** As células de bónus sem atribuição
   ficam vazias no exemplo original (contam como «por registar» e impedem a
   conclusão da correção, como na aplicação) e recebem, na variação «Concluir a
   correção», **valores fictícios explicitamente determinados** (0, e 2 pontos

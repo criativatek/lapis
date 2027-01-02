@@ -157,8 +157,7 @@ class SectionCatalogue
      *
      *   student / behaviour_attitude (comportamento e atitude, relatório individual)
      *                    é um juízo sobre a conduta de UM aluno concreto, com a
-     *                    observação livre do professor (decisão do responsável,
-     *                    22/12/2026). No relatório de turma a mesma secção descreve
+     *                    observação livre do professor (22/12/2026). No relatório de turma a mesma secção descreve
      *                    a turma e continua reescrevível. A composição, a consulta,
      *                    a edição manual, a impressão e a exportação ficam intactas.
      *

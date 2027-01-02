@@ -5,7 +5,7 @@ import TeachingLevelChoice from '@/components/teaching-levels/TeachingLevelChoic
 import { Button } from '@/components/ui/button';
 import type { TeachingLevels } from '@/types/navigation';
 
-// Primeiro acesso (DEC-RESP-20261226-P, ponto 3): nada vem escolhido, e há sempre saída.
+// Primeiro acesso (ponto 3): nada vem escolhido, e há sempre saída.
 defineOptions({
     layout: {
         title: 'Em que nível de ensino leciona?',

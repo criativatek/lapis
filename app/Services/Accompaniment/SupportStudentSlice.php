@@ -206,8 +206,7 @@ final class SupportStudentSlice
                         ])->all())
                         : [],
                     // Os próximos passos da sessão são do autor; quem acompanha o aluno
-                    // só os lê quando o autor os marcou como partilhados (decisão do
-                    // responsável do produto, incremento D).
+                    // só os lê quando o autor os marcou como partilhados (incremento D).
                     'next_steps' => $own || $session->share_next_steps ? $session->next_steps : null,
                 ];
             })

@@ -139,7 +139,7 @@ textos legais antes da ativação (secção 9).
 
 ## 6. Planos
 
-Segue a orientação comercial decidida (product-direction, 1.3), com as capacidades que já existem:
+Segue a distribuição pelos planos de product-direction, 1.3, com as capacidades que já existem:
 
 | Plano | Colaboração direta entre contas pessoais |
 |---|---|

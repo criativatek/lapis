@@ -31,7 +31,7 @@ autorizam a publicação: nenhuma funcionalidade da E13 é publicada sem autoriz
 | **D9** | **Informação sensível, com proteção reforçada desde o início.** Nesta primeira versão: sem campos clínicos; sem recolha de diagnósticos ou documentação de saúde como requisito funcional; sem anexos sensíveis; sem IA nos acompanhamentos; campos de texto protegidos; autorização contextual no servidor; sem exposição por pesquisas, notificações, relatórios, exportações ou registos técnicos. A ausência de campos clínicos não garante que o texto livre esteja isento de categorias especiais de dados: identificam-se as condições jurídicas e de avaliação de impacto necessárias antes de se permitir o tratamento efetivo dessa informação. |
 | **D10** | **Navegação: uma área própria, «Acompanhamento».** Reúne progressivamente a visão geral, os alunos acompanhados, os horários e apoios, o diário de intervenção, as medidas e adaptações relevantes, e a agenda e pendências. Integra-se na navegação existente, com a identidade visual do Lapispro, adapta-se às funções e permissões do profissional e não duplica informação nem componentes de Alunos, Horário e Painel. A Educação Especial é uma das suas principais utilizações, não a única. |
 | **D11** | **Revisão das medidas.** Distinguem-se observação, implementação, eficácia, adequação e decisão pedagógica fundamentada. Mantém-se a linguagem de observação existente e acrescentam-se os elementos necessários à decisão. Não se apresenta como demonstrada uma eficácia que não foi avaliada, e nenhuma decisão pedagógica é automática. |
-| **D12** | **Módulo e planos.** Os planos não mudam. O módulo disponibiliza-se pelos mecanismos de concessão existentes. |
+| **D12** | **Disponibilização.** Prepara-se a disponibilização experimental a colaboradores selecionados pelos mecanismos de concessão existentes. |
 | **D13** | **Documentação legal e pedagógica.** Não se implementa ainda a produção integral de RTP, PEI, PIT e PDI. A arquitetura fica preparada para a coexistência dos instrumentos e para a produção documental a partir da informação pedagógica existente. Não se criam modelos legais rígidos antes de confirmados os requisitos aplicáveis. |
 | **D14** | **Articulação E13, E14 e E15.** E13 é Educação Especial e Inclusão; E14, articulação entre profissionais; E15, continuidade pedagógica e substituição de docentes. As E14 e E15 têm orientações aprovadas em [product-direction.md](product-direction.md) (1.3 e secção 2), que se integram na arquitetura. Não são módulos independentes. |
 | **D15** | **Validação com docentes.** Prepara-se uma primeira versão adequada à validação por professores portugueses, incluindo docentes de Educação Especial, privilegiando o telemóvel e a rapidez dos registos, com cenários de validação simples. A indisponibilidade imediata dos docentes não impede a implementação já aprovada. Não se contactam terceiros sem autorização. |
@@ -86,7 +86,7 @@ autorização própria.
 
 ## Adenda de 2026-12-10
 
-Decisões do responsável do produto de 2026-12-10, aplicadas na 0.238.0; síntese em
+Decisões de produto de 2026-12-10, aplicadas na 0.238.0; síntese em
 [product-direction.md](product-direction.md) 8.10. As referências «§10.x» são do
 [modelo de domínio](domain-model.md).
 
@@ -121,7 +121,7 @@ Orientação interna: documentação privada.
 
 ## Adenda de 2026-12-12 — responsabilidades múltiplas
 
-Decisão do responsável do produto de 2026-12-12, a partir da utilização do módulo por docentes de Educação
+Decisão de produto de 2026-12-12, a partir da utilização do módulo por docentes de Educação
 Especial. Aprovada; descrita em [domain-model.md](domain-model.md) §10.11.
 
 | # | Decisão |

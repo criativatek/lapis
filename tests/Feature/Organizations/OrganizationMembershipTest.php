@@ -233,7 +233,7 @@ class OrganizationMembershipTest extends TestCase
         Mail::fake();
         app(CurrentOrganization::class)->runFor(
             $organization,
-            fn () => app(CreateOrRenewOrganizationInvitation::class)->invite($organization, $owner, 'joaquim@escola.pt'),
+            fn () => app(CreateOrRenewOrganizationInvitation::class)->invite($organization, $owner, 'convidado@escola.test'),
         );
         $token = null;
         Mail::assertSent(OrganizationInvitationMail::class, function ($mail) use (&$token) {
@@ -242,7 +242,7 @@ class OrganizationMembershipTest extends TestCase
             return true;
         });
 
-        $invitedMember = User::factory()->create(['email' => 'joaquim@escola.pt']);
+        $invitedMember = User::factory()->create(['email' => 'convidado@escola.test']);
         $this->actingAs($invitedMember)->get("/invitations/{$token}")->assertRedirect(route('dashboard'));
         $this->assertTrue($organization->members()->whereKey($invitedMember->id)->exists());
 

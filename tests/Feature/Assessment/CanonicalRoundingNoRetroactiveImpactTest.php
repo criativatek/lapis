@@ -46,7 +46,7 @@ use Tests\Support\Assessment\CalculationEngineV11;
 use Tests\TestCase;
 
 /**
- * D-3 (DEC-RESP-20261225-L) sem impacto retroativo: o arredondamento a seis casas não toca no que
+ * D-3 sem impacto retroativo: o arredondamento a seis casas não toca no que
  * já foi confirmado nem nos momentos consolidados, e só muda as propostas abertas que estão num
  * limite — para cima.
  *

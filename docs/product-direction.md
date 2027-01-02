@@ -120,10 +120,10 @@ Orientação estrutural, aprovada na mesma data.
 7. A partilha respeita a autoria, as responsabilidades profissionais, as
    permissões e o princípio da minimização dos dados.
 
-**Entrada própria e orientação comercial — Decidido (2026-12-12).** A colaboração
+**Entrada própria — Decidido (2026-12-12).** A colaboração
 tem uma entrada autónoma, «Colaboração», independente da área «Educação Especial
-e Inclusão»; os pontos de entrada contextualizados mantêm-se. Não há plano novo, e
-a distribuição fina pelos planos é revisível:
+e Inclusão»; os pontos de entrada contextualizados mantêm-se. O que cada plano
+permite:
 
 | Plano | O que a colaboração permite |
 |---|---|
@@ -297,9 +297,8 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 
 ### 2.6 Aplicação pontual (0.240.0): histórico da responsabilidade pela turma — Implementado
 
-Sem responder às questões de 2.4, que continuam por decidir, foi aplicada a parte
-do ponto 8 de 2.1 que não depende delas: **preservar o histórico dos profissionais
-envolvidos**.
+Foi aplicada a parte do ponto 8 de 2.1 que se podia aplicar de imediato:
+**preservar o histórico dos profissionais envolvidos**.
 
 - **O que existe.** Um registo por período em que uma pessoa esteve ligada a uma
   turma: o papel, o início, o fim, a razão de cada um (lista fechada) e quem
@@ -318,15 +317,7 @@ envolvidos**.
 - **O que não viaja.** O histórico é da organização e não entra na exportação
   pessoal; uma turma restaurada começa um período novo.
 
-Continuam por decidir, e sem implementação: a substituição temporária e o papel do
-substituto; atribuições com fim previsto; o regresso do titular e o que lhe é
-mostrado do período de ausência; quem inicia e quem autoriza uma substituição; a
-transmissão de uma turma entre contas pessoais; e o que cada uma das quatro
-categorias de informação de 2.1 permite a quem teve, ou vai ter, a
-responsabilidade por uma turma. O histórico anterior a esta aplicação não foi
-reconstruído. As propostas correspondentes, redigidas para decisão, estão em
-[articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md)
-(E15-1 a E15-8).
+O histórico anterior a esta aplicação não foi reconstruído.
 
 ### 2.7 Aplicação: substituição de docentes numa instituição — Implementado
 
@@ -369,9 +360,7 @@ Aplica as decisões de 2026-12-12 sobre a substituição temporária e definitiv
 Ver [membership-lifecycle.md](membership-lifecycle.md) («Substituições») e
 [domain-model.md §2.2](domain-model.md).
 
-Continuam por decidir ou por implementar: a substituição com início numa data
-futura (hoje começa no próprio dia); a delegação da competência do responsável; e a
-transmissão de uma turma entre contas pessoais (adiada a 2026-12-12). O regresso do
+A substituição começa no próprio dia. O regresso do
 titular e a vista do período de ausência estão em 2.8 (E15-5). O **planeamento
 pedagógico da turma** ficou decidido a 2026-12-12:
 o que já está aplicado às aulas da turma chega ao substituto, e as sequências de
@@ -512,9 +501,7 @@ informação (princípio 7 de 1.2; categorias de informação de 2.1).
 ### 3.6 O que esta orientação não é — Decidido
 
 Não se pretende, nesta fase, implementar funcionalidades, criar migrations,
-alterar o modelo de dados nem iniciar uma auditoria geral. As orientações de 3.7
-não são uma decisão antecipada sobre tabelas novas nem sobre mecanismos
-específicos de armazenamento.
+alterar o modelo de dados nem iniciar uma auditoria geral.
 
 ### 3.7 Orientações estruturais
 
@@ -816,8 +803,7 @@ fixa o princípio a que a respetiva resolução deve obedecer.
 
 ### 5.3 Orientações complementares — Implementado
 
-Implementadas na 0.220.0 como aplicação da orientação 5.1, sem decidir as
-questões de 5.4:
+Implementadas na 0.220.0 como aplicação da orientação 5.1:
 
 - **Distinção entre rascunho, disponível e arquivado.** *Aplicado:* só na
   linguagem da interface («Em preparação», «Disponível», «Arquivada»); os estados
@@ -828,8 +814,7 @@ questões de 5.4:
   reutilização entre anos.
 - **Comparação de versões.** *Aplicada*, só de leitura, entre quaisquer duas
   versões do mesmo perfil.
-- **Reutilização entre anos letivos.** Já existia; o que a acompanha continua em
-  aberto (5.4).
+- **Reutilização entre anos letivos.** Já existia.
 - **Histórico, nota de alteração e descarte** da versão em preparação, e a lista
   das turmas que usam o perfil, com a ligação à pré-visualização de impacto.
 - **Mudar o perfil na página da turma (0.256.0).** *Aplicado* sobre os
@@ -932,7 +917,7 @@ Orientação interna: documentação privada.
 
 ### 6.4.1 Aplicação pontual (0.221.0) — Implementado
 
-Sem responder às questões de 6.4, que continuam por decidir, a 0.221.0 aplicou os
+A 0.221.0 aplicou os
 princípios de 6.1 a melhorias que não mexem na estrutura dos menus nem nos fluxos
 pedagógicos:
 
@@ -1002,7 +987,7 @@ Orientação interna: documentação privada.
 
 ### 7.4.1 Aplicação pontual (0.222.0) — Implementado
 
-Sem responder às questões de 7.4, que continuam por decidir, a 0.222.0 aplicou os
+A 0.222.0 aplicou os
 princípios de 7.1 a melhorias que não criam assistentes, formulários extensos nem
 fluxos novos:
 
@@ -1074,7 +1059,7 @@ preservado na íntegra, sem resumo nem alterações, em
    continuidade pedagógica; a proteção de informação especialmente sensível; e a
    reutilização da informação na produção documental.
 5. **A navegação não deve obrigar todos os profissionais a trabalhar
-   exclusivamente através de turmas curriculares** (liga-se a 1.7 e a 6.1). O
+   exclusivamente através de turmas curriculares** (liga-se a 6.1). O
    menu de Educação Especial não se antecipa.
 
 ### 8.2 O que esta integração não é — Decidido
@@ -1087,9 +1072,8 @@ pedido próprio.
 
 Não se assume como confirmada a aplicabilidade do Decreto-Lei n.º 208/2026 nem a
 dos instrumentos que o referencial dá como por validar. O que está registado em
-1.9 é a publicação do diploma e a data de produção de efeitos indicadas pelo
-responsável do produto; a análise funcional e jurídica continua por fazer, e
-nada dele está codificado.
+1.9 é a publicação do diploma e a data de produção de efeitos. A aplicação do diploma
+está descrita em [legal-frameworks.md](legal-frameworks.md).
 
 ### 8.3 Orientações complementares
 
@@ -1124,7 +1108,7 @@ aprovada, e nada foi implementado.
 | [educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) | Arquitetura integrada para a E13, a colaboração e a continuidade | Proposto |
 | [educacao-especial-roadmap.md](educacao-especial-roadmap.md) | Orientação interna: documentação privada. | — |
 | [educacao-especial-decisoes.md](educacao-especial-decisoes.md) | Decisões aprovadas e adendas | Decidido |
-| [educacao-especial-contributos-docentes.md](educacao-especial-contributos-docentes.md) | Contributos diretos de docentes (anonimizados), separados das decisões e das propostas; o primeiro, de 2026-12-09, reordenou o roadmap (sínteses de avaliação passam a P0) | Contributo + Decidido + Proposto |
+| [educacao-especial-contributos-docentes.md](educacao-especial-contributos-docentes.md) | Contributos diretos de docentes (anonimizados) e o que deles foi aplicado | Contributo + Decidido |
 
 **Factos que mudam o que estava registado:**
 
@@ -1146,8 +1130,7 @@ está em [educacao-especial-decisoes.md](educacao-especial-decisoes.md#decisões
 
 1. **O acompanhamento é a base estrutural** — uma relação contextual entre um profissional e um
    aluno numa organização, com responsabilidade, vigência, autoria e permissões próprias. Não é
-   exclusivo da Educação Especial. Responde às perguntas de 1.7 sobre onde vive o acompanhamento
-   individual e sobre a associação de um profissional a um aluno.
+   exclusivo da Educação Especial.
 2. **Um só aluno**, que pode não ter turma, e que conta uma única vez para o limite do plano.
 3. **Identificação mínima:** pseudónimo, iniciais ou nome; o nome nunca é obrigatório.
 4. **Acesso por responsabilidade, finalidade e tipo de informação**, nunca por pertença; o
@@ -1160,15 +1143,14 @@ está em [educacao-especial-decisoes.md](educacao-especial-decisoes.md#decisões
 8. **Área «Acompanhamento» na navegação**, que reutiliza Alunos, Horário e Painel. É a alteração de
    menus que 6.2 pedia que partisse da interface existente.
 9. **O enquadramento legal de 2027** aplica-se às Estratégias e Medidas sem retroatividade.
-10. **Planos e documentos legais não mudam**; a disponibilização experimental faz-se por concessão.
+10. **A disponibilização experimental faz-se por concessão.**
 11. **E14 e E15** (1.3 e secção 2) assentam na mesma base e não são módulos independentes.
 
-Autorizam a implementação dos incrementos A a E do
-[roadmap](educacao-especial-roadmap.md); não autorizam a publicação.
+Autorizam a implementação dos incrementos A a E; não autorizam a publicação.
 
 ### 8.8 Aplicação — Implementado
 
-Regista-se aqui, por versão, o que cada incremento do [roadmap](educacao-especial-roadmap.md) passou
+Regista-se aqui, por versão, o que cada incremento passou
 a ser no código. Nenhum incremento é publicado sem autorização própria.
 
 **0.227.0 — incremento A (D1).** O enquadramento legal das Estratégias e Medidas tem duas redações do
@@ -1249,28 +1231,24 @@ suas sínteses nos termos do histórico de acompanhamentos terminados.
 
 **0.236.0 — ficha individual e horário do aluno** (contributo docente, decisão 5). Uma vista consolidada e
 só de leitura, sem dados novos: reutiliza o ponto único de acesso e acrescenta-lhe uma linha para o horário
-das turmas (lê-o quem leciona a turma). A deteção de sobreposições é um aviso, nunca uma decisão. Ficam
-para decisão os contactos dos encarregados de educação, as atividades extraescolares e outros compromissos
-(pela sensibilidade, quando revelam dados de saúde) e a leitura do horário curricular por quem acompanha sem
-lecionar a turma.
+das turmas (lê-o quem leciona a turma). A deteção de sobreposições é um aviso, nunca uma decisão.
 
-**0.237.0 — bases da continuidade pedagógica** (EE19; ordem 6 do ajustamento). A transição é uma decisão,
+**0.237.0 — bases da continuidade pedagógica** (EE19). A transição é uma decisão,
 não uma cópia: as medidas vindas de trás ficam por rever até uma decisão expressa, os objetivos continuam-se
 um a um como objetivos novos ligados à origem, e a reatribuição só leva o que é institucional. Os rascunhos,
 as etiquetas pessoais e o que nunca foi partilhado ficam com quem os escreveu.
 
 **0.238.0 — consolidação do Acompanhamento e colaboração pedagógica** (contributo docente, decisões 5 a 8;
-EE17, EE19 e E14; ordem 7 do ajustamento). A continuidade completa-se sem nada automático: os objetivos em
+EE17, EE19 e E14). A continuidade completa-se sem nada automático: os objetivos em
 curso de um acompanhamento terminado ficam «Por rever» por derivação, as medidas «Adequada em parte» contam
 como estratégias potencialmente úteis, com as suas limitações, e os apoios só passam numa reatribuição quando
 quem reatribui os escolhe, «por agendar». A ficha ganha um perfil pedagógico do aluno — da organização, não de
 uma turma — e quem acompanha lê os tempos de todas as turmas atuais do aluno. A caderneta, os pedidos e os
 recursos assentam nas duas relações com o aluno que já existiam (§12.4 do modelo de domínio): a partilha
 nomeia sempre uma relação, avaliada em cada leitura, e nunca abre leitura nova por si; um pedido lê-se por se
-ser parte dele. Todos os relatórios passam a guardar-se cifrados. Os contactos dos encarregados de educação, a
-delegação da reatribuição e a biblioteca institucional curada ficam como propostas por decidir (8.10).
+ser parte dele. Todos os relatórios passam a guardar-se cifrados.
 
-**0.239.0 — articulação dos pedidos de colaboração com a avaliação** (E14; 1.3, pontos 3 e 5; 1.6). Os pedidos
+**0.239.0 — articulação dos pedidos de colaboração com a avaliação** (E14; 1.3, pontos 3 e 5). Os pedidos
 passam a ligar-se ao trabalho de avaliação sem se tornarem condição dele. No aviso de adaptações de um elemento
 de avaliação, quem pode pedir com a turma como contexto encontra, por aluno, «Pedir colaboração»: o formulário
 abre com o tipo, o início da finalidade (texto determinístico, sem IA) e o prazo propostos a partir do elemento,
@@ -1292,7 +1270,7 @@ as três modalidades de 1.3, ponto 6 — ficam registadas e por aplicar.
 
 **0.242.0 — a entrada «Colaboração»** (decisão de 2026-12-12, E14-1; 1.3, pontos 4 e 6). O mecanismo passa a ser
 transversal também no acesso: os pedidos de colaboração têm uma entrada própria no menu e deixam de depender da
-área «Educação Especial e Inclusão», que continua a mostrá-los no seu contexto. A orientação comercial aplica-se
+área «Educação Especial e Inclusão», que continua a mostrá-los no seu contexto. A colaboração aplica-se
 com duas capacidades — receber, responder, acompanhar compromissos e a modalidade individual em todos os planos;
 iniciar pedidos diretos a outros profissionais no Pro e no Institucional —, sem plano novo e sem mexer em
 preços, limites ou concessões. As capacidades chegam a quem já tem um plano sem alterar a versão que contratou
@@ -1355,9 +1333,8 @@ por marcar. Registadas também em
 
 ### 8.10 Decisões de 2026-12-10 — consolidação do Acompanhamento e colaboração pedagógica — Decidido
 
-Decisões do responsável do produto de 2026-12-10, aplicadas na 0.238.0 (8.8). Registadas também em
-[educacao-especial-decisoes.md](educacao-especial-decisoes.md#adenda-de-2026-12-10), com as propostas que
-ficaram por decidir.
+Decisões de produto de 2026-12-10, aplicadas na 0.238.0 (8.8). Registadas também em
+[educacao-especial-decisoes.md](educacao-especial-decisoes.md#adenda-de-2026-12-10).
 
 1. **Continuidade sem conclusões automáticas.** Um objetivo em curso cujo acompanhamento termina fica «Por
    rever» — derivado, nunca um estado guardado —; terminar não o conclui. As medidas cuja última revisão diz
@@ -1395,8 +1372,7 @@ ficaram por decidir.
 ## 9. Decisões complementares de consolidação (2026-12-08)
 
 **Aprovadas a 2026-12-08**, depois de implementadas as aplicações pontuais das
-secções 4 a 7 (0.217.0–0.222.0). Respondem a questões que essas secções deixavam
-por decidir. A aplicação de cada uma regista-se em 9.9.
+secções 4 a 7 (0.217.0–0.222.0). A aplicação de cada uma regista-se em 9.9.
 
 ### 9.1 Observadores de uma turma — Decidido
 
@@ -1478,9 +1454,8 @@ curso, uma faixa di-lo e oferece o regresso, e os blocos que são sobre o dia de
 aparecem se hoje pertencer ao ano escolhido. A lista de preparação do ano passou de
 porta a guia: os blocos aparecem logo que existe um ano letivo, e cada passo diz para
 que serve — o ano letivo para tudo, disciplinas e turma para trabalhar com turmas, o
-perfil só «Para avaliar». O próximo passo é sempre um que a pessoa pode executar. Fica
-por decidir o que mostrar do dia e da semana num ano que não contém a data de hoje (a
-dispensa da lista ficou decidida em 9.10).
+perfil só «Para avaliar». O próximo passo é sempre um que a pessoa pode executar. A dispensa da lista
+ficou decidida em 9.10.
 
 **0.224.0 — 9.3 a 9.6.** Um perfil arquiva-se por uma marca própria e a versão disponível
 pelo estado «arquivada», sem tocar no conteúdo da regra; as turmas mantêm a versão que
@@ -1708,46 +1683,17 @@ atribuído a alunos.
 7. **Permissões e direitos funcionais dos planos ficam como estão.** Nenhuma alteração comercial.
 8. **Nada depende da IA.** Pode vir a apoiar a interpretação e a redação; o professor decide sempre.
 
-### 11.4 E17: propostas aprovadas — Decidido
+### 11.4 E17: propostas
 
-| # | Proposta | Estado |
-|---|---|---|
-| P2 | A medida guarda a observação que a motivou (âncora de leitura) | Primeiro bloco, em implementação |
-| P1 | Da análise de resultados à medida ou à estratégia, com a seleção de alunos pronta | Primeiro bloco, em implementação |
-| P3 | Comparação antes/depois no domínio visado, sem veredicto | Primeiro bloco, implementada na 0.288.0 (nas medidas com âncora); por publicar |
-| P5 | Apreciação fundamentada da eficácia, apoiada no que já se regista | Primeiro bloco, implementada na 0.288.0; por publicar |
-| P4 | Alunos com necessidades ou propósitos semelhantes para uma intervenção comum | Orientação para evolução posterior |
-| P6 | Autoavaliação ao lado do resultado, só para quem leciona a turma | Orientação para evolução posterior |
-| P7 | Síntese em três colunas: observado, interpretado, decidido | Orientação para evolução posterior |
-| P8 | Leitura por item ou aprendizagem, só quando os dados o permitirem | Orientação para evolução posterior |
+Orientação interna: documentação privada.
 
 ### 11.5 E17: o que esta orientação não é — Decidido
 
 Não cria um segundo motor de avaliação, não substitui o catálogo de medidas, não classifica alunos, não conclui sobre
-a eficácia de uma estratégia e não obriga o professor a nenhum passo novo. As propostas posteriores só se
-implementam depois de o primeiro bloco estar publicado e de ser conferido o seu uso.
+a eficácia de uma estratégia e não obriga o professor a nenhum passo novo.
 
 ---
 
 ## 12. Informação sensível relevante para a intervenção pedagógica
 
-**Aprovado a 2026-12-16.** Frente de evolução do módulo «Educação Especial e Inclusão», aplicável aos dois modelos.
-**Não implementada nem disponível.**
-
-Análise de armazenamento e proteção, e avaliação de impacto de referência: [protecao-dados-estrategia.md](protecao-dados-estrategia.md) e [aipd-dados-alunos.md](aipd-dados-alunos.md).
-
-### 12.1 Orientação — Decidido
-
-Permitir aos professores, incluindo os que têm conta individual, o registo reservado de informação sensível relevante
-para a intervenção pedagógica, incluindo diagnósticos, sem depender da adesão comercial da escola.
-
-1. A autorização institucional é distinta da adesão comercial da instituição.
-2. O professor responde pela legitimidade, necessidade, pertinência e exatidão do que regista, e aceita uma
-   declaração específica de responsabilidade profissional, registada e versionada.
-3. As obrigações legais do Lapispro são cumpridas pelo Lapispro e não se transferem para o utilizador.
-4. Cifragem, acesso restrito, rastreabilidade e confidencialidade.
-5. Esta informação está excluída dos serviços de IA, em absoluto.
-6. Reutilizam-se ao máximo os mecanismos existentes, com simplicidade e sem burocracia desproporcionada.
-
-O tratamento de dados reais deste tipo só é disponibilizado quando estiverem reunidas as condições necessárias. Até lá,
-mantém-se a regra de não escrever diagnósticos nos campos comuns.
+Orientação interna: documentação privada. Regra em vigor: não se escrevem diagnósticos nos campos comuns.

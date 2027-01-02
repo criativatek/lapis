@@ -120,7 +120,7 @@ function pointsLabel(cell: Cell): string | null {
 
 /**
  * «55/100» — a pontuação obtida sobre a cotação aplicável, as MESMAS parcelas de que a classificação do
- * elemento é a razão (DEC-RESP-20261227-S): a fração e a percentagem têm uma só base.
+ * elemento é a razão: a fração e a percentagem têm uma só base.
  */
 function globalPointsLabel(student: ResultsStudent): string | null {
     return pointsLabel(student.global);
@@ -381,7 +381,7 @@ const orderedStudents = computed(() => {
                             </td>
                             <td class="px-3 py-1.5 text-right align-top tabular-nums">
                                 <div class="flex flex-col items-end gap-0.5 whitespace-nowrap">
-                                    <!-- A classificação do elemento é a razão destes pontos (DEC-RESP-20261227-S): uma só base. -->
+                                    <!-- A classificação do elemento é a razão destes pontos: uma só base. -->
                                     <span
                                         v-if="globalPointsLabel(student)"
                                         class="text-xs font-medium"

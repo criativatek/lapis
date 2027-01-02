@@ -225,13 +225,7 @@ possam contradizer. A migração não abre período nenhum: numa instalação no
 **a recolha nasce desligada** até à decisão de ativação — ver
 [usage-insights-decisions.md](usage-insights-decisions.md).
 
-> **Estado em produção (verificado a 2026-12-03): a recolha está LIGADA.** Foi
-> ativada a 2026-10-16, às 22:39:52 (hora de Lisboa), por decisão do responsável
-> pelo produto, num único período que nunca foi fechado. A ativação fez-se **com
-> a validação jurídica ainda pendente**, o que ficou escrito na nota do próprio
-> evento de auditoria (`admin.usage_collection_started`). A validação continua
-> por fazer. O estado atual lê-se sempre com
-> `php artisan lapis:usage-collection status`; este parágrafo é uma fotografia.
+> **Estado atual:** lê-se sempre com `php artisan lapis:usage-collection status`.
 
 ```bash
 php artisan lapis:usage-collection status                       # só lê

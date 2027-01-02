@@ -13,13 +13,13 @@ onde a decisão o ajustou, vale a decisão.
 
 ## Decisões de 2026-12-12
 
-Decisões do responsável do produto, sobre as propostas deste documento.
+Decisões de produto, sobre as propostas deste documento.
 
 ### E14 — Articulação entre profissionais
 
 | Ponto | Decisão |
 |---|---|
-| **E14-1** | **Aprovada com ajustamento.** Entrada autónoma **«Colaboração»**, independente da área «Educação Especial e Inclusão»; os acessos contextualizados (ficha do aluno acompanhado, Evolução do aluno, medida, elemento de avaliação) mantêm-se. A colaboração passa a ter **três modalidades**: *individual* (comunicações externas preparadas, com seguimento manual); *entre profissionais com contas pessoais* (envio direto de pedidos, respostas e compromissos, sem adesão da escola); e *institucional* (equipas, responsabilidades e processos partilhados). Esta decisão **altera expressamente** a orientação anterior, que excluía a comunicação direta entre contas pessoais ([product-direction.md](product-direction.md), 1.3, ponto 6). Colaborar não dá acesso a turmas, fichas ou processos do outro profissional. **Orientação comercial**, sem plano novo e com distribuição fina revisível: o **Base** recebe e responde a pedidos, acompanha compromissos e gere relações de colaboração; o **Pro** acrescenta iniciar pedidos diretos a outros profissionais; o **Institucional** acrescenta a gestão organizacional, a partilha de processos e a continuidade pedagógica. A colaboração direta entre contas pessoais depende de enquadramento próprio e não atrasa o resto. **Implementada na 0.242.0** a entrada «Colaboração», as duas capacidades por plano e a modalidade individual no Base; a colaboração direta entre contas pessoais fica desenhada, com as condições de ativação, em [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md). A modalidade entre contas pessoais está implementada desde a 0.254.0; as condições de ativação ficaram cumpridas na 0.259.0 e a **ativação global** foi decidida a 2026-12-13 (abaixo). |
+| **E14-1** | **Aprovada com ajustamento.** Entrada autónoma **«Colaboração»**, independente da área «Educação Especial e Inclusão»; os acessos contextualizados (ficha do aluno acompanhado, Evolução do aluno, medida, elemento de avaliação) mantêm-se. A colaboração passa a ter **três modalidades**: *individual* (comunicações externas preparadas, com seguimento manual); *entre profissionais com contas pessoais* (envio direto de pedidos, respostas e compromissos, sem adesão da escola); e *institucional* (equipas, responsabilidades e processos partilhados). Esta decisão **altera expressamente** a orientação anterior, que excluía a comunicação direta entre contas pessoais ([product-direction.md](product-direction.md), 1.3, ponto 6). Colaborar não dá acesso a turmas, fichas ou processos do outro profissional. A colaboração direta entre contas pessoais depende de enquadramento próprio e não atrasa o resto. **Implementada na 0.242.0** a entrada «Colaboração», as duas capacidades por plano e a modalidade individual no Base; a colaboração direta entre contas pessoais fica desenhada, com as condições de ativação, em [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md). A modalidade entre contas pessoais está implementada desde a 0.254.0; as condições de ativação ficaram cumpridas na 0.259.0 e a **ativação global** foi decidida a 2026-12-13 (abaixo). |
 | **E14-2** | **Aprovada. Implementada na 0.241.0.** |
 | **E14-3** | **Aprovada.** Implementada na 0.253.0: momento do pedido e aviso do horário próprio só para quem recebe. |
 | **E14-4** | **Aprovada com ajustamento.** Os compromissos aparecem no calendário como informação **derivada** dos pedidos, sem acontecimentos duplicados (em vez de um acontecimento pessoal criado por ato expresso). Implementada na 0.253.0: compromissos e pedidos próprios no Calendário e no Painel, derivados dos pedidos, sem acontecimentos guardados. |
@@ -48,7 +48,7 @@ Orientação interna: documentação privada.
 
 ## Decisões de 2026-12-12 (depois da 0.244.0)
 
-Decisões do responsável do produto sobre os pontos que a 0.243.0 e a 0.244.0 deixaram em aberto.
+Decisões de produto sobre os pontos que a 0.243.0 e a 0.244.0 deixaram em aberto.
 
 | Ponto | Decisão |
 |---|---|
@@ -85,9 +85,7 @@ Decisões do responsável do produto sobre os pontos que a 0.243.0 e a 0.244.0 d
 **E14-1. Onde vivem os pedidos fora da área «Educação Especial e Inclusão».** — *Aprovada com ajustamento. Implementada na 0.242.0 (a parte que não cruza contas).*
 Hoje só quem tem a área pede ou responde. *Proposta:* uma entrada própria «Colaboração» (ou dentro de
 «Alunos»), com as mesmas páginas e regras, disponível a quem leciona turmas; a área de Educação
-Especial e Inclusão continua a mostrá-los no seu contexto. Fica por decidir em que plano entra e se,
-numa instituição, é de todos os membros. Sem esta decisão o mecanismo é transversal no desenho mas
-não no acesso.
+Especial e Inclusão continua a mostrá-los no seu contexto.
 
 **E14-2. Indisponibilidade num pedido dirigido a uma responsabilidade.** — *Aprovada. Implementada na 0.241.0.*
 Hoje o primeiro a responder assume o pedido, e a sua indisponibilidade (ou o cancelamento do
@@ -121,8 +119,7 @@ cancelar o compromisso, e só isso.
 A sugestão no elemento de avaliação existe por aluno. *Proposta:* não criar pedidos «de turma»; o
 pedido é sempre sobre um aluno.
 
-**E14-9. Pedidos externos numa instituição** — *Adiada (2026-12-12).* (A um serviço de fora da escola): continua por decidir
-(adenda de 2026-12-10 das decisões de Educação Especial, ponto 12).
+**E14-9. Pedidos externos numa instituição** (a um serviço de fora da escola) — *Adiada (2026-12-12).*
 
 ## 2. E15 — Continuidade pedagógica e substituição
 

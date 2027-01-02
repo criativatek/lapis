@@ -414,8 +414,7 @@ class EvaluationSheetXlsxWriter
     }
 
     /**
-     * O VALOR NA ESCALA, COMO NÚMERO REAL DO EXCEL — decisão do responsável do
-     * produto (0.328.0): o professor ordena, filtra e usa-o em fórmulas.
+     * O VALOR NA ESCALA, COMO NÚMERO REAL DO EXCEL — decisão de produto (0.328.0): o professor ordena, filtra e usa-o em fórmulas.
      *
      * O número é o guardado, sem arredondamento nenhum: a escala guarda três
      * casas decimais (DECIMAL(6,3)) e o formato «0.000» só decide a forma, que

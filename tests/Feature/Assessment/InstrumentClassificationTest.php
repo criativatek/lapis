@@ -43,8 +43,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * A CLASSIFICAÇÃO DE UM ELEMENTO É O DESEMPENHO DEMONSTRADO NELE (DEC-RESP-20261227-S,
- * docs/adr/0022): pontuação obtida / cotação aplicável × 100. A média ponderada dos domínios
+ * A CLASSIFICAÇÃO DE UM ELEMENTO É O DESEMPENHO DEMONSTRADO NELE (docs/adr/0022): pontuação obtida / cotação aplicável × 100. A média ponderada dos domínios
  * fica como indicador complementar (a grelha) e continua a ser a regra do período e do
  * acumulado, que não mudam.
  *

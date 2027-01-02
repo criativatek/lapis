@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * «Níveis em que leciono» (DEC-RESP-20261226-P, ponto 2): preferência PESSOAL, anulável
+ * «Níveis em que leciono» (ponto 2): preferência PESSOAL, anulável
  * («por definir»). Orienta a entrada e a navegação; não é regime, autorização nem plano, e
  * nenhum cálculo, permissão ou exportação a lê. Aditiva e reversível.
  */

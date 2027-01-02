@@ -15,7 +15,7 @@ use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\TestCase;
 
 /**
- * A ligação permanente «Turma de demonstração» (DEC-RESP-20261228-AF): na secção «Ajuda»,
+ * A ligação permanente «Turma de demonstração»: na secção «Ajuda»,
  * entre o Centro de Ajuda e o Suporte, nas MESMAS condições das rotas `/demonstracao/*`
  * (chave `lapis.demo_class_enabled` + módulo `classes`), nunca no menu do superior, e sem
  * nenhuma rota nova — abre a pauta da demonstração que já existe.

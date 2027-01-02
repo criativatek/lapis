@@ -3,7 +3,7 @@
 namespace App\Services\Reporting\YearEnd;
 
 /**
- * O INDICADOR ESTATÍSTICO DESCRITIVO DA TURMA NO FIM DO ANO (decisão do responsável do produto).
+ * O INDICADOR ESTATÍSTICO DESCRITIVO DA TURMA NO FIM DO ANO (decisão de produto).
  *
  * É a média aritmética dos valores individuais da avaliação contínua anual que o encerramento
  * preservou (`synthesis.students[].value`), cada aluno com valor a contar UMA vez, à precisão da

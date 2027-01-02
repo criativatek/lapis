@@ -993,7 +993,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | Protege a preferência «Níveis em que leciono», o primeiro acesso, o
-    | alternador e a ativação autónoma (DEC-RESP-20261226-P). DESLIGADA por
+    | alternador e a ativação autónoma. DESLIGADA por
     | omissão: sem ela nada muda para ninguém. Ligar exige autorização de
     | publicação e ativação.
     |

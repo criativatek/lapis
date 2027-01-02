@@ -17,7 +17,7 @@ aplicação fica como sempre.
 
 Ligado, cada professor escolhe em Definições → Aparência: **Completa** (canto, painel de ajuda e
 acolhimento), **Discreta** (só no painel de ajuda) ou **Desligada** (sem figura). **A omissão é
-«Discreta»** desde a 0.335.10 (DEC-RESP-20261228-AH), para contas novas e para as existentes que
+«Discreta»** desde a 0.335.10, para contas novas e para as existentes que
 nunca escolheram; as escolhas expressas («Completa», «Desligada») preservam-se. A escolha fica na
 conta (`users.lapis_presence`, migração aditiva e reversível; vazio = sem escolha = discreta,
 e «desligado» só existe se o professor o escolheu) e não no browser, para não passar de um professor para outro no

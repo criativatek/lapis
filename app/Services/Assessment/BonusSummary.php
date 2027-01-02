@@ -16,7 +16,7 @@ use App\Domain\Assessment\Bc;
  *   absorveu um desconto). Pontos lançados + `adjustment` = os pontos que contam.
  * - `states`: as razões por que um bónus não se aplicou por inteiro (`pending_mandatory`,
  *   `absent`, `no_normal_points`), sem repetições.
- * - `floored_at_zero`: um desconto não levou um domínio abaixo de 0 (DEC-D, B1).
+ * - `floored_at_zero`: um desconto não levou um domínio abaixo de 0 (B1).
  * - `without_domain`: questões de bónus ou desconto que não chegam a nenhum domínio do perfil e
  *   por isso não têm efeito; o que lançaram sai também do `adjustment`.
  *

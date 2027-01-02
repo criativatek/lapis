@@ -51,7 +51,7 @@ anterior — os dumps diários da base continuam válidos.
 - **O defeito é do registo por sessão:** corrigir numa 0.170.x a partir de `main`, instalá-la pelo fluxo normal.
 - **O defeito é noutra parte da 0.170.0 e o código tem de sair:** construir uma 0.170.x com `git revert` do commit
   culpado, mantendo o enum com `club`. Nunca a 0.169.1.
-- **Só se for mesmo indispensável voltar ao código anterior**, e por decisão do responsável: trocar primeiro o tipo
+- **Só se for mesmo indispensável voltar ao código anterior**, e por decisão expressa: trocar primeiro o tipo
   das atividades «Clube» para «Outra» (uma atualização à mão, de `kind`, que perde a distinção «Clube» mas não toca
   nas sessões) e só depois fazer o cenário a). Nunca apagar as atividades: as sessões ficariam órfãs, identificadas
   pela cópia que levam, mas deixariam de ter um bloco a que voltar.
@@ -113,7 +113,7 @@ texto.
   voltam quando se reinstalar o incremento.
 - **sai com 1** → **não se repõe código abaixo desta versão.** Corrigir para a frente numa versão seguinte (um
   `git revert` do commit culpado que mantenha o enum com `partial` e a leitura do sumário cifrado). Voltar ao
-  código anterior só por decisão do responsável e depois de passar as sessões «parcialmente realizadas» a
+  código anterior só por decisão expressa e depois de passar as sessões «parcialmente realizadas» a
   «realizadas» à mão (o estado, nunca o texto) — e, com sessões com participantes, nunca: o código anterior não
   as protege.
 

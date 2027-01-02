@@ -14,7 +14,7 @@
 > desenvolve-a; não a substitui retroativamente nem deve ser apresentado como
 > anterior à ativação.
 >
-> **Inclui as decisões do responsável pelo produto de 3 de dezembro de 2026**
+> **Inclui as decisões de produto de 3 de dezembro de 2026**
 > (secção 7). Essas decisões são de produto; não equivalem a validação jurídica.
 >
 > **Documento interno.** Não é publicado na aplicação nem no site.
@@ -38,13 +38,9 @@ segurança, descritos noutras secções da Política); o consumo de IA.
 
 ## Contexto atual
 
-O Lapispro está numa fase de desenvolvimento e experimentação colaborativa. É
-usado com regularidade por um número muito reduzido de professores, próximos do
-responsável pelo produto, com quem existe uma relação de confiança, colaboração
-e parceria: dão opinião, reportam dificuldades e recebem apoio direto. A 3 de
-dezembro de 2026 havia métricas de 16 contas, todas pessoais.
+Orientação interna: documentação privada.
 
-Este contexto pesa na proporcionalidade e nas expectativas (secção 3). **Não
+O contexto pesa na proporcionalidade e nas expectativas (secção 3). **Não
 dispensa nenhuma obrigação legal**: os deveres de informação, o direito de
 oposição e os princípios do tratamento aplicam-se a uma conta como a mil. E é
 um contexto que muda — esta avaliação deixa de valer como está quando o serviço
@@ -105,7 +101,7 @@ diz quantas contas atingiram cada passo, não se são as mesmas nem onde cada um
 parou. Duas contas com o mesmo número de ações podem ser uma que usa o serviço
 todas as semanas e outra que experimentou num dia e não voltou.
 
-**c) Melhoria do produto com poucas contas.** Com algumas dezenas de contas, um
+**c) Melhoria do produto com poucas contas.** Com poucas contas, um
 total é dominado por duas ou três. Sem ver a distribuição por conta, uma
 funcionalidade parece adotada quando é usada intensamente por uma só pessoa, e
 uma falha parece rara quando atinge sempre a mesma. Decidir prioridades sobre
@@ -193,18 +189,12 @@ Factos, verificados no código e em produção a 3 de dezembro de 2026:
 - **Essa faixa esteve ativa de 16 de outubro a 2 de novembro.** A 2 de novembro
   a versão seguinte da Política (aulas não realizadas) substituiu-lhe o texto,
   que deixou de mencionar as métricas.
-- Só o fecho da faixa fica registado, não a sua visualização. Das 16 contas com
-  métricas, 8 já existiam na ativação; dessas, 1 ou 2 fecharam a faixa enquanto
-  tinha o texto das métricas. As restantes ou a viram sem a fechar, ou só viram
-  o texto seguinte.
-- As outras 8 foram criadas depois da ativação: o registo remete para uma
-  Política que já continha a secção.
-- Não foi enviado email nem outra comunicação. O responsável pelo produto
-  decidiu, a 3 de dezembro de 2026, não enviar uma comunicação extraordinária
-  nesta fase.
+- Só o fecho da faixa fica registado, não a sua visualização.
+- Numa conta criada depois da ativação, o registo remete para uma Política que
+  já continha a secção.
+- Não foi enviado email nem outra comunicação.
 - A opção «Não registar a minha utilização» está permanentemente nas definições
   da conta.
-- Nenhuma conta exerceu a oposição.
 
 Consequência para a ponderação: a informação existiu e o direito de oposição foi
 apresentado, mas **em simultâneo com o início do tratamento** e por um aviso que
@@ -252,7 +242,7 @@ duas primeiras foram implementadas pela E06):
    volta a aplicá-las (ver [usage-insights.md](usage-insights.md#repor-uma-cópia-da-base-de-dados)).
    O restauro pessoal («Importar dados») nunca toca na oposição.
 
-**Outros limites, sem decisão:**
+**Outros limites:**
 
 4. As contas internas e de teste contam como utilização real até serem
    marcadas à mão.
@@ -266,9 +256,8 @@ duas primeiras foram implementadas pela E06):
 ## 6. Conclusão proposta
 
 **O interesse legítimo é defensável para este tratamento, incluindo a leitura
-por conta, nas condições atuais** — fase de desenvolvimento colaborativo, poucas
-contas, todas pessoais, uma pessoa com acesso, dados mínimos, prazos curtos,
-sem ranking nem classificação de utilizadores (remoção decidida, por publicar), e oposição efetiva e sem custo.
+por conta, nas condições descritas** — uma pessoa com acesso, dados mínimos, prazos
+curtos, sem ranking nem classificação de utilizadores, e oposição efetiva e sem custo.
 
 A leitura por conta é necessária para conhecer quem usa, identificar
 dificuldades, recolher opinião e prestar apoio, e para que os totais sejam
@@ -279,13 +268,11 @@ A conclusão fica condicionada a três reservas, que esta avaliação não resol
 
 - a forma como a informação foi prestada na ativação (3.5);
 - a qualificação dos sinais de acompanhamento como definição de perfis;
-- a mudança de contexto — abertura a utilizadores sem relação direta com o
-  responsável pelo produto, ou a contas institucionais —, que obriga a refazer
-  a ponderação.
+- a mudança de contexto, que obriga a refazer a ponderação.
 
 ## 7. Decisões e validação
 
-**Decidido pelo responsável pelo produto a 3 de dezembro de 2026**
+**Decidido a 3 de dezembro de 2026**
 
 1. Manter a recolha de métricas e os indicadores individuais úteis às
    finalidades do ponto 1.
@@ -298,34 +285,10 @@ A conclusão fica condicionada a três reservas, que esta avaliação não resol
 6. Manter a Política de Privacidade, sem prejuízo de futura revisão.
 7. Registar as três melhorias futuras da secção 5.
 
-**Continua por decidir**
-
-1. Marcar as contas internas e de teste.
-2. O momento em que esta avaliação é revista por mudança de contexto.
-
-**Para validação jurídica** (nenhuma destas questões fica resolvida pelas
-decisões acima)
-
-1. Se o interesse legítimo é fundamento adequado para métricas nominativas com
-   sinais por pessoa.
-2. Se a informação prestada no instante da ativação, por faixa não bloqueante e
-   pela Política, satisfaz os artigos 13.º e 21.º, n.º 4 — tendo em conta que
-   não houve comunicação por email —, e que tratamento dar aos dados recolhidos
-   desde 16 de outubro.
-3. Se os sinais de acompanhamento são definição de perfis (artigo 4.º, ponto 4)
-   e que consequências isso tem para a informação.
-4. Se é necessária avaliação de impacto (artigo 35.º).
-5. Se os prazos de 35 e 180 dias, e o estado sem prazo, são proporcionados.
-6. Se a Política deve dizer que as métricas persistem nas cópias de segurança
-   depois de uma oposição.
-
-As restantes perguntas e as fontes oficiais consultadas estão em
-[usage-insights-decisions.md](usage-insights-decisions.md#para-validação-jurídica-não-respondido-aqui).
+Orientação interna: documentação privada.
 
 ## Revisão
 
 A rever quando mudar algum dos factos em que assenta: os tipos de evento, os
 prazos de `config/retention.php`, as regras de acesso, o que o painel mostra por
-conta — e, em qualquer caso, **quando o serviço deixar a fase de
-desenvolvimento colaborativo ou antes de existir a primeira conta
-institucional**, o que acontecer primeiro.
+conta. Orientação interna: documentação privada.

@@ -312,7 +312,7 @@ nem `profile_version_coverage_rules`.
 
 ### 3.3 Regras de versionamento
 
-> **Princípio orientador (responsável, 27/12/2026, DEC-RESP-20261227-T):** as
+> **Princípio orientador (responsável, 27/12/2026):** as
 > evidências de avaliação (pontuação obtida, cotação, resposta registada) são
 > independentes dos critérios que as interpretam (domínios, pesos, alocações).
 > Reformular critérios — mesmo com instrumentos corrigidos — reinterpreta as
@@ -423,7 +423,7 @@ avaliação». São a mesma coisa.
   turma e das outras turmas da mesma disciplina onde o professor leciona (não as
   que só observa), na mesma organização.
   **Bónus no motor v1.2** (`CalculationEngine::VERSION`; adenda definitiva do
-  bónus e DEC-RESP-20261224-C/D). O limite é por aluno × elemento × domínio: o
+  bónus). O limite é por aluno × elemento × domínio: o
   bónus soma ao numerador, nunca ao denominador, e só até à margem
   (cotação normal aplicável − pontos normais obtidos). O excedente não passa a
   outro domínio, elemento ou momento, e vários bónus do mesmo domínio somam-se
@@ -496,7 +496,7 @@ arredondamento (§9). Grelha, Resultados, Pauta, Quadro Síntese, documentos e
 exportações leem as mesmas células calculadas; nenhum ecrã calcula por conta
 própria ([ADR-0004](adr/0004-pedagogical-calculation-rules.md)).
 
-### 6.0 A classificação de um elemento (DEC-RESP-20261227-S, [ADR-0022](adr/0022-classificacao-do-elemento-e-o-desempenho-demonstrado.md))
+### 6.0 A classificação de um elemento ([ADR-0022](adr/0022-classificacao-do-elemento-e-o-desempenho-demonstrado.md))
 
 **A classificação de um elemento de avaliação por pontos é o desempenho
 efetivamente demonstrado nele: pontuação obtida / cotação total aplicável × 100.**
@@ -736,7 +736,7 @@ erDiagram
 2. **Há um único ponto de arredondamento pedagógico**, na proposta, com o modo e
    as casas da versão do perfil. Entre a pontuação e a proposta, a única
    operação de precisão é a do valor canónico (a percentagem de cada domínio e a
-   global), guardado com seis casas: desde a D-3 (DEC-RESP-20261225-L) arredonda
+   global), guardado com seis casas: desde a D-3 arredonda
    a meio para cima a seis casas, em vez de truncar
    (`CalculationEngine::canonical()`). A mesma regra vale para os valores nesta
    unidade produzidos fora do motor: a média da avaliação contínua
@@ -1734,7 +1734,7 @@ meia-noite da organização, e um participante que sai «hoje» ainda está nas 
 idempotente) recusa mover o início para **depois** de uma sessão em que o aluno ficou registado sob esse
 profissional.
 
-**Decisões do responsável do produto (incremento D).** Quem acompanha **não** lê os próximos passos de
+**Decisões de produto (incremento D).** Quem acompanha **não** lê os próximos passos de
 outros autores, salvo marcados como partilhados; a sobreposição de duas atividades do mesmo professor
 continua **recusada** (só as aulas dão aviso); no encerramento de uma conta pessoal os textos eliminam-se e o
 esqueleto fica; o aviso de aula coincidente só cobre turmas que o professor leciona sem ser como
@@ -2382,7 +2382,7 @@ das turmas: não veem nenhuma das duas vistas.
 terapias e intervenções técnicas (tipo reservado em §10.20, por abrir); anexos, IA e qualquer partilha nova. As
 atividades extraescolares e a leitura do horário curricular por quem acompanha foram decididas e estão em §10.20.
 
-### 10.19 Continuidade pedagógica (E13, EE19; ordem 6 do ajustamento de 2026-12-09)
+### 10.19 Continuidade pedagógica (E13, EE19)
 
 Quando um aluno muda de profissional — no fim de um acompanhamento, na mudança de ano ou por uma
 reatribuição —, quem o acompanha **hoje** encontra na ficha do aluno o que fica dos acompanhamentos
@@ -2566,7 +2566,7 @@ partilhado, os objetivos e as medidas pelas suas regras e as sínteses **finaliz
 
 ### 10.20 Perfil pedagógico, atividades externas e horário curricular (E13, contributo 1, decisão 5 — continuação)
 
-Três decisões do responsável do produto (2026-12-10) sobre a ficha do aluno de §10.18: um **perfil pedagógico**
+Três decisões de produto (2026-12-10) sobre a ficha do aluno de §10.18: um **perfil pedagógico**
 do aluno, a lista das suas **atividades extraescolares** e a leitura do **horário curricular** por quem o
 acompanha. Uma quarta — os contactos dos encarregados de educação — fica **por implementar**, com a proposta no
 fim desta secção.
@@ -2738,7 +2738,7 @@ da exportação pessoal; o restauro volta a cifrá-lo. Os ficheiros anteriores r
 
 ### 10.22 Caderneta pedagógica do aluno (contributo 1, decisão 6)
 
-Decisão do responsável do produto (2026-12-10; `docs/educacao-especial-contributos-docentes.md`, decisão 6 e a
+Decisão de produto (2026-12-10; `docs/educacao-especial-contributos-docentes.md`, decisão 6 e a
 «caderneta interna»): uma **caderneta pedagógica partilhada** por aluno — anotações rápidas de conquistas,
 dificuldades, estratégias úteis e observações, com autoria, data, contexto e permissões. **Distinta** do diário de
 intervenção (§10.12, sessões de apoio), do caderno da turma (§10.7, o grupo, privado do autor) e dos lembretes
@@ -2958,7 +2958,7 @@ utilizador assumiu (`accepted`, `answered`) com o prazo nos próximos 7 dias ou 
 ainda abertos com o prazo ultrapassado —, nunca com alunos nem texto, também para quem pede a partir de uma
 turma e não acompanha ninguém (`CollaborationRequestAccess::deadlineCounts`).
 
-**Articulação com a avaliação (0.239.0)** (product-direction §1.3, ponto 5, e §1.6). O aviso de adaptações de um
+**Articulação com a avaliação (0.239.0)** (product-direction §1.3, ponto 5). O aviso de adaptações de um
 elemento de avaliação (formulário e grelha; `AssessmentAdaptations`, só designações) passa a poder trazer, por
 aluno com adaptações individuais, a ligação **«Pedir colaboração»** e o estado dos pedidos que **quem vê** já fez
 a partir desse elemento (`ElementCollaboration`).
@@ -3174,7 +3174,7 @@ pedido que não seja de leitura).
 - As ligações «Pedir colaboração» na ficha do aluno acompanhado e nas medidas do acompanhamento aparecem a
   quem tem a área EE/Inclusão sem verificar a capacidade de iniciar pedidos: numa instituição sem
   `collaboration_initiate` levam a uma recusa com o motivo. Pode preferir-se escondê-las.
-- A distribuição das duas capacidades pelos planos é a orientação comercial de 2026-12-12, declarada revisível.
+- A distribuição das duas capacidades pelos planos é a de product-direction, 1.3.
 - O aviso de horário só aparece na página do pedido; a lista «Recebidos» não diz que um pedido coincide com o
   horário de quem o lê. As sessões registadas fora do dia da atividade (reagendadas) não entram no aviso.
 - Um pedido sem momento nem prazo não tem lugar no calendário; os pedidos recebidos e ainda por assumir também

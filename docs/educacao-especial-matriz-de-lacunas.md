@@ -10,14 +10,10 @@ e 2): a auditoria EE01–EE24 e a matriz de lacunas que dela resulta.
 - **Método:** confronto, só de leitura, do referencial com modelos, migrações, rotas, políticas,
   serviços, páginas, testes e documentação. Nada foi executado nem alterado; os testes não foram
   corridos.
-- **Estatuto:** **FACTOS VERIFICADOS no código + PROPOSTAS de solução; nenhuma proposta está
-  aprovada nem implementada.** As colunas «Estado», «Evidência», «Reutilização» e «Lacuna» são
-  factos; «Solução sugerida», «Prioridade», «Complexidade», «Recomendação» e «Critérios de
-  aceitação» são propostas, no sentido de «Proposto» de
-  [product-direction.md](product-direction.md).
+- **Estatuto:** **factos verificados no código** da 0.225.0: «Estado», «Evidência»,
+  «Reutilização» e «Lacuna». Propostas de solução: orientação interna: documentação privada.
 - **Documentos irmãos:** [validação legislativa](educacao-especial-validacao-legislativa.md),
-  [arquitetura](educacao-especial-arquitetura.md), [roadmap](educacao-especial-roadmap.md),
-  [decisões](educacao-especial-decisoes.md).
+  [arquitetura](educacao-especial-arquitetura.md), [decisões](educacao-especial-decisoes.md).
 
 **Conclusão em quatro frases.** Nada de EE01 existe, e EE02, EE03, EE04 e EE18 existem só na forma
 «as minhas turmas»: são parciais para um docente curricular e inexistentes para quem acompanha
@@ -32,7 +28,7 @@ turma + inscrição.
 
 Estados possíveis, como o referencial define: existente, parcial, inexistente, redundante,
 desaconselhado. Nenhum item ficou classificado como «existente», «redundante» ou «desaconselhado»
-no seu todo; as partes a não construir estão em «Solução sugerida» e em
+no seu todo; as sobreposições a evitar estão em
 [Sobreposições a evitar](#sobreposições-a-evitar).
 
 | ID | Área | Prioridade do referencial | Estado | O que se reutiliza | O que falta |
@@ -72,10 +68,10 @@ fase» segue as decisões de 2026-12-10 ([product-direction](product-direction.m
 
 | EE | Estado agora | O que existe | O que falta |
 |---|---|---|---|
-| EE01 | parcial | O acompanhamento: relação profissional–aluno com responsabilidade, vigência e autoria, segunda origem de acesso, acumulável com turmas; atribuição e reatribuição pelo responsável numa instituição (§10.11, §10.19, §12.4) | Funções nomeadas; delegação da atribuição e da reatribuição (proposta, §10.19) |
+| EE01 | parcial | O acompanhamento: relação profissional–aluno com responsabilidade, vigência e autoria, segunda origem de acesso, acumulável com turmas; atribuição e reatribuição pelo responsável numa instituição (§10.11, §10.19, §12.4) | Funções nomeadas; delegação da atribuição e da reatribuição |
 | EE02 | parcial | Visão geral da área (agenda do dia, por registar, próximas sessões, medidas a rever, prazos, objetivos «Por rever», apoios «por agendar»), linha no Painel do professor e contagem dos pedidos na navegação (§10.13, §10.19, §10.23) | Reuniões, documentos e tarefas institucionais |
 | EE03 | parcial | Lista dos alunos acompanhados, com os acompanhamentos terminados; aluno sem turma numa conta pessoal (§10.11, §10.13) | Lista transversal com os filtros do referencial (escola, ciclo, medidas, modalidade, responsáveis, revisão) e grupos |
-| EE04 | parcial | Ficha só de leitura do aluno acompanhado; horário do aluno; perfil pedagógico (interesses, potencialidades, atividades extraescolares); caderneta; painel «Continuidade» (§10.18–§10.20, §10.22) | Contactos dos encarregados de educação (proposta, §10.20); documentos e evidências |
+| EE04 | parcial | Ficha só de leitura do aluno acompanhado; horário do aluno; perfil pedagógico (interesses, potencialidades, atividades extraescolares); caderneta; painel «Continuidade» (§10.18–§10.20, §10.22) | Contactos dos encarregados de educação; documentos e evidências |
 | EE05 | implementado | Medida ancorada na turma ou no aluno num acompanhamento: enquadramento pela data de início, fundamento, vigência e fim, disciplinas, contexto, estratégias, responsáveis nomeados, adaptações em aula, revisões com decisão (§10.1, §10.14) | Recursos ligados à medida (os recursos referem-se só em objetivos e sessões, §10.24) |
 | EE06 | parcial | ACNS/ACS como medidas do catálogo legal, lidas nas adaptações à avaliação (§10.1). **Desde a 0.264.0:** conteúdo opcional da adaptação — o que se adapta, o que se espera, estratégias e recursos, como se avalia — e ligação aos objetivos individuais (§10.14, §10.15) | **Desde a 0.265.0**, «Como se avalia» lê-se ao preparar e ao corrigir um elemento, e a medida mostra os elementos desde o seu início (§10.1). Os documentos que a lei associa às adaptações significativas (PEI até 2026, PDI desde 2027) não se produzem nem se verificam (D13) |
 | EE07 | parcial | Adaptações à avaliação derivadas das medidas, de todas as origens, no aviso do elemento de avaliação, no Mapa de Medidas e nos mapas da turma e do aluno (§10.1, §10.14). **Desde a 0.265.0:** leitura por adaptação à data escolhida, folha de preparação, indicador no Painel, marcador na grelha e «Desde o início desta medida». **Desde a 0.266.0:** registo opcional da exceção à aplicação, por aluno e adaptação | Validade própria por prova; distinção entre avaliação interna e externa |
@@ -87,9 +83,9 @@ fase» segue as decisões de 2026-12-10 ([product-direction](product-direction.m
 | EE13 | fora desta fase | Motor de relatórios com rascunho, finalizado e derivado, PDF e Word, conteúdo cifrado (§10.17, §10.21) | RTP, PEI, PIT, PDI e documentos oficiais automáticos |
 | EE14 | parcial | Pedidos de colaboração com tipo, contexto, destinatário, prazo, estados, notas de seguimento e histórico; caderneta partilhada (§10.22, §10.23) | Lembretes de prazo; pedidos externos numa instituição; consolidação de contributos |
 | EE16 | fora desta fase | Observações dos objetivos com a evidência descrita em texto, sem ficheiros (§10.15) | Produções e evidências em ficheiro (anexos) |
-| EE17 | parcial | Banco de recursos e estratégias pessoal, por facetas e nunca por diagnóstico, com favoritos, pesquisa, partilha opcional com a escola e referências em objetivos e sessões; etiquetas do Diário (§10.16, §10.24) | Biblioteca institucional curada (proposta, §10.24); materiais em ficheiro |
+| EE17 | parcial | Banco de recursos e estratégias pessoal, por facetas e nunca por diagnóstico, com favoritos, pesquisa, partilha opcional com a escola e referências em objetivos e sessões; etiquetas do Diário (§10.16, §10.24) | Biblioteca institucional curada; materiais em ficheiro |
 | EE18 | parcial | Visão geral como agenda e pendências do profissional (§10.13) | Tarefas institucionais distintas dos lembretes privados |
-| EE19 | implementado | Painel «Continuidade», decisão de transição das medidas, continuar objetivos, objetivos «Por rever», estratégias úteis, síntese de transição, reatribuição com apoios «por agendar» e o que nunca passa (§10.19, §12.4) | Delegação da reatribuição (proposta); leitura integral de objetivos anteriores de outros autores (por decidir) |
+| EE19 | implementado | Painel «Continuidade», decisão de transição das medidas, continuar objetivos, objetivos «Por rever», estratégias úteis, síntese de transição, reatribuição com apoios «por agendar» e o que nunca passa (§10.19, §12.4) | Delegação da reatribuição; leitura integral de objetivos anteriores de outros autores |
 | EE20 | fora desta fase | Os interesses do aluno no perfil pedagógico (§10.20) | Voz do aluno e da família; portal da família |
 | EE21 | parcial | Sínteses de avaliação por aluno e intervalo, sem IA; a última síntese finalizada no painel «Continuidade» (§10.17, §10.19) **Desde a 0.269.0:** cada medida com o previsto, o registado sobre a aplicação e a apreciação em blocos separados, também numa secção opcional do relatório individual; escolha das medidas e dos objetivos a incluir (§10.17) | Sínteses de reuniões |
 | EE22 | fora desta fase | Nada do Acompanhamento entra em IA (`AccompanimentAiExclusionTest`) | LIA especializada |
@@ -154,29 +150,6 @@ mantém-se como foi escrito.
   - Uma política por aluno: hoje só existe `StudentPolicy::viewPhoto`
     (`app/Policies/StudentPolicy.php:19-25`).
   - Quem atribui numa instituição: hoje só o responsável tem competências institucionais.
-- **Solução sugerida:** não criar um sistema de papéis nem um «perfil EE» de utilizador. Criar a
-  atribuição (profissional × aluno × organização, datas, `assigned_by`, tipo de responsabilidade em
-  vocabulário configurável) e derivar dela o acesso numa `StudentPolicy` alargada. A «função» é
-  consequência de ter atribuições. Numa conta pessoal, o próprio atribui-se. Numa instituição,
-  atribui o responsável, num único método de política. **Adiar** funções nomeadas (DT, Gestor de
-  Apoio à Inclusão, psicólogo) até à validação legal.
-- **Prioridade:** P0 mantém-se. É pré-requisito de EE02, EE03, EE04 e EE23.
-- **Complexidade:** M. O modelo é pequeno; a dificuldade está em ser a primeira permissão não
-  derivada de `class_teachers`.
-- **Dependências:** decisões de `docs/product-direction.md` §1.7 (quem cria e autoriza a associação)
-  e §4.6; enquadramento jurídico do fundamento do tratamento, em especial na conta pessoal.
-- **Riscos:**
-  - Criar uma segunda via de acesso que contorne «só as minhas turmas».
-  - Atribuição sem fim: acesso indefinido. `StudentPolicy` já exige inscrição ativa por essa razão
-    (`:9-15`).
-  - Competência concentrada no responsável (`docs/status.md:137-139`).
-- **Critérios de aceitação:**
-  - Um membro sem atribuição nem turma recebe 404/403 em todas as rotas do aluno. Um teste de guarda
-    classifica as rotas, como `tests/Feature/Classes/ClassWriteRoutesAreClassifiedTest.php:83`.
-  - Terminar a atribuição corta o acesso no pedido seguinte.
-  - Criar e terminar uma atribuição deixam evento de auditoria.
-  - Um professor com turmas e atribuições na mesma organização vê as duas coisas sem trocar de
-    conta.
 
 ### EE02 — Painel
 
@@ -199,23 +172,6 @@ mantém-se como foi escrito.
   documentos e pedidos de colaboração pendentes. Não existe entidade «tarefa», «prazo», «reunião com
   participantes» nem «pedido». Um utilizador sem turmas vê um Painel quase vazio (`has_classes`
   falso).
-- **Solução sugerida:** não fazer um segundo painel. Acrescentar ao `DashboardComposer` blocos
-  alimentados pelas atribuições, condicionados pelo módulo novo, e só à medida que as entidades de
-  origem existirem (EE08, EE09, EE14). Primeira fatia: «os meus alunos acompanhados», «apoios de
-  hoje» e «revisões a vencer».
-- **Prioridade:** P0 no referencial; na prática P0 tardio, porque é um agregador e depende do
-  resto.
-- **Complexidade:** S por bloco, com a infraestrutura pronta. M no total.
-- **Dependências:** EE01, EE03, EE08, EE09; decisão 9.7 (`docs/product-direction.md:1029-1034`).
-- **Riscos:** nomes de alunos na página de entrada (ecrã partilhado ou projetado); consultas N+1
-  por aluno; a ordem do Painel vive no browser (`docs/status.md:81`).
-- **Critérios de aceitação:**
-  - Um docente com 0 turmas e N alunos atribuídos vê um Painel útil, sem lista de preparação de
-    turmas como bloqueio.
-  - Nenhum bloco mostra um aluno sem atribuição ou turma ativa.
-  - Custo em consultas constante com o número de alunos (padrão de
-    `tests/Feature/Students/StudentDirectoryTest.php:576`).
-  - Sem o módulo, a chave do bloco não existe nas props.
 
 ### EE03 — Alunos (lista transversal)
 
@@ -241,23 +197,6 @@ mantém-se como foi escrito.
   - Deduplicação: `enrollNew` cria sempre um `Student` novo
     (`app/Services/StudentEnrollmentService.php:33-56`). O mesmo aluno em duas turmas do mesmo
     professor são dois registos, salvo em turma de apoio.
-- **Solução sugerida:** alargar o diretório existente, não criar uma segunda lista. Acrescentar os
-  filtros «medidas» (de `interventions`/`intervention_support_measures`) e «acompanhados por mim».
-  **Adiar** escola e ciclo (derivar o ciclo de `grade_level`, sem entidade). **Adiar** grupos
-  transversais até EE08.
-- **Prioridade:** P0. É o primeiro incremento visível depois de EE01.
-- **Complexidade:** M. O predicado é simples; os filtros por medidas cruzam inscrições de turmas
-  alheias, pelo que é preciso decidir o que se mostra delas.
-- **Dependências:** EE01; decisão sobre duplicados (`docs/status.md:126-128`).
-- **Riscos:** revelar a existência ou o nome de alunos de colegas; decifrar identidades em grande
-  número (hoje limitado por `PER_PAGE = 100`, `:55`); numa conta pessoal, obrigar a criar uma turma
-  fictícia, o que contraria o princípio 2 de `docs/product-direction.md:44-46`.
-- **Critérios de aceitação:**
-  - Um aluno atribuído e sem turma do utilizador aparece uma vez, com a origem «acompanhamento».
-  - As inscrições em turmas de colegas não aparecem como ligações navegáveis.
-  - Filtrar por uma turma ou um aluno alheio (ULID forjado) devolve o mesmo que «não existe»
-    (padrão `:247-252`).
-  - A paginação não repete nem perde linhas.
 
 ### EE04 — Ficha individual
 
@@ -292,32 +231,6 @@ mantém-se como foi escrito.
   - Objetivos (EE10) e evidências/anexos: não existe nenhuma tabela de anexos pedagógicos. A
     procura por «attachment» nas migrações só encontra o Suporte.
   - Documentos do processo.
-- **Solução sugerida:** uma página «Aluno» que é índice e agregação de leitura sobre o que existe,
-  por separadores, com os mesmos serviços, e uma âncora nova (o «acompanhamento» descrito em
-  [Fundações](#como-existe-um-aluno-e-como-se-chega-a-ele)) para o que não pertence a uma turma.
-  **Não** mover caracterização, medidas ou registos para `student_id`: quebraria o histórico
-  centrado na inscrição e o backup. **Adiar** os anexos (ver EE23).
-- **Prioridade:** P0. Em modo consulta pode ser entregue cedo.
-- **Complexidade:** L. Não é o ecrã: é a regra de leitura por tipo de dado e por relação, que
-  `docs/product-direction.md` §4.6 deixa por decidir.
-- **Dependências:** EE01; classificação dos dados nas quatro naturezas (§4.1, §2.4); dados
-  especialmente sensíveis exigem avaliação de impacto e enquadramento jurídico antes de serem
-  recolhidos.
-- **Riscos:**
-  - O docente de EE passar a ler tudo o que cada professor da turma escreveu (registos
-    disciplinares, comentários por elemento, caracterização). O referencial exige «informação
-    necessária», não toda.
-  - A cifra ao nível do campo aplica-se hoje à identidade do aluno (`StudentIdentity`) e a
-    `PlatformSetting`; o texto novo e sensível da ficha tem de nascer com a proteção decidida em
-    EE23.
-  - Duplicar a «Evolução do Aluno».
-- **Critérios de aceitação:**
-  - A ficha de um aluno atribuído mostra só os tipos de dados que a regra aprovada permite, e a
-    recusa dos restantes é testada por tipo.
-  - Nenhum número é recalculado na ficha: vêm dos serviços canónicos.
-  - O que o docente de EE escreve tem autor e não aparece na turma de terceiros sem regra de
-    partilha.
-  - Abrir a ficha de um aluno acompanhado deixa rasto (ver EE23).
 
 ### EE05 — Medidas
 
@@ -340,22 +253,6 @@ mantém-se como foi escrito.
   - Decisões estruturadas: ver EE12.
   - Aluno sem turma e continuidade entre anos: ver
     [O modelo `Intervention`](#o-modelo-intervention).
-- **Solução sugerida:** estender `Intervention`, não criar outra entidade. Passo 1: expor
-  `expected_end_on` e a decisão na revisão (EE12). Responsáveis, várias disciplinas e âncora no
-  aluno: adiar até EE01/EE04 decidirem a âncora.
-- **Prioridade:** P0 no referencial. Mantém-se para o passo 1; o resto é P0 só depois de EE01, EE03
-  e EE04.
-- **Complexidade:** S para o passo 1. L para a âncora fora da turma, porque `class_id` é NOT NULL e
-  políticas, relatórios, mapa e backup assumem turma.
-- **Dependências:** EE01/EE04 (âncora), EE12, consequências do DL 208/2026 (ver
-  [validação legislativa](educacao-especial-validacao-legislativa.md)).
-- **Riscos:** criar uma «medida EE» paralela; reescrever história legal ao re-enquadrar; o catálogo
-  está triplicado (enum + validação + CHECK), pelo que cada medida nova custa uma migração.
-- **Critérios de aceitação:**
-  - Um professor define e altera o fim de vigência, e uma medida de 2026 editada depois mantém o
-    `legal_framework_code` original.
-  - Um observador recebe 403 em todas as rotas de escrita.
-  - Backup e restauro preservam os campos novos.
 
 ### EE06 — Adaptações curriculares (ACNS/ACS)
 
@@ -369,19 +266,6 @@ mantém-se como foi escrito.
   `ReportLibraryEntry` (dificuldade → estratégia → objetivo).
 - **Lacuna:** não há conteúdo estruturado (aprendizagens, conteúdos, competências, recursos,
   critérios adaptados), nem ligação ao perfil de avaliação ou aos elementos.
-- **Solução sugerida:** simplificar e adiar. Não construir um planeador curricular. Quando EE13
-  avançar, acrescentar à medida um bloco opcional de texto por secções («o que se adapta», «como se
-  avalia») que alimente o documento.
-- **Prioridade:** P0 no referencial. Propõe-se P1: sem EE13 e sem validação legal, é um formulário
-  sem destino.
-- **Complexidade:** M (campos, UI, backup, secção de relatório).
-- **Dependências:** EE05, EE13, validação legal da ACS/ACNS no regime novo.
-- **Riscos:** burocracia duplicada com os documentos da escola; texto sensível a chegar a relatórios
-  ou à IA.
-- **Critérios de aceitação:**
-  - Numa medida ACNS/ACS o bloco é opcional e nunca obrigatório.
-  - Não aparece no Mapa de Medidas.
-  - Não entra em nenhum prompt de IA (teste).
 
 ### EE07 — Adaptações à avaliação
 
@@ -400,22 +284,6 @@ mantém-se como foi escrito.
 - **Lacuna:** não há matriz aluno/turma/disciplina, alerta no elemento de avaliação, validade
   explícita, nem distinção interna/externa. A ideia «Leitura de prova → pedido de colaboração» está
   só proposta (`docs/product-direction.md:144-149`).
-- **Solução sugerida:** leitura derivada, sem tabela nova. (1) Na página e na grelha de um elemento,
-  um aviso discreto «N alunos com adaptações ativas», lido das medidas abertas da família
-  `evaluation_adaptation`. (2) Uma lista operacional da turma, como variante do Mapa.
-  Interna/externa: adiar.
-- **Prioridade:** P0 no referencial. Mantém-se: é o ganho mais barato do âmbito.
-- **Complexidade:** S/M (consulta e dois ecrãs).
-- **Dependências:** corrigir a leitura de medidas de grupo (ver
-  [Achados](#achados-a-tratar-antes-de-estender)); decidir se «Planeada» conta como ativa.
-- **Riscos:** exposição a observadores e em impressões; todas as medidas nascem «Planeada», pelo
-  que um filtro por «Em curso» esconderia quase tudo (`docs/reports-class-documents.md:124-131`).
-- **Critérios de aceitação:**
-  - Um elemento de uma turma com um aluno com «Tempo suplementar» aberta mostra o aviso com esse
-    aluno.
-  - Medida concluída ou suspensa não aparece.
-  - Medida de grupo só aparece nos participantes.
-  - Número de consultas constante.
 
 ### EE08 — Horários e apoios
 
@@ -438,33 +306,6 @@ mantém-se como foi escrito.
   grupo, sala, coadjuvação) nem local; não deteta conflito com aulas nem com o horário do aluno; não
   há reagendamento de uma ocorrência (só `not_held`, sem motivo nem nova data); não há visão
   institucional.
-- **Solução sugerida:** alargar `TimetableActivity`, sem criar um «horário de EE»: (a) tabela
-  `timetable_activity_participants` (atividade × aluno, com datas de entrada e saída, à imagem de
-  `class_group_memberships`); (b) `modality` (enum fechado) e `location` (texto curto); (c) aviso
-  não bloqueante de sobreposição com os tempos de aula do próprio. **Adiar:** conflitos com o
-  horário do aluno e entre docentes (exigem horário institucional, que não existe).
-  **Simplificar:** reagendar é «não realizada, com motivo» mais sessão avulsa noutra data, sem motor
-  de reagendamento.
-- **Prioridade:** P0 no referencial. Mantém-se para participantes e modalidade; conflitos entre
-  docentes e estruturas institucionais de apoio são P1.
-- **Complexidade:** M (2 migrações, backup com versão nova, UI do formulário). Passa a L se incluir
-  conflitos entre utilizadores.
-- **Dependências:** EE01/EE03 (como um docente de EE chega a alunos que não são de turmas suas —
-  hoje impossível, `docs/domain-model.md:1090`); decisão de titularidade das sessões (ver
-  [Achados](#achados-a-tratar-antes-de-estender)); o módulo `lessons`, onde vivem as «Outras
-  atividades», pertence ao plano Pro (`database/seeders/EntitlementsSeeder.php:166`) e a composição
-  dos planos não se altera nesta etapa.
-- **Riscos:** dados de alunos numa tabela que hoje é eliminada com a conta do autor; `class_id`
-  obrigado a turma lecionada bloqueia o caso típico de EE; referências a alunos de colegas violam
-  «só as minhas turmas» se não houver atribuição explícita.
-- **Critérios de aceitação:**
-  - Uma atividade «Apoio» aceita 0..n alunos; o servidor recusa um aluno fora do âmbito autorizado
-    com a mesma resposta de «não existe».
-  - Um aluno que sai do apoio em data D continua nas sessões anteriores a D e não aparece nas
-    posteriores.
-  - Criar uma atividade sobreposta a um tempo de aula próprio mostra aviso e grava.
-  - Backup e restauro levam participantes; um backup antigo importa com zero participantes, sem
-    erro.
 
 ### EE09 — Diário de intervenção
 
@@ -490,34 +331,6 @@ mantém-se como foi escrito.
   bloco); sem objetivos, atividades, estratégias, resultados e próximos passos estruturados; sem
   observação individual num registo de grupo; sem ligação a medidas; sem motivo no «não realizada»;
   a sessão não aparece na ficha nem nos relatórios do aluno.
-- **Solução sugerida:** a mais pequena coerente é alargar a sessão: (1)
-  `timetable_activity_session_participants` (sessão × inscrição ou aluno, `attendance`
-  presente/falta/parcial, `note` curta); (2) estado `partial` na sessão e `not_held_reason` de
-  vocabulário fechado; (3) `next_steps` em texto e ligação opcional a medidas em curso do aluno
-  (escolher, não reescrever). **Não fazer:** campos separados obrigatórios para objetivos,
-  atividades, estratégias e resultados — contraria os «menos de 60 segundos»; um texto mais a
-  seleção de medidas chega. **Requisito prévio:** estes registos deixam de ser escrita só do autor,
-  eliminada com a conta, quando têm participantes.
-- **Prioridade:** P0 no referencial. Mantém-se; é o item de maior valor diário, mas só depois de
-  EE01/EE03 e da decisão de titularidade.
-- **Complexidade:** M/L (modelo e UI móvel M; mudança de titularidade, política, exportação,
-  restauro e encerramento de conta levam a L).
-- **Dependências:** EE08 (os participantes do bloco pré-preenchem a sessão), EE05 (medidas), EE23;
-  o texto livre sobre alunos com medidas exige avaliação de impacto e enquadramento jurídico antes
-  de ser recolhido.
-- **Riscos:** observações individuais em texto livre são candidatas a categorias especiais; o
-  encerramento da conta elimina hoje as sessões
-  (`app/Actions/Accounts/AnonymiseClosedAccount.php:154-161`); hoje nada das sessões vai para IA ou
-  relatórios (nenhuma referência em `app/Services/Reporting` nem `app/Services/*/Ai`) e isso deve
-  ser preservado por omissão.
-- **Critérios de aceitação:**
-  - A partir da agenda do dia, marcar «Realizada» com todos presentes custa 1 pedido e 0 campos
-    obrigatórios; uma falta ou uma nota individual custa +1 toque ou campo cada.
-  - A sessão distingue por realizar, realizada, parcial e não realizada (com motivo); a falta é por
-    aluno.
-  - Um coprofessor ou o responsável não leem as notas individuais sem autorização explícita (teste
-    de política com 404).
-  - Encerrar a conta do autor não apaga sessões com participantes (teste em MySQL: FK sem CASCADE).
 
 ### EE10 — Objetivos
 
@@ -530,19 +343,6 @@ mantém-se como foi escrito.
   objetivos; a página «Evolução do aluno» como local de consulta.
 - **Lacuna:** ponto de partida, meta, prazo, critérios, indicador tipado, responsáveis, estado e
   medições datadas.
-- **Solução sugerida:** adiar até à decisão da âncora (EE04). Depois, a menor forma coerente é uma
-  entidade de objetivo do aluno com tipo de indicador de uma lista curta, mais observações datadas
-  (valor e/ou nota), com ligação opcional a medidas. Não esticar `Intervention.objective`.
-- **Prioridade:** P1 no referencial. Mantém-se.
-- **Complexidade:** L (duas tabelas, UI, política, backup, exportação pessoal, relatório).
-- **Dependências:** EE01/EE04, EE05.
-- **Riscos:** quantificação artificial; duplicar o objetivo da medida; dados sensíveis novos, que
-  pedem enquadramento jurídico antes (`docs/product-direction.md:136-138`).
-- **Critérios de aceitação:**
-  - Cria-se um objetivo só com descrição (o resto é opcional).
-  - Cada observação fica datada e nenhuma substitui outra.
-  - Não existe pontuação global nem agregação entre objetivos.
-  - Nada entra no cálculo de classificações.
 
 ### EE11 — Progresso
 
@@ -555,17 +355,6 @@ mantém-se como foi escrito.
   «coincidência não é causa».
 - **Lacuna:** progresso por objetivo ou competência funcional; tudo é por turma/disciplina e por
   inscrição.
-- **Solução sugerida:** só depois de EE10, como bloco «Objetivos» na «Evolução do aluno» (gráfico
-  só para indicadores numéricos, narrativa para os restantes). Não fazer um ecrã de monitorização
-  separado.
-- **Prioridade:** P1 no referencial. Mantém-se; fica atrás de EE10.
-- **Complexidade:** M depois de EE10.
-- **Dependências:** EE10; correção da leitura de grupo.
-- **Riscos:** gráfico a sugerir causalidade medida → resultado.
-- **Critérios de aceitação:**
-  - Um período sem observações aparece como lacuna.
-  - Um indicador narrativo não gera gráfico.
-  - O bloco respeita o plano (`module:student_progress`).
 
 ### EE12 — Eficácia
 
@@ -579,19 +368,6 @@ mantém-se como foi escrito.
 - **Lacuna:** a decisão fundamentada (manter, reformular, reforçar, reduzir, cessar, propor outra)
   não existe como campo; «adequação» não existe; `needs_reformulation` mistura uma decisão na lista
   de estados de eficácia.
-- **Solução sugerida:** acrescentar um campo opcional de decisão a `intervention_reviews`. Não
-  renomear valores guardados e nunca derivar a decisão. Decidir, como questão de produto, se os
-  rótulos passam a «eficaz / sem eficácia»: o código escolheu de propósito linguagem de observação
-  («Evolução favorável observada», docblock em `InterventionEffectiveness.php:14-19`).
-- **Prioridade:** P1 no referencial. Propõe-se subir: é S e fecha o requisito «Medidas».
-- **Complexidade:** S (coluna, enum, CHECK em MySQL, formulário, versão do backup).
-- **Dependências:** nenhuma técnica; decisão de produto sobre os rótulos.
-- **Riscos:** a decisão ser lida como mudança automática de estado; restauro de backups antigos.
-- **Critérios de aceitação:**
-  - A revisão aceita decisão sem apreciação e vice-versa.
-  - Escolher «cessar» não muda o estado da medida.
-  - O histórico mostra todas as revisões.
-  - A nota não viaja para a auditoria (como hoje, `InterventionController.php:797-801`).
 
 ### EE13 — Documentação (RTP, PEI, PIT, PDI e instrumentos aplicáveis)
 
@@ -608,21 +384,6 @@ mantém-se como foi escrito.
 - **Lacuna:** estados de aprovação, vários autores, modelos com estrutura legal, importação,
   secções que leiam a caracterização ou as revisões, documento sem turma (ver
   [Motor de relatórios e documentos](#motor-de-relatórios-e-documentos)).
-- **Solução sugerida:** adiar até à validação legal. Depois, um tipo de relatório «documento do
-  aluno» com secções novas alimentadas pelos registos, e as designações dos instrumentos vindas do
-  enquadramento versionado, nunca fixas no código. A aprovação interna seria um estado próprio,
-  rotulado como não sendo assinatura.
-- **Prioridade:** P1 no referencial. Mantém-se; não começar antes de resolvidas a âncora no aluno e
-  a transição legal.
-- **Complexidade:** L (secções, permissões para vários autores, estados, modelos, âncora).
-- **Dependências:** consequências do DL 208/2026, EE01/EE04, EE05, EE10, EE23.
-- **Riscos:** pressuposto legal não validado; documento sensível visível a todos os professores da
-  turma (a leitura segue a turma, `ReportPolicy.php:46-56`).
-- **Critérios de aceitação:**
-  - O documento gera-se a partir de caracterização, medidas e revisões sem redigitar.
-  - Um finalizado não muda quando os registos mudam.
-  - A versão nova nasce por derivação e a anterior fica intacta.
-  - DOCX e PDF saem da mesma estrutura.
 
 ### EE14 — Colaboração
 
@@ -641,25 +402,6 @@ mantém-se como foi escrito.
 - **Lacuna:** pedido contextualizado (aluno, medida ou elemento), destinatário, prazo, resposta,
   lembrete, consolidação e histórico; os quatro conceitos de `product-direction.md` §1.3
   (notificação, pedido, compromisso, concretização).
-- **Solução sugerida:** em dois passos. Primeiro só o equivalente pessoal: entidade «necessidade de
-  articulação» (contexto, destinatário em texto livre, prazo, estado, texto para copiar, registo de
-  seguimento), generalizando o padrão dos Registos. **Adiar** a versão entre contas até existirem
-  funções profissionais e uso institucional. **Não fazer:** formulários configuráveis e
-  consolidação automática de respostas.
-- **Prioridade:** P1 no referencial. Mantém-se para o passo pessoal; a colaboração entre contas é,
-  na prática, P2 enquanto não houver uso institucional (`docs/status.md:189-190`).
-- **Complexidade:** M no passo pessoal; L entre contas (notificações na aplicação, política por
-  destinatário, minimização).
-- **Dependências:** EE01, EE05; para o passo 2, funções profissionais, mecanismo de notificação e
-  decisão sobre processamento assíncrono.
-- **Riscos:** fuga de dados por notificação ou email (o referencial pede prevenção expressa); nomes
-  de alunos no texto preparado; confundir «enviado» com «preparado» — a aplicação nunca envia hoje.
-- **Critérios de aceitação:**
-  - Criar uma necessidade a partir de uma medida pré-preenche aluno, medida e texto; o texto copiado
-    não é guardado como «enviado» sem declaração expressa.
-  - Uma necessidade com prazo vencido aparece nas pendências do Painel do autor e de mais ninguém.
-  - Um membro da mesma organização recebe 404 na necessidade de outro.
-  - Nenhum email sai da aplicação (asserção com `Mail::fake`).
 
 ### EE15 — Equipas
 
@@ -677,22 +419,6 @@ mantém-se como foi escrito.
   de concessão delimitada no tempo.
 - **Lacuna:** sinalizações, processos, responsáveis, tarefas, reuniões partilhadas, decisões,
   monitorização institucional — tudo.
-- **Solução sugerida:** adiar. Antes de qualquer entidade «equipa» ou «processo», especificar
-  funções profissionais e atribuição profissional–aluno (`product-direction.md` §1.7, por decidir).
-  Na primeira versão, no máximo, a sinalização como registo pessoal estruturado. **Não fazer:**
-  fluxo de aprovação e atas institucionais sem uso institucional real.
-- **Prioridade:** P1 no referencial. Na prática P2: depende de um modelo institucional sem uso real
-  e das consequências do DL 208/2026 (`product-direction.md:205-212`).
-- **Complexidade:** L (novo agregado, permissões por função e atribuição, auditoria, isolamento).
-- **Dependências:** EE01, EE23, EE13, validação legal das estruturas (EMAEI, ELAI, Gestor de Apoio
-  à Inclusão); não existe hoje caminho que crie coprofessores ou observadores (ver
-  [Achados](#achados-a-tratar-antes-de-estender)).
-- **Riscos:** fixar designações legais em código (contra o princípio 9 de §1.2); abrir ao
-  responsável da organização dados que hoje não vê (`docs/domain-model.md:985-986`).
-- **Critérios de aceitação (quando for feito):**
-  - Pertencer a uma equipa não dá acesso a nenhum aluno sem atribuição explícita.
-  - Uma decisão de equipa tem autor, data e versão e nunca é editada in loco.
-  - Sair da organização retira o acesso e preserva a autoria.
 
 ### EE16 — Portefólio e evidências
 
@@ -705,20 +431,6 @@ mantém-se como foi escrito.
 - **Reutilização:** Registos, comentários por elemento, autoavaliações e a linha do tempo da
   «Evolução do aluno», que já os junta.
 - **Lacuna:** carregar produções; ligar evidências a medidas ou objetivos.
-- **Solução sugerida:** em duas fases. Fase 1: sem ficheiros, ligação opcional de um registo a uma
-  medida (e a um objetivo, quando existir), mostrada na «Evolução do aluno». Fase 2 (**adiar**):
-  anexos, só depois de decididos armazenamento, limites, tipos aceites, conservação, exportação
-  pessoal e cópia dos ficheiros.
-- **Prioridade:** P1 no referencial. Fase 1 P1; fase 2 P2.
-- **Complexidade:** S/M na fase 1; L na fase 2 (armazenamento privado, validação de tipos e de
-  conteúdo, quotas, conservação, direitos dos titulares).
-- **Dependências:** EE10, EE23.
-- **Riscos:** trabalhos de menores com dados de categorias especiais; volume em disco; um registo
-  ligado a medida de outra turma.
-- **Critérios de aceitação (fase 1):**
-  - Só se liga um registo a uma medida da mesma turma que alcance esse aluno.
-  - Apagar a medida não apaga o registo.
-  - A ligação viaja no backup.
 
 ### EE17 — Recursos
 
@@ -738,20 +450,6 @@ mantém-se como foi escrito.
   autor.
 - **Lacuna:** ficheiros e materiais adaptados, pesquisa por necessidade, organização DUA, partilha
   entre docentes, direitos de autor.
-- **Solução sugerida:** simplificar e adiar. (1) Acrescentar valores a `kind` e etiquetas de
-  necessidade na biblioteca existente; (2) incluir a biblioteca pessoal no pacote «Partilhar /
-  Importar configuração». **Não fazer agora:** repositório de ficheiros — adiar até existir decisão
-  de armazenamento, de conservação e de cópia dos ficheiros, e regras de direitos de autor.
-- **Prioridade:** P2 no referencial. Mantém-se.
-- **Complexidade:** S para (1) e (2); L para ficheiros.
-- **Dependências:** nenhuma para (1) e (2); política de armazenamento e de direitos para ficheiros.
-- **Riscos:** conteúdos de terceiros carregados por utilizadores; biblioteca organizada por
-  diagnóstico (o referencial proíbe).
-- **Critérios de aceitação:**
-  - Uma entrada pessoal tem etiquetas de necessidade pesquisáveis e nunca um campo de diagnóstico.
-  - O pacote exportado com biblioteca não contém nenhum identificador de aluno (teste que varre o
-    JSON).
-  - Importar duas vezes o mesmo pacote não duplica entradas.
 
 ### EE18 — Agenda
 
@@ -782,29 +480,6 @@ mantém-se como foi escrito.
   - Tarefa ou reunião institucional com vários participantes.
   - Uma sessão de atividade não tem alunos associados: só `class_id` opcional e texto livre.
   - As «Outras atividades» são Pro, pelo que um docente de EE em Base não tem horário de apoios.
-- **Solução sugerida:** integrar, como o referencial pede. Não criar agenda nova.
-  - Ligar opcionalmente acontecimentos e sessões a um acompanhamento/aluno.
-  - Generalizar o lembrete pessoal para ter outra âncora que não uma aula, mantendo a porta única
-    `LessonReminders`.
-  - **Adiar** tarefas institucionais até existir colaboração (EE14/EE15): sem destinatários não há
-    o que distinguir.
-  - **Não fazer** um motor de tarefas genérico.
-- **Prioridade:** P0 no referencial; o P0 real é só «não duplicar e manter o privado privado». O
-  resto é P1 com EE14.
-- **Complexidade:** S para as ligações opcionais; M para o lembrete sem aula, por causa do backup e
-  do restauro.
-- **Dependências:** EE01, EE08, EE09; `lessons` pertence ao plano Pro e a composição dos planos não
-  se altera nesta etapa.
-- **Riscos:** nomes de alunos em títulos de acontecimentos, que são texto livre e não entram na
-  exportação pessoal (ver
-  [Exportação, restauro e encerramento](#exportação-restauro-e-encerramento)); passagem indevida de
-  lembretes privados numa reatribuição; duas fontes de «o meu dia».
-- **Critérios de aceitação:**
-  - Um lembrete privado nunca é legível por outro utilizador, pelo responsável ou pelo suporte, e
-    nunca entra em relatório nem em contexto de IA (regra de `LessonReminders.php:10-16`, com
-    teste).
-  - Terminar ou reatribuir um acompanhamento não transfere lembretes.
-  - Um apoio agendado aparece uma só vez no dia do Painel.
 
 ### EE19 — Continuidade
 
@@ -826,24 +501,6 @@ mantém-se como foi escrito.
   temporária e regresso; síntese de transição; ponte entre anos (a história está na inscrição de
   uma turma de um ano — não há fio do aluno entre anos além do `student_id`); revisão obrigatória
   das medidas na transição; recomendações para o ano seguinte.
-- **Solução sugerida:** primeiro incremento sem modelo novo de permissões: (1) «Síntese de
-  transição» por aluno, gerada dos registos existentes (medidas com a última revisão,
-  caracterização, estratégias eficazes) como relatório finalizável (ADR-0005); (2) no ano seguinte,
-  lista «medidas do ano anterior por rever», em que cada medida exige decisão expressa (manter,
-  reformular, cessar) e nunca é copiada sozinha. **Adiar:** atribuições delimitadas no tempo e
-  substituição (`product-direction.md` §2.1, ponto 8, sem modelo).
-- **Prioridade:** P1 no referencial. Mantém-se; (1) e (2) são baratos e respondem à decisão 9.4.
-- **Complexidade:** M para (1) e (2); L para atribuições temporais.
-- **Dependências:** EE05, EE12, EE21, decisão sobre categorias de informação (§2.4 e §4.6), decisão
-  de titularidade das sessões.
-- **Riscos:** renovar medidas por omissão; levar notas privadas na síntese; no modelo pessoal, a
-  transmissão de informação entre contas exige fundamento jurídico próprio
-  (`product-direction.md:294-295`).
-- **Critérios de aceitação:**
-  - A síntese nunca inclui lembretes pessoais, caderno da turma nem sessões privadas (teste por
-    tipo de dado).
-  - Nenhuma medida passa para o novo ano sem uma decisão registada com autor e data.
-  - Reatribuir uma turma mantém `created_by` e `reviewed_by` originais.
 
 ### EE20 — Aluno e família
 
@@ -858,19 +515,6 @@ mantém-se como foi escrito.
   da autoavaliação; os relatórios PDF/DOCX que o professor entrega por fora.
 - **Lacuna:** preferências, interesses e expectativas ditos pelo aluno ou pela família; contributos
   da família; partilha controlada de informação.
-- **Solução sugerida:** adiar; quando chegar, não fazer portal — um questionário «a voz do aluno»
-  por ligação assinada, reutilizando a infraestrutura da autoavaliação, com a resposta guardada como
-  contributo (nunca fundida na caracterização sem ato do professor). A partilha com a família
-  continua a ser um documento que o professor entrega.
-- **Prioridade:** P2 no referencial. Mantém-se.
-- **Complexidade:** M (modelo próprio e página pública; a infraestrutura existe).
-- **Dependências:** enquadramento jurídico (menores, consentimento), EE04.
-- **Riscos:** a ligação é a única autorização — quem a tiver responde; por isso nenhum dado
-  sensível pode ser mostrado ao portador.
-- **Critérios de aceitação:**
-  - A página pública não mostra medidas, caracterização nem resultados.
-  - A ligação expira e uma turma arquivada não aceita respostas (comportamento já existente).
-  - O contributo fica identificado como «preenchido pelo aluno».
 
 ### EE21 — Relatórios
 
@@ -885,20 +529,6 @@ mantém-se como foi escrito.
 - **Lacuna:** síntese por medida com histórico de revisões; por objetivo; de final de ano ou
   transição; reuniões; relatório do aluno transversal às turmas (um aluno em duas turmas dá dois
   relatórios).
-- **Solução sugerida:** acrescentar ao relatório individual duas secções opcionais, desligadas por
-  omissão: «Medidas e acompanhamentos» (com revisões e decisão) e «Caracterização». «Transição»
-  seria um modelo do sistema sobre o âmbito «ano». Não criar um motor de relatórios de EE.
-- **Prioridade:** P1 no referencial. Mantém-se.
-- **Complexidade:** M (dois compositores, catálogo, testes de minimização).
-- **Dependências:** EE12; correção da leitura de grupo; EE10 para a síntese por objetivo.
-- **Riscos:** a secção de medidas é reescrevível por IA (não está em `NOT_REWRITABLE`,
-  `SectionCatalogue.php:67-76`); trazer notas de revisão para essa secção levaria texto sobre uma
-  criança ao serviço de IA. Hoje as notas ficam de fora.
-- **Critérios de aceitação:**
-  - As secções novas nascem excluídas.
-  - Uma medida com `available_for_reports = false` nunca aparece.
-  - Uma medida de grupo de que o aluno não faz parte nunca aparece.
-  - A secção com notas de revisão não é reescrevível por IA.
 
 ### EE22 — LIA
 
@@ -918,23 +548,6 @@ mantém-se como foi escrito.
   `ReportSectionRewrite` cobre «sínteses e relatórios» como reescrita.
 - **Lacuna:** adaptação de textos e tarefas, geração de grelhas e materiais, tendências sobre
   objetivos, apoio legislativo fundamentado (não há corpus legal).
-- **Solução sugerida:** só estender casos que operam sobre texto fornecido pelo professor e sem
-  dados de alunos — por exemplo «adaptar um texto ou tarefa» como novo `AiUseCase` na capacidade
-  `ai_strategies`. **Não fazer:** síntese automática sobre diários ou observações individuais (texto
-  livre com categorias especiais; contraria a ADR-0006); consulta legislativa (nada do DL 208/2026
-  está codificado). **Adiar** o resto até existir enquadramento jurídico e no Regulamento Europeu da
-  IA.
-- **Prioridade:** P2 no referencial. Mantém-se; a restrição é jurídica, não técnica.
-- **Complexidade:** S por caso de uso novo sobre texto do professor; L para o que envolva dados de
-  alunos.
-- **Dependências:** enquadramento jurídico e no Regulamento Europeu da IA; EE09, EE10.
-- **Riscos:** o `FreeTextGuard` é uma barreira por padrões, não uma garantia (o próprio código o
-  diz); uma experiência de IA sobre o diário transformaria o texto mais sensível da aplicação em
-  carga enviada.
-- **Critérios de aceitação:**
-  - O novo caso de uso passa por `AiGateway` e deixa linha em `ai_usage_events` sem conteúdo.
-  - Um texto com menção de saúde é recusado antes do envio, sem consumo.
-  - O resultado é proposta editável; nada é gravado sem ato do professor.
 
 ### EE23 — Segurança
 
@@ -973,27 +586,6 @@ mantém-se como foi escrito.
      automático (`docs/status.md:211-218`).
   7. Avaliação de impacto: dados especialmente sensíveis exigem avaliação de impacto e
      enquadramento jurídico antes de serem recolhidos.
-- **Solução sugerida, por ordem:**
-  1. Política por aluno e atribuição, com teste de guarda de rotas.
-  2. Evento de auditoria de acesso só para o que for classificado «especialmente sensível» (um
-     evento por abertura de ficha ou documento, sem conteúdo), não para toda a leitura.
-  3. Cifrar os campos novos sensíveis desde a criação. **Não** converter os existentes nesta fase.
-  4. **Adiar** os anexos até existir decisão de conservação e de cópia dos ficheiros.
-  5. Avaliação de impacto e enquadramento jurídico antes de qualquer dado clínico.
-- **Prioridade:** P0 e transversal. Os pontos 1 e 2 entram no primeiro incremento.
-- **Complexidade:** L no conjunto; cada item é S ou M. A cifra de campos existentes seria L, por
-  causa da pesquisa, do backup e do restauro; por isso não se propõe agora.
-- **Dependências:** EE01; decisões de conservação; enquadramento jurídico dos dados especialmente
-  sensíveis.
-- **Riscos:** ver [Restrições estruturais](#restrições-estruturais).
-- **Critérios de aceitação:**
-  - Para cada rota nova com dados de aluno: testes de outra organização → 404, mesma organização
-    sem atribuição → 403/404, atribuição terminada → 403/404.
-  - Um teste de arquitetura falha se uma rota nova com `{student}` ou `{enrollment}` não estiver
-    classificada.
-  - A abertura de um dado «especialmente sensível» gera evento sem texto nem nome.
-  - Nenhum campo do módulo entra em `AiContext` sem estar numa lista de permitidos, com teste de
-    regressão do tipo `tests/Feature/Ai/AiOutboundPrivacyRegressionTest.php`.
 
 ### EE24 — Interoperabilidade
 
@@ -1013,22 +605,6 @@ mantém-se como foi escrito.
   `enrollment_characterisation_source_measures`).
 - **Lacuna:** importação e exportação estruturadas de dados de EE (medidas, documentos do
   processo); qualquer API ou integração.
-- **Solução sugerida:** não fazer integrações. Quando EE05 e EE13 existirem, estender o backup e
-  uma exportação por aluno em formato documentado. A importação de medidas a partir de ficheiros do
-  Inovar só com um ficheiro real anonimizado (a mesma regra seguida para o Intuitivo,
-  `CLAUDE.md:115-117`).
-- **Prioridade:** P2 no referencial. Mantém-se.
-- **Complexidade:** M por formato; L para integração externa.
-- **Dependências:** EE05, EE13, ficheiros reais, autorização («enviar dados identificativos para um
-  serviço externo» está vedado sem decisão, `CLAUDE.md:80`).
-- **Riscos:** exportações com dados sensíveis sem proteção adicional do ficheiro; restauro que
-  atribua autoria a quem importa (regra existente: nunca).
-- **Critérios de aceitação:**
-  - Qualquer entidade nova de EE entra no backup com versão de esquema nova, e um backup antigo
-    importa sem erro.
-  - Nenhuma exportação de EE é feita sem evento de auditoria com contagens.
-  - A pré-visualização nunca mostra texto livre nas razões de recusa (regra já seguida nas
-    sessões).
 
 ## Fundações e funcionamento atual
 
@@ -1555,23 +1131,6 @@ Onde um módulo desenhado de raiz duplicaria mecanismos que já existem:
 **Fronteira a fixar no diário.** A sessão diz o que se fez; a revisão da medida diz se resultou; o
 registo «Apoio» fica para o professor curricular. Sem essa regra ficam três sítios para a mesma
 frase, a somar aos seis de texto livre já apontados em `docs/status.md:107-110`.
-
-**O que não deve ser feito primeiro.**
-
-- **EE22 sobre dados de EE:** a infraestrutura está pronta, mas o conteúdo é o mais sensível da
-  aplicação. Só casos sobre texto do professor.
-- **EE20:** um portal está expressamente fora do âmbito sem decisão; uma ligação assinada chega
-  quando houver ficha individual.
-- **EE24:** sem ficheiros reais e sem entidades de EE estáveis, qualquer formato é inventado.
-- **EE17 com ficheiros:** depende de decisões de armazenamento e de direitos de autor; a parte de
-  texto custa pouco e pode entrar com EE09.
-- **EE15 e a parte entre contas de EE14:** na prática depois dos P0, porque dependem de funções
-  profissionais, de um mecanismo de notificação e de um modelo institucional sem uso real, além de
-  legislação por validar.
-
-**Ordem que decorre da auditoria para horário, diário e continuidade:** decisão de titularidade →
-EE08 (participantes, modalidade) → EE09 (sessão com presença e nota individual, em telemóvel) →
-EE19 (síntese de transição e revisão de medidas) → EE14 pessoal → o resto.
 
 ## Restrições estruturais
 

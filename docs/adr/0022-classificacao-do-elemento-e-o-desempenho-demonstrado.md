@@ -1,6 +1,6 @@
 # ADR-0022 — A classificação de um elemento é o desempenho demonstrado nele
 
-- **Status:** Accepted (princípio do responsável, DEC-RESP-20261227-S, 27/12/2026). Implementação no ramo `fix/classificacao-do-instrumento`; a integração e a publicação estão reservadas ao responsável.
+- **Status:** Accepted (27/12/2026). Implementação no ramo `fix/classificacao-do-instrumento`.
 - **Date:** 2026-12-27
 - **Altera:** [`docs/domain-model.md`](../domain-model.md) §6 (nova §6.0) e [`docs/reports-class-documents.md`](../reports-class-documents.md) (grelha imprimível).
 - **Não altera:** [ADR-0004](0004-pedagogical-calculation-rules.md). As regras do período, do acumulado, da avaliação contínua, das ponderações, das escalas e do arredondamento ficam como estão. O `CalculationEngine` não muda (versão 1.2).

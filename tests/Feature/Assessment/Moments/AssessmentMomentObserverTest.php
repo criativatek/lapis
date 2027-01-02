@@ -27,7 +27,7 @@ use Tests\TestCase;
 
 /**
  * Os observadores de uma turma consultam e comparam momentos consolidados, mas
- * não consolidam, retificam nem anulam (decisão do responsável do produto,
+ * não consolidam, retificam nem anulam (decisão de produto,
  * 0.214.1). O titular e os coprofessores mantêm tudo.
  *
  * O relógio fixa-se ANTES de qualquer dado.

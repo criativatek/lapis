@@ -882,7 +882,7 @@ substituir). Sem data (ou com uma data futura ou inválida) os documentos são b
   `privacy_notice_self_assessment_access`);
 - a versão anunciada do segundo prestador de IA (`?versao=proxima`) inclui estas alterações.
 
-**Sem anúncio prévio — decisão do responsável pelo produto.** Parte do que o texto corrige já acontecia com a ligação
+**Sem anúncio prévio — decisão de produto.** Parte do que o texto corrige já acontecia com a ligação
 assinada anterior. **Nenhuma base jurídica nova é afirmada.**
 
 | Afirmação | Origem |
@@ -1358,8 +1358,7 @@ Escritos de forma prudente, e por confirmar:
     contrário. **O que fica por validar é a redação**, como em todo o resto
     desta lista — já não é uma afirmação que se saiba falsa.
 12. **Métricas de utilização e sinais (0.163.0; o ranking saiu na 0.202.0)** — **por validar, e a
-    recolha está ligada em produção desde 2026-10-16**, por decisão do
-    responsável pelo produto tomada com esta pendência aberta. O fundamento
+    recolha está ligada em produção desde 2026-10-16**. O fundamento
     adotado é o interesse legítimo, com ponderação escrita em
     [usage-insights.md](usage-insights.md#fundamento-e-ponderação-interesse-legítimo)
     (2026-10-12) e uma avaliação mais desenvolvida, posterior à ativação, em
@@ -1373,14 +1372,7 @@ Escritos de forma prudente, e por confirmar:
     por email nesta fase
     ([usage-insights-decisions.md](usage-insights-decisions.md#7-decisões-de-2026-12-03));
     são decisões de produto e não respondem a nenhuma destas perguntas.
-    As perguntas abertas — definição de perfis (art. 4.º, ponto 4), prazos (35 e
-    180 dias, e as datas de primeiros passos), informação e apresentação do
-    direito de oposição (arts. 13.º e 21.º, n.º 4, incluindo o texto do aviso
-    proposto), a oposição em autosserviço, contexto laboral e avaliação de
-    impacto — estão em
-    [usage-insights-decisions.md](usage-insights-decisions.md#para-validação-jurídica-não-respondido-aqui),
-    com as fontes oficiais consultadas. Nada no repositório as dá por
-    respondidas.
+    As perguntas abertas: orientação interna, documentação privada.
 
 ## Versões por data (`?versao=AAAA-MM-DD`)
 

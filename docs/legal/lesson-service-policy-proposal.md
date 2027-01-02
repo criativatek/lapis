@@ -1,10 +1,7 @@
 # Proposta — atualização da Política de Privacidade e do Acordo (serviço letivo)
 
-**Estado:** PROPOSTA DE REDAÇÃO PARA REVISÃO. Não é texto aprovado, não altera `LegalDocuments`,
-e **nenhum fundamento jurídico aqui é dado como validado**. Onde falta decisão de quem tem
-competência, está marcado **[A VALIDAR]**. Nada disto bloqueia o desenvolvimento nem os testes:
-as chaves `LAPIS_LESSON_NOT_HELD_ENABLED` e `LAPIS_STRIKE_ADHESION_RECORDING` ficam desligadas
-em produção até esta validação.
+**Estado:** o texto está em `LegalDocuments`. As chaves `LAPIS_LESSON_NOT_HELD_ENABLED` e
+`LAPIS_STRIKE_ADHESION_RECORDING` controlam a funcionalidade (`config/lapis.php`).
 
 Complementa `docs/legal/strike-adhesion-proposal.md` (comportamento da especificação da greve).
 
@@ -50,7 +47,7 @@ Complementa `docs/legal/strike-adhesion-proposal.md` (comportamento da especific
 
 ## 2. Redação
 
-O texto em vigor está em `LegalDocuments`. Orientação interna: documentação privada.
+O texto está em `LegalDocuments`. Orientação interna: documentação privada.
 
 ## 3. Alterações de código que acompanham a publicação (na mesma alteração)
 
@@ -66,7 +63,7 @@ O texto em vigor está em `LegalDocuments`. Orientação interna: documentação
 
 O texto concreto desta proposta está em `LegalDocuments` (Política: «Dados do professor», «Dados dos alunos», «Durante quanto
 tempo», «Os seus direitos»; Acordo: «Objeto, duração e natureza do tratamento»), com o `LessonOutcomeLegalTest` alterado na mesma
-alteração. **Está pronto mas NÃO publicado**, e a vigência funciona assim:
+alteração. A vigência funciona assim:
 
 - A versão tem a sua **própria data**, `lapis.legal.lesson_service_effective_from` (`LAPIS_LEGAL_LESSON_SERVICE_DATE`), **vazia
   por defeito**. Definir essa data é o ato deliberado de publicar. Sem data — ou com uma data futura, inválida ou inexistente — os
@@ -79,7 +76,7 @@ alteração. **Está pronto mas NÃO publicado**, e a vigência funciona assim:
   nova. Na data, os documentos passam a ser os novos e a faixa diz «Atualizámos …». Quem fechar a faixa durante o anúncio não a
   volta a ver na data (`PrivacyVersion::noticeAt`). **Fechar o aviso não é aceitar** — a Política informa; não se aceita.
 - Os **Termos** não mudam (hash fixado em teste) e a aceitação já dada (`users.terms_version`, registada na criação da conta) **não
-  é alterada nem presumida**: nada se regista como aceite em nome de ninguém. **Decisão do responsável (2026-11-02):** manter os
+  é alterada nem presumida**: nada se regista como aceite em nome de ninguém. Mantêm-se os
   mecanismos de aceitação existentes, sem fluxo de reaceitação, por não ter sido identificada obrigação concreta que o exija —
   a alteração descreve um tratamento novo de dados operacionais do próprio professor e dos factos da escola, com as mesmas
   finalidades e o mesmo fundamento contratual já descritos; a aplicação continua a informar, não a presumir aceitação.

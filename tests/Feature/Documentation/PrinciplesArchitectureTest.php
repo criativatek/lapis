@@ -8,8 +8,8 @@ use Tests\TestCase;
 /**
  * A arquitetura documental dos princípios do projeto não se perde sem aviso.
  *
- * `docs/PRINCIPIOS-DO-LAPISPRO.md` é a fonte única dos princípios transversais (decisão do responsável,
- * 25/12/2026). O `CLAUDE.md` (Claude Code) e o `AGENTS.md` (Codex) têm de manter a declaração obrigatória
+ * `docs/PRINCIPIOS-DO-LAPISPRO.md` é a fonte única dos princípios transversais
+ * (25/12/2026). O `CLAUDE.md` (Claude Code) e o `AGENTS.md` (Codex) têm de manter a declaração obrigatória
  * que remete para ele, e as definições dos agentes também. Este teste apanha a eliminação inadvertida do
  * documento ou da declaração, e as referências a ficheiros que deixaram de existir.
  */

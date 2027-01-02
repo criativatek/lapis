@@ -247,7 +247,7 @@ describe('results/Show — vazio com o passo seguinte', () => {
     });
 });
 
-// D-6 (DEC-RESP-20261225-L): a grelha de Resultados diz «Faltou» como a Pauta e o Quadro Síntese; o número
+// D-6: a grelha de Resultados diz «Faltou» como a Pauta e o Quadro Síntese; o número
 // fica o do motor.
 describe('results/Show — «Faltou»', () => {
     const selfAssessment = { code: '3', label: 'Muito Bom', display: '3', sequence: 3, is_negative: false, previous_criteria: false, earlier: false } as SelfAssessmentReading;

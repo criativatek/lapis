@@ -37,7 +37,7 @@ class CalculationEngine
 
     /**
      * O VALOR CANÓNICO ARREDONDA-SE A SEIS CASAS, A MEIO PARA CIMA — NÃO SE TRUNCA
-     * (D-3, DEC-RESP-20261225-L). A causa era a truncagem do DOMÍNIO a seis casas:
+     * (D-3). A causa era a truncagem do DOMÍNIO a seis casas:
      * Leitura 47/60 = 78,3333333… ficava 78,333333, e com pesos 30/50/20 o global, que
      * é exatamente 69,5, saía 69,4999999 e truncado 69,499999 — proposta 69 em vez de
      * 70, nível abaixo do limite. (A divisão a dez casas, por si, perde só 1e-8.)
@@ -153,7 +153,7 @@ class CalculationEngine
         $excluded = [];
 
         // v1.2: the domain is summed element by element, because the bonus is bounded
-        // per student × ELEMENT × domain (adenda definitiva do bónus, DEC-RESP-20261224-C/D).
+        // per student × ELEMENT × domain (adenda definitiva do bónus).
         // Each element keeps its normal points, the bonus it was awarded and its deductions
         // apart; elementNumerator() turns them into what the element contributes.
         /** @var array<int, ElementBucket> $elements */
@@ -339,11 +339,11 @@ class CalculationEngine
      *   points still missing; the excess goes nowhere (adenda, 1–2).
      * - It waits while a mandatory question of this domain in this element is pending or
      *   under review (adenda, 5); the result is then partial, the signal that already
-     *   exists (DEC-D, B4).
+     *   exists (B4).
      * - No normal points to fill: no artificial percentage, flagged (adenda, 7).
-     * - Absent from every normal question: no bonus, the absence stays (DEC-D, B2).
+     * - Absent from every normal question: no bonus, the absence stays (B2).
      * - The margin is counted BEFORE the deduction (BONUS-1), and a deduction never takes
-     *   the element below zero in the domain (DEC-D, B1). The cells are never touched.
+     *   the element below zero in the domain (B1). The cells are never touched.
      *
      * @param  ElementBucket  $element
      * @return array{0: numeric-string, 1: array<string, mixed>|null}
@@ -393,7 +393,7 @@ class CalculationEngine
     }
 
     /**
-     * DEC-RESP-20261224-D, B1: «Uma penalização nunca pode originar uma classificação
+     * B1: «Uma penalização nunca pode originar uma classificação
      * inferior a zero.» Read as a floor per student × element × domain, symmetric with
      * the bonus ceiling. Isolated here so that another reading (a floor on the aggregated
      * domain only) changes this one point.

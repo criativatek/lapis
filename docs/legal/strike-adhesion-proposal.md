@@ -47,5 +47,4 @@ Orientação interna: documentação privada.
 2. `LAPIS_LESSON_NOT_HELD_ENABLED=true` (a causa) e, só então, `LAPIS_STRIKE_ADHESION_RECORDING=true`.
 3. Antes de qualquer reversão de código: `php artisan lapis:lesson-outcome-recovery-check`.
 
-A causa «Greve» sem especificação não depende do ponto 2.1 mais do que as restantes causas;
-mas a chave `lesson_not_held_enabled` também está desligada e segue a mesma validação.
+A causa «Greve» sem especificação depende só da chave `lesson_not_held_enabled`, como as restantes causas.

@@ -3,7 +3,7 @@
 > **Estado:** orientação de produto aprovada a 2026-12-17. Descreve decisões de arquitetura.
 > **Não é aconselhamento jurídico**, e nada do que aqui consta como proposta está implementado. O que depende de
 > interpretação jurídica vem marcado **[a validar]**. Avaliação de impacto associada:
-> [aipd-dados-alunos.md](aipd-dados-alunos.md). Contexto: [product-direction.md](product-direction.md) §12.
+> [aipd-dados-alunos.md](aipd-dados-alunos.md).
 
 ## 1. Decisões aprovadas
 

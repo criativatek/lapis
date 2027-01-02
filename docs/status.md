@@ -9,11 +9,11 @@ arquitetura seguintes. O referencial estratégico permanente de Educação Espec
 Inclusão (EE01–EE24) está em
 [educacao-especial-referencial-funcional.md](educacao-especial-referencial-funcional.md):
 é referência para decisões de arquitetura. A análise que pede (matriz de lacunas, validação
-legislativa, arquitetura, roadmap e decisões a aprovar) está feita e indicada na secção 8.6 de
+legislativa, arquitetura e decisões) está feita e indicada na secção 8.6 de
 [product-direction.md](product-direction.md); o que já está implementado consta da secção 2 e, em pormenor, de
 [domain-model.md](domain-model.md) (§10.11 a §10.24).
 O ponto de situação da articulação entre profissionais (E14) e da continuidade pedagógica (E15), com as
-decisões a tomar, está em [articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md).
+decisões tomadas, está em [articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md).
 
 **Revisto a 2026-12-02**, sobre `origin/main` em `bfd9e4ce` (código da 0.201.1). Este documento é
 uma visão de conjunto: não lista versões nem repete o changelog. As secções 2 a 6

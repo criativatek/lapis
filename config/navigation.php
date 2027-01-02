@@ -258,7 +258,7 @@ return [
             'label' => 'Ajuda',
             'items' => [
                 ['key' => 'help', 'label' => 'Centro de Ajuda', 'icon' => 'CircleHelp', 'module' => null, 'phase' => 8, 'route' => 'help.index', 'built' => true, 'description' => 'Consultar artigos de ajuda e pesquisar dúvidas.', 'match' => ['/help/']],
-                // A turma de demonstração (DEC-RESP-20261228-AF): uma ligação permanente,
+                // A turma de demonstração: uma ligação permanente,
                 // que não depende do convite do Painel. Abre a pauta e fica ativa em
                 // qualquer página `/demonstracao/*`. Aparece nas MESMAS condições das
                 // rotas `demo.*`: `demo_class` pede a chave `lapis.demo_class_enabled`

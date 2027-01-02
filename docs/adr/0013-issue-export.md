@@ -6,7 +6,7 @@
 - **Contradiz:** [ADR-0011](0011-support-centre.md) §4 — «a conversa canónica é a
   do Lapispro» — e a §31 do `CLAUDE.md`, que põe enviar dados identificáveis de
   alunos para um serviço externo na lista do que não se faz sem perguntar.
-- **Decisão de:** Pedro Alves, reafirmada depois de a objecção ter sido
+- **Decisão de:** responsável técnico, reafirmada depois de a objecção ter sido
   levantada duas vezes com os factos à frente.
 
 ## Context

@@ -90,7 +90,7 @@ enum EvidenceKind: string
      * meritório. Escrever só quando quer acrescentar alguma coisa.
      *
      * Continuam a exigir texto a observação genérica, a atividade e a ocorrência disciplinar
-     * formal — esta última passa a exigi-lo no formulário (decisão do responsável), mas um registo
+     * formal — esta última passa a exigi-lo no formulário, mas um registo
      * antigo sem descrição continua válido e restaura (`allowsEmptyDescription`). Progresso e
      * dificuldade precisam de dizer o quê — por texto ou, desde a Fase 1, por uma frase rápida
      * (a regra do formulário, no EvidenceController). Os três tipos da Fase 1 (observação

@@ -16,8 +16,8 @@ recebe **403** — o acesso exige a flag `is_platform_admin`.
 Não há UI para o primeiro admin (ovo-e-galinha) — faz-se por comando, no servidor:
 
 ```bash
-php artisan lapis:make-admin pedro@exemplo.com      # concede
-php artisan lapis:make-admin pedro@exemplo.com --revoke   # revoga
+php artisan lapis:make-admin admin@exemplo.com      # concede
+php artisan lapis:make-admin admin@exemplo.com --revoke   # revoga
 ```
 
 Em produção corre-se via plink (ver [deployment.md](deployment.md)):

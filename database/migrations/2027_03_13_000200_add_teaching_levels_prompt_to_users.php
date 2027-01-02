@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * A pergunta do primeiro acesso está por fazer a esta conta (DEC-RESP-20261226-P, ponto 3).
+ * A pergunta do primeiro acesso está por fazer a esta conta (ponto 3).
  * Nasce FALSA: quem já existe nunca a vê. Só a criação de uma conta, com a disponibilização
  * ligada, a põe a verdadeiro; responder ou «Decidir depois» apaga-a. Aditiva e reversível.
  */

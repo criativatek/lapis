@@ -64,7 +64,7 @@ use Tests\Support\Assessment\CalculationEngineV11;
 use Tests\TestCase;
 
 /**
- * Ausência integral nas superfícies (DEC-RESP-20261224-G): o estado de participação («Faltou») e o
+ * Ausência integral nas superfícies: o estado de participação («Faltou») e o
  * resultado da regra são duas coisas. Uma turma fictícia, um elemento, duas questões normais de 10 e
  * um bónus de 5, um aluno por situação, nos quatro modos de faltas.
  */

@@ -23,7 +23,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * BONUS-3 = F1 (DEC-RESP-20261224-C): a regra do bónus v1.2 não recalcula o que está
+ * BONUS-3 = F1: a regra do bónus v1.2 não recalcula o que está
  * decidido. O que está confirmado fica como está, com o snapshot que o congelou, e uma
  * proposta guardada cujo valor a regra muda fica «Desatualizada»: a confirmação recusa-a
  * até o professor a regenerar (ProposalFreshness, que compara valores).

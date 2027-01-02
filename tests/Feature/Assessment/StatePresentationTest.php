@@ -57,7 +57,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * Cada estado com a sua identidade em cada superfície (DEC-RESP-20261225-L, 13.6), SEM MUDAR NENHUM
+ * Cada estado com a sua identidade em cada superfície (13.6), SEM MUDAR NENHUM
  * NÚMERO: só os rótulos, as marcas e as frases. Uma turma fictícia, um elemento com duas questões de 10
  * e um bónus de 5, um aluno por situação.
  *
@@ -419,7 +419,7 @@ class StatePresentationTest extends TestCase
             }));
     }
 
-    // ================================================== fix/coerencia-2 (DEC-RESP-20261225-L, fila de coerência)
+    // ================================================== fix/coerencia-2 (fila de coerência)
 
     /** Validação A, 3.6: o transferido sem data de saída conta da mesma maneira nos três ecrãs. */
     #[Test]

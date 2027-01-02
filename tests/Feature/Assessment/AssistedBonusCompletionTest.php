@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
- * Conclusão assistida dos bónus vazios (decisão do responsável, 23/12/2026).
+ * Conclusão assistida dos bónus vazios.
  *
  * Três estados: obrigatórias por corrigir → recusa; só bónus vazios → o professor
  * confirma «Concluir sem atribuir bónus» e as células vazias recebem 0 com marca

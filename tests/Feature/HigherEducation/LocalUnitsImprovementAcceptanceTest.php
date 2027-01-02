@@ -99,7 +99,7 @@ class LocalUnitsImprovementAcceptanceTest extends TestCase
         $this->assertSame('1.50', $result['improvement'], 'atribuído (guardado intacto)');
         $this->assertSame('20.00', $result['adjusted']);
         $this->assertSame('0.50', bcsub($result['adjusted'], $result['average'], 2), 'aplicado = R − M');
-        // E2: o aplicado mostra-se à parte do atribuído (decisão do responsável: atribuído ≠ efetivo).
+        // E2: o aplicado mostra-se à parte do atribuído (atribuído ≠ efetivo).
         $this->assertSame('0.50', $result['improvement_applied']);
         $this->assertSame('assigned', $result['improvement_state']);
     }

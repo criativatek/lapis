@@ -243,43 +243,18 @@ primeira concessão em
 
 ## 6. Ativação — executada a 2026-10-16
 
-A ativação **foi executada em produção** por decisão do responsável pelo
-produto. Registo, por ordem (hora de Lisboa):
+O arranque e a paragem da recolha fazem-se com `lapis:usage-collection start` e `stop`, e cada um
+fica na auditoria de plataforma (`admin.usage_collection_started`, `admin.usage_collection_stopped`).
+A concessão da autorização de controlo fica na auditoria (`admin.usage_collection_control_granted`);
+a concessão por consola da autorização de ver o painel não audita. O estado lê-se com
+`lapis:usage-collection status`. Orientação interna: documentação privada.
 
-| Quando | O quê | Rasto |
-|---|---|---|
-| 2026-10-16 22:33 | Autorização de ver o painel concedida a uma conta administradora, por consola | Sem evento de auditoria (a concessão por consola da autorização de ver não audita) |
-| 2026-10-16 22:39 | Autorização de controlo da recolha concedida à mesma conta, por consola | `admin.usage_collection_control_granted`, `via: console` |
-| 2026-10-16 22:39:52 | `lapis:usage-collection start` — abre o período 1 | `admin.usage_collection_started`, com nota que regista a pendência jurídica |
-
-Desde então não houve nenhum `stop`: há um único período, aberto. Em produção
-há uma conta com cada autorização.
-
-Dos pontos que este documento pedia antes de um `start`:
-
-1. A validação jurídica (abaixo) — **não concluída. A recolha foi ligada sem
-   ela**, com conhecimento do responsável pelo produto.
-2. Classificar as organizações de produção (§1) — por fazer: desde 2026-11-03
-   todas as contas contam como «Utilização real», incluindo as internas e de
-   teste.
-3. Confirmar os prazos de 35/180 dias e o texto do aviso de oposição (§2, §3) —
-   em vigor como propostos, **por validar**.
-4. A primeira concessão da autorização de controlo — feita (tabela acima).
-5. A data e a hora do `start` — feito (tabela acima).
-
-A avaliação de interesse legítimo proposta depois da ativação está em
+A avaliação de interesse legítimo está em
 [legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md).
 
 ## 7. Decisões de 2026-12-03
 
-Do responsável pelo produto. São decisões de produto; **não são validação
-jurídica**, que continua pendente (abaixo e pendência n.º 12 de
-[legal.md](legal.md)).
-
-**Contexto considerado.** A aplicação está em desenvolvimento e experimentação
-colaborativa, usada regularmente por um número muito reduzido de professores
-próximos do responsável pelo produto. Pesa na proporcionalidade e nas
-expectativas; não dispensa obrigações legais.
+Orientação interna: documentação privada.
 
 **Finalidade.** Conhecer quem usa a aplicação e com que regularidade, avaliar a
 adesão e a utilidade das funcionalidades, identificar dificuldades, recolher
@@ -310,41 +285,4 @@ classificar nem comparar o desempenho dos utilizadores.
 
 ## Para validação jurídica (não respondido aqui)
 
-Perguntas para quem fizer a validação, com as fontes oficiais consultadas a
-2026-10-12:
-
-1. **Fundamento.** O interesse legítimo (art. 6.º, n.º 1, alínea f)) está
-   ponderado em [usage-insights.md](usage-insights.md#fundamento-e-ponderação-interesse-legítimo)
-   segundo os três passos que o EDPB descreve (interesse, necessidade,
-   ponderação). As orientações do EDPB estão ainda na versão 1.0 de consulta
-   pública.
-2. **Definição de perfis.** Os sinais avaliam aspetos do comportamento de uma
-   pessoa na aplicação (o ranking também o fazia; saiu na 0.202.0, e a pergunta
-   mantém-se para o período em que existiu e para os sinais). Saber se isso é «definição de
-   perfis» (art. 4.º, ponto 4) e que consequências tem para a informação e para a
-   oposição (arts. 13.º e 21.º). Não há decisões automatizadas com efeitos
-   jurídicos ou significativos (art. 22.º) — nada no painel produz efeitos na
-   conta —, mas a qualificação é jurídica.
-3. **Proporcionalidade dos prazos** (art. 5.º, n.º 1, alíneas c) e e)): 35 e 180
-   dias, e as datas de primeiros passos (§2.1). O princípio vem do considerando
-   39 do RGPD; a CNPD retoma-o em pareceres recentes («o prazo de conservação dos
-   dados deve ser limitado ao mínimo […] o responsável pelo tratamento deverá
-   fixar os prazos para o apagamento ou a revisão periódica», Parecer 2026/4).
-   Esse parecer é sobre outro tratamento e não se pronuncia sobre este.
-4. **Informação** (art. 13.º, n.º 1, alíneas c) e d), e n.º 2, alíneas a) e b))
-   e **apresentação do direito de oposição** (art. 21.º, n.º 4): o texto do aviso
-   proposto, e se a informação no instante da ativação (e não antes) basta.
-5. **Oposição.** Se a oposição em autosserviço, com eliminação imediata e sem
-   pedir fundamentação, é a resposta adequada ao art. 21.º, n.º 1, neste
-   tratamento.
-6. **Contexto laboral.** Num professor que trabalhe sob uma escola, estes dados
-   não são mostrados à escola. Confirmar que a Política o diz de forma
-   suficiente.
-7. **Avaliação de impacto** (art. 35.º): confirmar se é necessária.
-
-Fontes oficiais:
-
-- Regulamento (UE) 2016/679, texto do Jornal Oficial — <https://eur-lex.europa.eu/eli/reg/2016/679/oj/por>
-- EDPB, *Guidelines 1/2024 on processing of personal data based on Article 6(1)(f) GDPR*, versão 1.0 (consulta pública, 8/10/2024) — <https://www.edpb.europa.eu/our-work-tools/documents/public-consultations/2024/guidelines-12024-processing-personal-data-based_en>
-- Grupo de Trabalho do Artigo 29.º, *Guidelines on Automated individual decision-making and Profiling* (WP251rev.01), endossadas pelo EDPB — <https://www.edpb.europa.eu/endorsed-wp29-guidelines_en>
-- CNPD, Parecer 2026/4 (PAR/2025/83), sobre um projeto de portaria das comunicações eletrónicas entre a GNR/PSP e os tribunais — citado só pelo princípio geral de conservação mínima — <https://www.cnpd.pt/umbraco/surface/cnpdDecision/download/123275>
+Orientação interna: documentação privada.

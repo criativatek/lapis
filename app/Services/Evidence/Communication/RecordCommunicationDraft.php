@@ -20,7 +20,7 @@ use App\Services\Reporting\Narrative\Phrase;
  * - Ao encarregado de educação nunca vai o nome do aluno: «o seu educando».
  * - O sistema nunca nomeia outro aluno; só o próprio aluno do registo, para o DT e «outro».
  * - Linguagem disciplinar só numa ocorrência disciplinar.
- * - Frases naturais e curtas (decisão do responsável, 23/12): «chegou atrasado à aula de
+ * - Frases naturais e curtas: «chegou atrasado à aula de
  *   Português», «registei um atraso de Pedro Moniz» — sem «do(a) aluno(a)».
  */
 final class RecordCommunicationDraft

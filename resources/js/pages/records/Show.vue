@@ -753,8 +753,8 @@ const conflictOptions = computed(() => (submissionErrors.value.submission_confli
 
 const conflictEffects = computed(() => (submissionErrors.value.submission_conflict_effects ?? '').split('\n').filter(Boolean));
 
-// Recriar um registo que o professor eliminou é uma decisão do responsável ainda por tomar:
-// o servidor já a aceita; o botão fica desligado até lá.
+// Recriar um registo que o professor eliminou não se oferece na interface:
+// o servidor já o aceita; o botão fica desligado.
 const OFFER_RECREATE_REMOVED: boolean = false;
 
 function resolveConflict(choice: ConflictChoice, recreate = false): void {

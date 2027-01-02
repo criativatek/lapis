@@ -1134,7 +1134,7 @@ describe('opção C — respostas perdidas, apagar e limites (revisão de e46ac3
     });
 });
 
-describe('dois dispositivos: nada se perde em silêncio (DEC-RESP-20261225-N §5)', () => {
+describe('dois dispositivos: nada se perde em silêncio (§5)', () => {
     it('criação sem resposta, alterada noutro dispositivo, e «Eliminar»: volta a versão mais recente com um aviso', async () => {
         const server = fakeServer();
         const notify = vi.fn();

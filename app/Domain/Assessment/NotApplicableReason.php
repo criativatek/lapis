@@ -6,7 +6,7 @@ use App\Models\ResultState;
 use DateTimeInterface;
 
 /**
- * PORQUE É QUE UM ELEMENTO NÃO SE APLICA A UM ALUNO — o leitor único do motivo (DEC-RESP-20261225-L, 13.6).
+ * PORQUE É QUE UM ELEMENTO NÃO SE APLICA A UM ALUNO — o leitor único do motivo (13.6).
  *
  * O motor só sabe que o elemento não conta (`not_applicable_to_enrollment` ou a célula «Não aplicável»);
  * as superfícies precisam de dizer porquê, e diziam-no cada uma à sua maneira («Não abrangido», «Fora do

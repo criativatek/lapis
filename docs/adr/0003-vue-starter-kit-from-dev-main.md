@@ -7,7 +7,7 @@
 
 §5.2 specifies Laravel 13.x, Vue 3 + TypeScript, Inertia, Vite and Tailwind. §5.1 requires Laravel Herd locally.
 
-The documented way in is `laravel new LAPIS --vue`. On this machine it fails: the installer (v5.28.1, via `C:\Users\Pedro Alves\.config\herd\bin\laravel.bat`) exits 1 and emits only
+The documented way in is `laravel new LAPIS --vue`. On this machine it fails: the installer (v5.28.1, via `%USERPROFILE%\.config\herd\bin\laravel.bat`) exits 1 and emits only
 
 ```json
 {"success":false,"name":"LAPIS","directory":"D:\\HERD/LAPIS","log":"...\\larXXXX.tmp","tail":""}

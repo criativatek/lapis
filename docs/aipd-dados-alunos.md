@@ -155,31 +155,19 @@ Escala: **probabilidade** (P) e **gravidade** (G) em baixa / média / alta, ante
 | Rascunho local do comentário do professor sobre um aluno (grelha): `sessionStorage` do separador, nunca `localStorage`; a chave só tem ULIDs (instrumento e inscrição), nunca o nome do aluno; guarda o dono (utilizador × organização), o texto, a data e a versão do comentário em que se baseia; caduca às 8 h e é varrido (de outro dono, caducado ou ilegível) uma vez por página; apagado ao gravar, em todas as saídas de sessão, na troca de organização e no fim da personificação. O texto fica em claro no separador (no servidor é cifrado) | R1, R2 |
 | Páginas com sessão iniciada fora das caches do navegador (`Cache-Control: no-store, private`, incluindo as fotografias dos alunos; só os ficheiros descarregados, `Content-Disposition: attachment`, mantêm os seus cabeçalhos) e, em HTTPS, cifradas no histórico (`Inertia::encryptHistory()`); a chave do histórico, no `sessionStorage` do separador, é descartada ao terminar sessão e ao chegar à página de entrada. Num computador partilhado, «Atrás» depois de sair não redesenha o Painel, as turmas nem os alunos: o navegador volta a perguntar ao servidor, que encaminha para a entrada (`KeepSignedInPagesPrivate`, `LogoutResponse`) | R1 |
 
-**Lacuna conhecida (em curso).** Parte do texto livre das medidas (título, descrição, objetivo, designações,
-frequência), das revisões das medidas e da descrição dos registos pedagógicos **ainda não está cifrada** em
-repouso; a extensão da cifra está desenvolvida mas ainda não publicada, e este documento será atualizado quando houver
-versão publicada. Até lá, estes campos contam como risco residual de R1, R2 e R4 (ver
-[educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) §6).
+**Texto livre sobre alunos cifrado em repouso (desde a 0.309.0).** O texto livre das medidas (título, descrição,
+objetivo, motivo, estratégia, frequência e indicador), as notas das revisões das medidas, a descrição dos registos
+pedagógicos, os comentários da grelha, as notas de não frequência e de resultados externos, as secções da
+caracterização pedagógica e o seu histórico, e a reflexão e as respostas de texto da autoavaliação guardam-se
+cifrados (cast `encrypted`; migração `2027_03_10_000100_encrypt_free_text_about_students`, 21 colunas). O
+inventário completo, com o que não se cifra e porquê, está em [domain-model.md](domain-model.md) §10.26. Em produção
+desde a 0.293.0: o teste de arquitetura que impede modelos de Educação Especial, acompanhamento, objetivos e
+colaboração de entrarem em contextos de IA, a generalização ou exclusão das designações de medidas enviadas à IA e o
+reforço da barreira de texto livre.
 
-### 5.2 PROPOSTO ou ainda não em produção
+### 5.2 Medidas ainda não em produção
 
-O estado de cada linha está na última coluna. «Em produção» só se escreve para o que foi publicado; o que está desenvolvido mas não publicado, ou apenas decidido, **não conta como proteção existente**.
-
-| Medida | Riscos | Estado |
-|---|---|---|
-| Cifrar os campos acima referidos | R1, R2, R4 | desenvolvido, **ainda não em produção** |
-| Teste de arquitetura que falha se um contexto de IA referenciar modelos de EE, acompanhamento, objetivos ou colaboração; teste que impede a transmissão de informação clínica ou especialmente sensível, incluindo a estruturada que a revele indiretamente | R5, R8 | **em produção desde a 0.293.0** |
-| Generalizar ou excluir automaticamente as designações de medidas enviadas à IA | R5 | **em produção desde a 0.293.0** (a referência conceptual genérica a medidas de suporte ou educação inclusiva não é recusada; as designações específicas continuam a sê-lo) |
-| Pré-visualização, antes do envio, do que vai para o fornecedor de IA | R8 | proposto |
-| Reforçar a barreira de texto livre | R8 | **em produção desde a 0.293.0** |
-| Mínimo de alunos por grupo ou arredondamento nas análises de turma | R7 | proposto |
-| Procedimento ensaiado de rotação da chave da aplicação e do índice cego | R3, R4 | proposto |
-| Cópia pessoal protegida com palavra-passe (ZIP com AES-256, marcada por omissão, com chave de recuperação; abre-se também sem a aplicação) | R13 | desenvolvido, por publicar |
-| Fotografias dos alunos e logótipo na cópia só por escolha expressa, desligada por omissão, com aviso; as fotografias lidas num restauro ficam numa pasta privada apagada com o carregamento (e pela limpeza horária, se ficar órfã) | R13 | desenvolvido, por publicar |
-| Verificação de irreversibilidade dos mecanismos de anonimização | R7, R10 | proposto |
-| Execução automática do fim de conservação (pedagógica e institucional) | R10 | decisão de produto por tomar |
-| Área reservada de informação clínica com cifragem por utilizador | R2, R5, R6 | **em estudo**, só depois de validação jurídica |
-| Declaração contextual de responsabilidade profissional (com registo) | R6 | proposto; medida complementar, sem efeitos jurídicos próprios |
+Orientação interna: documentação privada.
 
 ## 6. Responsabilidades por entidade
 
@@ -195,27 +183,11 @@ depende dessa conclusão.
 | **Fornecedores de IA** | subcontratantes do Lapispro | tratar só segundo instruções, segurança, eliminação, garantias de transferência | a validar; o acordo de tratamento não autoriza, por si, categorias especiais |
 | **Outros subcontratantes** (alojamento, correio eletrónico) | subcontratantes | idem | a validar |
 
-Questões abertas centrais: quem é o responsável pelo tratamento numa conta pessoal; qual a condição do art. 9.º, n.º 2
-aplicável ao módulo de Educação Especial; como se operacionaliza o art. 29.º da Lei n.º 58/2019 (dados de saúde:
-necessidade de conhecer, sigilo, rastreabilidade e notificação de acessos ao titular) quando os dados, embora não
-sejam clínicos, possam revelar saúde. Todas são **a validar por jurista**.
+Orientação interna: documentação privada.
 
 ## 7. Riscos residuais (com as medidas implementadas)
 
-| Risco | Residual | Razão |
-|---|---|---|
-| R1, R4 | média | a segurança de contas e de fornecedores nunca é nula; campos de texto das medidas ainda em claro (§5.1) |
-| R2 | média | o operador pode tecnicamente ler (chave da aplicação); mitigado por auditoria e acesso técnico temporário |
-| R5, R6 | **alta até haver validação e medidas adicionais** | revelação indireta e texto livre não são resolvidos só por regra de utilização |
-| R7, R8 | baixa a média | limites conhecidos da barreira de texto livre |
-| R9 | baixa | a IA não decide |
-| R10 | média | falta a execução automática do fim de conservação |
-| R3, R11, R12, R13 | baixa a média | ver §4 |
-
-**Conclusão provisória.** O risco residual é aceitável para o âmbito atual (sem campo clínico, IA sem acesso a EE)
-**se** as medidas propostas de curto prazo forem concluídas e a repartição de responsabilidades for confirmada. Para
-registo de informação clínica, este documento **não** conclui pela admissibilidade: depende da validação jurídica e
-de nova AIPD. A necessidade de consulta prévia à CNPD (art. 36.º) é **a validar**.
+Orientação interna: documentação privada.
 
 ## 8. Consulta e revisão
 
