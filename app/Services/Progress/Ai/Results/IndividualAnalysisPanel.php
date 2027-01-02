@@ -44,7 +44,7 @@ class IndividualAnalysisPanel
         // unless the plan does not include the comparison it is built on.
         $readable = $reason !== 'plan' && $this->entitlements->allows('advanced_analytics');
         $options = ['periods' => [], 'domains' => []];
-        $choice = ['period' => '', 'domains' => [], 'with_class' => false];
+        $choice = ['period' => '', 'domains' => [], 'with_class' => false, 'learnings' => [], 'without_learnings' => false];
         $preview = null;
 
         if ($readable) {
@@ -56,13 +56,18 @@ class IndividualAnalysisPanel
             $choice = $this->choice($request, $options);
 
             // What the choice on screen would read, so it is described before anything is asked.
-            $preview = $this->evidence->for(
+            $evidence = $this->evidence->for(
                 $class,
                 $enrollment,
                 $choice['period'] === '' ? null : $choice['period'],
                 $choice['domains'],
                 $choice['with_class'],
-            )->forScreen();
+                $choice['learnings'],
+                $choice['without_learnings'],
+            );
+            $choice['learnings'] = $evidence->learningKeys;
+            // Said before the click, not after it.
+            $preview = [...$evidence->forScreen(), 'fits' => $this->analyst->fits($evidence)];
         }
 
         return [
@@ -73,6 +78,7 @@ class IndividualAnalysisPanel
             'periods' => $options['periods'],
             'domains' => $options['domains'],
             'choice' => $choice,
+            'max_learnings' => BuildResultsEvidence::MAX_LEARNINGS,
             'preview' => $preview,
             'result' => $request->session()->get('aiResults'),
             'error' => $request->session()->get('aiResultsError'),
@@ -83,12 +89,13 @@ class IndividualAnalysisPanel
      * The choice the screen asked to preview, reduced to what really exists for this class.
      *
      * @param  array{periods: list<array{ulid: string, label: string}>, domains: list<array{ulid: string, name: string}>}  $options
-     * @return array{period: string, domains: list<string>, with_class: bool}
+     * @return array{period: string, domains: list<string>, with_class: bool, learnings: list<string>, without_learnings: bool}
      */
     private function choice(Request $request, array $options): array
     {
         $period = $request->query('analise_periodo');
         $domains = $request->query('analise_dominios');
+        $learnings = $request->query('analise_aprendizagens');
 
         return [
             'period' => is_string($period) && in_array($period, array_column($options['periods'], 'ulid'), true) ? $period : '',
@@ -96,6 +103,9 @@ class IndividualAnalysisPanel
                 ? array_values(array_intersect(array_column($options['domains'], 'ulid'), explode(',', $domains)))
                 : [],
             'with_class' => $request->query('analise_turma') === '1',
+            // All of them: above the ceiling the reading itself says what stays out.
+            'learnings' => is_string($learnings) && $learnings !== '' ? explode(',', $learnings) : [],
+            'without_learnings' => $request->query('analise_sem_aprendizagens') === '1',
         ];
     }
 }

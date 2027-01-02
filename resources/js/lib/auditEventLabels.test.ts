@@ -19,6 +19,10 @@ describe('auditEventLabel', () => {
         expect(auditEventLabel('experimental_area.request_approved')).toBe('Pedido de acesso experimental aprovado');
     });
 
+    it('nomeia o pedido da análise da evolução com IA', () => {
+        expect(auditEventLabel('student-progress.ai_results_requested')).toBe('Análise da evolução pedida à IA');
+    });
+
     it('mostra «Ação registada», nunca a chave técnica, para um evento por nomear', () => {
         expect(auditEventLabel('something.unknown')).toBe('Ação registada');
     });

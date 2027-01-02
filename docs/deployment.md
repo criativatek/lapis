@@ -1073,6 +1073,7 @@ Variáveis do `.env` do servidor (os valores não se versionam nem se escrevem e
 - `LAPIS_AI_BUDGET_INPUT_OVERHEAD_TOKENS`
 - `LAPIS_AI_BUDGET_USER_DAILY_SHARE_PERCENT`
 - `LAPIS_AI_BUDGET_PENDING_MINUTES`
+- `LAPIS_AI_PILOT_ENABLED` (omissão `false`), `LAPIS_AI_PILOT_USER_IDS`, `LAPIS_AI_PILOT_ORGANIZATION_IDS`, `LAPIS_AI_PILOT_REAL_DATA` (omissão `false`) — privadas; piloto da análise individual fora da demonstração (`AiPilot`). Ligar dados reais exige antes os textos e a avaliação de impacto que a descrevam. Desligar: o interruptor do caso de uso, ou `ENABLED=false` com a configuração recarregada.
 - `LAPIS_AI_BUDGET_EXEMPT_USER_IDS` — privada; `users.id` das contas excecionadas, separados por vírgulas. Vazia: ninguém. Confirmar cada id e o respetivo email verificado antes de o gravar.
 - `LAPIS_AI_BUDGET_EXEMPT_ALERT_CENTS` — privada, opcional; passo dos avisos informativos do consumo de administração.
 - Migração `2027_03_16_000100_add_exempt_ai_accounts_columns` (só colunas novas em `ai_budget_months`, `ai_usage_events` e `platform_settings`; reversível): correr `php artisan migrate --force` antes de configurar as três variáveis de contas excecionadas (`LAPIS_AI_BUDGET_EXEMPT_USER_IDS`, `LAPIS_AI_BUDGET_EXEMPT_ALERT_CENTS`, `LAPIS_AI_ADMIN_KEY`).

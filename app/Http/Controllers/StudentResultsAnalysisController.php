@@ -40,6 +40,11 @@ class StudentResultsAnalysisController extends Controller
             'domains' => ['nullable', 'array', 'max:'.BuildResultsEvidence::MAX_DOMAINS],
             'domains.*' => ['string', 'size:26'],
             'with_class' => ['nullable', 'boolean'],
+            'learnings' => ['nullable', 'array', 'max:'.BuildResultsEvidence::MAX_LEARNINGS],
+            'learnings.*' => ['string', 'max:39'],
+            'without_learnings' => ['nullable', 'boolean'],
+        ], [
+            'learnings.max' => 'Escolha no máximo :max aprendizagens.',
         ]);
 
         $reason = $this->analyst->unavailableReason($class);
@@ -54,6 +59,8 @@ class StudentResultsAnalysisController extends Controller
             $validated['period'] ?? null,
             array_values($validated['domains'] ?? []),
             (bool) ($validated['with_class'] ?? false),
+            array_values($validated['learnings'] ?? []),
+            (bool) ($validated['without_learnings'] ?? false),
         );
 
         if (! $evidence->hasEvidence()) {
@@ -61,7 +68,7 @@ class StudentResultsAnalysisController extends Controller
         }
 
         if (! $this->analyst->fits($evidence)) {
-            return $this->failed('A seleção tem demasiados dados para um só pedido. Escolha menos momentos ou menos domínios.', false);
+            return $this->failed('A seleção tem demasiados dados para um só pedido. Escolha um período, menos domínios ou menos aprendizagens (ou nenhuma).', false);
         }
 
         /** @var User $user */
