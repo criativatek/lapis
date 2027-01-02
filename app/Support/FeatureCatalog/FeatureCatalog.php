@@ -6,11 +6,12 @@ use RuntimeException;
 
 /**
  * O catálogo das funcionalidades: `resources/feature-catalog/catalog.json`, versionado no
- * repositório. Só DESCREVE (o que é, onde está, que condições o código avalia). Quem trata de uma
+ * repositório. Só entra o que EXISTE no código da aplicação; o que está por fazer ou por integrar
+ * carrega-se no acompanhamento (`lapis:feature-catalog:import-followups`). Só DESCREVE (o que é, onde está, que condições o código avalia). Quem trata de uma
  * funcionalidade, o que se decidiu e porquê é informação manual e vive na base de dados
  * (`feature_followups`), nunca aqui: o repositório é público. Ver docs/gestao-de-funcionalidades.md.
  *
- * @phpstan-type Gate array{type: string, config?: string, list?: string, label?: string, use_case?: string, module?: string, area?: string}
+ * @phpstan-type Gate array{type: string, config?: string, list?: string, label?: string, use_case?: string, module?: string, area?: string, action?: string}
  * @phpstan-type Feature array{
  *     id: string, name: string, area: string, description: string, purpose: string, development: string,
  *     version: string|null, prs: list<int>, docs: list<string>, depends_on: list<string>, gates: list<Gate>,

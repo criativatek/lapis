@@ -31,6 +31,8 @@ export type FeatureRow = {
     stale: boolean;
     overdue: boolean;
     unavailable: boolean;
+    /** Fora do catálogo do repositório: só existe no acompanhamento. */
+    private: boolean;
 };
 
 export type Options = {

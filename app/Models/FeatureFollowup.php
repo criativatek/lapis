@@ -13,6 +13,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property string $feature_id
+ * @property string|null $name Só nas linhas fora do catálogo do repositório, como as três seguintes.
+ * @property string|null $area
+ * @property string|null $description
+ * @property string|null $development
  * @property string $decision_state
  * @property string|null $reason_category
  * @property string|null $reason
@@ -24,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $updated_by
  * @property CarbonInterface $updated_at
  */
-#[Fillable(['decision_state', 'reason_category', 'reason', 'owner_label', 'priority', 'next_step', 'review_on', 'notes'])]
+#[Fillable(['name', 'area', 'description', 'development', 'decision_state', 'reason_category', 'reason', 'owner_label', 'priority', 'next_step', 'review_on', 'notes'])]
 class FeatureFollowup extends Model
 {
     public const DECISIONS = [

@@ -62,7 +62,8 @@ class AdminFeatureController extends Controller
     public function update(UpdateFeatureFollowupRequest $request, FeatureCatalog $catalog, RecordFeatureFollowup $record, string $feature): RedirectResponse
     {
         $this->refuseDuringImpersonation($request);
-        abort_if($catalog->find($feature) === null, 404);
+        abort_if($catalog->find($feature) === null
+            && ! FeatureFollowup::query()->where('feature_id', $feature)->whereNotNull('name')->exists(), 404);
 
         /** @var User $author */
         $author = $request->user();
@@ -146,6 +147,10 @@ class AdminFeatureController extends Controller
 
         $authors = User::query()->whereKey($events->pluck('causer_id')->filter()->unique()->values()->all())->pluck('name', 'id');
         $labels = [
+            'name' => ['Nome', []],
+            'area' => ['Área', []],
+            'description' => ['Descrição', []],
+            'development' => ['Desenvolvimento', FeatureCatalog::DEVELOPMENT],
             'decision_state' => ['Situação', FeatureFollowup::DECISIONS],
             'reason_category' => ['Tipo de motivo', FeatureFollowup::REASONS],
             'reason' => ['Justificação', []],

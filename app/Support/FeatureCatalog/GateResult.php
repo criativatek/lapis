@@ -32,5 +32,7 @@ final class GateResult
         public readonly ?array $plans = null,
         /** Se é um interruptor ligado (serve para detetar «ligada, mas…»). */
         public readonly bool $switchedOn = false,
+        /** Se é uma exigência de uma só ação, a acrescentar à explicação. */
+        public readonly bool $note = false,
     ) {}
 }

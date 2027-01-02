@@ -12,8 +12,29 @@ páginas de gestão que já existem, no servidor ou no código.
 | Situação, responsável, próximo passo, reapreciação, justificação, notas | tabela `feature_followups` | administradores, no Backoffice |
 | Estado efetivo | **não se grava**: calcula-se a cada pedido | `App\Support\FeatureCatalog\FeatureStatusResolver` |
 
-O repositório é público: no catálogo não entram decisões, responsáveis, motivos internos, valores
-de configuração nem identificadores de contas.
+O repositório é público: no catálogo só entra **o que existe no código da aplicação**, sem
+decisões, responsáveis, motivos internos, valores de configuração nem identificadores de contas.
+
+## O que não pode estar no repositório
+
+Ideias, estudos, trabalho por integrar, motivos e decisões pendentes carregam-se de um ficheiro
+local, que não se versiona:
+
+```
+php artisan lapis:feature-catalog:import-followups <ficheiro.json> [--author=<email de administrador>] [--dry-run] [--overwrite]
+```
+
+```json
+{"version": 1, "features": [
+    {"id": "id-do-catalogo", "decision_state": "awaiting_decision", "reason_category": "product", "next_step": "…"},
+    {"id": "id-novo", "name": "…", "area": "…", "description": "…", "development": "study"}
+]}
+```
+
+Campos: `decision_state`, `reason_category`, `reason`, `owner_label`, `priority`, `next_step`,
+`review_on`, `notes` (os mesmos valores do ecrã) e, só para o que não está no catálogo, `name`,
+`area`, `description`, `development`. Tudo ou nada: um erro em qualquer entrada não grava nenhuma.
+Sem `--overwrite`, o que já tem registo não se toca. Cada gravação fica no trilho.
 
 Cada alteração ao acompanhamento fica no trilho da plataforma (`admin.feature_followup_updated`),
 com autor, data, versão em execução e o antes e o depois.
@@ -35,10 +56,12 @@ Campos: `id` (estável, nunca se reutiliza), `name`, `area`, `description`, `pur
 | `value` | `config`, `label` | se está definido (nunca mostra o valor) |
 | `days` | `config` | período em dias; zero é desligado |
 | `all_or_list` | `config`, `list` | aberta a todas, ou só às contas da lista (conta-as) |
+| `higher_education_real_data` | — | dados reais do superior: nunca a contas ativadas pelo próprio |
 | `legal_date` | `config` | data de entrada em vigor |
 | `open_until` | `config` | data de fim; sem data é fechada |
 | `ai_engine` | — | IA da plataforma ativa, fornecedor aprovado e credencial |
 | `ai_feature` | `use_case` | `AiFeatureSwitches` e `AiUseCase` |
+| `module` com `action` | `module`, `action` | exigência de uma só ação (não fecha; diz-se) |
 | `module` | `module` | planos em venda; concessões e exceções (só contagens); no superior, também a ativação pelo próprio |
 | `experimental_area` | `area` | `ExperimentalArea`; fechada mas com concessões é piloto |
 | `higher_education_conditions` | — | condições do superior publicadas |
@@ -58,7 +81,7 @@ O estado é o da instalação em que a página é aberta.
 
 ## O que não entra no catálogo
 
-Os interruptores de contenção (autoavaliação só de leitura, numeração de lições congelada) e o
+O que ainda não está no código (ver acima). Os interruptores de contenção (autoavaliação só de leitura, numeração de lições congelada) e o
 mecanismo antigo de nova aceitação de termos não são funcionalidades.
 
 ## Ainda por fazer

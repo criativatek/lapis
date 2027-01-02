@@ -256,7 +256,11 @@ function when(iso: string): string {
             >
                 <h2 id="development" class="font-medium">Desenvolvimento</h2>
                 <p class="text-xs text-muted-foreground">
-                    Declarado no catálogo, salvo indicação.
+                    {{
+                        feature.private
+                            ? 'Registado só no acompanhamento; fora do catálogo do repositório.'
+                            : 'Declarado no catálogo, salvo indicação.'
+                    }}
                 </p>
                 <dl class="mt-3 space-y-2 text-sm">
                     <div>

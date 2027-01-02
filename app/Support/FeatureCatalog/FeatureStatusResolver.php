@@ -180,9 +180,21 @@ class FeatureStatusResolver
             };
 
             // A frase de quem a pode usar diz mais do que a genérica.
+            // As condições próprias vêm antes das dependências: é a delas que explica.
             foreach ($gates as $gate) {
                 if ($gate->audience !== null) {
                     $explanation = $gate->sentence;
+
+                    break;
+                }
+            }
+        }
+
+        // O que uma ação em particular exige acompanha a explicação.
+        if ($state->isOpenToTeachers()) {
+            foreach ($gates as $gate) {
+                if ($gate->note) {
+                    $explanation .= ' '.$gate->sentence;
                 }
             }
         }
@@ -245,6 +257,7 @@ class FeatureStatusResolver
                 ? new GateResult(GateResult::PASS, 'Período configurado.', switchedOn: true)
                 : new GateResult(GateResult::CLOSED, 'Sem período configurado (zero dias).'),
             'all_or_list' => $this->allOrList($gate),
+            'higher_education_real_data' => $this->higherEducationRealData(),
             'legal_date' => $this->legalDate((string) ($gate['config'] ?? '')),
             'open_until' => $this->openUntil((string) ($gate['config'] ?? '')),
             'higher_education_conditions' => PrivacyVersion::higherEducationConditionsDate() !== null
@@ -255,7 +268,9 @@ class FeatureStatusResolver
                 : new GateResult(GateResult::CLOSED, 'Sem lugares disponíveis ou prazo terminado.'),
             'ai_engine' => $this->aiEngine(),
             'ai_feature' => $this->aiFeature((string) ($gate['use_case'] ?? '')),
-            'module' => $this->module((string) ($gate['module'] ?? '')),
+            'module' => isset($gate['action'])
+                ? $this->actionModule((string) ($gate['module'] ?? ''), $gate['action'])
+                : $this->module((string) ($gate['module'] ?? '')),
             'experimental_area' => $this->experimentalArea((string) ($gate['area'] ?? '')),
             'off_in_code' => new GateResult(GateResult::BLOCKED, 'Desligada no próprio código: só uma alteração revista a liga.'),
             default => new GateResult(GateResult::UNKNOWN, 'Por confirmar: não há forma automática de verificar.'),
@@ -273,6 +288,23 @@ class FeatureStatusResolver
 
         return $chosen > 0
             ? new GateResult(GateResult::PASS, "Aberta apenas a contas escolhidas ({$chosen}).", audience: 'pilot', switchedOn: true)
+            : new GateResult(GateResult::CLOSED, 'Fechada: interruptor do servidor desligado e sem contas escolhidas.');
+    }
+
+    /**
+     * `Conditions::realDataAuthorised` nunca abre os dados reais a um acesso vindo da ativação pelo
+     * próprio: mesmo com a chave geral, só contas com acesso atribuído pela plataforma.
+     */
+    private function higherEducationRealData(): GateResult
+    {
+        if (config('lapis.higher_education.real_data_enabled') === true) {
+            return new GateResult(GateResult::PASS, 'Aberta às contas com acesso atribuído pela plataforma; não às que se ativaram sozinhas.', audience: 'pilot', switchedOn: true);
+        }
+
+        $chosen = count((array) config('lapis.higher_education.real_data_organizations'));
+
+        return $chosen > 0
+            ? new GateResult(GateResult::PASS, "Aberta apenas a contas escolhidas ({$chosen}), com acesso atribuído pela plataforma.", audience: 'pilot', switchedOn: true)
             : new GateResult(GateResult::CLOSED, 'Fechada: interruptor do servidor desligado e sem contas escolhidas.');
     }
 
@@ -398,6 +430,23 @@ class FeatureStatusResolver
         return $accounts === 0 && $from !== null && $from->isFuture()
             ? new GateResult(GateResult::SCHEDULED, 'Ativação pelo próprio professor a partir de '.$from->format('d/m/Y').'.', $from, plans: [])
             : null;
+    }
+
+    /**
+     * Um módulo que só uma AÇÃO da funcionalidade exige (convidar, enviar): não a fecha, mas
+     * diz-se, para «disponível em todos os planos» não prometer mais do que a aplicação dá.
+     */
+    private function actionModule(string $key, string $action): GateResult
+    {
+        $this->loadPlans();
+
+        $names = array_map(fn (string $plan): string => $this->planNames[$plan] ?? $plan, $this->planModules[$key] ?? []);
+
+        return new GateResult(
+            GateResult::PASS,
+            $names === [] ? "{$action} não está em nenhum plano." : "{$action} exige o plano ".implode(' ou ', $names).'.',
+            note: true,
+        );
     }
 
     private function experimentalArea(string $key): GateResult

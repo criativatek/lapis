@@ -808,33 +808,6 @@
             "audience": "all"
         },
         {
-            "id": "ia-analise-individual-piloto",
-            "name": "Piloto da análise individual",
-            "area": "IA",
-            "description": "Elegibilidade por pessoa e evidências conferíveis.",
-            "purpose": "Validar com uso real antes de abrir.",
-            "development": "branch",
-            "version": null,
-            "prs": [
-                591,
-                592
-            ],
-            "docs": [],
-            "depends_on": [
-                "ia-analise-individual"
-            ],
-            "gates": [],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
-            },
-            "manage": null,
-            "experimental": false,
-            "audience": "all"
-        },
-        {
             "id": "ia-sintese-acompanhamento",
             "name": "Síntese de acompanhamento com IA",
             "area": "IA",
@@ -911,28 +884,6 @@
             "audience": "all"
         },
         {
-            "id": "ia-sugestao-artigos",
-            "name": "Sugestão de artigos de ajuda",
-            "area": "IA",
-            "description": "Apontar artigos em vez de responder.",
-            "purpose": "Ajudar a encontrar o artigo certo.",
-            "development": "study",
-            "version": null,
-            "prs": [],
-            "docs": [],
-            "depends_on": [],
-            "gates": [],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
-            },
-            "manage": null,
-            "experimental": false,
-            "audience": "all"
-        },
-        {
             "id": "ia-ligacoes-pessoais",
             "name": "Ligação pessoal à IA (OpenRouter)",
             "area": "IA",
@@ -971,7 +922,7 @@
             "id": "ia-outros-fornecedores",
             "name": "Outros fornecedores de IA da plataforma",
             "area": "IA",
-            "description": "Ligação a fornecedores de IA além do atualmente aprovado.",
+            "description": "Código de ligação a fornecedores de IA não aprovados.",
             "purpose": "Não depender de um só fornecedor.",
             "development": "partial",
             "version": null,
@@ -1140,9 +1091,7 @@
             ],
             "gates": [
                 {
-                    "type": "all_or_list",
-                    "config": "lapis.higher_education.real_data_enabled",
-                    "list": "lapis.higher_education.real_data_organizations"
+                    "type": "higher_education_real_data"
                 },
                 {
                     "type": "higher_education_conditions"
@@ -1250,7 +1199,7 @@
             "id": "colaboracao-pessoal",
             "name": "Colaboração entre contas pessoais",
             "area": "Colaboração",
-            "description": "Convites e pedidos entre professores. Receber e responder está em todos os planos; convidar exige o plano que permite iniciar pedidos.",
+            "description": "Convites e pedidos entre professores.",
             "purpose": "Colaborar sem depender de uma conta institucional.",
             "development": "integrated",
             "version": "0.259.0",
@@ -1267,6 +1216,11 @@
                 {
                     "type": "module",
                     "module": "collaboration"
+                },
+                {
+                    "type": "module",
+                    "module": "collaboration_initiate",
+                    "action": "Convidar"
                 }
             ],
             "route": "personal-collaboration.colleagues",
@@ -1315,35 +1269,6 @@
                 "path": "Painel do Professor → Grelhas de correção → abrir → Partilhar",
                 "help_article": null,
                 "discovery": "low"
-            },
-            "manage": null,
-            "experimental": false,
-            "audience": "all"
-        },
-        {
-            "id": "partilha-convites-sem-conta",
-            "name": "Convites de partilha a quem não tem conta",
-            "area": "Colaboração",
-            "description": "Convite por email a não registados.",
-            "purpose": "Chegar a colegas que ainda não usam o Lapispro.",
-            "development": "branch",
-            "version": null,
-            "prs": [],
-            "docs": [],
-            "depends_on": [
-                "partilha-materiais"
-            ],
-            "gates": [
-                {
-                    "type": "legal_date",
-                    "config": "lapis.legal.material_sharing_invitations_effective_from"
-                }
-            ],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
             },
             "manage": null,
             "experimental": false,
@@ -1448,7 +1373,7 @@
             "id": "plano-institucional",
             "name": "Plano Institucional",
             "area": "Comercial",
-            "description": "Adesão de escolas.",
+            "description": "Plano para escolas, com várias contas na mesma organização.",
             "purpose": "Servir a escola como um todo.",
             "development": "partial",
             "version": null,
@@ -1470,50 +1395,6 @@
                 "href": "/admin/commercial",
                 "label": "Comercial"
             },
-            "experimental": false,
-            "audience": "all"
-        },
-        {
-            "id": "instituicao-licencas-config-calendario",
-            "name": "Licenças, configuração partilhada e calendário institucionais",
-            "area": "Instituição",
-            "description": "Gestão central de licenças, configuração e calendário pela escola.",
-            "purpose": "Reduzir trabalho repetido entre professores.",
-            "development": "study",
-            "version": null,
-            "prs": [],
-            "docs": [],
-            "depends_on": [],
-            "gates": [],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
-            },
-            "manage": null,
-            "experimental": false,
-            "audience": "all"
-        },
-        {
-            "id": "calendario-importar-pdf",
-            "name": "Importar calendário de PDF",
-            "area": "Calendário",
-            "description": "Ler o calendário a partir de um PDF.",
-            "purpose": "Aceitar o formato em que a escola publica.",
-            "development": "study",
-            "version": null,
-            "prs": [],
-            "docs": [],
-            "depends_on": [],
-            "gates": [],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
-            },
-            "manage": null,
             "experimental": false,
             "audience": "all"
         },
@@ -1580,142 +1461,10 @@
             "audience": "all"
         },
         {
-            "id": "registos-frases-advertencia-relatorios",
-            "name": "Advertências nas frases dos relatórios",
-            "area": "Documentos",
-            "description": "Dizer no relatório que houve advertência na sequência de factos.",
-            "purpose": "",
-            "development": "study",
-            "version": null,
-            "prs": [],
-            "docs": [],
-            "depends_on": [],
-            "gates": [],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
-            },
-            "manage": null,
-            "experimental": false,
-            "audience": "all"
-        },
-        {
-            "id": "registos-fases-2-3",
-            "name": "Registos: fases seguintes e interpretações",
-            "area": "Registos",
-            "description": "Revisão das leituras automáticas.",
-            "purpose": "",
-            "development": "study",
-            "version": null,
-            "prs": [],
-            "docs": [],
-            "depends_on": [],
-            "gates": [],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
-            },
-            "manage": null,
-            "experimental": false,
-            "audience": "all"
-        },
-        {
-            "id": "grelhas-parametros-rubricas",
-            "name": "Parâmetros e rubricas",
-            "area": "Avaliação",
-            "description": "Apresentação e reutilização por parâmetro.",
-            "purpose": "",
-            "development": "study",
-            "version": null,
-            "prs": [],
-            "docs": [],
-            "depends_on": [],
-            "gates": [],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
-            },
-            "manage": null,
-            "experimental": false,
-            "audience": "all"
-        },
-        {
-            "id": "aulas-reposicao",
-            "name": "Reposição ou reagendamento de aulas",
-            "area": "Aulas",
-            "description": "Ligar uma aula não realizada à que a repõe.",
-            "purpose": "",
-            "development": "study",
-            "version": null,
-            "prs": [],
-            "docs": [],
-            "depends_on": [],
-            "gates": [],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
-            },
-            "manage": null,
-            "experimental": false,
-            "audience": "all"
-        },
-        {
-            "id": "aulas-nao-realizadas-em-lote",
-            "name": "Registar várias aulas não realizadas de uma vez",
-            "area": "Aulas",
-            "description": "Dia inteiro de greve ou encerramento.",
-            "purpose": "",
-            "development": "study",
-            "version": null,
-            "prs": [],
-            "docs": [],
-            "depends_on": [],
-            "gates": [],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
-            },
-            "manage": null,
-            "experimental": false,
-            "audience": "all"
-        },
-        {
-            "id": "ano-letivo-encerramento",
-            "name": "Encerramento do ano letivo e preferências de acompanhamento",
-            "area": "Ano letivo",
-            "description": "Percurso guiado para fechar o ano letivo.",
-            "purpose": "",
-            "development": "study",
-            "version": null,
-            "prs": [],
-            "docs": [],
-            "depends_on": [],
-            "gates": [],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
-            },
-            "manage": null,
-            "experimental": false,
-            "audience": "all"
-        },
-        {
             "id": "modo-projecao",
             "name": "Modo de projeção fora da Sala de Aula",
             "area": "Aulas",
-            "description": "Apresentação para ecrã partilhado nas restantes páginas.",
+            "description": "Nomes ocultos por omissão no Painel e nos registos.",
             "purpose": "Evitar expor informação de alunos num ecrã partilhado.",
             "development": "partial",
             "version": "0.334.12",
@@ -1728,28 +1477,6 @@
                 "path": "Painel do Professor",
                 "help_article": null,
                 "discovery": "high"
-            },
-            "manage": null,
-            "experimental": false,
-            "audience": "all"
-        },
-        {
-            "id": "grelha-telemovel-aluno-a-aluno",
-            "name": "Lançar aluno a aluno no telemóvel",
-            "area": "Avaliação",
-            "description": "Correção num ecrã pequeno.",
-            "purpose": "",
-            "development": "study",
-            "version": null,
-            "prs": [],
-            "docs": [],
-            "depends_on": [],
-            "gates": [],
-            "route": null,
-            "teacher": {
-                "path": null,
-                "help_article": null,
-                "discovery": null
             },
             "manage": null,
             "experimental": false,

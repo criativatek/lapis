@@ -31,7 +31,8 @@ class FeatureCatalogTest extends TestCase
         foreach ($raw['features'] as $feature) {
             $this->assertSame([], array_diff(self::KEYS, array_keys($feature)), $feature['id']);
             $this->assertMatchesRegularExpression('/^[a-z0-9-]{1,80}$/', $feature['id']);
-            $this->assertArrayHasKey($feature['development'], FeatureCatalog::DEVELOPMENT, $feature['id']);
+            // Repositório público: só entra o que existe no código. O resto fica no acompanhamento.
+            $this->assertContains($feature['development'], ['integrated', 'partial'], $feature['id']);
             $this->assertContains($feature['audience'], ['all', 'platform'], $feature['id']);
             $this->assertContains($feature['teacher']['discovery'], [null, ...array_keys(FeatureCatalog::DISCOVERY)], $feature['id']);
         }
@@ -53,8 +54,7 @@ class FeatureCatalogTest extends TestCase
             }
 
             if ($feature['route'] !== null) {
-                $integrated = in_array($feature['development'], ['integrated', 'partial'], true);
-                $this->assertSame($integrated, Route::has($feature['route']), "{$id}: rota {$feature['route']}");
+                $this->assertTrue(Route::has($feature['route']), "{$id}: rota {$feature['route']}");
             }
 
             if ($feature['teacher']['help_article'] !== null) {

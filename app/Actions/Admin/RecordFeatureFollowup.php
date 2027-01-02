@@ -17,7 +17,7 @@ class RecordFeatureFollowup
     public function __construct(private AuditLog $audit) {}
 
     /** @param  array<string, string|null>  $values */
-    public function handle(string $featureId, array $values, User $author): FeatureFollowup
+    public function handle(string $featureId, array $values, ?User $author): FeatureFollowup
     {
         return DB::transaction(function () use ($featureId, $values, $author): FeatureFollowup {
             $followup = FeatureFollowup::query()->where('feature_id', $featureId)->lockForUpdate()->first();
@@ -32,7 +32,7 @@ class RecordFeatureFollowup
             $after = $this->snapshot($followup);
             $changed = array_filter(array_keys($after), fn (string $field): bool => $after[$field] !== $before[$field]);
 
-            $followup->updated_by = $author->getKey();
+            $followup->updated_by = $author?->getKey();
             $followup->updated_at = now();
             $followup->save();
 
@@ -58,6 +58,10 @@ class RecordFeatureFollowup
     private function snapshot(FeatureFollowup $followup): array
     {
         return [
+            'name' => $followup->name,
+            'area' => $followup->area,
+            'description' => $followup->description,
+            'development' => $followup->development,
             'decision_state' => $followup->decision_state,
             'reason_category' => $followup->reason_category,
             'reason' => $followup->reason,

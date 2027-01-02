@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
  *     id: string, name: string, area: string, description: string, development: string, development_label: string,
  *     version: string|null, state: string, state_label: string, explanation: string, plans: list<string>|null,
  *     experimental: bool, incoherences: list<string>, followup: Followup|null, stale: bool, overdue: bool,
- *     unavailable: bool
+ *     unavailable: bool, private: bool
  * }
  */
 class FeatureOverview
@@ -66,10 +66,36 @@ class FeatureOverview
 
         $followups = FeatureFollowup::query()->with('updater:id,name')->get()->keyBy('feature_id');
 
-        return $this->rows = array_values(array_map(
+        $rows = array_values(array_map(
             fn (array $feature): array => $this->row($feature, $followups->get($feature['id'])),
             $this->catalog->all(),
         ));
+
+        // O que só existe no acompanhamento (fora do repositório): não está na aplicação.
+        foreach ($followups as $followup) {
+            if ($followup->name !== null && $this->catalog->find($followup->feature_id) === null) {
+                $rows[] = $this->privateRow($followup);
+            }
+        }
+
+        return $this->rows = $rows;
+    }
+
+    /** @return Row */
+    private function privateRow(FeatureFollowup $followup): array
+    {
+        $development = array_key_exists((string) $followup->development, FeatureCatalog::DEVELOPMENT) ? (string) $followup->development : 'study';
+        $label = FeatureCatalog::DEVELOPMENT[$development];
+
+        return $this->compose([
+            'id' => $followup->feature_id,
+            'name' => (string) $followup->name,
+            'area' => $followup->area ?? 'Sem área',
+            'description' => (string) $followup->description,
+            'development' => $development,
+            'version' => null,
+            'experimental' => false,
+        ], FeatureState::NotPublished, $label.'. Não está na aplicação.', null, [], $followup, private: true);
     }
 
     /**
@@ -79,13 +105,22 @@ class FeatureOverview
     private function row(array $feature, ?FeatureFollowup $followup): array
     {
         $status = $this->resolver->statusOf($feature['id']);
-        $state = $status['state'];
+
+        return $this->compose($feature, $status['state'], $status['explanation'], $status['plans'], $status['incoherences'], $followup, private: false);
+    }
+
+    /**
+     * @param  array{id: string, name: string, area: string, description: string, development: string, version: string|null, experimental: bool}  $feature
+     * @param  list<string>|null  $plans
+     * @param  list<string>  $incoherences
+     * @return Row
+     */
+    private function compose(array $feature, FeatureState $state, string $explanation, ?array $plans, array $incoherences, ?FeatureFollowup $followup, bool $private): array
+    {
         $today = CarbonImmutable::now('Europe/Lisbon')->toDateString();
         $decision = $followup->decision_state ?? 'none';
         $reviewOn = $followup?->review_on?->toDateString();
         $closedByDecision = in_array($decision, ['suspended', 'abandoned'], true);
-
-        $incoherences = $status['incoherences'];
 
         if ($closedByDecision && $state->isOpenToTeachers()) {
             $incoherences[] = 'Está registada como suspensa ou abandonada, mas está disponível.';
@@ -106,8 +141,8 @@ class FeatureOverview
             'version' => $feature['version'],
             'state' => $state->value,
             'state_label' => $state->label(),
-            'explanation' => $status['explanation'],
-            'plans' => $status['plans'],
+            'explanation' => $explanation,
+            'plans' => $plans,
             'experimental' => $feature['experimental'],
             'incoherences' => $incoherences,
             'followup' => $followup === null ? null : [
@@ -126,6 +161,7 @@ class FeatureOverview
                 && ($followup === null || $followup->updated_at->lt(now()->subDays(self::STALE_AFTER_DAYS))),
             'overdue' => $reviewOn !== null && $reviewOn < $today,
             'unavailable' => $integrated && in_array($state, [FeatureState::Off, FeatureState::Blocked, FeatureState::Scheduled, FeatureState::DemoOnly, FeatureState::Pilot], true),
+            'private' => $private,
         ];
     }
 
@@ -293,13 +329,29 @@ class FeatureOverview
      */
     public function detail(string $id): ?array
     {
-        $feature = $this->catalog->find($id);
+        $row = array_values(array_filter($this->rows(), fn (array $row): bool => $row['id'] === $id))[0] ?? null;
 
-        if ($feature === null) {
+        if ($row === null) {
             return null;
         }
 
-        $row = array_values(array_filter($this->rows(), fn (array $row): bool => $row['id'] === $id))[0];
+        $feature = $this->catalog->find($id);
+
+        if ($feature === null) {
+            return [
+                ...$row,
+                'purpose' => '',
+                'prs' => [],
+                'docs' => [],
+                'published' => false,
+                'gates' => [],
+                'plan_names' => [],
+                'dependencies' => [],
+                'teacher' => ['path' => null, 'help_article' => null, 'discovery' => null],
+                'manage' => null,
+            ];
+        }
+
         $status = $this->resolver->statusOf($id);
         $article = $feature['teacher']['help_article'] === null ? null : $this->helpCenter->find($feature['teacher']['help_article']);
         $planNames = $this->resolver->planNames();
