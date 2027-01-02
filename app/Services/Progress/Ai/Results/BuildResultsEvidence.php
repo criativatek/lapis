@@ -75,7 +75,7 @@ class BuildResultsEvidence
 
     public const MAX_MOMENTS = 8;
 
-    /** @var array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, level?: int|null, partial?: bool, comparable?: bool}> what each fact of the reading being built is about */
+    /** @var array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, level?: int|null, level_name?: string|null, single?: string, partial?: bool, comparable?: bool}> what each fact of the reading being built is about */
     private array $meta = [];
 
     /** @var list<string> the subjects of the reading being built with no result at the latest moment */
@@ -228,7 +228,7 @@ class BuildResultsEvidence
         $learningKeys = $withoutLearnings ? [] : array_values(array_intersect($learningKeys, array_column($table['learnings'], 'key')));
         [$sent, $learningSources, $learningCuts] = $withoutLearnings
             ? [[], [], $total === 0 ? [] : [self::NO_LEARNINGS]]
-            : $this->addLearnings($facts, $references, $table['learnings'], $learningKeys, $this->domainsOf(array_column($instruments['applicable'], 'instrument')), $domainReferences, $scale);
+            : $this->addLearnings($facts, $references, $table['learnings'], $learningKeys, $this->domainsOf(array_column($instruments['applicable'], 'instrument')), $domainReferences, $scale, $this->momentsOfElements($instruments['applicable']));
         $cuts = [...$cuts, ...$learningCuts];
         $learnings = count($sent);
         $table['learnings'] = array_map(
@@ -433,6 +433,7 @@ class BuildResultsEvidence
                 'value' => $this->shown($entry['value']),
                 // The level of the profile's own scale: what says whether a change is one.
                 'level' => $entry['band']['sequence'] ?? null,
+                'level_name' => $this->levelName($entry['band']),
                 'partial' => $entry['partial'],
                 'comparable' => $entry['comparable'],
             ]);
@@ -689,7 +690,10 @@ class BuildResultsEvidence
                     default => $this->percent((string) $value).$this->level($band?->is_negative),
                 },
                 ($row['counts_toward_classification'] ?? false) ? '' : '; não entra no cálculo do resultado',
-            ), $this->about('value', $reference, side: $this->side($band?->is_negative)));
+            ), [
+                ...$this->about('value', $reference, side: $this->side($band?->is_negative), moment: $this->ordinal($entry['moment'])),
+                'single' => 'element',
+            ]);
 
             $list[] = [
                 'ulid' => (string) $instrument->ulid,
@@ -739,9 +743,10 @@ class BuildResultsEvidence
      * @param  list<string>  $keys  the ones the teacher chose; empty means all that fit
      * @param  array<int, string>  $domainUlids  domain id => ulid
      * @param  array<string, string>  $domainReferences
+     * @param  array<int, int>  $elementMoments  element number => moment number
      * @return array{list<string>, array<string, list<string>>, list<string>} keys sent, «Aprendizagem N» => its element, what was left out
      */
-    protected function addLearnings(array &$facts, array &$references, array $learnings, array $keys, array $domainUlids, array $domainReferences, ?Scale $scale): array
+    protected function addLearnings(array &$facts, array &$references, array $learnings, array $keys, array $domainUlids, array $domainReferences, ?Scale $scale, array $elementMoments = []): array
     {
         $cuts = [];
         $read = $learnings;
@@ -785,7 +790,10 @@ class BuildResultsEvidence
                 $this->percent($learning['value']),
                 $this->level($this->proposals->bandFor($scale, $learning['value'])?->is_negative),
                 $learning['questions'] === 1 ? '1 questão' : $learning['questions'].' questões',
-            ), $this->about('value', $reference, side: $this->side($this->proposals->bandFor($scale, $learning['value'])?->is_negative)));
+            ), [
+                ...$this->about('value', $reference, side: $this->side($this->proposals->bandFor($scale, $learning['value'])?->is_negative), moment: $elementMoments[$learning['element_number']] ?? null),
+                'single' => 'learning',
+            ]);
         }
 
         return [array_column($read, 'key'), $sources, $cuts];
@@ -1064,8 +1072,40 @@ class BuildResultsEvidence
     }
 
     /**
+     * @param  list<array{instrument: Instrument, period: int, moment: string}>  $instruments
+     * @return array<int, int> element number => moment number
+     */
+    protected function momentsOfElements(array $instruments): array
+    {
+        $moments = [];
+
+        foreach ($instruments as $index => $entry) {
+            $moments[$index + 1] = $this->ordinal($entry['moment']);
+        }
+
+        return $moments;
+    }
+
+    /**
+     * How a level of the profile's scale is called on screen: «nível 4», or its label when the
+     * code is not a number. Never sent.
+     *
+     * @param  array<string, mixed>|null  $band
+     */
+    protected function levelName(?array $band): ?string
+    {
+        $code = (string) ($band['code'] ?? '');
+
+        return match (true) {
+            ctype_digit($code) => 'nível '.$code,
+            ($band['label'] ?? null) !== null => 'nível «'.$band['label'].'»',
+            default => null,
+        };
+    }
+
+    /**
      * @param  array<string, string>  $facts
-     * @param  array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, level?: int|null, partial?: bool, comparable?: bool}|null  $about  what a claim may rest on
+     * @param  array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, level?: int|null, level_name?: string|null, single?: string, partial?: bool, comparable?: bool}|null  $about  what a claim may rest on
      */
     protected function add(array &$facts, string $sentence, ?array $about = null): void
     {

@@ -178,8 +178,8 @@ class StructuredAnswerTest extends TestCase
         ]), $evidence);
         $screen = $parsed?->toScreen($evidence);
 
-        $this->assertSame('Resultado global: progresso consistente, com mudança de nível na escala: os resultados subiram em cada um dos 2 passos mais recentes, de 30,0 % no Momento 0 para 60,6 % no Momento 2 (variação de 30,6 pontos percentuais).', $screen['sections'][0]['lines'][0]['text']);
-        $this->assertSame('Álgebra: regressão, com mudança de nível na escala: os resultados desceram em cada um dos 2 passos mais recentes, de 80,0 % no Momento 0 para 40,0 % no Momento 2 (variação de 40 pontos percentuais).', $screen['sections'][1]['lines'][0]['text']);
+        $this->assertSame('Resultado global: progresso consistente: subiu nos 2 últimos momentos: 30,0 % → 60,6 % (mais 30,6 pontos).', $screen['sections'][0]['lines'][0]['text']);
+        $this->assertSame('Álgebra: regressão: desceu nos 2 últimos momentos: 80,0 % → 40,0 % (menos 40 pontos).', $screen['sections'][1]['lines'][0]['text']);
         // The same proposal three times is one, and its check is punctuated once.
         $this->assertCount(1, $screen['strategies']);
         $this->assertSame(['Álgebra: Pedir um problema novo. Na próxima aula.'], $screen['checks']);
@@ -300,9 +300,10 @@ class StructuredAnswerTest extends TestCase
         ]]), $evidence)?->toScreen($evidence);
 
         $lines = array_column($screen['sections'][0]['lines'], 'text');
-        $this->assertCount(4, $lines);
-        $this->assertSame('Álgebra: regressão, com mudança de nível na escala: os resultados desceram em cada um dos 2 passos mais recentes, de 80,0 % no Momento 0 para 40,0 % no Momento 2 (variação de 40 pontos percentuais); convém consolidar.', $lines[0]);
-        $this->assertSame(0, $screen['withheld']);
+        // Geometria and the overall result are at the positive level: not something to consolidate.
+        $this->assertCount(2, $lines);
+        $this->assertSame('Álgebra: regressão: desceu nos 2 últimos momentos: 80,0 % → 40,0 % (menos 40 pontos); convém consolidar.', $lines[0]);
+        $this->assertSame(2, $screen['withheld']);
         $this->assertSame(0, $screen['over_limit']);
     }
 
@@ -328,7 +329,7 @@ class StructuredAnswerTest extends TestCase
     }
 
     #[Test]
-    public function only_difficulties_are_free_of_the_ceiling_in_consolidate_and_they_come_first(): void
+    public function consolidate_takes_every_difficulty_without_ceiling_and_nothing_else(): void
     {
         $value = fn (string $subject, string $side): array => ['kind' => 'value', 'subject' => $subject, 'side' => $side, 'direction' => null, 'moment' => 2];
         $facts = [];
@@ -348,9 +349,9 @@ class StructuredAnswerTest extends TestCase
         $screen = StructuredAnswerParser::parse((string) json_encode(['consolidar' => $claims]), $evidence)?->toScreen($evidence);
         $subjects = array_map(fn (array $line): string => mb_substr($line['text'], 0, 1), $screen['sections'][0]['lines']);
 
-        $this->assertSame(['E', 'F', 'G', 'H', 'A', 'B', 'C'], $subjects);
-        $this->assertSame(1, $screen['over_limit']);
-        $this->assertStringContainsString('não contam para esse limite', IndividualResultsPrompt::text());
+        $this->assertSame(['E', 'F', 'G', 'H'], $subjects);
+        $this->assertSame(0, $screen['over_limit']);
+        $this->assertStringContainsString('não têm limite e só recebem dificuldades', IndividualResultsPrompt::text());
     }
 
     #[Test]

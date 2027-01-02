@@ -131,7 +131,7 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->assertSame(['sintese', 'progressos'], array_column($result['analysis']['sections'], 'key'));
         $this->assertSame(
             // The whole comparable line, not the step that was cited.
-            'Resultado global: progresso consistente, com mudança de nível na escala: os resultados subiram em cada um dos 2 passos mais recentes, de 43,0 % no Intercalar 1 (demonstração) para 60,6 % no 1.º Semestre (variação de 17,6 pontos percentuais).',
+            'Resultado global: progresso consistente: subiu nos 2 últimos momentos e passou do nível 2 para o nível 3: 43,0 % → 60,6 % (mais 17,6 pontos).',
             $result['analysis']['sections'][0]['lines'][0]['text'],
         );
         // The figure is the whole line's, so the basis is its three results, both steps and every element.
@@ -492,17 +492,17 @@ class IndividualResultsAnalysisTest extends TestCase
     #[Test]
     public function a_domain_that_only_goes_one_way_is_never_said_to_oscillate(): void
     {
-        // Geometria only goes down and Números only goes up, each inside one level of the scale (a slight
-        // trend): the elements as a whole go up and down, these two do not.
+        // Geometria only goes down and Números only goes up, each inside one level of the scale
+        // (a repeated sense): the elements as a whole go up and down, these two do not.
         $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 3);
 
         $this->assertNotContains('Geometria e Medida', $evidence->oscillating);
         $this->assertNotContains('Números e Operações', $evidence->oscillating);
 
-        foreach (['Números e Operações' => 'ascendente', 'Geometria e Medida' => 'descendente'] as $subject => $sense) {
-            $sentence = $this->movementSentence($evidence, 'tendencia_ligeira', $subject);
+        foreach (['Números e Operações' => 'subiu', 'Geometria e Medida' => 'desceu'] as $subject => $sense) {
+            $sentence = $this->movementSentence($evidence, 'sentido_repetido', $subject);
 
-            $this->assertStringContainsString('tendência ligeira '.$sense, $sentence);
+            $this->assertStringContainsString($sense.' nos 2 últimos momentos, sem mudar de nível', $sentence);
             $this->assertStringNotContainsString('oscila', $sentence);
         }
     }
@@ -515,7 +515,7 @@ class IndividualResultsAnalysisTest extends TestCase
         foreach (['first', 'last'] as $cited) {
             $sentence = $this->movementSentence($evidence, 'regressao', 'Álgebra', $cited);
 
-            $this->assertStringContainsString('de 86,6 % no Momento 1 para 65,5 % no Momento 3 (variação de 21,1 pontos percentuais)', $sentence, $cited);
+            $this->assertStringContainsString('86,6 % → 65,5 % (menos 21,1 pontos)', $sentence, $cited);
         }
     }
 
@@ -528,7 +528,7 @@ class IndividualResultsAnalysisTest extends TestCase
         $parsed = StructuredAnswerParser::parse((string) json_encode([
             'consolidar' => $template === 'regressao' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [$cited === 'first' ? $steps[0] : end($steps)]]] : [],
             'progressos' => $template === 'progresso_consistente' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [end($steps)]]] : [],
-            'sintese' => $template === 'tendencia_ligeira' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [end($steps)]]] : [],
+            'sintese' => $template === 'sentido_repetido' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [end($steps)]]] : [],
         ]), $evidence);
         $this->assertNotNull($parsed, $subject);
 
@@ -564,8 +564,27 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->assertStringContainsString('Geometria e Medida: abaixo do nível positivo', $facts);
     }
 
+    /** The first test of a student who went 43 → 51 → 60,6 is not a difficulty of today. */
     #[Test]
-    public function asking_to_confirm_everything_gives_the_difficulties_and_three_others_at_most(): void
+    public function an_earlier_element_of_a_student_who_went_up_is_never_a_current_difficulty(): void
+    {
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $first = array_key_first(array_filter($evidence->meta, fn (array $fact): bool => $fact['subject'] === 'Elemento 1'));
+
+        $this->assertSame('negative', $evidence->meta[$first]['side']);
+
+        foreach (['dificuldade_atual' => 'mantem', 'convem_consolidar' => 'consolidar'] as $template => $section) {
+            $parsed = StructuredAnswerParser::parse((string) json_encode([
+                $section => [['modelo' => $template, 'sujeito' => 'Elemento 1', 'fact_ids' => [$first]]],
+                'sintese' => [['modelo' => $template, 'sujeito' => 'Elemento 1', 'fact_ids' => [$first]]],
+            ]), $evidence);
+
+            $this->assertNull($parsed, $template);
+        }
+    }
+
+    #[Test]
+    public function asking_to_confirm_everything_gives_the_difficulties_and_nothing_else(): void
     {
         foreach ([2, 3] as $student) {
             $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, $student);
@@ -582,9 +601,7 @@ class IndividualResultsAnalysisTest extends TestCase
             $difficulties = array_values(array_filter(array_keys($claims), $evidence->inDifficulty(...)));
 
             $this->assertNotEmpty($difficulties);
-            $this->assertSame([], array_diff($difficulties, $shown), 'Nenhuma dificuldade fica de fora.');
-            $this->assertLessThanOrEqual(3, count(array_diff($shown, $difficulties)));
-            $this->assertGreaterThan(count($shown), count($claims), 'Nem tudo o que foi pedido entra.');
+            $this->assertEqualsCanonicalizing($difficulties, $shown, 'Todas as dificuldades, e só elas.');
         }
     }
 

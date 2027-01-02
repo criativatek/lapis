@@ -38,7 +38,7 @@ final readonly class LearningTrajectory
     public const RECOVERY_OVERCOME = 'overcome';
 
     /**
-     * @param  list<array{moment: int, value: string, negative: bool|null, level?: int|null, partial: bool}>  $points  comparable results, oldest first
+     * @param  list<array{moment: int, value: string, negative: bool|null, level?: int|null, level_name?: string|null, partial: bool}>  $points  comparable results, oldest first
      * @param  bool  $stale  the most recent moment has no result of this subject
      */
     public function __construct(public array $points, public bool $stale = false) {}
@@ -48,13 +48,13 @@ final readonly class LearningTrajectory
         return count($this->points);
     }
 
-    /** @return array{moment: int, value: string, negative: bool|null, level?: int|null, partial: bool}|null */
+    /** @return array{moment: int, value: string, negative: bool|null, level?: int|null, level_name?: string|null, partial: bool}|null */
     public function first(): ?array
     {
         return $this->points[0] ?? null;
     }
 
-    /** @return array{moment: int, value: string, negative: bool|null, level?: int|null, partial: bool}|null */
+    /** @return array{moment: int, value: string, negative: bool|null, level?: int|null, level_name?: string|null, partial: bool}|null */
     public function latest(): ?array
     {
         return $this->points === [] ? null : $this->points[$this->count() - 1];
@@ -108,7 +108,7 @@ final readonly class LearningTrajectory
 
     /**
      * The fall the most recent rise comes after, when the scale sees it as one: another level, or
-     * below the positive level.
+     * across the positive level. A fall inside one level is not one, whichever side it is on.
      *
      * @return array{before: int, lowest: int}|null
      */
@@ -116,9 +116,7 @@ final readonly class LearningTrajectory
     {
         $fall = $this->fall();
 
-        return $fall !== null && ($this->points[$fall['lowest']]['negative'] === true || $this->positionsDiffer($fall['before'], $fall['lowest']))
-            ? $fall
-            : null;
+        return $fall !== null && $this->positionsDiffer($fall['before'], $fall['lowest']) ? $fall : null;
     }
 
     public function consistentProgress(): bool
@@ -132,8 +130,11 @@ final readonly class LearningTrajectory
         return $this->run('down') >= self::STEPS_FOR_A_DIRECTION && $this->changedLevel('down');
     }
 
-    /** «up» or «down» when the sense repeats and the result stays in the same level; null otherwise. */
-    public function slightTrend(): ?string
+    /**
+     * «up» or «down» when the sense repeats and the scale does not see another level — because the
+     * result stayed in one, or because there are none; null otherwise.
+     */
+    public function repeatedSense(): ?string
     {
         foreach (['up', 'down'] as $direction) {
             if ($this->run($direction) >= self::STEPS_FOR_A_DIRECTION && ! $this->changedLevel($direction)) {
@@ -169,7 +170,9 @@ final readonly class LearningTrajectory
             return null;
         }
 
+        // Not «apparently overcome» while the latest result is going down.
         return $this->positiveRun() >= self::MOMENTS_TO_CONFIRM_A_RECOVERY && $this->recentIsSound(self::MOMENTS_TO_CONFIRM_A_RECOVERY)
+            && $this->run('down') === 0
             ? self::RECOVERY_OVERCOME
             : self::RECOVERY_UNCONFIRMED;
     }
@@ -205,7 +208,9 @@ final readonly class LearningTrajectory
     {
         return $this->positiveRun() >= self::MOMENTS_FOR_CONSOLIDATION
             && $this->recentIsSound(self::MOMENTS_FOR_CONSOLIDATION)
-            && ! $this->regression();
+            && ! $this->regression()
+            // Nor when the latest step went down a level.
+            && ! $this->changedLevel('down');
     }
 
     private function positionsDiffer(int $first, int $second): bool

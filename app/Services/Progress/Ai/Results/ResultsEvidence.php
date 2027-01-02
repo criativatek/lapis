@@ -43,7 +43,7 @@ final readonly class ResultsEvidence
      * @param  string  $selection  a fingerprint of the choice; never sent
      * @param  list<string>  $learningKeys  the choice of learnings that was obeyed; never sent
      * @param  list<string>  $oscillating  the subjects whose own figures go up and down; never sent
-     * @param  array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, level?: int|null, partial?: bool, comparable?: bool}>  $meta  what each fact is about; never sent
+     * @param  array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, level?: int|null, level_name?: string|null, single?: string, partial?: bool, comparable?: bool}>  $meta  what each fact is about; never sent
      * @param  list<string>  $stale  the subjects with no result at the most recent moment
      */
     public function __construct(
@@ -79,6 +79,7 @@ final readonly class ResultsEvidence
                     'value' => (string) $fact['value'],
                     'negative' => $fact['side'] === null ? null : $fact['side'] === 'negative',
                     'level' => $fact['level'] ?? null,
+                    'level_name' => $fact['level_name'] ?? null,
                     'partial' => (bool) ($fact['partial'] ?? false),
                 ];
             }
@@ -133,13 +134,39 @@ final readonly class ResultsEvidence
         return $found;
     }
 
+    /** The most recent moment of the reading that has a result of a line. */
+    public function latestMoment(): int
+    {
+        $moments = array_column(array_filter($this->meta, fn (array $fact): bool => $fact['kind'] === 'value' && ! isset($fact['single'])), 'moment');
+
+        return $moments === [] ? 0 : (int) max($moments);
+    }
+
+    /**
+     * Whether a subject is one element, or one learning of one element, from a moment before the
+     * most recent one: what it shows is no longer the present.
+     *
+     * @param  list<string>  $kinds  'element', 'learning'
+     */
+    public function isPast(string $subject, array $kinds = ['element', 'learning']): bool
+    {
+        foreach ($this->meta as $fact) {
+            if ($fact['subject'] === $subject && in_array($fact['single'] ?? null, $kinds, true)) {
+                return (int) ($fact['moment'] ?? 0) < $this->latestMoment();
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Below the positive level at the most recent result, or in regression. A fall that stayed at the
      * positive level, or was recovered from, is not a current difficulty.
      */
     public function inDifficulty(string $subject): bool
     {
-        return $this->latestSide($subject) === 'negative' || $this->trajectory($subject)->regression();
+        return ! $this->isPast($subject, ['element'])
+            && ($this->latestSide($subject) === 'negative' || $this->trajectory($subject)->regression());
     }
 
     /** @return list<string> the facts that give each step of a subject's line */
@@ -308,13 +335,13 @@ final readonly class ResultsEvidence
         }
 
         return sprintf(
-            '%s: do Momento %d para o Momento %d, de %s para %s (%s).',
+            '%s: do Momento %d para o Momento %d, %s → %s (%s).',
             $step['subject'],
             $from,
             $to,
             $values[$from],
             $values[$to],
-            $step['direction'] === 'flat' ? 'sem variação' : 'variação de '.$points.($points === '1' ? ' ponto percentual' : ' pontos percentuais'),
+            $step['direction'] === 'flat' ? 'sem alteração' : ($step['direction'] === 'up' ? 'mais ' : 'menos ').$points.($points === '1' ? ' ponto' : ' pontos'),
         );
     }
 

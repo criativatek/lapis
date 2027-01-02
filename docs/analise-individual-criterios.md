@@ -38,52 +38,60 @@ entre as que os factos sustentam.
 
 ## Categorias de evolução
 
-| Categoria (modelo) | Quando |
-| --- | --- |
-| Variação (`variacao`) | há pelo menos 2 momentos; é só a descrição dos valores |
-| Tendência ligeira, ascendente ou descendente (`tendencia_ligeira`) | os 2 passos mais recentes (ou mais) no mesmo sentido, **sem** mudança de nível. Não é progresso nem regressão |
-| Indícios de progresso (`indicios_progresso`) | um só passo de subida que muda de nível, sem recuperação: há mudança, falta repeti-la |
-| Progresso consistente (`progresso_consistente`) | os 2 passos mais recentes (ou mais) sobem, **com** mudança de nível, e não vêm depois de uma descida de nível |
-| Estabilidade (`estavel`) | todos os momentos iguais (3 ou mais). No nível positivo diz-se que não significa ausência de progresso; em nível elevado e continuado é aprendizagem consolidada |
-| Regressão (`regressao`) | os 2 passos mais recentes (ou mais) descem, **com** mudança de nível |
-| Variações nos dois sentidos (`percurso_irregular`) | há subidas e descidas que não sustentam nenhuma das anteriores |
+| Categoria (modelo) | Quando | O que se diz |
+| --- | --- | --- |
+| Variação (`variacao`) | 2 ou mais momentos | os valores, «mais/menos N pontos»; se subiu e desceu, todos os valores; se mudou de nível, «passou do nível 4 para o nível 3» |
+| Sentido repetido (`sentido_repetido`) | os 2 passos mais recentes (ou mais) no mesmo sentido, sem passar para outro nível | «desceu nos 2 últimos momentos, sem mudar de nível: 30,0 % → 27,7 % (menos 2,3 pontos)»; sem níveis na escala, a mesma frase sem «sem mudar de nível» |
+| Indícios de progresso (`indicios_progresso`) | um só passo de subida para outro nível, sem recuperação | o passo que subiu; ainda é cedo para falar de progresso |
+| Progresso consistente (`progresso_consistente`) | os 2 passos mais recentes (ou mais) sobem, com mudança de nível, e não vêm depois de uma descida de nível | «progresso consistente: subiu nos 2 últimos momentos…» |
+| Regressão (`regressao`) | os 2 passos mais recentes (ou mais) descem, com mudança de nível | «regressão: desceu nos 2 últimos momentos…»; sem resultado no momento mais recente, acrescenta que falta evidência recente |
+| Estabilidade (`estavel`) | todos os momentos iguais (3 ou mais) | no nível positivo, que não significa ausência de progresso |
+| Variações nos dois sentidos (`percurso_irregular`) | subidas e descidas que não sustentam nenhuma das anteriores | só em «O que consolidar» se for uma dificuldade |
 
-Exemplos numa escala de 1 a 5: 30,0 → 28,3 → 27,7 (sempre no nível 2) é uma tendência ligeira
-descendente; 90,0 → 91,2 → 92,5 (sempre no nível 5) é uma tendência ligeira ascendente; 72 → 66 →
-60 (do nível 4 para o 3) é uma regressão.
-
-A formulação é a mesma nos dois sentidos («tendência ligeira»); «indícios de progresso» fica para a
-mudança de nível ainda não repetida, que não tem equivalente na descida: uma só descida é
-variação e, se ficar abaixo do nível positivo, dificuldade atual.
+Não se usa «ligeira» nem outro juízo sobre o tamanho: diz-se o que aconteceu e os valores.
 
 ## Recuperação (`recuperacao`)
 
-| Situação | O que se diz |
-| --- | --- |
-| Descida de nível seguida de 2 ou mais subidas que voltam a mudar de nível, agora no nível positivo | recuperação progressiva; compara com o valor anterior à descida; recomenda acompanhar para confirmar a consolidação |
-| Descida de nível seguida de 1 subida que muda de nível, ou último resultado parcial ou em falta | «as evidências recentes ainda não chegam para confirmar a recuperação» |
-| Esteve abaixo, está no nível positivo em 2 ou mais momentos, sem descida | dificuldade aparentemente superada |
-| Ainda abaixo, mas com 2 ou mais subidas que mudam de nível | em recuperação |
+| Situação | O que se diz | Onde |
+| --- | --- | --- |
+| Descida de nível seguida de 2 ou mais subidas que voltam a mudar de nível, agora no nível positivo | «desceu e recuperou nos N momentos seguintes (…)», comparado com o valor anterior à descida; convém continuar a acompanhar | «Em que progride» |
+| Descida de nível seguida de 1 subida de nível, ou resultado recente parcial ou em falta | «desceu e voltou a subir (…). Ainda é cedo para confirmar a recuperação» | só na Síntese |
+| Esteve abaixo, no nível positivo em 2 ou mais momentos, sem descida nem último passo a descer | «esteve abaixo do nível positivo e está nele nos N momentos mais recentes» | «Em que progride» |
+| Esteve abaixo, no nível positivo mas por confirmar | ainda é cedo para confirmar a recuperação | só na Síntese |
+| Ainda abaixo, com 2 ou mais subidas que mudam de nível | continua abaixo do nível positivo | só na Síntese |
 
-Uma descida dentro do mesmo nível, seguida de subidas, não é uma recuperação: é variação ou
-tendência ligeira.
+Uma descida dentro do mesmo nível, seguida de subidas, não é uma recuperação.
 
 ## Dificuldades
 
 | Categoria (modelo) | Quando |
 | --- | --- |
-| Atual (`dificuldade_atual`) | o resultado mais recente está abaixo do nível positivo, sem momentos seguidos |
+| Atual (`dificuldade_atual`) | o resultado mais recente está abaixo do nível positivo, sem momentos seguidos. Um elemento ou uma aprendizagem só contam se forem do momento mais recente. Sem resultado no momento mais recente, diz-se que falta evidência recente |
 | Persistente (`dificuldade_mantida`) | abaixo em momentos seguidos (regra de `TrajectoryReading`) |
 | Pontual (`dificuldade_pontual`) | um só resultado abaixo, entre resultados positivos, e os 2 momentos mais recentes no nível positivo |
-| Em recuperação, aparentemente superada | ver «Recuperação» |
-| Aprendizagem consolidada (`consolidada`) | os 3 momentos mais recentes no nível positivo, completos, sem regressão |
+| Aprendizagem consolidada (`consolidada`) | os 3 momentos mais recentes no nível positivo, completos, sem regressão e sem descida de nível no último passo |
 
-«Dificuldades que se mantêm» só leva as atuais e as persistentes. As recuperadas aparecem em «Em
-que progride».
+«Dificuldades atuais» leva as atuais e as persistentes. «O que consolidar» só leva dificuldades
+(resultado mais recente abaixo do nível positivo, ou regressão); um elemento de avaliação de um
+momento anterior não entra. Nenhuma das duas secções tem limite de linhas. O que a síntese disser
+sobre uma dificuldade é copiado para a sua secção.
 
-Exemplo: 65 % (setembro), 38 % (outubro), 55 % (novembro), 72 % (dezembro) é uma recuperação
-progressiva, com resultado superior ao inicial, a acompanhar para confirmar a consolidação. Não é
-uma dificuldade atual.
+Exemplo (`tests/Fixtures/ai/recovery-pattern-set-out-nov-dez.php`): 65 % (setembro), 38 %
+(outubro), 55 % (novembro), 72 % (dezembro) é uma recuperação, com resultado acima do anterior à
+descida, a continuar a acompanhar. Não é uma dificuldade atual.
+
+## Casos em aberto
+
+Descrevem o que a aplicação faz hoje. Não são decisões.
+
+| Caso | Comportamento atual |
+| --- | --- |
+| Escalas «0 a 20» e «Percentagem», sem bandas | não há nível positivo nem níveis conhecidos: só há variação, sentido repetido e estabilidade; não se fala de dificuldades, progresso consistente, regressão, recuperação ou consolidação |
+| Recuperação dentro de um nível largo (por exemplo 68 → 51 → 67, sempre no nível 3) | não é contada como recuperação; aparece como variação |
+| Queda grande num só passo | é variação com os valores; diz-se a passagem de nível, se houver, e é dificuldade atual se ficar abaixo do nível positivo. Não é regressão |
+| Pausas (60 → 55 → 55 → 50) | um momento igual interrompe o sentido repetido |
+| «Consolidada» com 50 → 50 → 50 | conta como consolidada: três momentos no nível positivo |
+| Cobertura parcial | impede confirmar uma recuperação, uma dificuldade pontual e uma consolidação; não impede progresso consistente, regressão, sentido repetido nem dificuldade atual |
 
 ## O que fundamenta cada conclusão
 
