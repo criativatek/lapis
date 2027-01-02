@@ -21,7 +21,7 @@ final class StructuredAnswerParser
 
     /** The free fields of a suggestion; objective and activity are required. */
     private const FIELDS = [
-        'objetivo' => 'goal',
+        'objetivo' => 'aim',
         'atividade' => 'activity',
         'diferenciacao' => 'differentiation',
         'recursos' => 'resources',
@@ -112,7 +112,7 @@ final class StructuredAnswerParser
 
         $strategy['next'] = self::NEXT_OBSERVATION[self::text($item['nova_observacao'] ?? null)] ?? null;
 
-        return $strategy['goal'] === null || $strategy['activity'] === null ? null : $strategy;
+        return $strategy['aim'] === null || $strategy['activity'] === null ? null : $strategy;
     }
 
     /** @return list<array<string, mixed>> */

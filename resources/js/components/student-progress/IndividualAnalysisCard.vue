@@ -158,7 +158,7 @@ const FIRST = ['sintese', 'consolidar'];
 const WITHHELD = 'Algumas partes da resposta não tinham base nos factos ou não respeitavam as regras, e não são mostradas.';
 
 const STRATEGY_FIELDS = [
-    ['goal', 'Objetivo'],
+    ['aim', 'Objetivo'],
     ['activity', 'Atividade'],
     ['differentiation', 'Diferenciação'],
     ['resources', 'Recursos'],

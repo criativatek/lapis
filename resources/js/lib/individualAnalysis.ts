@@ -75,7 +75,7 @@ export type IndividualAnalysisSection = { key: string; title: string; lines: Ind
 export type IndividualAnalysisStrategy = {
     subject: string;
     facts: string[];
-    goal: string;
+    aim: string;
     activity: string;
     differentiation: string | null;
     resources: string | null;

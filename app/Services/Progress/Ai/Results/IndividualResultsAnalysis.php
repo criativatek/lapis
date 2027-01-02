@@ -52,7 +52,7 @@ final readonly class IndividualResultsAnalysis
         $strategies = array_map(fn (array $strategy): array => [
             'subject' => $evidence->reveal($strategy['subject']),
             'facts' => $strategy['facts'],
-            'goal' => $reveal($strategy['goal']),
+            'aim' => $reveal($strategy['aim']),
             'activity' => $reveal($strategy['activity']),
             'differentiation' => $reveal($strategy['differentiation']),
             'resources' => $reveal($strategy['resources']),

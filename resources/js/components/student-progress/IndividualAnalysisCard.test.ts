@@ -101,7 +101,7 @@ const reading = {
             {
                 subject: 'Resultado global',
                 facts: ['F1'],
-                goal: 'Confirmar com um segundo elemento.',
+                aim: 'Confirmar com um segundo elemento.',
                 activity: 'Recolher um segundo elemento curto.',
                 differentiation: null,
                 resources: null,
