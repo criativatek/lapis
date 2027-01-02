@@ -8,6 +8,7 @@ use App\Http\Middleware\EnforceSupportSessionReservedAreas;
 use App\Http\Middleware\EnsureAccountIsOperational;
 use App\Http\Middleware\EnsureClassroomEnabled;
 use App\Http\Middleware\EnsureClassroomScope;
+use App\Http\Middleware\EnsureLearningsEnabled;
 use App\Http\Middleware\EnsurePersonalAiEnabled;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureSchoolAcademicYear;
@@ -98,6 +99,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'personal-collaboration' => RequirePersonalCollaboration::class,
             'material-sharing' => RequireMaterialSharing::class,
             'classroom' => EnsureClassroomEnabled::class,
+            'learnings' => EnsureLearningsEnabled::class,
             'classroom-scope' => EnsureClassroomScope::class,
             'demo-class' => RequireDemoClass::class,
             'ai-personal' => EnsurePersonalAiEnabled::class,
@@ -123,6 +125,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // A Sala de Aula desligada é 404 ANTES dos bindings: um item existente não se distingue
         // de um que não existe.
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureClassroomEnabled::class);
+        // As aprendizagens desligadas também: 404 antes dos bindings.
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnsureLearningsEnabled::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

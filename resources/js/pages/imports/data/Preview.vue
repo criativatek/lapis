@@ -204,6 +204,8 @@ const domainGroups: {
                 label: 'Recursos e estratégias da biblioteca',
             },
             { key: 'descriptors', label: 'Descritores' },
+            { key: 'learning_entries', label: 'Aprendizagens da biblioteca' },
+            { key: 'learning_links', label: 'Aprendizagens associadas às questões' },
             { key: 'timetable_activities', label: 'Outras atividades' },
             {
                 key: 'timetable_activity_occurrences',
@@ -451,6 +453,9 @@ const summaryGroups: {
                 label: 'Recursos referidos em objetivos e sessões',
             },
             { key: 'descriptors_created', label: 'Descritores' },
+            { key: 'learning_entries_created', label: 'Aprendizagens da biblioteca' },
+            { key: 'learning_links_created', label: 'Aprendizagens associadas às questões' },
+            { key: 'learnings_not_restored', label: 'Aprendizagens ou associações que já existiam ou passavam do máximo (não restauradas)' },
             {
                 key: 'descriptors_not_restored',
                 label: 'Descritores que já existiam ou passavam do máximo (não restaurados)',

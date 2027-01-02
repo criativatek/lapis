@@ -1,0 +1,517 @@
+{
+    "state": {
+        "counts": {
+            "academic_years": 1,
+            "academic_periods": 1,
+            "subjects": 1,
+            "domains": 2,
+            "assessment_profiles": 1,
+            "assessment_profile_versions": 1,
+            "classes": 1,
+            "students": 3,
+            "student_identities": 3,
+            "enrollments": 3,
+            "instruments": 1,
+            "instrument_items": 2,
+            "student_item_scores": 6,
+            "enrollment_characterisations": 1,
+            "enrollment_characterisation_source_measures": 1,
+            "class_characterisations": 1,
+            "domain_appreciation_decisions": 1,
+            "subject_participations": 1,
+            "external_subject_results": 1,
+            "calendar_events": 1,
+            "academic_calendar_exceptions": 2,
+            "lesson_sequences": 1,
+            "lesson_sequence_items": 2,
+            "student_distinctions": 1
+        },
+        "students": [
+            [
+                "Ana Fictícia",
+                "2013-03-14"
+            ],
+            [
+                "Bruno Fictício",
+                null
+            ],
+            [
+                "Carla Fictícia",
+                null
+            ]
+        ],
+        "enrollment_characterisations": [
+            [
+                "Ana Fictícia",
+                "Aluna atenta, gosta de desafios.",
+                "Cálculo mental; persistência.",
+                "Xadrez e música.",
+                "Mais tempo nas fichas longas.",
+                "Ansiedade em testes.",
+                "Participa quando solicitada.",
+                "2025-10-02 09:30:00",
+                [
+                    [
+                        "universal",
+                        "pedagogical_differentiation",
+                        "DP"
+                    ]
+                ]
+            ]
+        ],
+        "class_characterisations": [
+            [
+                "Turma participativa, com ritmos de trabalho diferentes.",
+                "2025-09-20 18:00:00"
+            ]
+        ],
+        "domain_appreciation_decisions": [
+            [
+                "Bruno Fictício",
+                "period",
+                "Conhecimento",
+                "5"
+            ]
+        ],
+        "subject_participations": [
+            [
+                "Carla Fictícia",
+                "not_attending",
+                "alternative_subject",
+                "PLNM",
+                "Frequenta PLNM no mesmo horário.",
+                "2025-10-01",
+                null
+            ]
+        ],
+        "external_subject_results": [
+            [
+                "Carla Fictícia",
+                true,
+                "PLNM",
+                "B1",
+                "3.500",
+                "2025-12-15",
+                "Informação da docente de PLNM."
+            ]
+        ],
+        "calendar_events": [
+            [
+                "field_trip",
+                "Visita ao museu de ciência",
+                "2025-11-12",
+                "2025-11-12",
+                "09:00",
+                "16:30",
+                "Levar autorização assinada.",
+                [
+                    "7.º A"
+                ]
+            ]
+        ],
+        "academic_calendar_exceptions": [
+            [
+                "holiday",
+                "Imaculada Conceição",
+                "2025-12-08",
+                "2025-12-08",
+                null,
+                "manual"
+            ],
+            [
+                "school_break",
+                "Interrupção do Natal",
+                "2025-12-20",
+                "2026-01-04",
+                "Calendário escolar.",
+                "manual"
+            ]
+        ],
+        "lesson_sequences": [
+            [
+                "Números racionais",
+                "7",
+                [
+                    [
+                        1,
+                        "Frações equivalentes.",
+                        "Rever o 6.º ano.",
+                        "Manual, p. 40",
+                        null
+                    ],
+                    [
+                        2,
+                        "Operações com frações.",
+                        null,
+                        "Manual, p. 41",
+                        null
+                    ]
+                ]
+            ]
+        ],
+        "student_distinctions": 1
+    },
+    "engine": {
+        "progression": {
+            "periods": [
+                {
+                    "label": "1.º Período",
+                    "sequence": 1,
+                    "closes_the_year": true
+                }
+            ],
+            "domains": [
+                {
+                    "name": "Conhecimento"
+                },
+                {
+                    "name": "Raciocínio"
+                }
+            ],
+            "students": [
+                {
+                    "name": "Ana Fictícia",
+                    "class_number": 1,
+                    "periods": [
+                        {
+                            "period_label": "1.º Período",
+                            "weighted_average": "70.000000",
+                            "accumulated_average": "70.000000",
+                            "coverage_warning": false,
+                            "evolution": null,
+                            "domains": [
+                                {
+                                    "weighted_average": "80.000000",
+                                    "accumulated_average": "80.000000",
+                                    "mention": {
+                                        "code": "4",
+                                        "label": "Bom",
+                                        "sequence": 4,
+                                        "is_negative": false
+                                    },
+                                    "coverage_warning": false,
+                                    "evolution": null,
+                                    "self_assessment": null
+                                },
+                                {
+                                    "weighted_average": "60.000000",
+                                    "accumulated_average": "60.000000",
+                                    "mention": {
+                                        "code": "3",
+                                        "label": "Suficiente",
+                                        "sequence": 3,
+                                        "is_negative": false
+                                    },
+                                    "coverage_warning": false,
+                                    "evolution": null,
+                                    "self_assessment": null
+                                }
+                            ],
+                            "self_assessment": null,
+                            "classification": null,
+                            "participation": null
+                        }
+                    ]
+                },
+                {
+                    "name": "Bruno Fictício",
+                    "class_number": 2,
+                    "periods": [
+                        {
+                            "period_label": "1.º Período",
+                            "weighted_average": "70.000000",
+                            "accumulated_average": "70.000000",
+                            "coverage_warning": false,
+                            "evolution": null,
+                            "domains": [
+                                {
+                                    "weighted_average": "50.000000",
+                                    "accumulated_average": "50.000000",
+                                    "mention": {
+                                        "code": "3",
+                                        "label": "Suficiente",
+                                        "sequence": 3,
+                                        "is_negative": false
+                                    },
+                                    "coverage_warning": false,
+                                    "evolution": null,
+                                    "self_assessment": null
+                                },
+                                {
+                                    "weighted_average": "90.000000",
+                                    "accumulated_average": "90.000000",
+                                    "mention": {
+                                        "code": "5",
+                                        "label": "Muito Bom",
+                                        "sequence": 5,
+                                        "is_negative": false
+                                    },
+                                    "coverage_warning": false,
+                                    "evolution": null,
+                                    "self_assessment": null
+                                }
+                            ],
+                            "self_assessment": null,
+                            "classification": null,
+                            "participation": null
+                        }
+                    ]
+                },
+                {
+                    "name": "Carla Fictícia",
+                    "class_number": 3,
+                    "periods": [
+                        {
+                            "period_label": "1.º Período",
+                            "weighted_average": null,
+                            "accumulated_average": null,
+                            "coverage_warning": true,
+                            "evolution": null,
+                            "domains": [
+                                {
+                                    "weighted_average": null,
+                                    "accumulated_average": null,
+                                    "mention": null,
+                                    "coverage_warning": true,
+                                    "evolution": null,
+                                    "self_assessment": null
+                                },
+                                {
+                                    "weighted_average": null,
+                                    "accumulated_average": null,
+                                    "mention": null,
+                                    "coverage_warning": true,
+                                    "evolution": null,
+                                    "self_assessment": null
+                                }
+                            ],
+                            "self_assessment": null,
+                            "classification": null,
+                            "participation": {
+                                "state": "not_attending",
+                                "reason": "alternative_subject",
+                                "reason_detail": "PLNM",
+                                "since": "2025-10-01"
+                            }
+                        }
+                    ]
+                }
+            ],
+            "context": {
+                "cutoff": null
+            }
+        },
+        "sheet": {
+            "scope": "period",
+            "domains": [
+                {
+                    "name": "Conhecimento",
+                    "sequence": 1,
+                    "weight_percent": "50.0000"
+                },
+                {
+                    "name": "Raciocínio",
+                    "sequence": 2,
+                    "weight_percent": "50.0000"
+                }
+            ],
+            "students": [
+                {
+                    "class_number": 1,
+                    "name": "Ana Fictícia",
+                    "overall": {
+                        "normalized_value": "70.000000",
+                        "scale_value": "4.000",
+                        "scale_level_code": "4",
+                        "scale_level_label": "Bom",
+                        "result_state": "assessed",
+                        "has_coverage_warning": false
+                    },
+                    "domains": [
+                        {
+                            "name": "Conhecimento",
+                            "sequence": 1,
+                            "normalized_value": "80.000000",
+                            "weight_percent_applied": "50.0000",
+                            "scale_level_code": "4",
+                            "scale_level_label": "Bom",
+                            "decided_scale_level_code": null,
+                            "decided_scale_level_label": null,
+                            "has_coverage_warning": false,
+                            "coverage": {
+                                "absences": [],
+                                "no_elements": false
+                            },
+                            "self_assessment": null
+                        },
+                        {
+                            "name": "Raciocínio",
+                            "sequence": 2,
+                            "normalized_value": "60.000000",
+                            "weight_percent_applied": "50.0000",
+                            "scale_level_code": "3",
+                            "scale_level_label": "Suficiente",
+                            "decided_scale_level_code": null,
+                            "decided_scale_level_label": null,
+                            "has_coverage_warning": false,
+                            "coverage": {
+                                "absences": [],
+                                "no_elements": false
+                            },
+                            "self_assessment": null
+                        }
+                    ],
+                    "classification": null,
+                    "coverage": {
+                        "absences": [],
+                        "no_elements": false
+                    },
+                    "self_assessment": null
+                },
+                {
+                    "class_number": 2,
+                    "name": "Bruno Fictício",
+                    "overall": {
+                        "normalized_value": "70.000000",
+                        "scale_value": "4.000",
+                        "scale_level_code": "4",
+                        "scale_level_label": "Bom",
+                        "result_state": "assessed",
+                        "has_coverage_warning": false
+                    },
+                    "domains": [
+                        {
+                            "name": "Conhecimento",
+                            "sequence": 1,
+                            "normalized_value": "50.000000",
+                            "weight_percent_applied": "50.0000",
+                            "scale_level_code": "3",
+                            "scale_level_label": "Suficiente",
+                            "decided_scale_level_code": "5",
+                            "decided_scale_level_label": "Muito Bom",
+                            "has_coverage_warning": false,
+                            "coverage": {
+                                "absences": [],
+                                "no_elements": false
+                            },
+                            "self_assessment": null
+                        },
+                        {
+                            "name": "Raciocínio",
+                            "sequence": 2,
+                            "normalized_value": "90.000000",
+                            "weight_percent_applied": "50.0000",
+                            "scale_level_code": "5",
+                            "scale_level_label": "Muito Bom",
+                            "decided_scale_level_code": null,
+                            "decided_scale_level_label": null,
+                            "has_coverage_warning": false,
+                            "coverage": {
+                                "absences": [],
+                                "no_elements": false
+                            },
+                            "self_assessment": null
+                        }
+                    ],
+                    "classification": null,
+                    "coverage": {
+                        "absences": [],
+                        "no_elements": false
+                    },
+                    "self_assessment": null
+                },
+                {
+                    "class_number": 3,
+                    "name": "Carla Fictícia",
+                    "overall": {
+                        "normalized_value": null,
+                        "scale_value": null,
+                        "scale_level_code": null,
+                        "scale_level_label": null,
+                        "result_state": "pending",
+                        "has_coverage_warning": true
+                    },
+                    "domains": [
+                        {
+                            "name": "Conhecimento",
+                            "sequence": 1,
+                            "normalized_value": null,
+                            "weight_percent_applied": "50.0000",
+                            "scale_level_code": null,
+                            "scale_level_label": null,
+                            "decided_scale_level_code": null,
+                            "decided_scale_level_label": null,
+                            "has_coverage_warning": true,
+                            "coverage": {
+                                "absences": [],
+                                "no_elements": true,
+                                "unassessed": "not_applicable"
+                            },
+                            "self_assessment": null
+                        },
+                        {
+                            "name": "Raciocínio",
+                            "sequence": 2,
+                            "normalized_value": null,
+                            "weight_percent_applied": "50.0000",
+                            "scale_level_code": null,
+                            "scale_level_label": null,
+                            "decided_scale_level_code": null,
+                            "decided_scale_level_label": null,
+                            "has_coverage_warning": true,
+                            "coverage": {
+                                "absences": [],
+                                "no_elements": true,
+                                "unassessed": "not_applicable"
+                            },
+                            "self_assessment": null
+                        }
+                    ],
+                    "classification": null,
+                    "coverage": {
+                        "absences": [],
+                        "no_elements": true,
+                        "unassessed": "not_applicable"
+                    },
+                    "self_assessment": null
+                }
+            ],
+            "scale": {
+                "name": "Escala 1 a 5",
+                "kind": "level",
+                "levels": [
+                    {
+                        "code": "1",
+                        "label": "Fraco",
+                        "sequence": 1,
+                        "is_negative": true
+                    },
+                    {
+                        "code": "2",
+                        "label": "Insuficiente",
+                        "sequence": 2,
+                        "is_negative": true
+                    },
+                    {
+                        "code": "3",
+                        "label": "Suficiente",
+                        "sequence": 3,
+                        "is_negative": false
+                    },
+                    {
+                        "code": "4",
+                        "label": "Bom",
+                        "sequence": 4,
+                        "is_negative": false
+                    },
+                    {
+                        "code": "5",
+                        "label": "Muito Bom",
+                        "sequence": 5,
+                        "is_negative": false
+                    }
+                ]
+            }
+        }
+    }
+}

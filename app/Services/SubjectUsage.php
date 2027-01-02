@@ -36,7 +36,8 @@ class SubjectUsage
         'assessment_profiles' => 'perfis de avaliação',
         'domains' => 'domínios',
         'lesson_sequences' => 'sequências de aulas',
-        'report_library_entries' => 'estratégias da biblioteca',
+        // Estratégias e, com a biblioteca de aprendizagens, aprendizagens com esta disciplina.
+        'report_library_entries' => 'entradas da biblioteca pedagógica',
         // As disciplinas a que uma medida ancorada no aluno se aplica (E13, incremento F).
         'intervention_subjects' => 'medidas do acompanhamento',
     ];

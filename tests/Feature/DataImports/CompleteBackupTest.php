@@ -31,7 +31,7 @@ use ZipArchive;
  * Esquema 62 — a cópia pessoal leva o que deixava de fora sem motivo escrito, e restaura-o sem mudar os
  * resultados: a caracterização (aluno e turma), as decisões por domínio, os períodos sem frequência, os
  * resultados externos, o calendário e as suas exceções, as sequências de aulas, as marcas «são alunos
- * diferentes» e a data de nascimento. Uma cópia 60 ou 61 continua a restaurar exatamente como o código
+ * diferentes» e a data de nascimento. Uma cópia 60, 61 ou 62 continua a restaurar exatamente como o código
  * dessas versões a restaurava (referências geradas com esse código em `tests/Fixtures/Backup/`).
  *
  * Só dados fictícios.
@@ -72,8 +72,8 @@ class CompleteBackupTest extends TestCase
         $zip = $this->exportZip($teacher, $source);
         $json = $this->backupJson($zip);
 
-        $this->assertSame(62, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(62, $json['schema_version']);
+        $this->assertSame(63, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(63, $json['schema_version']);
 
         foreach (self::V62_COLLECTIONS as $collection => $table) {
             $this->assertContains($collection, $json['capabilities']);
@@ -180,7 +180,7 @@ class CompleteBackupTest extends TestCase
      */
     public static function legacyFixtures(): array
     {
-        return ['cópia 60' => ['backup-v60'], 'cópia 61' => ['backup-v61']];
+        return ['cópia 60' => ['backup-v60'], 'cópia 61' => ['backup-v61'], 'cópia 62' => ['backup-v62']];
     }
 
     #[Test]
@@ -192,16 +192,17 @@ class CompleteBackupTest extends TestCase
         $expected = json_decode((string) file_get_contents(base_path("tests/Fixtures/Backup/{$fixture}.restored.json")), true);
         $json = json_decode((string) file_get_contents($path), true);
         $this->assertIsArray($json);
-        $this->assertLessThan(62, $json['schema_version']);
+        $this->assertLessThan(BackupSchemaCompatibility::CURRENT, $json['schema_version']);
 
         $destination = Organization::factory()->withMember($teacher)->create(['owner_id' => $teacher->id, 'name' => 'Destino']);
         $import = $this->uploadBackup($this->jsonUpload($json), $destination, $teacher);
         $this->assertSame($json['schema_version'], $import->source_schema_version);
 
-        // None of what schema 62 adds is in the plan of an older file.
+        // None of what a later schema adds is in the plan of an older file.
         $plan = $this->inOrganization($destination, fn (): array => app(BuildImportPlan::class)->build($import->canonical_snapshot ?? [], $destination, $teacher, []));
+        $later = [...($json['schema_version'] < 62 ? array_keys(self::V62_COLLECTIONS) : []), 'learning_entries', 'learning_links'];
 
-        foreach (array_keys(self::V62_COLLECTIONS) as $collection) {
+        foreach ($later as $collection) {
             $this->assertSame([], $plan['rows'][$collection], $collection);
         }
 

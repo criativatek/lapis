@@ -50,7 +50,7 @@ use Illuminate\Support\Facades\Storage;
  * calendário, exceções do calendário, sequências de aulas, marca «são alunos diferentes», data de
  * nascimento) —, e os passos de exportar, restaurar e ler os resultados do motor.
  *
- * Também serviu para gerar as cópias de referência v60 e v61 em `tests/Fixtures/Backup/` com o
+ * Também serviu para gerar as cópias de referência v60, v61 e v62 em `tests/Fixtures/Backup/` com o
  * código dessas versões (as tabelas já existiam: só a cópia é que não as levava).
  *
  * Só dados fictícios.

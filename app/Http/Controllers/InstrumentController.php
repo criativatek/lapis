@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\AssessmentProfiles\DescribeProfileRequirement;
 use App\Actions\Sharing\CrossAccountShares;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
+use App\Http\Middleware\EnsureLearningsEnabled;
 use App\Http\Requests\Assessment\UpdateInstrumentItemNotesRequest;
 use App\Http\Requests\InstrumentRequest;
 use App\Models\AcademicPeriod;
@@ -38,6 +39,7 @@ use App\Services\Assessment\WriteInstrumentResults;
 use App\Services\Audit\AuditLog;
 use App\Services\Import\Correction\WriteLapisGrid;
 use App\Services\Interventions\ElementAdaptations;
+use App\Services\Learnings\ItemLearningLinks;
 use App\Support\Assessment\CorrectionWorkflowException;
 use App\Support\Assessment\EnrollmentNotAcceptingAssessmentsException;
 use App\Support\Assessment\InstrumentImpactConfirmationRequired;
@@ -847,6 +849,9 @@ class InstrumentController extends Controller
                 'label' => $group->label,
             ])->all(),
             'contentSuggestions' => $this->contentSuggestions($instrument->schoolClass),
+            // As aprendizagens de cada questão (biblioteca pessoal): só com a flag ligada. Desligada, a
+            // chave nem existe e a grelha fica exatamente como era.
+            ...$this->learningsProp($instrument),
             'items' => $instrument->items->map(fn (InstrumentItem $item) => [
                 'id' => $item->id,
                 'ulid' => $item->ulid,
@@ -1746,6 +1751,28 @@ class InstrumentController extends Controller
         ]);
 
         return back()->withErrors(['impact' => $exception->getMessage()]);
+    }
+
+    /**
+     * A linha «Aprendizagens» da grelha: as associações de cada questão e o contexto para criar uma
+     * aprendizagem nova a partir daqui (a disciplina e o ano da turma, só como sugestão). Nada de alunos.
+     *
+     * @return array<string, mixed>
+     */
+    protected function learningsProp(Instrument $instrument): array
+    {
+        if (! EnsureLearningsEnabled::enabled()) {
+            return [];
+        }
+
+        $class = $instrument->schoolClass;
+
+        return ['learnings' => [
+            'links' => app(ItemLearningLinks::class)->forInstrument($instrument, $this->user()),
+            'subject' => $class->subject === null ? null : ['ulid' => (string) $class->subject->ulid, 'name' => (string) $class->subject->name],
+            'grade_level' => $class->grade_level,
+            'manage_url' => route('learnings.index'),
+        ]];
     }
 
     protected function ensureNotCancelled(Instrument $instrument): void

@@ -15,6 +15,8 @@ use Illuminate\Auth\Access\Response;
  *    partilhados com a escola); o descritor privado de outra pessoa nunca aparece.
  *  - `updateDescriptor` (alterar, arquivar, reativar, partilhar): só o dono. A quem o lê por estar
  *    partilhado responde 403 com o motivo; aos outros, 404.
+ *  - `updateLearning` (alterar, arquivar, reativar uma APRENDIZAGEM da biblioteca pessoal): só o dono.
+ *    As aprendizagens não se partilham: a de outra pessoa, e as do sistema, respondem 404.
  */
 class ReportLibraryEntryPolicy
 {
@@ -31,5 +33,14 @@ class ReportLibraryEntryPolicy
         return $entry->isShared()
             ? Response::deny((string) __('Este descritor foi partilhado por um colega: só quem o criou o altera.'))
             : Response::denyAsNotFound();
+    }
+
+    public function updateLearning(User $user, ReportLibraryEntry $entry): Response
+    {
+        if (! $entry->isLearning() || $entry->user_id === null || $entry->organization_id === null) {
+            return Response::denyAsNotFound();
+        }
+
+        return $entry->isOwnedBy($user) ? Response::allow() : Response::denyAsNotFound();
     }
 }

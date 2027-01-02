@@ -1123,6 +1123,26 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Aprendizagens com identidade (biblioteca e associação às questões)
+    |--------------------------------------------------------------------------
+    |
+    | A biblioteca pessoal de aprendizagens (conteúdos, competências,
+    | aprendizagens essenciais escritas pelo professor) e a associação de cada
+    | questão da grelha a uma ou mais delas. DESLIGADA por omissão: com a flag
+    | desligada as rotas respondem 404 e a grelha fica exatamente como era.
+    | Liga-se por LAPIS_LEARNINGS_ENABLED=true num ambiente escolhido.
+    |
+    | Não toca em planos, módulos, limites nem no motor de cálculo. Nunca usa
+    | IA nem faz pedidos a serviços externos; não tem dados de alunos.
+    |
+    */
+
+    'learnings' => [
+        'enabled' => filter_var(env('LAPIS_LEARNINGS_ENABLED', false), FILTER_VALIDATE_BOOL),
+    ],
+
     'classroom' => [
         'enabled' => filter_var(env('CLASSROOM_ENABLED', false), FILTER_VALIDATE_BOOL),
         // Ensaio individual, com a flag desligada: ids de utilizador separados por

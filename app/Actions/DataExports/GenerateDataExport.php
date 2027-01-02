@@ -517,6 +517,8 @@ class GenerateDataExport
 
         $instrumentGroups = InstrumentGroup::query()->whereIn('instrument_id', $instruments->pluck('id'))->get();
         $instrumentItems = InstrumentItem::query()->whereIn('instrument_id', $instruments->pluck('id'))->with('domainAllocations')->get();
+        // Schema v63 — the exporter's own learnings and the associations of the elements carried (LearningBackupRows).
+        $learningRows = app(LearningBackupRows::class)->for($user, $instruments, $instrumentGroups, $instrumentItems);
         $instrumentTypes = InstrumentType::query()->whereIn('id', $instruments->pluck('instrument_type_id')->unique())->get();
 
         $selfAssessmentQuestions = SelfAssessmentQuestion::query()->whereIn('self_assessment_template_id', $selfAssessmentTemplates->pluck('id'))->get();
@@ -785,11 +787,11 @@ class GenerateDataExport
             $assessmentMoments,
             $adaptationExceptions,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks, descriptorRows: $descriptorRows, completenessRows: $completeness['rows'], calendarExceptionRows: $calendarExceptionRows);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks, descriptorRows: $descriptorRows, learningRows: $learningRows, completenessRows: $completeness['rows'], calendarExceptionRows: $calendarExceptionRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks, descriptorRows: $descriptorRows, completenessRows: $completeness['rows'], calendarExceptionRows: $calendarExceptionRows);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks, descriptorRows: $descriptorRows, learningRows: $learningRows, completenessRows: $completeness['rows'], calendarExceptionRows: $calendarExceptionRows);
             $sheetBlocks = [];
         }
 
@@ -3246,6 +3248,7 @@ class GenerateDataExport
      * @param  array{regimes?: list<array<string, mixed>>, components?: list<array<string, mixed>>, scores?: list<array<string, mixed>>, improvements?: list<array<string, mixed>>, attempts?: list<array<string, mixed>>, events?: list<array<string, mixed>>, corrections?: list<array<string, mixed>>, grids?: list<array<string, mixed>>}  $higherEducationRows  schema v55/v56: the higher education regimes, components, scores, improvements and exam attempts
      * @param  array{pedagogical_resources: list<array<string, mixed>>, pedagogical_resource_links: list<array<string, mixed>>}|null  $resourceRows  schema v43
      * @param  list<array<string, mixed>>  $descriptorRows  schema v61: the exporter's own descriptors (P8.2)
+     * @param  array{learning_entries?: list<array<string, mixed>>, learning_links?: list<array<string, mixed>>}  $learningRows  schema v63: the exporter's own learnings and the associations of the elements carried
      * @param  array<string, array<int, array<string, mixed>>>  $completenessRows  schema v62: the collections CompletenessBackupRows writes
      * @param  array<int, array<string, mixed>>  $calendarExceptionRows  schema v62: the exceptions to the school calendar of the years carried
      * @param  list<array{material_key: string, label: string|null, hidden: bool, position: int}>  $materialPreferenceRows  schema v57: the exporter's own customisation of the materials catalogue
@@ -3313,6 +3316,7 @@ class GenerateDataExport
         array $materialPreferenceRows = [],
         array $consequenceLinks = [],
         array $descriptorRows = [],
+        array $learningRows = [],
         array $completenessRows = [],
         array $calendarExceptionRows = [],
     ): string {
@@ -3386,6 +3390,9 @@ class GenerateDataExport
                 'pedagogical_resources',
                 'pedagogical_resource_links',
                 'descriptors',
+                // Schema v63.
+                'learning_entries',
+                'learning_links',
                 // Schema v62.
                 'enrollment_characterisations',
                 'class_characterisations',
@@ -3590,6 +3597,11 @@ class GenerateDataExport
             // difficulties, guidance), the archived ones too; never a colleague's. Restored for the
             // same account, private, in any destination (the library does not depend on classes).
             'descriptors' => $descriptorRows,
+            // Schema v63 — the exporter's own learnings (with their other names inside each row) and
+            // the associations of the questions of the elements carried, removed ones included. Restored
+            // for the same account, private, by ulid — never matched by name.
+            'learning_entries' => $learningRows['learning_entries'] ?? [],
+            'learning_links' => $learningRows['learning_links'] ?? [],
             // Schema v62 — see CompletenessBackupRows and docs/backup-schema.md («Esquema 62»).
             'enrollment_characterisations' => $completenessRows['enrollment_characterisations'] ?? [],
             'class_characterisations' => $completenessRows['class_characterisations'] ?? [],

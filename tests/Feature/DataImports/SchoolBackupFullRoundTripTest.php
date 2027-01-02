@@ -45,7 +45,7 @@ class SchoolBackupFullRoundTripTest extends PedagogicalRoundTripTest
 
         // 1. Um ficheiro no formato 54, como o da produção.
         $file56 = $this->exportOf($teacher, $source);
-        $this->assertSame(62, $this->jsonOf($file56)['schema_version']);
+        $this->assertSame(63, $this->jsonOf($file56)['schema_version']);
         $file54 = $this->asVersion54($file56);
 
         // 2. Restauro numa conta limpa B.
@@ -61,7 +61,7 @@ class SchoolBackupFullRoundTripTest extends PedagogicalRoundTripTest
         // 3. A exportação da conta B é do esquema 58, escolar, sem nada do Ensino Superior.
         $fileB = $this->exportOf($teacher, $accountB);
         $jsonB = $this->jsonOf($fileB);
-        $this->assertSame(62, $jsonB['schema_version']);
+        $this->assertSame(63, $jsonB['schema_version']);
         $this->assertSame([], $jsonB['higher_education_regimes']);
         $this->assertSame([], $jsonB['higher_education_score_events']);
         foreach ($jsonB['academic_years'] as $year) {
@@ -74,7 +74,7 @@ class SchoolBackupFullRoundTripTest extends PedagogicalRoundTripTest
         // 4. Restauro dessa exportação noutra conta limpa C: nenhuma diferença.
         $accountC = Organization::factory()->withMember($teacher)->create(['owner_id' => $teacher->id, 'name' => 'Destino C']);
         $importC = $this->uploadInto54($fileB, $accountC, $teacher);
-        $this->assertSame(62, $importC->source_schema_version);
+        $this->assertSame(63, $importC->source_schema_version);
         $this->confirmInto($importC, $accountC, $teacher);
         $classC = $this->in($accountC, fn (): SchoolClass => SchoolClass::query()->firstOrFail());
         $this->assertSame($this->semantic($sourceProgression), $this->semantic($this->progressionOf($accountC, $classC)));

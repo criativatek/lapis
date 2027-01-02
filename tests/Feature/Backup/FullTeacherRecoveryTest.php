@@ -39,8 +39,10 @@ use App\Models\InterventionEffectiveness;
 use App\Models\InterventionReview;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
+use App\Models\LearningLink;
 use App\Models\LessonSequence;
 use App\Models\LessonSequenceItem;
+use App\Models\LibraryEntryAlias;
 use App\Models\Organization;
 use App\Models\ProfileVersionPeriod;
 use App\Models\RectificationReason;
@@ -182,6 +184,7 @@ class FullTeacherRecoveryTest extends TestCase
         'report_library_entries' => [
             'shared_at' => 'Por desenho (P8.2): os descritores restauram-se privados; a partilha é uma relação com os colegas de uma organização.',
             'archived_at' => 'A cópia leva só «arquivado»; a data do arquivo passa a ser a do restauro.',
+            'restored_from_ulid' => 'Técnico: a aprendizagem recriada com um ulid novo guarda o do ficheiro, para um segundo restauro a reconhecer.',
         ],
     ];
 
@@ -205,8 +208,9 @@ class FullTeacherRecoveryTest extends TestCase
         'instruments', 'instrument_items', 'item_domain_allocations', 'student_item_scores', 'classifications',
         // Autoavaliações, intercalares, momentos e Pautas.
         'self_assessment_templates', 'self_assessment_questions', 'self_assessments', 'self_assessment_responses', 'interim_assessments', 'assessment_moments', 'evaluation_sheet_exports',
-        // Relatórios, caracterizações e descritores.
+        // Relatórios, caracterizações, descritores e aprendizagens (com as outras designações e as associações).
         'reports', 'enrollment_characterisations', 'enrollment_characterisation_source_measures', 'class_characterisations', 'report_library_entries',
+        'library_entry_aliases', 'learning_links',
         // Registos, estratégias, observações, caderno, grupos, caderneta e perfil pedagógico.
         'evidence_records', 'interventions', 'intervention_reviews', 'results_analysis_notes', 'instrument_student_comments', 'class_notebook_entries',
         'class_groups', 'class_group_memberships', 'student_notebook_entries', 'student_pedagogical_profiles', 'scales', 'scale_levels',
@@ -774,6 +778,33 @@ class FullTeacherRecoveryTest extends TestCase
                 (new ReportLibraryEntry)->forceFill([
                     'organization_id' => $organization->id, 'user_id' => $teacher->id, 'created_by' => $teacher->id, 'kind' => $kind, 'label' => $label,
                     'active' => true, 'shared_at' => $shared ? '2026-10-05 10:00:00' : null, 'archived_at' => $archived ? '2026-11-05 10:00:00' : null,
+                ])->save();
+            }
+
+            // Aprendizagens com identidade (esquema 63): uma com outra designação e tema, uma arquivada, e as
+            // associações de uma questão (uma delas desassociada, para a história).
+            $theme = (new ReportLibraryEntry)->forceFill([
+                'organization_id' => $organization->id, 'user_id' => $teacher->id, 'created_by' => $teacher->id, 'kind' => 'learning_content',
+                'label' => 'Números racionais', 'subject_id' => $subject->id, 'grade_level' => '7', 'active' => true,
+            ]);
+            $theme->save();
+            $fractions = (new ReportLibraryEntry)->forceFill([
+                'organization_id' => $organization->id, 'user_id' => $teacher->id, 'created_by' => $teacher->id, 'kind' => 'learning_content',
+                'label' => 'Operações com frações', 'body' => 'Adiciona e subtrai frações.', 'subject_id' => $subject->id, 'grade_level' => '7',
+                'parent_id' => $theme->id, 'active' => true,
+            ]);
+            $fractions->save();
+            (new ReportLibraryEntry)->forceFill([
+                'organization_id' => $organization->id, 'user_id' => $teacher->id, 'created_by' => $teacher->id, 'kind' => 'learning_competence',
+                'label' => 'Comunicação matemática', 'active' => true, 'archived_at' => '2026-11-05 10:00:00',
+            ])->save();
+            (new LibraryEntryAlias)->forceFill(['organization_id' => $organization->id, 'entry_id' => $fractions->id, 'text' => 'frações', 'created_by' => $teacher->id])->save();
+            $question = $firstTest->items()->where('code', 'Q1')->firstOrFail();
+            foreach ([[$fractions, null], [$theme, '2026-10-25 10:00:00']] as [$learning, $removedAt]) {
+                (new LearningLink)->forceFill([
+                    'organization_id' => $organization->id, 'instrument_id' => $firstTest->id, 'instrument_item_id' => $question->id, 'entry_id' => $learning->id,
+                    'entry_label_snapshot' => $learning->label, 'entry_revision' => 1, 'origin' => 'teacher', 'created_by' => $teacher->id,
+                    'removed_at' => $removedAt, 'removed_by' => $removedAt === null ? null : $teacher->id,
                 ])->save();
             }
 

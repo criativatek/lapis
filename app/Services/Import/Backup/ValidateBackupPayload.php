@@ -380,6 +380,12 @@ class ValidateBackupPayload
         // Schema v61 (P8.2) — the exporter's own descriptors. Absent in a backup ≤60: zero rows, never an error.
         $canonical['descriptors'] = app(ValidateDescriptorRows::class)->validate($decoded, $rowIssues);
 
+        // Schema v63 — the exporter's own learnings and the associations of the elements carried. Absent in a
+        // backup ≤62: zero rows, never an error.
+        $learnings = app(ValidateLearningRows::class)->validate($decoded, $rowIssues);
+        $canonical['learning_entries'] = $learnings['learning_entries'];
+        $canonical['learning_links'] = $learnings['learning_links'];
+
         // Schema v62 — characterisations, decisions per domain, windows of non-attendance, external results,
         // calendar events and exceptions, lesson sequences and «different students» marks. Absent in a backup
         // ≤61: zero rows, never an error.

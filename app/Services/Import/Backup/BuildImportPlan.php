@@ -118,6 +118,7 @@ class BuildImportPlan
         private readonly BuildCollaborationRequestsPlan $collaborationRequestsPlan,
         private readonly BuildPedagogicalResourcesPlan $resourcesPlan,
         private readonly BuildDescriptorsPlan $descriptorsPlan,
+        private readonly BuildLearningsPlan $learningsPlan,
         private readonly BuildStudentContextPlan $studentContextPlan,
         private readonly BuildPersonalPlanningPlan $personalPlanningPlan,
         private readonly BuildHigherEducationPlan $higherEducationPlan,
@@ -503,6 +504,22 @@ class BuildImportPlan
         // Schema v61 (P8.2) — the exporter's own descriptors: for the same account, private, in any destination.
         $descriptors = $this->descriptorsPlan->build($canonical['descriptors'] ?? [], $destination, $actor);
 
+        // Schema v63 — the exporter's own learnings (same account, private, by ulid) and the associations of
+        // the questions, after the elements, groups and questions they point at.
+        $learnings = $this->learningsPlan->build(
+            $canonical['learning_entries'] ?? [],
+            $canonical['learning_links'] ?? [],
+            $destination,
+            $actor,
+            $instrumentsByUlid,
+            collect($data['rows']['instrument_groups'])->keyBy('ulid'),
+            collect($data['rows']['instrument_items'])->keyBy('ulid'),
+            collect([...($canonical['instrument_items'] ?? []), ...($canonical['instrument_groups'] ?? [])])
+                ->filter(fn (mixed $row): bool => is_array($row) && is_string($row['ulid'] ?? null) && is_string($row['instrument_ulid'] ?? null))
+                ->mapWithKeys(fn (array $row): array => [(string) $row['ulid'] => (string) $row['instrument_ulid']])
+                ->all(),
+        );
+
         // Schema v62 — what hangs from a student, an enrolment or a class (characterisations, decisions per
         // domain, windows of non-attendance, external results, «different students» marks), after the
         // enrolments and the structure; and the calendar and the lesson sequences, after the years and subjects.
@@ -568,6 +585,7 @@ class BuildImportPlan
             $collaborationRequests['rows'],
             $resources['rows'],
             $descriptors['rows'],
+            $learnings['rows'],
             $studentContext['rows'],
             $personalPlanning['rows'],
             $recordFollowups['rows'],

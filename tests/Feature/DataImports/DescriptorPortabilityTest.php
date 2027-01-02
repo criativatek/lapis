@@ -147,8 +147,8 @@ class DescriptorPortabilityTest extends TestCase
     {
         $json = $this->backupJson($this->backupUpload($this->owner, $this->school));
 
-        $this->assertSame(62, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(62, $json['schema_version']);
+        $this->assertSame(63, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(63, $json['schema_version']);
         $this->assertContains('descriptors', $json['capabilities']);
 
         $rows = collect($json['descriptors'])->map(fn (array $row): array => array_diff_key($row, ['ulid' => true]))->sortBy('text')->values()->all();

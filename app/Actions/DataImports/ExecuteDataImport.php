@@ -96,6 +96,7 @@ class ExecuteDataImport
         private readonly WriteCollaborationRequests $collaborationRequestsWriter,
         private readonly WritePedagogicalResources $resourcesWriter,
         private readonly WriteDescriptors $descriptorsWriter,
+        private readonly WriteLearnings $learningsWriter,
         private readonly WriteStudentContext $studentContextWriter,
         private readonly WritePersonalPlanning $personalPlanningWriter,
         private readonly WriteHigherEducation $higherEducationWriter,
@@ -468,6 +469,14 @@ class ExecuteDataImport
                 $rows['descriptors'] ?? [], $canonical['descriptors'] ?? [], $organization, $actor,
             );
 
+            // Schema v63 — the actor's own learnings (private) and the associations of the questions, after
+            // the elements, groups and questions they point at (new ∪ existing).
+            $learningsCreated = $this->learningsWriter->write(
+                $rows, $canonical, $organization, $actor,
+                $dataResult['instrumentsByUlid'], $dataResult['groupsByUlid'], $dataResult['itemsByUlid'],
+                $structure['subjectsByUlid'], $structure['domainsByUlid'],
+            );
+
             // Schema v62 — characterisations, decisions per domain, windows of non-attendance, external results
             // and «different students» marks (after the enrolments, the structure and the scales); then the
             // actor's calendar events and lesson sequences and the exceptions to the school calendar.
@@ -570,6 +579,9 @@ class ExecuteDataImport
                 'pedagogical_resource_links_created' => $resourceLinksCreated,
                 'descriptors_created' => $descriptorsCreated,
                 'descriptors_not_restored' => count($this->descriptorsWriter->skipped),
+                'learning_entries_created' => $learningsCreated['entries'],
+                'learning_links_created' => $learningsCreated['links'],
+                'learnings_not_restored' => count($this->learningsWriter->skipped),
                 'enrollment_characterisations_created' => $studentContextCreated['enrollment_characterisations'],
                 'class_characterisations_created' => $studentContextCreated['class_characterisations'],
                 'domain_appreciation_decisions_created' => $studentContextCreated['domain_appreciation_decisions'],

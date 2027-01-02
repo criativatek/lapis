@@ -42,7 +42,7 @@ class WritableClasses
         'evaluation_sheet_exports', 'assessment_moments', 'intervention_reading_anchors', 'reports',
         'class_groups', 'class_group_memberships', 'recurring_lesson_slots', 'cancelled_lesson_occurrences',
         'lessons', 'lesson_summaries', 'lesson_plans', 'lesson_attendances', 'lesson_outcome_rectifications', 'lesson_reminders',
-        'results_analysis_notes', 'instrument_student_comments', 'assessment_adaptation_exceptions',
+        'results_analysis_notes', 'instrument_student_comments', 'assessment_adaptation_exceptions', 'learning_links',
         'class_notebook_entries', 'record_followup_cases', 'record_followup_confirmations',
         'higher_education_regimes', 'higher_education_components', 'higher_education_component_scores', 'higher_education_improvements',
         'higher_education_exam_attempts', 'higher_education_score_events', 'higher_education_corrections', 'higher_education_grids',

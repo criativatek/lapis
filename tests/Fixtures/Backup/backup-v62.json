@@ -1,0 +1,716 @@
+{
+    "schema_version": 62,
+    "app_version": "0.335.28",
+    "generated_at": "2027-01-02T10:19:13+00:00",
+    "organization": {
+        "ulid": "01mbayj6fng57430czv70jepxw",
+        "name": "Professora Fictícia",
+        "type": "personal"
+    },
+    "exported_by": {
+        "name": "Professora Fictícia",
+        "email": "professora.ficticia@exemplo.test"
+    },
+    "scope": "personal",
+    "evaluation_sheets_omitted": false,
+    "evaluation_sheets_omitted_reason": null,
+    "reduced_lessons": 0,
+    "capabilities": [
+        "classes",
+        "students",
+        "enrollments",
+        "academic_years",
+        "subjects",
+        "academic_periods",
+        "scales",
+        "instrument_types",
+        "domains",
+        "assessment_profiles",
+        "assessment_profile_versions",
+        "profile_version_domains",
+        "profile_version_periods",
+        "instruments",
+        "instrument_groups",
+        "instrument_items",
+        "item_domain_allocations",
+        "student_item_scores",
+        "classifications",
+        "self_assessment_templates",
+        "self_assessment_questions",
+        "self_assessments",
+        "self_assessment_responses",
+        "interim_assessments",
+        "evidence_records",
+        "interventions",
+        "intervention_reviews",
+        "intervention_reading_anchors",
+        "reports",
+        "class_groups",
+        "class_group_memberships",
+        "recurring_lesson_slots",
+        "cancelled_lesson_occurrences",
+        "lessons",
+        "lesson_summaries",
+        "lesson_plans",
+        "lesson_attendances",
+        "lesson_outcome_rectifications",
+        "lesson_reminders",
+        "results_analysis_notes",
+        "instrument_student_comments",
+        "assessment_adaptation_exceptions",
+        "class_notebook_entries",
+        "record_followup_cases",
+        "record_followup_confirmations",
+        "timetable_activities",
+        "timetable_activity_occurrences",
+        "accompaniments",
+        "student_goals",
+        "diary_tags",
+        "diary_tag_preferences",
+        "accompaniment_syntheses",
+        "student_pedagogical_profiles",
+        "student_notebook_entries",
+        "collaboration_requests",
+        "direct_collaboration_requests",
+        "pedagogical_resources",
+        "pedagogical_resource_links",
+        "descriptors",
+        "enrollment_characterisations",
+        "class_characterisations",
+        "domain_appreciation_decisions",
+        "subject_participations",
+        "external_subject_results",
+        "calendar_events",
+        "academic_calendar_exceptions",
+        "lesson_sequences",
+        "student_distinctions",
+        "higher_education_regimes",
+        "higher_education_components",
+        "higher_education_component_scores",
+        "higher_education_improvements",
+        "higher_education_exam_attempts",
+        "higher_education_score_events",
+        "higher_education_corrections",
+        "higher_education_grids",
+        "record_material_preferences",
+        "evidence_record_consequences",
+        "evaluation_sheet_exports",
+        "assessment_moments"
+    ],
+    "academic_years": [
+        {
+            "ulid": "01mbayj6g9ecnfmyq1pkqxegt0",
+            "label": "2025/2026",
+            "starts_on": "2025-09-01",
+            "ends_on": "2026-08-31",
+            "status": "draft",
+            "country_code": "PT",
+            "region_code": null,
+            "education_level": "school",
+            "institution_name": null,
+            "institution_key": ""
+        }
+    ],
+    "subjects": [
+        {
+            "ulid": "01mbayj6gfe36d4feg19atnfgy",
+            "name": "Matemática",
+            "code": "ZZH69"
+        }
+    ],
+    "academic_periods": [
+        {
+            "ulid": "01mbayj6gcsjgtyjw3rjdq269h",
+            "academic_year": "2025/2026",
+            "academic_year_ulid": "01mbayj6g9ecnfmyq1pkqxegt0",
+            "label": "1.º Período",
+            "kind": "semester",
+            "sequence": 1,
+            "starts_on": "2025-09-01",
+            "ends_on": "2025-12-31",
+            "status": "draft"
+        }
+    ],
+    "scales": [
+        {
+            "ulid": "01mbayj66ztwk5178nfr4q7qgt",
+            "name": "Escala 1 a 5",
+            "kind": "level",
+            "is_system": true,
+            "min_value": "1.000",
+            "max_value": "5.000",
+            "levels": [
+                {
+                    "code": "1",
+                    "label": "Fraco",
+                    "inovar_code": "F",
+                    "sequence": 1,
+                    "numeric_value": "1.000",
+                    "normalized_value": null,
+                    "band_min_normalized": "0.000000",
+                    "band_max_normalized": "19.499999",
+                    "is_negative": true
+                },
+                {
+                    "code": "2",
+                    "label": "Insuficiente",
+                    "inovar_code": "I",
+                    "sequence": 2,
+                    "numeric_value": "2.000",
+                    "normalized_value": null,
+                    "band_min_normalized": "19.500000",
+                    "band_max_normalized": "49.499999",
+                    "is_negative": true
+                },
+                {
+                    "code": "3",
+                    "label": "Suficiente",
+                    "inovar_code": "S",
+                    "sequence": 3,
+                    "numeric_value": "3.000",
+                    "normalized_value": null,
+                    "band_min_normalized": "49.500000",
+                    "band_max_normalized": "69.499999",
+                    "is_negative": false
+                },
+                {
+                    "code": "4",
+                    "label": "Bom",
+                    "inovar_code": "B",
+                    "sequence": 4,
+                    "numeric_value": "4.000",
+                    "normalized_value": null,
+                    "band_min_normalized": "69.500000",
+                    "band_max_normalized": "89.499999",
+                    "is_negative": false
+                },
+                {
+                    "code": "5",
+                    "label": "Muito Bom",
+                    "inovar_code": "MB",
+                    "sequence": 5,
+                    "numeric_value": "5.000",
+                    "normalized_value": null,
+                    "band_min_normalized": "89.500000",
+                    "band_max_normalized": "100.000000",
+                    "is_negative": false
+                }
+            ]
+        }
+    ],
+    "instrument_types": [
+        {
+            "ulid": "01mbayj67bjwqsvs55xsgwy33b",
+            "name": "Teste global",
+            "code": "TEST",
+            "is_system": true,
+            "default_purpose": "summative",
+            "is_active": true
+        }
+    ],
+    "domains": [
+        {
+            "ulid": "01mbayj6gtjd9v5a9nnpfqszyg",
+            "name": "Conhecimento",
+            "code": "CON",
+            "subject": "Matemática",
+            "subject_ulid": "01mbayj6gfe36d4feg19atnfgy",
+            "parent_domain_ulid": null,
+            "sequence": 1,
+            "is_active": true
+        },
+        {
+            "ulid": "01mbayj6gvndg8wz7hbzd48rzd",
+            "name": "Raciocínio",
+            "code": "RAC",
+            "subject": "Matemática",
+            "subject_ulid": "01mbayj6gfe36d4feg19atnfgy",
+            "parent_domain_ulid": null,
+            "sequence": 2,
+            "is_active": true
+        }
+    ],
+    "assessment_profiles": [
+        {
+            "ulid": "01mbayj6gmb3kgwdpjd84ht8fj",
+            "name": "Perfil de Matemática",
+            "description": null,
+            "academic_year": "2025/2026",
+            "academic_year_ulid": "01mbayj6g9ecnfmyq1pkqxegt0",
+            "subject": "Matemática",
+            "subject_ulid": "01mbayj6gfe36d4feg19atnfgy",
+            "grade_levels": [
+                "7.º"
+            ],
+            "is_institutional_template": false,
+            "archived_at": null
+        }
+    ],
+    "assessment_profile_versions": [
+        {
+            "ulid": "01mbayj6grhfmpvha1pjd91mvb",
+            "profile_ulid": "01mbayj6gmb3kgwdpjd84ht8fj",
+            "version_number": 1,
+            "status": "active",
+            "is_current": true,
+            "scale": {
+                "ulid": "01mbayj66ztwk5178nfr4q7qgt",
+                "name": "Escala 1 a 5",
+                "is_system": true
+            },
+            "domain_weight_mode": "must_total_100",
+            "period_result_mode": "weighted_domain_average",
+            "accumulated_mode": null,
+            "absence_mode": null,
+            "rounding_mode": null,
+            "rounding_scale": 0,
+            "rounding_stage": "final_only",
+            "minimum_rules": null,
+            "activated_at": "2027-01-02T10:19:13+00:00",
+            "frozen_at": "2027-01-02T10:19:13+00:00",
+            "superseded_at": null,
+            "change_note": null
+        }
+    ],
+    "profile_version_domains": [
+        {
+            "version_ulid": "01mbayj6grhfmpvha1pjd91mvb",
+            "domain_ulid": "01mbayj6gtjd9v5a9nnpfqszyg",
+            "weight_percent": "50.0000",
+            "sequence": 1,
+            "expected_element_count": null,
+            "minimum_element_count": null
+        },
+        {
+            "version_ulid": "01mbayj6grhfmpvha1pjd91mvb",
+            "domain_ulid": "01mbayj6gvndg8wz7hbzd48rzd",
+            "weight_percent": "50.0000",
+            "sequence": 2,
+            "expected_element_count": null,
+            "minimum_element_count": null
+        }
+    ],
+    "profile_version_periods": [
+        {
+            "version_ulid": "01mbayj6grhfmpvha1pjd91mvb",
+            "academic_period_ulid": "01mbayj6gcsjgtyjw3rjdq269h",
+            "is_cumulative": false,
+            "period_weight_percent": null,
+            "contributes_to_accumulated": true
+        }
+    ],
+    "classes": [
+        {
+            "ulid": "01mbayj6hjra828dh34q2bt9nk",
+            "label": "7.º A",
+            "is_support_class": false,
+            "grade_level": "7.º",
+            "status": "preparation",
+            "archived_at": null,
+            "identity_tone": "blue",
+            "academic_year": "2025/2026",
+            "academic_year_ulid": "01mbayj6g9ecnfmyq1pkqxegt0",
+            "subject": "Matemática",
+            "subject_ulid": "01mbayj6gfe36d4feg19atnfgy",
+            "assessment_profile_version_ulid": "01mbayj6grhfmpvha1pjd91mvb"
+        }
+    ],
+    "students": [
+        {
+            "ulid": "01mbayj6hwzdac3rj725ajavz9",
+            "pseudonym_code": "ALU-ARZIK3",
+            "display_name": "Ana Fictícia",
+            "birth_date": "2013-03-14"
+        },
+        {
+            "ulid": "01mbayj6j6ywr4nscpx75bs54t",
+            "pseudonym_code": "ALU-EMJ3B5",
+            "display_name": "Bruno Fictício",
+            "birth_date": null
+        },
+        {
+            "ulid": "01mbayj6ja31cmxtf9jbyp4v27",
+            "pseudonym_code": "ALU-ZBWJMT",
+            "display_name": "Carla Fictícia",
+            "birth_date": null
+        }
+    ],
+    "enrollments": [
+        {
+            "ulid": "01mbayj6j5ajyzcrx45n79pzhw",
+            "class_ulid": "01mbayj6hjra828dh34q2bt9nk",
+            "student_ulid": "01mbayj6hwzdac3rj725ajavz9",
+            "status": "active",
+            "status_reason": null,
+            "enrolled_on": "2025-09-01",
+            "left_on": null,
+            "class_number": 1
+        },
+        {
+            "ulid": "01mbayj6j9yt06wmz1y4ye8m51",
+            "class_ulid": "01mbayj6hjra828dh34q2bt9nk",
+            "student_ulid": "01mbayj6j6ywr4nscpx75bs54t",
+            "status": "active",
+            "status_reason": null,
+            "enrolled_on": "2025-09-01",
+            "left_on": null,
+            "class_number": 2
+        },
+        {
+            "ulid": "01mbayj6jc52grtr6h1tfvzhwn",
+            "class_ulid": "01mbayj6hjra828dh34q2bt9nk",
+            "student_ulid": "01mbayj6ja31cmxtf9jbyp4v27",
+            "status": "active",
+            "status_reason": null,
+            "enrolled_on": "2025-09-01",
+            "left_on": null,
+            "class_number": 3
+        }
+    ],
+    "instruments": [
+        {
+            "ulid": "01mbayj6jhzjn1z0kwhjycsx33",
+            "class_ulid": "01mbayj6hjra828dh34q2bt9nk",
+            "title": "Ficha de avaliação",
+            "status": "completed",
+            "applied_on": "2025-10-15",
+            "academic_period_ulid": "01mbayj6gcsjgtyjw3rjdq269h",
+            "instrument_type": {
+                "ulid": "01mbayj67bjwqsvs55xsgwy33b",
+                "code": "TEST",
+                "is_system": true
+            },
+            "purpose": "summative",
+            "counts_toward_classification": true,
+            "total_points": "20.0000",
+            "scale": null,
+            "weight": null,
+            "allow_bonus": false,
+            "internal_notes": null,
+            "cancellation_reason": null,
+            "cancelled_at": null,
+            "status_before_cancellation": null,
+            "completed_at": null
+        }
+    ],
+    "instrument_groups": [
+        {
+            "ulid": "01mbayj6jn065ctt89tmbbvt91",
+            "instrument_ulid": "01mbayj6jhzjn1z0kwhjycsx33",
+            "label": null,
+            "sequence": 1
+        }
+    ],
+    "instrument_items": [
+        {
+            "ulid": "01mbayj6jp0mcrgqdkdrsnsscf",
+            "instrument_ulid": "01mbayj6jhzjn1z0kwhjycsx33",
+            "group_ulid": "01mbayj6jn065ctt89tmbbvt91",
+            "code": "Q1",
+            "label": null,
+            "sequence": 1,
+            "points_possible": "10.0000",
+            "scoring_mode": "points",
+            "scale": null,
+            "is_bonus": false,
+            "source_group_label": null,
+            "criterion_note": null
+        },
+        {
+            "ulid": "01mbayj6jqm0yzmjg077fbknkg",
+            "instrument_ulid": "01mbayj6jhzjn1z0kwhjycsx33",
+            "group_ulid": "01mbayj6jn065ctt89tmbbvt91",
+            "code": "Q2",
+            "label": null,
+            "sequence": 2,
+            "points_possible": "10.0000",
+            "scoring_mode": "points",
+            "scale": null,
+            "is_bonus": false,
+            "source_group_label": null,
+            "criterion_note": null
+        }
+    ],
+    "item_domain_allocations": [
+        {
+            "item_ulid": "01mbayj6jp0mcrgqdkdrsnsscf",
+            "domain_ulid": "01mbayj6gtjd9v5a9nnpfqszyg",
+            "allocation_percent": "100.0000"
+        },
+        {
+            "item_ulid": "01mbayj6jqm0yzmjg077fbknkg",
+            "domain_ulid": "01mbayj6gvndg8wz7hbzd48rzd",
+            "allocation_percent": "100.0000"
+        }
+    ],
+    "student_item_scores": [
+        {
+            "item_ulid": "01mbayj6jp0mcrgqdkdrsnsscf",
+            "enrollment_ulid": "01mbayj6j5ajyzcrx45n79pzhw",
+            "result_state": "assessed",
+            "points_earned": "8.0000",
+            "scale_level": null,
+            "state_reason": null,
+            "assessed_at": "2025-10-20T12:00:00+01:00",
+            "assessed_by_email": "professora.ficticia@exemplo.test"
+        },
+        {
+            "item_ulid": "01mbayj6jqm0yzmjg077fbknkg",
+            "enrollment_ulid": "01mbayj6j5ajyzcrx45n79pzhw",
+            "result_state": "assessed",
+            "points_earned": "6.0000",
+            "scale_level": null,
+            "state_reason": null,
+            "assessed_at": "2025-10-20T12:00:00+01:00",
+            "assessed_by_email": "professora.ficticia@exemplo.test"
+        },
+        {
+            "item_ulid": "01mbayj6jp0mcrgqdkdrsnsscf",
+            "enrollment_ulid": "01mbayj6j9yt06wmz1y4ye8m51",
+            "result_state": "assessed",
+            "points_earned": "5.0000",
+            "scale_level": null,
+            "state_reason": null,
+            "assessed_at": "2025-10-20T12:00:00+01:00",
+            "assessed_by_email": "professora.ficticia@exemplo.test"
+        },
+        {
+            "item_ulid": "01mbayj6jqm0yzmjg077fbknkg",
+            "enrollment_ulid": "01mbayj6j9yt06wmz1y4ye8m51",
+            "result_state": "assessed",
+            "points_earned": "9.0000",
+            "scale_level": null,
+            "state_reason": null,
+            "assessed_at": "2025-10-20T12:00:00+01:00",
+            "assessed_by_email": "professora.ficticia@exemplo.test"
+        },
+        {
+            "item_ulid": "01mbayj6jp0mcrgqdkdrsnsscf",
+            "enrollment_ulid": "01mbayj6jc52grtr6h1tfvzhwn",
+            "result_state": "assessed",
+            "points_earned": "3.0000",
+            "scale_level": null,
+            "state_reason": null,
+            "assessed_at": "2025-10-20T12:00:00+01:00",
+            "assessed_by_email": "professora.ficticia@exemplo.test"
+        },
+        {
+            "item_ulid": "01mbayj6jqm0yzmjg077fbknkg",
+            "enrollment_ulid": "01mbayj6jc52grtr6h1tfvzhwn",
+            "result_state": "assessed",
+            "points_earned": "4.0000",
+            "scale_level": null,
+            "state_reason": null,
+            "assessed_at": "2025-10-20T12:00:00+01:00",
+            "assessed_by_email": "professora.ficticia@exemplo.test"
+        }
+    ],
+    "classifications": [],
+    "self_assessment_templates": [],
+    "self_assessment_questions": [],
+    "self_assessments": [],
+    "self_assessment_responses": [],
+    "interim_assessments": [],
+    "evaluation_sheet_exports": [],
+    "assessment_moments": [],
+    "evidence_records": [],
+    "interventions": [],
+    "intervention_reviews": [],
+    "intervention_reading_anchors": [],
+    "reports": [],
+    "class_groups": [],
+    "class_group_memberships": [],
+    "recurring_lesson_slots": [],
+    "cancelled_lesson_occurrences": [],
+    "lessons": [],
+    "lesson_outcome_rectifications": [],
+    "lesson_summaries": [],
+    "lesson_plans": [],
+    "lesson_reminders": [],
+    "lesson_attendances": [],
+    "results_analysis_notes": [],
+    "instrument_student_comments": [],
+    "assessment_adaptation_exceptions": [],
+    "class_notebook_entries": [],
+    "record_followup_cases": [],
+    "record_followup_confirmations": [],
+    "timetable_activities": [],
+    "accompaniments": [],
+    "student_goals": [],
+    "higher_education_regimes": [],
+    "higher_education_components": [],
+    "higher_education_component_scores": [],
+    "higher_education_improvements": [],
+    "higher_education_exam_attempts": [],
+    "higher_education_score_events": [],
+    "higher_education_corrections": [],
+    "higher_education_grids": [],
+    "diary_tags": [],
+    "diary_tag_preferences": [],
+    "accompaniment_syntheses": [],
+    "student_pedagogical_profiles": [],
+    "student_notebook_entries": [],
+    "collaboration_requests": [],
+    "direct_collaboration_requests": [],
+    "pedagogical_resources": [],
+    "pedagogical_resource_links": [],
+    "descriptors": [],
+    "enrollment_characterisations": [
+        {
+            "ulid": "01mbayj6k8sxjrhdc581d88gx2",
+            "enrollment_ulid": "01mbayj6j5ajyzcrx45n79pzhw",
+            "summary": "Aluna atenta, gosta de desafios.",
+            "strengths": "Cálculo mental; persistência.",
+            "interests": "Xadrez e música.",
+            "needs": "Mais tempo nas fichas longas.",
+            "barriers": "Ansiedade em testes.",
+            "participation": "Participa quando solicitada.",
+            "updated_by_email": "professora.ficticia@exemplo.test",
+            "last_updated_at": "2025-10-02T09:30:00+01:00",
+            "source_measures": [
+                {
+                    "ulid": "01mbayj6kad9jfyegztswq0cex",
+                    "support_measure_level": "universal",
+                    "support_measure_code": "pedagogical_differentiation",
+                    "original_code": "DP",
+                    "legal_framework_code": null,
+                    "unresolved_annotations": null,
+                    "confirmed_by_email": "professora.ficticia@exemplo.test",
+                    "confirmed_at": "2025-10-02T09:31:00+01:00"
+                }
+            ]
+        }
+    ],
+    "class_characterisations": [
+        {
+            "ulid": "01mbayj6kc1p2pvtem6g2e7pnw",
+            "class_ulid": "01mbayj6hjra828dh34q2bt9nk",
+            "summary": "Turma participativa, com ritmos de trabalho diferentes.",
+            "updated_by_email": "professora.ficticia@exemplo.test",
+            "last_updated_at": "2025-09-20T18:00:00+01:00"
+        }
+    ],
+    "domain_appreciation_decisions": [
+        {
+            "ulid": "01mbayj6ke4a0nxdhnc5fb1vcr",
+            "enrollment_ulid": "01mbayj6j9yt06wmz1y4ye8m51",
+            "academic_period_ulid": "01mbayj6gcsjgtyjw3rjdq269h",
+            "scope": "period",
+            "domain_ulid": "01mbayj6gtjd9v5a9nnpfqszyg",
+            "scale_level": {
+                "scale": {
+                    "ulid": "01mbayj66ztwk5178nfr4q7qgt",
+                    "name": "Escala 1 a 5",
+                    "is_system": true
+                },
+                "code": "5"
+            },
+            "decided_by_email": "professora.ficticia@exemplo.test"
+        }
+    ],
+    "subject_participations": [
+        {
+            "ulid": "01mbayj6kj52d6ncfftve050g9",
+            "enrollment_ulid": "01mbayj6jc52grtr6h1tfvzhwn",
+            "state": "not_attending",
+            "reason": "alternative_subject",
+            "reason_detail": "PLNM",
+            "note": "Frequenta PLNM no mesmo horário.",
+            "effective_from": "2025-10-01",
+            "effective_until": null
+        }
+    ],
+    "external_subject_results": [
+        {
+            "ulid": "01mbayj6kn824mazheg66pvy0f",
+            "enrollment_ulid": "01mbayj6jc52grtr6h1tfvzhwn",
+            "period": {
+                "version_ulid": "01mbayj6grhfmpvha1pjd91mvb",
+                "academic_period_ulid": "01mbayj6gcsjgtyjw3rjdq269h"
+            },
+            "origin": "PLNM",
+            "scale_level": null,
+            "level_code": "B1",
+            "numeric_value": "3.500",
+            "recorded_on": "2025-12-15",
+            "note": "Informação da docente de PLNM."
+        }
+    ],
+    "calendar_events": [
+        {
+            "ulid": "01mbayj6kqnw94xb4w0srpjtrb",
+            "author_email": "professora.ficticia@exemplo.test",
+            "type": "field_trip",
+            "title": "Visita ao museu de ciência",
+            "starts_on": "2025-11-12",
+            "ends_on": "2025-11-12",
+            "starts_at": "09:00",
+            "ends_at": "16:30",
+            "description": "Levar autorização assinada.",
+            "class_ulids": [
+                "01mbayj6hjra828dh34q2bt9nk"
+            ]
+        }
+    ],
+    "academic_calendar_exceptions": [
+        {
+            "ulid": "01mbayj6ktv48we92kg6p11p34",
+            "academic_year_ulid": "01mbayj6g9ecnfmyq1pkqxegt0",
+            "type": "holiday",
+            "title": "Imaculada Conceição",
+            "starts_on": "2025-12-08",
+            "ends_on": "2025-12-08",
+            "note": null,
+            "source": "manual"
+        },
+        {
+            "ulid": "01mbayj6kvp7k1zwaqy08a2hqz",
+            "academic_year_ulid": "01mbayj6g9ecnfmyq1pkqxegt0",
+            "type": "school_break",
+            "title": "Interrupção do Natal",
+            "starts_on": "2025-12-20",
+            "ends_on": "2026-01-04",
+            "note": "Calendário escolar.",
+            "source": "manual"
+        }
+    ],
+    "lesson_sequences": [
+        {
+            "ulid": "01mbayj6kxbw7gxnwxjwf47yqy",
+            "author_email": "professora.ficticia@exemplo.test",
+            "subject_ulid": "01mbayj6gfe36d4feg19atnfgy",
+            "academic_year_ulid": "01mbayj6g9ecnfmyq1pkqxegt0",
+            "grade_level": "7",
+            "name": "Números racionais",
+            "items": [
+                {
+                    "ulid": "01mbayj6ky6f4we2f2snms3f3c",
+                    "position": 1,
+                    "summary": "Frações equivalentes.",
+                    "private_notes": "Rever o 6.º ano.",
+                    "resources": "Manual, p. 40",
+                    "homework": null
+                },
+                {
+                    "ulid": "01mbayj6kz6rgk02v5em7zmqt2",
+                    "position": 2,
+                    "summary": "Operações com frações.",
+                    "private_notes": null,
+                    "resources": "Manual, p. 41",
+                    "homework": null
+                }
+            ]
+        }
+    ],
+    "student_distinctions": [
+        {
+            "student_ulids": [
+                "01mbayj6hwzdac3rj725ajavz9",
+                "01mbayj6j6ywr4nscpx75bs54t"
+            ]
+        }
+    ],
+    "record_material_preferences": [],
+    "evidence_record_consequences": [],
+    "timetable_activity_occurrences": []
+}
