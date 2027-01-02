@@ -476,6 +476,28 @@ class IndividualResultsAnalysisTest extends TestCase
             $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence), $sentence);
         }
 
+        foreach ([
+            'Não há dúvida de uma progressão contínua.',
+            'Não se pode negar que há uma progressão contínua.',
+            'Regista um progresso contínuo.',
+            'Mostra um crescimento constante.',
+            'Há progressos sustentados.',
+            'O resultado global subiu sempre.',
+            'O resultado global tem melhorado sempre.',
+            'Há uma evolução crescente.',
+            'O Domínio 2 melhorou.',
+            'O Domínio 99 é o mais forte.',
+        ] as $sentence) {
+            $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence), $sentence);
+        }
+
+        foreach ([
+            'Não se pode falar de progressão contínua.',
+            'O resultado global subiu; na Aprendizagem 2 ficou abaixo do nível positivo.',
+        ] as $sentence) {
+            $this->assertSame($sentence, IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence)?->summary, $sentence);
+        }
+
         // Saying it is NOT continuous is what the limitation itself says.
         $denied = 'Os resultados dos elementos não mostram uma progressão contínua num só sentido.';
         $this->assertSame($denied, IndividualResultsParser::parse('SINTESE: '.$denied, $evidence)?->summary);
@@ -524,6 +546,16 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['learnings' => $keys])
             ->assertSessionHasErrors(['learnings' => 'Escolha no máximo 30 aprendizagens.']);
         $this->assertNull($this->engine->lastRequest());
+    }
+
+    #[Test]
+    public function the_same_domains_ticked_in_another_order_are_the_same_choice(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $ulids = $this->in($this->demo, fn () => array_column(app(BuildResultsEvidence::class)->options($class)['domains'], 'ulid'));
+        $with = fn (array $domains): string => $this->in($this->demo, fn () => app(BuildResultsEvidence::class)->for($class, $enrollment, null, $domains)->selection);
+
+        $this->assertSame($with($ulids), $with(array_reverse($ulids)));
     }
 
     #[Test]

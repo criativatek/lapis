@@ -56,11 +56,17 @@ class IndividualResultsParser
 
     private const TREND = '/\b(tend[eê]ncia|consistente\w*|de forma cont[ií]nua|sempre a (subir|descer))\b/iu';
 
-    /** Refused when the elements go up and down, whatever the moments show. */
-    private const UNBROKEN = '/\b((progress[aã]o|evolu[cç][aã]o|melhoria|subida|trajet[oó]ria)( \p{L}+)? (cont[ií]nua|constante|progressiva|sustentada|ininterrupta)|de forma (cont[ií]nua|constante|progressiva|sustentada)|continuamente|constantemente|progressivamente|sem interrup[cç][oõ]es|sempre (a (subir|melhorar|crescer)|positiv[oa]|em crescimento))\b/iu';
+    /**
+     * An unbroken rise: only when a fact shows a consistent one AND the elements
+     * do not go up and down.
+     */
+    private const UNBROKEN = '/\\b((progress[aã]o|progressos?|evolu[cç][aã]o|evolu[cç][oõ]es|melhorias?|subidas?|crescimento|trajet[oó]ria)( \\p{L}+)? (cont[ií]nu[ao]s?|constantes?|progressiv[ao]s?|sustentad[ao]s?|ininterrupt[ao]s?|crescentes?)|de forma (cont[ií]nua|constante|progressiva|sustentada|crescente)|continuamente|constantemente|progressivamente|sem interrup[cç][oõ]es|sempre (a (subir|melhorar|crescer)|positiv[oa]|em crescimento|subiu|melhorou)|(subiu|melhorou|cresceu|aumentou|subido|melhorado|crescido|aumentado) sempre)\\b/iu';
 
-    /** «Não mostram uma progressão contínua num só sentido» denies one, in the words the limitation uses. */
-    private const NOT_UNBROKEN = '/\bn[aã]o\b[^.,;:]{0,30}?\b(mostra\w*|revela\w*|indica\w*|h[aá]|existe\w*|se trata de|se observa\w*)\b[^.,;:]{0,20}?\b(progress[aã]o|evolu[cç][aã]o|melhoria|subida)\s+(cont[ií]nua|constante|progressiva|sustentada)(\s+num s[oó] sentido)?/iu';
+    /**
+     * A DIRECT denial: «não» on the verb that takes the noun. «Não há dúvida de
+     * uma progressão contínua» and «não se pode negar que há» are not one.
+     */
+    private const NOT_UNBROKEN = '/\\bn[aã]o\\s+(se\\s+(pode\\s+falar\\s+(de|em)|observa|verifica|trata\\s+de)|mostram?|revelam?|indicam?|h[aá]|existem?)\\s+((uma?|qualquer)\\s+)?(progress[aã]o|progressos?|evolu[cç][aã]o|melhoria|subida|crescimento)\\s+(cont[ií]nu[ao]s?|constantes?|progressiv[ao]|sustentad[ao]s?|crescente)(\\s+num s[oó] sentido)?/iu';
 
     /** In a suggestion, what only the class figure may speak of. */
     private const CLASS_COMPARISON = '/(m[eé]dia d[ao] turma|(acima|abaixo|ao n[ií]vel) d[ao]s? (turma|colegas))/iu';
@@ -615,12 +621,41 @@ class IndividualResultsParser
     /**
      * @param  array<string, true>  $numbers
      */
+    private static function mayBeUnbroken(ResultsEvidence $evidence): bool
+    {
+        return ! $evidence->oscillates
+            && array_filter($evidence->facts, fn (string $fact): bool => str_contains($fact, 'subida consistente')) !== [];
+    }
+
+    /**
+     * A learning is read inside one element: it has no «before» to have changed
+     * from. Read clause by clause, so that «o global subiu; na Aprendizagem 2
+     * ficou abaixo» is not taken for a movement of the learning.
+     */
+    private static function movesALearning(string $claims): bool
+    {
+        foreach (preg_split('/[;:]|\b(?:mas|enquanto)\b/iu', $claims, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $clause) {
+            if (preg_match('/\bAprendizage(m|ns)\s+\d+/iu', $clause) === 1
+                && (preg_match(self::CHANGE, $clause) === 1 || preg_match(self::RISE, $clause) === 1 || preg_match(self::FALL, $clause) === 1)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static function allowed(string $sentence, array $numbers, ResultsEvidence $evidence, bool $descriptive): bool
     {
         foreach (self::FORBIDDEN as $pattern) {
             if (preg_match($pattern, $sentence) === 1) {
                 return false;
             }
+        }
+
+        // «Domínio 2» of a screen that shows no such reference is a number nobody gave, even when
+        // the figure «2» is known from something else.
+        if ($evidence->namesAnUnknownReference($sentence)) {
+            return false;
         }
 
         // What is left once the pieces that deny a change are set aside: everything else is a claim.
@@ -630,10 +665,9 @@ class IndividualResultsParser
             if (preg_match(self::CLASSMATES, $sentence) === 1
                 || preg_match(self::CAUSE, self::withoutResultSources($sentence, $evidence)) === 1
                 || (! $evidence->allowsTrend() && preg_match(self::TREND, $claims) === 1)
-                || ($evidence->oscillates && preg_match(self::UNBROKEN, $claims) === 1)
+                || (! self::mayBeUnbroken($evidence) && preg_match(self::UNBROKEN, $claims) === 1)
                 // A learning is read inside one element: it has no «before» to have changed from.
-                || (preg_match('/\bAprendizage(m|ns)\s+\d+/iu', $claims) === 1
-                    && (preg_match(self::CHANGE, $claims) === 1 || preg_match(self::RISE, $claims) === 1 || preg_match(self::FALL, $claims) === 1))
+                || self::movesALearning($claims)
                 || (! $evidence->mentionsClass() && preg_match('/\bturma\b/iu', $sentence) === 1)
                 || ! self::coherent($claims, $evidence)
                 || ! self::attributed($sentence, $evidence)) {

@@ -123,6 +123,12 @@ final readonly class ResultsEvidence
         });
     }
 
+    /** Whether the text names a «Momento», «Domínio», «Aprendizagem» or «Elemento» that does not exist here. */
+    public function namesAnUnknownReference(string $text): bool
+    {
+        return preg_match('/\b(momentos?|dom[ií]nios?|aprendizage(m|ns)|elementos?)\s+\d+(?!\d|[,.]\d|\s*%)/iu', $this->withoutReferences($text)) === 1;
+    }
+
     /** The text without its references, so that what is left of its numbers are figures. */
     public function withoutReferences(string $text): string
     {

@@ -298,7 +298,12 @@ describe('IndividualAnalysisCard', () => {
         // A marked zero is a result; an absence is said, never shown as a number.
         expect(table.text()).toContain('0 de 5');
         expect(table.text()).toContain('Ausente');
-        expect(table.text()).toContain('Igual noutro elemento, não confirmada como a mesma.');
+        expect(table.text().match(/não confirmada como a mesma/g)).toHaveLength(1);
+        expect(table.text()).toContain('Equações †');
+        expect(table.text()).toContain('questão Q1');
+        expect(table.find('details').exists()).toBe(false);
+        expect(table.attributes('open')).toBeUndefined();
+        expect(table.get('summary').text()).toContain('Tabela de evidências (2 aprendizagens, 1 elemento)');
         expect(table.text()).toContain('61,0 %, no nível positivo');
         expect(table.text()).toContain('Não entra no pedido.');
         expect(table.get('a').attributes()).toMatchObject({ href: '/instruments/01ELEMENTO', target: '_blank' });
@@ -354,5 +359,14 @@ describe('IndividualAnalysisCard', () => {
         const card = mountCard(panel({ result: reading, preview: { ...evidence, selection: 'b' } }));
 
         expect(card.find('[data-test="individual-analysis-preview"]').exists()).toBe(true);
+    });
+
+    it('puts the table after the actions of a reading, and says how many facts block 4 holds', () => {
+        const result = mountCard(panel({ result: reading })).get('[data-test="individual-analysis-result"]');
+        const html = result.html();
+
+        expect(html.indexOf('data-test="individual-evidence-table"')).toBeGreaterThan(html.indexOf('data-test="individual-analysis-copy"'));
+        expect(result.get('[data-test="individual-analysis-facts"] summary').text()).toContain('(1 facto)');
+        expect(result.get('[data-test="individual-analysis-facts"]').find('details').exists()).toBe(false);
     });
 });
