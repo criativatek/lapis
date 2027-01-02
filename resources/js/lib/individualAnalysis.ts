@@ -69,6 +69,20 @@ export const shortDate = (day: string): string => day.split('-').reverse().join(
 
 export type IndividualAnalysisLine = { text: string; facts: string[] };
 
+export type IndividualAnalysisSection = { key: string; title: string; lines: IndividualAnalysisLine[] };
+
+/** A suggestion, bound to facts. A field the engine gave no usable text for is null. */
+export type IndividualAnalysisStrategy = {
+    subject: string;
+    facts: string[];
+    goal: string;
+    activity: string;
+    differentiation: string | null;
+    resources: string | null;
+    check: string | null;
+    next: string | null;
+};
+
 export type IndividualAnalysisPanel = {
     available: boolean;
     reason: string | null;
@@ -79,19 +93,18 @@ export type IndividualAnalysisPanel = {
     /** The choice `preview` describes; '' is the whole year. */
     choice: { period: string; domains: string[]; with_class: boolean; learnings: string[]; without_learnings: boolean };
     max_learnings: number;
+    purposes: { value: string; label: string }[];
     /** What that choice would read, before anything is asked. */
     preview: IndividualAnalysisEvidence | null;
     result: {
         enrollment_ulid: string;
         analysis: {
-            summary: string;
-            progress: IndividualAnalysisLine[];
-            to_consolidate: IndividualAnalysisLine[];
-            strategies: string[];
+            sections: IndividualAnalysisSection[];
+            strategies: IndividualAnalysisStrategy[];
+            checks: string[];
             withheld: number;
-            progress_withheld: boolean;
-            consolidate_withheld: boolean;
         };
+        purpose: string;
         evidence: IndividualAnalysisEvidence;
     } | null;
     error: { message: string; retryable?: boolean } | null;

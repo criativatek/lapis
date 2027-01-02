@@ -79,6 +79,10 @@ function panel(over: Partial<IndividualAnalysisPanel> = {}): IndividualAnalysisP
         domains: [],
         choice: { period: '', domains: [], with_class: false, learnings: [], without_learnings: false },
         max_learnings: 30,
+        purposes: [
+            { value: 'general', label: 'Análise pedagógica geral' },
+            { value: 'next_lesson', label: 'Preparar a próxima aula' },
+        ],
         preview: evidence,
         result: null,
         error: null,
@@ -89,14 +93,26 @@ function panel(over: Partial<IndividualAnalysisPanel> = {}): IndividualAnalysisP
 const reading = {
     enrollment_ulid: 'e1',
     analysis: {
-        summary: 'Há um resultado no nível positivo.',
-        progress: [],
-        to_consolidate: [{ text: 'Confirmar com um segundo elemento.', facts: ['F1'] }],
-        strategies: ['Recolher um segundo elemento curto.'],
+        sections: [
+            { key: 'sintese', title: 'Síntese', lines: [{ text: 'Resultado global: o resultado mais recente está no nível positivo.', facts: ['F1'] }] },
+            { key: 'sabe_fazer', title: 'O que sabe fazer', lines: [{ text: 'Álgebra: o resultado mais recente está no nível positivo.', facts: ['F1'] }] },
+        ],
+        strategies: [
+            {
+                subject: 'Resultado global',
+                facts: ['F1'],
+                goal: 'Confirmar com um segundo elemento.',
+                activity: 'Recolher um segundo elemento curto.',
+                differentiation: null,
+                resources: null,
+                check: 'Comparar as duas recolhas.',
+                next: 'Na próxima aula',
+            },
+        ],
+        checks: ['Resultado global: Comparar as duas recolhas. Na próxima aula.'],
         withheld: 0,
-        progress_withheld: false,
-        consolidate_withheld: false,
     },
+    purpose: 'Análise pedagógica geral',
     evidence,
 };
 
@@ -112,7 +128,7 @@ describe('IndividualAnalysisCard', () => {
 
         await card.get('[data-test="individual-analysis-run"]').trigger('click');
 
-        expect(post).toHaveBeenCalledWith('/analise', { period: null, domains: [], with_class: false, learnings: [], without_learnings: false }, expect.anything());
+        expect(post).toHaveBeenCalledWith('/analise', { period: null, domains: [], with_class: false, learnings: [], without_learnings: false, purpose: 'general' }, expect.anything());
     });
 
     it('asks the server to describe a new choice, without asking the engine', async () => {
@@ -192,30 +208,31 @@ describe('IndividualAnalysisCard', () => {
         const result = card.get('[data-test="individual-analysis-result"]');
 
         expect(result.attributes('data-ai-generated')).toBe('true');
-        expect(result.text()).toContain('Interpretação possível');
+        expect(result.text()).toContain('Resultado global: o resultado mais recente está no nível positivo.');
         expect(result.text()).toContain('Com base em: Resultado global no 1.º Semestre');
         expect(result.text()).not.toMatch(/\bF1\b/);
         expect(result.text()).toContain('Sugestão');
-        expect(result.text()).toContain('6. Limitações');
+        expect(result.text()).toContain('Limitações');
 
         await card.get('[data-test="individual-analysis-discard"]').trigger('click');
 
         expect(card.find('[data-test="individual-analysis-result"]').exists()).toBe(false);
     });
 
-    it('says what the reading is of, and when a block is empty because lines were removed', async () => {
+    it('says what the reading is of, and that parts of the answer were left out', async () => {
         const writeText = vi.fn().mockResolvedValue(undefined);
         clipboard(writeText);
-        const card = mountCard(panel({ result: { ...reading, analysis: { ...reading.analysis, progress_withheld: true } } }));
+        const card = mountCard(panel({ result: { ...reading, analysis: { ...reading.analysis, withheld: 1 } } }));
 
         expect(card.get('[data-test="individual-analysis-scope"]').text()).toContain('Leitura de: Todo o ano');
-        expect(card.text()).toContain('Algumas frases foram retiradas');
-        expect(card.text()).not.toContain('Sem progressos');
+        expect(card.text()).toContain('Algumas partes da resposta não tinham base');
+        // A dimension with nothing to say is not shown.
+        expect(card.find('[data-test="individual-analysis-section-progressos"]').exists()).toBe(false);
 
         await card.get('[data-test="individual-analysis-copy"]').trigger('click');
         await flushPromises();
         expect(writeText.mock.calls[0][0]).toContain('Leitura de: Todo o ano');
-        expect(writeText.mock.calls[0][0]).toContain('Algumas frases foram retiradas');
+        expect(writeText.mock.calls[0][0]).toContain('Algumas partes da resposta não tinham base');
     });
 
     it('keeps edits unless the teacher agrees to lose them, and copies what was edited', async () => {
@@ -226,7 +243,7 @@ describe('IndividualAnalysisCard', () => {
 
         await card.get('[data-test="individual-analysis-edit"]').trigger('click');
         const text = card.get('textarea');
-        expect((text.element as HTMLTextAreaElement).value).toContain('Sugestão: Recolher um segundo elemento curto.');
+        expect((text.element as HTMLTextAreaElement).value).toContain('Atividade: Recolher um segundo elemento curto.');
         await text.setValue('O meu texto.');
 
         post.mockClear();
@@ -272,7 +289,7 @@ describe('IndividualAnalysisCard', () => {
         await card.setProps({ panel: panel({ result: null, error: { message: 'Falhou.' } }) });
 
         expect(card.text()).toContain('Falhou.');
-        expect(card.text()).toContain('Há um resultado no nível positivo.');
+        expect(card.text()).toContain('o resultado mais recente está no nível positivo');
     });
 
     it('does not repeat the evidence under a reading of the same choice', async () => {
@@ -368,5 +385,18 @@ describe('IndividualAnalysisCard', () => {
         expect(html.indexOf('data-test="individual-evidence-table"')).toBeGreaterThan(html.indexOf('data-test="individual-analysis-copy"'));
         expect(result.get('[data-test="individual-analysis-facts"] summary').text()).toContain('(1 facto)');
         expect(result.get('[data-test="individual-analysis-facts"]').find('details').exists()).toBe(false);
+    });
+
+    it('asks with the chosen purpose, and opens the first dimensions only', async () => {
+        const card = mountCard(panel({ result: reading }));
+        post.mockClear();
+
+        expect(card.get('[data-test="individual-analysis-section-sintese"]').element.tagName).toBe('DIV');
+        expect(card.get('[data-test="individual-analysis-section-sabe_fazer"]').element.tagName).toBe('DETAILS');
+
+        await card.get('[data-test="individual-analysis-purpose"]').setValue('next_lesson');
+        await card.get('[data-test="individual-analysis-run"]').trigger('click');
+
+        expect(post).toHaveBeenCalledWith('/analise', expect.objectContaining({ purpose: 'next_lesson' }), expect.anything());
     });
 });

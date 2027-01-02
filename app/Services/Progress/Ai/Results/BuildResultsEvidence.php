@@ -75,6 +75,9 @@ class BuildResultsEvidence
 
     public const MAX_MOMENTS = 8;
 
+    /** @var array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null}> what each fact of the reading being built is about */
+    private array $meta = [];
+
     /** @var array<int, array<string, mixed>> class id => its timeline, built once per request */
     private array $timelines = [];
 
@@ -156,6 +159,7 @@ class BuildResultsEvidence
         }
 
         $facts = [];
+        $this->meta = [];
 
         // The overall result, moment by moment, then each domain the same way.
         $overall = $this->entries($points, fn (string $key): ?array => $cells[$key]['result'] ?? null);
@@ -290,6 +294,7 @@ class BuildResultsEvidence
             table: $table,
             sources: $this->sources($facts, $instruments['applicable'], $moments, $periods, $domainReferences, $learningSources),
             oscillates: $oscillates,
+            meta: $this->meta,
             scope: $chosenPeriod.', '.$chosenDomains.$chosenLearnings.', '.($this->mentionsClass($facts) ? 'com média da turma' : 'sem média da turma'),
             // Two choices may read the same in words: what was chosen is compared by its keys.
             selection: sha1((string) json_encode([$periodUlid, $chosenKeys, $withClass, $sent])),
@@ -389,7 +394,7 @@ class BuildResultsEvidence
     {
         foreach ($entries as $entry) {
             if ($entry['absent']) {
-                $this->add($facts, sprintf('%s no %s: faltou.', $subject, $moments[$entry['key']]));
+                $this->add($facts, sprintf('%s no %s: faltou.', $subject, $moments[$entry['key']]), $this->about('absent', $subject));
             }
 
             if ($entry['value'] === null) {
@@ -403,7 +408,7 @@ class BuildResultsEvidence
                 $this->percent($entry['value']),
                 $this->level($entry['band']['is_negative'] ?? null),
                 $entry['partial'] ? ', com cobertura parcial' : '',
-            ));
+            ), $this->about('value', $subject, side: $this->side($entry['band']['is_negative'] ?? null), moment: $this->ordinal($moments[$entry['key']])));
         }
 
         $usable = array_values(array_filter($entries, fn (array $entry): bool => $entry['comparable'] && $entry['value'] !== null));
@@ -425,7 +430,7 @@ class BuildResultsEvidence
                     'down' => 'desceu '.$this->number(ltrim($movement['points'], '-')).' pontos',
                     default => 'não se alterou',
                 },
-            ));
+            ), $this->about('movement', $subject, direction: in_array($movement['direction'], ['up', 'down'], true) ? $movement['direction'] : 'flat'));
         }
 
         $trend = TrajectoryReading::trend($entries);
@@ -438,13 +443,18 @@ class BuildResultsEvidence
         };
 
         if ($description !== null) {
-            $this->add($facts, sprintf('%s: %s dos resultados por momento, ao longo de %d momentos comparáveis.', $subject, $description, $trend['with_value']));
+            $this->add($facts, sprintf('%s: %s dos resultados por momento, ao longo de %d momentos comparáveis.', $subject, $description, $trend['with_value']), $this->about('trend', $subject, direction: match ($trend['state']) {
+                'consistent_up' => 'up',
+                'consistent_down' => 'down',
+                'stable' => 'stable',
+                default => 'variable',
+            }));
         }
 
         $persistent = TrajectoryReading::persistent($entries);
 
         if ($persistent['state'] === 'yes') {
-            $this->add($facts, sprintf('%s: abaixo do nível positivo em %d momentos seguidos.', $subject, $persistent['run']));
+            $this->add($facts, sprintf('%s: abaixo do nível positivo em %d momentos seguidos.', $subject, $persistent['run']), $this->about('persistent', $subject, side: 'negative'));
         }
     }
 
@@ -644,7 +654,7 @@ class BuildResultsEvidence
                     default => $this->percent((string) $value).$this->level($band?->is_negative),
                 },
                 ($row['counts_toward_classification'] ?? false) ? '' : '; não entra no cálculo do resultado',
-            ));
+            ), $this->about('value', $reference, side: $this->side($band?->is_negative)));
 
             $list[] = [
                 'ulid' => (string) $instrument->ulid,
@@ -740,7 +750,7 @@ class BuildResultsEvidence
                 $this->percent($learning['value']),
                 $this->level($this->proposals->bandFor($scale, $learning['value'])?->is_negative),
                 $learning['questions'] === 1 ? '1 questão' : $learning['questions'].' questões',
-            ));
+            ), $this->about('value', $reference, side: $this->side($this->proposals->bandFor($scale, $learning['value'])?->is_negative)));
         }
 
         return [array_column($read, 'key'), $sources, $cuts];
@@ -1024,10 +1034,39 @@ class BuildResultsEvidence
         return array_keys($ids);
     }
 
-    /** @param  array<string, string>  $facts */
-    protected function add(array &$facts, string $sentence): void
+    /**
+     * @param  array<string, string>  $facts
+     * @param  array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null}|null  $about  what a claim may rest on
+     */
+    protected function add(array &$facts, string $sentence, ?array $about = null): void
     {
-        $facts['F'.(count($facts) + 1)] = $sentence;
+        $id = 'F'.(count($facts) + 1);
+        $facts[$id] = $sentence;
+
+        if ($about !== null) {
+            $this->meta[$id] = $about;
+        }
+    }
+
+    /** @return array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null} */
+    protected function about(string $kind, string $subject, ?string $side = null, ?string $direction = null, ?int $moment = null): array
+    {
+        return ['kind' => $kind, 'subject' => $subject, 'side' => $side, 'direction' => $direction, 'moment' => $moment];
+    }
+
+    protected function side(mixed $isNegative): ?string
+    {
+        return match ($isNegative) {
+            true => 'negative',
+            false => 'positive',
+            default => null,
+        };
+    }
+
+    /** «Momento 3» is the third. */
+    protected function ordinal(string $moment): int
+    {
+        return (int) preg_replace('/\D+/', '', $moment);
     }
 
     protected function number(string $value): string

@@ -35,6 +35,8 @@ const withClass = ref(props.panel.choice.with_class);
 const learnings = ref<string[]>([...props.panel.choice.learnings]);
 const withoutLearnings = ref(props.panel.choice.without_learnings);
 const refused = ref<string | null>(null);
+/** Changes the wording of what is asked, never what is read: not part of the preview. */
+const purpose = ref('general');
 const reading = ref<Reading | null>(own(props.panel.result));
 const draft = ref<string | null>(null);
 const editing = ref(false);
@@ -150,28 +152,19 @@ watch([period, domains, withClass, learnings, withoutLearnings], () => {
 const tooBig = computed(() => props.panel.preview?.fits === false);
 const canRun = computed(() => props.panel.available && !loading.value && !tooBig.value && (props.panel.preview?.has_evidence ?? false));
 
-const BLOCKED = 'Algumas frases foram retiradas por não cumprirem as regras.';
+/** Open when a reading arrives; the other dimensions are there to be opened. */
+const FIRST = ['sintese', 'consolidar'];
 
-const blocks = computed(() => {
-    const analysis = reading.value?.analysis;
+const WITHHELD = 'Algumas partes da resposta não tinham base nos factos ou não respeitavam as regras, e não são mostradas.';
 
-    if (!analysis) {
-        return [];
-    }
-
-    return [
-        {
-            title: '2. Progressos',
-            lines: analysis.progress,
-            empty: analysis.progress_withheld ? BLOCKED : 'Sem progressos a assinalar nesta seleção.',
-        },
-        {
-            title: '3. Aspetos a consolidar',
-            lines: analysis.to_consolidate,
-            empty: analysis.consolidate_withheld ? BLOCKED : 'Nada a assinalar nesta seleção.',
-        },
-    ];
-});
+const STRATEGY_FIELDS = [
+    ['goal', 'Objetivo'],
+    ['activity', 'Atividade'],
+    ['differentiation', 'Diferenciação'],
+    ['resources', 'Recursos'],
+    ['check', 'Como verificar'],
+    ['next', 'Quando voltar a observar'],
+] as const;
 
 const factOf = (evidence: IndividualAnalysisEvidence, id: string) =>
     evidence.groups.flatMap((group) => group.facts).find((fact) => fact.id === id);
@@ -195,32 +188,39 @@ const plainText = computed(() => {
     }
 
     const { analysis, evidence } = value;
-    const cited = (block: (typeof blocks.value)[number]) =>
-        block.lines.length === 0
-            ? [block.empty]
-            : block.lines.flatMap((line) => [
-                  `- Interpretação possível: ${line.text}`,
-                  ...line.facts.flatMap((id) => [
-                      `  Com base em: ${factText(evidence, id)}`,
-                      ...(sourceText(evidence, id) ? [`  Elementos: ${sourceText(evidence, id)}`] : []),
-                  ]),
-              ]);
+    const cited = (facts: string[]) =>
+        facts.flatMap((id) => [
+            `  Com base em: ${factText(evidence, id)}`,
+            ...(sourceText(evidence, id) ? [`  Elementos: ${sourceText(evidence, id)}`] : []),
+        ]);
 
     return [
         `Leitura de: ${evidence.scope}`,
+        `Finalidade: ${value.purpose}`,
         '',
-        '1. Síntese do desempenho',
-        analysis.summary ? `Interpretação possível: ${analysis.summary}` : 'Sem síntese.',
-        '',
-        ...blocks.value.flatMap((block) => [block.title, ...cited(block), '']),
-        '4. Evidências que fundamentam (factos calculados pelo Lapispro)',
+        ...analysis.sections.flatMap((section) => [
+            section.title,
+            ...section.lines.flatMap((line) => [`- ${line.text}`, ...cited(line.facts)]),
+            '',
+        ]),
+        ...(analysis.strategies.length
+            ? [
+                  'Estratégias para a próxima aula (sugestões)',
+                  ...analysis.strategies.flatMap((strategy) => [
+                      `- ${strategy.subject}`,
+                      ...STRATEGY_FIELDS.flatMap(([key, label]) => (strategy[key] ? [`  ${label}: ${strategy[key]}`] : [])),
+                      ...cited(strategy.facts),
+                  ]),
+                  '',
+              ]
+            : []),
+        ...(analysis.checks.length ? ['Como verificar o efeito', ...analysis.checks.map((line) => `- ${line}`), ''] : []),
+        'Evidências (factos calculados pelo Lapispro)',
         ...evidence.groups.flatMap((group) => [`${group.title}:`, ...group.facts.map((fact) => `- ${fact.text}`)]),
         '',
-        '5. Estratégias sugeridas',
-        ...(analysis.strategies.length ? analysis.strategies.map((line) => `- Sugestão: ${line}`) : ['Sem sugestões.']),
-        '',
-        '6. Limitações',
+        'Limitações',
         ...evidence.limitations.map((line) => `- ${line}`),
+        ...(analysis.withheld > 0 ? [WITHHELD] : []),
         '',
         'Texto produzido com apoio de inteligência artificial.',
     ].join('\n');
@@ -246,6 +246,7 @@ function run(): void {
             with_class: withClass.value,
             learnings: withoutLearnings.value ? [] : learnings.value,
             without_learnings: withoutLearnings.value,
+            purpose: purpose.value,
         },
         {
             preserveScroll: true,
@@ -339,6 +340,13 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                 <template v-else>{{ panel.preview.reach }} Vai ler: {{ panel.preview.scope }}.</template>
             </p>
 
+            <label v-if="panel.available" class="mt-2 block max-w-xs space-y-1 text-xs">
+                <span class="font-medium">Finalidade (facultativa)</span>
+                <NativeSelect v-model="purpose" class="h-11 sm:h-9" data-test="individual-analysis-purpose">
+                    <option v-for="choice in panel.purposes" :key="choice.value" :value="choice.value">{{ choice.label }}</option>
+                </NativeSelect>
+            </label>
+
             <details v-if="panel.available" class="mt-2 text-sm">
                 <summary :class="SUMMARY">Opções: domínios, aprendizagens e turma</summary>
                 <div class="mt-2 space-y-3">
@@ -418,21 +426,21 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                 </div>
 
                 <template v-else>
-                    <div>
-                        <h3 :class="HEADING">1. Síntese do desempenho</h3>
-                        <template v-if="reading.analysis.summary">
-                            <p class="mt-1 text-xs text-muted-foreground">Interpretação possível</p>
-                            <p class="text-sm">{{ reading.analysis.summary }}</p>
-                        </template>
-                        <p v-else class="mt-1 text-sm text-muted-foreground">Sem síntese nesta resposta.</p>
-                    </div>
-
-                    <div v-for="block in blocks" :key="block.title">
-                        <h3 :class="HEADING">{{ block.title }}</h3>
-                        <p v-if="block.lines.length === 0" class="mt-1 text-sm text-muted-foreground">{{ block.empty }}</p>
-                        <ul v-else class="mt-1 space-y-2">
-                            <li v-for="(line, index) in block.lines" :key="index" class="text-sm">
-                                <p><span class="text-xs text-muted-foreground">Interpretação possível · </span>{{ line.text }}</p>
+                    <component
+                        :is="FIRST.includes(section.key) ? 'div' : 'details'"
+                        v-for="section in reading.analysis.sections"
+                        :key="section.key"
+                        :data-test="`individual-analysis-section-${section.key}`"
+                    >
+                        <component
+                            :is="FIRST.includes(section.key) ? 'h3' : 'summary'"
+                            :class="[HEADING, FIRST.includes(section.key) ? '' : 'cursor-pointer py-3 sm:py-1']"
+                        >
+                            {{ section.title }}
+                        </component>
+                        <ul class="mt-1 space-y-2">
+                            <li v-for="(line, index) in section.lines" :key="index" class="text-sm">
+                                <p>{{ line.text }}</p>
                                 <p v-for="id in line.facts" :key="id" class="text-xs text-muted-foreground">
                                     Com base em: {{ factText(reading.evidence, id) }}
                                     <a
@@ -448,10 +456,38 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                                 </p>
                             </li>
                         </ul>
+                    </component>
+
+                    <div v-if="reading.analysis.strategies.length > 0">
+                        <h3 :class="HEADING">Estratégias para a próxima aula</h3>
+                        <p class="mt-1 text-xs text-muted-foreground">Sugestão, para o professor considerar</p>
+                        <div v-for="(strategy, index) in reading.analysis.strategies" :key="index" class="mt-2">
+                            <p class="text-sm font-medium">{{ strategy.subject }}</p>
+                            <dl class="text-sm">
+                                <template v-for="[key, label] in STRATEGY_FIELDS" :key="key">
+                                    <div v-if="strategy[key]">
+                                        <dt class="inline text-xs text-muted-foreground">{{ label }}: </dt>
+                                        <dd class="inline">{{ strategy[key] }}</dd>
+                                    </div>
+                                </template>
+                            </dl>
+                            <p v-for="id in strategy.facts" :key="id" class="text-xs text-muted-foreground">
+                                Com base em: {{ factText(reading.evidence, id) }}
+                            </p>
+                        </div>
                     </div>
 
+                    <details v-if="reading.analysis.checks.length > 0">
+                        <summary class="cursor-pointer py-3 sm:py-1" :class="HEADING">Como verificar o efeito</summary>
+                        <ul class="mt-1 space-y-1">
+                            <li v-for="(check, index) in reading.analysis.checks" :key="index" class="text-sm">— {{ check }}</li>
+                        </ul>
+                    </details>
+
                     <details data-test="individual-analysis-facts">
-                        <summary class="cursor-pointer py-3 sm:py-1" :class="HEADING">4. Evidências que fundamentam ({{ countFacts(reading.evidence) === 1 ? '1 facto' : `${countFacts(reading.evidence)} factos` }})</summary>
+                        <summary class="cursor-pointer py-3 sm:py-1" :class="HEADING">
+                            Evidências que fundamentam ({{ countFacts(reading.evidence) === 1 ? '1 facto' : `${countFacts(reading.evidence)} factos` }})
+                        </summary>
                         <div v-for="group in reading.evidence.groups" :key="group.title" class="mt-2">
                             <h4 class="text-xs font-medium">{{ group.title }}</h4>
                             <ul class="space-y-1">
@@ -461,20 +497,12 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                     </details>
 
                     <div>
-                        <h3 :class="HEADING">5. Estratégias sugeridas</h3>
-                        <p class="mt-1 text-xs text-muted-foreground">Sugestão, para o professor considerar</p>
-                        <ul class="mt-1 space-y-1">
-                            <li v-for="(strategy, index) in reading.analysis.strategies" :key="index" class="text-sm">— {{ strategy }}</li>
-                        </ul>
-                    </div>
-
-                    <div>
-                        <h3 :class="HEADING">6. Limitações</h3>
+                        <h3 :class="HEADING">Limitações</h3>
                         <ul class="mt-1 space-y-1">
                             <li v-for="(limitation, index) in reading.evidence.limitations" :key="index" class="text-sm">— {{ limitation }}</li>
                         </ul>
                         <p v-if="reading.analysis.withheld > 0" class="mt-1 text-xs text-muted-foreground">
-                            Algumas frases da resposta foram retiradas por não respeitarem as regras desta análise.
+                            {{ WITHHELD }}
                         </p>
                     </div>
                 </template>

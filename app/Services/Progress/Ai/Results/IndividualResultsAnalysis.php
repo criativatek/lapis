@@ -3,47 +3,73 @@
 namespace App\Services\Progress\Ai\Results;
 
 /**
- * One reading: a summary, progress, what to consolidate and suggestions.
+ * One reading: claims the application has checked and will write itself, and
+ * suggestions bound to facts.
  *
- * THE OTHER TWO BLOCKS ARE NOT THE ENGINE'S. «Evidências» and «Limitações» are
- * written by the application (`ResultsEvidence`), so what justifies a sentence
- * is never something a model composed.
+ * Evidence and limitations are not here: they are the application's own
+ * (`ResultsEvidence`). A dimension with nothing to say is not shown.
  */
 final readonly class IndividualResultsAnalysis
 {
     /**
-     * @param  list<array{text: string, facts: list<string>}>  $progress
-     * @param  list<array{text: string, facts: list<string>}>  $toConsolidate
-     * @param  list<string>  $strategies
-     * @param  int  $withheld  sentences removed for breaking a rule
+     * @param  array<string, list<array{subject: string, template: ClaimTemplate, facts: list<string>}>>  $sections  by `AnalysisSection` value
+     * @param  list<array<string, mixed>>  $strategies
+     * @param  int  $withheld  claims and suggestions removed because the facts or the rules did not allow them
      */
     public function __construct(
-        public string $summary,
-        public array $progress,
-        public array $toConsolidate,
+        public array $sections,
         public array $strategies,
         public int $withheld,
-        public bool $progressWithheld = false,
-        public bool $consolidateWithheld = false,
     ) {}
 
     /**
-     * The reading with the teacher's own names put back.
+     * The reading in the teacher's words.
      *
-     * @return array{summary: string, progress: list<array{text: string, facts: list<string>}>, to_consolidate: list<array{text: string, facts: list<string>}>, strategies: list<string>, withheld: int, progress_withheld: bool, consolidate_withheld: bool}
+     * @return array{sections: list<array{key: string, title: string, lines: list<array{text: string, facts: list<string>}>}>, strategies: list<array<string, mixed>>, checks: list<string>, withheld: int}
      */
     public function toScreen(ResultsEvidence $evidence): array
     {
-        $reveal = fn (array $line): array => ['text' => $evidence->reveal($line['text']), 'facts' => $line['facts']];
+        $sections = [];
+
+        foreach (AnalysisSection::cases() as $section) {
+            $lines = $this->sections[$section->value] ?? [];
+
+            if ($lines === []) {
+                continue;
+            }
+
+            $sections[] = [
+                'key' => $section->value,
+                'title' => $section->title(),
+                'lines' => array_map(fn (array $line): array => [
+                    'text' => $line['template']->sentence($evidence->reveal($line['subject'])),
+                    'facts' => $line['facts'],
+                ], $lines),
+            ];
+        }
+
+        $reveal = fn (?string $text): ?string => $text === null ? null : $evidence->reveal($text);
+        $strategies = array_map(fn (array $strategy): array => [
+            'subject' => $evidence->reveal($strategy['subject']),
+            'facts' => $strategy['facts'],
+            'goal' => $reveal($strategy['goal']),
+            'activity' => $reveal($strategy['activity']),
+            'differentiation' => $reveal($strategy['differentiation']),
+            'resources' => $reveal($strategy['resources']),
+            'check' => $reveal($strategy['check']),
+            'next' => $strategy['next'],
+        ], $this->strategies);
 
         return [
-            'summary' => $evidence->reveal($this->summary),
-            'progress' => array_map($reveal, $this->progress),
-            'to_consolidate' => array_map($reveal, $this->toConsolidate),
-            'strategies' => array_map($evidence->reveal(...), $this->strategies),
+            'sections' => $sections,
+            'strategies' => $strategies,
+            // «Como verificar o efeito»: what the suggestions themselves propose.
+            'checks' => array_values(array_filter(array_map(
+                fn (array $strategy): ?string => $strategy['check'] === null ? null
+                    : $strategy['subject'].': '.$strategy['check'].($strategy['next'] === null ? '' : ' '.$strategy['next'].'.'),
+                $strategies,
+            ))),
             'withheld' => $this->withheld,
-            'progress_withheld' => $this->progressWithheld,
-            'consolidate_withheld' => $this->consolidateWithheld,
         ];
     }
 }

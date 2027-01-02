@@ -25,6 +25,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.28] — 2027-01-02
+
+> **«Analisar evolução com IA», ainda só na demonstração interna e no piloto: as conclusões passam a ser escritas pelo Lapispro.** Para as escolas, nada muda. Sem migrações.
+
+### Inteligência artificial (demonstração interna)
+- A IA deixa de escrever frases sobre o aluno: escolhe, de uma lista fechada, o que os factos sustentam, e o Lapispro escreve a frase. O que não tiver base não aparece.
+- A leitura organiza-se em síntese, o que sabe fazer, progressos, o que consolidar, dificuldades que se mantêm, potencialidades, estratégias e como verificar o efeito; uma parte sem conteúdo não é mostrada.
+- Cada estratégia liga-se a factos e diz objetivo, atividade e, quando faz sentido, diferenciação, recursos, verificação e quando voltar a observar.
+- Finalidade facultativa («Análise pedagógica geral» por omissão): muda a forma das sugestões, nunca os factos.
+
 ## [0.335.26] — 2027-01-01
 
 > **«Analisar evolução com IA», ainda só na organização de demonstração interna: as conclusões passam a poder ser conferidas.** Para as escolas, muda apenas o nome de um registo de atividade. Sem migrações.

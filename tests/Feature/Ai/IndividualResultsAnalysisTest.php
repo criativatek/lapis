@@ -17,12 +17,13 @@ use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Services\Assessment\BuildResultsProgression;
+use App\Services\Progress\Ai\Results\AnalysisPurpose;
 use App\Services\Progress\Ai\Results\BuildClassReference;
 use App\Services\Progress\Ai\Results\BuildResultsEvidence;
 use App\Services\Progress\Ai\Results\IndividualResultsAnalyst;
-use App\Services\Progress\Ai\Results\IndividualResultsParser;
 use App\Services\Progress\Ai\Results\IndividualResultsPrompt;
 use App\Services\Progress\Ai\Results\ResultsEvidence;
+use App\Services\Progress\Ai\Results\SuggestionGuard;
 use App\Support\Hashing\CanonicalPayload;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
@@ -45,6 +46,8 @@ use Tests\TestCase;
 class IndividualResultsAnalysisTest extends TestCase
 {
     use RefreshDatabase, SubscribesOrganizations;
+
+    private const ANSWER = '{"sintese":[{"modelo":"convem_confirmar","sujeito":"Resultado global","fact_ids":["F1"]}]}';
 
     private Organization $demo;
 
@@ -106,15 +109,11 @@ class IndividualResultsAnalysisTest extends TestCase
     public function the_demonstration_organization_gets_a_reading_with_the_names_put_back(): void
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
-        $this->engine->willReturn(<<<'ANSWER'
-            SINTESE: Os resultados sobem entre o Momento 1 e o Momento 3. O Domínio 99 não existe.
-            PROGRESSOS:
-            - O resultado global aumenta de momento para momento [F4].
-            CONSOLIDAR:
-            - Convém acompanhar o Domínio 1 [F1].
-            ESTRATEGIAS:
-            - Propor 2 problemas curtos por quinzena, com um critério observável.
-            ANSWER);
+        $this->engine->willReturn((string) json_encode([
+            'sintese' => [['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F4']]],
+            'progressos' => [['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F4']], ['modelo' => 'progrediu', 'sujeito' => 'Domínio 99', 'fact_ids' => ['F4']]],
+            'estrategias' => [['sujeito' => 'Resultado global', 'fact_ids' => ['F1'], 'objetivo' => 'Consolidar o trabalho feito.', 'atividade' => 'Propor 2 problemas curtos por quinzena.']],
+        ]));
 
         $this->actingAs($this->demoUser)
             ->get($this->page($class, $enrollment))
@@ -126,9 +125,12 @@ class IndividualResultsAnalysisTest extends TestCase
         $result = session('aiResults');
 
         $this->assertTrue($result['ai_generated']);
-        $this->assertStringContainsString('Intercalar 1 (demonstração)', $result['analysis']['summary']);
-        $this->assertCount(1, $result['analysis']['progress']);
-        $this->assertSame(['F4'], $result['analysis']['progress'][0]['facts']);
+        $this->assertSame(['sintese', 'progressos'], array_column($result['analysis']['sections'], 'key'));
+        $this->assertSame('Resultado global: os resultados subiram entre momentos comparáveis.', $result['analysis']['sections'][1]['lines'][0]['text']);
+        $this->assertSame(['F4'], $result['analysis']['sections'][1]['lines'][0]['facts']);
+        $this->assertSame(1, $result['analysis']['withheld']);
+        $this->assertCount(1, $result['analysis']['strategies']);
+        $this->assertSame('Análise pedagógica geral', $result['purpose']);
         $this->assertNotEmpty($result['evidence']['limitations']);
         $this->assertSame(1, AiUsageEvent::query()->where('use_case', AiUseCase::IndividualResultsAnalysis->value)->where('status', 'succeeded')->count());
     }
@@ -170,7 +172,7 @@ class IndividualResultsAnalysisTest extends TestCase
     public function the_request_names_nobody_and_carries_no_teacher_text_or_follow_up_data(): void
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 3);
-        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+        $this->engine->willReturn(self::ANSWER);
 
         $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['with_class' => false]);
 
@@ -202,7 +204,7 @@ class IndividualResultsAnalysisTest extends TestCase
     public function reading_and_asking_write_nothing_but_the_meter_the_budget_and_the_trail(): void
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 2);
-        $this->engine->willReturn('SINTESE: Os resultados descem entre momentos.');
+        $this->engine->willReturn(self::ANSWER);
         $this->actingAs($this->demoUser)->get($this->page($class, $enrollment))->assertOk();
 
         $before = $this->snapshot();
@@ -392,7 +394,7 @@ class IndividualResultsAnalysisTest extends TestCase
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
         $key = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1)->table['learnings'][4]['key'];
-        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+        $this->engine->willReturn(self::ANSWER);
 
         $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['learnings' => [$key]]);
 
@@ -456,51 +458,22 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->assertTrue($evidence->oscillates);
         $this->assertStringContainsString('não mostram uma progressão contínua', implode(' ', $evidence->limitations));
 
-        $parsed = IndividualResultsParser::parse(
-            'SINTESE: Há uma progressão contínua ao longo dos elementos. Há resultados em três momentos.',
-            $evidence,
-        );
-
-        $this->assertSame('Há resultados em três momentos.', $parsed?->summary);
-
+        // No sentence about the student is the engine's; what remains free is a suggestion, and
+        // none of these gets through it either.
         foreach ([
             'Há uma progressão contínua ao longo dos elementos.',
-            'O aluno apresenta uma progressão constante ao longo do tempo.',
-            'Os resultados globais revelam uma melhoria progressiva e sustentada.',
-            'O desempenho global tem vindo a melhorar sem interrupções.',
-            'A evolução global é sempre positiva.',
-            'As Aprendizagens 1 e 4 mostram uma evolução positiva.',
-            'Nas Aprendizagens 1, 4 e 7 o aluno evoluiu.',
-            'Na Aprendizagem 1 houve evolução.',
-        ] as $sentence) {
-            $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence), $sentence);
-        }
-
-        foreach ([
+            'Manter a progressão constante do aluno.',
+            'Dar seguimento à melhoria progressiva e sustentada.',
             'Não há dúvida de uma progressão contínua.',
-            'Não se pode negar que há uma progressão contínua.',
-            'Regista um progresso contínuo.',
-            'Mostra um crescimento constante.',
-            'Há progressos sustentados.',
-            'O resultado global subiu sempre.',
-            'O resultado global tem melhorado sempre.',
-            'Há uma evolução crescente.',
-            'O Domínio 2 melhorou.',
-            'O Domínio 99 é o mais forte.',
+            'Aproveitar o progresso contínuo.',
+            'Apoiar o crescimento constante.',
+            'Como tem melhorado sempre, avançar.',
         ] as $sentence) {
-            $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence), $sentence);
+            $this->assertFalse(SuggestionGuard::allows($sentence), $sentence);
         }
 
-        foreach ([
-            'Não se pode falar de progressão contínua.',
-            'O resultado global subiu; na Aprendizagem 2 ficou abaixo do nível positivo.',
-        ] as $sentence) {
-            $this->assertSame($sentence, IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence)?->summary, $sentence);
-        }
-
-        // Saying it is NOT continuous is what the limitation itself says.
-        $denied = 'Os resultados dos elementos não mostram uma progressão contínua num só sentido.';
-        $this->assertSame($denied, IndividualResultsParser::parse('SINTESE: '.$denied, $evidence)?->summary);
+        $this->assertTrue($evidence->namesAnUnknownReference('Trabalhar o Domínio 2.'));
+        $this->assertFalse($evidence->namesAnUnknownReference('Trabalhar o Momento 2.'));
     }
 
     #[Test]
@@ -526,7 +499,7 @@ class IndividualResultsAnalysisTest extends TestCase
     public function the_learnings_can_all_be_left_out_without_saying_there_are_none(): void
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
-        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+        $this->engine->willReturn(self::ANSWER);
 
         $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['without_learnings' => true]);
 
@@ -585,6 +558,24 @@ class IndividualResultsAnalysisTest extends TestCase
         }
     }
 
+    #[Test]
+    public function the_purpose_changes_the_wording_asked_for_and_never_the_facts(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $sent = [];
+
+        foreach (AnalysisPurpose::cases() as $purpose) {
+            $this->engine->willReturn(self::ANSWER);
+            $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['purpose' => $purpose->value])->assertSessionHas('aiResults');
+            $content = (string) $this->engine->lastRequest()?->content;
+            $this->assertStringContainsString($purpose->guidance(), $content);
+            $sent[] = str_replace($purpose->guidance(), '', $content);
+        }
+
+        $this->assertCount(1, array_unique($sent));
+        $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['purpose' => 'outra'])->assertSessionHasErrors('purpose');
+    }
+
     // ------------------------------------------------------------------ quem pode pedir
 
     #[Test]
@@ -607,7 +598,7 @@ class IndividualResultsAnalysisTest extends TestCase
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
         DB::table('classes')->where('id', $class->id)->update(['status' => 'archived']);
-        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+        $this->engine->willReturn(self::ANSWER);
 
         $this->actingAs($this->demoUser)->get($this->page($class, $enrollment))
             ->assertInertia(fn (AssertableInertia $page) => $page->where('individualAnalysis.available', true)->etc());
@@ -655,7 +646,7 @@ class IndividualResultsAnalysisTest extends TestCase
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
         $admin = User::factory()->create(['email' => 'administradora-ficticia@example.test']);
         $admin->forceFill(['is_platform_admin' => true, 'is_support_technician' => true])->save();
-        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+        $this->engine->willReturn(self::ANSWER);
 
         $this->actingAs($admin)->post("/admin/accounts/{$this->demo->ulid}/demo-session")->assertRedirect('/dashboard');
         app()->forgetScopedInstances();

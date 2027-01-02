@@ -42,6 +42,7 @@ final readonly class ResultsEvidence
      * @param  bool  $oscillates  the elements go up and down: nothing is «continuous»
      * @param  string  $selection  a fingerprint of the choice; never sent
      * @param  list<string>  $learningKeys  the choice of learnings that was obeyed; never sent
+     * @param  array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null}>  $meta  what each fact is about; never sent
      */
     public function __construct(
         public ?string $subject,
@@ -59,7 +60,30 @@ final readonly class ResultsEvidence
         public bool $oscillates = false,
         public string $selection = '',
         public array $learningKeys = [],
+        public array $meta = [],
     ) {}
+
+    /** The side of the positive level of the MOST RECENT result of a subject, or null when it cannot be told. */
+    public function latestSide(string $subject): ?string
+    {
+        $side = null;
+        $latest = -1;
+
+        foreach ($this->meta as $fact) {
+            if ($fact['subject'] === $subject && $fact['kind'] === 'value' && ($fact['moment'] ?? 0) > $latest) {
+                $latest = $fact['moment'] ?? 0;
+                $side = $fact['side'];
+            }
+        }
+
+        return $side;
+    }
+
+    /** Whether any fact shows this subject going down. */
+    public function fell(string $subject): bool
+    {
+        return array_filter($this->meta, fn (array $fact): bool => $fact['subject'] === $subject && $fact['direction'] === 'down') !== [];
+    }
 
     /** One element with a result is enough for a descriptive reading. */
     public function hasEvidence(): bool

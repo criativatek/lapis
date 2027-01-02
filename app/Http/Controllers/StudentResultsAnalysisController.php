@@ -8,11 +8,13 @@ use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
+use App\Services\Progress\Ai\Results\AnalysisPurpose;
 use App\Services\Progress\Ai\Results\BuildResultsEvidence;
 use App\Services\Progress\Ai\Results\IndividualResultsAnalyst;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 /**
  * «Analisar evolução com IA» — one POST, one reading, nothing written.
@@ -43,6 +45,7 @@ class StudentResultsAnalysisController extends Controller
             'learnings' => ['nullable', 'array', 'max:'.BuildResultsEvidence::MAX_LEARNINGS],
             'learnings.*' => ['string', 'max:39'],
             'without_learnings' => ['nullable', 'boolean'],
+            'purpose' => ['nullable', Rule::enum(AnalysisPurpose::class)],
         ], [
             'learnings.max' => 'Escolha no máximo :max aprendizagens.',
         ]);
@@ -67,7 +70,9 @@ class StudentResultsAnalysisController extends Controller
             return $this->failed($evidence->reach(), false);
         }
 
-        if (! $this->analyst->fits($evidence)) {
+        $purpose = AnalysisPurpose::tryFrom((string) ($validated['purpose'] ?? '')) ?? AnalysisPurpose::General;
+
+        if (! $this->analyst->fits($evidence, $purpose)) {
             return $this->failed('A seleção tem demasiados dados para um só pedido. Escolha um período, menos domínios ou menos aprendizagens (ou nenhuma).', false);
         }
 
@@ -75,7 +80,7 @@ class StudentResultsAnalysisController extends Controller
         $user = $request->user();
 
         try {
-            $analysis = $this->analyst->analyse($class, $enrollment, $evidence, $user);
+            $analysis = $this->analyst->analyse($class, $enrollment, $evidence, $user, $purpose);
         } catch (AiUnavailable $exception) {
             return $this->failed($exception->reason() === AiUnavailable::SUPPORT_SESSION
                 ? $exception->publicMessage()
@@ -92,6 +97,7 @@ class StudentResultsAnalysisController extends Controller
             'ai_generated' => true,
             'enrollment_ulid' => $enrollment->ulid,
             'analysis' => $analysis->toScreen($evidence),
+            'purpose' => $purpose->label(),
             'evidence' => $evidence->forScreen(),
         ]);
     }
