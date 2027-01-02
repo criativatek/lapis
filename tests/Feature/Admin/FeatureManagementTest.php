@@ -362,6 +362,94 @@ class FeatureManagementTest extends TestCase
         $this->assertStringNotContainsString('must', $output);
     }
 
+    private function individualAnalysisOn(): void
+    {
+        config(['lapis.ai.driver' => 'fake']);
+        PlatformSetting::current()->forceFill(['ai_enabled_features' => ['individual_results_analysis']])->save();
+    }
+
+    private function pilot(User $person, bool $enabled, bool $realData = false): void
+    {
+        config([
+            'lapis.ai.pilot.enabled' => $enabled,
+            'lapis.ai.pilot.user_ids' => (string) $person->id,
+            'lapis.ai.pilot.organization_ids' => (string) $person->personalOrganization()->id,
+            'lapis.ai.pilot.real_data' => $realData,
+        ]);
+    }
+
+    #[Test]
+    public function the_individual_analysis_follows_the_pilot(): void
+    {
+        $this->individualAnalysisOn();
+        $person = User::factory()->create();
+
+        $this->pilot($person, enabled: false);
+        $this->assertSame('demo_only', $this->statusFor('ia-analise-individual')['state']);
+        $this->assertStringContainsString('o piloto está desligado', $this->statusFor('ia-analise-individual')['explanation']);
+
+        $this->pilot($person, enabled: true);
+        $status = $this->statusFor('ia-analise-individual');
+        $this->assertSame('pilot', $status['state']);
+        $this->assertStringContainsString('Piloto: 1 conta.', $status['explanation']);
+        $this->assertStringContainsString('alunos fictícios', $status['explanation']);
+        $this->assertStringNotContainsString('dados reais autorizados', $status['explanation']);
+
+        $this->pilot($person, enabled: true, realData: true);
+        $this->assertStringContainsString('dados reais autorizados', $this->statusFor('ia-analise-individual')['explanation']);
+    }
+
+    #[Test]
+    public function a_pilot_list_that_admits_nobody_is_not_counted(): void
+    {
+        $this->individualAnalysisOn();
+        $person = User::factory()->create();
+        $this->pilot($person, enabled: true);
+        config(['lapis.ai.pilot.organization_ids' => '']);
+
+        $this->assertSame('demo_only', $this->statusFor('ia-analise-individual')['state']);
+        $this->assertStringContainsString('nenhuma conta reúne as condições', $this->statusFor('ia-analise-individual')['explanation']);
+    }
+
+    #[Test]
+    public function the_sandbox_counts_only_organizations_still_in_use(): void
+    {
+        $this->assertSame('off', $this->statusFor('organizacao-de-ensaio')['state']);
+
+        $person = User::factory()->create();
+        $organization = $person->personalOrganization()->replicate(['ulid']);
+        $organization->forceFill(['sandbox_of_user_id' => $person->id])->save();
+        $organization->members()->attach($person, ['joined_at' => now()]);
+
+        $this->assertSame('pilot', $this->statusFor('organizacao-de-ensaio')['state']);
+        $this->assertStringContainsString('ativas: 1', $this->statusFor('organizacao-de-ensaio')['explanation']);
+
+        // A retirada tira a pertença.
+        $organization->members()->detach($person->id);
+        $this->assertSame('off', $this->statusFor('organizacao-de-ensaio')['state']);
+    }
+
+    #[Test]
+    public function invitations_wait_for_their_own_date_and_for_the_sharing_one(): void
+    {
+        $this->travelTo('2027-01-02 12:00:00');
+        config([
+            'lapis.personal_collaboration_enabled' => true,
+            'lapis.material_sharing_enabled' => true,
+            'lapis.legal.material_sharing_effective_from' => '2020-01-01',
+            'lapis.legal.material_sharing_invitations_effective_from' => null,
+        ]);
+        $this->assertSame('off', $this->statusFor('partilha-convites-sem-conta')['state']);
+
+        config(['lapis.legal.material_sharing_invitations_effective_from' => '2027-02-01']);
+        $this->assertSame('scheduled', $this->statusFor('partilha-convites-sem-conta')['state']);
+        $this->assertStringContainsString('01/02/2027', $this->statusFor('partilha-convites-sem-conta')['explanation']);
+
+        $this->travelTo('2027-02-02 12:00:00');
+        $this->assertSame('available', $this->statusFor('partilha-convites-sem-conta')['state']);
+        $this->assertSame('available', $this->statusFor('partilha-convites-oposicao')['state']);
+    }
+
     #[Test]
     public function colleague_search_waits_for_the_collaboration_date(): void
     {

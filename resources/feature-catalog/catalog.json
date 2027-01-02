@@ -777,7 +777,8 @@
             "development": "integrated",
             "version": "0.335.25",
             "prs": [
-                587
+                587,
+                591
             ],
             "docs": [],
             "depends_on": [],
@@ -805,6 +806,36 @@
                 "label": "Inteligência Artificial"
             },
             "experimental": true,
+            "audience": "all"
+        },
+        {
+            "id": "organizacao-de-ensaio",
+            "name": "Organização de ensaio (dados fictícios)",
+            "area": "Plataforma",
+            "description": "Segunda organização pessoal, só com dados fictícios, para quem está no piloto.",
+            "purpose": "Experimentar sem tocar em dados reais.",
+            "development": "integrated",
+            "version": "0.335.27",
+            "prs": [
+                592
+            ],
+            "docs": [
+                "docs/organizacao-de-ensaio.md"
+            ],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "pilot_sandboxes"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Seletor de organização → Organização de ensaio",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
             "audience": "all"
         },
         {
@@ -1265,6 +1296,65 @@
                 "path": "Painel do Professor → Grelhas de correção → abrir → Partilhar",
                 "help_article": null,
                 "discovery": "low"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "partilha-convites-sem-conta",
+            "name": "Convites de partilha a quem não tem conta",
+            "area": "Colaboração",
+            "description": "Convite por email a um professor que ainda não tem conta.",
+            "purpose": "Chegar a colegas que ainda não usam o Lapispro.",
+            "development": "integrated",
+            "version": "0.335.27",
+            "prs": [
+                595
+            ],
+            "docs": [
+                "docs/partilha-de-materiais-entre-contas.md"
+            ],
+            "depends_on": [
+                "partilha-materiais"
+            ],
+            "gates": [
+                {
+                    "type": "legal_date",
+                    "config": "lapis.legal.material_sharing_invitations_effective_from"
+                }
+            ],
+            "route": "material-sharing.invitation.show",
+            "teacher": {
+                "path": "Partilhar → endereço de quem não tem conta",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "partilha-convites-oposicao",
+            "name": "Recusar convites de partilha",
+            "area": "Colaboração",
+            "description": "Quem recebe um convite pode recusar e pedir para não voltar a receber; o contacto de privacidade também regista o pedido.",
+            "purpose": "Respeitar quem não quer ser contactado.",
+            "development": "integrated",
+            "version": "0.335.27",
+            "prs": [
+                595
+            ],
+            "docs": [
+                "docs/partilha-de-materiais-entre-contas.md"
+            ],
+            "depends_on": [],
+            "gates": [],
+            "route": "material-sharing.invitation.decline",
+            "teacher": {
+                "path": "Email do convite → recusar",
+                "help_article": null,
+                "discovery": null
             },
             "manage": null,
             "experimental": false,

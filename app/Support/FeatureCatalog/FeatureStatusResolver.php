@@ -11,6 +11,7 @@ use App\Services\Ai\AiExternalCommunication;
 use App\Services\Ai\Budget\AiBudgetLedger;
 use App\Services\Ai\Budget\AiBudgetSettings;
 use App\Services\Ai\Gateway\AiFeatureSwitches;
+use App\Services\Ai\Gateway\AiPilot;
 use App\Services\Ai\Gateway\AiQuota;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Ai\Personal\PersonalAi;
@@ -22,6 +23,7 @@ use App\Support\HigherEducation\ExperimentalPeriod;
 use App\Support\HigherEducation\RestrictedConclusion;
 use App\Support\HigherEducation\SelfService;
 use App\Support\Legal\PrivacyVersion;
+use App\Support\PilotSandbox\PilotSandbox;
 use App\Support\Sharing\MaterialSharing;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
@@ -76,6 +78,11 @@ class FeatureStatusResolver
         'lapis.legal.colleague_search_effective_from' => 'LAPIS_LEGAL_COLLEAGUE_SEARCH_DATE',
         'lapis.legal.material_sharing_effective_from' => 'LAPIS_LEGAL_MATERIAL_SHARING_DATE',
         'lapis.legal.higher_education_effective_from' => 'LAPIS_LEGAL_HIGHER_EDUCATION_DATE',
+        'lapis.legal.material_sharing_invitations_effective_from' => 'LAPIS_LEGAL_MATERIAL_SHARING_INVITATIONS_DATE',
+        'lapis.ai.pilot.enabled' => 'LAPIS_AI_PILOT_ENABLED',
+        'lapis.ai.pilot.user_ids' => 'LAPIS_AI_PILOT_USER_IDS',
+        'lapis.ai.pilot.organization_ids' => 'LAPIS_AI_PILOT_ORGANIZATION_IDS',
+        'lapis.ai.pilot.real_data' => 'LAPIS_AI_PILOT_REAL_DATA',
         'lapis.legal.higher_education_conditions_published_on' => 'LAPIS_LEGAL_HIGHER_EDUCATION_CONDITIONS_DATE',
         'lapis.legal.special_education_effective_from' => 'LAPIS_LEGAL_SPECIAL_EDUCATION_DATE',
         'lapis.experimental_areas.accompaniment.activation' => 'LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION',
@@ -113,6 +120,7 @@ class FeatureStatusResolver
         private readonly AiBudgetSettings $aiBudget,
         private readonly AiBudgetLedger $aiLedger,
         private readonly AiQuota $aiQuota,
+        private readonly AiPilot $aiPilot,
         private readonly FounderAvailability $founder,
         private readonly PersonalAi $personalAi,
         private readonly ExportIssueToGithub $githubExport,
@@ -320,6 +328,7 @@ class FeatureStatusResolver
                 : new GateResult(GateResult::CLOSED, 'Exportação para o rastreador por configurar no servidor ('.$this->variables('lapis.support.github.token', 'lapis.support.github.repository').').'),
             'higher_education_conditions' => $this->higherEducationConditions(),
             'founder_places' => $this->founderPlaces(),
+            'pilot_sandboxes' => $this->pilotSandboxes(),
             'ai_pool' => $this->aiPool(),
             'ai_engine' => $this->aiEngine(),
             'ai_feature' => $this->aiFeature((string) ($gate['use_case'] ?? '')),
@@ -404,6 +413,7 @@ class FeatureStatusResolver
             'lapis.legal.colleague_search_effective_from' => fn (): bool => PrivacyVersion::describesColleagueSearch(),
             'lapis.legal.material_sharing_effective_from' => fn (): bool => MaterialSharing::legalInForce(),
             'lapis.legal.higher_education_effective_from' => fn (): bool => PrivacyVersion::describesHigherEducation(),
+            'lapis.legal.material_sharing_invitations_effective_from' => fn (): bool => PrivacyVersion::describesMaterialSharingInvitations(),
             default => null,
         };
 
@@ -418,12 +428,18 @@ class FeatureStatusResolver
         $value = config($key);
         $date = is_string($value) ? PrivacyVersion::dayStart($value) : null;
 
-        // A pesquisa de colegas só abre com a colaboração: a abertura é a mais tardia das duas datas.
+        // A pesquisa de colegas só abre com a colaboração, e os convites com a partilha: a abertura
+        // é a mais tardia das duas datas.
         $opens = $date;
         $waitsForever = false;
+        $requires = match ($key) {
+            'lapis.legal.colleague_search_effective_from' => 'lapis.legal.personal_collaboration_effective_from',
+            'lapis.legal.material_sharing_invitations_effective_from' => 'lapis.legal.material_sharing_effective_from',
+            default => null,
+        };
 
-        if ($date !== null && $key === 'lapis.legal.colleague_search_effective_from') {
-            $required = config('lapis.legal.personal_collaboration_effective_from');
+        if ($date !== null && $requires !== null) {
+            $required = config($requires);
             $requiredDate = is_string($required) ? PrivacyVersion::dayStart($required) : null;
             $waitsForever = $requiredDate === null;
             $opens = $requiredDate !== null && $requiredDate->isAfter($date) ? $requiredDate : $date;
@@ -509,6 +525,15 @@ class FeatureStatusResolver
         };
     }
 
+    private function pilotSandboxes(): GateResult
+    {
+        $active = PilotSandbox::activeCount();
+
+        return $active > 0
+            ? new GateResult(GateResult::PASS, 'Organizações de ensaio ativas: '.$active.'.', audience: 'pilot')
+            : new GateResult(GateResult::CLOSED, 'Nenhuma organização de ensaio ativa.');
+    }
+
     private function founderPlaces(): GateResult
     {
         try {
@@ -575,12 +600,30 @@ class FeatureStatusResolver
             return new GateResult(GateResult::CLOSED, 'Função de IA desligada no Backoffice.');
         }
 
-        return new GateResult(
-            GateResult::PASS,
-            $useCase->isInternalDemoOnly() ? 'Ligada, mas responde apenas na organização de demonstração interna.' : 'Função de IA ligada no Backoffice.',
-            audience: $useCase->isInternalDemoOnly() ? 'demo' : null,
-            switchedOn: true,
-        );
+        return $useCase->isInternalDemoOnly()
+            ? $this->demoOnlyFeature()
+            : new GateResult(GateResult::PASS, 'Função de IA ligada no Backoffice.', switchedOn: true);
+    }
+
+    /**
+     * Uma função ainda só de demonstração responde também a quem o piloto admite: a regra é a do
+     * `AiPilot`, e daqui sai só a contagem.
+     */
+    private function demoOnlyFeature(): GateResult
+    {
+        if (config('lapis.ai.pilot.enabled') !== true) {
+            return new GateResult(GateResult::PASS, 'Só na organização de demonstração interna; o piloto está desligado ('.$this->variables('lapis.ai.pilot.enabled').').', audience: 'demo', switchedOn: true);
+        }
+
+        $realData = config('lapis.ai.pilot.real_data') === true;
+        $data = $realData
+            ? ' ATENÇÃO: dados reais autorizados ('.$this->variables('lapis.ai.pilot.real_data').'), só nas turmas que cada pessoa leciona; na organização de ensaio, só fictícios.'
+            : ' Só turmas com alunos fictícios.';
+        $accounts = $this->aiPilot->admittedAccounts();
+
+        return $accounts > 0
+            ? new GateResult(GateResult::PASS, 'Piloto: '.$accounts.($accounts === 1 ? ' conta.' : ' contas.').$data, audience: 'pilot', switchedOn: true)
+            : new GateResult(GateResult::PASS, 'Piloto ligado, mas nenhuma conta reúne as condições ('.$this->variables('lapis.ai.pilot.user_ids', 'lapis.ai.pilot.organization_ids').'): só na demonstração.'.($realData ? $data : ''), audience: 'demo', switchedOn: true);
     }
 
     private function module(string $key): GateResult

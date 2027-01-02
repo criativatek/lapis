@@ -65,10 +65,11 @@ Campos: `id` (estável, nunca se reutiliza), `name`, `area`, `description`, `pur
 | `higher_education_real_data` | — | dados reais do superior: nunca a contas ativadas pelo próprio |
 | `legal_date` | `config` | se os textos já vigoram, segundo a aplicação; uma data mal escrita aparece como «data inválida» |
 | `higher_education_period` | — | `ExperimentalPeriod` |
+| `pilot_sandboxes` | — | organizações de ensaio ativas (só a contagem) |
 | `ai_pool` | — | plafond da instituição, como o `AiQuota`: o do plano primeiro, depois o do servidor |
 | `github_export` | — | se a exportação de reportes está configurada |
 | `ai_engine` | — | IA da plataforma ativa, fornecedor aprovado e credencial |
-| `ai_feature` | `use_case` | `AiFeatureSwitches` e `AiUseCase` |
+| `ai_feature` | `use_case` | `AiFeatureSwitches` e `AiUseCase`; nas funções só de demonstração, o piloto (`AiPilot`, só a contagem de contas) |
 | `module` com `action` | `module`, `action` | exigência de uma só ação (não fecha; diz-se) |
 | `module` | `module` | planos em venda; concessões e exceções (só contagens); no superior, também a ativação pelo próprio |
 | `experimental_area` | `area` | `ExperimentalArea`; fechada mas com concessões é piloto |
