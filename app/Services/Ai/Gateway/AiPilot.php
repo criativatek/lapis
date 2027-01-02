@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai\Gateway;
 
+use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\StudentIdentity;
 use App\Models\User;
@@ -73,8 +74,40 @@ class AiPilot
             return false;
         }
 
-        $organization = $tenancy->get();
+        return $this->admits($user, $tenancy->get());
+    }
 
+    /**
+     * How many accounts the configuration admits today, by the same rule — a
+     * count for the backoffice, never who they are. Only organizations the
+     * person still belongs to: a retired sandbox can no longer be entered.
+     */
+    public function admittedAccounts(): int
+    {
+        if (config('lapis.ai.pilot.enabled') !== true) {
+            return 0;
+        }
+
+        $ids = array_filter(explode(',', (string) config('lapis.ai.pilot.user_ids')), fn (string $id): bool => ctype_digit(trim($id)));
+
+        if ($ids === []) {
+            return 0;
+        }
+
+        $users = User::query()->whereKey(array_map(intval(...), $ids))->get()->keyBy('id');
+
+        return Organization::query()
+            ->whereIn('owner_id', $users->keys())
+            ->whereHas('members', fn ($query) => $query->whereColumn('users.id', 'organizations.owner_id'))
+            ->get()
+            ->filter(fn (Organization $organization): bool => $this->admits($users->get($organization->owner_id), $organization))
+            ->unique('owner_id')
+            ->count();
+    }
+
+    /** The person, as owner, in this organization. */
+    private function admits(User $user, Organization $organization): bool
+    {
         if (! $this->listed('user_ids', (int) $user->getKey())
             || (int) $organization->owner_id !== (int) $user->getKey()) {
             return false;

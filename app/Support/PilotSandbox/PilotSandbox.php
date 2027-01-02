@@ -35,6 +35,16 @@ final class PilotSandbox
         return DB::table('organizations')->whereNotNull('sandbox_of_user_id')->select('id');
     }
 
+    /** Quantas estão em uso: o dono ainda lhe pertence (a retirada tira a pertença) e não está a encerrar. */
+    public static function activeCount(): int
+    {
+        return Organization::query()
+            ->whereNotNull('sandbox_of_user_id')
+            ->whereNull('closure_requested_at')
+            ->whereHas('members')
+            ->count();
+    }
+
     /**
      * As organizações que não contam em indicadores, métricas nem listagens: a demonstração interna
      * e as de ensaio, como subconsulta (`select id`).

@@ -3,6 +3,7 @@
 namespace App\Services\Ai;
 
 use App\Models\PlatformSetting;
+use App\Services\Ai\Budget\AiBudgetLedger;
 
 /**
  * Whether anything in this application may talk to an AI vendor right now.
@@ -54,6 +55,15 @@ class AiExternalCommunication
     public function readyToServe(): bool
     {
         return $this->allowed() && $this->providers->isConfigured();
+    }
+
+    /**
+     * Whether the model in force can be priced, by the ledger's own rule. Only
+     * meaningful when `readyToServe()`; it builds the engine but sends nothing.
+     */
+    public function modelIsPriced(AiBudgetLedger $ledger): bool
+    {
+        return $ledger->unpricedModel($this->providers->make()) === null;
     }
 
     /** The sentence an operator reads when a refresh is refused. */

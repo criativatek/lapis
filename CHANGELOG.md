@@ -25,6 +25,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.29] — 2027-01-02
+
+> **A administração da plataforma passa a ter uma vista das funcionalidades: o que existe, o que está disponível e o que está à espera.** Para as escolas, nada muda. Uma migração aditiva (`feature_followups`).
+
+### Interno (Backoffice)
+- Área «Funcionalidades», só para administradores da plataforma: catálogo versionado do que existe no código, estado efetivo calculado pela própria aplicação com a explicação em linguagem corrente, indicadores, filtros, exportação CSV e ficha de cada funcionalidade. Não liga nem desliga nada.
+- Acompanhamento manual (situação, responsável, próximo passo, reapreciação, justificação, notas), auditado, que também se carrega de um ficheiro local por comando (`docs/gestao-de-funcionalidades.md`).
+
 ## [0.335.28] — 2027-01-02
 
 > **«Analisar evolução com IA», ainda só na demonstração interna e no piloto: as conclusões sobre o aluno passam a ser escritas pelo Lapispro.** Para as escolas, nada muda. Sem migrações.
