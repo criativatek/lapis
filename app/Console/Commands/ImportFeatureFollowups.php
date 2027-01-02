@@ -11,6 +11,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Carrega o acompanhamento das funcionalidades de um ficheiro local, que não se versiona: motivos,
@@ -23,9 +24,12 @@ class ImportFeatureFollowups extends Command
 {
     private const IDENTITY = ['name', 'area', 'description', 'development'];
 
+    /** Ids que colidiriam com uma rota de `/admin/features/…`. */
+    private const RESERVED_IDS = ['export'];
+
     protected $signature = 'lapis:feature-catalog:import-followups
         {file : Ficheiro JSON local}
-        {--author= : Email do administrador da plataforma que fica como autor}
+        {--author= : Email do administrador da plataforma que fica como autor (obrigatório, salvo em --dry-run)}
         {--overwrite : Atualiza também o que já tem registo, só nos campos presentes no ficheiro}
         {--dry-run : Valida e conta, sem gravar}';
 
@@ -34,6 +38,12 @@ class ImportFeatureFollowups extends Command
     public function handle(FeatureCatalog $catalog, RecordFeatureFollowup $record): int
     {
         $author = null;
+
+        if (! $this->option('dry-run') && blank($this->option('author'))) {
+            $this->error('Indique --author=<email de um administrador da plataforma>: só um ensaio (--dry-run) dispensa o autor.');
+
+            return self::FAILURE;
+        }
 
         if (is_string($email = $this->option('author'))) {
             $author = User::query()->where('email', $email)->first();
@@ -83,34 +93,17 @@ class ImportFeatureFollowups extends Command
             return self::FAILURE;
         }
 
-        $counts = DB::transaction(function () use ($entries, $catalog, $record, $author): array {
-            $counts = ['created' => 0, 'updated' => 0, 'kept' => 0];
-
-            foreach ($entries as $id => $entry) {
-                $values = array_diff_key($entry, ['id' => true]);
-
-                // Uma linha que entretanto passou a constar do catálogo: quem a descreve é ele.
-                if ($catalog->find((string) $id) !== null) {
-                    $values = array_diff_key($values, array_flip(self::IDENTITY));
-                }
-
-                $existing = FeatureFollowup::query()->where('feature_id', $id)->first();
-
-                if ($values === [] || ($existing !== null && (! $this->option('overwrite') || ! $this->differs($existing, $values)))) {
-                    $counts['kept']++;
-
-                    continue;
-                }
-
-                $counts[$existing === null ? 'created' : 'updated']++;
-
-                if (! $this->option('dry-run')) {
-                    $record->handle((string) $id, $values, $author);
-                }
+        try {
+            $counts = DB::transaction(fn (): array => $this->apply($entries, $catalog, $record, $author));
+        } catch (ValidationException $invalid) {
+            foreach ($invalid->validator->errors()->all() as $error) {
+                $this->error($error);
             }
 
-            return $counts;
-        });
+            $this->error('Nada foi gravado.');
+
+            return self::FAILURE;
+        }
 
         $this->info(($this->option('dry-run') ? 'Ensaio, nada gravado. ' : '')
             ."Novos: {$counts['created']}. Atualizados: {$counts['updated']}. Sem alteração: {$counts['kept']}.");
@@ -118,11 +111,111 @@ class ImportFeatureFollowups extends Command
         return self::SUCCESS;
     }
 
+    /**
+     * Dentro da transação: decide linha a linha, com a linha bloqueada, e valida o que ficaria
+     * gravado (o registo existente com os valores do ficheiro por cima), não só o ficheiro.
+     *
+     * @param  array<string, array<string, mixed>>  $entries
+     * @return array{created: int, updated: int, kept: int}
+     */
+    private function apply(array $entries, FeatureCatalog $catalog, RecordFeatureFollowup $record, ?User $author): array
+    {
+        $counts = ['created' => 0, 'updated' => 0, 'kept' => 0];
+        $dryRun = (bool) $this->option('dry-run');
+
+        foreach ($entries as $id => $entry) {
+            $id = (string) $id;
+            $inCatalog = $catalog->find($id) !== null;
+            $values = array_diff_key($entry, ['id' => true]);
+
+            // Uma linha que entretanto passou a constar do catálogo: quem a descreve é ele.
+            if ($inCatalog) {
+                $values = array_diff_key($values, array_flip(self::IDENTITY));
+            }
+
+            // `null` na situação é o mesmo que omiti-la: fica a que está gravada.
+            if (($values['decision_state'] ?? null) === null) {
+                unset($values['decision_state']);
+            }
+
+            // Sem nada a gravar. Um id fora do catálogo e sem registo segue, para ser recusado.
+            if ($values === [] && ($inCatalog || FeatureFollowup::query()->where('feature_id', $id)->exists())) {
+                $counts['kept']++;
+
+                continue;
+            }
+
+            $created = $dryRun
+                ? ! FeatureFollowup::query()->where('feature_id', $id)->exists()
+                : $record->claim($id);
+            $existing = FeatureFollowup::query()->where('feature_id', $id)->lockForUpdate()->first();
+
+            if (! $created && $existing !== null && (! $this->option('overwrite') || ! $this->differs($existing, $values))) {
+                $counts['kept']++;
+
+                continue;
+            }
+
+            $this->validateResult($id, $values, $created ? null : $existing, $inCatalog);
+            $counts[$created ? 'created' : 'updated']++;
+
+            if (! $dryRun) {
+                $record->handle($id, $values, $author);
+            }
+        }
+
+        return $counts;
+    }
+
+    /** @param  array<string, mixed>  $values */
+    private function validateResult(string $id, array $values, ?FeatureFollowup $existing, bool $inCatalog): void
+    {
+        $rules = (new UpdateFeatureFollowupRequest)->rules();
+        $stored = [];
+
+        foreach ([...self::IDENTITY, ...array_keys($rules)] as $field) {
+            $stored[$field] = $field === 'review_on' ? $existing?->review_on?->toDateString() : $existing?->getAttribute($field);
+        }
+
+        $result = $values + $stored;
+        $result['decision_state'] ??= 'none';
+
+        // Fora do catálogo, quem cria (ou mantém) a linha tem de a descrever.
+        if (! $inCatalog && ($existing === null || $existing->name !== null)) {
+            $rules += $this->identityRules('required');
+        }
+
+        $validator = Validator::make($result, $rules);
+
+        if ($validator->fails()) {
+            $missing = ! $inCatalog && $existing === null && array_intersect_key($values, array_flip(self::IDENTITY)) === [];
+
+            throw ValidationException::withMessages(['entrada' => $missing
+                ? "{$id}: não está no catálogo nem tem registo; para o criar indique name, area e development."
+                : "{$id}: ".implode(' ', $validator->errors()->all())]);
+        }
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function identityRules(string $presence): array
+    {
+        return [
+            'name' => [$presence, 'string', 'max:160'],
+            'area' => [$presence, 'string', 'max:80'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'development' => [$presence, Rule::in(array_keys(FeatureCatalog::DEVELOPMENT))],
+        ];
+    }
+
     /** @return list<string> */
     private function problems(mixed $entry, FeatureCatalog $catalog): array
     {
-        if (! is_array($entry) || ! is_string($entry['id'] ?? null) || preg_match('/^[a-z0-9-]{1,80}$/', $entry['id']) !== 1) {
+        if (! is_array($entry) || ! is_string($entry['id'] ?? null) || preg_match('/^[a-z0-9-]{1,80}\z/', $entry['id']) !== 1) {
             return ['sem um id válido.'];
+        }
+
+        if (in_array($entry['id'], self::RESERVED_IDS, true)) {
+            return ["o id «{$entry['id']}» está reservado."];
         }
 
         $rules = (new UpdateFeatureFollowupRequest)->rules();
@@ -132,24 +225,22 @@ class ImportFeatureFollowups extends Command
             return ['campos desconhecidos: '.implode(', ', $unknown).'.'];
         }
 
-        // Um texto vazio não é «sem valor»: as regras deixavam-no passar e seria gravado.
-        $empty = array_keys(array_filter($entry, fn (mixed $value): bool => $value === ''));
+        // Um texto vazio, ou só de espaços, não é «sem valor»: as regras deixavam-no passar.
+        $empty = array_keys(array_filter($entry, fn (mixed $value): bool => is_string($value) && trim($value) === ''));
 
         if ($empty !== []) {
             return ['campos vazios (omitir ou usar null): '.implode(', ', $empty).'.'];
         }
 
+        // Aqui só formas e vocabulários; o que tem de estar completo vê-se no resultado (`validateResult`).
+        $rules['decision_state'] = ['nullable', Rule::in(array_keys(FeatureFollowup::DECISIONS))];
+        $rules['reason'] = ['nullable', 'string', 'max:1000'];
+
         if ($catalog->find($entry['id']) === null) {
-            $rules += [
-                'name' => ['required', 'string', 'max:160'],
-                'area' => ['required', 'string', 'max:80'],
-                'description' => ['nullable', 'string', 'max:500'],
-                'development' => ['required', Rule::in(array_keys(FeatureCatalog::DEVELOPMENT))],
-            ];
+            $rules += array_map(fn (array $field): array => ['nullable', ...array_slice($field, 1)], $this->identityRules('nullable'));
         }
 
-        // Sem situação escrita é «sem decisão registada».
-        return array_values(Validator::make($entry + ['decision_state' => 'none'], $rules)->errors()->all());
+        return array_values(Validator::make($entry, $rules)->errors()->all());
     }
 
     /** @param  array<string, mixed>  $values */

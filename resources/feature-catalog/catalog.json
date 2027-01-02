@@ -1062,8 +1062,7 @@
                     "config": "lapis.legal.higher_education_effective_from"
                 },
                 {
-                    "type": "open_until",
-                    "config": "lapis.higher_education.experimental_until"
+                    "type": "higher_education_period"
                 }
             ],
             "route": "higher-education.activation.store",
@@ -1151,8 +1150,7 @@
             ],
             "gates": [
                 {
-                    "type": "days",
-                    "config": "lapis.higher_education.conclusion_days"
+                    "type": "conclusion_days"
                 }
             ],
             "route": null,
@@ -1411,14 +1409,7 @@
             "depends_on": [],
             "gates": [
                 {
-                    "type": "value",
-                    "config": "lapis.support.github.token",
-                    "label": "Credencial"
-                },
-                {
-                    "type": "value",
-                    "config": "lapis.support.github.repository",
-                    "label": "Repositório"
+                    "type": "github_export"
                 }
             ],
             "route": "admin.support.export",
@@ -1710,10 +1701,6 @@
             "docs": [],
             "depends_on": [],
             "gates": [
-                {
-                    "type": "open_until",
-                    "config": "billing.founder.deadline"
-                },
                 {
                     "type": "founder_places"
                 }

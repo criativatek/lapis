@@ -132,7 +132,7 @@ class AdminFeatureController extends Controller
      * As alterações ao acompanhamento desta funcionalidade, da mais recente para a mais antiga.
      * São linhas da plataforma (sem organização), por isso o âmbito de organização não se aplica.
      *
-     * @return list<array{at: string, author: string|null, version: string|null, changes: list<array{field: string, before: string|null, after: string|null}>}>
+     * @return list<array{at: string, author: string|null, by_command: bool, version: string|null, changes: list<array{field: string, before: string|null, after: string|null}>}>
      */
     private function history(string $feature): array
     {
@@ -154,7 +154,6 @@ class AdminFeatureController extends Controller
             'decision_state' => ['Situação', FeatureFollowup::DECISIONS],
             'reason_category' => ['Tipo de motivo', FeatureFollowup::REASONS],
             'reason' => ['Justificação', []],
-            'owner_label' => ['Responsável', []],
             'priority' => ['Prioridade', FeatureFollowup::PRIORITIES],
             'next_step' => ['Próximo passo', []],
             'review_on' => ['Reapreciação', []],
@@ -173,9 +172,14 @@ class AdminFeatureController extends Controller
                 $changes[] = ['field' => 'Notas', 'before' => null, 'after' => null];
             }
 
+            if (($event->properties['owner_changed'] ?? false) === true) {
+                $changes[] = ['field' => 'Responsável', 'before' => null, 'after' => null];
+            }
+
             return [
                 'at' => $event->created_at->toIso8601String(),
                 'author' => $authors[$event->causer_id] ?? null,
+                'by_command' => ($event->properties['by_command'] ?? false) === true,
                 'version' => $event->properties['version'] ?? null,
                 'changes' => $changes,
             ];

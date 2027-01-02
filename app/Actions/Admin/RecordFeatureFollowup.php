@@ -14,18 +14,16 @@ use Illuminate\Support\Facades\DB;
  */
 class RecordFeatureFollowup
 {
+    private const NOT_COPIED = ['notes' => true, 'owner_label' => true];
+
     public function __construct(private AuditLog $audit) {}
 
     /** @param  array<string, string|null>  $values */
     public function handle(string $featureId, array $values, ?User $author): FeatureFollowup
     {
         return DB::transaction(function () use ($featureId, $values, $author): FeatureFollowup {
-            $followup = FeatureFollowup::query()->where('feature_id', $featureId)->lockForUpdate()->first();
-
-            if ($followup === null) {
-                $followup = new FeatureFollowup(['decision_state' => 'none']);
-                $followup->feature_id = $featureId;
-            }
+            $this->claim($featureId);
+            $followup = FeatureFollowup::query()->where('feature_id', $featureId)->lockForUpdate()->firstOrFail();
 
             $before = $this->snapshot($followup);
             $followup->fill($values);
@@ -43,15 +41,28 @@ class RecordFeatureFollowup
                 [
                     'feature' => $featureId,
                     'version' => (string) config('app.version'),
-                    // As notas são texto livre e o trilho não se apaga: fica só que mudaram.
-                    'before' => array_diff_key(array_intersect_key($before, array_flip($changed)), ['notes' => true]),
-                    'after' => array_diff_key(array_intersect_key($after, array_flip($changed)), ['notes' => true]),
+                    // O trilho não se apaga: do texto das notas e do responsável fica só que mudaram.
+                    'before' => array_diff_key(array_intersect_key($before, array_flip($changed)), self::NOT_COPIED),
+                    'after' => array_diff_key(array_intersect_key($after, array_flip($changed)), self::NOT_COPIED),
                     'notes_changed' => in_array('notes', $changed, true),
+                    'owner_changed' => in_array('owner_label', $changed, true),
+                    ...($author === null ? ['by_command' => true] : []),
                 ],
             );
 
             return $followup;
-        });
+        }, 3);
+    }
+
+    /**
+     * Garante que a linha existe, sem rebentar se outra gravação a criar ao mesmo tempo. Devolve se
+     * foi esta chamada que a criou.
+     */
+    public function claim(string $featureId): bool
+    {
+        return FeatureFollowup::query()->insertOrIgnore([
+            'feature_id' => $featureId, 'decision_state' => 'none', 'created_at' => now(), 'updated_at' => now(),
+        ]) === 1;
     }
 
     /** @return array<string, string|null> */

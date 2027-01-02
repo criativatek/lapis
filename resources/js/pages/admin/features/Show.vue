@@ -54,6 +54,7 @@ const props = defineProps<{
     history: {
         at: string;
         author: string | null;
+        by_command: boolean;
         version: string | null;
         changes: {
             field: string;
@@ -345,6 +346,8 @@ function when(iso: string): string {
                     >Última gravação: {{ when(followup.updated_at)
                     }}<template v-if="followup.updated_by">
                         por {{ followup.updated_by }}</template
+                    ><template v-else-if="history[0]?.by_command">
+                        (carregado por comando, sem autor)</template
                     >.</template
                 >
                 <template v-else>Ainda sem registo.</template>
@@ -386,6 +389,9 @@ function when(iso: string): string {
                 </label>
                 <label class="text-sm">
                     Responsável
+                    <span class="text-muted-foreground"
+                        >(papel ou equipa, nunca o nome de uma pessoa)</span
+                    >
                     <Input
                         v-model="form.owner_label"
                         class="mt-1"
@@ -480,7 +486,10 @@ function when(iso: string): string {
                 <li v-for="(entry, index) in history" :key="index">
                     <div class="text-xs text-muted-foreground">
                         {{ when(entry.at) }} ·
-                        {{ entry.author ?? 'Autor removido'
+                        {{
+                            entry.by_command
+                                ? 'Carregado por comando, sem autor'
+                                : (entry.author ?? 'Autor removido')
                         }}<template v-if="entry.version">
                             · versão {{ entry.version }}</template
                         >
@@ -494,8 +503,16 @@ function when(iso: string): string {
                         class="break-words"
                     >
                         <span class="font-medium">{{ change.field }}:</span>
-                        <template v-if="change.field === 'Notas'"
-                            >alteradas</template
+                        <template
+                            v-if="
+                                change.field === 'Notas' ||
+                                change.field === 'Responsável'
+                            "
+                            >{{
+                                change.field === 'Notas'
+                                    ? 'alteradas'
+                                    : 'alterado'
+                            }}</template
                         >
                         <template v-else>
                             {{

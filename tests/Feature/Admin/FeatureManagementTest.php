@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Actions\Admin\RecordFeatureFollowup;
 use App\Models\AuditEvent;
 use App\Models\CapabilityGrant;
 use App\Models\FeatureFollowup;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Support\FeatureCatalog\FeatureStatusResolver;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -451,6 +453,179 @@ class FeatureManagementTest extends TestCase
         return $path;
     }
 
+    private ?string $importer = null;
+
+    private function importer(): string
+    {
+        return $this->importer ??= $this->admin()->email;
+    }
+
+    /** @param  array<int, array<string, mixed>>  $features */
+    private function import(array $features, bool $overwrite = false): int
+    {
+        return Artisan::call('lapis:feature-catalog:import-followups', ['file' => $this->seedFile($features), '--author' => $this->importer(), '--overwrite' => $overwrite]);
+    }
+
+    private function auditCount(): int
+    {
+        return AuditEvent::query()->withoutGlobalScope('organization')->where('event', 'admin.feature_followup_updated')->count();
+    }
+
+    #[Test]
+    public function overwriting_cannot_leave_a_suspension_without_its_reason(): void
+    {
+        $this->assertSame(0, $this->import([['id' => 'sala-de-aula', 'decision_state' => 'suspended', 'reason' => 'Aguarda ensaio']]));
+
+        $this->assertSame(1, $this->import([['id' => 'sala-de-aula', 'reason' => null]], overwrite: true));
+        $this->assertSame('Aguarda ensaio', FeatureFollowup::query()->value('reason'));
+
+        // Situação omitida ou `null`: fica a gravada.
+        $this->assertSame(0, $this->import([['id' => 'sala-de-aula', 'decision_state' => null, 'next_step' => 'Rever']], overwrite: true));
+        $this->assertSame(['suspended', 'Rever'], [FeatureFollowup::query()->value('decision_state'), FeatureFollowup::query()->value('next_step')]);
+
+        // Mudar a situação para suspensa aproveita a justificação já gravada.
+        $this->assertSame(0, $this->import([['id' => 'sala-de-aula', 'decision_state' => 'abandoned']], overwrite: true));
+        $this->assertSame(1, $this->import([['id' => 'aulas-sumarios', 'decision_state' => 'abandoned']], overwrite: true));
+        $this->assertSame(1, FeatureFollowup::count());
+    }
+
+    #[Test]
+    public function blank_or_malformed_values_are_refused_with_a_message(): void
+    {
+        foreach ([['review_on' => ' '], ['next_step' => "  \t "], ['review_on' => '31/12/2027'], ['review_on' => 20271231]] as $bad) {
+            $this->assertSame(1, $this->import([['id' => 'sala-de-aula', ...$bad]]));
+            $this->assertStringContainsString('Nada foi gravado', Artisan::output());
+        }
+
+        $this->assertSame(0, FeatureFollowup::count());
+    }
+
+    #[Test]
+    public function only_a_dry_run_goes_without_an_author(): void
+    {
+        $file = $this->seedFile([['id' => 'sala-de-aula', 'next_step' => 'x']]);
+
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file])->assertFailed();
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file, '--dry-run' => true])->assertSuccessful();
+        $this->assertSame(0, FeatureFollowup::count());
+    }
+
+    #[Test]
+    public function a_record_without_author_is_told_apart_from_a_removed_author(): void
+    {
+        app(RecordFeatureFollowup::class)->handle('sala-de-aula', ['next_step' => 'x'], null);
+        $author = $this->admin();
+        app(RecordFeatureFollowup::class)->handle('sala-de-aula', ['next_step' => 'y'], $author);
+
+        $this->actingAs($this->admin())->get('/admin/features/sala-de-aula')->assertInertia(
+            fn (AssertableInertia $page) => $page->where('history.0.by_command', false)->where('history.1.by_command', true)->where('history.1.author', null),
+        );
+    }
+
+    #[Test]
+    public function reserved_and_malformed_ids_are_refused(): void
+    {
+        foreach (['export', "sala-de-aula\n"] as $id) {
+            $this->assertSame(1, $this->import([['id' => $id, 'name' => 'x', 'area' => 'y', 'development' => 'study']]), $id);
+        }
+
+        $this->assertSame(0, FeatureFollowup::count());
+    }
+
+    #[Test]
+    public function overwriting_a_line_outside_the_catalogue_needs_only_the_follow_up_fields(): void
+    {
+        $this->assertSame(1, $this->import([['id' => 'ideia-ficticia', 'next_step' => 'x']], overwrite: true));
+        $this->assertStringContainsString('para o criar indique name, area e development', Artisan::output());
+
+        $this->assertSame(0, $this->import([['id' => 'ideia-ficticia', 'name' => 'Ideia', 'area' => 'Avaliação', 'development' => 'study']]));
+        $this->assertSame(0, $this->import([['id' => 'ideia-ficticia', 'next_step' => 'Avaliar']], overwrite: true));
+        $this->assertSame(['Ideia', 'Avaliar'], [FeatureFollowup::query()->value('name'), FeatureFollowup::query()->value('next_step')]);
+
+        // Nem por `null` se apaga o que descreve a linha.
+        $this->assertSame(1, $this->import([['id' => 'ideia-ficticia', 'name' => null]], overwrite: true));
+        $this->assertSame('Ideia', FeatureFollowup::query()->value('name'));
+    }
+
+    #[Test]
+    public function the_person_in_charge_is_not_copied_into_the_audit_trail(): void
+    {
+        $this->actingAs($this->admin())->put('/admin/features/sala-de-aula/followup', $this->followup(['owner_label' => 'Equipa de ensaio']));
+
+        $event = AuditEvent::query()->withoutGlobalScope('organization')->where('event', 'admin.feature_followup_updated')->sole();
+        $this->assertTrue($event->properties['owner_changed']);
+        $this->assertStringNotContainsString('Equipa de ensaio', (string) json_encode($event->properties));
+        $this->get('/admin/features/sala-de-aula')->assertInertia(fn (AssertableInertia $page) => $page->where('history.0.changes.0.field', 'Responsável'));
+    }
+
+    /** Mete uma linha na tabela no instante anterior à primeira inserção, como faria outro pedido. */
+    private function raceTheFirstInsert(): void
+    {
+        $done = false;
+        DB::beforeExecuting(function (string $sql) use (&$done): void {
+            if (! $done && str_starts_with($sql, 'insert') && str_contains($sql, 'feature_followups')) {
+                $done = true;
+                DB::table('feature_followups')->insert(['feature_id' => 'sala-de-aula', 'decision_state' => 'none', 'next_step' => 'De outro pedido', 'created_at' => now(), 'updated_at' => now()]);
+            }
+        });
+    }
+
+    #[Test]
+    public function a_simultaneous_first_save_does_not_break(): void
+    {
+        $this->raceTheFirstInsert();
+
+        $this->actingAs($this->admin())->put('/admin/features/sala-de-aula/followup', $this->followup(['next_step' => 'Deste']))
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(['Deste'], FeatureFollowup::query()->pluck('next_step')->all());
+    }
+
+    #[Test]
+    public function the_import_never_overwrites_a_record_created_meanwhile(): void
+    {
+        $this->importer();
+        $this->raceTheFirstInsert();
+
+        $this->assertSame(0, $this->import([['id' => 'sala-de-aula', 'next_step' => 'Do ficheiro']]));
+        $this->assertSame('De outro pedido', FeatureFollowup::query()->value('next_step'));
+        $this->assertSame(0, $this->auditCount());
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function badDates(): array
+    {
+        return [
+            'colaboração' => ['lapis.legal.personal_collaboration_effective_from', 'pesquisa-colegas-nome', '2020-01-01 '],
+            'partilha' => ['lapis.legal.material_sharing_effective_from', 'partilha-materiais', '1/1/2020'],
+            'superior, textos' => ['lapis.legal.higher_education_effective_from', 'superior-autoativacao', '2020-01-01T00:00'],
+            'superior, período' => ['lapis.higher_education.experimental_until', 'superior-autoativacao', '2027-13-01'],
+            'fundador' => ['billing.founder.deadline', 'condicao-fundador', 'trinta de março'],
+            'área experimental' => ['lapis.experimental_areas.accompaniment.until', 'ee-inclusao', '31/08/2027'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('badDates')]
+    public function a_date_the_application_rejects_shows_as_off_and_invalid(string $key, string $feature, string $value): void
+    {
+        config([
+            'lapis.personal_collaboration_enabled' => true,
+            'lapis.material_sharing_enabled' => true,
+            'lapis.higher_education.self_service_enabled' => true,
+            'lapis.higher_education.experimental_until' => '2099-08-31',
+            'lapis.legal.higher_education_effective_from' => '2020-01-01',
+            'lapis.legal.colleague_search_effective_from' => '2020-01-01',
+            'lapis.experimental_areas.accompaniment.activation' => 'self_service',
+            $key => $value,
+        ]);
+
+        $status = $this->statusFor($feature);
+
+        $this->assertSame('off', $status['state']);
+        $this->assertStringContainsString('data inválida', $status['explanation']);
+    }
+
     #[Test]
     public function the_local_file_brings_decisions_and_what_is_not_in_the_application(): void
     {
@@ -481,15 +656,15 @@ class FeatureManagementTest extends TestCase
     public function importing_again_changes_nothing_and_never_overwrites_unless_asked(): void
     {
         $file = $this->seedFile([['id' => 'sala-de-aula', 'next_step' => 'Do ficheiro']]);
-        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file])->assertSuccessful();
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file, '--author' => $this->importer()])->assertSuccessful();
         FeatureFollowup::query()->update(['next_step' => 'Escrito no Backoffice']);
 
-        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file])->assertSuccessful();
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file, '--author' => $this->importer()])->assertSuccessful();
         $this->assertSame('Escrito no Backoffice', FeatureFollowup::query()->value('next_step'));
         $this->assertSame(1, AuditEvent::query()->withoutGlobalScope('organization')->where('event', 'admin.feature_followup_updated')->count());
 
-        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file, '--overwrite' => true])->assertSuccessful();
-        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file, '--overwrite' => true])->assertSuccessful();
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file, '--overwrite' => true, '--author' => $this->importer()])->assertSuccessful();
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file, '--overwrite' => true, '--author' => $this->importer()])->assertSuccessful();
         $this->assertSame('Do ficheiro', FeatureFollowup::query()->value('next_step'));
         $this->assertSame(2, AuditEvent::query()->withoutGlobalScope('organization')->where('event', 'admin.feature_followup_updated')->count());
     }
@@ -502,7 +677,7 @@ class FeatureManagementTest extends TestCase
             ['id' => 'aulas-sumarios', 'name' => 'Só descrição', 'area' => 'Aulas', 'development' => 'study'],
         ]);
 
-        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file])->assertSuccessful();
+        $this->artisan('lapis:feature-catalog:import-followups', ['file' => $file, '--author' => $this->importer()])->assertSuccessful();
 
         $followup = FeatureFollowup::query()->sole();
         $this->assertSame(['sala-de-aula', null, 'Ensaiar'], [$followup->feature_id, $followup->name, $followup->next_step]);
@@ -513,8 +688,8 @@ class FeatureManagementTest extends TestCase
     {
         $good = ['id' => 'sala-de-aula', 'next_step' => 'x'];
 
-        foreach ([['id' => 'sala-de-aula', 'priority' => ''], ['id' => 'aulas-sumarios', 'review_on' => ''], ['id' => 'sem-nome-nem-catalogo'], ['id' => 'aulas-sumarios', 'decision_state' => 'suspended'], ['id' => 'aulas-sumarios', 'coluna' => 'x']] as $bad) {
-            $this->artisan('lapis:feature-catalog:import-followups', ['file' => $this->seedFile([$good, $bad])])->assertFailed();
+        foreach ([['id' => 'aulas-sumarios', 'priority' => ''], ['id' => 'aulas-sumarios', 'review_on' => ''], ['id' => 'sem-nome-nem-catalogo'], ['id' => 'aulas-sumarios', 'decision_state' => 'suspended'], ['id' => 'aulas-sumarios', 'coluna' => 'x']] as $bad) {
+            $this->artisan('lapis:feature-catalog:import-followups', ['file' => $this->seedFile([$good, $bad]), '--author' => $this->importer()])->assertFailed();
         }
 
         $this->artisan('lapis:feature-catalog:import-followups', ['file' => $this->seedFile([$good]), '--author' => 'ninguem@exemplo.test'])->assertFailed();

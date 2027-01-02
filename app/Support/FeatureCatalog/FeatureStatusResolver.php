@@ -2,19 +2,25 @@
 
 namespace App\Support\FeatureCatalog;
 
+use App\Actions\Support\ExportIssueToGithub;
 use App\Models\Module;
 use App\Models\Plan;
 use App\Services\Ai\AiExternalCommunication;
 use App\Services\Ai\Budget\AiBudgetSettings;
 use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Services\Ai\Gateway\AiUseCase;
+use App\Services\Ai\Personal\PersonalAi;
+use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Commercial\FounderAvailability;
 use App\Support\ExperimentalAreas\ExperimentalArea;
 use App\Support\ExperimentalAreas\ExperimentalAreas;
 use App\Support\HigherEducation\ExperimentalPeriod;
+use App\Support\HigherEducation\RestrictedConclusion;
 use App\Support\HigherEducation\SelfService;
 use App\Support\Legal\PrivacyVersion;
+use App\Support\Sharing\MaterialSharing;
 use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -61,6 +67,8 @@ class FeatureStatusResolver
         private readonly AiExternalCommunication $aiCommunication,
         private readonly AiBudgetSettings $aiBudget,
         private readonly FounderAvailability $founder,
+        private readonly PersonalAi $personalAi,
+        private readonly ExportIssueToGithub $githubExport,
     ) {}
 
     /** @return Status */
@@ -247,25 +255,26 @@ class FeatureStatusResolver
     private function evaluate(array $gate): GateResult
     {
         return match ($gate['type']) {
-            'switch' => config($gate['config'] ?? '') === true
+            'switch' => $this->switchedOn((string) ($gate['config'] ?? ''))
                 ? new GateResult(GateResult::PASS, 'Interruptor do servidor ligado.', switchedOn: true)
                 : new GateResult(GateResult::CLOSED, 'Interruptor do servidor desligado.'),
             'value' => filled(config($gate['config'] ?? ''))
                 ? new GateResult(GateResult::PASS, 'Configurado no servidor: '.($gate['label'] ?? 'valor').'.')
                 : new GateResult(GateResult::CLOSED, 'Por configurar no servidor: '.($gate['label'] ?? 'valor').'.'),
-            'days' => (int) config($gate['config'] ?? '') > 0
+            'conclusion_days' => RestrictedConclusion::days() > 0
                 ? new GateResult(GateResult::PASS, 'Período configurado.', switchedOn: true)
                 : new GateResult(GateResult::CLOSED, 'Sem período configurado (zero dias).'),
             'all_or_list' => $this->allOrList($gate),
             'higher_education_real_data' => $this->higherEducationRealData(),
             'legal_date' => $this->legalDate((string) ($gate['config'] ?? '')),
-            'open_until' => $this->openUntil((string) ($gate['config'] ?? '')),
+            'higher_education_period' => $this->higherEducationPeriod(),
+            'github_export' => $this->githubExport->isConfigured()
+                ? new GateResult(GateResult::PASS, 'Exportação para o rastreador configurada no servidor.')
+                : new GateResult(GateResult::CLOSED, 'Exportação para o rastreador por configurar no servidor.'),
             'higher_education_conditions' => PrivacyVersion::higherEducationConditionsDate() !== null
                 ? new GateResult(GateResult::PASS, 'Condições do Ensino Superior publicadas.')
                 : new GateResult(GateResult::CLOSED, 'Condições do Ensino Superior ainda não publicadas.'),
-            'founder_places' => $this->founder->isOpen()
-                ? new GateResult(GateResult::PASS, 'Há lugares e o prazo não terminou.')
-                : new GateResult(GateResult::CLOSED, 'Sem lugares disponíveis ou prazo terminado.'),
+            'founder_places' => $this->founderPlaces(),
             'ai_engine' => $this->aiEngine(),
             'ai_feature' => $this->aiFeature((string) ($gate['use_case'] ?? '')),
             'module' => isset($gate['action'])
@@ -280,7 +289,7 @@ class FeatureStatusResolver
     /** @param  Gate  $gate */
     private function allOrList(array $gate): GateResult
     {
-        if (config($gate['config'] ?? '') === true) {
+        if ($this->switchedOn((string) ($gate['config'] ?? ''))) {
             return new GateResult(GateResult::PASS, 'Aberta a todas as contas.', switchedOn: true);
         }
 
@@ -308,38 +317,90 @@ class FeatureStatusResolver
             : new GateResult(GateResult::CLOSED, 'Fechada: interruptor do servidor desligado e sem contas escolhidas.');
     }
 
-    private function date(string $key): ?CarbonImmutable
+    /**
+     * O interruptor, lido pela função da aplicação quando há uma; senão, como a aplicação o lê: um
+     * booleano de configuração. A partilha de materiais lê só a sua chave: a exigência da
+     * colaboração entre contas é uma dependência do catálogo, para se ver quando está ligada sem ela.
+     */
+    private function switchedOn(string $key): bool
+    {
+        return match ($key) {
+            'lapis.personal_collaboration_enabled' => PersonalCollaboration::enabled(),
+            'lapis.higher_education.self_service_enabled' => SelfService::switchedOn(),
+            'lapis.ai.personal.enabled' => $this->personalAi->enabled(),
+            'lapis.ai.personal.providers.openrouter.enabled' => $this->personalAi->providerEnabled('openrouter'),
+            default => (bool) config($key),
+        };
+    }
+
+    /**
+     * Uma data escrita na configuração que a aplicação não aceita. É a mesma leitura estrita da
+     * aplicação (`PrivacyVersion::dayStart`): para ela, é como se não houvesse data.
+     */
+    private function invalidDate(string $key): bool
     {
         $value = config($key);
 
-        if (! is_string($value) || preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $value, $parts) !== 1
-            || ! checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
-            return null;
-        }
-
-        return CarbonImmutable::createFromFormat('!Y-m-d', substr($value, 0, 10), self::TIMEZONE);
+        return filled($value) && (! is_string($value) || PrivacyVersion::dayStart($value) === null);
     }
 
+    /** As datas legais: quem diz se já vigoram é a aplicação; aqui só se escolhe a frase. */
     private function legalDate(string $key): GateResult
     {
-        $date = $this->date($key);
+        $inForce = match ($key) {
+            'lapis.legal.personal_collaboration_effective_from' => fn (): bool => PrivacyVersion::describesPersonalCollaboration(),
+            'lapis.legal.colleague_search_effective_from' => fn (): bool => PrivacyVersion::describesColleagueSearch(),
+            'lapis.legal.material_sharing_effective_from' => fn (): bool => MaterialSharing::legalInForce(),
+            'lapis.legal.higher_education_effective_from' => fn (): bool => PrivacyVersion::describesHigherEducation(),
+            default => null,
+        };
+
+        if ($inForce === null) {
+            return new GateResult(GateResult::UNKNOWN, 'Por confirmar: data legal sem verificação automática.');
+        }
+
+        if ($this->invalidDate($key)) {
+            return new GateResult(GateResult::CLOSED, 'Desligada (data inválida): a data de entrada em vigor dos textos está mal escrita no servidor.');
+        }
+
+        $value = config($key);
+        $date = is_string($value) ? PrivacyVersion::dayStart($value) : null;
 
         return match (true) {
             $date === null => new GateResult(GateResult::CLOSED, 'Textos legais sem data de entrada em vigor.'),
-            $date->isAfter(CarbonImmutable::now(self::TIMEZONE)) => new GateResult(GateResult::SCHEDULED, 'Textos legais em vigor a partir de '.$date->format('d/m/Y').'.', $date),
-            default => new GateResult(GateResult::PASS, 'Textos legais em vigor desde '.$date->format('d/m/Y').'.'),
+            $inForce() => new GateResult(GateResult::PASS, 'Textos legais em vigor desde '.$date->format('d/m/Y').'.'),
+            $date->isFuture() => new GateResult(GateResult::SCHEDULED, 'Textos legais em vigor a partir de '.$date->format('d/m/Y').'.', $date),
+            default => new GateResult(GateResult::CLOSED, 'Textos legais ainda não em vigor.'),
         };
     }
 
-    private function openUntil(string $key): GateResult
+    private function higherEducationPeriod(): GateResult
     {
-        $date = $this->date($key);
+        $key = 'lapis.higher_education.experimental_until';
+        $until = ExperimentalPeriod::endsAt(self::TIMEZONE);
 
-        return match (true) {
-            $date === null => new GateResult(GateResult::CLOSED, 'Sem data de fim definida, por isso fechada.'),
-            $date->endOfDay()->isPast() => new GateResult(GateResult::CLOSED, 'Terminou a '.$date->format('d/m/Y').'.'),
-            default => new GateResult(GateResult::PASS, 'Aberta até '.$date->format('d/m/Y').'.'),
-        };
+        if ($until !== null) {
+            return new GateResult(GateResult::PASS, 'Aberta até '.$until->setTimezone(self::TIMEZONE)->format('d/m/Y').'.');
+        }
+
+        return new GateResult(GateResult::CLOSED, match (true) {
+            $this->invalidDate($key) => 'Desligada (data inválida): a data de fim está mal escrita no servidor.',
+            blank(config($key)) => 'Sem data de fim definida, por isso fechada.',
+            default => 'A experimentação terminou.',
+        });
+    }
+
+    private function founderPlaces(): GateResult
+    {
+        try {
+            $open = $this->founder->isOpen();
+        } catch (InvalidFormatException) {
+            return new GateResult(GateResult::CLOSED, 'Desligada (data inválida): o prazo está mal escrito no servidor.');
+        }
+
+        return $open
+            ? new GateResult(GateResult::PASS, 'Há lugares e o prazo não terminou.')
+            : new GateResult(GateResult::CLOSED, 'Sem lugares disponíveis ou prazo terminado.');
     }
 
     private function aiEngine(): GateResult
@@ -351,8 +412,8 @@ class FeatureStatusResolver
             return new GateResult(GateResult::CLOSED, 'A IA da plataforma está desligada ou sem fornecedor aprovado e credencial.');
         }
 
-        // Sem orçamento mensal, o razão do orçamento recusa os pedidos das contas normais.
-        return ($this->aiBudget->monthlyMicros() ?? 0) > 0
+        // Sem orçamento mensal, câmbio ou sobretaxa, o razão do orçamento recusa os pedidos das contas normais.
+        return ($this->aiBudget->monthlyMicros() ?? 0) > 0 && $this->aiBudget->usdToEur() !== null && $this->aiBudget->surchargePercent() !== null
             ? new GateResult(GateResult::PASS, 'IA da plataforma ativa, com fornecedor, credencial e orçamento definidos.')
             : new GateResult(GateResult::CLOSED, 'A IA da plataforma não tem orçamento mensal definido.');
     }
@@ -425,7 +486,7 @@ class FeatureStatusResolver
             return new GateResult(GateResult::PASS, "Fora dos planos: ativação pelo próprio professor em contas pessoais até {$date}.", plans: []);
         }
 
-        $from = $this->date('lapis.legal.higher_education_effective_from');
+        $from = PrivacyVersion::higherEducationDate();
 
         return $accounts === 0 && $from !== null && $from->isFuture()
             ? new GateResult(GateResult::SCHEDULED, 'Ativação pelo próprio professor a partir de '.$from->format('d/m/Y').'.', $from, plans: [])
@@ -458,7 +519,10 @@ class FeatureStatusResolver
         }
 
         if (! $area->isOpen(self::TIMEZONE)) {
+            $until = config("lapis.experimental_areas.{$area->key()}.until");
+
             $why = match (true) {
+                filled($until) && $area->configuredEnd(self::TIMEZONE) === null => 'Desligada (data inválida): a data de fim está mal escrita no servidor.',
                 $area->activation() === ExperimentalArea::OFF => 'Área experimental desligada no servidor.',
                 $area->endsAt(self::TIMEZONE) === null => 'Área experimental sem data de fim em vigor.',
                 default => 'Área experimental à espera dos textos legais.',

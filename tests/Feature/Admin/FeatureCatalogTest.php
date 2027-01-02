@@ -113,4 +113,15 @@ class FeatureCatalogTest extends TestCase
 
         $this->assertDoesNotMatchRegularExpression('/DEC-|[\w.+-]+@[\w-]+\.\w+|€/iu', $text);
     }
+
+    #[Test]
+    public function the_guide_describes_only_what_exists(): void
+    {
+        $guide = (string) file_get_contents(base_path('docs/gestao-de-funcionalidades.md'));
+
+        // Repositório público: nada sobre o que está por vir.
+        $this->assertDoesNotMatchRegularExpression('/por fazer|em breve|no futuro/iu', $guide);
+        // O catálogo só admite o que existe no código.
+        $this->assertStringContainsString('`development` (`integrated` ou `partial`)', $guide);
+    }
 }
