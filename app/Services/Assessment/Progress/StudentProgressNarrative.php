@@ -56,7 +56,7 @@ class StudentProgressNarrative
     {
         $value = Phrase::resultPercentage($progress['headline']['value'] ?? null);
         $label = (string) ($progress['reading']['label'] ?? 'Média Ponderada');
-        // «Faltou» da MESMA leitura que o valor mostra (D-6, DEC-RESP-20261225-L): o 0 % de quem faltou
+        // «Faltou» da MESMA leitura que o valor mostra (D-6): o 0 % de quem faltou
         // a tudo não é um 0 % de respostas em branco, e sem faltas a contar não é «sem resultados».
         $absent = ($progress['headline']['full_absence'] ?? null) !== null;
 

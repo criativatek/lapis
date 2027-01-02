@@ -1490,7 +1490,7 @@ const subtotalMeans = computed(
         ),
 );
 
-// D-6 (DEC-RESP-20261225-L): o 0 % de quem faltou a tudo conta na média da turma — também nesta média,
+// D-6: o 0 % de quem faltou a tudo conta na média da turma — também nesta média,
 // que só serve de referência às cores do total (não é mostrada nem segue para lado nenhum). Com as faltas
 // excluídas não há percentagem, e o aluno fica de fora, como no motor.
 const totalMean = computed(() => meanOf(props.students.map((student) => totalPercentExact(student))));

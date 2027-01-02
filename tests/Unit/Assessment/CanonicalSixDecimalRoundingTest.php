@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Assessment\CalculationEngineV11;
 
 /**
- * D-3 (DEC-RESP-20261225-L): o valor canónico do motor 1.2 arredonda a seis casas, a meio para
+ * D-3: o valor canónico do motor 1.2 arredonda a seis casas, a meio para
  * cima, em vez de truncar.
  *
  * A REFERÊNCIA «ANTES» É A CÓPIA CONGELADA DA v1.1. Sem bónus nem desconto, a v1.2 era igual à

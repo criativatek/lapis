@@ -129,7 +129,7 @@ class LapisCharacterTest extends TestCase
     }
 
     /**
-     * DEC-RESP-20261228-AH: sem escolha (NULL, ou um valor ilegível) é «Discreta»; as escolhas
+     * Sem escolha (NULL, ou um valor ilegível) é «Discreta»; as escolhas
      * expressas «Completa» e «Desligada» preservam-se e não são reescritas.
      *
      * @return array<string, array{string|null, string, bool}>

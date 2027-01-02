@@ -1,6 +1,6 @@
 /**
  * «Não aplicável», com o motivo — o par de `App\Domain\Assessment\NotApplicableReason`
- * (DEC-RESP-20261225-L, 13.6). O servidor decide o motivo; aqui só se diz. Mudar um é mudar o outro.
+ * (13.6). O servidor decide o motivo; aqui só se diz. Mudar um é mudar o outro.
  */
 export type NotApplicableReason = 'late_entry' | 'left' | 'not_attending' | 'teacher';
 

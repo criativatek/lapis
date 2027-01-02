@@ -174,7 +174,7 @@ const withBonus = [
 ];
 
 describe('instruments/Grid — percentage by points', () => {
-    // DEC-RESP-20261227-S: the classification of the element is the server's exact DECIMAL value.
+    // The classification of the element is the server's exact DECIMAL value.
     it('reads the classification of the element from the server, never re-dividing in floating point', () => {
         // 29/100*100 in JavaScript is 28.999999999999996, which the display cuts to «28,9 %»; the server says 29.000000.
         const wrapper = build({ counted: 29, possible: 100, percent_exact: '29.000000' }, [score(1, 'assessed', 14), score(2, 'assessed', 15)]);

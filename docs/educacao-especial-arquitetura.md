@@ -3,9 +3,8 @@
 Documento de trabalho da E13, pedido pelo
 [referencial funcional](educacao-especial-referencial-funcional.md) («Trabalho solicitado», ponto 4).
 Parte da [matriz de lacunas](educacao-especial-matriz-de-lacunas.md) e da
-[validação legislativa](educacao-especial-validacao-legislativa.md); o faseamento está no
-[roadmap](educacao-especial-roadmap.md) e o que precisa de aprovação em
-[decisões a aprovar](educacao-especial-decisoes.md).
+[validação legislativa](educacao-especial-validacao-legislativa.md); as decisões estão em
+[decisões](educacao-especial-decisoes.md).
 
 **Estatuto: APROVADA a 2026-12-09**, com os ajustamentos registados em
 [decisões aprovadas](educacao-especial-decisoes.md#decisões-aprovadas) e na secção 10 deste documento,
@@ -208,13 +207,12 @@ Requisitos de arquitetura, não uma lista de verificação final:
   **Estado da cifra (atualização de 2026-12-17, conferida no código).** O princípio acima vale para o que o
   módulo criou: `accompaniments` (finalidade e informação partilhada), objetivos do aluno e suas observações e
   revisões, caderno, perfil pedagógico, pedidos de colaboração e conteúdo das adaptações curriculares estão
-  cifrados por campo. **Continuam em claro**, por serem campos anteriores ao módulo e reutilizados por ele, o
-  `title`, a `description`, o `objective`, as designações de motivo e de estratégia e a `frequency` de uma
-  medida (`interventions`), as `notes` das suas revisões (`intervention_reviews`) e a `description` dos
-  registos pedagógicos (`evidence_records`). Uma medida ancorada num acompanhamento usa estes mesmos campos.
-  A extensão da cifra a estes campos **está em curso, noutra frente**; este documento não a dá por feita e
-  será atualizado quando houver versão publicada. Entretanto vale a regra de minimização: descrever
-  funcionamento, necessidades e estratégias, nunca diagnósticos.
+  cifrados por campo. Desde a 0.309.0 estão também cifrados os campos anteriores ao módulo e reutilizados por
+  ele: o `title`, a `description`, o `objective`, as designações de motivo e de estratégia, a `frequency` e o
+  indicador de uma medida (`interventions`), as `notes` das suas revisões (`intervention_reviews`) e a
+  `description` dos registos pedagógicos (`evidence_records`) — inventário em
+  [domain-model.md](domain-model.md) §10.26. Vale a regra de minimização: descrever funcionamento,
+  necessidades e estratégias, nunca diagnósticos.
 - **Minimização.** Os campos do acompanhamento pedem funcionamento, necessidades e estratégias — não
   diagnósticos. Não há campo clínico nem anexos clínicos na primeira versão.
 - **Revogação e história.** Início, fim e autor em todas as ligações.
@@ -261,8 +259,8 @@ Requisitos de arquitetura, não uma lista de verificação final:
 | O profissional passar a ler tudo o que a turma escreveu | Tabela de leitura por tipo; por omissão, não |
 | Um módulo paralelo de medidas, diário ou agenda | Extensão dos mecanismos existentes; fronteira de 4.1 |
 | Pressupostos legais não confirmados em código | Designações e listas no enquadramento versionado; nada do que falta regulamentar |
-| Texto sensível sem proteção | Cifra dos campos novos (os campos de medidas anteriores ao módulo ainda em claro: ver §6, «Estado da cifra»; extensão em curso); sem campos clínicos; avaliação de impacto: [aipd-dados-alunos.md](aipd-dados-alunos.md) |
-| Modelo institucional sem uso real | A primeira versão funciona por inteiro numa conta pessoal |
+| Texto sensível sem proteção | Texto livre sobre alunos cifrado em repouso (§6, «Estado da cifra»); sem campos clínicos; avaliação de impacto: [aipd-dados-alunos.md](aipd-dados-alunos.md) |
+| Dependência do modelo institucional | A primeira versão funciona por inteiro numa conta pessoal |
 | Dados novos fora da exportação e do encerramento | Entram nos três desde o primeiro incremento |
 
 ## 10. Ajustamentos da aprovação (2026-12-09)

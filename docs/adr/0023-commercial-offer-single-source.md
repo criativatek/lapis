@@ -27,7 +27,7 @@
 
 Não há período de tolerância. Se vier a ser decidido um, é uma regra em `FounderStanding`.
 
-## Preservação do compromisso anterior (decisão do responsável, 27/12/2026)
+## Preservação do compromisso anterior (27/12/2026)
 
 A página anterior anunciava «29,90 € / ano» sem o limitar ao primeiro ano. Decidido:
 

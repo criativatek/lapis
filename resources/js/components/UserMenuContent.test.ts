@@ -72,8 +72,8 @@ vi.mock('@/components/UserInfo.vue', () => ({
 
 const user: User = {
     id: 1,
-    name: 'Nelson Matias',
-    email: 'nelson@example.test',
+    name: 'Joana Ribeiro',
+    email: 'joana@example.test',
     email_verified_at: '2026-08-01T00:00:00Z',
     created_at: '2026-08-01T00:00:00Z',
     updated_at: '2026-08-01T00:00:00Z',

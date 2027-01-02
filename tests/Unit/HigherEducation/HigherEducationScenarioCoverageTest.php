@@ -25,8 +25,8 @@ use PHPUnit\Framework\TestCase;
  * - `superior-caracterizacao`: fixa o comportamento ATUAL onde ele diverge do
  *   esperado ou onde a regra ainda não foi validada; o comentário diz o
  *   esperado. NÃO é uma validação pedagógica: muda quando a decisão for tomada.
- * - `superior-decisao-humana`: o resultado depende de uma decisão do
- *   responsável do produto ou do docente que ainda não existe.
+ * - `superior-decisao-humana`: o resultado depende de uma decisão de produto
+ *   ou do docente que ainda não existe.
  *
  * As regras de duas unidades curriculares concretas não se generalizam às
  * restantes. Os cenários que o motor não suporta, ou que são de infraestrutura

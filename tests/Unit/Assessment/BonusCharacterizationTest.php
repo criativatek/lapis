@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Os seis casos caracterizados antes da regra (frente lapis-31, 23/12/2026), agora a
- * afirmar a regra do motor v1.2 (adenda definitiva; DEC-RESP-20261224-C e -D).
+ * afirmar a regra do motor v1.2 (adenda definitiva).
  *
  * Até à v1.1 o bónus passava dos 100 %, transitava para outros elementos do mesmo domínio
  * e contava com as questões obrigatórias por decidir, e um desconto levava o domínio abaixo
@@ -145,7 +145,7 @@ class BonusCharacterizationTest extends TestCase
     public function um_desconto_ja_nao_leva_o_dominio_abaixo_de_zero(): void
     {
         // Item de «desconto» (bónus de cotação 0) com −5 e as questões a 0. v1.1: −25 %.
-        // Agora: «Uma penalização nunca pode originar uma classificação inferior a zero.» (DEC-D, B1).
+        // Agora: «Uma penalização nunca pode originar uma classificação inferior a zero.» (B1).
         $domains = $this->domains([
             $this->item(1, 'Q1', '10', '0', self::ESCRITA),
             $this->item(1, 'Q2', '10', '0', self::ESCRITA),

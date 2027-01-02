@@ -69,7 +69,7 @@ function onBodyKeydown(event: KeyboardEvent): void {
 
         <div class="grid gap-2">
             <Label :for="`${idPrefix}-body`">Registo</Label>
-            <!-- Orientação discreta (decisão do responsável, 23/12): o caderno
+            <!-- Orientação discreta: o caderno
                  é da turma como grupo; o que é sobre um aluno tem lugar próprio. -->
             <p :id="`${idPrefix}-body-hint`" class="text-xs text-muted-foreground" data-testid="notebook-individual-hint">
                 Utilize este espaço para registos gerais da turma. Para observações individuais sobre um aluno, utilize os Registos ou o Caderno do aluno.

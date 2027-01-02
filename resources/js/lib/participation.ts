@@ -1,5 +1,5 @@
 /**
- * O estado de participação «faltou a tudo» (DEC-RESP-20261224-G), tal como o servidor o diz
+ * O estado de participação «faltou a tudo», tal como o servidor o diz
  * (App\Services\Assessment\FullAbsence): só existe quando houve falta integral. Aqui só se escreve.
  */
 export type FullAbsenceState = 'absent' | 'absent_justified';

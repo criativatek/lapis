@@ -1,6 +1,6 @@
 # Sala de Aula (experimental, desligada)
 
-O ecrã que o professor projeta na aula: temporizador, leitura individual, ambientes, frases, sinal sonoro e cortina. **Está desligado por omissão** (`CLASSROOM_ENABLED`, `config('lapis.classroom.enabled')`). Ligá-lo num ambiente é uma decisão do responsável, não um passo técnico.
+O ecrã que o professor projeta na aula: temporizador, leitura individual, ambientes, frases, sinal sonoro e cortina. **Está desligado por omissão** (`CLASSROOM_ENABLED`, `config('lapis.classroom.enabled')`). Ligá-lo num ambiente exige aprovação expressa, não é só um passo técnico.
 
 ## Ensaio individual
 

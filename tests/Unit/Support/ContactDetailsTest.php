@@ -88,7 +88,7 @@ class ContactDetailsTest extends TestCase
             'Ex.ma' => ['Ex.ma Senhora'],
             'Ex.mos' => ['Ex.mos Senhores'],
             'Ex.mas' => ['Ex.mas Senhoras'],
-            'Sec.Dr.' => ['Escola Sec.Dr. Correia Mateus'],
+            'Sec.Dr.' => ['Escola Sec.Dr. Fulano de Tal'],
             'Prof.Dr.' => ['Prof.Dr. Silva'],
             'Esc.Sec.' => ['Esc.Sec. de Leiria'],
             'Av.da' => ['Av.da Liberdade'],

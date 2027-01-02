@@ -81,8 +81,7 @@ frase «Acedem a estes indicadores apenas as pessoas…», acrescentar:
 > registo de sessão já descrito em «Dados técnicos», não cria nenhum registo novo e não
 > guarda histórico: deixa de mostrar a sessão quando ela expira.
 
-Sem alterar `PrivacyVersion` (a validação jurídica das métricas continua pendente —
-docs/legal.md pendência 12; quem decide a versão é o utilizador).
+Sem alterar `PrivacyVersion` (quem decide a versão é o utilizador).
 
 ### Testes
 

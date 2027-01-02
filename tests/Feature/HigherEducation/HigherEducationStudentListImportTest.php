@@ -522,7 +522,7 @@ class HigherEducationStudentListImportTest extends TestCase
         $this->assertStringContainsString('Há 2 fichas com o número M001', $conflicting);
     }
 
-    /** Deixa o docente apenas como observador da unidade (decisão do responsável sobre privacidade). */
+    /** Deixa o docente apenas como observador da unidade (regra de privacidade). */
     private function observeOnly(string $classUlid): void
     {
         $classId = $this->inTenant($this->heOrganization, fn () => SchoolClass::query()->where('ulid', $classUlid)->firstOrFail()->id);

@@ -24,7 +24,7 @@ Lê-os — aqui fica só o essencial para uma sessão.
 | Document | What it is |
 |---|---|
 | `docs/product-direction.md` | Approved strategic direction (personal + institutional models, authorship, profiles, navigation, setup). Read the matching section before specifying anything in those areas. |
-| `docs/product-direction.md` §0 | **Product phase (pre-commercial launch).** Usage, adoption and retention figures are not commercial KPIs and do not set strategic priorities; read before using usage data to justify cutting or pausing a feature. |
+| — | **Usage data is not a commercial indicator.** Do not use usage, adoption or retention figures to justify cutting or pausing a feature; see internal documentation. |
 | `docs/educacao-especial-referencial-funcional.md` | **Permanent strategic reference for Educação Especial e Inclusão (EE01–EE24).** Read before any work or architectural decision touching special education, inclusion, measures/adaptations, specialised support, collaboration between professionals or pedagogical continuity. A reference, not a rigid spec; never edit the original text. |
 
 ## Stack

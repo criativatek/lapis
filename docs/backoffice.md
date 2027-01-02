@@ -16,8 +16,8 @@ recebe **403** — o acesso exige a flag `is_platform_admin`.
 Não há UI para o primeiro admin (ovo-e-galinha) — faz-se por comando, no servidor:
 
 ```bash
-php artisan lapis:make-admin pedro@exemplo.com      # concede
-php artisan lapis:make-admin pedro@exemplo.com --revoke   # revoga
+php artisan lapis:make-admin admin@exemplo.com      # concede
+php artisan lapis:make-admin admin@exemplo.com --revoke   # revoga
 ```
 
 Em produção corre-se via plink (ver [deployment.md](deployment.md)):
@@ -414,9 +414,7 @@ ponderação em [usage-insights.md](usage-insights.md); desenho técnico em
 - **Agregação a cada 15 minutos** (`usage:aggregate`); o painel diz a hora da
   última. **Conservação proposta:** eventos 35 dias (agregados ou não), agregados
   por pessoa 180 dias (`usage:prune`, de hora a hora).
-- **Em produção a recolha está ligada desde 2026-10-16** (verificado a
-  2026-12-03). Numa instalação nova nasce desligada até à decisão de ativação
-  ([usage-insights-decisions.md](usage-insights-decisions.md)); o painel di-lo e
+- **Estado da recolha.** Numa instalação nova nasce desligada; o painel di-lo e
   não há sinais. Liga-se e desliga-se só com
   `php artisan lapis:usage-collection start|stop --operator=<email>` (auditado
   na plataforma; `status` só lê), com efeito imediato. O primeiro `start` é

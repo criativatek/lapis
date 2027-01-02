@@ -38,8 +38,8 @@ const notHeldOptions = {
 };
 
 const lessons = [
-    { ulid: 'l-1', date: '11/11/2026', time: '10:30', context_label: '7.º C', outcome: 'taught', outcome_label: 'Lecionada', lesson_number: 34, closed_by: 'Nelson Matias', can_annul: true },
-    { ulid: 'l-2', date: '09/11/2026', time: '08:30', context_label: '7.º C', outcome: 'not_held', outcome_label: 'Aula não realizada', lesson_number: null, closed_by: 'Nelson Matias', can_annul: false },
+    { ulid: 'l-1', date: '11/11/2026', time: '10:30', context_label: '7.º C', outcome: 'taught', outcome_label: 'Lecionada', lesson_number: 34, closed_by: 'Joana Ribeiro', can_annul: true },
+    { ulid: 'l-2', date: '09/11/2026', time: '08:30', context_label: '7.º C', outcome: 'not_held', outcome_label: 'Aula não realizada', lesson_number: null, closed_by: 'Joana Ribeiro', can_annul: false },
 ];
 
 function mountPage(extra: Record<string, unknown> = {}) {
@@ -68,7 +68,7 @@ describe('Retificações — aulas fechadas', () => {
         expect(rows).toHaveLength(2);
         expect(rows[0].text()).toContain('Lecionada');
         expect(rows[0].text()).toContain('34');
-        expect(rows[0].text()).toContain('Nelson Matias');
+        expect(rows[0].text()).toContain('Joana Ribeiro');
         expect(rows[0].find('[data-testid="annul-lesson"]').exists()).toBe(true);
         expect(rows[1].find('[data-testid="annul-lesson"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('Sumário');

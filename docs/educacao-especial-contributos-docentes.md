@@ -2,14 +2,14 @@
 
 Registo permanente dos contributos recebidos diretamente de docentes sobre o seu trabalho
 quotidiano. Complementa o [referencial funcional](educacao-especial-referencial-funcional.md), que
-não é alterado, e alimenta o [roadmap](educacao-especial-roadmap.md).
+não é alterado.
 
 Cada contributo tem três partes, que se mantêm separadas:
 
 | Parte | O que é |
 |---|---|
 | **Contributo** | O que a docente disse, registado de forma anonimizada. Não se reescreve nem se interpreta. |
-| **Decisão do responsável do produto** | O que foi aprovado a partir do contributo. |
+| **Decisão de produto** | O que foi aprovado a partir do contributo. |
 | **Proposta de implementação** | Como se pensa responder, no código e no roadmap. Pode mudar. |
 
 Os contributos são anonimizados: não se regista o nome, a escola nem qualquer dado de alunos.
@@ -75,7 +75,7 @@ importância.
 - Possibilidade futura de obter respostas sobre Educação Especial, considerando a legislação e os
   procedimentos do respetivo agrupamento.
 
-### 1.2 Decisões do responsável do produto (2026-12-09)
+### 1.2 Decisões de produto (2026-12-09)
 
 1. **Sínteses de avaliação passam a P0**: são essenciais à primeira versão pedagogicamente completa do
    Acompanhamento. Primeira versão **sem IA**, sobre o motor de relatórios existente, editável e
@@ -140,9 +140,8 @@ importância.
 
 ### 1.4 Estado (2026-12-10)
 
-Os passos 1 a 7 do [ajustamento do roadmap](educacao-especial-roadmap.md) estão implementados em `main`, da
-0.233.0 à 0.238.0. **Ainda não estão disponíveis a utilizadores reais**: o módulo «Acompanhamento» está fora
-dos planos e só se abre por concessão.
+Os passos 1 a 7 do ajustamento estão implementados em `main`, da
+0.233.0 à 0.238.0. O módulo «Acompanhamento» está fora dos planos e abre-se por concessão.
 
 | Passo | Versão | Onde |
 |---|---|---|
@@ -154,9 +153,7 @@ dos planos e só se abre por concessão.
 | 6. Continuidade pedagógica | 0.237.0; regras de continuidade na 0.238.0 | §10.19 |
 | 7. Caderneta partilhada, pedidos de colaboração e recursos | 0.238.0 | §10.22–§10.24 |
 
-Do contributo ficam por fazer: os contactos dos encarregados de educação (proposta em §10.20), as terapias e
-intervenções técnicas (só preparadas), os avisos ativos de revisão, a consulta de documentos oficiais e os
-relatórios de diagnóstico (fora desta fase) e o assistente especializado (evolução futura).
+As terapias e intervenções técnicas ficam só preparadas. Orientação interna: documentação privada.
 
 ---
 
@@ -178,7 +175,7 @@ Dificuldades encontradas por uma professora de Educação Especial em validaçã
 4. **Medidas e adaptações.** O separador lista as medidas, mas não deixava começar uma: era preciso saber
    que o registo se faz na ficha de cada aluno.
 
-### 2.2 Decisões do responsável do produto (2026-12-12)
+### 2.2 Decisões de produto (2026-12-12)
 
 As quatro intervenções foram aprovadas.
 
@@ -229,7 +226,7 @@ Inclusão», sobre a forma como as medidas e as adaptações se escolhem e se le
 4. **Nas medidas já registadas não se via a referência legal**, e misturava-se a medida legal com o que se
    escreveu para o aluno (estratégia, adaptações em aula).
 
-### 3.2 Decisões do responsável do produto (2026-12-13)
+### 3.2 Decisões de produto (2026-12-13)
 
 Aprovado, com prioridade sobre o resto do planeamento:
 
@@ -273,7 +270,7 @@ Inclusão», sobre a escolha de medidas.
 Em Estratégias e Medidas, ao selecionar uma medida, a página salta para «Raciocínio pedagógico» e é preciso voltar
 atrás a cada escolha.
 
-### 4.2 Decisões do responsável do produto (2026-12-14)
+### 4.2 Decisões de produto (2026-12-14)
 
 Aprovado, com prioridade. Escolher e retirar medidas deixa a opção onde estava no ecrã, com o rato, o toque e o
 teclado, na turma e no acompanhamento, e permite escolher várias seguidas sem perder o que está preenchido. O
@@ -297,7 +294,7 @@ Inclusão», sobre o horário semanal.
 
 O horário semanal deve ser interativo: marcar e consultar a partir da própria grelha.
 
-### 5.2 Decisões do responsável do produto (2026-12-14)
+### 5.2 Decisões de produto (2026-12-14)
 
 Aprovado para a **0.267.0**:
 
@@ -331,7 +328,7 @@ organização da área e o fluxo do trabalho diário.
 6. Horário → sumário → diário de intervenção, sem registos automáticos nem duplicação.
 7. Analisar o separador «Objetivos» antes de decidir a sua designação.
 
-### 6.2 Decisões do responsável do produto (2026-12-19)
+### 6.2 Decisões de produto (2026-12-19)
 
 Aprovado em duas intervenções: **A** (consulta e navegação: pontos 1 a 4) e **B** (fluxo de trabalho: pontos 5 a 7).
 Avançar diretamente com o que se faz com os mecanismos existentes; alterações estruturais, modelos de dados novos ou

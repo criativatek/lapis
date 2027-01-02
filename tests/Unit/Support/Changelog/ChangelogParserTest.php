@@ -284,9 +284,9 @@ class ChangelogParserTest extends TestCase
 
         ### Alterado
         - **«Faltou» completo (D-6)**: aparece na narrativa (#493, #498).
-        - **«Faltou» dito à parte do resultado** (B2, DEC-RESP-20261224-G): nos Resultados.
+        - **«Faltou» dito à parte do resultado** (B2, DEC-RESP-20000101-A): nos Resultados.
         - **3.ª pessoa** na página da aula (DT-16, continuação da #460; ainda há mensagens por rever).
-        - A margem e o piso aprovados (DEC-RESP-20261224-C e -D); a explicação diz o aplicado.
+        - A margem e o piso aprovados (DEC-RESP-20000101-B e -C); a explicação diz o aplicado.
         - Cancelar uma importação descarta os dados; seguimento da #404.
         - O motor expõe só uma contagem nova, `accumulated_students_with_result`. Não muda fórmulas.
         - **A análise de uma cópia** (`data_imports.canonical_snapshot`) fica cifrada.
@@ -404,8 +404,8 @@ class ChangelogParserTest extends TestCase
     {
         $entries = (new ChangelogParser)->parse(base_path('CHANGELOG.md'), 30);
 
-        // A turma de demonstração e os novos registos do professor passaram a estar ligados em produção na 0.335.2
-        // (decisão do responsável de 27/12/2026): a turma de demonstração deixa de constar da lista do que está
+        // A turma de demonstração e os novos registos do professor passaram a estar ligados em produção na 0.335.2:
+        // a turma de demonstração deixa de constar da lista do que está
         // desligado. Os nomes internos dos registos («Fase 1 dos registos», «esquema 57») continuam proibidos.
         foreach ($entries as $entry) {
             foreach ($entry->sections as $section) {

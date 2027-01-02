@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-07-17
-- **Deciders:** Pedro Alves (product owner), com análise técnica assistida
+- **Deciders:** responsável técnico, com análise técnica assistida
 
 ## Context
 

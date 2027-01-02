@@ -8,8 +8,7 @@
 // instruments) e App\Services\Reporting\ClassDocuments\InstrumentGrid.
 //
 // O QUE É E O QUE NÃO É ESTÁ DITO POR EXTENSO DE PROPÓSITO. A «Classificação» é a
-// do elemento — pontuação obtida sobre a cotação aplicável (DEC-RESP-20261227-S,
-// docs/adr/0022) —, e um gráfico factual não é uma interpretação: quem espera
+// do elemento — pontuação obtida sobre a cotação aplicável (docs/adr/0022) —, e um gráfico factual não é uma interpretação: quem espera
 // «análise» deste documento precisa de saber que ela é outra coisa, do plano Pro.
 
 return [

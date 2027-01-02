@@ -22,8 +22,7 @@ use Illuminate\Support\Collection;
  * OS ELEMENTOS DE AVALIAÇÃO DE UMA TURMA, aluno a aluno, com o resultado que
  * cada um deu — o terceiro nível do Quadro Síntese (§11).
  *
- * O RESULTADO DE UM ELEMENTO É A CLASSIFICAÇÃO DO ELEMENTO (DEC-RESP-20261227-S,
- * docs/adr/0022): a pontuação obtida sobre a cotação aplicável, pela fonte única
+ * O RESULTADO DE UM ELEMENTO É A CLASSIFICAÇÃO DO ELEMENTO (docs/adr/0022): a pontuação obtida sobre a cotação aplicável, pela fonte única
  * `InstrumentPointsSummary::figureFor()` — o mesmo número que a grelha e
  * «Resultados» mostram, com a regra de faltas do perfil, os «não aplicável» fora
  * do denominador e a regra do bónus do motor. Não é a média ponderada dos

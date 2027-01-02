@@ -484,7 +484,7 @@ describe('Estatística: «Faltou» no mapa, no eixo e no aluno, pela leitura em 
     });
 });
 
-// D-6 (DEC-RESP-20261225-L): o N de quem faltou, à parte do resultado, com as contas do servidor.
+// D-6: o N de quem faltou, à parte do resultado, com as contas do servidor.
 describe('Estatística: quantos faltaram', () => {
     const withSummary = (extra: Record<string, number>) => {
         const stats = statistics(true);

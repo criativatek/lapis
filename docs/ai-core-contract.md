@@ -290,7 +290,7 @@ cinco alunos por trás. Ambos verificados no serviço (`ClassAnalyst::hasEnoughE
 **Secção «Comportamento e atitude» no relatório individual.** É um juízo sobre a
 conduta de um aluno concreto, com a observação livre do professor: não é
 reescrevível no relatório individual (`SectionCatalogue::NOT_REWRITABLE_IN`,
-`isRewritableIn`), por decisão do responsável de 22/12/2026. No relatório de turma
+`isRewritableIn`), desde 22/12/2026. No relatório de turma
 descreve a turma e continua reescrevível. A decisão não se estende a outras secções.
 
 **Mensagem de informação insuficiente.** Quando um portão de evidência recusa, a

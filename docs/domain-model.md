@@ -312,7 +312,7 @@ nem `profile_version_coverage_rules`.
 
 ### 3.3 Regras de versionamento
 
-> **Princípio orientador (responsável, 27/12/2026, DEC-RESP-20261227-T):** as
+> **Princípio orientador (responsável, 27/12/2026):** as
 > evidências de avaliação (pontuação obtida, cotação, resposta registada) são
 > independentes dos critérios que as interpretam (domínios, pesos, alocações).
 > Reformular critérios — mesmo com instrumentos corrigidos — reinterpreta as
@@ -423,7 +423,7 @@ avaliação». São a mesma coisa.
   turma e das outras turmas da mesma disciplina onde o professor leciona (não as
   que só observa), na mesma organização.
   **Bónus no motor v1.2** (`CalculationEngine::VERSION`; adenda definitiva do
-  bónus e DEC-RESP-20261224-C/D). O limite é por aluno × elemento × domínio: o
+  bónus). O limite é por aluno × elemento × domínio: o
   bónus soma ao numerador, nunca ao denominador, e só até à margem
   (cotação normal aplicável − pontos normais obtidos). O excedente não passa a
   outro domínio, elemento ou momento, e vários bónus do mesmo domínio somam-se
@@ -496,7 +496,7 @@ arredondamento (§9). Grelha, Resultados, Pauta, Quadro Síntese, documentos e
 exportações leem as mesmas células calculadas; nenhum ecrã calcula por conta
 própria ([ADR-0004](adr/0004-pedagogical-calculation-rules.md)).
 
-### 6.0 A classificação de um elemento (DEC-RESP-20261227-S, [ADR-0022](adr/0022-classificacao-do-elemento-e-o-desempenho-demonstrado.md))
+### 6.0 A classificação de um elemento ([ADR-0022](adr/0022-classificacao-do-elemento-e-o-desempenho-demonstrado.md))
 
 **A classificação de um elemento de avaliação por pontos é o desempenho
 efetivamente demonstrado nele: pontuação obtida / cotação total aplicável × 100.**
@@ -736,7 +736,7 @@ erDiagram
 2. **Há um único ponto de arredondamento pedagógico**, na proposta, com o modo e
    as casas da versão do perfil. Entre a pontuação e a proposta, a única
    operação de precisão é a do valor canónico (a percentagem de cada domínio e a
-   global), guardado com seis casas: desde a D-3 (DEC-RESP-20261225-L) arredonda
+   global), guardado com seis casas: desde a D-3 arredonda
    a meio para cima a seis casas, em vez de truncar
    (`CalculationEngine::canonical()`). A mesma regra vale para os valores nesta
    unidade produzidos fora do motor: a média da avaliação contínua
@@ -1734,7 +1734,7 @@ meia-noite da organização, e um participante que sai «hoje» ainda está nas 
 idempotente) recusa mover o início para **depois** de uma sessão em que o aluno ficou registado sob esse
 profissional.
 
-**Decisões do responsável do produto (incremento D).** Quem acompanha **não** lê os próximos passos de
+**Decisões de produto (incremento D).** Quem acompanha **não** lê os próximos passos de
 outros autores, salvo marcados como partilhados; a sobreposição de duas atividades do mesmo professor
 continua **recusada** (só as aulas dão aviso); no encerramento de uma conta pessoal os textos eliminam-se e o
 esqueleto fica; o aviso de aula coincidente só cobre turmas que o professor leciona sem ser como
@@ -2378,11 +2378,11 @@ continua a custar uma consulta por turma do aluno.
 qualquer `AiContext` (`AccompanimentAiExclusionTest` cobre os dois serviços novos). Nada muda para os professores
 das turmas: não veem nenhuma das duas vistas.
 
-**Fora deste incremento:** contactos dos encarregados de educação (proposta em §10.20, por implementar);
-terapias e intervenções técnicas (tipo reservado em §10.20, por abrir); anexos, IA e qualquer partilha nova. As
+**Fora deste incremento:** contactos dos encarregados de educação;
+terapias e intervenções técnicas (tipo reservado em §10.20); anexos, IA e qualquer partilha nova. As
 atividades extraescolares e a leitura do horário curricular por quem acompanha foram decididas e estão em §10.20.
 
-### 10.19 Continuidade pedagógica (E13, EE19; ordem 6 do ajustamento de 2026-12-09)
+### 10.19 Continuidade pedagógica (E13, EE19)
 
 Quando um aluno muda de profissional — no fim de um acompanhamento, na mudança de ano ou por uma
 reatribuição —, quem o acompanha **hoje** encontra na ficha do aluno o que fica dos acompanhamentos
@@ -2519,24 +2519,6 @@ decidida **num só sítio**: a habilidade `reassign` de `AccompanimentPolicy` (q
 mesma regra das atribuições). Os controladores e a página não repetem a verificação (há um teste estrutural que o
 garante).
 
-*Proposta de delegação (não implementada).* Se uma escola pedir que outra pessoa reatribua:
-
-- **Quem pode receber:** um membro ativo da instituição, escolhido pelo responsável — na prática, o coordenador
-  da Educação Especial ou de uma equipa (EMAEI). Nunca um professor por ser titular de uma turma, e nunca numa
-  conta pessoal.
-- **O que recebe:** só atribuir, terminar e reatribuir acompanhamentos **e** escolher os apoios que passam. Não
-  recebe leitura do conteúdo dos acompanhamentos («gerir não é ler»), nem a gestão da equipa ou da organização.
-- **Como se concede:** pelo responsável, na gestão da equipa, como uma concessão própria com **prazo** (por
-  omissão até ao fim do ano letivo, renovável), guardada numa tabela de delegações (organização, membro,
-  competência, desde, até, quem concedeu, quando foi revogada e por quem). Não é um papel novo nem uma coluna no
-  membro.
-- **Como se revoga:** pelo responsável, a qualquer momento, com efeito imediato; e sozinha quando o prazo acaba ou
-  quando o membro sai da organização. Revogar não desfaz nenhuma atribuição feita.
-- **Auditoria:** `accompaniment.delegation_granted` / `_renewed` / `_revoked` (ids, prazo); e cada atribuição ou
-  reatribuição feita por delegação leva `via = delegation` com o id da delegação. Sem nomes nem texto.
-- **Onde muda o código:** só em `mayManageAssignments` (ou numa habilidade irmã que ela consulte), por isso as
-  rotas, os controladores e as páginas ficam iguais.
-
 **O que nunca passa** (`CONTINUITY_NEVER_TRANSFERRED`), numa reatribuição ou numa sucessão qualquer: lembretes
 pessoais, etiquetas pessoais, **rascunhos** de sínteses, o sumário das sessões e os próximos passos **não
 partilhados**, as notas sobre outros alunos, a finalidade escrita pelo profissional anterior. Nada disto muda de dono nem se copia; a finalidade e a informação partilhada
@@ -2559,17 +2541,15 @@ partilhado, os objetivos e as medidas pelas suas regras e as sínteses **finaliz
   adequadas. «Deixou de ser adequada» não conta.
 - *Apoios numa reatribuição.* Quem reatribui escolhe os apoios que passam (nenhum por omissão); a participação
   antiga termina com a história e o novo profissional recebe o aluno «por agendar» (acima).
-- *Delegação da reatribuição.* Fica com o responsável, numa só habilidade; a proposta de delegação está acima e
-  não se implementou.
+- *Delegação da reatribuição.* Fica com o responsável, numa só habilidade.
 - *A ligação `continued_from_goal_id` no backup pessoal.* Viaja desde o esquema v40 (acima e §10.21), sem
   referências inválidas nem duplicados no restauro.
 
 ### 10.20 Perfil pedagógico, atividades externas e horário curricular (E13, contributo 1, decisão 5 — continuação)
 
-Três decisões do responsável do produto (2026-12-10) sobre a ficha do aluno de §10.18: um **perfil pedagógico**
+Três decisões de produto (2026-12-10) sobre a ficha do aluno de §10.18: um **perfil pedagógico**
 do aluno, a lista das suas **atividades extraescolares** e a leitura do **horário curricular** por quem o
-acompanha. Uma quarta — os contactos dos encarregados de educação — fica **por implementar**, com a proposta no
-fim desta secção.
+acompanha. Os contactos dos encarregados de educação não se implementam.
 
 **O perfil pedagógico** (`student_pedagogical_profiles`, modelo `StudentPedagogicalProfile`). **Um por aluno**, da
 **organização** (não de uma turma): interesses e potencialidades, em texto livre **opcional** e **cifrado em
@@ -2656,42 +2636,6 @@ chave para `accompaniments`. A reversão recusa-se com perfis ou atividades grav
 **Backup v39**: ver `docs/backup-schema.md` — viajam só as partes que o exportador escreveu por último; restauram-se
 numa conta pessoal, para a mesma conta, nunca por cima de um perfil que lá esteja; numa instituição não.
 
-**Questões em aberto** (para decisão de produto):
-
-- Uma atividade retirada apaga-se. Se se quiser saber, depois, que atividades o aluno teve num ano, o perfil passa
-  a precisar de história (uma data de fim por atividade em vez de a apagar).
-- Os observadores das turmas não leem o perfil. Se a leitura sem escrita lhes servir, é uma linha nova da tabela
-  de leitura, não uma exceção na política.
-- Um professor de uma turma arquivada perde o acesso no dia em que a turma se arquiva; numa mudança de ano, o
-  perfil continua para os professores das turmas novas. Pode justificar-se um período de leitura depois do fim do
-  ano letivo.
-
-#### Contactos dos encarregados de educação — proposta
-
-**Não implementado.** O que se propõe, para decisão:
-
-- **Onde vive.** Uma tabela própria, `student_guardian_contacts`, da organização e do aluno (como o perfil, não da
-  turma): nome, relação com o aluno (lista fechada: mãe, pai, outro familiar, tutor legal, outro), telefone e
-  email, ambos opcionais, e uma indicação de contacto preferencial. Texto cifrado em repouso, como a identidade
-  do aluno (`student_identities`) — e, como ela, apagado com a identidade quando o aluno sai da organização ou a
-  conta pessoal encerra. Nunca dados de saúde, morada, situação familiar ou financeira.
-- **Quem lê.** Uma linha `GUARDIAN_CONTACTS` em `StudentReadingTable`: por omissão, **só quem acompanha hoje** o
-  aluno e o **diretor de turma** (que ainda não existe como papel — entraria com a delegação de competências do
-  incremento K). Os professores da turma, não: o contacto com a família faz-se pela escola. Quem escreve: o
-  responsável da organização (ou quem ele delegar), nunca qualquer membro. Cada consulta fica auditada (ids, sem
-  conteúdo), como a retificação de classificações.
-- **Texto legal.** A Política de Privacidade passa a descrever uma categoria nova de titulares — os encarregados
-  de educação — com a finalidade (comunicação sobre o acompanhamento do aluno), o fundamento (o da escola
-  enquanto responsável pelo tratamento, que a Lapispro trata como subcontratante numa instituição; numa conta
-  pessoal, o do próprio professor), o prazo de conservação e os direitos. O acordo de subcontratação acrescenta a
-  categoria. Numa conta pessoal o professor declara, ao registar o primeiro contacto, que tem fundamento para o
-  fazer.
-- **Exportação.** Não viaja no backup pessoal por omissão (são dados pessoais de terceiros que o professor não
-  precisa de levar para outra conta). Na exportação da instituição, sim, para a própria instituição.
-- **Conservação.** Enquanto o aluno estiver inscrito na organização; um ano letivo depois da saída, apaga-se (o
-  mesmo prazo que se decidir para a identidade do aluno, §11). Nunca em pesquisas, notificações, emails, títulos
-  de página nem `AiContext`.
-
 ### 10.21 Cifra dos relatórios
 
 O **conteúdo de todos os relatórios** guarda-se cifrado em repouso — os relatórios de turma, os derivados e as
@@ -2738,7 +2682,7 @@ da exportação pessoal; o restauro volta a cifrá-lo. Os ficheiros anteriores r
 
 ### 10.22 Caderneta pedagógica do aluno (contributo 1, decisão 6)
 
-Decisão do responsável do produto (2026-12-10; `docs/educacao-especial-contributos-docentes.md`, decisão 6 e a
+Decisão de produto (2026-12-10; `docs/educacao-especial-contributos-docentes.md`, decisão 6 e a
 «caderneta interna»): uma **caderneta pedagógica partilhada** por aluno — anotações rápidas de conquistas,
 dificuldades, estratégias úteis e observações, com autoria, data, contexto e permissões. **Distinta** do diário de
 intervenção (§10.12, sessões de apoio), do caderno da turma (§10.7, o grupo, privado do autor) e dos lembretes
@@ -2819,18 +2763,6 @@ entra em `SchoolClassHistory::RELATIONS`: uma turma com registos da caderneta no
 definitivo (como com o caderno da turma, eliminar a turma não apaga o que outro professor escreveu). **Backup v41**: ver
 `docs/backup-schema.md` — viajam os registos vivos do exportador; restauram-se numa conta pessoal, para a mesma conta,
 nunca em duplicado; um contexto que o destino não tem passa a «geral».
-
-**Questões em aberto** (para decisão de produto):
-
-- O âmbito lembrado é o do último registo criado **na organização**, para todos os alunos. Se se preferir um por
-  aluno (por exemplo, «Equipa de acompanhamento» só para os alunos que acompanho), é uma consulta diferente, sem
-  mudar o esquema.
-- Os observadores das turmas não leem a caderneta. Se a leitura sem escrita lhes servir, é uma linha nova da tabela
-  de leitura (por omissão, só `student_teachers`).
-- Um registo «Equipa de acompanhamento» sobre um aluno que ninguém acompanha hoje fica, por agora, só com o autor —
-  e passa a ser lido por quem vier a acompanhá-lo (a relação avalia-se na leitura). O formulário di-lo nesse caso;
-  se se preferir impedir a escolha, é uma regra de validação.
-- Pesquisa no texto: não existe (o texto é cifrado); os filtros são por tipo, autor e contexto.
 
 ### 10.23 Pedidos de colaboração (E14, primeira versão)
 
@@ -2958,7 +2890,7 @@ utilizador assumiu (`accepted`, `answered`) com o prazo nos próximos 7 dias ou 
 ainda abertos com o prazo ultrapassado —, nunca com alunos nem texto, também para quem pede a partir de uma
 turma e não acompanha ninguém (`CollaborationRequestAccess::deadlineCounts`).
 
-**Articulação com a avaliação (0.239.0)** (product-direction §1.3, ponto 5, e §1.6). O aviso de adaptações de um
+**Articulação com a avaliação (0.239.0)** (product-direction §1.3, ponto 5). O aviso de adaptações de um
 elemento de avaliação (formulário e grelha; `AssessmentAdaptations`, só designações) passa a poder trazer, por
 aluno com adaptações individuais, a ligação **«Pedir colaboração»** e o estado dos pedidos que **quem vê** já fez
 a partir desse elemento (`ElementCollaboration`).
@@ -3004,7 +2936,7 @@ ler, quem detinha a responsabilidade sem ter respondido deixa de ver.
 cifrado (`external`). O pedido nasce `prepared`; a página mostra o **texto preparado** (composto no navegador,
 sem IA, só com o que quem pede escreveu, `composeRequestText`) para copiar ou imprimir, e o seguimento marca-se à
 mão. **A aplicação não envia nada.** Numa instituição não há pedidos externos (decisão desta versão: a
-articulação interna é entre membros; ver «Questões em aberto»).
+articulação interna é entre membros).
 
 **Interface.** Separador «Pedidos» na área (Recebidos / Enviados; numa conta pessoal só a lista própria), com a
 fase de cada pedido em etiqueta e sem texto livre na lista; «Novo pedido» escolhe entre os alunos que quem pede
@@ -3158,28 +3090,6 @@ um aluno ou um pedido) e percorridas em `CollaborationRequestRouteMatrixTest` e,
 `/acompanhamento/alunos/{student}/pedidos…`) reencaminham para os novos, com os mesmos parâmetros (307 num
 pedido que não seja de leitura).
 
-**Questões em aberto** (para decisão de produto):
-
-- Um pedido a uma responsabilidade cujos detentores mudam depois de alguns se terem posto de fora pode ficar
-  aberto sem ninguém que lhe possa responder (até chegar um detentor novo ou quem pede o retirar), e um pedido já
-  fechado não reabre com um detentor novo. Pode preferir-se avisar quem pede no primeiro caso.
-- Pedidos externos numa instituição (por exemplo, a um serviço de fora da escola) não existem nesta versão.
-- O conteúdo do pedido não se edita depois de criado; acrescenta-se uma nota de seguimento, ou retira-se e
-  cria-se outro.
-- Prazos: desde a 0.239.0 o prazo é uma pendência derivada (etiqueta nas listas e no pedido, contagem na «Visão
-  geral»); continua **sem lembretes** — nada é enviado nem agendado.
-- A ligação de um pedido a uma medida ou a um elemento de avaliação não viaja no backup pessoal.
-- A sugestão a partir do elemento de avaliação só existe para as adaptações **individuais** de um aluno; uma
-  adaptação da turma inteira não sugere um pedido (decisão E14-8: o pedido é sempre sobre um aluno).
-- As ligações «Pedir colaboração» na ficha do aluno acompanhado e nas medidas do acompanhamento aparecem a
-  quem tem a área EE/Inclusão sem verificar a capacidade de iniciar pedidos: numa instituição sem
-  `collaboration_initiate` levam a uma recusa com o motivo. Pode preferir-se escondê-las.
-- A distribuição das duas capacidades pelos planos é a orientação comercial de 2026-12-12, declarada revisível.
-- O aviso de horário só aparece na página do pedido; a lista «Recebidos» não diz que um pedido coincide com o
-  horário de quem o lê. As sessões registadas fora do dia da atividade (reagendadas) não entram no aviso.
-- Um pedido sem momento nem prazo não tem lugar no calendário; os pedidos recebidos e ainda por assumir também
-  não (não são um compromisso de ninguém).
-
 ### 10.24 Banco de recursos e estratégias (E13, EE17, primeira versão)
 
 Uma **biblioteca pedagógica pessoal** de quem acompanha — estratégias, atividades, materiais, ligações e
@@ -3255,31 +3165,6 @@ emails, notificações, pesquisa global nem títulos de página («Biblioteca»)
 `.archived`, `.restored`, `.shared`, `.unshared`; `student_goal.resources_changed` (contagens acrescentadas e
 retiradas); nas sessões, a contagem `resources`. Rotas atrás de `module:accompaniment`, classificadas em
 `AccompanimentRoutesAreClassifiedTest`; a matriz dos atores está em `PedagogicalResourceRouteMatrixTest`.
-
-**Proposta (não implementada): biblioteca institucional curada.** Hoje a partilha é de pessoa para a escola, sem
-curadoria. Uma biblioteca institucional — a seleção que a escola recomenda — poderia assentar no que existe sem
-mudar a regra «nada privado se partilha sozinho»:
-
-- **Quem cura**: uma competência própria, `PedagogicalResourcePolicy::curate`, por omissão o responsável da
-  organização, delegável (como a atribuição de acompanhamentos, incremento K) a uma equipa (por exemplo, a EMAEI
-  ou a coordenação da Educação Especial).
-- **Como entra**: o autor **propõe** um recurso já partilhado; quem cura **aprova** ou **devolve** com uma nota.
-  A aprovação **copia** o recurso para um registo institucional (dono: a organização, com `approved_by`,
-  `approved_at` e a referência ao original), para que o autor possa continuar a editar o seu sem mudar o
-  aprovado; uma revisão do original propõe-se de novo.
-- **Leitura**: uma secção «Biblioteca da escola», só leitura para todos os membros, separada de «Partilhados na
-  escola»; as referências a um recurso aprovado sobrevivem à saída do autor.
-- **Fim de vida**: retirar da biblioteca institucional arquiva (nunca apaga), e o backup institucional — não o
-  pessoal — leva-a.
-
-**Questões em aberto** (para decisão de produto):
-
-- Os professores da turma não veem os recursos referidos num objetivo, mesmo partilhado («estratégias» partilhadas
-  são o texto do objetivo). Mostrar-lhes o título e a ligação dos recursos de um objetivo partilhado seria uma
-  linha nova de `StudentReadingTable`.
-- Quando um membro sai de uma instituição, os seus recursos partilhados continuam partilhados (com a autoria). Pode
-  preferir-se que deixem de o ser, ou que passem a uma biblioteca institucional curada.
-- O seletor oferece até 40 recursos por pesquisa; uma biblioteca grande pode pedir paginação.
 
 ### 10.25 Unificação de alunos (registos duplicados)
 

@@ -1618,7 +1618,7 @@ class InstrumentController extends Controller
      */
     protected function importableSourcesQuery(SchoolClass $class): Builder
     {
-        // DR-4, opção C (DEC-RESP-20261224-C): quem só observa uma turma consulta a grelha e os
+        // DR-4, opção C: quem só observa uma turma consulta a grelha e os
         // critérios, mas não copia os critérios de correção nem a estrutura elaborados por outro
         // professor. Só são fontes as turmas onde o utilizador leciona.
         return Instrument::query()

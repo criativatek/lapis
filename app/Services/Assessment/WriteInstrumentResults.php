@@ -194,7 +194,7 @@ class WriteInstrumentResults
             $this->note($sheet, $column + 2, self::HEADER_ROW, self::EXACT_VALUES_NOTE);
         }
 
-        // A classificação do elemento: pontuação obtida sobre a cotação aplicável (DEC-RESP-20261227-S).
+        // A classificação do elemento: pontuação obtida sobre a cotação aplicável.
         $this->text($sheet, $globalColumn, self::HEADER_ROW, self::ELEMENT_HEADING);
         // A1/N4: o ficheiro guarda o valor EXATO; o ecrã corta à primeira casa e o Excel ARREDONDA o que mostra.
         // Dito na própria folha, para 72,35 % lido como «72,4 %» no Excel não parecer outro número.

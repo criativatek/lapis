@@ -196,7 +196,7 @@ describe('assessments/Show — full absence', () => {
 });
 
 describe('assessments/Show — students the element does not cover', () => {
-    // 13.6 (DEC-RESP-20261225-L): «Não aplicável» com o motivo — o que o distingue do estado que o
+    // 13.6: «Não aplicável» com o motivo — o que o distingue do estado que o
     // professor marca numa célula é o motivo, não outra palavra.
     it.each([
         ['late_entry', 'Não aplicável — entrou depois'],

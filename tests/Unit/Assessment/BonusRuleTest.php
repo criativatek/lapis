@@ -16,9 +16,8 @@ use Tests\Support\Assessment\CalculationEngineV11;
 /**
  * A regra do bónus do motor v1.2: limitado por aluno × elemento × domínio.
  *
- * Fontes: a adenda definitiva do bónus (23/12), o desenho técnico
- * (lapis-preservation/bonus-limite-dominio-20261223/01-desenho-tecnico.md, exemplos A–L),
- * DEC-RESP-20261224-C (BONUS-1 a 3) e DEC-RESP-20261224-D (B1 a B4).
+ * Fontes: a adenda definitiva do bónus (23/12), o desenho técnico (exemplos A–L) e as
+ * regras BONUS-1 a 3 e B1 a B4.
  *
  * O motor é puro, por isso não há base de dados. Domínios: 1 = Escrita, 2 = Leitura.
  */
@@ -154,7 +153,7 @@ class BonusRuleTest extends TestCase
      */
     public static function bonus1(): iterable
     {
-        // DEC-C, BONUS-1, domínio de 20: pontuação / bónus / penalização → resultado.
+        // BONUS-1, domínio de 20: pontuação / bónus / penalização → resultado.
         yield '20/2/2 → 18' => ['20', '2', '-2', '90.000000'];
         yield '19/2/2 → 18' => ['19', '2', '-2', '90.000000'];
         yield '18/2/2 → 18' => ['18', '2', '-2', '90.000000'];
@@ -337,7 +336,7 @@ class BonusRuleTest extends TestCase
     #[Test]
     public function b1_piso_de_zero_por_aluno_elemento_e_dominio(): void
     {
-        // DEC-D, B1: «Uma penalização nunca pode originar uma classificação inferior a zero.»
+        // B1: «Uma penalização nunca pode originar uma classificação inferior a zero.»
         // Leitura em vigor (por confirmar): o piso aplica-se a cada elemento × domínio.
         // T1: 1/20 com −3 conta 0 (e não −2); T2: 10/20. Domínio: (0 + 10) / 40 = 25 %.
         // Com um piso só no agregado daria (−2 + 10) / 40 = 20 %: é este teste que muda.

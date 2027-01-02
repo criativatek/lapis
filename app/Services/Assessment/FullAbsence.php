@@ -6,7 +6,7 @@ use App\Domain\Assessment\ScoreInput;
 use App\Models\ResultState;
 
 /**
- * O ESTADO DE PARTICIPAÇÃO «faltou a tudo» (DEC-RESP-20261224-G), à parte do resultado.
+ * O ESTADO DE PARTICIPAÇÃO «faltou a tudo», à parte do resultado.
  *
  * A regra é uma só — InstrumentCompleteness::isFullAbsence, sobre as questões sem bónus — e aqui só
  * se escolhe sobre que questões se pergunta: o âmbito inteiro, um domínio ou um elemento. Não calcula

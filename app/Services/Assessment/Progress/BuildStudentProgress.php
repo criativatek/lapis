@@ -1093,7 +1093,7 @@ class BuildStudentProgress
 
     /**
      * The class's own recent avaliações, with one student's CLASSIFICATION OF
-     * THE ELEMENT in each (DEC-RESP-20261227-S): the points obtained over the
+     * THE ELEMENT in each: the points obtained over the
      * applicable cotação, by InstrumentPointsSummary — the figure the grid and
      * Resultados show — and never the weighted average of the domains. The
      * engine (ClassResultsCalculator) is still asked once per instrument, for

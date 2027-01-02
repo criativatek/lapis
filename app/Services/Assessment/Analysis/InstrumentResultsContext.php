@@ -28,8 +28,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Context A (design spec §2/§4): one instrument's results.
  *
- * THE «GLOBAL» DIMENSION IS THE CLASSIFICATION OF THE ELEMENT (DEC-RESP-20261227-S,
- * docs/adr/0022): the points obtained over the applicable cotação, × 100, read from
+ * THE «GLOBAL» DIMENSION IS THE CLASSIFICATION OF THE ELEMENT (docs/adr/0022): the points obtained over the applicable cotação, × 100, read from
  * `InstrumentPointsSummary` — the same figure the grid's «Pontuação obtida» and
  * «Avaliações» show. Every reader of this context (Resultados, its print, the grid
  * PDF and Excel, «Desde o início desta medida», the descriptive report and its

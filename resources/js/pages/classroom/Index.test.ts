@@ -1015,7 +1015,7 @@ describe('classroom/Index — a leitura alterada noutro dispositivo', () => {
     });
 });
 
-describe('classroom/Index — «Começar com» e «Guardado» (DEC-N)', () => {
+describe('classroom/Index — «Começar com» e «Guardado»', () => {
     const flush = async () => {
         for (let index = 0; index < 6; index++) {
             await nextTick();

@@ -1,7 +1,7 @@
 /**
  * OS PERCURSOS DE ENTRADA e a ligação discreta à turma de demonstração.
  *
- * Três percursos (decisão do responsável): «Experimentar com uma turma de
+ * Três percursos: «Experimentar com uma turma de
  * exemplo», «Começar com as minhas turmas» e «Explorar livremente». Só uma
  * conta NOVA os vê, no lugar natural do onboarding (o topo do Painel, onde
  * vivem os «Primeiros passos»). Uma conta que já trabalha não vê nada imposto:

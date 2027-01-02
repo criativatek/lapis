@@ -8,8 +8,7 @@ use App\Support\Retention\RetentionPolicy;
 use App\Support\Sharing\MaterialSharing;
 
 /**
- * ⚠️ TEXTO TÉCNICO/FACTUAL — REQUER REVISÃO JURÍDICA ANTES DA DIVULGAÇÃO A
- * UTILIZADORES REAIS.
+ * Textos versionados por data de entrada em vigor, escritos a partir do que o código faz.
  *
  * Cada frase aqui foi escrita a partir do que o código faz, verificado no
  * código, e não a partir de um modelo de termos genérico. Ver `docs/legal.md`

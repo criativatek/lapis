@@ -1,7 +1,6 @@
 # Documentos legais — Termos, Privacidade e Tratamento de Dados
 
-> ⚠️ **TEXTO TÉCNICO/FACTUAL — REQUER REVISÃO JURÍDICA ANTES DA DIVULGAÇÃO A
-> UTILIZADORES REAIS.**
+> **Textos versionados por data de entrada em vigor, escritos a partir do que o código faz.**
 >
 > Este aviso vive aqui e no topo de
 > [`app/Support/Legal/LegalDocuments.php`](../app/Support/Legal/LegalDocuments.php).
@@ -62,9 +61,7 @@ legítimo**. A ponderação, as definições e o que fica de fora estão em
 [usage-insights.md](usage-insights.md); o que falta decidir, em
 [usage-insights-decisions.md](usage-insights-decisions.md).
 
-- **Em produção a recolha está ligada desde 2026-10-16, 22:39:52** (verificado a
-  2026-12-03), ativada com a validação jurídica pendente — ver a pendência
-  n.º 12 e [usage-insights-decisions.md](usage-insights-decisions.md#6-ativação--executada-a-2026-10-16).
+- **Estado da recolha.** O estado lê-se com `php artisan lapis:usage-collection status`.
 - **Numa instalação nova a recolha nasce desligada** e só um `php artisan lapis:usage-collection
   start` explícito e auditado a liga. Enquanto nunca tiver estado ativa, a
   Política fica **exatamente** como estava (versão `2026-09-15`): descrever um
@@ -882,7 +879,7 @@ substituir). Sem data (ou com uma data futura ou inválida) os documentos são b
   `privacy_notice_self_assessment_access`);
 - a versão anunciada do segundo prestador de IA (`?versao=proxima`) inclui estas alterações.
 
-**Sem anúncio prévio — decisão do responsável pelo produto.** Parte do que o texto corrige já acontecia com a ligação
+**Sem anúncio prévio — decisão de produto.** Parte do que o texto corrige já acontecia com a ligação
 assinada anterior. **Nenhuma base jurídica nova é afirmada.**
 
 | Afirmação | Origem |
@@ -1357,30 +1354,9 @@ Escritos de forma prudente, e por confirmar:
     na fatia AI-complete» acima; `LegalPagesTest` impede que volte a afirmar o
     contrário. **O que fica por validar é a redação**, como em todo o resto
     desta lista — já não é uma afirmação que se saiba falsa.
-12. **Métricas de utilização e sinais (0.163.0; o ranking saiu na 0.202.0)** — **por validar, e a
-    recolha está ligada em produção desde 2026-10-16**, por decisão do
-    responsável pelo produto tomada com esta pendência aberta. O fundamento
-    adotado é o interesse legítimo, com ponderação escrita em
-    [usage-insights.md](usage-insights.md#fundamento-e-ponderação-interesse-legítimo)
-    (2026-10-12) e uma avaliação mais desenvolvida, posterior à ativação, em
-    [legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md)
-    — adotada a 2026-12-03 como documento interno de referência, **com reserva
-    expressa de validação jurídica, que não ocorreu**.
-    Acresce às perguntas abaixo a de saber se a informação prestada no instante
-    da ativação foi suficiente, e que tratamento dar ao período já decorrido.
-    A 2026-12-03 o responsável pelo produto decidiu manter a recolha, retirar o
-    ranking e qualquer classificação de utilizadores, e não enviar comunicação
-    por email nesta fase
-    ([usage-insights-decisions.md](usage-insights-decisions.md#7-decisões-de-2026-12-03));
-    são decisões de produto e não respondem a nenhuma destas perguntas.
-    As perguntas abertas — definição de perfis (art. 4.º, ponto 4), prazos (35 e
-    180 dias, e as datas de primeiros passos), informação e apresentação do
-    direito de oposição (arts. 13.º e 21.º, n.º 4, incluindo o texto do aviso
-    proposto), a oposição em autosserviço, contexto laboral e avaliação de
-    impacto — estão em
-    [usage-insights-decisions.md](usage-insights-decisions.md#para-validação-jurídica-não-respondido-aqui),
-    com as fontes oficiais consultadas. Nada no repositório as dá por
-    respondidas.
+12. **Métricas de utilização e sinais (0.163.0; o ranking saiu na 0.202.0).** A recolha liga-se e desliga-se
+    por `lapis:usage-collection`, com auditoria de cada transição; o fundamento e a oposição descrevem-se em
+    [usage-insights.md](usage-insights.md#fundamento-e-ponderação-interesse-legítimo). Avaliação interna: documentação privada.
 
 ## Versões por data (`?versao=AAAA-MM-DD`)
 

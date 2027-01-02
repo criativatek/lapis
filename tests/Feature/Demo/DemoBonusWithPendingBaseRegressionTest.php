@@ -12,7 +12,7 @@ use Tests\TestCase;
 /**
  * R9 — «bónus registado com o item de base por registar».
  *
- * Desde o motor 1.2 (0.334.6, DEC-RESP-20261224-C/D) o bónus só conta com as
+ * Desde o motor 1.2 (0.334.6) o bónus só conta com as
  * obrigatórias do elemento decididas. Este teste fixava o comportamento da v1.1 e
  * falhou, como previsto, quando a regra mudou.
  *

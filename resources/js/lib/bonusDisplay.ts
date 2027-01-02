@@ -3,7 +3,7 @@
  * os números vêm do servidor (App\Services\Assessment\BonusSummary) e nada se recalcula aqui.
  */
 
-/** Até duas casas, vírgula decimal, sem zeros à direita: 1 · 1,5 · 1,33 (DEC-RESP-20261224-D, B3). */
+/** Até duas casas, vírgula decimal, sem zeros à direita: 1 · 1,5 · 1,33 (B3). */
 export function formatBonus(value: string | number): string {
     return String(Number(Number(value).toFixed(2))).replace('.', ',').replace('-', '−');
 }

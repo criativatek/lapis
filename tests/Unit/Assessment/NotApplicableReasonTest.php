@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * O leitor único do motivo de «Não aplicável» (DEC-RESP-20261225-L, 13.6). A pergunta «aplica-se?» é do
+ * O leitor único do motivo de «Não aplicável» (13.6). A pergunta «aplica-se?» é do
  * motor (ElementEligibility); aqui só se diz porquê — e nunca se responde a outra pergunta.
  */
 class NotApplicableReasonTest extends TestCase

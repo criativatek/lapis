@@ -1,9 +1,9 @@
 # Proteção dos dados dos alunos e da IA — orientação sobre armazenamento e arquitetura
 
-> **Estado:** orientação de produto aprovada a 2026-12-17. Descreve decisões de arquitetura e o que fica em estudo.
+> **Estado:** orientação de produto aprovada a 2026-12-17. Descreve decisões de arquitetura.
 > **Não é aconselhamento jurídico**, e nada do que aqui consta como proposta está implementado. O que depende de
 > interpretação jurídica vem marcado **[a validar]**. Avaliação de impacto associada:
-> [aipd-dados-alunos.md](aipd-dados-alunos.md). Contexto: [product-direction.md](product-direction.md) §12.
+> [aipd-dados-alunos.md](aipd-dados-alunos.md).
 
 ## 1. Decisões aprovadas
 
@@ -13,11 +13,7 @@
    professor não cria fundamento de licitude (a decisão sobre quem é responsável e com que base trata os dados não
    depende do sítio onde estão), transfere para o utilizador a segurança e as cópias, quebra a colaboração e a
    continuidade entre professores e anos, e a limpeza do navegador implica perda definitiva.
-3. **A cifragem no dispositivo para informação clínica fica EM ESTUDO**, não é uma decisão definitiva. A hipótese é
-   uma área reservada, separada da ficha, com cifragem por utilizador (o serviço guarda blocos que não consegue ler),
-   exclusão absoluta de IA, cópias, pesquisa, correio e colaboração, auditoria só de abertura e eliminação integral.
-   Custos conhecidos: perda de acesso à chave é perda de dados; interface e recuperação de chave são complexas.
-   Só se avança depois da validação jurídica **[a validar]** e de nova AIPD.
+3. **Informação clínica:** não se disponibiliza o seu registo. Orientação interna: documentação privada.
 4. **A declaração contextual de responsabilidade profissional é uma medida complementar, sem efeitos jurídicos
    próprios.** Serve para informar o professor no momento certo, documentar que foi informado e assumiu o dever de
    sigilo e a necessidade do tratamento, e travar o uso casual de campos sensíveis. **Não** fornece fundamento de
@@ -32,8 +28,8 @@
    (por exemplo, apoio psicopedagógico) revelam indiretamente uma necessidade educativa. Passam a ser generalizadas
    (p. ex. «medida de apoio») ou excluídas do que é enviado a um fornecedor de IA, sem depender de escolha do utilizador.
    Os alunos com necessidades educativas **não** são excluídos da análise pedagógica: entram com o que entra qualquer
-   aluno (letra, nível e movimento); o que se exclui é o conteúdo clínico e o texto livre sobre eles. **Por
-   implementar.**
+   aluno (letra, nível e movimento); o que se exclui é o conteúdo clínico e o texto livre sobre eles. **Em
+   produção desde a 0.293.0.**
 
 ## 2. Alternativas consideradas
 
@@ -45,23 +41,13 @@
 | D. Cifragem no dispositivo com sincronização cifrada | forte | melhora a posição do prestador (não acede ao conteúdo), mas não cria fundamento | depende da guarda da chave | alto |
 | E. Reforçar a separação identidade/restante | boa | ajuda à minimização | neutra | baixo |
 
-Orientação: **manter A com E**, e estudar **C com D** só para a informação clínica, se e quando for admissível.
+Orientação: **manter A com E**.
 
-## 3. Melhorias imediatas previstas
+## 3. Melhorias imediatas
 
-Todas dentro do âmbito aprovado e sem alterar o produto. **Estado:** em produção desde a 0.293.0 — o teste de
-arquitetura e a generalização/exclusão das designações de medidas enviadas à IA, e o reforço da barreira de texto
-livre; desenvolvida mas ainda não publicada — a cifra do texto livre; as restantes estão apenas previstas.
-
-- cifrar o texto livre das medidas, das suas revisões e dos registos pedagógicos ainda em claro (**desenvolvido, ainda não
-  publicado**; ver [educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) §6);
-- teste de arquitetura que impeça modelos de Educação Especial, acompanhamento, objetivos e colaboração de entrarem em
-  contextos de IA;
-- generalização das designações de medidas enviadas à IA (ponto 6 acima);
-- pré-visualização, antes do envio, do que sai para o fornecedor de IA nas capacidades com texto livre;
-- procedimento ensaiado de rotação da chave da aplicação e do índice cego;
-- opção de cifrar os relatórios no ficheiro de exportação;
-- verificação da irreversibilidade dos mecanismos de anonimização.
+Em produção desde a 0.293.0: o teste de arquitetura que impede modelos de Educação Especial,
+acompanhamento, objetivos e colaboração de entrarem em contextos de IA; a generalização ou exclusão
+das designações de medidas enviadas à IA; e o reforço da barreira de texto livre. Orientação interna: documentação privada.
 
 ## 4. Condições mínimas para o uso em contas individuais
 
@@ -74,9 +60,7 @@ livre; desenvolvida mas ainda não publicada — a cifra do texto livre; as rest
 7. Canal para denúncia de uso indevido e exercício de direitos (via suporte).
 8. A adesão institucional é um reforço opcional, não uma condição do uso corrente.
 
-## 5. O que continua por validar
+## 5. Regra operacional
 
-Papel do Lapispro em contas individuais; fundamento de licitude e condição do art. 9.º, n.º 2; operacionalização do
-art. 29.º da Lei n.º 58/2019; necessidade e conteúdo da AIPD e eventual consulta prévia (art. 36.º); enquadramento da
-IA no Regulamento da IA. Enquanto não houver conclusão, mantém-se a regra operacional: **não escrever diagnósticos nos
-campos comuns** e não disponibilizar registo de informação clínica.
+Não se escrevem diagnósticos nos campos comuns e não se disponibiliza registo de informação
+clínica. Orientação interna: documentação privada.

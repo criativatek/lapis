@@ -294,7 +294,7 @@ class InstrumentGridValidationTest extends TestCase
     public static function absenceModes(): iterable
     {
         // mode => [what an UNJUSTIFIED absence reads, what a JUSTIFIED absence reads] — a participação
-        // («Faltou») à parte do resultado da regra (DEC-RESP-20261224-G).
+        // («Faltou») à parte do resultado da regra.
         yield 'exclude_all' => ['exclude_all', 'Faltou', 'Faltou'];
         yield 'exclude_all_warn' => ['exclude_all_warn', 'Faltou', 'Faltou'];
         yield 'zero_all' => ['zero_all', 'Faltou · 0,0 %', 'Faltou · 0,0 %'];
@@ -418,8 +418,8 @@ class InstrumentGridValidationTest extends TestCase
         $document = $this->document($instrument, 'graficos=1');
         $kinds = array_column($document['blocks'][0]['columns'], 'kind');
 
-        // 10 + 2 over 10: engine v1.2 bounds the bonus by the element's margin in the domain
-        // (DEC-RESP-20261224-C), so the result is 100,0 % (it was 120,0 % up to v1.1). The raw
+        // 10 + 2 over 10: engine v1.2 bounds the bonus by the element's margin in the domain,
+        // so the result is 100,0 % (it was 120,0 % up to v1.1). The raw
         // score is the sum of the cells and keeps what the teacher gave: 12/10.
         $this->assertSame('100,0 %', $document['blocks'][0]['rows'][0]['cells'][array_search('result', $kinds, true)]['text']);
         $this->assertSame('12/10', $document['blocks'][0]['rows'][0]['cells'][array_search('raw', $kinds, true)]['text']);

@@ -413,7 +413,7 @@ class StudentEnrollmentService
 
     /**
      * Uma unidade curricular do ensino superior: a inscrição não consome o limite de alunos
-     * (decisão do responsável de 26/12, piloto). `Limits` aplica a mesma regra ao contar, e em troca
+     * (regra do piloto). `Limits` aplica a mesma regra ao contar, e em troca
      * há o limite experimental próprio (`ExperimentalStudentLimit`): exclusão sempre; limite
      * próprio só na ativação autónoma.
      */

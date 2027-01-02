@@ -17,7 +17,7 @@ use App\Services\Assessment\Analysis\InstrumentResultsContext;
  * A CLASSIFICAÇÃO DE UM ELEMENTO DE AVALIAÇÃO — a fonte única (docs/adr/0022).
  *
  * A classificação de um elemento por pontos é o desempenho efetivamente demonstrado nele:
- * a pontuação obtida sobre a cotação total aplicável, × 100 (DEC-RESP-20261227-S). É o que a
+ * a pontuação obtida sobre a cotação total aplicável, × 100. É o que a
  * grelha, «Avaliações», «Resultados», o PDF e o Excel da grelha, o acompanhamento individual e
  * o Quadro Síntese mostram como resultado do elemento. NÃO é a média ponderada dos domínios:
  * essa depende dos pesos do perfil, é um indicador complementar (secundário na grelha) e é a

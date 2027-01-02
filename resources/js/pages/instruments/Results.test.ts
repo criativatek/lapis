@@ -328,7 +328,7 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         const headers = wrapper.findAll('thead th').map((th) => th.text());
 
         expect(headers.slice(0, 6)).toEqual(['N.º', 'Aluno', 'Leitura', 'Escrita', 'Classificação do elemento', 'Apreciação global']);
-        // DEC-RESP-20261227-S: a média ponderada dos domínios não é a classificação do elemento.
+        // A média ponderada dos domínios não é a classificação do elemento.
         expect(wrapper.text()).not.toContain('Classificação global');
     });
 
@@ -346,7 +346,7 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         const wrapper = mount(Results, { props: twoDomains() });
         const rows = wrapper.findAll('tbody tr');
 
-        // DEC-RESP-20261227-S: a fração e a percentagem são a mesma conta (23,83/30 = 79,43 %).
+        // A fração e a percentagem são a mesma conta (23,83/30 = 79,43 %).
         expect(rows[0].get('[data-testid="global-points"]').text()).toBe('23,83/30 pts');
         expect(rows[0].get('[data-testid="global-percent"]').text()).toContain('79,4 %');
         expect(rows[0].text()).not.toContain('(soma)');

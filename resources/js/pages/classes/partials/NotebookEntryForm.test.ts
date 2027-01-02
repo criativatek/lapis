@@ -5,7 +5,7 @@ import NotebookEntryForm from './NotebookEntryForm.vue';
 /**
  * O caderno da turma é sobre a turma como grupo. O que se escreve sobre UM aluno
  * tem lugar próprio — os Registos ou o Caderno do aluno —, e o formulário diz-o
- * de forma discreta, sem mudar onde nem como se guarda (decisão do responsável).
+ * de forma discreta, sem mudar onde nem como se guarda.
  */
 describe('classes/partials/NotebookEntryForm — orientação para observações individuais', () => {
     function form() {

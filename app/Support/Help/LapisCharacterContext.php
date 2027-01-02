@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 /**
  * Onde a personagem «Lápis» pode aparecer, e o que o seu painel recebe.
  *
- * Sem escolha a presença é «Discreta» (DEC-RESP-20261228-AH, 0.335.10): quem nunca escolheu vê a
+ * Sem escolha a presença é «Discreta» (0.335.10): quem nunca escolheu vê a
  * nova disposição — «Ajuda» e «Reportar problema» na barra de topo, figura só dentro do painel.
  * As escolhas expressas guardam-se e prevalecem: «Completa» e «Desligada» (e desligada a
  * interface é a de sempre, `active` falso). A ausência de escolha é `lapis_presence` NULL e não

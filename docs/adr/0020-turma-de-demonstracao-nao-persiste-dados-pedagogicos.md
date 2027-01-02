@@ -2,8 +2,7 @@
 
 - **Status:** Accepted.
 - **Date:** 2026-12-24
-- **Estudo:** `lapispro-turma-demonstracao-20261223` (documentos `01-estudo-arquitetural.md`
-  e `02-comparacao-alternativas.md`), decisões do responsável D-C1, D-C4 e D13.
+- **Estudo:** documentação interna; decisões D-C1, D-C4 e D13.
 - **Não altera:** [ADR-0002](0002-container-resolved-tenancy.md) (a tenancy) nem as regras de cálculo
   de [ADR-0004](0004-pedagogical-calculation-rules.md).
 

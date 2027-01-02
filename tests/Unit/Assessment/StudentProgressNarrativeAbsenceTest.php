@@ -7,7 +7,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * A1 (D-6, DEC-RESP-20261225-L): a frase do Acompanhamento do Aluno diz «faltou» ao lado do 0 % da regra
+ * A1 (D-6): a frase do Acompanhamento do Aluno diz «faltou» ao lado do 0 % da regra
  * das faltas, e não diz «sem resultados» de quem faltou sem as faltas contarem. O número fica o mesmo.
  */
 class StudentProgressNarrativeAbsenceTest extends TestCase

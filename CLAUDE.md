@@ -26,7 +26,7 @@ Específico do Claude Code:
 | `docs/domain-model.md` | The assessment data model. Read before any assessment migration. |
 | `docs/adr/` | Decisions and their reasoning. Read before contradicting one. |
 | `docs/product-direction.md` | Approved strategic direction (personal + institutional models, authorship, profiles, navigation, setup). Read the matching section before specifying anything in those areas. |
-| `docs/product-direction.md` §0 | **Product phase (pre-commercial launch).** Usage, adoption and retention figures are not commercial KPIs and do not set strategic priorities; read before using usage data to justify cutting or pausing a feature. |
+| — | **Usage data is not a commercial indicator.** Do not use usage, adoption or retention figures to justify cutting or pausing a feature; see internal documentation. |
 | `docs/educacao-especial-referencial-funcional.md` | **Permanent strategic reference for Educação Especial e Inclusão (EE01–EE24).** Read before any work or architectural decision touching special education, inclusion, measures/adaptations, specialised support, collaboration between professionals or pedagogical continuity. A reference, not a rigid spec; never edit the original text. |
 | `docs/legal-frameworks.md` | How the pedagogical catalogue and the legal framework are kept apart, and how a change in legislation is absorbed. Read before touching Estratégias e Medidas. |
 | `G:\...\LAPIS\Estrutura de menus e submenus da aplicação.docx` | **Canonical navigation.** The `.png` mockups are exploratory and disagree with each other — the doc wins. |
@@ -51,7 +51,7 @@ npm run dev              # vite
 **Local URL:** `http://lapis.test` — `D:\HERD` is a parked Herd path, so **no `herd link` is needed** (it hangs). `herd secure lapis` needs UAC; run it from an elevated terminal if you want trusted TLS.
 
 **Database:** schema `lapis` on the shared DBngin service `base` — **127.0.0.1:3306**, MySQL 8.4.2, root without password. Client:
-`C:\Users\Pedro Alves\AppData\Local\com.tinyapp.DBngin\Binaries\mysql\8.4.2\bin\mysql.exe -h 127.0.0.1 -P 3306 -u root`
+`%LOCALAPPDATA%\com.tinyapp.DBngin\Binaries\mysql\8.4.2\bin\mysql.exe -h 127.0.0.1 -P 3306 -u root` (caminho genérico: o perfil do Windows varia de máquina para máquina)
 CI and production run MySQL 9.7 — engine-specific guarantees are what CI covers, not the local server.
 
 ## Architecture rules

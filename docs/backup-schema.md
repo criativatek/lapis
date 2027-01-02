@@ -2011,8 +2011,7 @@ Regra de seleção, em `GenerateDataExport`:
   retirada) e tudo o que as versões referenciam — pesos de domínio, períodos
   (mesmo de um ano letivo sem turmas no ficheiro), escala e níveis, domínios,
   disciplina e ano letivo. É a mesma pessoa que cria e altera perfis e a única
-  que os recupera (0.204.0). A definição final de «exportação autorizada»
-  continua por decidir (product-direction §5.4); esta é a leitura conservadora.
+  que os recupera (0.204.0). É a leitura conservadora da «exportação autorizada».
 - **Quem exporta é um membro que não é responsável** de uma organização
   institucional: como antes, só os perfis em uso no que lhe pertence.
 - **Os perfis eliminados não passam a viajar por esta regra**: um perfil

@@ -721,7 +721,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.334.15] — 2026-12-25
 
-> **Lote: Sala de Aula, seguimento (#506, DEC-N).** Revisão independente em três rondas. Sem migrações. A Sala
+> **Lote: Sala de Aula, seguimento (#506).** Revisão independente em três rondas. Sem migrações. A Sala
 > continua **desligada**. Integrado na main; não publicado.
 
 ### Interno (Alterado; funcionalidade desligada)
@@ -906,7 +906,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê (#477).
 
 ### Alterado
-- **«Faltou» dito à parte do resultado** (B2, DEC-RESP-20261224-G): nos Resultados do elemento, na pauta, no
+- **«Faltou» dito à parte do resultado**: nos Resultados do elemento, na pauta, no
   acumulado, no Quadro Síntese, na Estatística e na evolução do aluno, «Faltou · 0%» ou «Faltou» conforme a regra; nos
   PDF, CSV e XLSX o número não muda e há uma coluna «Participação» só quando alguém faltou; os relatórios distinguem
   a falta da resposta em branco. Os momentos novos guardam o estado; os anteriores não o ganham nem mudam (#478).
@@ -965,8 +965,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > publicado. **O motor 1.2 muda resultados com bónus**; os momentos já consolidados não são recalculados.
 
 ### Motor 1.2
-- **Bónus limitado por aluno × elemento × domínio**, com a margem antes da penalização e o piso em zero aprovados
-  (DEC-RESP-20261224-C e -D); a explicação do cálculo diz o bónus atribuído, a margem e o aplicado (#443).
+- **Bónus limitado por aluno × elemento × domínio**, com a margem antes da penalização e o piso em zero aprovados;
+  a explicação do cálculo diz o bónus atribuído, a margem e o aplicado (#443).
 - **Grelha, «Avaliações», PDF e acumulado coerentes com o motor** (#445): percentagem pelo denominador efetivo dado
   pelo servidor; «Faltou · 0%» quando as faltas contam como zero e o aluno faltou a todas as questões normais
   aplicáveis, «Faltou» quando não contam (B2); o bónus nunca transforma uma ausência integral em prova corrigida;
@@ -1051,8 +1051,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 ## [0.334.2] — 2026-12-25
 
 > **Ensino Superior: importação de listas sem ciclos de conflito e com privacidade das UC só observadas (#446).** Sem
-> migrações. Integrada na main; não publicada. **A disponibilizar em produção juntamente com a 0.333.9 (#398)**, por
-> decisão do responsável.
+> migrações. Integrada na main; não publicada. **A disponibilizar em produção juntamente com a 0.333.9 (#398).**
 
 ### Corrigido
 - Duas linhas da lista que apontam para a mesma ficha deixam de provocar um conflito repetido com uma mensagem falsa:
@@ -13425,7 +13424,7 @@ produção a 2026-09-01.
   A checklist pós-deploy verificava o endereço errado, onde um 301 não prova
   nada. A rota de preços é `/planos`.
 - **O alias `lapis-prod` dos exemplos não existe em todas as máquinas.** Fica
-  escrito o que funciona no Windows do Pedro (`xapp-root`, com `sudo -u
+  escrito o que funciona no Windows do responsável técnico (`xapp-root`, com `sudo -u
   lapis-deploy` para código e `sudo -u lapis` para artisan), que foi como a
   0.105.1 foi instalada.
 
@@ -14728,7 +14727,7 @@ própria abaixo do hero, com respiro antes da faixa de produto.
 ## [0.99.1] — 2026-08-30
 
 A grelha bento da home tinha o cartão «Avaliação de alunos» em 2×2 com 60% de
-branco e a captura escondida no canto — «empoleirado», nas palavras do Pedro.
+branco e a captura escondida no canto — «empoleirado», nas palavras do responsável técnico.
 Passa a 2×1 com a captura a preencher a metade direita até ao fundo; «Planos»
 vira uma faixa horizontal a fechar a grelha, com botão.
 
@@ -14831,7 +14830,7 @@ reais a dizê-lo, entram — não antes.
 
 ## [0.95.0] — 2026-08-29
 
-Afinação visual sobre uma referência que o Pedro trouxe (um mockup do
+Afinação visual sobre uma referência que o responsável técnico trouxe (um mockup do
 ChatGPT — «esquece o conteúdo, apenas referência visual»). Do mockup entrou o
 layout; do mockup NÃO entrou nada do que inventava: «+120 escolas»,
 «99,9% disponibilidade», brasões de escolas, caras de crianças, «Assiduidade»,
@@ -14856,7 +14855,7 @@ prova social nem funcionalidades.
 
 ## [0.94.0] — 2026-08-29
 
-**O site público deixa de ser uma página só.** O Pedro achou o layout «muito
+**O site público deixa de ser uma página só.** O responsável técnico achou o layout «muito
 fraco» e pediu várias páginas e uma direcção «humana, com cor» (fotografia,
 blocos de cor cheia, formas arredondadas — Canva for Education, não Linear).
 Nove páginas indexáveis, cada uma com o seu H1, título e descrição
@@ -14957,7 +14956,7 @@ só «Experimentar».
 ## [0.91.2] — 2026-08-29
 
 A landing e as páginas legais são só claras. Com o sistema em modo escuro, a
-0.89.0 aparecia a preto — o Pedro viu-a assim e perguntou «assim?». Marketing
+0.89.0 aparecia a preto — o responsável técnico viu-a assim e perguntou «assim?». Marketing
 tem um tema; o escuro é uma preferência para trabalhar dentro da aplicação.
 O servidor põe `data-theme-lock="light"` no `<html>` para `Welcome` e
 `legal/Document` e nunca aplica `dark`; `updateTheme()` respeita o bloqueio;
@@ -14968,7 +14967,7 @@ preferência real sem reload.
 
 Landing pública com base branca. O creme «papel» do cabeçalho, rodapé e das
 secções `warm`, e a alternância cinzenta das secções `tinted`, davam à página
-um peso que não vinha do conteúdo — o Pedro chamou-lhe «muito mau», e uma
+um peso que não vinha do conteúdo — o responsável técnico chamou-lhe «muito mau», e uma
 auditoria independente (Codex) chegou à mesma conclusão: competente, mas
 monótono e pesado. Esta versão é o primeiro passo da direcção
 «caderno branco»: fundo branco em todo o lado, azul (`blue-600`) como cor de

@@ -7,8 +7,7 @@ e o que foi preparado para essas decisões. As regras em vigor estão em
 > **Proposta técnica ≠ validação jurídica.** As secções «Proposta» descrevem o que
 > o código faz ou pode fazer, e porquê. As secções «Para validação jurídica»
 > listam perguntas que **não** ficam respondidas por este documento. Nada aqui
-> declara conformidade com o RGPD. A pendência n.º 12 de [legal.md](legal.md)
-> continua aberta.
+> declara conformidade com o RGPD.
 
 > **Sobre o «ranking».** As secções 1 a 5 foram escritas quando o painel tinha
 > uma página «Ranking», e mencionam-na: ficam como registo do que foi decidido
@@ -17,9 +16,7 @@ e o que foi preparado para essas decisões. As regras em vigor estão em
 > «ranking» leia-se «lista de contas», que continua a ordenar e filtrar por
 > factos.
 
-**Estado em produção (verificado a 2026-12-03): a recolha está LIGADA** desde
-2026-10-16, 22:39:52 (hora de Lisboa) — ver §6. As secções abaixo foram escritas
-antes da ativação; onde dizem «pendente», leia-se o que a §6 regista.
+**Estado da recolha.** O estado lê-se com `php artisan lapis:usage-collection status`.
 
 **Estado por omissão do código:** numa instalação nova a recolha nasce
 **desligada**. Não há chave de configuração para a ligar: só `php artisan
@@ -43,15 +40,11 @@ recolha e não gera sinais, e a Política de Privacidade não muda.
   bloqueia por elas; a ficha da conta mostra o selo «conta de teste». Não mexe em
   plano, módulos, limites, versão, acesso, retenção nem IA (a migração e a ação
   dizem-no e o código confirma: não há outros leitores).
-- **Como foi atribuída em produção:** em bloco, a 2026-08-30, com
-  `lapis:mark-test-accounts --created-before=2026-08-30` — todas as organizações
-  criadas antes dessa data. Foi uma decisão comercial («não há clientes
-  pagantes»), não uma avaliação, conta a conta, de dados fictícios. Entre elas
-  estão as de professores parceiros convidados a experimentar, que podem estar a
-  usar o produto no seu trabalho, com alunos reais.
+- **Como se atribui em bloco:** `lapis:mark-test-accounts --created-before=<data>` marca as
+  organizações criadas antes dessa data. Não é uma avaliação, conta a conta, de dados
+  fictícios.
 - **Conclusão técnica:** o campo **não distingue** dados fictícios de utilização
-  real e tem outra finalidade. Usá-lo para segmentar métricas faria desaparecer
-  da «utilização real» precisamente os professores parceiros, e daria à marca
+  real e tem outra finalidade. Usá-lo para segmentar métricas daria à marca
   comercial um segundo significado que ninguém lhe atribuiu.
 
 ### Proposta (implementada nesta versão, sem classificar ninguém)
@@ -82,17 +75,10 @@ da organização: acesso, plano, recolha, conservação e Política não mudam.
   decidiu»). As organizações existentes nunca decididas (`usage_classified_at`
   nulo) passaram a «real» por backfill único.
 
-### Decisão que precisa da tua resposta
+### Contas de teste e internas
 
-1. **Marcar as contas de teste e internas.** Com a regra de 2026-11-03 tudo conta
-   como «real»; falta marcar as de QA/teste e as internas. A lista foi obtida só em
-   leitura (consulta `SELECT` numa transação `READ ONLY`, compatível com a
-   versão instalada, sem publicar código nem migrar) e entregue **fora do
-   repositório**: este documento, a PR e os testes não têm nomes de
-   organizações reais. Para cada uma: «teste» ou «interna». Até lá
-   contam como «Utilização real». Depois do deploy, a classificação faz-se
-   na ficha da conta ou com `lapis:usage-classify {ulid} {classificação}
-   --operator=<email> --note="…"`.
+Orientação interna: documentação privada. A classificação de uma conta faz-se na sua ficha ou com
+`lapis:usage-classify {ulid} {classificação} --operator=<email> --note="…"`.
 
 ## 2. Conservação
 
@@ -222,22 +208,6 @@ bloqueante que reaparece no instante da ativação, e (adaptado) nas definiçõe
 - Desligar a recolha **não** retira a secção: as métricas já recolhidas
   continuam conservadas pelos prazos descritos.
 
-### O que aconteceu na prática (verificado a 2026-12-03)
-
-- A Política em vigor até à ativação (versão `2026-09-15`) não descrevia as
-  métricas; a secção passou a constar no instante da ativação, como desenhado.
-- A faixa com o texto das métricas e o aviso de oposição esteve ativa de
-  2026-10-16 a 2026-11-02. Nesse dia a versão do serviço letivo passou a ser a
-  alteração mais recente (`PrivacyVersion::latestChange()`), e a faixa deixou de
-  mencionar as métricas. Quem não a tinha fechado até aí viu só o texto novo.
-- Só o fecho da faixa fica registado. Das 8 contas com métricas que já existiam
-  na ativação, 1 ou 2 fecharam-na com o texto das métricas.
-- Não houve email nem outra comunicação. Nenhuma conta se opôs.
-- A data «Em vigor desde» da Política mostra hoje 2 de novembro de 2026: é a
-  mais recente das três datas, não a da ativação das métricas.
-
-Se isto basta é a pergunta 4 de «Para validação jurídica», abaixo.
-
 ## 5. Quem liga e desliga (decidido e implementado)
 
 Uma autorização **própria**, separada de consultar o painel:
@@ -250,43 +220,17 @@ primeira concessão em
 
 ## 6. Ativação — executada a 2026-10-16
 
-A ativação **foi executada em produção** por decisão do responsável pelo
-produto. Registo, por ordem (hora de Lisboa):
+O arranque e a paragem da recolha fazem-se com `lapis:usage-collection start` e `stop`, e cada um
+fica na auditoria de plataforma (`admin.usage_collection_started`, `admin.usage_collection_stopped`).
+A concessão da autorização de controlo fica na auditoria (`admin.usage_collection_control_granted`);
+a concessão por consola da autorização de ver o painel não audita. O estado lê-se com
+`lapis:usage-collection status`. Orientação interna: documentação privada.
 
-| Quando | O quê | Rasto |
-|---|---|---|
-| 2026-10-16 22:33 | Autorização de ver o painel concedida a uma conta administradora, por consola | Sem evento de auditoria (a concessão por consola da autorização de ver não audita) |
-| 2026-10-16 22:39 | Autorização de controlo da recolha concedida à mesma conta, por consola | `admin.usage_collection_control_granted`, `via: console` |
-| 2026-10-16 22:39:52 | `lapis:usage-collection start` — abre o período 1 | `admin.usage_collection_started`, com nota que regista a pendência jurídica |
-
-Desde então não houve nenhum `stop`: há um único período, aberto. Em produção
-há uma conta com cada autorização.
-
-Dos pontos que este documento pedia antes de um `start`:
-
-1. A validação jurídica (abaixo) — **não concluída. A recolha foi ligada sem
-   ela**, com conhecimento do responsável pelo produto.
-2. Classificar as organizações de produção (§1) — por fazer: desde 2026-11-03
-   todas as contas contam como «Utilização real», incluindo as internas e de
-   teste.
-3. Confirmar os prazos de 35/180 dias e o texto do aviso de oposição (§2, §3) —
-   em vigor como propostos, **por validar**.
-4. A primeira concessão da autorização de controlo — feita (tabela acima).
-5. A data e a hora do `start` — feito (tabela acima).
-
-A avaliação de interesse legítimo proposta depois da ativação está em
-[legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md).
+Avaliação de interesse legítimo: avaliação interna: documentação privada.
 
 ## 7. Decisões de 2026-12-03
 
-Do responsável pelo produto. São decisões de produto; **não são validação
-jurídica**, que continua pendente (abaixo e pendência n.º 12 de
-[legal.md](legal.md)).
-
-**Contexto considerado.** A aplicação está em desenvolvimento e experimentação
-colaborativa, usada regularmente por um número muito reduzido de professores
-próximos do responsável pelo produto. Pesa na proporcionalidade e nas
-expectativas; não dispensa obrigações legais.
+Orientação interna: documentação privada.
 
 **Finalidade.** Conhecer quem usa a aplicação e com que regularidade, avaliar a
 adesão e a utilidade das funcionalidades, identificar dificuldades, recolher
@@ -297,7 +241,7 @@ classificar nem comparar o desempenho dos utilizadores.
 |---|---|
 | Manter a recolha e os indicadores individuais úteis a essas finalidades | Nada muda na recolha nem na retenção |
 | Dispensar rankings, pontuações, classificações de utilizadores e comparação competitiva | A página «Ranking» saiu do painel na 0.202.0; em produção deixou de existir a 2026-12-03 (0.203.0) |
-| Adotar a avaliação de interesse legítimo como documento interno de referência | [legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md), com reserva expressa de validação jurídica |
+| Adotar uma avaliação de interesse legítimo como documento interno de referência | Avaliação interna: documentação privada. |
 | Manter as listas com informação factual, com ordenação e filtragem, e os indicadores agregados | Visão geral, lista de contas, ficha e sinais ficam |
 | Manter as salvaguardas e o direito de oposição | — |
 | Não enviar comunicação extraordinária por email nesta fase | A informação continua a ser a Política e as definições da conta |
@@ -317,41 +261,4 @@ classificar nem comparar o desempenho dos utilizadores.
 
 ## Para validação jurídica (não respondido aqui)
 
-Perguntas para quem fizer a validação, com as fontes oficiais consultadas a
-2026-10-12:
-
-1. **Fundamento.** O interesse legítimo (art. 6.º, n.º 1, alínea f)) está
-   ponderado em [usage-insights.md](usage-insights.md#fundamento-e-ponderação-interesse-legítimo)
-   segundo os três passos que o EDPB descreve (interesse, necessidade,
-   ponderação). As orientações do EDPB estão ainda na versão 1.0 de consulta
-   pública.
-2. **Definição de perfis.** Os sinais avaliam aspetos do comportamento de uma
-   pessoa na aplicação (o ranking também o fazia; saiu na 0.202.0, e a pergunta
-   mantém-se para o período em que existiu e para os sinais). Saber se isso é «definição de
-   perfis» (art. 4.º, ponto 4) e que consequências tem para a informação e para a
-   oposição (arts. 13.º e 21.º). Não há decisões automatizadas com efeitos
-   jurídicos ou significativos (art. 22.º) — nada no painel produz efeitos na
-   conta —, mas a qualificação é jurídica.
-3. **Proporcionalidade dos prazos** (art. 5.º, n.º 1, alíneas c) e e)): 35 e 180
-   dias, e as datas de primeiros passos (§2.1). O princípio vem do considerando
-   39 do RGPD; a CNPD retoma-o em pareceres recentes («o prazo de conservação dos
-   dados deve ser limitado ao mínimo […] o responsável pelo tratamento deverá
-   fixar os prazos para o apagamento ou a revisão periódica», Parecer 2026/4).
-   Esse parecer é sobre outro tratamento e não se pronuncia sobre este.
-4. **Informação** (art. 13.º, n.º 1, alíneas c) e d), e n.º 2, alíneas a) e b))
-   e **apresentação do direito de oposição** (art. 21.º, n.º 4): o texto do aviso
-   proposto, e se a informação no instante da ativação (e não antes) basta.
-5. **Oposição.** Se a oposição em autosserviço, com eliminação imediata e sem
-   pedir fundamentação, é a resposta adequada ao art. 21.º, n.º 1, neste
-   tratamento.
-6. **Contexto laboral.** Num professor que trabalhe sob uma escola, estes dados
-   não são mostrados à escola. Confirmar que a Política o diz de forma
-   suficiente.
-7. **Avaliação de impacto** (art. 35.º): confirmar se é necessária.
-
-Fontes oficiais:
-
-- Regulamento (UE) 2016/679, texto do Jornal Oficial — <https://eur-lex.europa.eu/eli/reg/2016/679/oj/por>
-- EDPB, *Guidelines 1/2024 on processing of personal data based on Article 6(1)(f) GDPR*, versão 1.0 (consulta pública, 8/10/2024) — <https://www.edpb.europa.eu/our-work-tools/documents/public-consultations/2024/guidelines-12024-processing-personal-data-based_en>
-- Grupo de Trabalho do Artigo 29.º, *Guidelines on Automated individual decision-making and Profiling* (WP251rev.01), endossadas pelo EDPB — <https://www.edpb.europa.eu/endorsed-wp29-guidelines_en>
-- CNPD, Parecer 2026/4 (PAR/2025/83), sobre um projeto de portaria das comunicações eletrónicas entre a GNR/PSP e os tribunais — citado só pelo princípio geral de conservação mínima — <https://www.cnpd.pt/umbraco/surface/cnpdDecision/download/123275>
+Orientação interna: documentação privada.

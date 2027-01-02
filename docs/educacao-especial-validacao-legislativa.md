@@ -14,8 +14,7 @@ validação por um jurista antes de se recolherem dados especialmente sensíveis
   em vigor na aplicação continua a ser o do Decreto-Lei n.º 54/2018 descrito em
   [legal-frameworks.md](legal-frameworks.md).
 - **Documentos irmãos:** [matriz de lacunas](educacao-especial-matriz-de-lacunas.md),
-  [arquitetura](educacao-especial-arquitetura.md), [roadmap](educacao-especial-roadmap.md),
-  [decisões a aprovar](educacao-especial-decisoes.md).
+  [arquitetura](educacao-especial-arquitetura.md), [decisões](educacao-especial-decisoes.md).
 
 **Conclusão principal.** O Decreto-Lei n.º 208/2026, de 3 de novembro, existe e foi lido na íntegra no
 PDF oficial do Diário da República (48 páginas, com republicação do Decreto-Lei n.º 54/2018). Entrou em

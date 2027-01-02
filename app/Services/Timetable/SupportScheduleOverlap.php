@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
  * natureza, com uma aula. Só olha para os tempos de aula das turmas que o
  * professor leciona — não há deteção de conflitos entre professores nem com o
  * horário de um aluno. Só conta as turmas que o professor leciona SEM ser como observador
- * (decisão do responsável do produto). A sobreposição entre duas atividades continua a ser
+ * (decisão de produto). A sobreposição entre duas atividades continua a ser
  * recusada pela própria validação do bloco.
  */
 final class SupportScheduleOverlap

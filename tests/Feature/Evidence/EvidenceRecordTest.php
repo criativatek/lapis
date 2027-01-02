@@ -356,7 +356,7 @@ class EvidenceRecordTest extends TestCase
     #[Test]
     public function a_formal_disciplinary_occurrence_needs_a_description_since_phase_one(): void
     {
-        // Q2 (decisão do responsável, 23/12/2026): a ocorrência disciplinar formal continua a
+        // Q2: a ocorrência disciplinar formal continua a
         // exigir texto. Antes da Fase 1 a descrição era facultativa neste tipo.
         [$classUlid, $enrollmentId] = $this->seedClass();
         $teacher = User::where('email', 'ana.martins@lapis.test')->firstOrFail();
