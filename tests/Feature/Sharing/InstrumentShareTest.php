@@ -253,6 +253,37 @@ class InstrumentShareTest extends TestCase
     }
 
     #[Test]
+    public function a_shared_element_of_the_same_subject_brings_its_groups(): void
+    {
+        // A mesma disciplina nas duas turmas (o teste anterior fixa a outra: sem grupos).
+        $this->inTenant($this->school, fn () => $this->colleagueClass->update(['subject_id' => $this->authorClass->subject_id]));
+
+        $grouped = $this->inTenant($this->school, fn (): Instrument => app(InstrumentBuilder::class)->create($this->authorClass, [
+            'academic_period_id' => $this->periodFor($this->authorClass)->id,
+            'instrument_type_id' => InstrumentType::where('code', 'TEST')->firstOrFail()->id,
+            'title' => 'Teste com grupos',
+            'applied_on' => '2026-10-20',
+            'status' => 'prepared',
+            'counts_toward_classification' => true,
+            'purpose' => 'summative',
+            'total_points' => 100,
+        ], [
+            ['code' => 'Q1', 'points_possible' => 80, 'group_index' => 0],
+            ['code' => 'P1', 'points_possible' => 12, 'group_index' => 1],
+            ['code' => 'P2', 'points_possible' => 8, 'group_index' => 1],
+        ], [['label' => 'Leitura'], ['label' => 'Escrita']]));
+
+        $this->share($this->author, $grouped, [$this->colleague->id])->assertSessionHasNoErrors();
+
+        $shared = collect($this->createPageProps($this->colleague, $this->colleagueClass)['sharedInstruments'] ?? [])
+            ->firstWhere('title', 'Teste com grupos');
+
+        $this->assertNotNull($shared);
+        $this->assertSame([['label' => 'Leitura'], ['label' => 'Escrita']], $shared['groups']);
+        $this->assertSame([0, 1, 1], array_column($shared['items'], 'group_index'));
+    }
+
+    #[Test]
     public function the_audit_carries_only_ids_and_codes(): void
     {
         $this->share($this->author, $this->instrument, [$this->colleague->id])->assertSessionHasNoErrors();

@@ -25,6 +25,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.31] — 2027-01-02
+
+> **Grelhas de correção: questões com grupos mais seguras.** Uma nota negativa só é aceite num desconto, a cópia de um elemento mantém os grupos, e o subtotal de um grupo com uma questão «Não aplicável» mostra a cotação que conta. Nenhuma classificação já registada muda. Sem migrações.
+
+### Grelha de correção
+- Uma nota negativa numa questão que não é de desconto deixa de ser aceite, com a indicação da questão. Os descontos continuam a aceitar valores negativos.
+- O mesmo vale ao importar uma grelha preenchida em Excel: a importação é recusada e é dito em que questão está a nota. Nada é gravado até a nota ser corrigida.
+- Num grupo com uma questão «Não aplicável», o subtotal passa a mostrar a cotação que conta para esse aluno (por exemplo, 13/16 em vez de 13/20), com a indicação «passa a valer 16 pts». A percentagem não muda.
+
+### Elementos de avaliação
+- Ao importar as questões de outro elemento da mesma disciplina, os grupos vêm também: o nome, a ordem e as questões de cada um.
+
+### Cópias de segurança
+- Ao restaurar, uma nota negativa numa questão que não é de desconto fica de fora, e a pré-visualização diz porquê. O resto da cópia é restaurado.
+
 ## [0.335.28] — 2027-01-02
 
 > **«Analisar evolução com IA», ainda só na demonstração interna e no piloto: as conclusões sobre o aluno passam a ser escritas pelo Lapispro.** Para as escolas, nada muda. Sem migrações.

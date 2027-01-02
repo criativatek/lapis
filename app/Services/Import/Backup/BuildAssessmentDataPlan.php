@@ -524,8 +524,12 @@ class BuildAssessmentDataPlan
         $existingBonusIds = $itemIds->isEmpty()
             ? collect()
             : InstrumentItem::query()->where('organization_id', $destination->getKey())->whereIn('id', $itemIds)->where('is_bonus', true)->pluck('id');
+        // The deductions among them (bonus, cotação 0): the only items a negative mark is restored on.
+        $existingDeductionIds = $itemIds->isEmpty()
+            ? collect()
+            : InstrumentItem::query()->where('organization_id', $destination->getKey())->whereIn('id', $itemIds)->where('is_bonus', true)->where('points_possible', 0)->pluck('id');
 
-        return collect($scoresIn)->map(function (array $row) use ($itemsByUlid, $enrollmentsByUlid, $scaleResolution, $actor, $existing, $existingBonusIds): array {
+        return collect($scoresIn)->map(function (array $row) use ($itemsByUlid, $enrollmentsByUlid, $scaleResolution, $actor, $existing, $existingBonusIds, $existingDeductionIds): array {
             $item = $itemsByUlid->get($row['item_ulid']);
 
             if ($this->isDeleted($item)) {
@@ -548,6 +552,19 @@ class BuildAssessmentDataPlan
                     $diverges = $match->result_state->value !== $row['result_state'] || (string) $match->points_earned !== (string) $row['points_earned'];
 
                     return ['classification' => $diverges ? 'conflict' : 'existing', 'reason' => $diverges ? $this->conflictReason() : null];
+                }
+            }
+
+            // A negative mark only exists on a deduction (InstrumentItem::takesNegativeMarks()), the
+            // same rule the grid applies through RecordScores, which this restore does not go
+            // through. On any other question the cell is left out and the plan says why.
+            if ($row['result_state'] === ResultState::Assessed->value && is_numeric($row['points_earned']) && (float) $row['points_earned'] < 0) {
+                $isDeduction = $item['classification'] === 'new'
+                    ? InstrumentItem::shapeTakesNegativeMarks((bool) ($item['is_bonus'] ?? false), $item['points_possible'] ?? null)
+                    : $existingDeductionIds->contains($item['existing_id']);
+
+                if (! $isDeduction) {
+                    return ['classification' => 'invalid', 'reason' => $this->t('Este registo de avaliação tem uma nota negativa numa questão que não é de desconto e não foi restaurado.')];
                 }
             }
 

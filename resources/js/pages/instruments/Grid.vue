@@ -871,7 +871,7 @@ function onPointsBlur(student: Student, item: Item): void {
 
 /**
  * A question's own cotação is a hard ceiling — mirrors the server-side check
- * in RecordScores::guardAgainstScoresAboveMaximum(), so the teacher sees the
+ * in RecordScores::guardAgainstScoresOutsideTheirRange(), so the teacher sees the
  * problem while typing instead of only after a rejected save.
  */
 /**
@@ -1341,9 +1341,42 @@ const columns = computed<Column[]>(() => {
     return result;
 });
 
-/** Sobre que denominador foi a percentagem do grupo, quando não é a cotação do grupo. */
+/** Sobre que denominador foi a percentagem do grupo, quando não é a cotação mostrada. */
 function subtotalNote(student: Student, section: Section): string | null {
-    return denominatorNote(props.points?.[String(student.enrollment_id)]?.groups[String(section.index)], section.max);
+    return denominatorNote(props.points?.[String(student.enrollment_id)]?.groups[String(section.index)], sectionShownMax(student, section));
+}
+
+/**
+ * A cotação do grupo que o motor conta para este aluno, quando é MENOR do que a do grupo: uma questão
+ * «Não aplicável» (ou outra que não conta) sai do denominador, e 13/20 mostrava 65 % onde o cálculo dá
+ * 13/16 = 81,25 %. O número vem do SERVIDOR (InstrumentPointsSummary, por grupo), nunca de uma réplica
+ * aqui. Só com o grupo resolvido (nada por avaliar), sem ausência integral e sem células por guardar —
+ * as mesmas condições da percentagem; fora delas fica a cotação do grupo. null quando não muda.
+ */
+function sectionEffectiveMax(student: Student, section: Section): number | null {
+    const figure = props.points?.[String(student.enrollment_id)]?.groups[String(section.index)];
+    const complete = section.items.every((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return current !== undefined && current.state !== 'pending';
+    });
+
+    if (figure === undefined || !complete || isFullAbsence(student) || studentIsDirty(student) || subtotalFor(student, section) === null) {
+        return null;
+    }
+
+    return figure.possible > 0 && figure.possible < section.max - 1e-6 ? figure.possible : null;
+}
+
+/** O denominador à vista no subtotal: o que o motor conta, ou a cotação do grupo. */
+function sectionShownMax(student: Student, section: Section): number {
+    return sectionEffectiveMax(student, section) ?? section.max;
+}
+
+function sectionEffectiveTitle(student: Student, section: Section): string {
+    const value = formatPoints(sectionShownMax(student, section));
+
+    return `Nem todas as questões de «${section.label}» contam para este aluno (por exemplo, as marcadas «Não aplicável»): o grupo passa a valer ${value} pts, e a percentagem é calculada sobre esse valor.`;
 }
 
 /** O subtotal de um grupo: a soma das classificações já registadas nas suas perguntas; null se nenhuma. */
@@ -4150,7 +4183,7 @@ function revertCancellation(): void {
                             </template>
                             <template v-else>
                                 <span class="whitespace-nowrap">
-                                    {{ formatPoints(subtotalFor(student, section)!) }}<span class="font-normal text-muted-foreground">/{{ formatPoints(section.max) }}</span>
+                                    {{ formatPoints(subtotalFor(student, section)!) }}<span class="font-normal text-muted-foreground">/{{ formatPoints(sectionShownMax(student, section)) }}</span>
                                     <span
                                         v-if="subtotalPercentExact(student, section) !== null"
                                         class="text-xs font-normal"
@@ -4164,6 +4197,12 @@ function revertCancellation(): void {
                                         class="block text-xs font-normal text-muted-foreground"
                                         data-testid="subtotal-bonus-note"
                                     >com bónus: só a soma (o bónus conta por domínio)</span>
+                                    <span
+                                        v-if="sectionEffectiveMax(student, section) !== null"
+                                        class="block text-xs font-normal text-muted-foreground"
+                                        :title="sectionEffectiveTitle(student, section)"
+                                        data-testid="subtotal-effective-note"
+                                    >passa a valer {{ formatPoints(sectionEffectiveMax(student, section)!) }} pts</span>
                                     <span
                                         v-if="subtotalPercentExact(student, section) !== null && subtotalNote(student, section)"
                                         class="block text-xs font-normal text-muted-foreground"

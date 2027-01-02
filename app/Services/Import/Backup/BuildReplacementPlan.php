@@ -273,6 +273,10 @@ class BuildReplacementPlan
             return (string) __('A pontuação da cópia ultrapassa a cotação atual da questão.');
         }
 
+        if ($state->carriesValue() && is_numeric($points) && (float) $points < 0 && ! $item->takesNegativeMarks()) {
+            return (string) __('A pontuação da cópia é negativa numa questão que não é de desconto.');
+        }
+
         return null;
     }
 

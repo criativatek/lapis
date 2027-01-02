@@ -713,6 +713,42 @@ class LapisGridTest extends CorrectionImportHttpTest
         });
     }
 
+    #[Test]
+    public function a_negative_mark_outside_the_deduction_refuses_the_import_and_says_where(): void
+    {
+        $this->download();
+
+        // Excel's own validation stops «-3» in Q1, but a grid can be filled elsewhere, or the rule
+        // removed. The deduction in the same row is legitimate; Q1 is not.
+        $this->fillIn([
+            'Ana Exemplo' => ['D' => -3, 'G' => -2],
+            'Bruno Teste' => ['D' => 10],
+        ]);
+
+        $import = $this->uploadGrid();
+        $stored = app(CurrentOrganization::class)->runFor(
+            $this->organization,
+            fn (): array => (array) CorrectionImport::findOrFail($import->getKey())->mapping_snapshot,
+        );
+
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", [
+            'mode' => $stored['mode'],
+            'result_mode' => $stored['result_mode'],
+            'instrument_id' => $stored['instrument_id'],
+            'students' => $stored['students'],
+            'items' => $stored['items'],
+        ]);
+
+        $this->actingAs($this->teacher)
+            ->from("/imports/correction/{$import->ulid}")
+            ->post("/imports/correction/{$import->ulid}/confirm")
+            ->assertRedirect("/imports/correction/{$import->ulid}")
+            ->assertSessionHasErrors(['confirm' => 'A nota -3 na questão Q1 é inferior a 0. Só um item de desconto aceita valores negativos.']);
+
+        // All or nothing: not even Bruno's 10, nor Ana's legitimate deduction.
+        $this->assertSame(0, app(CurrentOrganization::class)->runFor($this->organization, fn (): int => StudentItemScore::count()));
+    }
+
     /**
      * Builds an instrument of an arbitrary shape, for the dynamism test.
      *

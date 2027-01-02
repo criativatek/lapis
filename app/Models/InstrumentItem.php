@@ -60,6 +60,26 @@ class InstrumentItem extends Model
         return trim(str_replace(["\r\n", "\r"], "\n", $note));
     }
 
+    /**
+     * Whether a question of this shape takes a NEGATIVE mark. Only a deduction does: a bonus item
+     * with cotação 0, outside the denominator, whose negative mark lowers its domain — today the
+     * only penalty there is. Every other question takes 0 to its cotação, and a negative there has
+     * no reading (it would quietly lower the student's result).
+     *
+     * Static, on the two canonical properties, so the backup restore can ask it of a row that is
+     * not a model yet. Mirrors `isDeduction()` in instruments/Grid.vue and the bounds of the
+     * Lapispro grid (WriteLapisGrid::bounds()).
+     */
+    public static function shapeTakesNegativeMarks(bool $isBonus, mixed $pointsPossible): bool
+    {
+        return $isBonus && is_numeric($pointsPossible) && (float) $pointsPossible === 0.0;
+    }
+
+    public function takesNegativeMarks(): bool
+    {
+        return self::shapeTakesNegativeMarks($this->is_bonus, $this->points_possible);
+    }
+
     protected function casts(): array
     {
         return [
