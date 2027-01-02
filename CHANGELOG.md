@@ -31,6 +31,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Interno
 - Sala de Aula (continua desligada): ensaio individual no servidor por `LAPIS_CLASSROOM_PILOT_USER_IDS` (ids de utilizador, só no `.env`). Menu, botão da aula e rotas fazem a mesma pergunta (`ClassroomAccess`); não se estende aos colegas da organização nem abre numa sessão de suporte. `CLASSROOM_ENABLED` passa a ser lida com `filter_var`.
+- Testes que fotografam a base passam a ler só as tabelas da base em uso (em MySQL com testes em paralelo, a listagem incluía as tabelas das outras bases).
 
 ## [0.335.25] — 2027-01-01
 

@@ -581,7 +581,8 @@ class IndividualResultsAnalysisTest extends TestCase
         $moving = ['ai_usage_events', 'ai_budget_operations', 'ai_budget_months', 'audit_events', 'sessions', 'cache', 'cache_locks', 'users', 'usage_events'];
         $snapshot = [];
 
-        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
+        // This schema only: on MySQL the listing would also name the tables of the other parallel databases.
+        foreach (Schema::getTableListing(Schema::getCurrentSchemaName(), schemaQualified: false) as $table) {
             if (! in_array($table, $moving, true)) {
                 $snapshot[$table] = md5(json_encode(DB::table($table)->get()) ?: '');
             }
