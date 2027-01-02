@@ -20,6 +20,7 @@ use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Progress\Ai\Results\BuildClassReference;
 use App\Services\Progress\Ai\Results\BuildResultsEvidence;
 use App\Services\Progress\Ai\Results\IndividualResultsAnalyst;
+use App\Services\Progress\Ai\Results\IndividualResultsParser;
 use App\Services\Progress\Ai\Results\IndividualResultsPrompt;
 use App\Services\Progress\Ai\Results\ResultsEvidence;
 use App\Support\Hashing\CanonicalPayload;
@@ -217,10 +218,10 @@ class IndividualResultsAnalysisTest extends TestCase
     {
         $rising = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1);
         $this->assertTrue($rising->allowsTrend());
-        $this->assertContains('Resultado global: subida consistente ao longo de 3 momentos comparáveis.', $rising->facts);
+        $this->assertContains('Resultado global: subida consistente dos resultados por momento, ao longo de 3 momentos comparáveis.', $rising->facts);
 
         $falling = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 2);
-        $this->assertContains('Resultado global: descida consistente ao longo de 3 momentos comparáveis.', $falling->facts);
+        $this->assertContains('Resultado global: descida consistente dos resultados por momento, ao longo de 3 momentos comparáveis.', $falling->facts);
 
         $uneven = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 3);
         $this->assertStringContainsString('o mais alto é Números e Operações', implode(' ', $uneven->facts));
@@ -305,8 +306,9 @@ class IndividualResultsAnalysisTest extends TestCase
 
         $this->assertCount(2, $evidence->elements);
         $this->assertStringNotContainsString('Teste 3', implode(' ', $evidence->references));
-        $this->assertStringContainsString('em 2 questões', implode(' ', $evidence->facts));
-        $this->assertStringNotContainsString('em 3 questões', implode(' ', $evidence->facts));
+        // Three learnings per element that is read: the third element gives none.
+        $this->assertStringContainsString('Aprendizagem 6 ', implode(' ', $evidence->facts));
+        $this->assertStringNotContainsString('Aprendizagem 7 ', implode(' ', $evidence->facts));
     }
 
     #[Test]
@@ -341,8 +343,253 @@ class IndividualResultsAnalysisTest extends TestCase
 
         $facts = implode(' ', $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1)->facts);
 
-        $this->assertStringContainsString('em 2 questões', $facts);
-        $this->assertStringNotContainsString('em 3 questões', $facts);
+        $this->assertStringContainsString('Aprendizagem 6 ', $facts);
+        $this->assertStringNotContainsString('Aprendizagem 7 ', $facts);
+        $this->assertDoesNotMatchRegularExpression('/Aprendizagem \d+ \(Elemento 1;/u', $facts);
+    }
+
+    // ------------------------------------------------------------------ evidências
+
+    #[Test]
+    public function the_same_designation_in_two_elements_is_never_joined(): void
+    {
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $screen = $evidence->forScreen();
+
+        $this->assertCount(9, $evidence->table['learnings']);
+
+        foreach ($evidence->table['learnings'] as $learning) {
+            $this->assertSame(1, $learning['questions']);
+            $this->assertTrue($learning['same_name_elsewhere']);
+            $this->assertSame('limited', $learning['level']);
+        }
+
+        $this->assertStringContainsString('não está confirmado que sejam a mesma aprendizagem', implode(' ', $screen['limitations']));
+        $this->assertSame('«Potências e raízes» (em «Teste 1 – Evolução (demonstração)»)', $evidence->reveal('Aprendizagem 1'));
+    }
+
+    #[Test]
+    public function labels_written_by_an_import_are_not_learnings(): void
+    {
+        [$class] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $items = DB::table('instrument_items')
+            ->whereIn('instrument_id', DB::table('instruments')->where('class_id', $class->id)->pluck('id'))
+            ->orderBy('id')->pluck('id')->all();
+
+        foreach (['Item 1', 'Resultado global', 'Grupo I', 'Q3', '1.2', 'a)'] as $position => $label) {
+            DB::table('instrument_items')->where('id', $items[$position])->update(['label' => $label]);
+        }
+
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1);
+
+        $this->assertCount(3, $evidence->table['learnings']);
+        // The questions stay in the table, saying what they say.
+        $this->assertSame('Item 1', $evidence->table['elements'][0]['questions'][0]['label']);
+    }
+
+    #[Test]
+    public function the_teacher_chooses_the_learnings_and_is_told_the_others_stay_out(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $key = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1)->table['learnings'][4]['key'];
+        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+
+        $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['learnings' => [$key]]);
+
+        $sent = (string) $this->engine->lastRequest()?->content;
+        $this->assertStringContainsString('Aprendizagem 1 (Elemento 2', $sent);
+        $this->assertStringNotContainsString('Aprendizagem 2', $sent);
+        $this->assertStringContainsString('O professor escolheu as aprendizagens', $sent);
+        $this->assertStringNotContainsString($key, $sent);
+
+        $screen = session('aiResults')['evidence'];
+        $this->assertStringContainsString('1 de 9 aprendizagens', $screen['scope']);
+        $this->assertCount(9, $screen['table']['learnings']);
+        $this->assertCount(1, array_filter($screen['table']['learnings'], fn (array $learning): bool => $learning['sent']));
+    }
+
+    #[Test]
+    public function each_fact_points_at_the_elements_it_was_read_from_with_both_dates(): void
+    {
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        [$first, $second, $third] = array_column($evidence->table['elements'], 'ulid');
+        $sourcesOf = function (string $start) use ($evidence): array {
+            foreach ($evidence->facts as $id => $fact) {
+                if (str_starts_with($fact, $start)) {
+                    return $evidence->sources[$id] ?? [];
+                }
+            }
+
+            $this->fail('Sem facto: '.$start);
+        };
+
+        $this->assertSame([$first], $sourcesOf('Resultado global no Momento 1:'));
+        $this->assertSame([$first, $second], $sourcesOf('Resultado global: do Momento 1 para o Momento 2'));
+        $this->assertSame([$third], $sourcesOf('Elemento 3 '));
+        $this->assertSame([$second], $sourcesOf('Aprendizagem 4 '));
+
+        $element = $evidence->table['elements'][0];
+        $this->assertSame(route('instruments.show', ['instrument' => $first]), $element['url']);
+        $this->assertNotNull($element['saved_on']);
+        $this->assertNotSame($element['applied_on'], $element['saved_on']);
+        $this->assertCount(3, $element['questions']);
+        // Below on the first day and positive on the others: not yet a settled reading.
+        $this->assertSame('to_confirm', collect($evidence->table['domains'])->firstWhere('name', 'Números e Operações')['level']);
+    }
+
+    #[Test]
+    public function results_that_go_up_and_down_are_never_told_as_continuous_progress(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        // 40, 80 and 65 in a hundred, element by element.
+        foreach (['Teste 1%' => [16, 12, 12], 'Teste 2%' => [32, 24, 24], 'Teste 3%' => [26, 20, 19]] as $title => $marks) {
+            $instrument = DB::table('instruments')->where('class_id', $class->id)->where('title', 'like', $title)->value('id');
+
+            foreach (DB::table('instrument_items')->where('instrument_id', $instrument)->orderBy('sequence')->pluck('id') as $position => $item) {
+                DB::table('student_item_scores')->where('instrument_item_id', $item)->where('enrollment_id', $enrollment->id)
+                    ->update(['points_earned' => $marks[$position]]);
+            }
+        }
+
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1);
+
+        $this->assertTrue($evidence->oscillates);
+        $this->assertStringContainsString('não mostram uma progressão contínua', implode(' ', $evidence->limitations));
+
+        $parsed = IndividualResultsParser::parse(
+            'SINTESE: Há uma progressão contínua ao longo dos elementos. Há resultados em três momentos.',
+            $evidence,
+        );
+
+        $this->assertSame('Há resultados em três momentos.', $parsed?->summary);
+
+        foreach ([
+            'Há uma progressão contínua ao longo dos elementos.',
+            'O aluno apresenta uma progressão constante ao longo do tempo.',
+            'Os resultados globais revelam uma melhoria progressiva e sustentada.',
+            'O desempenho global tem vindo a melhorar sem interrupções.',
+            'A evolução global é sempre positiva.',
+            'As Aprendizagens 1 e 4 mostram uma evolução positiva.',
+            'Nas Aprendizagens 1, 4 e 7 o aluno evoluiu.',
+            'Na Aprendizagem 1 houve evolução.',
+        ] as $sentence) {
+            $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence), $sentence);
+        }
+
+        foreach ([
+            'Não há dúvida de uma progressão contínua.',
+            'Não se pode negar que há uma progressão contínua.',
+            'Regista um progresso contínuo.',
+            'Mostra um crescimento constante.',
+            'Há progressos sustentados.',
+            'O resultado global subiu sempre.',
+            'O resultado global tem melhorado sempre.',
+            'Há uma evolução crescente.',
+            'O Domínio 2 melhorou.',
+            'O Domínio 99 é o mais forte.',
+            // The verb does not escape into a part of the sentence that no longer names the learning.
+            'Aprendizagem 1: houve evolução.',
+            'Aprendizagem 1: evoluiu bastante.',
+            'Na Aprendizagem 1 o resultado estava abaixo do nível positivo, mas depois evoluiu.',
+            'As Aprendizagens 1 e 4: evolução positiva.',
+        ] as $sentence) {
+            $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence), $sentence);
+        }
+
+        foreach ([
+            'Não se pode falar de progressão contínua.',
+            'O resultado global subiu; na Aprendizagem 2 ficou abaixo do nível positivo.',
+        ] as $sentence) {
+            $this->assertSame($sentence, IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence)?->summary, $sentence);
+        }
+
+        $this->assertNull(IndividualResultsParser::parse("PROGRESSOS:\n- Aprendizagem 3: evolução positiva [F4].", $evidence));
+
+        // Saying it is NOT continuous is what the limitation itself says.
+        $denied = 'Os resultados dos elementos não mostram uma progressão contínua num só sentido.';
+        $this->assertSame($denied, IndividualResultsParser::parse('SINTESE: '.$denied, $evidence)?->summary);
+    }
+
+    #[Test]
+    public function two_choices_worded_alike_are_told_apart_and_a_key_of_another_selection_is_dropped(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $keys = array_column($this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1)->table['learnings'], 'key');
+        $with = fn (array $chosen): ResultsEvidence => $this->in($this->demo, fn () => app(BuildResultsEvidence::class)->for($class, $enrollment, null, [], false, $chosen));
+
+        $first = $with([$keys[0]]);
+        $last = $with([$keys[8]]);
+        $stale = $with(['01ZZZZZZZZZZZZZZZZZZZZZZZZ.abcdefabcdef']);
+
+        $this->assertSame($first->scope, $last->scope);
+        $this->assertNotSame($first->selection, $last->selection);
+        $this->assertSame([], $stale->learningKeys);
+        $this->assertStringContainsString('9 de 9 aprendizagens', $stale->scope);
+        $this->assertStringNotContainsString('Não há questões com conteúdo', implode(' ', $stale->limitations));
+        $this->assertStringNotContainsString('O professor escolheu', implode(' ', $stale->limitations));
+    }
+
+    #[Test]
+    public function the_learnings_can_all_be_left_out_without_saying_there_are_none(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $this->engine->willReturn('SINTESE: Há resultados em três momentos.');
+
+        $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['without_learnings' => true]);
+
+        $sent = (string) $this->engine->lastRequest()?->content;
+        $this->assertStringNotContainsString('Aprendizagem 1', $sent);
+        $this->assertStringContainsString('deixou as aprendizagens de fora', $sent);
+        $this->assertStringNotContainsString('Não há questões com conteúdo', $sent);
+        $this->assertCount(9, session('aiResults')['evidence']['table']['learnings']);
+    }
+
+    #[Test]
+    public function more_learnings_than_fit_are_refused_in_words(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $keys = array_map(fn (int $number): string => str_repeat('a', 26).'.'.str_pad((string) $number, 12, '0'), range(1, 31));
+
+        $this->actingAs($this->demoUser)->post($this->action($class, $enrollment), ['learnings' => $keys])
+            ->assertSessionHasErrors(['learnings' => 'Escolha no máximo 30 aprendizagens.']);
+        $this->assertNull($this->engine->lastRequest());
+    }
+
+    #[Test]
+    public function the_same_domains_ticked_in_another_order_are_the_same_choice(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $ulids = $this->in($this->demo, fn () => array_column(app(BuildResultsEvidence::class)->options($class)['domains'], 'ulid'));
+        $with = fn (array $domains): string => $this->in($this->demo, fn () => app(BuildResultsEvidence::class)->for($class, $enrollment, null, $domains)->selection);
+
+        $this->assertSame($with($ulids), $with(array_reverse($ulids)));
+    }
+
+    #[Test]
+    public function a_domain_that_was_not_chosen_is_not_judged_from_half_its_elements(): void
+    {
+        [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $algebra = $this->in($this->demo, fn () => array_column(app(BuildResultsEvidence::class)->options($class)['domains'], 'ulid', 'name')['Álgebra']);
+
+        $evidence = $this->in($this->demo, fn () => app(BuildResultsEvidence::class)->for($class, $enrollment, null, [$algebra]));
+
+        $this->assertSame(['Álgebra'], array_column($evidence->table['domains'], 'name'));
+    }
+
+    #[Test]
+    public function a_diagnosis_is_never_cited_as_the_source_of_a_moment(): void
+    {
+        [$class] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
+        $diagnosis = DB::table('instruments')->where('class_id', $class->id)->where('title', 'like', 'Teste 1%')->value('ulid');
+        DB::table('instruments')->where('ulid', $diagnosis)->update(['purpose' => 'diagnostic', 'counts_toward_classification' => false]);
+
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1);
+
+        foreach ($evidence->facts as $id => $fact) {
+            if (! str_starts_with($fact, 'Elemento ') && ! str_starts_with($fact, 'Aprendizagem ')) {
+                $this->assertNotContains($diagnosis, $evidence->sources[$id] ?? [], $fact);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ quem pode pedir
@@ -387,8 +634,8 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->actingAs($this->demoUser)
             ->get($this->page($class, $enrollment)."?analise_periodo={$period['ulid']}&analise_dominios={$algebra},desconhecido&analise_turma=1")
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('individualAnalysis.choice', ['period' => $period['ulid'], 'domains' => [$algebra], 'with_class' => true])
-                ->where('individualAnalysis.preview.scope', $period['label'].', Álgebra, com média da turma')
+                ->where('individualAnalysis.choice', ['period' => $period['ulid'], 'domains' => [$algebra], 'with_class' => true, 'learnings' => [], 'without_learnings' => false])
+                ->where('individualAnalysis.preview.scope', $period['label'].', Álgebra, 3 de 3 aprendizagens, com média da turma')
                 ->etc());
         $this->assertNull($this->engine->lastRequest());
     }

@@ -186,7 +186,7 @@ class ImportFeatureFollowups extends Command
             $rules += $this->identityRules('required');
         }
 
-        $validator = Validator::make($result, $rules);
+        $validator = $this->validator($result, $rules);
 
         if ($validator->fails()) {
             $missing = ! $inCatalog && $existing?->name === null && array_intersect_key($values, array_flip(self::IDENTITY)) === [];
@@ -195,6 +195,21 @@ class ImportFeatureFollowups extends Command
                 ? "{$id}: não está no catálogo nem tem registo com descrição; para o criar indique name, area e development."
                 : "{$id}: ".implode(' ', $validator->errors()->all())]);
         }
+    }
+
+    /**
+     * Com as mensagens e os nomes de campo do formulário, para o erro vir em português.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $rules
+     */
+    private function validator(array $data, array $rules): \Illuminate\Validation\Validator
+    {
+        $form = new UpdateFeatureFollowupRequest;
+
+        return Validator::make($data, $rules, $form->messages(), $form->attributes() + [
+            'name' => 'nome', 'area' => 'área', 'description' => 'descrição', 'development' => 'estado de desenvolvimento',
+        ]);
     }
 
     /** @return array<string, list<mixed>> */
@@ -241,7 +256,7 @@ class ImportFeatureFollowups extends Command
             $rules += array_map(fn (array $field): array => ['nullable', ...array_slice($field, 1)], $this->identityRules('nullable'));
         }
 
-        return array_values(Validator::make($entry, $rules)->errors()->all());
+        return array_values($this->validator($entry, $rules)->errors()->all());
     }
 
     /** @param  array<string, mixed>  $values */

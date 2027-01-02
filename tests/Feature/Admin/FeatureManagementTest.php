@@ -11,6 +11,7 @@ use App\Models\Plan;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Services\Ai\Budget\AiBudgetPriceBook;
+use App\Support\FeatureCatalog\FeatureCatalog;
 use App\Support\FeatureCatalog\FeatureStatusResolver;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -252,6 +253,113 @@ class FeatureManagementTest extends TestCase
 
         $this->assertStringContainsString($variable, $explanation);
         $this->assertSame(1, substr_count($explanation, 'LAPIS_'));
+    }
+
+    /** @return array<string, array{string|null, string|null, string, string}> */
+    public static function conditionDates(): array
+    {
+        $published = 'LAPIS_LEGAL_HIGHER_EDUCATION_CONDITIONS_DATE';
+        $general = 'LAPIS_LEGAL_HIGHER_EDUCATION_DATE';
+
+        return [
+            'condições mal escritas' => ['ontem', null, $published, $general.')'],
+            'textos mal escritos' => [null, 'ontem', $general, $published],
+            'nenhuma' => [null, null, $published, $general.')'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('conditionDates')]
+    public function the_conditions_message_blames_the_date_at_fault(?string $published, ?string $general, string $blamed, string $spared): void
+    {
+        config([
+            'lapis.higher_education.real_data_enabled' => true,
+            'lapis.legal.higher_education_conditions_published_on' => $published,
+            'lapis.legal.higher_education_effective_from' => $general,
+        ]);
+        $this->grant('higher_education');
+
+        $explanation = $this->statusFor('superior-dados-reais')['explanation'];
+
+        $this->assertStringContainsString($blamed, $explanation);
+        $this->assertStringNotContainsString($spared, $explanation);
+    }
+
+    /** @return array<string, array{int|null, int|null, string, string}> */
+    public static function pools(): array
+    {
+        return [
+            'zero' => [0, null, 'off', 'plafond a zero'],
+            'só por pessoa' => [null, 100, 'available', 'limite mensal por pessoa'],
+            'conjunto' => [500, null, 'available', 'Disponível'],
+            'nenhum' => [null, null, 'off', 'LAPIS_AI_POOL_ORGANIZATION_MONTHLY'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('pools')]
+    public function the_pool_states_what_the_application_would_do(?int $organization, ?int $user, string $state, string $says): void
+    {
+        config(['lapis.ai.pool.organization_monthly' => $organization, 'lapis.ai.pool.user_monthly' => $user]);
+
+        $status = $this->statusFor('ia-pool-institucional');
+
+        $this->assertSame($state, $status['state']);
+        $this->assertStringContainsString($says, $status['explanation']);
+        $gates = app()->make(FeatureStatusResolver::class)->statusOf('ia-pool-institucional')['gates'];
+        $this->assertStringContainsString('versões antigas ou concessões podem diferir', implode(' ', array_column($gates, 'sentence')));
+    }
+
+    #[Test]
+    public function a_budget_of_zero_is_not_called_a_mistake(): void
+    {
+        config(['lapis.ai.driver' => 'fake', 'lapis.ai.budget.monthly_cents' => '0']);
+        PlatformSetting::current()->forceFill(['ai_enabled_features' => ['help_answer']])->save();
+
+        $explanation = $this->statusFor('ia-assistente-ajuda')['explanation'];
+
+        $this->assertStringContainsString('a zero', $explanation);
+        $this->assertStringNotContainsString('mal escrito', $explanation);
+    }
+
+    #[Test]
+    public function a_switch_that_is_off_names_the_setting_to_change(): void
+    {
+        config(['lapis.demo_class_enabled' => false]);
+
+        $this->assertStringContainsString('LAPIS_DEMO_CLASS_ENABLED', $this->statusFor('turma-demonstracao')['explanation']);
+    }
+
+    #[Test]
+    public function every_named_setting_exists_in_the_configuration(): void
+    {
+        $sources = file_get_contents(config_path('lapis.php')).file_get_contents(config_path('billing.php'));
+
+        foreach (FeatureStatusResolver::VARIABLES as $key => $variable) {
+            $this->assertTrue(config()->has($key), $key);
+            $this->assertStringContainsString("env('{$variable}'", $sources, $variable);
+        }
+
+        foreach (app(FeatureCatalog::class)->all() as $feature) {
+            foreach ($feature['gates'] as $gate) {
+                foreach (array_intersect_key($gate, ['config' => true, 'list' => true]) as $key) {
+                    $this->assertArrayHasKey($key, FeatureStatusResolver::VARIABLES, $feature['id']);
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function the_command_reports_errors_in_portuguese(): void
+    {
+        app()->setLocale('pt_PT');
+
+        $this->assertSame(1, $this->import([['id' => 'sala-de-aula', 'next_step' => str_repeat('a', 501), 'review_on' => '31/12/2027']]));
+
+        $output = Artisan::output();
+        $this->assertStringContainsString('próximo passo', $output);
+        $this->assertStringContainsString('Indique a data de reapreciação completa.', $output);
+        $this->assertStringNotContainsString('must', $output);
     }
 
     #[Test]

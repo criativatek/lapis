@@ -15,6 +15,7 @@ use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Collaboration\PersonalCollaborationNotice;
 use App\Support\Collaboration\PersonalCollaborationNotifier;
 use App\Support\InternalDemo\InternalDemo;
+use App\Support\PilotSandbox\PilotSandbox;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,8 @@ class CollaborationInvitations
 
         // A conta de demonstração interna não convida nem é convidada (`InternalDemo`).
         InternalDemo::assertIsolated('email', users: [$inviter], emails: [$email]);
+        // Nada se convida a partir da organização de ensaio (`PilotSandbox`).
+        PilotSandbox::assertNotSandbox('email');
 
         return $this->send(
             $inviter,
@@ -73,6 +76,7 @@ class CollaborationInvitations
     public function inviteFound(User $inviter, User $invitee, ?string $introduction): CollaborationInvitation
     {
         InternalDemo::assertIsolated('reference', users: [$inviter, $invitee]);
+        PilotSandbox::assertNotSandbox('reference');
 
         if (CollaborationRelationship::activeBetween((int) $inviter->getKey(), (int) $invitee->getKey()) !== null) {
             throw ValidationException::withMessages(['reference' => (string) __('Já colabora com esta pessoa.')]);
@@ -132,6 +136,7 @@ class CollaborationInvitations
     public function createCode(User $inviter, ?string $introduction): array
     {
         InternalDemo::assertIsolated('introduction', users: [$inviter]);
+        PilotSandbox::assertNotSandbox('introduction');
 
         $introduction = $this->introduction($introduction);
 

@@ -135,7 +135,7 @@ function when(iso: string): string {
                     >{{ feature.state_label }}</span
                 >
             </div>
-            <p class="text-sm" data-test="explanation">
+            <p class="text-sm [overflow-wrap:anywhere]" data-test="explanation">
                 {{ feature.explanation }}
             </p>
             <p class="text-sm text-muted-foreground">
@@ -180,7 +180,7 @@ function when(iso: string): string {
                             class="mt-0.5 size-4 shrink-0 text-muted-foreground"
                             aria-hidden="true"
                         />
-                        <span
+                        <span class="min-w-0 [overflow-wrap:anywhere]"
                             ><span class="sr-only"
                                 >{{ gateLabels[gate.status] }}: </span
                             >{{ gate.sentence }}</span

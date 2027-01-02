@@ -34,7 +34,11 @@ const props = defineProps<{
     // A lista de colegas e de partilhas, lida ao abrir o diálogo (prop opcional do servidor).
     sharing?: InstrumentSharing | null;
     // Com outros utilizadores do Lapispro: quantas partilhas contam (só quando o modo se oferece).
-    accountSummary?: { count: number } | null;
+    // `invites_without_account` só vem com os convites a quem não tem conta ligados.
+    accountSummary?: {
+        count: number;
+        invites_without_account?: boolean;
+    } | null;
     // A lista das partilhas com outras contas, lida ao abrir esse modo (prop opcional do servidor).
     accountSharing?: AccountSharing | null;
     // A fila de gravações da grelha: partilhar, retirar e ler a lista esperam pela gravação em
@@ -55,6 +59,15 @@ const props = defineProps<{
  */
 const hasSchool = computed(() => !!props.summary);
 const hasAccount = computed(() => !!props.accountSummary);
+const invitesWithoutAccount = computed(
+    () => props.accountSummary?.invites_without_account === true,
+);
+// Com quem se partilha. Sem os convites a quem não tem conta, o texto é o de sempre.
+const accountAudience = computed(() =>
+    invitesWithoutAccount.value
+        ? 'Com qualquer professor, de qualquer escola.'
+        : 'Com qualquer professor com conta no Lapispro, de qualquer escola.',
+);
 const mode = ref<'school' | 'account'>(props.summary ? 'school' : 'account');
 const open = ref(false);
 const selected = ref<number[]>([]);
@@ -330,7 +343,7 @@ function revoke(shareUlid: string): void {
                 </fieldset>
                 <DialogDescription v-if="mode === 'account'">
                     <strong class="font-semibold text-foreground">Só a estrutura é partilhada; nenhum dado de alunos.</strong>
-                    Com qualquer professor com conta no Lapispro, de qualquer escola.
+                    {{ accountAudience }}
                 </DialogDescription>
                 <DialogDescription v-else>
                     <strong
@@ -349,6 +362,7 @@ function revoke(shareUlid: string): void {
                 v-if="mode === 'account'"
                 :instrument-ulid="instrumentUlid"
                 :account-sharing="accountSharing ?? accountLoaded"
+                :invites-without-account="invitesWithoutAccount"
                 :schedule="schedule"
                 @sent="open = false"
                 @revoked="load"

@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use App\Support\InternalDemo\InternalDemo;
+use App\Support\PilotSandbox\PilotSandbox;
 use App\Support\Privacy\BlindIndex;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
@@ -78,7 +79,7 @@ final class PersonalCollaboration
         if ($this->currentOrganization->isResolved()) {
             $current = $this->currentOrganization->get();
 
-            if ($current->isPersonal() && (int) $current->owner_id === (int) $user->getKey()) {
+            if ($current->isPersonal() && ! $current->isPilotSandbox() && (int) $current->owner_id === (int) $user->getKey()) {
                 return $current;
             }
         }
@@ -114,6 +115,8 @@ final class PersonalCollaboration
         // A conta de demonstração interna não colabora com ninguém (`InternalDemo`).
         return self::enabled() && ! self::inSupportSession() && $user->anonymized_at === null
             && ! InternalDemo::involvesUser($user)
+            // Nem a partir da organização de ensaio: a pessoa volta à sua para isso (`PilotSandbox`).
+            && ! PilotSandbox::isCurrent()
             && $this->state($user) !== AccessState::Locked;
     }
 

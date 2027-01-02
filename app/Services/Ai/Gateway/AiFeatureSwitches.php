@@ -57,8 +57,11 @@ class AiFeatureSwitches
     {
         $tenancy = app(CurrentOrganization::class);
 
+        // E para a pessoa nomeada como piloto, na organização dela (`AiPilot`): turma a turma, as
+        // exclusões continuam a decidir. Para mais ninguém.
         return ! $useCase->isInternalDemoOnly()
-            || ($tenancy->isResolved() && $tenancy->get()->isInternalDemo());
+            || ($tenancy->isResolved() && $tenancy->get()->isInternalDemo())
+            || app(AiPilot::class)->admitsPerson();
     }
 
     /**

@@ -37,7 +37,7 @@ const stateClass: Record<EvaluationSheetReadinessState, string> = {
 /** O rótulo lido por quem não vê a cor — nunca só um símbolo. */
 const stateSr: Record<EvaluationSheetReadinessState, string> = {
     ok: 'Sem pendências',
-    attention: 'Ponto a verificar',
+    attention: 'Situação a verificar',
     neutral: 'Informativo / não aplicável',
 };
 
@@ -93,8 +93,8 @@ const headline = computed(() => {
     }
 
     return attention === 1
-        ? `Há 1 ponto a verificar.${noticeSentence}`
-        : `Há ${attention} pontos a verificar.${noticeSentence}`;
+        ? `Há 1 situação a verificar.${noticeSentence}`
+        : `Há ${attention} situações a verificar.${noticeSentence}`;
 });
 </script>
 
@@ -147,11 +147,11 @@ const headline = computed(() => {
             </li>
         </ul>
 
-        <!-- Quem tem pontos a verificar, e onde resolver cada um. Só aparecem
+        <!-- Quem tem situações a verificar, e onde resolver cada um. Só aparecem
              alunos COM pendências — uma lista de 26 «tudo em ordem» não diz
              nada que o resumo não diga melhor. -->
         <div v-if="readiness.students.length > 0" class="space-y-2 border-t border-border pt-3">
-            <h3 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Alunos com pontos a verificar</h3>
+            <h3 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Alunos com situações a verificar</h3>
             <ul class="space-y-2">
                 <!-- Pela posição, não pelo nome: dois alunos podem chamar-se o
                      mesmo, e o ulid pode faltar se a matrícula não resolver. -->

@@ -62,7 +62,7 @@ describe('EvaluationSheetReadinessPanel', () => {
     it('counts the points to look at without ever declaring the sheet closed', () => {
         const wrapper = mountPanel();
 
-        expect(wrapper.text()).toContain('Há 3 pontos a verificar.');
+        expect(wrapper.text()).toContain('Há 3 situações a verificar.');
         expect(wrapper.text()).toContain('4 de 6 alunos sem pendências.');
         expect(wrapper.text()).not.toContain('Pronto para fechar');
     });
@@ -90,7 +90,7 @@ describe('EvaluationSheetReadinessPanel', () => {
         const wrapper = mountPanel();
         const srLabels = wrapper.findAll('.sr-only').map((node) => node.text());
 
-        expect(srLabels).toContain('Ponto a verificar:');
+        expect(srLabels).toContain('Situação a verificar:');
         expect(srLabels).toContain('Sem pendências:');
         expect(srLabels).toContain('Informativo / não aplicável:');
     });

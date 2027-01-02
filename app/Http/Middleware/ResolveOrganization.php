@@ -62,7 +62,9 @@ class ResolveOrganization
 
         // Memberships written in the same second tie on joined_at, and the engine
         // returns ties in no defined order: the membership's key settles them.
+        // A organização de ensaio (`PilotSandbox`) nunca é a que abre por omissão: só por escolha.
         return $user->organizations()
+            ->orderByRaw('case when organizations.sandbox_of_user_id is null then 0 else 1 end')
             ->oldest('organization_memberships.joined_at')
             ->orderBy('organization_memberships.id')
             ->first();

@@ -222,6 +222,8 @@ final class ColleagueSearch
                 ->where('organizations.type', OrganizationType::Personal->value)
                 ->whereColumn('organizations.owner_id', 'users.id')
                 ->where('organizations.is_test_account', false)
+                // A organização de ensaio não torna ninguém encontrável (`PilotSandbox`).
+                ->whereNull('organizations.sandbox_of_user_id')
                 ->whereNull('organizations.closure_requested_at'))
             // A conta de demonstração interna nunca é encontrada nem encontra ninguém (`InternalDemo`).
             ->whereNotIn('id', InternalDemo::memberIds())

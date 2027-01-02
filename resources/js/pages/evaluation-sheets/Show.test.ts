@@ -466,7 +466,7 @@ describe('evaluation-sheets/Show — preparar fecho', () => {
         expect(wrapper.text()).toContain('Nível ainda não atribuído');
     });
 
-    it('conta pontos por palavras, e não um número solto', () => {
+    it('conta situações a verificar por palavras, e não um número solto', () => {
         // «Preparar fecho [2]» PODIA SER QUALQUER COISA: um passo de um
         // assistente, um contador de pautas, um aviso. A palavra diz o que se
         // conta, e o texto acessível diz o que fazer com ele.
@@ -479,18 +479,21 @@ describe('evaluation-sheets/Show — preparar fecho', () => {
         };
 
         const many = button(2);
-        expect(many.text()).toContain('2 pontos');
-        expect(many.attributes('aria-label')).toBe('Preparar fecho — 2 pontos a verificar antes do fecho');
+        expect(many.text()).toContain('2 situações a verificar');
+        expect(many.text()).not.toContain('pontos');
+        expect(many.attributes('aria-label')).toBe('Preparar fecho — 2 situações a verificar antes do fecho');
+        expect(button(3).text()).toContain('3 situações a verificar');
 
         // O singular é singular.
         const single = button(1);
-        expect(single.text()).toContain('1 ponto');
-        expect(single.text()).not.toContain('1 pontos');
-        expect(single.attributes('aria-label')).toBe('Preparar fecho — 1 ponto a verificar antes do fecho');
+        expect(single.text()).toContain('1 situação a verificar');
+        expect(single.text()).not.toContain('situações');
+        expect(single.attributes('aria-label')).toBe('Preparar fecho — 1 situação a verificar antes do fecho');
 
         // E SEM PENDÊNCIAS NÃO SE ANUNCIA UM ZERO: anuncia-se o que o botão faz.
         const clean = button(0);
         expect(clean.text()).not.toContain('0');
+        expect(clean.text()).not.toContain('a verificar');
         expect(clean.attributes('aria-label')).toBe('Preparar fecho — abrir a leitura de preparação desta pauta');
     });
 

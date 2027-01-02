@@ -83,6 +83,10 @@ const activeSelects = computed(
 );
 // Os filtros menos usados começam fechados; abrem-se se já houver algum escolhido.
 const showFilters = ref(activeSelects.value > 0);
+// No telemóvel os indicadores secundários também começam recolhidos; com um escolhido, abrem.
+const showIndicators = ref(
+    !['', 'unavailable', 'awaiting'].includes(form.view),
+);
 const filtering = computed(() =>
     FIELDS.some(
         (field) => !['sort', 'direction'].includes(field) && form[field] !== '',
@@ -170,7 +174,7 @@ function pressed(key: string): boolean {
             :description="`O que existe, o que está disponível e o que está à espera, nesta instalação (versão ${version}). Esta área não liga nem desliga nada.`"
         >
             <template #actions>
-                <Button as-child variant="outline">
+                <Button as-child variant="outline" class="min-h-11 md:min-h-0">
                     <a :href="exportHref" data-test="features-export"
                         ><Download class="size-4" /> Exportar CSV</a
                     >
@@ -199,8 +203,19 @@ function pressed(key: string): boolean {
         </div>
 
         <div>
+            <Button
+                type="button"
+                variant="outline"
+                class="min-h-11 sm:hidden"
+                :aria-expanded="showIndicators"
+                data-test="features-indicators"
+                @click="showIndicators = !showIndicators"
+            >
+                {{ showIndicators ? 'Esconder indicadores' : 'Indicadores' }}
+            </Button>
             <div
-                class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5"
+                class="grid grid-cols-2 gap-2 max-sm:mt-2 sm:grid-cols-3 xl:grid-cols-5"
+                :class="showIndicators ? '' : 'max-sm:hidden'"
                 role="group"
                 aria-label="Indicadores"
             >
@@ -231,7 +246,10 @@ function pressed(key: string): boolean {
                     }}</span>
                 </button>
             </div>
-            <p class="mt-2 text-xs text-muted-foreground">
+            <p
+                class="mt-2 text-xs text-muted-foreground"
+                :class="showIndicators ? '' : 'max-sm:hidden'"
+            >
                 Uma funcionalidade pode contar em mais do que um indicador.
                 «Suspensas» e «A aguardar a minha decisão» vêm do acompanhamento
                 registado à mão.
@@ -281,6 +299,7 @@ function pressed(key: string): boolean {
                 <Button
                     type="button"
                     variant="outline"
+                    class="min-h-11 md:min-h-0"
                     :aria-expanded="showFilters"
                     @click="showFilters = !showFilters"
                 >
@@ -292,6 +311,7 @@ function pressed(key: string): boolean {
                     v-if="filtering"
                     type="button"
                     variant="ghost"
+                    class="min-h-11 md:min-h-0"
                     data-test="features-clear"
                     @click="clear"
                     >Limpar</Button
@@ -363,9 +383,10 @@ function pressed(key: string): boolean {
                             class="mt-1 block text-xs text-muted-foreground"
                             >{{ row.area }}</span
                         >
-                        <span class="mt-1 block text-sm">{{
-                            row.explanation
-                        }}</span>
+                        <span
+                            class="mt-1 block text-sm [overflow-wrap:anywhere]"
+                            >{{ row.explanation }}</span
+                        >
                         <span
                             v-if="row.followup?.next_step"
                             class="mt-1 block text-xs text-muted-foreground"
@@ -411,7 +432,7 @@ function pressed(key: string): boolean {
                                 >{{ row.state_label }}</span
                             >
                         </td>
-                        <td class="max-w-sm px-3 py-2">
+                        <td class="max-w-sm px-3 py-2 [overflow-wrap:anywhere]">
                             {{ row.explanation }}
                             <div
                                 v-for="incoherence in row.incoherences"

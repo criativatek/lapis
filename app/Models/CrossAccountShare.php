@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -37,6 +38,9 @@ use Illuminate\Support\Carbon;
  * @property string $snapshot_hash
  * @property CollaborationInvitationStatus $status
  * @property string|null $token_hash
+ * @property Carbon|null $invited_at
+ * @property string|null $invitation_address_hash
+ * @property bool $ended_on_departure
  * @property Carbon $expires_at
  * @property Carbon|null $responded_at
  * @property Carbon|null $revoked_at
@@ -54,7 +58,7 @@ class CrossAccountShare extends Model
      *
      * @var list<string>
      */
-    protected $hidden = ['email_hash', 'email', 'message', 'snapshot', 'source_organization_id', 'source_material_id', 'token_hash'];
+    protected $hidden = ['email_hash', 'email', 'message', 'snapshot', 'source_organization_id', 'source_material_id', 'token_hash', 'invited_at', 'invitation_address_hash', 'ended_on_departure'];
 
     /**
      * @return list<string>
@@ -79,6 +83,8 @@ class CrossAccountShare extends Model
             'message' => 'encrypted',
             'snapshot' => 'encrypted:array',
             'snapshot_version' => 'integer',
+            'invited_at' => 'datetime',
+            'ended_on_departure' => 'boolean',
             'expires_at' => 'datetime',
             'responded_at' => 'datetime',
             'revoked_at' => 'datetime',
@@ -140,6 +146,22 @@ class CrossAccountShare extends Model
             ->orWhere(fn (Builder $waiting) => $waiting
                 ->whereIn('status', [CollaborationInvitationStatus::Pending->value, CollaborationInvitationStatus::Declined->value])
                 ->where('expires_at', '>', now())));
+    }
+
+    /**
+     * Só as de quem tem a conta ativa: nem desativada, nem anonimizada, nem com o encerramento pedido.
+     *
+     * @param  Builder<CrossAccountShare>  $query
+     */
+    public function scopeFromActiveSenders(Builder $query): void
+    {
+        $query->whereExists(fn (QueryBuilder $senders) => $senders
+            ->selectRaw('1')
+            ->from('users')
+            ->whereColumn('users.id', 'cross_account_shares.sender_id')
+            ->whereNull('users.deactivated_at')
+            ->whereNull('users.anonymized_at')
+            ->whereNull('users.closure_requested_at'));
     }
 
     /**

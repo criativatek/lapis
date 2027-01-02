@@ -47,6 +47,44 @@ class FeatureStatusResolver
 {
     private const TIMEZONE = 'Europe/Lisbon';
 
+    /**
+     * A variável do servidor que alimenta cada chave de configuração: é o que o administrador vai
+     * corrigir. Só o NOME; o valor nunca se mostra.
+     */
+    public const VARIABLES = [
+        'lapis.classroom.enabled' => 'CLASSROOM_ENABLED',
+        'lapis.classroom.pilot_user_ids' => 'LAPIS_CLASSROOM_PILOT_USER_IDS',
+        'lapis.records_phase_one_enabled' => 'LAPIS_RECORDS_PHASE_ONE_ENABLED',
+        'lapis.lesson_not_held_enabled' => 'LAPIS_LESSON_NOT_HELD_ENABLED',
+        'lapis.strike_adhesion_recording' => 'LAPIS_STRIKE_ADHESION_RECORDING',
+        'lapis.character.enabled' => 'LAPIS_CHARACTER_ENABLED',
+        'lapis.demo_class_enabled' => 'LAPIS_DEMO_CLASS_ENABLED',
+        'lapis.personal_collaboration_enabled' => 'LAPIS_PERSONAL_COLLABORATION_ENABLED',
+        'lapis.material_sharing_enabled' => 'LAPIS_MATERIAL_SHARING_ENABLED',
+        'lapis.higher_education.self_service_enabled' => 'LAPIS_HIGHER_EDUCATION_SELF_SERVICE_ENABLED',
+        'lapis.higher_education.experimental_until' => 'LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_UNTIL',
+        'lapis.higher_education.conclusion_days' => 'LAPIS_HIGHER_EDUCATION_CONCLUSION_DAYS',
+        'lapis.higher_education.real_data_enabled' => 'LAPIS_HIGHER_EDUCATION_REAL_DATA_ENABLED',
+        'lapis.higher_education.real_data_organizations' => 'LAPIS_HIGHER_EDUCATION_REAL_DATA_ORGANIZATIONS',
+        'lapis.higher_education.grid_comments' => 'LAPIS_HIGHER_EDUCATION_GRID_COMMENTS',
+        'lapis.ai.personal.enabled' => 'LAPIS_AI_PERSONAL_CONNECTIONS_ENABLED',
+        'lapis.ai.personal.providers.openrouter.enabled' => 'LAPIS_AI_PERSONAL_OPENROUTER_ENABLED',
+        'lapis.ai.pool.organization_monthly' => 'LAPIS_AI_POOL_ORGANIZATION_MONTHLY',
+        'lapis.ai.pool.user_monthly' => 'LAPIS_AI_POOL_USER_MONTHLY',
+        'lapis.legal.personal_collaboration_effective_from' => 'LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE',
+        'lapis.legal.colleague_search_effective_from' => 'LAPIS_LEGAL_COLLEAGUE_SEARCH_DATE',
+        'lapis.legal.material_sharing_effective_from' => 'LAPIS_LEGAL_MATERIAL_SHARING_DATE',
+        'lapis.legal.higher_education_effective_from' => 'LAPIS_LEGAL_HIGHER_EDUCATION_DATE',
+        'lapis.legal.higher_education_conditions_published_on' => 'LAPIS_LEGAL_HIGHER_EDUCATION_CONDITIONS_DATE',
+        'lapis.legal.special_education_effective_from' => 'LAPIS_LEGAL_SPECIAL_EDUCATION_DATE',
+        'lapis.experimental_areas.accompaniment.activation' => 'LAPIS_EXPERIMENTAL_ACCOMPANIMENT_ACTIVATION',
+        'lapis.experimental_areas.accompaniment.until' => 'LAPIS_EXPERIMENTAL_ACCOMPANIMENT_UNTIL',
+        'lapis.support.github.token' => 'LAPIS_SUPPORT_GITHUB_TOKEN',
+        'lapis.support.github.repository' => 'LAPIS_SUPPORT_GITHUB_REPOSITORY',
+        'billing.bank_transfer.enabled' => 'BILLING_BANK_TRANSFER_ENABLED',
+        'billing.bank_transfer.iban' => 'BILLING_BANK_IBAN',
+    ];
+
     /** @var array<string, Status> */
     private array $resolved = [];
 
@@ -265,20 +303,20 @@ class FeatureStatusResolver
         return match ($gate['type']) {
             'switch' => $this->switchedOn((string) ($gate['config'] ?? ''))
                 ? new GateResult(GateResult::PASS, 'Interruptor do servidor ligado.', switchedOn: true)
-                : new GateResult(GateResult::CLOSED, 'Interruptor do servidor desligado.'),
+                : new GateResult(GateResult::CLOSED, 'Interruptor do servidor desligado ('.$this->variables((string) ($gate['config'] ?? '')).').'),
             'value' => filled(config($gate['config'] ?? ''))
                 ? new GateResult(GateResult::PASS, 'Configurado no servidor: '.($gate['label'] ?? 'valor').'.')
-                : new GateResult(GateResult::CLOSED, 'Por configurar no servidor: '.($gate['label'] ?? 'valor').'.'),
+                : new GateResult(GateResult::CLOSED, 'Por configurar no servidor: '.($gate['label'] ?? 'valor').' ('.$this->variables((string) ($gate['config'] ?? '')).').'),
             'conclusion_days' => RestrictedConclusion::days() > 0
                 ? new GateResult(GateResult::PASS, 'Período configurado.', switchedOn: true)
-                : new GateResult(GateResult::CLOSED, 'Sem período configurado (zero dias).'),
+                : new GateResult(GateResult::CLOSED, 'Sem período configurado, zero dias ('.$this->variables('lapis.higher_education.conclusion_days').').'),
             'all_or_list' => $this->allOrList($gate),
             'higher_education_real_data' => $this->higherEducationRealData(),
             'legal_date' => $this->legalDate((string) ($gate['config'] ?? '')),
             'higher_education_period' => $this->higherEducationPeriod(),
             'github_export' => $this->githubExport->isConfigured()
                 ? new GateResult(GateResult::PASS, 'Exportação para o rastreador configurada no servidor.')
-                : new GateResult(GateResult::CLOSED, 'Exportação para o rastreador por configurar no servidor.'),
+                : new GateResult(GateResult::CLOSED, 'Exportação para o rastreador por configurar no servidor ('.$this->variables('lapis.support.github.token', 'lapis.support.github.repository').').'),
             'higher_education_conditions' => $this->higherEducationConditions(),
             'founder_places' => $this->founderPlaces(),
             'ai_pool' => $this->aiPool(),
@@ -304,7 +342,7 @@ class FeatureStatusResolver
 
         return $chosen > 0
             ? new GateResult(GateResult::PASS, "Aberta apenas a contas escolhidas ({$chosen}).", audience: 'pilot', switchedOn: true)
-            : new GateResult(GateResult::CLOSED, 'Fechada: interruptor do servidor desligado e sem contas escolhidas.');
+            : new GateResult(GateResult::CLOSED, 'Fechada: interruptor do servidor desligado e sem contas escolhidas ('.$this->variables((string) ($gate['config'] ?? ''), (string) ($gate['list'] ?? '')).').');
     }
 
     /**
@@ -321,7 +359,12 @@ class FeatureStatusResolver
 
         return $chosen > 0
             ? new GateResult(GateResult::PASS, "Aberta apenas a contas escolhidas ({$chosen}), com acesso atribuído pela plataforma.", audience: 'pilot', switchedOn: true)
-            : new GateResult(GateResult::CLOSED, 'Fechada: interruptor do servidor desligado e sem contas escolhidas.');
+            : new GateResult(GateResult::CLOSED, 'Fechada: interruptor do servidor desligado e sem contas escolhidas ('.$this->variables('lapis.higher_education.real_data_enabled', 'lapis.higher_education.real_data_organizations').').');
+    }
+
+    private function variables(string ...$keys): string
+    {
+        return implode(', ', array_map(fn (string $key): string => self::VARIABLES[$key] ?? $key, $keys));
     }
 
     /**
@@ -367,7 +410,7 @@ class FeatureStatusResolver
         }
 
         if ($this->invalidDate($key)) {
-            return new GateResult(GateResult::CLOSED, 'Desligada (data inválida): a data de entrada em vigor dos textos está mal escrita no servidor.');
+            return new GateResult(GateResult::CLOSED, 'Desligada (data inválida): a data de entrada em vigor dos textos está mal escrita no servidor ('.$this->variables($key).').');
         }
 
         $value = config($key);
@@ -385,7 +428,7 @@ class FeatureStatusResolver
         }
 
         return match (true) {
-            $date === null => new GateResult(GateResult::CLOSED, 'Textos legais sem data de entrada em vigor.'),
+            $date === null => new GateResult(GateResult::CLOSED, 'Textos legais sem data de entrada em vigor ('.$this->variables($key).').'),
             $inForce() => new GateResult(GateResult::PASS, 'Textos legais em vigor desde '.$date->format('d/m/Y').'.'),
             ! $waitsForever && $opens->isFuture() => new GateResult(GateResult::SCHEDULED, 'Textos legais em vigor a partir de '.$opens->format('d/m/Y').'.', $opens),
             default => new GateResult(GateResult::CLOSED, 'Textos legais ainda não em vigor.'),
@@ -402,8 +445,8 @@ class FeatureStatusResolver
         }
 
         return new GateResult(GateResult::CLOSED, match (true) {
-            $this->invalidDate($key) => 'Desligada (data inválida): a data de fim está mal escrita no servidor.',
-            blank(config($key)) => 'Sem data de fim definida, por isso fechada.',
+            $this->invalidDate($key) => 'Desligada (data inválida): a data de fim está mal escrita no servidor ('.$this->variables($key).').',
+            blank(config($key)) => 'Sem data de fim definida, por isso fechada ('.$this->variables($key).').',
             default => 'A experimentação terminou.',
         });
     }
@@ -414,28 +457,54 @@ class FeatureStatusResolver
             return new GateResult(GateResult::PASS, 'Condições do Ensino Superior publicadas.');
         }
 
-        $invalid = $this->invalidDate('lapis.legal.higher_education_conditions_published_on')
-            || $this->invalidDate('lapis.legal.higher_education_effective_from');
+        // A aplicação aceita a data das condições ou, na falta dela, a dos textos gerais: diz-se qual falha.
+        $published = 'lapis.legal.higher_education_conditions_published_on';
+        $general = 'lapis.legal.higher_education_effective_from';
+        $invalid = array_values(array_filter([$published, $general], fn (string $key): bool => $this->invalidDate($key)));
 
-        return new GateResult(GateResult::CLOSED, $invalid
-            ? 'Desligada (data inválida): a data de publicação das condições do Ensino Superior está mal escrita no servidor.'
-            : 'Condições do Ensino Superior ainda não publicadas.');
+        $upcoming = array_filter(array_map(
+            function (string $key): ?CarbonImmutable {
+                $value = config($key);
+                $date = is_string($value) ? PrivacyVersion::dayStart($value) : null;
+
+                return $date?->isFuture() ? $date : null;
+            },
+            [$published, $general],
+        ));
+
+        if ($upcoming !== []) {
+            $from = min($upcoming);
+
+            return new GateResult(GateResult::SCHEDULED, 'Condições do Ensino Superior publicadas a partir de '.$from->format('d/m/Y').'.', $from);
+        }
+
+        return new GateResult(GateResult::CLOSED, match (true) {
+            $invalid !== [] => 'Desligada (data inválida): data mal escrita no servidor ('.$this->variables(...$invalid).').',
+            blank(config($published)) && blank(config($general)) => 'Condições do Ensino Superior sem data de publicação ('.$this->variables($published).').',
+            default => 'Os textos do Ensino Superior não estão disponíveis nesta instalação.',
+        });
     }
 
-    /** O plafond que a aplicação aplicaria (`AiQuota`): o do plano primeiro, depois o do servidor. */
+    /**
+     * O plafond que a aplicação aplicaria (`AiQuota`): por janela, o do plano primeiro e depois o do
+     * servidor. Zero recusa tudo; só o limite por pessoa deixa passar; sem nenhum, não há plafond.
+     */
     private function aiPool(): GateResult
     {
         $this->loadPlans();
 
         $versions = array_intersect_key($this->planVersions, array_flip($this->planModules['ai_institutional_pool'] ?? []));
+        $version = $versions === [] ? null : array_values($versions)[0];
+        $organization = $this->aiQuota->poolLimitForPlan($version, 'organization_monthly');
+        $user = $this->aiQuota->poolLimitForPlan($version, 'user_monthly');
+        $scope = ' Valor da versão do plano em venda; versões antigas ou concessões podem diferir.';
 
-        foreach ($versions === [] ? [null] : $versions as $version) {
-            if ($this->aiQuota->poolLimitForPlan($version, 'organization_monthly') !== null) {
-                return new GateResult(GateResult::PASS, 'Plafond mensal da instituição definido.');
-            }
-        }
-
-        return new GateResult(GateResult::CLOSED, 'Sem plafond mensal da instituição, nem no plano nem no servidor.');
+        return match (true) {
+            $organization === 0 || $user === 0 => new GateResult(GateResult::CLOSED, 'Desligada (plafond a zero).'.$scope),
+            $organization !== null => new GateResult(GateResult::PASS, 'Plafond mensal da instituição definido.'.$scope),
+            $user !== null => new GateResult(GateResult::PASS, 'Aplica-se o limite mensal por pessoa; não há plafond conjunto da instituição.'.$scope, note: true),
+            default => new GateResult(GateResult::CLOSED, 'Sem plafond no plano nem no servidor ('.$this->variables('lapis.ai.pool.organization_monthly', 'lapis.ai.pool.user_monthly').').'.$scope),
+        };
     }
 
     private function founderPlaces(): GateResult
@@ -443,7 +512,7 @@ class FeatureStatusResolver
         try {
             $open = $this->founder->isOpen();
         } catch (InvalidFormatException) {
-            return new GateResult(GateResult::CLOSED, 'Desligada (data inválida): o prazo está mal escrito no servidor.');
+            return new GateResult(GateResult::CLOSED, 'Desligada (data inválida): o prazo está mal escrito em config/billing.php.');
         }
 
         return $open
@@ -463,9 +532,14 @@ class FeatureStatusResolver
             return new GateResult(GateResult::CLOSED, 'A IA da plataforma está desligada ou sem fornecedor aprovado e credencial.');
         }
 
+        // Um orçamento a zero é uma escolha; por definir ou mal escrito é uma falha. Recusam ambos.
+        if ($this->aiBudget->monthlyMicros() === 0) {
+            return new GateResult(GateResult::CLOSED, 'Orçamento mensal de IA a zero (LAPIS_AI_MONTHLY_BUDGET_CENTS): os pedidos das contas normais são recusados.');
+        }
+
         // Sem qualquer destes, o razão do orçamento recusa os pedidos das contas normais.
         $missing = array_keys(array_filter([
-            'orçamento mensal (LAPIS_AI_MONTHLY_BUDGET_CENTS)' => ($this->aiBudget->monthlyMicros() ?? 0) <= 0,
+            'orçamento mensal (LAPIS_AI_MONTHLY_BUDGET_CENTS)' => $this->aiBudget->monthlyMicros() === null,
             'câmbio (LAPIS_AI_BUDGET_USD_TO_EUR)' => $this->aiBudget->usdToEur() === null,
             'sobretaxa (LAPIS_AI_BUDGET_SURCHARGE_PERCENT)' => $this->aiBudget->surchargePercent() === null,
         ]));
@@ -587,10 +661,10 @@ class FeatureStatusResolver
             $until = config("lapis.experimental_areas.{$area->key()}.until");
 
             $why = match (true) {
-                filled($until) && $area->configuredEnd(self::TIMEZONE) === null => 'Desligada (data inválida): a data de fim está mal escrita no servidor.',
-                $badLegalDate => 'Desligada (data inválida): a data de entrada em vigor dos textos da área está mal escrita no servidor.',
-                $area->activation() === ExperimentalArea::OFF => 'Área experimental desligada no servidor.',
-                $area->endsAt(self::TIMEZONE) === null => 'Área experimental sem data de fim em vigor.',
+                filled($until) && $area->configuredEnd(self::TIMEZONE) === null => 'Desligada (data inválida): a data de fim está mal escrita no servidor ('.$this->variables("lapis.experimental_areas.{$area->key()}.until").').',
+                $badLegalDate => 'Desligada (data inválida): a data de entrada em vigor dos textos da área está mal escrita no servidor ('.$this->variables('lapis.legal.special_education_effective_from').').',
+                $area->activation() === ExperimentalArea::OFF => 'Área experimental desligada no servidor ('.$this->variables("lapis.experimental_areas.{$area->key()}.activation").').',
+                $area->endsAt(self::TIMEZONE) === null => 'Área experimental sem data de fim em vigor ('.$this->variables("lapis.experimental_areas.{$area->key()}.until").').',
                 default => 'Área experimental à espera dos textos legais.',
             };
 

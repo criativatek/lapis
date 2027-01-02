@@ -43,6 +43,11 @@ final class Activation
             return self::INSTITUTION;
         }
 
+        // A organização de ensaio não adere a nada experimental (`PilotSandbox`).
+        if ($organization->isPilotSandbox()) {
+            return self::UNAVAILABLE;
+        }
+
         if (ExperimentalPeriod::endsAt($organization->timezone) === null
             && self::selfActivated($organization) && ! $this->wasRevoked($organization)) {
             return self::ENDED;

@@ -27,12 +27,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.335.27] — 2027-01-02
 
-> **A administração da plataforma passa a ter uma vista das funcionalidades: o que existe, o que está disponível e o que está à espera.** Não muda nada para os professores e não liga nem desliga funcionalidades. Uma migração aditiva.
+> **Na análise individual, ainda só na demonstração interna, as conclusões passam a poder ser conferidas; na pauta, o contador diz «situações a verificar».** Ficam preparados, e desligados, o convite de partilha a um professor sem conta e a «organização de ensaio» do piloto, um espaço à parte, só com alunos fictícios. Três migrações aditivas.
+
+### Pauta de Avaliação
+- O contador junto a «Preparar fecho» passa a dizer «situações a verificar». A mesma expressão aparece na leitura de preparação do fecho e no texto lido pelos leitores de ecrã. O que é contado não muda.
+
+### Partilha de materiais
+- Uma conta nova sem turmas que aceite uma partilha tem a ligação para criar a primeira turma.
+
+### Interno (convites de partilha; funcionalidade desligada)
+- Convite por email, um por partilha, a um professor que ainda não tem conta: diz quem partilha, quem trata os dados, porque chega e até quando vale, com recusa e pedido para não receber mais. Nunca leva a mensagem, o título ou o conteúdo, nem texto comercial.
+- Página pública do convite: criar conta no plano Base ou entrar, recusar e opor-se. A partilha aparece depois de confirmado o email, sem quem enviou ter de a repetir.
+- Limites por remetente e por destinatário que não mudam a resposta a quem envia.
+
+### Interno (demonstração; funcionalidade desligada)
+- «Analisar evolução com IA», ainda só na organização de demonstração interna: tabela de evidências calculada pelo Lapispro, sem IA, com cada elemento, as datas, as questões e a ligação para o abrir; cada conclusão aponta para os elementos em que assenta.
+- Uma aprendizagem é lida dentro do seu elemento; designações iguais noutro elemento deixam de ser somadas. Rótulos automáticos de importação não contam como aprendizagens.
+- Seguem até 30 aprendizagens, que o professor pode escolher ou deixar de fora, e o que fica de fora é dito.
+- Suficiência por domínio e por aprendizagem: «Evidência limitada», «A confirmar» ou «Evidência consistente». Quando os resultados sobem e descem, não se fala em progressão contínua.
+- A tabela, os nomes, os títulos e as datas não fazem parte do pedido enviado à IA.
+- O pedido desta análise passa a aparecer como «Análise da evolução pedida à IA».
+
+### Interno (piloto; funcionalidade desligada)
+- Quem for indicado na configuração do servidor pode ter uma segunda organização, só com dados fictícios, para experimentar a análise individual na própria conta. Escolhe-se no seletor de organização, e uma faixa diz que se está nela; a conta continua a abrir na organização habitual.
+- Nessa organização só se gravam alunos «Fictícia N»/«Fictício N», não se convida nem se partilha, e nada conta nas métricas nem nos indicadores. Para as escolas, nada muda.
 
 ### Interno
-
-- Backoffice > «Funcionalidades» (só administradores da plataforma): catálogo versionado, estado efetivo calculado pela própria aplicação com a explicação em linguagem corrente, indicadores, filtros, exportação CSV e ficha de cada funcionalidade.
-- Acompanhamento manual (situação, responsável, próximo passo, reapreciação, justificação, notas), auditado com o antes e o depois (`docs/gestao-de-funcionalidades.md`).
+- Fica preparada, e desligada, a possibilidade de uma conta nomeada na configuração do servidor experimentar a análise individual (`LAPIS_AI_PILOT_*`). Enquanto não for expressamente permitido o contrário, só em turmas com alunos fictícios.
+- Convites de partilha: data própria, `LAPIS_LEGAL_MATERIAL_SHARING_INVITATIONS_DATE`, vazia; o pedido para não receber regista-se com `lapis:material-share-opt-out`.
+- Migrações `2027_04_06_000100_create_material_share_opt_outs_table` e `2027_04_06_000200_add_invited_at_to_cross_account_shares`, aditivas.
+- Organização de ensaio: coluna `organizations.sandbox_of_user_id` (migração `2027_04_06_000100_add_sandbox_of_user_id_to_organizations`) e comandos `lapis:pilot-sandbox:create|verify|retire` (`docs/organizacao-de-ensaio.md`).
 
 ## [0.335.26] — 2027-01-01
 

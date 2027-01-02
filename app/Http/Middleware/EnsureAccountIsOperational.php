@@ -57,6 +57,8 @@ class EnsureAccountIsOperational
         'material-sharing.respond',
         'material-sharing.revoke',
         'instruments.account-shares.revoke',
+        // Recusar um convite de partilha pela página pública do convite: também com sessão iniciada.
+        'material-sharing.invitation.decline',
         // Retirar o próprio pedido de acesso a uma área experimental nunca fica preso: só fecha o pedido.
         'experimental-areas.request.withdraw',
     ];

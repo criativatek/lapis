@@ -4,10 +4,12 @@ import { Copy, Pencil, RotateCcw, Sparkles, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import AiDisclosure from '@/components/ai/AiDisclosure.vue';
 import AiNotice from '@/components/ai/AiNotice.vue';
+import IndividualEvidenceTable from '@/components/student-progress/IndividualEvidenceTable.vue';
 import { Button } from '@/components/ui/button';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { Textarea } from '@/components/ui/textarea';
 import type { IndividualAnalysisEvidence, IndividualAnalysisPanel } from '@/lib/individualAnalysis';
+import { shortDate } from '@/lib/individualAnalysis';
 
 /**
  * «Analisar evolução com IA» — one student's assessment results, read over time.
@@ -30,6 +32,9 @@ const running = ref(false);
 const period = ref(props.panel.choice.period);
 const domains = ref<string[]>([...props.panel.choice.domains]);
 const withClass = ref(props.panel.choice.with_class);
+const learnings = ref<string[]>([...props.panel.choice.learnings]);
+const withoutLearnings = ref(props.panel.choice.without_learnings);
+const refused = ref<string | null>(null);
 const reading = ref<Reading | null>(own(props.panel.result));
 const draft = ref<string | null>(null);
 const editing = ref(false);
@@ -49,6 +54,9 @@ watch(
         period.value = props.panel.choice.period;
         domains.value = [...props.panel.choice.domains];
         withClass.value = props.panel.choice.with_class;
+        learnings.value = [...props.panel.choice.learnings];
+        withoutLearnings.value = props.panel.choice.without_learnings;
+        refused.value = null;
         reset();
     },
 );
@@ -73,14 +81,44 @@ watch(
  * must ask again), and the request in flight is cancelled so that a late answer
  * can never describe a choice that is no longer on screen.
  */
-const keyOf = (chosenPeriod: string, chosenDomains: string[], chosenClass: boolean) => `${chosenPeriod}|${chosenDomains.join(',')}|${chosenClass ? '1' : '0'}`;
-const serverKey = () => keyOf(props.panel.choice.period, props.panel.choice.domains, props.panel.choice.with_class);
+const keyOf = (chosenPeriod: string, chosenDomains: string[], chosenClass: boolean, chosenLearnings: string[], none: boolean) =>
+    `${chosenPeriod}|${chosenDomains.join(',')}|${chosenClass ? '1' : '0'}|${chosenLearnings.join(',')}|${none ? '1' : '0'}`;
+const serverKey = () =>
+    keyOf(
+        props.panel.choice.period,
+        props.panel.choice.domains,
+        props.panel.choice.with_class,
+        props.panel.choice.learnings,
+        props.panel.choice.without_learnings,
+    );
 const asked = ref(serverKey());
 const loading = ref(false);
 let inFlight: { cancel: () => void } | null = null;
 
-watch([period, domains, withClass], () => {
-    const key = keyOf(period.value, domains.value, withClass.value);
+const currentKey = () => keyOf(period.value, domains.value, withClass.value, learnings.value, withoutLearnings.value);
+
+/** A chosen learning that this selection no longer has is no longer chosen. */
+watch(
+    () => props.panel.preview,
+    (preview) => {
+        if (!preview) {
+            return;
+        }
+
+        const existing = new Set(preview.table.learnings.map((learning) => learning.key));
+        const kept = learnings.value.filter((key) => existing.has(key));
+
+        if (kept.length !== learnings.value.length) {
+            // The server already read it without them: nothing to ask again.
+            learnings.value = kept;
+            asked.value = currentKey();
+        }
+    },
+);
+
+watch([period, domains, withClass, learnings, withoutLearnings], () => {
+    const key = currentKey();
+    refused.value = null;
 
     if (key === asked.value) {
         return;
@@ -93,7 +131,7 @@ watch([period, domains, withClass], () => {
 
     router.reload({
         only: ['individualAnalysis'],
-        data: { analise_periodo: period.value, analise_dominios: domains.value.join(','), analise_turma: withClass.value ? '1' : '0' },
+        data: { analise_periodo: period.value, analise_dominios: domains.value.join(','), analise_turma: withClass.value ? '1' : '0', analise_aprendizagens: learnings.value.join(','), analise_sem_aprendizagens: withoutLearnings.value ? '1' : '0' },
         replace: true,
         onCancelToken: (token) => {
             own = token;
@@ -109,7 +147,8 @@ watch([period, domains, withClass], () => {
     });
 });
 
-const canRun = computed(() => props.panel.available && !loading.value && (props.panel.preview?.has_evidence ?? false));
+const tooBig = computed(() => props.panel.preview?.fits === false);
+const canRun = computed(() => props.panel.available && !loading.value && !tooBig.value && (props.panel.preview?.has_evidence ?? false));
 
 const BLOCKED = 'Algumas frases foram retiradas por não cumprirem as regras.';
 
@@ -134,8 +173,18 @@ const blocks = computed(() => {
     ];
 });
 
-const factText = (evidence: IndividualAnalysisEvidence, id: string): string =>
-    evidence.groups.flatMap((group) => group.facts).find((fact) => fact.id === id)?.text ?? '';
+const factOf = (evidence: IndividualAnalysisEvidence, id: string) =>
+    evidence.groups.flatMap((group) => group.facts).find((fact) => fact.id === id);
+const countFacts = (evidence: IndividualAnalysisEvidence): number => evidence.groups.reduce((total, group) => total + group.facts.length, 0);
+const factText = (evidence: IndividualAnalysisEvidence, id: string): string => factOf(evidence, id)?.text ?? '';
+
+/** The elements a fact was read from, as the application names them. */
+const sourcesOf = (evidence: IndividualAnalysisEvidence, id: string) =>
+    (factOf(evidence, id)?.sources ?? []).flatMap((ulid) => evidence.table.elements.filter((element) => element.ulid === ulid));
+const sourceText = (evidence: IndividualAnalysisEvidence, id: string): string =>
+    sourcesOf(evidence, id)
+        .map((element) => `${element.title} (${shortDate(element.applied_on)})`)
+        .join('; ');
 
 /** The whole reading as plain text, with the same blocks and the same labels as on screen. */
 const plainText = computed(() => {
@@ -149,7 +198,13 @@ const plainText = computed(() => {
     const cited = (block: (typeof blocks.value)[number]) =>
         block.lines.length === 0
             ? [block.empty]
-            : block.lines.flatMap((line) => [`- Interpretação possível: ${line.text}`, ...line.facts.map((id) => `  Com base em: ${factText(evidence, id)}`)]);
+            : block.lines.flatMap((line) => [
+                  `- Interpretação possível: ${line.text}`,
+                  ...line.facts.flatMap((id) => [
+                      `  Com base em: ${factText(evidence, id)}`,
+                      ...(sourceText(evidence, id) ? [`  Elementos: ${sourceText(evidence, id)}`] : []),
+                  ]),
+              ]);
 
     return [
         `Leitura de: ${evidence.scope}`,
@@ -185,11 +240,21 @@ function run(): void {
     // Edits stay on screen until a new reading actually arrives.
     router.post(
         props.panel.action,
-        { period: period.value || null, domains: domains.value, with_class: withClass.value },
+        {
+            period: period.value || null,
+            domains: domains.value,
+            with_class: withClass.value,
+            learnings: withoutLearnings.value ? [] : learnings.value,
+            without_learnings: withoutLearnings.value,
+        },
         {
             preserveScroll: true,
             preserveState: true,
-            onStart: () => (running.value = true),
+            onStart: () => {
+                running.value = true;
+                refused.value = null;
+            },
+            onError: (errors) => (refused.value = Object.values(errors)[0] ?? null),
             onFinish: () => (running.value = false),
         },
     );
@@ -275,7 +340,7 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
             </p>
 
             <details v-if="panel.available" class="mt-2 text-sm">
-                <summary :class="SUMMARY">Opções: domínios e turma</summary>
+                <summary :class="SUMMARY">Opções: domínios, aprendizagens e turma</summary>
                 <div class="mt-2 space-y-3">
                     <fieldset v-if="panel.domains.length > 1">
                         <legend class="text-xs">Domínios (nenhum assinalado: todos)</legend>
@@ -286,6 +351,33 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                             </label>
                         </div>
                     </fieldset>
+                    <fieldset v-if="panel.preview.table.learnings.length > 0">
+                        <legend class="text-xs">Aprendizagens (nenhuma assinalada: todas as que cabem)</legend>
+                        <label class="flex items-center gap-2 text-xs" :class="TOUCH">
+                            <input v-model="withoutLearnings" type="checkbox" class="size-4 shrink-0 accent-primary" data-test="individual-analysis-no-learnings" />
+                            <span>Não incluir aprendizagens</span>
+                        </label>
+                        <template v-if="!withoutLearnings">
+                            <p class="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground" data-test="individual-analysis-learning-count">
+                                <span>Escolhidas: {{ learnings.length }}. Máximo: {{ panel.max_learnings }}.</span>
+                                <button v-if="learnings.length > 0" type="button" class="underline underline-offset-2" :class="TOUCH" @click="learnings = []">
+                                    Limpar seleção
+                                </button>
+                            </p>
+                            <div class="mt-1 max-h-48 overflow-y-auto">
+                                <label v-for="learning in panel.preview.table.learnings" :key="learning.key" class="flex items-center gap-2 text-xs" :class="TOUCH">
+                                    <input
+                                        v-model="learnings"
+                                        type="checkbox"
+                                        :value="learning.key"
+                                        :disabled="learnings.length >= panel.max_learnings && !learnings.includes(learning.key)"
+                                        class="size-4 shrink-0 accent-primary"
+                                    />
+                                    <span>{{ learning.name }} · {{ learning.element_title }}</span>
+                                </label>
+                            </div>
+                        </template>
+                    </fieldset>
                     <label class="flex items-center gap-2 text-xs" :class="TOUCH">
                         <input v-model="withClass" type="checkbox" class="size-4 shrink-0 accent-primary" data-test="individual-analysis-class" />
                         <span>
@@ -295,6 +387,11 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                 </div>
             </details>
         </template>
+
+        <p v-if="panel.available && tooBig" class="mt-2 text-xs text-amber-800 dark:text-amber-400" data-test="individual-analysis-too-big">
+            Esta seleção tem demasiados dados para um só pedido. Escolha um período, menos domínios ou menos aprendizagens (ou nenhuma).
+        </p>
+        <p v-if="refused" class="mt-2 text-xs text-amber-800 dark:text-amber-400" role="alert">{{ refused }}</p>
 
         <div aria-live="polite" :aria-busy="running">
             <div v-if="running" class="mt-4 space-y-3">
@@ -336,19 +433,31 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                         <ul v-else class="mt-1 space-y-2">
                             <li v-for="(line, index) in block.lines" :key="index" class="text-sm">
                                 <p><span class="text-xs text-muted-foreground">Interpretação possível · </span>{{ line.text }}</p>
-                                <p v-for="id in line.facts" :key="id" class="text-xs text-muted-foreground">Com base em: {{ factText(reading.evidence, id) }}</p>
+                                <p v-for="id in line.facts" :key="id" class="text-xs text-muted-foreground">
+                                    Com base em: {{ factText(reading.evidence, id) }}
+                                    <a
+                                        v-for="element in sourcesOf(reading.evidence, id)"
+                                        :key="element.ulid"
+                                        :href="element.url"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="mr-2 inline-block py-2 underline underline-offset-2 sm:py-0"
+                                    >
+                                        {{ element.title }} ({{ shortDate(element.applied_on) }})
+                                    </a>
+                                </p>
                             </li>
                         </ul>
                     </div>
 
-                    <details>
-                        <summary class="cursor-pointer py-3 sm:py-1" :class="HEADING">4. Evidências que fundamentam</summary>
-                        <details v-for="group in reading.evidence.groups" :key="group.title" class="ml-2">
-                            <summary :class="SUMMARY">{{ group.title }} ({{ group.facts.length }})</summary>
+                    <details data-test="individual-analysis-facts">
+                        <summary class="cursor-pointer py-3 sm:py-1" :class="HEADING">4. Evidências que fundamentam ({{ countFacts(reading.evidence) === 1 ? '1 facto' : `${countFacts(reading.evidence)} factos` }})</summary>
+                        <div v-for="group in reading.evidence.groups" :key="group.title" class="mt-2">
+                            <h4 class="text-xs font-medium">{{ group.title }}</h4>
                             <ul class="space-y-1">
                                 <li v-for="fact in group.facts" :key="fact.id" class="text-xs">{{ fact.text }}</li>
                             </ul>
-                        </details>
+                        </div>
                     </details>
 
                     <div>
@@ -392,22 +501,31 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                     Não foi possível copiar. Use «Editar» e copie o texto à mão.
                 </p>
 
+                <IndividualEvidenceTable :table="reading.evidence.table" />
+
                 <AiDisclosure />
             </div>
         </div>
 
         <!-- Beside a reading only when the choice now on screen is not the one that was read. -->
-        <details v-if="panel.preview && reading?.evidence.scope !== panel.preview.scope" class="mt-2" data-test="individual-analysis-preview">
+        <details v-if="panel.preview && reading?.evidence.selection !== panel.preview.selection" class="mt-2" data-test="individual-analysis-preview">
             <summary :class="SUMMARY">Ver as evidências e as limitações desta seleção (sem IA)</summary>
-            <details v-for="group in panel.preview.groups" :key="group.title" class="ml-2">
-                <summary :class="SUMMARY">{{ group.title }} ({{ group.facts.length }})</summary>
+            <div v-for="group in panel.preview.groups" :key="group.title" class="mt-2">
+                <h4 class="text-xs font-medium">{{ group.title }}</h4>
                 <ul class="space-y-1">
                     <li v-for="fact in group.facts" :key="fact.id" class="text-xs">{{ fact.text }}</li>
                 </ul>
-            </details>
+            </div>
             <ul class="mt-2 space-y-1 border-t border-border/60 pt-2">
                 <li v-for="(limitation, index) in panel.preview.limitations" :key="index" class="text-xs text-muted-foreground">{{ limitation }}</li>
             </ul>
         </details>
+
+        <IndividualEvidenceTable
+            v-if="panel.preview && reading?.evidence.selection !== panel.preview.selection"
+            :table="panel.preview.table"
+            :of-selection="reading !== null"
+            class="mt-2"
+        />
     </section>
 </template>
