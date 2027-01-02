@@ -25,6 +25,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.26] — 2027-01-02
+
+> **A partilha de materiais passa a poder convidar um professor que ainda não tem conta.** Fica desligada até os textos legais que a descrevem entrarem em vigor. Inclui duas migrações aditivas.
+
+### Adicionado
+- Convite por email, um por partilha, a um endereço sem conta: diz quem partilha, quem trata os dados, porque chega e até quando vale, com recusa e pedido para não receber mais. Nunca leva a mensagem, o título ou o conteúdo, nem texto comercial.
+- Página pública do convite: criar conta no plano Base ou entrar, recusar e opor-se. A partilha aparece depois de confirmado o email, sem quem enviou ter de a repetir.
+- Limites por remetente e por destinatário que não mudam a resposta a quem envia, e registo do pedido para não receber pelo contacto de privacidade (`lapis:material-share-opt-out`).
+
+### Alterado
+- Com os convites ligados, quem confirma o email e tem uma partilha de materiais à espera vai ter aos convites.
+- Uma conta nova sem turmas que aceite uma partilha tem a ligação para criar a primeira turma.
+
 ## [0.335.25] — 2027-01-01
 
 > **A análise da turma protege melhor as contagens pequenas, as sugestões da IA lembram que ela pode errar e as turmas arquivadas deixam de contar para os limites do plano.** Repor uma cópia numa escola respeita as permissões de quem a repõe. «Analisar evolução com IA» está em preparação, só na organização de demonstração interna. Sem migrações.

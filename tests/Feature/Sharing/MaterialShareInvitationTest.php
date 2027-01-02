@@ -27,6 +27,7 @@ use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\ProfileBuilder;
+use App\Support\Legal\TransversalAcceptance;
 use App\Support\Privacy\BlindIndex;
 use App\Support\Sharing\MaterialSharing;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -571,6 +572,66 @@ class MaterialShareInvitationTest extends TestCase
     }
 
     #[Test]
+    public function confirming_the_email_in_another_browser_still_leads_to_the_invitations(): void
+    {
+        $this->invitedShare();
+
+        // A conta criada pelo registo, sem o destino na sessão (outro navegador ou aparelho).
+        $this->post(route('register.store'), [
+            'name' => 'Convidada Fictícia',
+            'email' => self::INVITED,
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ]);
+        $user = User::query()->where('email', self::INVITED)->sole();
+        $this->flushSession();
+
+        $verify = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1(self::INVITED)]);
+        $this->actAs($user, $user->personalOrganization())->get($verify)
+            ->assertRedirect('/colaboracao/materiais?separador=convites');
+    }
+
+    #[Test]
+    public function without_a_pending_share_or_without_the_date_the_confirmation_goes_where_it_always_went(): void
+    {
+        $this->invitedShare();
+        $home = config('fortify.home').'?verified=1';
+
+        $other = User::factory()->unverified()->create(['email' => 'outra.pessoa@example.test']);
+        $verify = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $other->id, 'hash' => sha1($other->email)]);
+        $this->actingAs($other)->get($verify)->assertRedirect($home);
+
+        config(['lapis.legal.material_sharing_invitations_effective_from' => null]);
+        $this->flushSession();
+        $invited = User::factory()->unverified()->create(['email' => self::INVITED]);
+        $verify = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $invited->id, 'hash' => sha1(self::INVITED)]);
+        $this->actingAs($invited)->get($verify)->assertRedirect($home);
+    }
+
+    #[Test]
+    public function with_the_single_acceptance_of_the_terms_the_invited_person_still_registers_and_reaches_the_share(): void
+    {
+        // A Declaração de Responsabilidade só pode vigorar a partir de 2027-01-01.
+        $this->freezeToday('2027-01-10');
+        // Convida antes de a data valer: a partir dela, quem envia teria primeiro de aceitar as condições.
+        [, $token] = $this->invitedShare();
+        config(['lapis.legal.terms_responsibility_effective_from' => '2027-01-08']);
+        $this->assertTrue(TransversalAcceptance::required());
+        $this->post(route('logout'));
+        $this->flushSession();
+
+        $this->openInvitation($token)->assertOk();
+        $this->post(route('register.store'), [
+            'name' => 'Convidada Fictícia',
+            'email' => self::INVITED,
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'accept_conditions' => '1',
+            'conditions_text_hash' => TransversalAcceptance::form()['text_hash'],
+        ])->assertRedirect('/colaboracao/materiais?separador=convites');
+    }
+
+    #[Test]
     public function a_signed_in_account_of_the_invited_address_goes_straight_to_the_share(): void
     {
         [$share, $token] = $this->invitedShare();
@@ -985,8 +1046,13 @@ class MaterialShareInvitationTest extends TestCase
         Log::spy();
         // A procura da conta, já depois da resposta (no `defer` do envio), falha: a resposta a quem enviou
         // é a de sempre, nada sai, e o registo não leva o endereço.
-        DB::listen(function ($query): void {
-            if (str_contains($query->sql, 'LOWER(email)')) {
+        // Só depois de a partilha estar gravada: o próprio envio também procura endereços
+        // (a conta de demonstração interna) antes disso.
+        $stored = false;
+        DB::listen(function ($query) use (&$stored): void {
+            $stored = $stored || str_starts_with($query->sql, 'insert into "cross_account_shares"');
+
+            if ($stored && str_contains($query->sql, 'LOWER(email)')) {
                 throw new RuntimeException('Falha com '.self::INVITED);
             }
         });
@@ -1078,8 +1144,8 @@ class MaterialShareInvitationTest extends TestCase
     #[Test]
     public function the_migrations_are_reversible_without_data_and_refuse_with_it(): void
     {
-        $optOuts = require base_path('database/migrations/2027_03_23_000100_create_material_share_opt_outs_table.php');
-        $invitedAt = require base_path('database/migrations/2027_03_23_000200_add_invited_at_to_cross_account_shares.php');
+        $optOuts = require base_path('database/migrations/2027_04_06_000100_create_material_share_opt_outs_table.php');
+        $invitedAt = require base_path('database/migrations/2027_04_06_000200_add_invited_at_to_cross_account_shares.php');
 
         $invitedAt->down();
         $optOuts->down();
