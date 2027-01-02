@@ -302,8 +302,8 @@ const readinessLabel = computed(() => {
     }
 
     return count === 1
-        ? 'Preparar fecho — 1 ponto a verificar antes do fecho'
-        : `Preparar fecho — ${count} pontos a verificar antes do fecho`;
+        ? 'Preparar fecho — 1 situação a verificar antes do fecho'
+        : `Preparar fecho — ${count} situações a verificar antes do fecho`;
 });
 
 // ---------------------------------------------------------------- impressão
@@ -733,7 +733,8 @@ function submitSave(): void {
                  aqui fecha, bloqueia ou decide — avisar, nunca impedir. -->
             <!-- O NÚMERO SOZINHO NÃO DIZIA DE QUÊ. «Preparar fecho [1]» podia
                  ser um passo de um assistente, um contador de pautas ou um
-                 aviso; a palavra «ponto» diz o que se conta, e o texto
+                 aviso; «situações a verificar» diz o que se conta (e não se
+                 confunde com cotações ou classificações), e o texto
                  acessível diz o que fazer com ele. Zero pendências não mostra
                  contador nenhum — «0» é ruído onde não há nada a verificar. -->
             <Button size="sm"
@@ -751,7 +752,7 @@ function submitSave(): void {
                     class="rounded-full bg-card px-1.5 text-xs font-medium whitespace-nowrap text-foreground"
                 >
                     · {{ readiness.summary.attention_count }}
-                    {{ readiness.summary.attention_count === 1 ? 'ponto' : 'pontos' }}
+                    {{ readiness.summary.attention_count === 1 ? 'situação' : 'situações' }} a verificar
                 </span>
             </Button>
             <Disclosure label="Exportar e imprimir">
