@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -40,6 +41,13 @@ use Illuminate\Support\Carbon;
  * see them. A descriptor never carries student data, so its text is not encrypted; archiving
  * never deletes, and what a comment already copied stays as it was written.
  *
+ * LEARNINGS (`LearningKind`: conteúdos, competências, aprendizagens essenciais). A identidade estável
+ * de uma aprendizagem é o ulid de uma destas linhas, nunca o texto: duas com a mesma designação são
+ * duas, e nada as junta sem um gesto do professor. As do professor têm dono e são privadas (o âmbito
+ * `learningsVisibleTo()`, como os descritores); só uma entrada do SISTEMA (`organization_id` NULL),
+ * vinda de uma fonte curricular registada, tem `curriculum_source_id` e `official_reference`. O texto
+ * integral vai em `body`; `label` é a designação curta. `descriptor_key` fica NULL.
+ *
  * @property int $id
  * @property string $ulid
  * @property int|null $organization_id
@@ -52,6 +60,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $body
  * @property string|null $related_code
  * @property int|null $subject_id
+ * @property int|null $parent_id
+ * @property int|null $domain_id
+ * @property string|null $grade_level
+ * @property int|null $curriculum_source_id
+ * @property string|null $official_reference
+ * @property int|null $merged_into_id
+ * @property int $revision
+ * @property string|null $restored_from_ulid
  * @property array<int, string>|null $tags
  * @property int $sort_order
  * @property bool $active
@@ -83,6 +99,18 @@ class ReportLibraryEntry extends Model
     /** At most this many descriptors per person and organization: a working library, not an archive. */
     public const DESCRIPTORS_PERSONAL_MAX = 500;
 
+    /** The short name of a learning (`label`, VARCHAR 200). */
+    public const LEARNING_LABEL_MAX = 200;
+
+    /** The full text of a learning (`body`, TEXT). */
+    public const LEARNING_BODY_MAX = 5000;
+
+    /** The school year of a learning (`grade_level`, VARCHAR 16). */
+    public const LEARNING_GRADE_MAX = 16;
+
+    /** At most this many active learnings per person and organization. */
+    public const LEARNINGS_PERSONAL_MAX = 1000;
+
     protected static function booted(): void
     {
         // Visible: this organization's entries plus the shared system ones.
@@ -105,6 +133,12 @@ class ReportLibraryEntry extends Model
         // (controlador, restauro) a esquecer. Nas outras entradas fica NULL.
         static::saving(function (self $entry): void {
             $entry->descriptor_key = $entry->isDescriptor() ? self::descriptorKey((string) $entry->label) : null;
+
+            // Uma aprendizagem que passa a dizer outra coisa é uma revisão nova: as associações guardaram a
+            // que viram. Arquivar, reativar ou mudar só a disciplina/ano não muda o que ela diz.
+            if ($entry->exists && $entry->isLearning() && $entry->isDirty(['kind', 'label', 'body'])) {
+                $entry->revision = (int) $entry->getOriginal('revision', 1) + 1;
+            }
         });
 
         static::creating(function (self $entry): void {
@@ -134,6 +168,7 @@ class ReportLibraryEntry extends Model
         return [
             'tags' => 'array',
             'sort_order' => 'integer',
+            'revision' => 'integer',
             'active' => 'boolean',
             'shared_at' => 'datetime',
             'archived_at' => 'datetime',
@@ -159,6 +194,59 @@ class ReportLibraryEntry extends Model
     public function isDescriptor(): bool
     {
         return in_array($this->kind, DescriptorDimension::kinds(), true);
+    }
+
+    public function isLearning(): bool
+    {
+        return in_array($this->kind, LearningKind::kinds(), true);
+    }
+
+    public function learningKind(): ?LearningKind
+    {
+        return LearningKind::tryFrom($this->kind);
+    }
+
+    /**
+     * The learnings one person may read and choose, in the current organization (the global scope):
+     * their own, and the system's (from a registered curriculum source). A colleague's learnings are
+     * never in scope — sharing them is not offered. Archived ones included — callers that offer
+     * learnings to pick add `notArchived()`.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeLearningsVisibleTo(Builder $query, User $user): void
+    {
+        $query->whereIn($this->qualifyColumn('kind'), LearningKind::kinds())
+            ->where(fn (Builder $visible) => $visible
+                ->where(fn (Builder $own) => $own
+                    ->whereNotNull($this->qualifyColumn('organization_id'))
+                    ->where($this->qualifyColumn('user_id'), $user->getKey()))
+                ->orWhere(fn (Builder $system) => $system
+                    ->whereNull($this->qualifyColumn('organization_id'))
+                    ->whereNull($this->qualifyColumn('user_id'))
+                    ->where($this->qualifyColumn('active'), true)));
+    }
+
+    /**
+     * The key two other names of one learning compare by: NFC, spaces collapsed, lower case and without
+     * accents — so «frações» and «fracoes» are the same name, as the database collation sees them.
+     */
+    public static function aliasKey(string $text): string
+    {
+        $decomposed = \Normalizer::normalize(trim(preg_replace('/\s+/u', ' ', $text) ?? ''), \Normalizer::FORM_D);
+        $plain = preg_replace('/\p{Mn}+/u', '', is_string($decomposed) ? $decomposed : $text) ?? $text;
+
+        return mb_strtolower($plain);
+    }
+
+    /**
+     * The key two learnings of one person compare by to refuse a repeated one: the same type, the same
+     * short name (as `descriptorKey()` normalises it), the same subject and the same school year.
+     * Used only to stop a repeat while writing — never to join two existing entries.
+     */
+    public static function learningKey(string $kind, string $label, ?int $subjectId, ?string $gradeLevel): string
+    {
+        return $kind.'|'.self::descriptorKey($label).'|'.($subjectId ?? '').'|'.mb_strtolower(trim((string) $gradeLevel));
     }
 
     public function dimension(): ?DescriptorDimension
@@ -257,5 +345,31 @@ class ReportLibraryEntry extends Model
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class);
+    }
+
+    /**
+     * @return BelongsTo<CurriculumSource, $this>
+     */
+    public function curriculumSource(): BelongsTo
+    {
+        return $this->belongsTo(CurriculumSource::class);
+    }
+
+    /**
+     * @return HasMany<LibraryEntryAlias, $this>
+     */
+    public function aliases(): HasMany
+    {
+        return $this->hasMany(LibraryEntryAlias::class, 'entry_id');
+    }
+
+    /**
+     * The questions (or groups, or whole elements) this learning was associated with, removed ones included.
+     *
+     * @return HasMany<LearningLink, $this>
+     */
+    public function links(): HasMany
+    {
+        return $this->hasMany(LearningLink::class, 'entry_id');
     }
 }

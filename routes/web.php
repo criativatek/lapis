@@ -94,6 +94,7 @@ use App\Http\Controllers\InstrumentAdaptationsController;
 use App\Http\Controllers\InstrumentCommentsController;
 use App\Http\Controllers\InstrumentController;
 use App\Http\Controllers\InstrumentGridDocumentController;
+use App\Http\Controllers\InstrumentLearningLinkController;
 use App\Http\Controllers\InstrumentResultsController;
 use App\Http\Controllers\InstrumentShareController;
 use App\Http\Controllers\InstrumentStudentCommentController;
@@ -101,6 +102,7 @@ use App\Http\Controllers\InterimAssessmentController;
 use App\Http\Controllers\InterventionController;
 use App\Http\Controllers\InvitationAcceptanceController;
 use App\Http\Controllers\IssueReportController;
+use App\Http\Controllers\LearningLibraryController;
 use App\Http\Controllers\LegalAcceptanceController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LessonActivityPostponementController;
@@ -1330,6 +1332,19 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('descritores/{descriptor}/partilha', [DescriptorLibraryController::class, 'share'])->middleware('throttle:60,1,descriptor-write')->name('descriptors.share');
     });
 
+    // A biblioteca PESSOAL de aprendizagens (conteúdos, competências, aprendizagens essenciais), com
+    // identidade estável, que o seletor da grelha associa às questões. Atrás da flag `learnings`
+    // (404 com ela desligada, antes dos bindings); só o dono altera (ReportLibraryEntryPolicy, 404 aos
+    // outros); nenhuma escrita numa sessão de suporte técnico. Os literais antes do curinga.
+    Route::middleware(['learnings', 'module:instruments'])->group(function () {
+        Route::get('aprendizagens', [LearningLibraryController::class, 'index'])->name('learnings.index');
+        Route::get('aprendizagens/seletor', [LearningLibraryController::class, 'picker'])->name('learnings.picker');
+        Route::post('aprendizagens', [LearningLibraryController::class, 'store'])->middleware('throttle:60,1,learning-store')->name('learnings.store');
+        Route::put('aprendizagens/{learning}', [LearningLibraryController::class, 'update'])->middleware('throttle:60,1,learning-write')->name('learnings.update');
+        Route::post('aprendizagens/{learning}/arquivar', [LearningLibraryController::class, 'archive'])->middleware('throttle:60,1,learning-write')->name('learnings.archive');
+        Route::post('aprendizagens/{learning}/reativar', [LearningLibraryController::class, 'restore'])->middleware('throttle:60,1,learning-write')->name('learnings.restore');
+    });
+
     // Instruments and the grading grid. Created inside a class; the grid is the
     // instrument's own page.
     Route::middleware(['module:instruments', 'usage:assessment', 'school-class'])->group(function () {
@@ -1384,6 +1399,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('instruments/{instrument}/items/notes', [InstrumentController::class, 'updateItemNotes'])->name('instruments.items.notes');
         // O comentário de uma questão, lido ao abrir na grelha (a grelha só leva has_criterion_note).
         Route::get('instruments/{instrument}/items/{item}/note', [InstrumentController::class, 'showItemNote'])->name('instruments.items.note.show');
+        // As aprendizagens de UMA questão (biblioteca pessoal de aprendizagens): atrás da flag `learnings`.
+        Route::put('instruments/{instrument}/items/{item}/aprendizagens', [InstrumentLearningLinkController::class, 'update'])
+            ->middleware(['learnings', 'throttle:120,1,learning-links'])
+            ->name('instruments.items.learnings');
         // O comentário privado sobre UM aluno neste elemento («Por aluno»); corpo vazio apaga.
         Route::get('instruments/{instrument}/students/{enrollment}/comment', [InstrumentStudentCommentController::class, 'show'])->name('instruments.students.comment.show');
         Route::put('instruments/{instrument}/students/{enrollment}/comment', [InstrumentStudentCommentController::class, 'update'])->name('instruments.students.comment');

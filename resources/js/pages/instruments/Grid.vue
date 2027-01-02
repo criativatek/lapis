@@ -12,6 +12,7 @@ import CriterionNote from '@/components/instruments/CriterionNote.vue';
 import DeleteInstrumentButton from '@/components/instruments/DeleteInstrumentButton.vue';
 import DomainAssignmentCallout from '@/components/instruments/DomainAssignmentCallout.vue';
 import type { DomainAssignment } from '@/components/instruments/DomainAssignmentCallout.vue';
+import LearningPickerDialog from '@/components/instruments/LearningPickerDialog.vue';
 import ShareInstrumentDialog from '@/components/instruments/ShareInstrumentDialog.vue';
 import type { InstrumentSharing } from '@/components/instruments/ShareInstrumentDialog.vue';
 import type { AccountSharing } from '@/components/instruments/ShareWithAccountForm.vue';
@@ -39,6 +40,8 @@ import { awardedAppliedText, BONUS_STATE_TEXT, formatBonus } from '@/lib/bonusDi
 import { describeGlobalWeights, globalWeights } from '@/lib/globalWeights';
 import { denominatorNote, exactPercentFor, scaleBandFor } from '@/lib/instrumentQualitativeRating';
 import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
+import { saveItemLearnings } from '@/lib/learnings';
+import type { GridLearnings, ItemLearningLink } from '@/lib/learnings';
 import { notApplicableDetail, notApplicableLabel, notApplicableTitle } from '@/lib/notApplicable';
 import type { FullAbsenceState } from '@/lib/participation';
 import { withFullAbsence } from '@/lib/participation';
@@ -198,6 +201,8 @@ const props = withDefaults(defineProps<{
     groups?: { ulid: string; label: string | null }[];
     /** Conteúdos já usados nesta turma (máx. 50, recentes primeiro): só texto, para sugerir ao professor. */
     contentSuggestions?: string[];
+    /** As aprendizagens de cada questão (biblioteca pessoal); ausente quando a funcionalidade está desligada. */
+    learnings?: GridLearnings;
     items: Item[];
     students: Student[];
     scores: Score[];
@@ -3193,6 +3198,60 @@ function saveContent(item: Item): void {
     putContents({ [item.id]: value });
 }
 
+// ------------------------------------------------------- «Aprendizagens» de cada pergunta
+//
+// As entradas da biblioteca pessoal que cada questão avalia, com identidade (nunca pelo texto do
+// «Conteúdo»). Como o «Conteúdo», é metadado pedagógico: grava-se também com a correção concluída, não
+// entra no cálculo e vai pela fila das outras gravações da página. Só existe com a funcionalidade ligada.
+const learningLinks = reactive<Record<string, ItemLearningLink[]>>({ ...(props.learnings?.links ?? {}) });
+const learningItem = ref<Item | null>(null);
+const learningOpen = ref(false);
+const learningBusy = ref(false);
+const learningError = ref<string | null>(null);
+
+/** Cada abertura do seletor tem um número: a resposta de uma gravação antiga não fecha o seguinte. */
+let learningRequest = 0;
+
+function openLearnings(item: Item): void {
+    learningRequest++;
+    learningItem.value = item;
+    learningError.value = null;
+    learningOpen.value = true;
+}
+
+function saveLearnings(payload: { entries: string[]; seenLinks: string[]; removeLinks: string[] }): void {
+    const item = learningItem.value;
+    const itemUlid = item?.ulid;
+
+    if (!itemUlid) {
+        return;
+    }
+
+    learningBusy.value = true;
+    learningError.value = null;
+    const request = learningRequest;
+    queuePageWrite((done) => {
+        void saveItemLearnings(props.instrument.ulid, itemUlid, payload.entries, payload.seenLinks, payload.removeLinks).then((result) => {
+            learningBusy.value = false;
+
+            if (!('error' in result)) {
+                learningLinks[itemUlid] = result.links;
+            }
+
+            // Só o seletor que pediu a gravação reage a ela.
+            if (request === learningRequest) {
+                if ('error' in result) {
+                    learningError.value = result.error;
+                } else {
+                    learningOpen.value = false;
+                }
+            }
+
+            done();
+        });
+    });
+}
+
 // As perguntas por ordem de coluna (as de um grupo seguem-se às do anterior), só as que têm input.
 const contentItems = computed<Item[]>(() => columns.value.flatMap((column) => (column.item ? [column.item] : [])));
 
@@ -4026,6 +4085,45 @@ function revertCancellation(): void {
                         <td />
                         <td />
                     </tr>
+                    <!-- «Aprendizagens»: o que cada pergunta avalia, escolhido da biblioteca pessoal (só com a funcionalidade ligada). -->
+                    <tr v-if="learnings" class="bg-muted" data-testid="learning-row">
+                        <th scope="row" class="sticky left-0 z-10 bg-muted px-3 py-1 text-left text-xs font-medium" title="As aprendizagens da sua biblioteca que cada questão avalia (facultativo). Não altera a classificação.">
+                            Aprendizagens
+                        </th>
+                        <template v-for="column in columns" :key="`learning-${column.key}`">
+                            <td v-if="column.item" class="px-1.5 py-1 align-top">
+                                <div class="flex min-w-28 flex-col items-stretch gap-0.5">
+                                    <span
+                                        v-for="link in (learningLinks[column.item.ulid ?? ''] ?? []).slice(0, 2)"
+                                        :key="link.ulid"
+                                        class="block max-w-40 truncate rounded bg-background px-1.5 py-0.5 text-xs"
+                                        :class="link.mine ? '' : 'text-muted-foreground italic'"
+                                        :title="link.label"
+                                        data-testid="learning-chip"
+                                    >{{ link.label }}</span>
+                                    <span
+                                        v-if="(learningLinks[column.item.ulid ?? ''] ?? []).length > 2"
+                                        class="px-1.5 text-xs text-muted-foreground"
+                                        :title="(learningLinks[column.item.ulid ?? ''] ?? []).slice(2).map((link) => link.label).join('\n')"
+                                    >+ {{ (learningLinks[column.item.ulid ?? ''] ?? []).length - 2 }}</span>
+                                    <button
+                                        v-if="!isCancelled && canEditGrid"
+                                        type="button"
+                                        class="min-h-11 rounded px-1.5 text-left text-xs text-primary underline-offset-2 hover:underline sm:min-h-7"
+                                        :aria-label="`Aprendizagens avaliadas em ${column.item.code}`"
+                                        data-testid="learning-open"
+                                        @click="openLearnings(column.item)"
+                                    >
+                                        {{ (learningLinks[column.item.ulid ?? ''] ?? []).length === 0 ? 'Escolher…' : 'Alterar…' }}
+                                    </button>
+                                    <span v-else-if="(learningLinks[column.item.ulid ?? ''] ?? []).length === 0" class="px-1.5 text-center text-xs text-muted-foreground">—</span>
+                                </div>
+                            </td>
+                            <td v-else class="bg-muted/70" />
+                        </template>
+                        <td />
+                        <td />
+                    </tr>
                 </thead>
                 <tbody class="divide-y divide-border">
                     <tr v-for="(student, rowIndex) in students" :key="student.enrollment_id" class="group/row hover:bg-muted/20">
@@ -4428,6 +4526,19 @@ function revertCancellation(): void {
             introduzido como classificação.
         </p>
 
+        <LearningPickerDialog
+            v-if="learnings && learningItem"
+            v-model:open="learningOpen"
+            :question-code="learningItem.code"
+            :content-hint="contentLabels[learningItem.id] ?? ''"
+            :links="learningLinks[learningItem.ulid ?? ''] ?? []"
+            :subject="learnings.subject"
+            :grade-level="learnings.grade_level"
+            :manage-url="learnings.manage_url"
+            :busy="learningBusy"
+            :error="learningError"
+            @save="saveLearnings"
+        />
         <datalist v-if="contentSuggestions.length > 0" id="content-suggestions" data-testid="content-suggestions">
             <option v-for="suggestion in contentSuggestions" :key="suggestion" :value="suggestion" />
         </datalist>

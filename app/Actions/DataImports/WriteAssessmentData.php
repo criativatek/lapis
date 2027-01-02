@@ -56,7 +56,7 @@ class WriteAssessmentData
      * @param  array<string, int>  $scalesByRef
      * @param  array<string, int>  $scaleLevelsByRef
      * @param  array<string, int>  $instrumentTypesByRef
-     * @return array{counts: array<string, int>, instrumentsByUlid: array<string, int>}
+     * @return array{counts: array<string, int>, instrumentsByUlid: array<string, int>, groupsByUlid: array<string, int>, itemsByUlid: array<string, int>}
      */
     public function write(
         array $instrumentRows,
@@ -103,6 +103,9 @@ class WriteAssessmentData
                 'self_assessment_responses' => $responsesCreated,
             ],
             'instrumentsByUlid' => $instrumentsByUlid,
+            // Schema v63 — the associations of the questions to a learning point at these (new ∪ existing ∪ conflict).
+            'groupsByUlid' => $groupsByUlid,
+            'itemsByUlid' => $itemsByUlid,
         ];
     }
 

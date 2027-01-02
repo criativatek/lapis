@@ -73,6 +73,9 @@ class BackupTableCoverageTest extends TestCase
         'intervention_reading_anchors' => 'intervention_reading_anchors',
         'intervention_reviews' => 'intervention_reviews',
         'interventions' => 'interventions',
+        // Schema v63: the other names of a learning travel inside its row.
+        'library_entry_aliases' => 'learning_entries',
+        'learning_links' => 'learning_links',
         'lesson_attendances' => 'lesson_attendances',
         'lesson_outcome_rectifications' => 'lesson_outcome_rectifications',
         'lesson_plans' => 'lesson_plans',
@@ -87,7 +90,7 @@ class BackupTableCoverageTest extends TestCase
         'record_followup_confirmations' => 'record_followup_confirmations',
         'record_material_preferences' => 'record_material_preferences',
         'recurring_lesson_slots' => 'recurring_lesson_slots',
-        // Only the descriptors (P8.2); the other kinds of entry are the system's library.
+        // Only the descriptors (P8.2) and, in `learning_entries`, the learnings (v63); the other kinds of entry are the system's library.
         'report_library_entries' => 'descriptors',
         'reports' => 'reports',
         'results_analysis_notes' => 'results_analysis_notes',

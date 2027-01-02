@@ -196,8 +196,8 @@ class RecordPhaseOnePortabilityTest extends TestCase
     {
         $json = $this->backupJson($this->backupUpload());
 
-        $this->assertSame(62, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(62, $json['schema_version']);
+        $this->assertSame(63, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(63, $json['schema_version']);
         $this->assertContains('record_material_preferences', $json['capabilities']);
 
         $records = collect($json['evidence_records'])->keyBy('ulid');

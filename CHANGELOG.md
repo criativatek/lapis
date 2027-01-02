@@ -25,6 +25,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.30] — 2027-01-02
+
+> **As aprendizagens passam a poder ter identidade própria: uma biblioteca pessoal e a associação de cada questão da grelha a uma ou mais delas.** Fica preparado e desligado; para as escolas, nada muda. Uma migração aditiva; a cópia de segurança passa ao esquema 63.
+
+### Interno (funcionalidade desligada)
+- Biblioteca pessoal de aprendizagens (conteúdos, competências, aprendizagens essenciais escritas pelo professor), numa página «Aprendizagens» aberta a partir do seletor da grelha: criar, alterar, arquivar e reativar; disciplina, ano, descrição e outras designações facultativas.
+- Na grelha, uma linha «Aprendizagens» por baixo de «Conteúdo»: para cada questão, escolher da biblioteca ou criar ali mesmo. Nada se associa pelo texto do «Conteúdo».
+- Associar não altera pontuações, cotações, domínios nem classificações. Várias aprendizagens na mesma questão são evidência partilhada: a cotação não se reparte.
+- Desassociar nunca apaga: fica a história da questão. A associação guarda a designação e a revisão do dia em que foi feita.
+- Cópia de segurança 63: as aprendizagens do próprio e as associações dos elementos que a cópia leva; uma cópia 62 restaura como antes. Uma versão anterior da aplicação recusa uma cópia 63.
+- No encerramento de uma conta pessoal, a biblioteca de aprendizagens sai; as associações ficam com a designação, sem dados de alunos.
+- Ligada por `LAPIS_LEARNINGS_ENABLED=true`. Desligada, as rotas respondem 404 e a grelha fica como era.
+
 ## [0.335.28] — 2027-01-02
 
 > **«Analisar evolução com IA», ainda só na demonstração interna e no piloto: as conclusões sobre o aluno passam a ser escritas pelo Lapispro.** Para as escolas, nada muda. Sem migrações.

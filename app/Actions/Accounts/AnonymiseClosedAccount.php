@@ -10,6 +10,7 @@ use App\Actions\Usage\ForgetUsageData;
 use App\Models\Accompaniment;
 use App\Models\DescriptorDimension;
 use App\Models\EnrollmentCharacterisation;
+use App\Models\LearningKind;
 use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\Report;
@@ -436,6 +437,18 @@ class AnonymiseClosedAccount
                     ->where('organization_id', $workspace->getKey())
                     ->where('user_id', $user->getKey())
                     ->whereIn('kind', DescriptorDimension::kinds())
+                    ->delete();
+            }
+
+            // A BIBLIOTECA PESSOAL DE APRENDIZAGENS, como a dos descritores: na conta pessoal sai
+            // inteira (com as outras designações, em cascata). As associações às questões ficam, com a
+            // designação do dia em que foram feitas (`entry_label_snapshot`) e a entrada a NULL: seguem
+            // o destino dos elementos de avaliação e não têm dados de alunos.
+            foreach ($workspaces as $workspace) {
+                $removed['learnings'] = DB::table('report_library_entries')
+                    ->where('organization_id', $workspace->getKey())
+                    ->where('user_id', $user->getKey())
+                    ->whereIn('kind', LearningKind::kinds())
                     ->delete();
             }
 

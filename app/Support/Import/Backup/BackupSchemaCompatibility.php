@@ -7,7 +7,15 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (62) is what GenerateDataExport writes today. Version 62 (cópia completa) adds what the file used to
+ * CURRENT (63) is what GenerateDataExport writes today. Version 63 (aprendizagens com identidade) adds two
+ * collections: `learning_entries` — the exporter's own learnings (`ulid`, `author_email`, `kind`, `label`, `body`,
+ * `subject_ulid`, `domain_ulid`, `grade_level`, `parent_ulid`, `merged_into_ulid`, `archived`, `aliases`), restored for
+ * the same account, private, by ulid and never matched by name — and `learning_links` — the associations of the
+ * questions (or groups, or elements) of the elements carried, removed ones included, restored with their element.
+ * Both absent in a backup ≤62 ⇒ none, and such a file plans and restores exactly as before. Earlier code refuses a
+ * v63 backup (`UnsupportedNewer`).
+ *
+ * Version 62 (cópia completa) adds what the file used to
  * leave out without a written reason: `enrollment_characterisations` (with `source_measures`), `class_characterisations`,
  * `domain_appreciation_decisions`, `subject_participations`, `external_subject_results`, `calendar_events`,
  * `academic_calendar_exceptions`, `lesson_sequences` (with `items`), `student_distinctions`, and `students[].birth_date`.
@@ -482,7 +490,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 62;
+    public const int CURRENT = 63;
 
     public const int MINIMUM_SUPPORTED = 2;
 
