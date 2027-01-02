@@ -254,7 +254,9 @@ class PilotSandboxTest extends TestCase
     public function the_listed_person_gets_a_reading_there_with_the_fake_engine(): void
     {
         config(['lapis.ai.driver' => 'fake', 'lapis.ai.model' => 'fake-model', 'lapis.ai.pilot.enabled' => true]);
-        app(FakeAiTextProvider::class)->willReturn("SINTESE: Os resultados sobem [F1].\n");
+        app(FakeAiTextProvider::class)->willReturn((string) json_encode([
+            'sintese' => [['modelo' => 'convem_confirmar', 'sujeito' => 'Resultado global', 'fact_ids' => ['F1']]],
+        ]));
         $this->create();
         [$class, $enrollment] = $this->inSandbox(function (): array {
             $class = SchoolClass::query()->where('label', InternalDemoScenario::EVOLUTION_CLASS)->sole();
@@ -268,6 +270,7 @@ class PilotSandboxTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('individualAnalysis.available', true)->etc());
         $this->post(route('student-progress.analyse-results', $parameters))->assertSessionHas('aiResults');
+        $this->assertSame(['sintese', 'consolidar'], array_column(session('aiResults')['analysis']['sections'], 'key'));
     }
 
     // ------------------------------------------------------------ só alunos fictícios, um só membro

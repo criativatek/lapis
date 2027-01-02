@@ -79,6 +79,7 @@ class IndividualAnalysisPanel
             'domains' => $options['domains'],
             'choice' => $choice,
             'max_learnings' => BuildResultsEvidence::MAX_LEARNINGS,
+            'purposes' => AnalysisPurpose::options(),
             'preview' => $preview,
             'result' => $request->session()->get('aiResults'),
             'error' => $request->session()->get('aiResultsError'),

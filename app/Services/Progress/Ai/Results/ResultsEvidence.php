@@ -2,6 +2,8 @@
 
 namespace App\Services\Progress\Ai\Results;
 
+use App\Domain\Assessment\Bc;
+use App\Support\Assessment\PercentageDisplay;
 use Closure;
 
 /**
@@ -42,6 +44,8 @@ final readonly class ResultsEvidence
      * @param  bool  $oscillates  the elements go up and down: nothing is «continuous»
      * @param  string  $selection  a fingerprint of the choice; never sent
      * @param  list<string>  $learningKeys  the choice of learnings that was obeyed; never sent
+     * @param  list<string>  $oscillating  the subjects whose own figures go up and down; never sent
+     * @param  array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string}>  $meta  what each fact is about; never sent
      */
     public function __construct(
         public ?string $subject,
@@ -59,7 +63,97 @@ final readonly class ResultsEvidence
         public bool $oscillates = false,
         public string $selection = '',
         public array $learningKeys = [],
+        public array $meta = [],
+        public array $oscillating = [],
     ) {}
+
+    /** The side of the positive level of the MOST RECENT result of a subject, or null when it cannot be told. */
+    public function latestSide(string $subject): ?string
+    {
+        $side = null;
+        $latest = -1;
+
+        foreach ($this->meta as $fact) {
+            if ($fact['subject'] === $subject && $fact['kind'] === 'value' && ($fact['moment'] ?? 0) > $latest) {
+                $latest = $fact['moment'] ?? 0;
+                $side = $fact['side'];
+            }
+        }
+
+        return $side;
+    }
+
+    /** The fact that gives the MOST RECENT result of a subject, or null. */
+    public function latestFact(string $subject): ?string
+    {
+        $found = null;
+        $latest = -1;
+
+        foreach ($this->meta as $id => $fact) {
+            if ($fact['subject'] === $subject && $fact['kind'] === 'value' && ($fact['moment'] ?? 0) > $latest) {
+                $latest = $fact['moment'] ?? 0;
+                $found = $id;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * How far a subject moved along its WHOLE comparable line, from the first moment to the last:
+     * never over whichever step an engine happened to cite. Only called for a subject that moved one
+     * way, so the steps add up to the difference between the ends.
+     *
+     * @return array{from: int, to: int, points: string}|null
+     */
+    public function movementOver(string $subject): ?array
+    {
+        $steps = array_filter($this->meta, fn (array $fact): bool => $fact['subject'] === $subject && $fact['kind'] === 'movement');
+
+        if ($steps === []) {
+            return null;
+        }
+
+        $from = min(array_map(fn (array $fact): int => (int) ($fact['from'] ?? 0), $steps));
+        $to = max(array_map(fn (array $fact): int => (int) ($fact['moment'] ?? 0), $steps));
+        $points = '0';
+
+        foreach ($steps as $fact) {
+            $points = Bc::add($points, Bc::of((string) ($fact['points'] ?? '0')));
+        }
+
+        return ['from' => $from, 'to' => $to, 'points' => (string) PercentageDisplay::truncate($points)];
+    }
+
+    /** Below the positive level at the most recent result, or shown going down. */
+    public function inDifficulty(string $subject): bool
+    {
+        return $this->latestSide($subject) === 'negative' || $this->fell($subject);
+    }
+
+    /** @return list<string> the facts that give each step of a subject's line */
+    public function movementFacts(string $subject): array
+    {
+        return array_keys(array_filter($this->meta, fn (array $fact): bool => $fact['subject'] === $subject && $fact['kind'] === 'movement'));
+    }
+
+    /** Whether this subject's own figures go up and down. */
+    public function oscillatesFor(string $subject): bool
+    {
+        return in_array($subject, $this->oscillating, true);
+    }
+
+    /** Whether any fact shows this subject going up. */
+    public function rose(string $subject): bool
+    {
+        return array_filter($this->meta, fn (array $fact): bool => $fact['subject'] === $subject && $fact['direction'] === 'up') !== [];
+    }
+
+    /** Whether any fact shows this subject going down. */
+    public function fell(string $subject): bool
+    {
+        return array_filter($this->meta, fn (array $fact): bool => $fact['subject'] === $subject && $fact['direction'] === 'down') !== [];
+    }
 
     /** One element with a result is enough for a descriptive reading. */
     public function hasEvidence(): bool

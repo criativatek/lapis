@@ -213,7 +213,7 @@ class AiPilotTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('individualAnalysis.available', true)->where('individualAnalysis.reason', null)->etc());
 
-        app(FakeAiTextProvider::class)->willReturn('SINTESE: Há resultados de avaliação.');
+        app(FakeAiTextProvider::class)->willReturn('{"sintese":[{"modelo":"convem_confirmar","sujeito":"Resultado global","fact_ids":["F1"]}]}');
         $this->post(route('student-progress.analyse-results', ['class' => $class->ulid, 'enrollment' => $enrollment->ulid]))
             ->assertSessionHas('aiResults')
             ->assertSessionMissing('aiResultsError');

@@ -12,6 +12,7 @@ use App\Models\StudentItemScore;
 use App\Services\Assessment\InstrumentEligibility;
 use App\Services\Assessment\InstrumentPointsSummary;
 use App\Services\Assessment\ScaleProposalResolver;
+use App\Support\Assessment\PercentageDisplay;
 
 /**
  * The evidence behind a reading, as the teacher can check it: element by element
@@ -187,7 +188,12 @@ class BuildEvidenceTable
             // picture, so nothing is said about it.
             if (isset($domains[$id]) && ($group['occasions'] ?? []) !== []
                 && ($domainUlids === [] || in_array($domains[$id]['ulid'], $domainUlids, true))) {
-                $lines[] = $this->line($domains[$id]['name'], $group);
+                $lines[] = [
+                    ...$this->line($domains[$id]['name'], $group),
+                    'ulid' => $domains[$id]['ulid'],
+                    // This domain's own elements, oldest first: up AND down, or not.
+                    'oscillates' => self::upAndDown($group['values'] ?? []),
+                ];
             }
         }
 
@@ -229,7 +235,28 @@ class BuildEvidenceTable
 
         $group['questions'] += $marked;
         $group['elements'][] = $element;
+
+        if ($exact !== null) {
+            // As shown on screen: a difference nobody can see is not a rise or a fall.
+            $group['values'][] = (float) PercentageDisplay::truncate($exact);
+        }
         $group['occasions'][] = ['date' => $date, 'negative' => $exact === null ? null : $this->proposals->bandFor($scale, $exact)?->is_negative];
+    }
+
+    /**
+     * Whether figures in the order they were obtained go both up and down.
+     *
+     * @param  list<float>  $values
+     */
+    public static function upAndDown(array $values): bool
+    {
+        $directions = [];
+
+        for ($index = 1; $index < count($values); $index++) {
+            $directions[$values[$index] <=> $values[$index - 1]] = true;
+        }
+
+        return isset($directions[1], $directions[-1]);
     }
 
     /**

@@ -25,6 +25,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.28] — 2027-01-02
+
+> **«Analisar evolução com IA», ainda só na demonstração interna e no piloto: as conclusões sobre o aluno passam a ser escritas pelo Lapispro.** Para as escolas, nada muda. Sem migrações.
+
+### Interno (demonstração e piloto; funcionalidade desligada)
+- Nas conclusões sobre o aluno, a IA escolhe de uma lista fechada e o Lapispro escreve a frase; o que os factos não sustentam não aparece.
+- Nas sugestões de estratégias o texto continua a ser da IA, ligado a factos e filtrado por uma lista de termos. O filtro recusa várias formas de juízo, causa, comparação e prognóstico, mas não garante todas: o professor lê antes de usar.
+- A leitura organiza-se em síntese, o que sabe fazer, progressos, o que consolidar, dificuldades que se mantêm, potencialidades, estratégias e como verificar o efeito; uma parte sem conteúdo não é mostrada.
+- Cada estratégia liga-se a factos e diz objetivo, atividade e, quando faz sentido, diferenciação, recursos, verificação e quando voltar a observar.
+- Finalidade facultativa («Análise pedagógica geral» por omissão): muda a forma das sugestões, nunca os factos.
+- Uma subida ou descida é dita com os pontos, do primeiro ao último momento comparável, e «com oscilações entre elementos» só no que oscila; cada conclusão e estratégia indica os elementos em que assenta, a um toque.
+- A média da turma, quando pedida, fica só no ecrã: deixa de seguir no pedido à IA.
+- «O que consolidar» junta numa linha por domínio o que mudou e o que fazer, sem limite de linhas para as dificuldades; quando uma secção está cheia, é dito como tal.
+
 ## [0.335.27] — 2027-01-02
 
 > **Na análise individual, ainda só na demonstração interna, as conclusões passam a poder ser conferidas; na pauta, o contador diz «situações a verificar».** Ficam preparados, e desligados, o convite de partilha a um professor sem conta e a «organização de ensaio» do piloto, um espaço à parte, só com alunos fictícios. Três migrações aditivas.
