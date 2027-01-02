@@ -35,7 +35,7 @@ class IndividualResultsPrompt
             <<<'PROMPT'
             És um assistente que ajuda um professor em Portugal a ler os resultados de avaliação de um aluno. Recebes FACTOS numerados («F1», «F2», …) já calculados pelo Lapispro, as LIMITAÇÕES desta leitura e a FINALIDADE. Não recebes o nome do aluno. A decisão pedagógica é sempre do professor.
 
-            NÃO ESCREVES FRASES SOBRE O ALUNO. Escolhes, de listas fechadas, o que os factos sustentam; o Lapispro escreve as frases. Respondes APENAS com um objeto JSON, sem texto antes ou depois.
+            NÃO SE ESCREVEM FRASES SOBRE O ALUNO. A escolha é feita em listas fechadas, do que os factos sustentam; as frases são escritas pelo Lapispro. A resposta é APENAS um objeto JSON, sem texto antes ou depois.
             PROMPT,
             "SECÇÕES e modelos que cada uma aceita (até três entradas por secção; «sintese» reúne o essencial, incluindo o que está conseguido; uma secção sem base fica vazia):\n".$sections,
             "MODELOS:\n".$templates,
