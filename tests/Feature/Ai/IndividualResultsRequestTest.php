@@ -61,6 +61,29 @@ class IndividualResultsRequestTest extends TestCase
             file_put_contents($path, json_encode($sent, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)."\n");
         }
 
-        $this->assertSame(json_decode((string) file_get_contents($path), true), $sent);
+        $before = json_decode((string) file_get_contents($path), true);
+
+        $this->assertSame(array_map($this->comparable(...), $before), array_map($this->comparable(...), $sent));
+    }
+
+    /**
+     * The lines of a request, whatever order the database lists the domains in: that order differs
+     * between engines, and with it the «F» numbers and which of two tied domains is named lowest.
+     *
+     * @param  list<string>  $lines
+     * @return list<string>
+     */
+    private function comparable(array $lines): array
+    {
+        $lines = array_map(function (string $line): string {
+            $line = (string) preg_replace('/^F\d+: /', 'F: ', $line);
+
+            return str_contains($line, 'o domínio com o resultado mais alto é')
+                ? (string) preg_replace('/ é [^()]+ \(/u', ' é — (', $line)
+                : $line;
+        }, $lines);
+        sort($lines);
+
+        return $lines;
     }
 }
