@@ -1,0 +1,2044 @@
+{
+    "version": 1,
+    "features": [
+        {
+            "id": "sala-de-aula",
+            "name": "Sala de Aula",
+            "area": "Aulas",
+            "description": "Ecrã projetado: temporizador, leitura, ambientes, frases, sons e cortina.",
+            "purpose": "Apoiar a gestão do tempo e do ambiente da aula sem mostrar dados de alunos.",
+            "development": "integrated",
+            "version": "0.334.12",
+            "prs": [
+                421,
+                432,
+                495,
+                506,
+                510
+            ],
+            "docs": [
+                "docs/sala-de-aula.md"
+            ],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.classroom.enabled"
+                }
+            ],
+            "route": "classroom.index",
+            "teacher": {
+                "path": "Painel do Professor → Aulas e Sumários → abrir a aula → Sala de Aula (só com o interruptor ligado)",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": true,
+            "audience": "all"
+        },
+        {
+            "id": "registos-tipos-fase1",
+            "name": "Novos tipos de registo",
+            "area": "Registos",
+            "description": "Observação comportamental, empenho e equipamento indisponível.",
+            "purpose": "Registar em aula com mais precisão.",
+            "development": "integrated",
+            "version": "0.334.13",
+            "prs": [
+                494
+            ],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.records_phase_one_enabled"
+                },
+                {
+                    "type": "module",
+                    "module": "records"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor → Registos → Novo registo → escolher turma → Tipo",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "registos-material-em-falta",
+            "name": "Materiais em falta",
+            "area": "Registos",
+            "description": "Indicar que material faltou.",
+            "purpose": "Saber quem não trouxe o material.",
+            "development": "integrated",
+            "version": "0.335.2",
+            "prs": [
+                494
+            ],
+            "docs": [],
+            "depends_on": [
+                "registos-tipos-fase1"
+            ],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.records_phase_one_enabled"
+                },
+                {
+                    "type": "module",
+                    "module": "records"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor → Registos → Novo registo → turma → Tipo «Falta de material»",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "registos-frases-rapidas",
+            "name": "Frases rápidas nos registos",
+            "area": "Registos",
+            "description": "Frases prontas por tipo de registo.",
+            "purpose": "Registar com menos escrita.",
+            "development": "integrated",
+            "version": "0.335.2",
+            "prs": [
+                494
+            ],
+            "docs": [],
+            "depends_on": [
+                "registos-tipos-fase1"
+            ],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.records_phase_one_enabled"
+                },
+                {
+                    "type": "module",
+                    "module": "records"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor → Registos → Novo registo → turma → escolher o Tipo",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "tpc-nao-aplicavel",
+            "name": "TPC «Não aplicável»",
+            "area": "Registos",
+            "description": "Marcar que o TPC não se aplica a um aluno.",
+            "purpose": "Não contar um trabalho de casa que não se aplica.",
+            "development": "integrated",
+            "version": "0.335.2",
+            "prs": [
+                494
+            ],
+            "docs": [],
+            "depends_on": [
+                "registos-tipos-fase1"
+            ],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.records_phase_one_enabled"
+                },
+                {
+                    "type": "module",
+                    "module": "records"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor → Registos → separador Registar TPC → turma e dia",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "registos-advertencia-factos",
+            "name": "Advertência associada a factos",
+            "area": "Registos",
+            "description": "Advertência ligada aos factos que a motivaram, nunca automática.",
+            "purpose": "Fundamentar a advertência no facto registado.",
+            "development": "integrated",
+            "version": "0.335.2",
+            "prs": [
+                494
+            ],
+            "docs": [],
+            "depends_on": [
+                "registos-tipos-fase1"
+            ],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.records_phase_one_enabled"
+                },
+                {
+                    "type": "module",
+                    "module": "records"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor → Registos → Novo registo → Atraso, Falta de material, TPC ou Observação comportamental → Aplicar advertência",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "registos-atalho-telemovel",
+            "name": "Atalho «Registar» no telemóvel",
+            "area": "Registos",
+            "description": "Atalho do ecrã inicial para registar.",
+            "purpose": "Abrir o registo com um toque.",
+            "development": "integrated",
+            "version": "0.334.5",
+            "prs": [
+                417
+            ],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "records"
+                }
+            ],
+            "route": "records.quick",
+            "teacher": {
+                "path": "Telemóvel: instalar a aplicação no ecrã inicial → premir o ícone → Registar",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "evolucao-por-objetivo",
+            "name": "Evolução por objetivo",
+            "area": "Educação Especial e Inclusão",
+            "description": "Progresso registado em cada objetivo individual.",
+            "purpose": "Acompanhar o progresso em cada objetivo.",
+            "development": "integrated",
+            "version": "0.270.0",
+            "prs": [
+                294
+            ],
+            "docs": [],
+            "depends_on": [
+                "ee-inclusao"
+            ],
+            "gates": [],
+            "route": "accompaniment.goals.index",
+            "teacher": {
+                "path": "Painel do Professor → EE/Inclusão → Objetivos e progresso → abrir o objetivo",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "elemento-avaliacao-por-dominio",
+            "name": "Elemento de avaliação repartido por domínios",
+            "area": "Avaliação",
+            "description": "Um elemento contribui para um ou vários domínios.",
+            "purpose": "Avaliar vários domínios num só elemento.",
+            "development": "integrated",
+            "version": "0.58.0",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "instruments"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor → Elementos de Avaliação → criar ou editar → domínios das questões",
+                "help_article": null,
+                "discovery": "low"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "grelha-comentarios-impressao",
+            "name": "Comentários na impressão da grelha",
+            "area": "Avaliação",
+            "description": "Incluir comentários privados no documento impresso.",
+            "purpose": "Levar os comentários para o papel.",
+            "development": "integrated",
+            "version": "0.200.0",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "instruments"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor → Grelhas de correção → abrir a grelha → Imprimir / PDF → Incluir comentários",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "relatorio-medidas-aluno",
+            "name": "Medidas no relatório individual",
+            "area": "Documentos",
+            "description": "Secção «Medidas: previsto, aplicação e apreciação».",
+            "purpose": "Documentar as medidas aplicadas.",
+            "development": "integrated",
+            "version": "0.269.0",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "reports"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor → Relatórios → novo → Relatório individual → ativar a secção",
+                "help_article": "reports.measures-map",
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "relatorio-classificacao-encerramento",
+            "name": "Classificação no encerramento",
+            "area": "Documentos",
+            "description": "Coluna das decisões do professor no relatório de fim de ano.",
+            "purpose": "Fechar o ano com a classificação no relatório.",
+            "development": "integrated",
+            "version": "0.331.0",
+            "prs": [
+                379
+            ],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "reports"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor → Relatórios → novo → basear no momento de final do ano",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "pesquisa-colegas-nome",
+            "name": "Procurar colegas pelo nome",
+            "area": "Colaboração",
+            "description": "Encontrar quem permitiu ser encontrado.",
+            "purpose": "Convidar sem saber o endereço.",
+            "development": "integrated",
+            "version": "0.271.0",
+            "prs": [],
+            "docs": [],
+            "depends_on": [
+                "colaboracao-pessoal"
+            ],
+            "gates": [
+                {
+                    "type": "legal_date",
+                    "config": "lapis.legal.personal_collaboration_effective_from"
+                },
+                {
+                    "type": "legal_date",
+                    "config": "lapis.legal.colleague_search_effective_from"
+                },
+                {
+                    "type": "module",
+                    "module": "collaboration_initiate"
+                }
+            ],
+            "route": "personal-collaboration.search",
+            "teacher": {
+                "path": "Painel do Professor → Colaboração → Colegas",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "turma-de-apoio",
+            "name": "Turma de apoio",
+            "area": "Turmas",
+            "description": "Turma que reúne alunos de várias turmas.",
+            "purpose": "Organizar o apoio com alunos de várias turmas.",
+            "development": "integrated",
+            "version": "0.144.0",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "classes"
+                }
+            ],
+            "route": "classes.existing-students.store",
+            "teacher": {
+                "path": "Painel do Professor → Turmas → criar turma → marcar Turma de apoio",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "biblioteca-descritores",
+            "name": "Biblioteca de descritores",
+            "area": "Avaliação",
+            "description": "Textos pessoais reutilizáveis na observação.",
+            "purpose": "Reutilizar comentários descritivos.",
+            "development": "integrated",
+            "version": "0.335.20",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "instruments"
+                }
+            ],
+            "route": "descriptors.index",
+            "teacher": {
+                "path": "Painel do Professor → Grelhas de correção → abrir → comentário de um aluno → Gerir descritores",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "apresentar-a-minha-escola",
+            "name": "Apresentar à minha escola",
+            "area": "Conta",
+            "description": "Mensagem e folha para a direção.",
+            "purpose": "Apoiar a adoção na escola.",
+            "development": "integrated",
+            "version": "0.335.20",
+            "prs": [
+                548
+            ],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": "settings.present-to-school",
+            "teacher": {
+                "path": "Painel do Professor → Configurações → Apresentar à minha escola",
+                "help_article": "account.present-to-school",
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "aula-nao-realizada",
+            "name": "Aula não realizada",
+            "area": "Aulas",
+            "description": "Fechar uma aula com a causa.",
+            "purpose": "Manter a contagem de aulas correta.",
+            "development": "integrated",
+            "version": "0.187.0",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.lesson_not_held_enabled"
+                },
+                {
+                    "type": "module",
+                    "module": "lessons"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor → Aulas e Sumários → abrir a aula → O que aconteceu nesta aula?",
+                "help_article": null,
+                "discovery": "low"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "servico-letivo",
+            "name": "Relatório do serviço letivo",
+            "area": "Aulas",
+            "description": "Aulas previstas, dadas, não realizadas e causas.",
+            "purpose": "Ver o serviço realizado no ano.",
+            "development": "integrated",
+            "version": "0.187.0",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "lessons"
+                }
+            ],
+            "route": "lessons.service-report",
+            "teacher": {
+                "path": "Painel do Professor → Aulas e Sumários → Serviço letivo",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "greve-adesao-individual",
+            "name": "Greve do professor (adesão individual)",
+            "area": "Aulas",
+            "description": "Declaração voluntária do próprio.",
+            "purpose": "Registar a situação com rigor.",
+            "development": "integrated",
+            "version": "0.187.1",
+            "prs": [],
+            "docs": [
+                "docs/legal/strike-adhesion-proposal.md"
+            ],
+            "depends_on": [
+                "aula-nao-realizada"
+            ],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.strike_adhesion_recording"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Diálogo da aula não realizada → Greve",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-assistente-ajuda",
+            "name": "Assistente da ajuda com IA",
+            "area": "IA",
+            "description": "Respostas a partir do Centro de Ajuda.",
+            "purpose": "Ajudar sem esperar pelo suporte.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [
+                "docs/ai-core-contract.md"
+            ],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "ai_engine"
+                },
+                {
+                    "type": "ai_feature",
+                    "use_case": "help_answer"
+                },
+                {
+                    "type": "module",
+                    "module": "help_assistant"
+                }
+            ],
+            "route": "help.assistant",
+            "teacher": {
+                "path": "Painel do Professor → Centro de Ajuda",
+                "help_article": "ai.assistant",
+                "discovery": "low"
+            },
+            "manage": {
+                "href": "/admin/ai",
+                "label": "Inteligência Artificial"
+            },
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-analise-resultados",
+            "name": "Análise de resultados com IA",
+            "area": "IA",
+            "description": "Leitura dos resultados de um período.",
+            "purpose": "Apoiar a leitura dos resultados; o professor decide.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "ai_engine"
+                },
+                {
+                    "type": "ai_feature",
+                    "use_case": "assessment_analysis"
+                },
+                {
+                    "type": "module",
+                    "module": "ai_assessment"
+                }
+            ],
+            "route": "results.analyse",
+            "teacher": {
+                "path": "Painel do Professor → Turma → resultados",
+                "help_article": "ai.assessment",
+                "discovery": "medium"
+            },
+            "manage": {
+                "href": "/admin/ai",
+                "label": "Inteligência Artificial"
+            },
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-estrategias",
+            "name": "Sugestão de estratégias com IA",
+            "area": "IA",
+            "description": "Propostas de estratégias.",
+            "purpose": "Poupar tempo a preparar a intervenção.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "ai_engine"
+                },
+                {
+                    "type": "ai_feature",
+                    "use_case": "pedagogical_strategy_suggestion"
+                },
+                {
+                    "type": "module",
+                    "module": "ai_strategies"
+                }
+            ],
+            "route": "student-progress.suggest-strategy",
+            "teacher": {
+                "path": "Painel do Professor → Estratégias e Medidas",
+                "help_article": "ai.strategies",
+                "discovery": "high"
+            },
+            "manage": {
+                "href": "/admin/ai",
+                "label": "Inteligência Artificial"
+            },
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-reescrita-relatorios",
+            "name": "Aperfeiçoar redação nos relatórios",
+            "area": "IA",
+            "description": "Reescrita de uma secção.",
+            "purpose": "Melhorar o texto sem acrescentar factos.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "ai_engine"
+                },
+                {
+                    "type": "ai_feature",
+                    "use_case": "report_section_rewrite"
+                },
+                {
+                    "type": "module",
+                    "module": "ai_reports"
+                }
+            ],
+            "route": "reports.sections.rewrite",
+            "teacher": {
+                "path": "Painel do Professor → Relatórios → abrir → secção",
+                "help_article": "ai.reports",
+                "discovery": "medium"
+            },
+            "manage": {
+                "href": "/admin/ai",
+                "label": "Inteligência Artificial"
+            },
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-analise-turma",
+            "name": "Análise da turma com IA",
+            "area": "IA",
+            "description": "Só valores agregados.",
+            "purpose": "Apoiar a análise da turma; o professor decide.",
+            "development": "integrated",
+            "version": "0.335.23",
+            "prs": [
+                562
+            ],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "ai_engine"
+                },
+                {
+                    "type": "ai_feature",
+                    "use_case": "pedagogical_analysis"
+                },
+                {
+                    "type": "module",
+                    "module": "ai_pedagogical_analysis"
+                }
+            ],
+            "route": "results.statistics.analyse",
+            "teacher": {
+                "path": "Painel do Professor → Turma → estatística",
+                "help_article": "ai.pedagogical-analysis",
+                "discovery": "medium"
+            },
+            "manage": {
+                "href": "/admin/ai",
+                "label": "Inteligência Artificial"
+            },
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-analise-individual",
+            "name": "Analisar evolução com IA",
+            "area": "IA",
+            "description": "Evolução de um aluno a partir dos resultados.",
+            "purpose": "Apoiar o acompanhamento individual.",
+            "development": "integrated",
+            "version": "0.335.25",
+            "prs": [
+                587
+            ],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "ai_engine"
+                },
+                {
+                    "type": "ai_feature",
+                    "use_case": "individual_results_analysis"
+                },
+                {
+                    "type": "module",
+                    "module": "ai_followup"
+                }
+            ],
+            "route": "student-progress.analyse-results",
+            "teacher": {
+                "path": "Turma → Evolução do aluno → «Analisar evolução com IA»",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": {
+                "href": "/admin/ai",
+                "label": "Inteligência Artificial"
+            },
+            "experimental": true,
+            "audience": "all"
+        },
+        {
+            "id": "ia-analise-individual-piloto",
+            "name": "Piloto da análise individual",
+            "area": "IA",
+            "description": "Elegibilidade por pessoa e evidências conferíveis.",
+            "purpose": "Validar com uso real antes de abrir.",
+            "development": "branch",
+            "version": null,
+            "prs": [
+                591,
+                592
+            ],
+            "docs": [],
+            "depends_on": [
+                "ia-analise-individual"
+            ],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-sintese-acompanhamento",
+            "name": "Síntese de acompanhamento com IA",
+            "area": "IA",
+            "description": "Leitura de conjunto de um aluno.",
+            "purpose": "Preparar reuniões sobre um aluno.",
+            "development": "integrated",
+            "version": "0.86.0",
+            "prs": [
+                521
+            ],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "ai_engine"
+                },
+                {
+                    "type": "ai_feature",
+                    "use_case": "followup_synthesis"
+                },
+                {
+                    "type": "module",
+                    "module": "ai_followup"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": "ai.followup",
+                "discovery": null
+            },
+            "manage": {
+                "href": "/admin/ai",
+                "label": "Inteligência Artificial"
+            },
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-reescrita-ocorrencias",
+            "name": "Aperfeiçoar redação de ocorrências",
+            "area": "IA",
+            "description": "Reescrita de texto sobre conduta.",
+            "purpose": "Ajudar a escrever com clareza.",
+            "development": "integrated",
+            "version": "0.126.0",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "ai_engine"
+                },
+                {
+                    "type": "ai_feature",
+                    "use_case": "evidence_description_rewrite"
+                },
+                {
+                    "type": "module",
+                    "module": "ai_reports"
+                }
+            ],
+            "route": "records.incident.rewrite",
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": {
+                "href": "/admin/ai",
+                "label": "Inteligência Artificial"
+            },
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-sugestao-artigos",
+            "name": "Sugestão de artigos de ajuda",
+            "area": "IA",
+            "description": "Apontar artigos em vez de responder.",
+            "purpose": "Ajudar a encontrar o artigo certo.",
+            "development": "study",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-ligacoes-pessoais",
+            "name": "Ligação pessoal à IA (OpenRouter)",
+            "area": "IA",
+            "description": "O professor usa e paga a própria conta.",
+            "purpose": "Dar autonomia a quem já tem conta num fornecedor.",
+            "development": "integrated",
+            "version": "0.335.11",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.ai.personal.enabled"
+                },
+                {
+                    "type": "switch",
+                    "config": "lapis.ai.personal.providers.openrouter.enabled"
+                },
+                {
+                    "type": "module",
+                    "module": "ai_personal_connection"
+                }
+            ],
+            "route": "settings.ai.openrouter.connect",
+            "teacher": {
+                "path": "Painel do Professor → Configurações → Inteligência Artificial",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": true,
+            "audience": "all"
+        },
+        {
+            "id": "ia-outros-fornecedores",
+            "name": "Outros fornecedores de IA da plataforma",
+            "area": "IA",
+            "description": "Ligação a fornecedores de IA além do atualmente aprovado.",
+            "purpose": "Não depender de um só fornecedor.",
+            "development": "partial",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "off_in_code"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": {
+                "href": "/admin/ai",
+                "label": "Inteligência Artificial"
+            },
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-governacao-instituicao",
+            "name": "Governação de IA da organização",
+            "area": "Instituição",
+            "description": "Consumo e configuração da IA pela escola.",
+            "purpose": "Controlar o consumo numa escola.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "ai_governance"
+                }
+            ],
+            "route": "institution.ai",
+            "teacher": {
+                "path": "Endereço /institution/ia",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ia-pool-institucional",
+            "name": "Pool institucional de IA",
+            "area": "Instituição",
+            "description": "Teto coletivo por contrato.",
+            "purpose": "Partilhar um limite de utilização numa escola.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "value",
+                    "config": "lapis.ai.pool.organization_monthly",
+                    "label": "Plafond mensal da instituição"
+                },
+                {
+                    "type": "module",
+                    "module": "ai_institutional_pool"
+                }
+            ],
+            "route": "institution.ai",
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": {
+                "href": "/admin/commercial",
+                "label": "Comercial"
+            },
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "superior-modulo",
+            "name": "Ensino Superior",
+            "area": "Ensino Superior",
+            "description": "Unidades curriculares, regime, pautas e grelhas.",
+            "purpose": "Avaliar no Ensino Superior.",
+            "development": "integrated",
+            "version": "0.332.0",
+            "prs": [
+                365
+            ],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "higher_education"
+                }
+            ],
+            "route": "higher-education.activation",
+            "teacher": {
+                "path": "Ensino Superior → Unidades curriculares",
+                "help_article": "higher-education.getting-started",
+                "discovery": "medium"
+            },
+            "manage": {
+                "href": "/admin/capabilities",
+                "label": "Capacidades"
+            },
+            "experimental": true,
+            "audience": "all"
+        },
+        {
+            "id": "superior-autoativacao",
+            "name": "Ativação do Superior pelo professor",
+            "area": "Ensino Superior",
+            "description": "O professor ativa a área na sua conta pessoal.",
+            "purpose": "Reduzir o tempo até começar.",
+            "development": "integrated",
+            "version": "0.334.19",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.higher_education.self_service_enabled"
+                },
+                {
+                    "type": "legal_date",
+                    "config": "lapis.legal.higher_education_effective_from"
+                },
+                {
+                    "type": "open_until",
+                    "config": "lapis.higher_education.experimental_until"
+                }
+            ],
+            "route": "higher-education.activation.store",
+            "teacher": {
+                "path": "Painel do Professor → Configurações → Níveis de ensino",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": true,
+            "audience": "all"
+        },
+        {
+            "id": "superior-dados-reais",
+            "name": "Dados reais no Superior",
+            "area": "Ensino Superior",
+            "description": "Modalidade de dados reais.",
+            "purpose": "Usar a área no trabalho do dia a dia.",
+            "development": "integrated",
+            "version": "0.335.6",
+            "prs": [],
+            "docs": [],
+            "depends_on": [
+                "superior-modulo"
+            ],
+            "gates": [
+                {
+                    "type": "all_or_list",
+                    "config": "lapis.higher_education.real_data_enabled",
+                    "list": "lapis.higher_education.real_data_organizations"
+                },
+                {
+                    "type": "higher_education_conditions"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": true,
+            "audience": "all"
+        },
+        {
+            "id": "superior-comentarios-grelha",
+            "name": "Comentários nas grelhas do Superior",
+            "area": "Ensino Superior",
+            "description": "Comentário por estudante.",
+            "purpose": "Deixar uma nota qualitativa junto da correção.",
+            "development": "integrated",
+            "version": "0.335.11",
+            "prs": [],
+            "docs": [],
+            "depends_on": [
+                "superior-modulo"
+            ],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.higher_education.grid_comments"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Ensino Superior → unidade → grelha",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "superior-periodo-conclusao",
+            "name": "Período de conclusão após o fim do acesso",
+            "area": "Ensino Superior",
+            "description": "Terminar o que está em curso.",
+            "purpose": "Não deixar trabalho a meio.",
+            "development": "integrated",
+            "version": "0.335.11",
+            "prs": [],
+            "docs": [],
+            "depends_on": [
+                "superior-modulo"
+            ],
+            "gates": [
+                {
+                    "type": "days",
+                    "config": "lapis.higher_education.conclusion_days"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ee-inclusao",
+            "name": "Educação Especial e Inclusão",
+            "area": "Educação Especial e Inclusão",
+            "description": "Acompanhamento de alunos, medidas e objetivos.",
+            "purpose": "Apoiar quem acompanha alunos com medidas.",
+            "development": "integrated",
+            "version": "0.335.20",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "experimental_area",
+                    "area": "accompaniment"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor → EE/Inclusão",
+                "help_article": "accompaniment.experimentation",
+                "discovery": "medium"
+            },
+            "manage": {
+                "href": "/admin/experimental-access",
+                "label": "Áreas experimentais"
+            },
+            "experimental": true,
+            "audience": "all"
+        },
+        {
+            "id": "colaboracao-pessoal",
+            "name": "Colaboração entre contas pessoais",
+            "area": "Colaboração",
+            "description": "Convites e pedidos entre professores. Receber e responder está em todos os planos; convidar exige o plano que permite iniciar pedidos.",
+            "purpose": "Colaborar sem depender de uma conta institucional.",
+            "development": "integrated",
+            "version": "0.259.0",
+            "prs": [],
+            "docs": [
+                "docs/colaboracao-entre-contas-pessoais.md"
+            ],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.personal_collaboration_enabled"
+                },
+                {
+                    "type": "module",
+                    "module": "collaboration"
+                }
+            ],
+            "route": "personal-collaboration.colleagues",
+            "teacher": {
+                "path": "Painel do Professor → Colaboração",
+                "help_article": "collaboration.colleagues",
+                "discovery": "low"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "partilha-materiais",
+            "name": "Partilha de elementos de avaliação",
+            "area": "Colaboração",
+            "description": "Enviar a estrutura a outro professor.",
+            "purpose": "Reaproveitar trabalho entre colegas.",
+            "development": "integrated",
+            "version": "0.335.18",
+            "prs": [
+                534
+            ],
+            "docs": [
+                "docs/partilha-de-materiais-entre-contas.md"
+            ],
+            "depends_on": [
+                "colaboracao-pessoal"
+            ],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.material_sharing_enabled"
+                },
+                {
+                    "type": "legal_date",
+                    "config": "lapis.legal.material_sharing_effective_from"
+                },
+                {
+                    "type": "module",
+                    "module": "collaboration_initiate"
+                }
+            ],
+            "route": "instruments.account-shares.store",
+            "teacher": {
+                "path": "Painel do Professor → Grelhas de correção → abrir → Partilhar",
+                "help_article": null,
+                "discovery": "low"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "partilha-convites-sem-conta",
+            "name": "Convites de partilha a quem não tem conta",
+            "area": "Colaboração",
+            "description": "Convite por email a não registados.",
+            "purpose": "Chegar a colegas que ainda não usam o Lapispro.",
+            "development": "branch",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [
+                "partilha-materiais"
+            ],
+            "gates": [
+                {
+                    "type": "legal_date",
+                    "config": "lapis.legal.material_sharing_invitations_effective_from"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "turma-demonstracao",
+            "name": "Turma de demonstração",
+            "area": "Primeiro contacto",
+            "description": "Turma fictícia para explorar.",
+            "purpose": "Ver o produto a funcionar nos primeiros minutos.",
+            "development": "integrated",
+            "version": "0.334.10",
+            "prs": [
+                423,
+                434,
+                435,
+                437
+            ],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.demo_class_enabled"
+                },
+                {
+                    "type": "module",
+                    "module": "classes"
+                }
+            ],
+            "route": "demo.index",
+            "teacher": {
+                "path": "Painel do Professor → Turma de demonstração (grupo Ajuda)",
+                "help_article": "demo.class",
+                "discovery": "low"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "conta-demonstracao-interna",
+            "name": "Conta de demonstração interna",
+            "area": "Plataforma",
+            "description": "Dados fictícios para a administração.",
+            "purpose": "Demonstrar sem usar dados reais.",
+            "development": "integrated",
+            "version": "0.335.23",
+            "prs": [
+                561,
+                567
+            ],
+            "docs": [
+                "docs/conta-demonstracao-interna.md"
+            ],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": "Backoffice",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": {
+                "href": "/admin",
+                "label": "Contas"
+            },
+            "experimental": false,
+            "audience": "platform"
+        },
+        {
+            "id": "lapis-personagem",
+            "name": "Personagem Lápis",
+            "area": "Primeiro contacto",
+            "description": "Presença discreta e ajuda.",
+            "purpose": "Tornar a ajuda próxima sem incomodar.",
+            "development": "partial",
+            "version": "0.335.0",
+            "prs": [],
+            "docs": [
+                "docs/lapis-personagem.md"
+            ],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "lapis.character.enabled"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Configurações → Aparência",
+                "help_article": null,
+                "discovery": "low"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "plano-institucional",
+            "name": "Plano Institucional",
+            "area": "Comercial",
+            "description": "Adesão de escolas.",
+            "purpose": "Servir a escola como um todo.",
+            "development": "partial",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "unverifiable"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": {
+                "href": "/admin/commercial",
+                "label": "Comercial"
+            },
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "instituicao-licencas-config-calendario",
+            "name": "Licenças, configuração partilhada e calendário institucionais",
+            "area": "Instituição",
+            "description": "Gestão central de licenças, configuração e calendário pela escola.",
+            "purpose": "Reduzir trabalho repetido entre professores.",
+            "development": "study",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "calendario-importar-pdf",
+            "name": "Importar calendário de PDF",
+            "area": "Calendário",
+            "description": "Ler o calendário a partir de um PDF.",
+            "purpose": "Aceitar o formato em que a escola publica.",
+            "development": "study",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "exportar-reporte-github",
+            "name": "Exportar reporte de suporte",
+            "area": "Suporte",
+            "description": "Criar ocorrência num repositório privado.",
+            "purpose": "Acompanhar defeitos.",
+            "development": "integrated",
+            "version": "0.111.0",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "value",
+                    "config": "lapis.support.github.token",
+                    "label": "Credencial"
+                },
+                {
+                    "type": "value",
+                    "config": "lapis.support.github.repository",
+                    "label": "Repositório"
+                }
+            ],
+            "route": "admin.support.export",
+            "teacher": {
+                "path": "Backoffice → Suporte",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": {
+                "href": "/admin/support",
+                "label": "Suporte"
+            },
+            "experimental": false,
+            "audience": "platform"
+        },
+        {
+            "id": "registos-recriar-removido",
+            "name": "Voltar a criar um registo removido",
+            "area": "Registos",
+            "description": "Opção no conflito.",
+            "purpose": "Recuperar trabalho sem o escrever de novo.",
+            "development": "partial",
+            "version": "0.334.19",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "off_in_code"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "registos-frases-advertencia-relatorios",
+            "name": "Advertências nas frases dos relatórios",
+            "area": "Documentos",
+            "description": "Dizer no relatório que houve advertência na sequência de factos.",
+            "purpose": "",
+            "development": "study",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "registos-fases-2-3",
+            "name": "Registos: fases seguintes e interpretações",
+            "area": "Registos",
+            "description": "Revisão das leituras automáticas.",
+            "purpose": "",
+            "development": "study",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "grelhas-parametros-rubricas",
+            "name": "Parâmetros e rubricas",
+            "area": "Avaliação",
+            "description": "Apresentação e reutilização por parâmetro.",
+            "purpose": "",
+            "development": "study",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "aulas-reposicao",
+            "name": "Reposição ou reagendamento de aulas",
+            "area": "Aulas",
+            "description": "Ligar uma aula não realizada à que a repõe.",
+            "purpose": "",
+            "development": "study",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "aulas-nao-realizadas-em-lote",
+            "name": "Registar várias aulas não realizadas de uma vez",
+            "area": "Aulas",
+            "description": "Dia inteiro de greve ou encerramento.",
+            "purpose": "",
+            "development": "study",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ano-letivo-encerramento",
+            "name": "Encerramento do ano letivo e preferências de acompanhamento",
+            "area": "Ano letivo",
+            "description": "Percurso guiado para fechar o ano letivo.",
+            "purpose": "",
+            "development": "study",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "modo-projecao",
+            "name": "Modo de projeção fora da Sala de Aula",
+            "area": "Aulas",
+            "description": "Apresentação para ecrã partilhado nas restantes páginas.",
+            "purpose": "Evitar expor informação de alunos num ecrã partilhado.",
+            "development": "partial",
+            "version": "0.334.12",
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": "Painel do Professor",
+                "help_article": null,
+                "discovery": "high"
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "grelha-telemovel-aluno-a-aluno",
+            "name": "Lançar aluno a aluno no telemóvel",
+            "area": "Avaliação",
+            "description": "Correção num ecrã pequeno.",
+            "purpose": "",
+            "development": "study",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [],
+            "route": null,
+            "teacher": {
+                "path": null,
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "pedidos-colaboracao",
+            "name": "Pedidos de colaboração",
+            "area": "Colaboração",
+            "description": "Pedir, receber e responder a pedidos entre profissionais.",
+            "purpose": "Articular o trabalho em torno do aluno.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "collaboration"
+                }
+            ],
+            "route": "collaboration.requests.index",
+            "teacher": {
+                "path": "Colaboração → Pedidos",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "aulas-sumarios",
+            "name": "Aulas e sumários",
+            "area": "Aulas",
+            "description": "Horário, aulas, sumários, assiduidade e trabalhos de casa.",
+            "purpose": "Registar a aula num só sítio.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "lessons"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Aulas e Sumários",
+                "help_article": "lessons.summary",
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "calendario-importar-folha",
+            "name": "Importar o calendário da escola",
+            "area": "Calendário",
+            "description": "Ler o calendário do agrupamento a partir de uma folha de cálculo.",
+            "purpose": "Não escrever o calendário à mão.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "calendar_import"
+                }
+            ],
+            "route": "academic-calendar-imports.create",
+            "teacher": {
+                "path": "Calendário → Importar",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "importar-grelhas-correcao",
+            "name": "Importação de grelhas de correção",
+            "area": "Avaliação",
+            "description": "Ler resultados exportados de outras plataformas.",
+            "purpose": "Não lançar notas à mão.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "correction_grid_import"
+                }
+            ],
+            "route": "correction-imports.create",
+            "teacher": {
+                "path": "Elemento de avaliação → Importar grelha",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "grelhas-inovar",
+            "name": "Grelhas preparadas para o INOVAR",
+            "area": "Documentos",
+            "description": "Preparar o ficheiro para lançar no INOVAR.",
+            "purpose": "Evitar transcrições.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "inovar_export"
+                }
+            ],
+            "route": "exports.inovar.create",
+            "teacher": {
+                "path": "Turma → Pauta → INOVAR",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "ligacoes-autoavaliacao",
+            "name": "Ligações de autoavaliação",
+            "area": "Avaliação",
+            "description": "O aluno preenche a autoavaliação por uma ligação.",
+            "purpose": "Recolher a autoavaliação sem papel.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "self_assessment_links"
+                }
+            ],
+            "route": "self-assessments.links",
+            "teacher": {
+                "path": "Turma → Autoavaliações → Ligações",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "analises-avancadas",
+            "name": "Análises avançadas de resultados",
+            "area": "Avaliação",
+            "description": "Análise de um elemento de avaliação e documentos para imprimir.",
+            "purpose": "Perceber onde a turma teve dificuldade.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "advanced_analytics"
+                }
+            ],
+            "route": "assessment-analysis.show",
+            "teacher": {
+                "path": "Elemento de avaliação → Análise",
+                "help_article": "assessment.analysis",
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "restauro-copia",
+            "name": "Restauro de cópia de segurança",
+            "area": "Conta",
+            "description": "Repor uma cópia completa dos dados.",
+            "purpose": "Não perder trabalho.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "module",
+                    "module": "data_backup_restore"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Configurações → Dados",
+                "help_article": "data.export",
+                "discovery": null
+            },
+            "manage": null,
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "condicao-fundador",
+            "name": "Condição de Membro Fundador",
+            "area": "Comercial",
+            "description": "Preço de adesão com prazo e número de lugares limitados.",
+            "purpose": "Apoiar o arranque.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "open_until",
+                    "config": "billing.founder.deadline"
+                },
+                {
+                    "type": "founder_places"
+                }
+            ],
+            "route": null,
+            "teacher": {
+                "path": "Configurações → Plano",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": {
+                "href": "/admin/commercial",
+                "label": "Comercial"
+            },
+            "experimental": false,
+            "audience": "all"
+        },
+        {
+            "id": "pagamento-transferencia",
+            "name": "Pagamento por transferência bancária",
+            "area": "Comercial",
+            "description": "Aderir ao plano pago por transferência.",
+            "purpose": "Permitir pagar sem cartão.",
+            "development": "integrated",
+            "version": null,
+            "prs": [],
+            "docs": [
+                "docs/pagamentos-por-transferencia.md"
+            ],
+            "depends_on": [],
+            "gates": [
+                {
+                    "type": "switch",
+                    "config": "billing.bank_transfer.enabled"
+                },
+                {
+                    "type": "value",
+                    "config": "billing.bank_transfer.iban",
+                    "label": "IBAN"
+                }
+            ],
+            "route": "settings.checkout.create",
+            "teacher": {
+                "path": "Configurações → Plano → Aderir",
+                "help_article": null,
+                "discovery": null
+            },
+            "manage": {
+                "href": "/admin/commercial",
+                "label": "Comercial"
+            },
+            "experimental": false,
+            "audience": "all"
+        }
+    ]
+}

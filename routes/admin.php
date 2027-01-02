@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\AdminCapabilityVoucherController;
 use App\Http\Controllers\Admin\AdminCommercialController;
 use App\Http\Controllers\Admin\AdminDemoSessionController;
 use App\Http\Controllers\Admin\AdminExperimentalAccessController;
+use App\Http\Controllers\Admin\AdminFeatureController;
 use App\Http\Controllers\Admin\AdminImpersonateController;
 use App\Http\Controllers\Admin\AdminLegalAcceptanceController;
 use App\Http\Controllers\Admin\AdminSettingsController;
@@ -128,6 +129,13 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
             ->middleware('throttle:6,1,closure-retry')
             ->name('closures.retry');
         Route::post('closures/{incident}/confirm', [AdminAccountClosureIncidentController::class, 'confirm'])->name('closures.confirm');
+
+        // Admin > Funcionalidades: consulta, diagnóstico e acompanhamento. Sem interruptores.
+        // `export` ANTES de `{feature}`.
+        Route::get('features', [AdminFeatureController::class, 'index'])->name('features.index');
+        Route::get('features/export', [AdminFeatureController::class, 'export'])->name('features.export');
+        Route::get('features/{feature}', [AdminFeatureController::class, 'show'])->name('features.show');
+        Route::put('features/{feature}/followup', [AdminFeatureController::class, 'update'])->name('features.followup.update');
 
         // Admin > Suporte. A fronteira de acesso é o middleware desta secção e
         // só ele: `SupportRequestPolicy` responde por quem é titular de um
