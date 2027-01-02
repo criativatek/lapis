@@ -5,8 +5,10 @@ namespace Tests\Feature\Classroom;
 use App\Models\ClassroomItem;
 use App\Models\ClassroomItemKind;
 use App\Models\ClassroomSetting;
+use App\Models\OrganizationSubscription;
 use App\Models\User;
 use App\Support\Classroom\ClassroomAccess;
+use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -195,6 +197,64 @@ class ClassroomPilotAccessTest extends TestCase
     public function the_list_is_read_strictly(mixed $value, array $expected): void
     {
         $this->assertSame($expected, ClassroomAccess::parseUserIds($value));
+    }
+
+    #[Test]
+    public function with_the_flag_on_a_support_session_gets_an_empty_account_and_writes_nothing(): void
+    {
+        config(['lapis.classroom.enabled' => true]);
+        $this->pilot([]);
+        $this->asTeacher();
+        $this->postJson('/sala-de-aula/itens', ['kind' => 'phrase', 'title' => 'leitura', 'body' => 'Boa leitura.'])->assertCreated();
+
+        $this->asTeacher()->withSession(['impersonator_id' => 999999]);
+
+        $this->assertContains('classroom', $this->menuKeys());
+        $this->get('/sala-de-aula')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('account.items', [])->etc());
+        $this->postJson('/sala-de-aula/itens', ['kind' => 'phrase', 'title' => 'leitura', 'body' => 'Outra.'])->assertForbidden();
+    }
+
+    #[Test]
+    public function a_pilot_without_the_lessons_module_has_the_classroom_but_no_lesson(): void
+    {
+        $lesson = $this->makeLesson();
+        OrganizationSubscription::withoutGlobalScope('organization')->where('organization_id', $this->organization->id)->delete();
+        app(Entitlements::class)->flush();
+        $this->asTeacher();
+
+        $this->assertContains('classroom', $this->menuKeys());
+        $this->get('/sala-de-aula')->assertOk();
+        $this->get('/sala-de-aula?aula='.$lesson->ulid)->assertNotFound();
+    }
+
+    #[Test]
+    public function someone_outside_the_list_cannot_change_or_delete_an_item(): void
+    {
+        $this->asTeacher();
+        $this->postJson('/sala-de-aula/itens', ['kind' => 'phrase', 'title' => 'leitura', 'body' => 'Boa leitura.'])->assertCreated();
+        $item = ClassroomItem::query()->sole();
+
+        $this->asColleague($this->colleague());
+
+        $this->putJson('/sala-de-aula/itens/'.$item->ulid, ['title' => 'leitura', 'body' => 'Alterada.', 'revision' => 1])->assertNotFound();
+        $this->deleteJson('/sala-de-aula/itens/'.$item->ulid.'?revision=1')->assertNotFound();
+        $this->assertSame('Boa leitura.', $item->fresh()?->body);
+    }
+
+    #[Test]
+    public function a_pilot_cannot_delete_another_persons_item(): void
+    {
+        $this->asTeacher();
+        $this->postJson('/sala-de-aula/itens', ['kind' => 'phrase', 'title' => 'leitura', 'body' => 'Boa leitura.'])->assertCreated();
+        $item = ClassroomItem::query()->sole();
+        $colleague = $this->colleague();
+        $this->pilot([$colleague->id]);
+
+        $this->asColleague($colleague);
+
+        $this->deleteJson('/sala-de-aula/itens/'.$item->ulid.'?revision=1')->assertNotFound();
+        $this->assertModelExists($item);
     }
 
     #[Test]

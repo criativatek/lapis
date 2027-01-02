@@ -1334,6 +1334,14 @@ function previewAmbient(ambient: string): void {
                     >
                 </Button>
             </div>
+            <p
+                v-if="!context"
+                class="text-xs text-muted-foreground"
+                data-test="classroom-no-lesson-hint"
+            >
+                Para mostrar o sumário e o TPC, abra a Sala de Aula a partir da
+                página da aula.
+            </p>
         </section>
 
         <p class="text-xs text-muted-foreground">
