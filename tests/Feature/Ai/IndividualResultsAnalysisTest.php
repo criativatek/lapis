@@ -112,8 +112,8 @@ class IndividualResultsAnalysisTest extends TestCase
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);
         $this->engine->willReturn((string) json_encode([
-            'sintese' => [['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F4']]],
-            'progressos' => [['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F4']], ['modelo' => 'progrediu', 'sujeito' => 'Domínio 99', 'fact_ids' => ['F4']]],
+            'sintese' => [['modelo' => 'progresso_consistente', 'sujeito' => 'Resultado global', 'fact_ids' => ['F4']]],
+            'progressos' => [['modelo' => 'progresso_consistente', 'sujeito' => 'Resultado global', 'fact_ids' => ['F4']], ['modelo' => 'progresso_consistente', 'sujeito' => 'Domínio 99', 'fact_ids' => ['F4']]],
             'estrategias' => [['sujeito' => 'Resultado global', 'fact_ids' => ['F1'], 'objetivo' => 'Consolidar o trabalho feito.', 'atividade' => 'Propor 2 problemas curtos por quinzena.']],
         ]));
 
@@ -131,12 +131,12 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->assertSame(['sintese', 'progressos'], array_column($result['analysis']['sections'], 'key'));
         $this->assertSame(
             // The whole comparable line, not the step that was cited.
-            'Resultado global: os resultados subiram 17,6 pontos entre o Intercalar 1 (demonstração) e o 1.º Semestre.',
+            'Resultado global: progresso consistente: os resultados subiram em cada um dos 2 passos mais recentes, de 43,0 % no Intercalar 1 (demonstração) para 60,6 % no 1.º Semestre (variação de 17,6 pontos percentuais).',
             $result['analysis']['sections'][0]['lines'][0]['text'],
         );
-        // The figure is the whole line's, so the basis is every step of it and every element.
+        // The figure is the whole line's, so the basis is its three results, both steps and every element.
         $facts = $result['analysis']['sections'][0]['lines'][0]['facts'];
-        $this->assertCount(2, $facts);
+        $this->assertCount(5, $facts);
         $this->assertContains('F4', $facts);
         $sources = collect($result['evidence']['groups'])->flatMap(fn (array $group): array => $group['facts'])
             ->whereIn('id', $facts)->flatMap(fn (array $fact): array => $fact['sources'])->unique();
@@ -499,7 +499,7 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->assertNotContains('Geometria e Medida', $evidence->oscillating);
         $this->assertNotContains('Números e Operações', $evidence->oscillating);
 
-        foreach (['Números e Operações' => 'progrediu', 'Geometria e Medida' => 'desceu'] as $subject => $template) {
+        foreach (['Números e Operações' => 'progresso_consistente', 'Geometria e Medida' => 'regressao'] as $subject => $template) {
             $this->assertStringNotContainsString('oscila', $this->movementSentence($evidence, $template, $subject));
         }
     }
@@ -510,9 +510,9 @@ class IndividualResultsAnalysisTest extends TestCase
         $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 2);
 
         foreach (['first', 'last'] as $cited) {
-            $sentence = $this->movementSentence($evidence, 'desceu', 'Álgebra', $cited);
+            $sentence = $this->movementSentence($evidence, 'regressao', 'Álgebra', $cited);
 
-            $this->assertStringContainsString('desceram 21,1 pontos entre o Momento 1 e o Momento 3', $sentence, $cited);
+            $this->assertStringContainsString('de 86,6 % no Momento 1 para 65,5 % no Momento 3 (variação de 21,1 pontos percentuais)', $sentence, $cited);
         }
     }
 
@@ -523,8 +523,8 @@ class IndividualResultsAnalysisTest extends TestCase
             && $fact['kind'] === 'movement' && $fact['direction'] !== 'flat'));
         $this->assertNotEmpty($steps, $subject);
         $parsed = StructuredAnswerParser::parse((string) json_encode([
-            'consolidar' => $template === 'desceu' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [$cited === 'first' ? $steps[0] : end($steps)]]] : [],
-            'progressos' => $template === 'progrediu' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [end($steps)]]] : [],
+            'consolidar' => $template === 'regressao' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [$cited === 'first' ? $steps[0] : end($steps)]]] : [],
+            'progressos' => $template === 'progresso_consistente' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [end($steps)]]] : [],
         ]), $evidence);
         $this->assertNotNull($parsed, $subject);
 
@@ -540,7 +540,7 @@ class IndividualResultsAnalysisTest extends TestCase
         $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 2);
         $steps = $evidence->movementFacts('Álgebra');
         $parsed = StructuredAnswerParser::parse((string) json_encode([
-            'consolidar' => [['modelo' => 'desceu', 'sujeito' => 'Álgebra', 'fact_ids' => [$steps[0]]]],
+            'consolidar' => [['modelo' => 'regressao', 'sujeito' => 'Álgebra', 'fact_ids' => [$steps[0]]]],
         ]), $evidence);
 
         $this->assertNotNull($parsed);

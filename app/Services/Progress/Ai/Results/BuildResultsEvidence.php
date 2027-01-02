@@ -75,8 +75,11 @@ class BuildResultsEvidence
 
     public const MAX_MOMENTS = 8;
 
-    /** @var array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string}> what each fact of the reading being built is about */
+    /** @var array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, partial?: bool, comparable?: bool}> what each fact of the reading being built is about */
     private array $meta = [];
+
+    /** @var list<string> the subjects of the reading being built with no result at the latest moment */
+    private array $stale = [];
 
     /** @var array<int, array<string, mixed>> class id => its timeline, built once per request */
     private array $timelines = [];
@@ -160,6 +163,7 @@ class BuildResultsEvidence
 
         $facts = [];
         $this->meta = [];
+        $this->stale = [];
 
         // The overall result, moment by moment, then each domain the same way.
         $overall = $this->entries($points, fn (string $key): ?array => $cells[$key]['result'] ?? null);
@@ -306,6 +310,7 @@ class BuildResultsEvidence
             oscillates: $oscillates,
             oscillating: $oscillating,
             meta: $this->meta,
+            stale: $this->stale,
             scope: $chosenPeriod.', '.$chosenDomains.$chosenLearnings.', '.($this->mentionsClass($facts) ? 'com média da turma' : 'sem média da turma'),
             // Two choices may read the same in words: what was chosen is compared by its keys.
             selection: sha1((string) json_encode([$periodUlid, $chosenKeys, $withClass, $sent])),
@@ -403,6 +408,10 @@ class BuildResultsEvidence
      */
     protected function addSeries(array &$facts, string $subject, array $entries, array $moments): void
     {
+        if ($entries !== [] && $entries[count($entries) - 1]['value'] === null) {
+            $this->stale[] = $subject;
+        }
+
         foreach ($entries as $entry) {
             if ($entry['absent']) {
                 $this->add($facts, sprintf('%s no %s: faltou.', $subject, $moments[$entry['key']]), $this->about('absent', $subject));
@@ -419,7 +428,12 @@ class BuildResultsEvidence
                 $this->percent($entry['value']),
                 $this->level($entry['band']['is_negative'] ?? null),
                 $entry['partial'] ? ', com cobertura parcial' : '',
-            ), $this->about('value', $subject, side: $this->side($entry['band']['is_negative'] ?? null), moment: $this->ordinal($moments[$entry['key']])));
+            ), [
+                ...$this->about('value', $subject, side: $this->side($entry['band']['is_negative'] ?? null), moment: $this->ordinal($moments[$entry['key']])),
+                'value' => $this->shown($entry['value']),
+                'partial' => $entry['partial'],
+                'comparable' => $entry['comparable'],
+            ]);
         }
 
         $usable = array_values(array_filter($entries, fn (array $entry): bool => $entry['comparable'] && $entry['value'] !== null));
@@ -1049,7 +1063,7 @@ class BuildResultsEvidence
 
     /**
      * @param  array<string, string>  $facts
-     * @param  array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string}|null  $about  what a claim may rest on
+     * @param  array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, partial?: bool, comparable?: bool}|null  $about  what a claim may rest on
      */
     protected function add(array &$facts, string $sentence, ?array $about = null): void
     {

@@ -25,6 +25,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.29] — 2027-01-02
+
+> **«Analisar evolução com IA», ainda só na demonstração interna e no piloto: progresso, dificuldade e recuperação passam a ter critérios próprios.** Para as escolas, nada muda. Sem migrações.
+
+### Interno (demonstração e piloto; funcionalidade desligada)
+- Uma subida ou descida isolada é dita como variação, com os valores; não há limiar percentual.
+- Progresso consistente e regressão pedem dois passos seguidos no mesmo sentido; uma descida já recuperada deixa de ser tratada como dificuldade atual.
+- A recuperação é valorizada, e diz-se quando as evidências recentes ainda não chegam para a confirmar.
+- Distinguem-se dificuldade atual, persistente e pontual, e aprendizagem consolidada.
+- A IA recebe as categorias que os factos sustentam e escolhe apenas entre elas.
+- Os critérios ficam descritos em `docs/analise-individual-criterios.md`.
+
 ## [0.335.28] — 2027-01-02
 
 > **«Analisar evolução com IA», ainda só na demonstração interna e no piloto: as conclusões sobre o aluno passam a ser escritas pelo Lapispro.** Para as escolas, nada muda. Sem migrações.

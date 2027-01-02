@@ -2,6 +2,8 @@
 
 namespace App\Services\Progress\Ai\Results;
 
+use App\Services\Assessment\BuildResultsProgression;
+
 /**
  * One reading: claims the application has checked and will write itself, and
  * suggestions bound to facts.
@@ -46,7 +48,7 @@ final readonly class IndividualResultsAnalysis
                     $shown[$key] = true;
                     $lines[] = [
                         'subject' => $line['subject'],
-                        'moved' => in_array($line['template'], [ClaimTemplate::Progressed, ClaimTemplate::Declined], true),
+                        'moved' => $line['template']->readsTheLine(),
                         'text' => $this->sentence($line, $evidence),
                         'facts' => $this->basis($line, $evidence),
                     ];
@@ -92,16 +94,16 @@ final readonly class IndividualResultsAnalysis
     }
 
     /**
-     * A movement rests on every step of the subject's line, not only the one the engine cited: the
-     * figure said is the whole line's.
+     * A reading of the line rests on every result and step of it, not only the one the engine cited:
+     * what is said is the whole line's.
      *
      * @param  array{subject: string, template: ClaimTemplate, facts: list<string>}  $line
      * @return list<string>
      */
     private function basis(array $line, ResultsEvidence $evidence): array
     {
-        return in_array($line['template'], [ClaimTemplate::Progressed, ClaimTemplate::Declined], true)
-            ? array_values(array_unique([...$line['facts'], ...$evidence->movementFacts($line['subject'])]))
+        return $line['template']->readsTheLine()
+            ? array_values(array_unique([...$line['facts'], ...$evidence->valueFacts($line['subject']), ...$evidence->movementFacts($line['subject'])]))
             : $line['facts'];
     }
 
@@ -135,31 +137,128 @@ final readonly class IndividualResultsAnalysis
     }
 
     /**
-     * A movement is said with how far and between which moments; when the elements go up and down
-     * that is said in the same sentence, so the two do not read as a contradiction.
+     * The sentence with the figures of the line, by the criteria of
+     * `docs/analise-individual-criterios.md`. When the elements go up and down that is said in the
+     * same sentence of a direction, so the two do not read as a contradiction.
      *
      * @param  array{subject: string, template: ClaimTemplate, facts: list<string>}  $line
      */
     private function sentence(array $line, ResultsEvidence $evidence): string
     {
         $template = $line['template'];
-        $movement = in_array($template, [ClaimTemplate::Progressed, ClaimTemplate::Declined], true)
-            ? $evidence->movementOver($line['subject'])
-            : null;
+        $subject = $line['subject'];
+        $trajectory = $evidence->trajectory($subject);
 
-        if ($movement === null) {
-            return $template->sentence($line['subject']);
+        if ($template === ClaimTemplate::Stable && $evidence->latestSide($subject) === 'positive') {
+            return $subject.': desempenho estável no nível positivo; a estabilidade num nível positivo não significa ausência de progresso.';
         }
 
+        if (! $template->readsTheLine() || $trajectory->count() < 2) {
+            return $template->sentence($subject);
+        }
+
+        $oscillation = $evidence->oscillatesFor($subject) ? ', com oscilações entre elementos' : '';
+        $points = $trajectory->points;
+        $last = $trajectory->count() - 1;
+
+        $body = match ($template) {
+            ClaimTemplate::Variation => $this->variation($points[0], $points[$last]),
+            ClaimTemplate::Indication => 'há indícios de progresso, ainda não um progresso consistente: '.$this->variation($points[0], $points[$last]).$oscillation,
+            ClaimTemplate::Progressed => $this->direction('progresso consistente: os resultados subiram', $trajectory, 'up').$oscillation,
+            ClaimTemplate::Regression => $this->direction('regressão: os resultados desceram', $trajectory, 'down').$oscillation,
+            ClaimTemplate::Consolidated => sprintf('aprendizagem consolidada: o resultado está no nível positivo nos %d momentos mais recentes', $trajectory->positiveRun()),
+            ClaimTemplate::Isolated => sprintf(
+                'dificuldade pontual no Momento %d (%s), não observada nos %d momentos mais recentes',
+                $points[(int) $trajectory->isolatedDifficulty()]['moment'],
+                $this->percent($points[(int) $trajectory->isolatedDifficulty()]['value']),
+                $trajectory->positiveRun(),
+            ),
+            ClaimTemplate::Recovery => $this->recovery($trajectory),
+            default => null,
+        };
+
+        return $body === null ? $template->sentence($subject) : $subject.': '.($template === ClaimTemplate::Variation ? $body.$oscillation : $body).'.';
+    }
+
+    /**
+     * @param  array{moment: int, value: string, negative: bool|null, partial: bool}  $from
+     * @param  array{moment: int, value: string, negative: bool|null, partial: bool}  $to
+     */
+    private function variation(array $from, array $to): string
+    {
+        $movement = BuildResultsProgression::movement($from['value'], $to['value']);
+
         return sprintf(
-            '%s: os resultados %s %s %s entre o Momento %d e o Momento %d%s.',
-            $line['subject'],
-            $template === ClaimTemplate::Progressed ? 'subiram' : 'desceram',
-            str_replace('.', ',', preg_replace('/\.0+$/', '', $movement['points'])),
-            $movement['points'] === '1' || $movement['points'] === '1.0' ? 'ponto' : 'pontos',
-            $movement['from'],
-            $movement['to'],
-            $evidence->oscillatesFor($line['subject']) ? ', com oscilações entre elementos' : '',
+            'de %s no Momento %d para %s no Momento %d (%s)',
+            $this->percent($from['value']),
+            $from['moment'],
+            $this->percent($to['value']),
+            $to['moment'],
+            ($movement['direction'] ?? 'flat') === 'flat' ? 'sem variação' : $this->points($movement['points']),
         );
+    }
+
+    private function direction(string $opening, LearningTrajectory $trajectory, string $direction): string
+    {
+        $steps = $trajectory->run($direction);
+        $last = $trajectory->count() - 1;
+
+        return sprintf('%s em cada um dos %d passos mais recentes, %s', $opening, $steps, $this->variation($trajectory->points[$last - $steps], $trajectory->points[$last]));
+    }
+
+    private function recovery(LearningTrajectory $trajectory): ?string
+    {
+        $state = $trajectory->recovery();
+        $points = $trajectory->points;
+        $latest = $points[$trajectory->count() - 1];
+        $rises = $trajectory->run('up');
+        $fall = $trajectory->fall();
+
+        if ($state === LearningTrajectory::RECOVERY_BELOW) {
+            return sprintf('em recuperação: os resultados subiram nos %d passos mais recentes, até %s no Momento %d, ainda abaixo do nível positivo', $rises, $this->percent($latest['value']), $latest['moment']);
+        }
+
+        if ($fall === null) {
+            return match ($state) {
+                LearningTrajectory::RECOVERY_OVERCOME => sprintf('dificuldade aparentemente superada: o resultado está no nível positivo nos %d momentos mais recentes, depois de ter estado abaixo. Recomenda-se continuar a acompanhar para confirmar a consolidação da aprendizagem', $trajectory->positiveRun()),
+                LearningTrajectory::RECOVERY_UNCONFIRMED => sprintf('o resultado mais recente (%s no Momento %d) está no nível positivo, depois de ter estado abaixo; as evidências recentes ainda não chegam para confirmar a recuperação', $this->percent($latest['value']), $latest['moment']),
+                default => null,
+            };
+        }
+
+        $before = $points[$fall['before']];
+        $lowest = $points[$fall['lowest']];
+        $compared = BuildResultsProgression::movement($before['value'], $latest['value'])['direction'] ?? 'flat';
+
+        return sprintf(
+            'após uma descida no Momento %d (de %s para %s), %s, atingindo no Momento %d um resultado %s registado no Momento %d (%s). %s',
+            $lowest['moment'],
+            $this->percent($before['value']),
+            $this->percent($lowest['value']),
+            $rises > 1 ? sprintf('houve uma recuperação progressiva nos %d momentos seguintes', $rises) : 'o resultado subiu no momento seguinte',
+            $latest['moment'],
+            match ($compared) {
+                'up' => 'superior ao',
+                'down' => 'ainda inferior ao',
+                default => 'igual ao',
+            },
+            $before['moment'],
+            $this->percent($before['value']),
+            $state === LearningTrajectory::RECOVERY_PROGRESSIVE
+                ? 'Recomenda-se continuar a acompanhar para confirmar a consolidação da aprendizagem'
+                : 'As evidências recentes ainda não chegam para confirmar a recuperação',
+        );
+    }
+
+    private function percent(string $value): string
+    {
+        return str_replace('.', ',', $value).' %';
+    }
+
+    private function points(string $points): string
+    {
+        $figure = str_replace('.', ',', (string) preg_replace('/\.0+$/', '', ltrim($points, '-')));
+
+        return 'variação de '.$figure.($figure === '1' ? ' ponto percentual' : ' pontos percentuais');
     }
 }

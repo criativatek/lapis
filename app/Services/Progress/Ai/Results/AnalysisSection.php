@@ -19,10 +19,11 @@ enum AnalysisSection: string
     {
         return match ($this) {
             self::Synthesis => ClaimTemplate::cases(),
-            self::CanDo => [ClaimTemplate::Strength, ClaimTemplate::Stable],
-            self::Progress => [ClaimTemplate::Progressed],
-            self::Consolidate => [ClaimTemplate::Consolidate, ClaimTemplate::Declined, ClaimTemplate::Confirm, ClaimTemplate::Irregular],
-            self::Persisting => [ClaimTemplate::Persisting],
+            self::CanDo => [ClaimTemplate::Strength, ClaimTemplate::Consolidated, ClaimTemplate::Stable],
+            self::Progress => [ClaimTemplate::Progressed, ClaimTemplate::Recovery, ClaimTemplate::Indication],
+            self::Consolidate => [ClaimTemplate::Consolidate, ClaimTemplate::Regression, ClaimTemplate::Confirm, ClaimTemplate::Irregular],
+            // Only what is still a difficulty: a recovered one is said as a recovery.
+            self::Persisting => [ClaimTemplate::Persisting, ClaimTemplate::Current],
             self::Potential => [ClaimTemplate::Extend],
         };
     }

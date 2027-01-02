@@ -19,8 +19,9 @@ class StructuredAnswerTest extends TestCase
 {
     private function evidence(): ResultsEvidence
     {
-        $fact = fn (string $kind, string $subject, ?string $side = null, ?string $direction = null, ?int $moment = null, string $points = '0'): array => [
+        $fact = fn (string $kind, string $subject, ?string $side = null, ?string $direction = null, ?int $moment = null, string $points = '0', ?string $value = null): array => [
             'kind' => $kind, 'subject' => $subject, 'side' => $side, 'direction' => $direction, 'moment' => $moment,
+            ...($value === null ? [] : ['value' => $value]),
             ...($kind === 'movement' ? ['moment' => 2, 'from' => 1, 'points' => $points] : []),
         ];
         $facts = [
@@ -32,17 +33,22 @@ class StructuredAnswerTest extends TestCase
             'F6' => 'Álgebra: do Momento 1 para o Momento 2 desceu 20,0 pontos.',
             'F7' => 'Geometria no Momento 2: 91,0 %, no nível positivo.',
             'F8' => 'Números no Momento 2: 42,0 %, abaixo do nível positivo.',
+            // An earlier moment: two steps in the same sense are what makes a direction.
+            'F9' => 'Resultado global no Momento 0: 30,0 %, abaixo do nível positivo.',
+            'F10' => 'Álgebra no Momento 0: 80,0 %, no nível positivo.',
         ];
 
         return new ResultsEvidence('Matemática', '8.º ano', $facts, [], [], [], 2, 2, meta: [
-            'F1' => $fact('value', 'Resultado global', 'negative', moment: 1),
-            'F2' => $fact('value', 'Resultado global', 'positive', moment: 2),
+            'F1' => $fact('value', 'Resultado global', 'negative', moment: 1, value: '43.0'),
+            'F2' => $fact('value', 'Resultado global', 'positive', moment: 2, value: '60.6'),
             'F3' => $fact('movement', 'Resultado global', direction: 'up', points: '17.6'),
-            'F4' => $fact('value', 'Álgebra', 'positive', moment: 1),
-            'F5' => $fact('value', 'Álgebra', 'negative', moment: 2),
+            'F4' => $fact('value', 'Álgebra', 'positive', moment: 1, value: '60.0'),
+            'F5' => $fact('value', 'Álgebra', 'negative', moment: 2, value: '40.0'),
             'F6' => $fact('movement', 'Álgebra', direction: 'down', points: '20'),
-            'F7' => $fact('value', 'Geometria', 'positive', moment: 2),
-            'F8' => $fact('value', 'Números', 'negative', moment: 2),
+            'F7' => $fact('value', 'Geometria', 'positive', moment: 2, value: '91.0'),
+            'F8' => $fact('value', 'Números', 'negative', moment: 2, value: '42.0'),
+            'F9' => $fact('value', 'Resultado global', 'negative', moment: 0, value: '30.0'),
+            'F10' => $fact('value', 'Álgebra', 'positive', moment: 0, value: '80.0'),
         ]);
     }
 
@@ -58,11 +64,11 @@ class StructuredAnswerTest extends TestCase
     public static function claims(): array
     {
         return [
-            'subida mostrada' => ['progressos', 'progrediu', 'Resultado global', ['F3'], true],
-            'subida inventada' => ['progressos', 'progrediu', 'Álgebra', ['F6'], false],
-            'subida citando outro assunto' => ['progressos', 'progrediu', 'Álgebra', ['F3'], false],
-            'facto que não existe' => ['progressos', 'progrediu', 'Resultado global', ['F3', 'F99'], false],
-            'sem factos' => ['progressos', 'progrediu', 'Resultado global', [], false],
+            'subida mostrada' => ['progressos', 'progresso_consistente', 'Resultado global', ['F3'], true],
+            'subida inventada' => ['progressos', 'progresso_consistente', 'Álgebra', ['F6'], false],
+            'subida citando outro assunto' => ['progressos', 'progresso_consistente', 'Álgebra', ['F3'], false],
+            'facto que não existe' => ['progressos', 'progresso_consistente', 'Resultado global', ['F3', 'F99'], false],
+            'sem factos' => ['progressos', 'progresso_consistente', 'Resultado global', [], false],
             '91 % não é dificuldade' => ['consolidar', 'convem_consolidar', 'Geometria', ['F7'], false],
             '42 % não é domínio' => ['sabe_fazer', 'ponto_forte', 'Números', ['F8'], false],
             'ponto forte pelo mais recente' => ['sabe_fazer', 'ponto_forte', 'Álgebra', ['F4'], false],
@@ -72,10 +78,10 @@ class StructuredAnswerTest extends TestCase
             'modelo que não existe' => ['sintese', 'vai_reprovar', 'Álgebra', ['F5'], false],
             'persistência sem facto' => ['mantem', 'dificuldade_mantida', 'Álgebra', ['F5'], false],
             'consolidar sem citar o resultado mais recente' => ['consolidar', 'convem_consolidar', 'Álgebra', ['F4'], false],
-            'descida mostrada' => ['consolidar', 'desceu', 'Álgebra', ['F6'], true],
-            'descida inventada' => ['consolidar', 'desceu', 'Resultado global', ['F3'], false],
+            'descida mostrada' => ['consolidar', 'regressao', 'Álgebra', ['F6'], true],
+            'descida inventada' => ['consolidar', 'regressao', 'Resultado global', ['F3'], false],
             // Um resultado sem movimento (uma aprendizagem, um elemento) nunca «progrediu».
-            'um só resultado não progride' => ['progressos', 'progrediu', 'Geometria', ['F7'], false],
+            'um só resultado não progride' => ['progressos', 'progresso_consistente', 'Geometria', ['F7'], false],
             'o global não é um saber' => ['sabe_fazer', 'ponto_forte', 'Resultado global', ['F2'], false],
         ];
     }
@@ -166,14 +172,14 @@ class StructuredAnswerTest extends TestCase
     {
         $evidence = $this->evidence();
         $parsed = StructuredAnswerParser::parse((string) json_encode([
-            'progressos' => [['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F3']]],
-            'consolidar' => [['modelo' => 'desceu', 'sujeito' => 'Álgebra', 'fact_ids' => ['F6']]],
+            'progressos' => [['modelo' => 'progresso_consistente', 'sujeito' => 'Resultado global', 'fact_ids' => ['F3']]],
+            'consolidar' => [['modelo' => 'regressao', 'sujeito' => 'Álgebra', 'fact_ids' => ['F6']]],
             'estrategias' => array_fill(0, 3, ['sujeito' => 'Álgebra', 'fact_ids' => ['F5'], 'objetivo' => 'Resolver equações simples.', 'atividade' => 'Propor problemas curtos.', 'verificacao' => 'Pedir um problema novo;', 'nova_observacao' => 'proxima_aula']),
         ]), $evidence);
         $screen = $parsed?->toScreen($evidence);
 
-        $this->assertSame('Resultado global: os resultados subiram 17,6 pontos entre o Momento 1 e o Momento 2.', $screen['sections'][0]['lines'][0]['text']);
-        $this->assertSame('Álgebra: os resultados desceram 20 pontos entre o Momento 1 e o Momento 2.', $screen['sections'][1]['lines'][0]['text']);
+        $this->assertSame('Resultado global: progresso consistente: os resultados subiram em cada um dos 2 passos mais recentes, de 30,0 % no Momento 0 para 60,6 % no Momento 2 (variação de 30,6 pontos percentuais).', $screen['sections'][0]['lines'][0]['text']);
+        $this->assertSame('Álgebra: regressão: os resultados desceram em cada um dos 2 passos mais recentes, de 80,0 % no Momento 0 para 40,0 % no Momento 2 (variação de 40 pontos percentuais).', $screen['sections'][1]['lines'][0]['text']);
         // The same proposal three times is one, and its check is punctuated once.
         $this->assertCount(1, $screen['strategies']);
         $this->assertSame(['Álgebra: Pedir um problema novo. Na próxima aula.'], $screen['checks']);
@@ -185,8 +191,8 @@ class StructuredAnswerTest extends TestCase
         $base = $this->evidence();
         $evidence = new ResultsEvidence('Matemática', '8.º ano', $base->facts, [], [], [], 2, 2, oscillates: true, meta: $base->meta, oscillating: ['Álgebra']);
         $screen = StructuredAnswerParser::parse((string) json_encode([
-            'progressos' => [['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F3']]],
-            'consolidar' => [['modelo' => 'desceu', 'sujeito' => 'Álgebra', 'fact_ids' => ['F6']]],
+            'progressos' => [['modelo' => 'progresso_consistente', 'sujeito' => 'Resultado global', 'fact_ids' => ['F3']]],
+            'consolidar' => [['modelo' => 'regressao', 'sujeito' => 'Álgebra', 'fact_ids' => ['F6']]],
         ]), $evidence)?->toScreen($evidence);
 
         $this->assertStringNotContainsString('oscilações', $screen['sections'][0]['lines'][0]['text']);
@@ -199,9 +205,9 @@ class StructuredAnswerTest extends TestCase
         $claim = fn (string $template, string $subject, string $fact): array => ['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [$fact]];
         $evidence = $this->evidence();
         $screen = StructuredAnswerParser::parse((string) json_encode([
-            'sintese' => [$claim('convem_consolidar', 'Álgebra', 'F5'), $claim('progrediu', 'Resultado global', 'F3'), $claim('ponto_forte', 'Geometria', 'F7')],
+            'sintese' => [$claim('convem_consolidar', 'Álgebra', 'F5'), $claim('progresso_consistente', 'Resultado global', 'F3'), $claim('ponto_forte', 'Geometria', 'F7')],
             'sabe_fazer' => [$claim('ponto_forte', 'Geometria', 'F7')],
-            'progressos' => [$claim('progrediu', 'Resultado global', 'F3')],
+            'progressos' => [$claim('progresso_consistente', 'Resultado global', 'F3')],
             'consolidar' => [$claim('convem_consolidar', 'Álgebra', 'F5'), $claim('convem_consolidar', 'Números', 'F8')],
         ]), $evidence)?->toScreen($evidence);
 
@@ -237,29 +243,38 @@ class StructuredAnswerTest extends TestCase
     }
 
     #[Test]
-    public function a_rise_followed_by_a_pause_is_a_rise_and_not_an_irregular_line(): void
+    public function a_rise_followed_by_a_pause_is_neither_an_irregular_line_nor_consistent_progress(): void
     {
-        $fact = fn (string $kind, ?string $direction): array => ['kind' => $kind, 'subject' => 'Álgebra', 'side' => null, 'direction' => $direction, 'moment' => 3, 'from' => 2, 'points' => '0'];
-        $evidence = new ResultsEvidence('Matemática', '8.º ano', ['F1' => 'a', 'F2' => 'b', 'F3' => 'c'], [], [], [], 3, 3, meta: [
-            'F1' => $fact('movement', 'up'), 'F2' => $fact('movement', 'flat'), 'F3' => $fact('trend', 'variable'),
+        $fact = fn (string $kind, ?string $direction, int $moment = 3, ?string $value = null): array => [
+            'kind' => $kind, 'subject' => 'Álgebra', 'side' => null, 'direction' => $direction, 'moment' => $moment, 'from' => 2, 'points' => '0',
+            ...($value === null ? [] : ['value' => $value]),
+        ];
+        $evidence = new ResultsEvidence('Matemática', '8.º ano', ['F1' => 'a', 'F2' => 'b', 'F3' => 'c', 'F4' => 'd', 'F5' => 'e'], [], [], [], 3, 3, meta: [
+            'F1' => $fact('movement', 'up', 2), 'F2' => $fact('movement', 'flat'), 'F3' => $fact('trend', 'variable'),
+            'F4' => $fact('value', null, 1, '55.0'), 'F5' => $fact('value', null, 2, '60.0'), 'F6' => $fact('value', null, 3, '60.0'),
         ]);
         $parsed = StructuredAnswerParser::parse((string) json_encode([
-            'progressos' => [['modelo' => 'progrediu', 'sujeito' => 'Álgebra', 'fact_ids' => ['F1']]],
+            'sintese' => [['modelo' => 'variacao', 'sujeito' => 'Álgebra', 'fact_ids' => ['F4']]],
+            'progressos' => [['modelo' => 'progresso_consistente', 'sujeito' => 'Álgebra', 'fact_ids' => ['F1']]],
             'consolidar' => [['modelo' => 'percurso_irregular', 'sujeito' => 'Álgebra', 'fact_ids' => ['F3']]],
         ]), $evidence);
 
-        $this->assertCount(1, $parsed?->sections['progressos'] ?? []);
+        $this->assertSame([], $parsed?->sections['progressos']);
         $this->assertSame([], $parsed?->sections['consolidar']);
+        $this->assertCount(1, $parsed?->sections['sintese'] ?? []);
     }
 
     #[Test]
     public function a_movement_rests_on_every_step_of_the_line(): void
     {
         $step = fn (int $from, string $points): array => ['kind' => 'movement', 'subject' => 'Álgebra', 'side' => null, 'direction' => 'down', 'moment' => $from + 1, 'from' => $from, 'points' => $points];
-        $evidence = new ResultsEvidence('Matemática', '8.º ano', ['F1' => 'a', 'F2' => 'b'], [], [], [], 3, 3, meta: ['F1' => $step(1, '10'), 'F2' => $step(2, '11.1')]);
-        $screen = StructuredAnswerParser::parse((string) json_encode(['consolidar' => [['modelo' => 'desceu', 'sujeito' => 'Álgebra', 'fact_ids' => ['F1']]]]), $evidence)?->toScreen($evidence);
+        $evidence = new ResultsEvidence('Matemática', '8.º ano', ['F1' => 'a', 'F2' => 'b'], [], [], [], 3, 3, meta: [
+            'F1' => $step(1, '10'), 'F2' => $step(2, '11.1'),
+            ...array_combine(['F3', 'F4', 'F5'], array_map(fn (int $moment, string $value): array => ['kind' => 'value', 'subject' => 'Álgebra', 'side' => null, 'direction' => null, 'moment' => $moment, 'value' => $value], [1, 2, 3], ['80.0', '70.0', '58.9'])),
+        ]);
+        $screen = StructuredAnswerParser::parse((string) json_encode(['consolidar' => [['modelo' => 'regressao', 'sujeito' => 'Álgebra', 'fact_ids' => ['F1']]]]), $evidence)?->toScreen($evidence);
 
-        $this->assertSame(['F1', 'F2'], $screen['sections'][0]['lines'][0]['facts']);
+        $this->assertSame(['F1', 'F3', 'F4', 'F5', 'F2'], $screen['sections'][0]['lines'][0]['facts']);
     }
 
     #[Test]
@@ -280,13 +295,13 @@ class StructuredAnswerTest extends TestCase
         $claim = fn (string $template, string $subject, string $fact): array => ['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [$fact]];
         $evidence = $this->evidence();
         $screen = StructuredAnswerParser::parse((string) json_encode(['consolidar' => [
-            $claim('convem_consolidar', 'Álgebra', 'F5'), $claim('desceu', 'Álgebra', 'F6'), $claim('convem_consolidar', 'Números', 'F8'),
+            $claim('convem_consolidar', 'Álgebra', 'F5'), $claim('regressao', 'Álgebra', 'F6'), $claim('convem_consolidar', 'Números', 'F8'),
             $claim('convem_confirmar', 'Geometria', 'F7'), $claim('convem_confirmar', 'Resultado global', 'F2'),
         ]]), $evidence)?->toScreen($evidence);
 
         $lines = array_column($screen['sections'][0]['lines'], 'text');
         $this->assertCount(4, $lines);
-        $this->assertSame('Álgebra: os resultados desceram 20 pontos entre o Momento 1 e o Momento 2; convém consolidar.', $lines[0]);
+        $this->assertSame('Álgebra: regressão: os resultados desceram em cada um dos 2 passos mais recentes, de 80,0 % no Momento 0 para 40,0 % no Momento 2 (variação de 40 pontos percentuais); convém consolidar.', $lines[0]);
         $this->assertSame(0, $screen['withheld']);
         $this->assertSame(0, $screen['over_limit']);
     }
@@ -341,12 +356,23 @@ class StructuredAnswerTest extends TestCase
     #[Test]
     public function the_copy_from_the_synthesis_does_not_push_progress_over_its_ceiling(): void
     {
-        $up = fn (string $subject): array => ['kind' => 'movement', 'subject' => $subject, 'side' => null, 'direction' => 'up', 'moment' => 2, 'from' => 1, 'points' => '5'];
-        $evidence = new ResultsEvidence('Matemática', '8.º ano', ['F1' => 'a', 'F2' => 'b', 'F3' => 'c', 'F4' => 'd'], [], [], [], 2, 2, meta: ['F1' => $up('A'), 'F2' => $up('B'), 'F3' => $up('C'), 'F4' => $up('D')]);
-        $claim = fn (string $subject, string $fact): array => ['modelo' => 'progrediu', 'sujeito' => $subject, 'fact_ids' => [$fact]];
+        $facts = [];
+        $meta = [];
+
+        // Four subjects going up in two steps each; the first fact of each is cited.
+        foreach (['A', 'B', 'C', 'D'] as $position => $subject) {
+            foreach (['55.0', '60.0', '65.0'] as $moment => $value) {
+                $id = 'F'.($position * 3 + $moment + 1);
+                $facts[$id] = $subject;
+                $meta[$id] = ['kind' => 'value', 'subject' => $subject, 'side' => 'positive', 'direction' => null, 'moment' => $moment + 1, 'value' => $value];
+            }
+        }
+
+        $evidence = new ResultsEvidence('Matemática', '8.º ano', $facts, [], [], [], 3, 3, meta: $meta);
+        $claim = fn (string $subject, string $fact): array => ['modelo' => 'progresso_consistente', 'sujeito' => $subject, 'fact_ids' => [$fact]];
         $parsed = StructuredAnswerParser::parse((string) json_encode([
-            'sintese' => [$claim('D', 'F4')],
-            'progressos' => [$claim('A', 'F1'), $claim('B', 'F2'), $claim('C', 'F3')],
+            'sintese' => [$claim('D', 'F10')],
+            'progressos' => [$claim('A', 'F1'), $claim('B', 'F4'), $claim('C', 'F7')],
         ]), $evidence);
 
         $this->assertCount(3, $parsed?->sections['progressos'] ?? []);
@@ -359,7 +385,7 @@ class StructuredAnswerTest extends TestCase
         $evidence = $this->evidence();
         $screen = StructuredAnswerParser::parse((string) json_encode(['sintese' => [
             ['modelo' => 'convem_consolidar', 'sujeito' => 'Álgebra', 'fact_ids' => ['F5']],
-            ['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F3']],
+            ['modelo' => 'progresso_consistente', 'sujeito' => 'Resultado global', 'fact_ids' => ['F3']],
             ['modelo' => 'ponto_forte', 'sujeito' => 'Geometria', 'fact_ids' => ['F7']],
         ]]), $evidence)?->toScreen($evidence);
 
