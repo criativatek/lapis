@@ -1089,7 +1089,8 @@ class MaterialShareInvitationTest extends TestCase
         // (a conta de demonstração interna) antes disso.
         $stored = false;
         DB::listen(function ($query) use (&$stored): void {
-            $stored = $stored || str_starts_with($query->sql, 'insert into "cross_account_shares"');
+            // Sem as aspas do motor: `"` em SQLite, `` ` `` em MySQL.
+            $stored = $stored || (str_starts_with($query->sql, 'insert into') && str_contains($query->sql, 'cross_account_shares'));
 
             if ($stored && str_contains($query->sql, 'LOWER(email)')) {
                 throw new RuntimeException('Falha com '.self::INVITED);
