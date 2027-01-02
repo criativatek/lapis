@@ -2378,8 +2378,8 @@ continua a custar uma consulta por turma do aluno.
 qualquer `AiContext` (`AccompanimentAiExclusionTest` cobre os dois serviços novos). Nada muda para os professores
 das turmas: não veem nenhuma das duas vistas.
 
-**Fora deste incremento:** contactos dos encarregados de educação (proposta em §10.20, por implementar);
-terapias e intervenções técnicas (tipo reservado em §10.20, por abrir); anexos, IA e qualquer partilha nova. As
+**Fora deste incremento:** contactos dos encarregados de educação;
+terapias e intervenções técnicas (tipo reservado em §10.20); anexos, IA e qualquer partilha nova. As
 atividades extraescolares e a leitura do horário curricular por quem acompanha foram decididas e estão em §10.20.
 
 ### 10.19 Continuidade pedagógica (E13, EE19)
@@ -2549,8 +2549,7 @@ partilhado, os objetivos e as medidas pelas suas regras e as sínteses **finaliz
 
 Três decisões de produto (2026-12-10) sobre a ficha do aluno de §10.18: um **perfil pedagógico**
 do aluno, a lista das suas **atividades extraescolares** e a leitura do **horário curricular** por quem o
-acompanha. Uma quarta — os contactos dos encarregados de educação — fica **por implementar**, com a proposta no
-fim desta secção.
+acompanha. Os contactos dos encarregados de educação não se implementam.
 
 **O perfil pedagógico** (`student_pedagogical_profiles`, modelo `StudentPedagogicalProfile`). **Um por aluno**, da
 **organização** (não de uma turma): interesses e potencialidades, em texto livre **opcional** e **cifrado em
@@ -2765,18 +2764,6 @@ definitivo (como com o caderno da turma, eliminar a turma não apaga o que outro
 `docs/backup-schema.md` — viajam os registos vivos do exportador; restauram-se numa conta pessoal, para a mesma conta,
 nunca em duplicado; um contexto que o destino não tem passa a «geral».
 
-**Questões em aberto** (para decisão de produto):
-
-- O âmbito lembrado é o do último registo criado **na organização**, para todos os alunos. Se se preferir um por
-  aluno (por exemplo, «Equipa de acompanhamento» só para os alunos que acompanho), é uma consulta diferente, sem
-  mudar o esquema.
-- Os observadores das turmas não leem a caderneta. Se a leitura sem escrita lhes servir, é uma linha nova da tabela
-  de leitura (por omissão, só `student_teachers`).
-- Um registo «Equipa de acompanhamento» sobre um aluno que ninguém acompanha hoje fica, por agora, só com o autor —
-  e passa a ser lido por quem vier a acompanhá-lo (a relação avalia-se na leitura). O formulário di-lo nesse caso;
-  se se preferir impedir a escolha, é uma regra de validação.
-- Pesquisa no texto: não existe (o texto é cifrado); os filtros são por tipo, autor e contexto.
-
 ### 10.23 Pedidos de colaboração (E14, primeira versão)
 
 Um **pedido de colaboração** é a articulação estruturada entre profissionais sobre **um aluno**, num
@@ -2949,7 +2936,7 @@ ler, quem detinha a responsabilidade sem ter respondido deixa de ver.
 cifrado (`external`). O pedido nasce `prepared`; a página mostra o **texto preparado** (composto no navegador,
 sem IA, só com o que quem pede escreveu, `composeRequestText`) para copiar ou imprimir, e o seguimento marca-se à
 mão. **A aplicação não envia nada.** Numa instituição não há pedidos externos (decisão desta versão: a
-articulação interna é entre membros; ver «Questões em aberto»).
+articulação interna é entre membros).
 
 **Interface.** Separador «Pedidos» na área (Recebidos / Enviados; numa conta pessoal só a lista própria), com a
 fase de cada pedido em etiqueta e sem texto livre na lista; «Novo pedido» escolhe entre os alunos que quem pede
@@ -3102,28 +3089,6 @@ um aluno ou um pedido) e percorridas em `CollaborationRequestRouteMatrixTest` e,
 `CollaborationCapabilityMatrixTest`. Os endereços anteriores (`/acompanhamento/pedidos…` e
 `/acompanhamento/alunos/{student}/pedidos…`) reencaminham para os novos, com os mesmos parâmetros (307 num
 pedido que não seja de leitura).
-
-**Questões em aberto** (para decisão de produto):
-
-- Um pedido a uma responsabilidade cujos detentores mudam depois de alguns se terem posto de fora pode ficar
-  aberto sem ninguém que lhe possa responder (até chegar um detentor novo ou quem pede o retirar), e um pedido já
-  fechado não reabre com um detentor novo. Pode preferir-se avisar quem pede no primeiro caso.
-- Pedidos externos numa instituição (por exemplo, a um serviço de fora da escola) não existem nesta versão.
-- O conteúdo do pedido não se edita depois de criado; acrescenta-se uma nota de seguimento, ou retira-se e
-  cria-se outro.
-- Prazos: desde a 0.239.0 o prazo é uma pendência derivada (etiqueta nas listas e no pedido, contagem na «Visão
-  geral»); continua **sem lembretes** — nada é enviado nem agendado.
-- A ligação de um pedido a uma medida ou a um elemento de avaliação não viaja no backup pessoal.
-- A sugestão a partir do elemento de avaliação só existe para as adaptações **individuais** de um aluno; uma
-  adaptação da turma inteira não sugere um pedido (decisão E14-8: o pedido é sempre sobre um aluno).
-- As ligações «Pedir colaboração» na ficha do aluno acompanhado e nas medidas do acompanhamento aparecem a
-  quem tem a área EE/Inclusão sem verificar a capacidade de iniciar pedidos: numa instituição sem
-  `collaboration_initiate` levam a uma recusa com o motivo. Pode preferir-se escondê-las.
-- A distribuição das duas capacidades pelos planos é a de product-direction, 1.3.
-- O aviso de horário só aparece na página do pedido; a lista «Recebidos» não diz que um pedido coincide com o
-  horário de quem o lê. As sessões registadas fora do dia da atividade (reagendadas) não entram no aviso.
-- Um pedido sem momento nem prazo não tem lugar no calendário; os pedidos recebidos e ainda por assumir também
-  não (não são um compromisso de ninguém).
 
 ### 10.24 Banco de recursos e estratégias (E13, EE17, primeira versão)
 

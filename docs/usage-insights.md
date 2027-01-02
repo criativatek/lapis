@@ -283,8 +283,7 @@ os processos**, sem passos à parte:
 ### Publicar com a recolha desligada
 
 > Procedimento da primeira publicação (0.163.0, 2026-10-13), conservado para
-> uma instalação nova. Em produção já não descreve o estado: a recolha foi
-> ligada a 2026-10-16 e a Política passou a incluir a secção das métricas.
+> uma instalação nova. O estado lê-se com `php artisan lapis:usage-collection status`.
 
 O deploy desta versão **não** liga a recolha: as migrações não abrem período
 nenhum, e nada na configuração a liga. Depois do deploy normal (runbook em
@@ -382,8 +381,7 @@ O painel separa a atividade por **classificação explícita** de cada organiza�
 
 **`is_test_account` não é lido.** Essa marca é comercial («ninguém prometeu nada
 a esta conta») e só o pré-voo comercial a usa; «teste» comercial não quer dizer
-dados fictícios (em produção as organizações estão todas marcadas, incluindo
-professores parceiros que usam o produto a sério). A classificação das métricas
+dados fictícios. A classificação das métricas
 é independente dela e não altera nada na conta.
 
 **Nada é inferido, mas há um valor de origem.** Uma conta conta como utilização

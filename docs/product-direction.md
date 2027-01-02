@@ -1340,13 +1340,11 @@ Decisões de produto de 2026-12-10, aplicadas na 0.238.0 (8.8). Registadas tamb�
    rever» — derivado, nunca um estado guardado —; terminar não o conclui. As medidas cuja última revisão diz
    «Adequada em parte» contam como estratégias potencialmente úteis, com as limitações registadas; «Deixou de
    ser adequada» não conta. Numa reatribuição, quem reatribui escolhe os apoios que passam, e passam «por
-   agendar», sem copiar horários. A competência de reatribuir fica numa só regra; a delegação fica como
-   proposta documentada. Os controlos de toque têm 44 px.
+   agendar», sem copiar horários. A competência de reatribuir fica numa só regra. Os controlos de toque têm 44 px.
 2. **Ficha do aluno.** Um perfil pedagógico — interesses, potencialidades, atividades extraescolares —, do aluno
    e não de uma turma, cifrado; as atividades externas com dia e horas entram no horário do aluno; quem
    acompanha hoje lê o horário curricular, só os tempos, de todas as turmas atuais do aluno. As terapias e
-   intervenções técnicas ficam só preparadas, e os contactos dos encarregados de educação não se implementam:
-   ficam como proposta documentada ([domain-model.md §10.20](domain-model.md)).
+   intervenções técnicas ficam só preparadas, e os contactos dos encarregados de educação não se implementam.
 3. **Relatórios cifrados em repouso**, todos, com comandos para cifrar e devolver a claro e um percurso de
    recuperação. A exportação pessoal leva os rascunhos de síntese do autor e a ligação de continuação dos
    objetivos. As etiquetas pessoais são privadas, mas o sumário que as usou é texto do professor e nunca se

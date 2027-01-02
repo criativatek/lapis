@@ -153,9 +153,7 @@ Os passos 1 a 7 do ajustamento estão implementados em `main`, da
 | 6. Continuidade pedagógica | 0.237.0; regras de continuidade na 0.238.0 | §10.19 |
 | 7. Caderneta partilhada, pedidos de colaboração e recursos | 0.238.0 | §10.22–§10.24 |
 
-Do contributo ficam por fazer: os contactos dos encarregados de educação (proposta em §10.20), as terapias e
-intervenções técnicas (só preparadas), os avisos ativos de revisão, a consulta de documentos oficiais e os
-relatórios de diagnóstico (fora desta fase) e o assistente especializado (evolução futura).
+As terapias e intervenções técnicas ficam só preparadas. Orientação interna: documentação privada.
 
 ---
 

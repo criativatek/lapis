@@ -61,9 +61,7 @@ legítimo**. A ponderação, as definições e o que fica de fora estão em
 [usage-insights.md](usage-insights.md); o que falta decidir, em
 [usage-insights-decisions.md](usage-insights-decisions.md).
 
-- **Em produção a recolha está ligada desde 2026-10-16, 22:39:52** (verificado a
-  2026-12-03), ativada com a validação jurídica pendente — ver a pendência
-  n.º 12 e [usage-insights-decisions.md](usage-insights-decisions.md#6-ativação--executada-a-2026-10-16).
+- **Estado da recolha.** O estado lê-se com `php artisan lapis:usage-collection status`.
 - **Numa instalação nova a recolha nasce desligada** e só um `php artisan lapis:usage-collection
   start` explícito e auditado a liga. Enquanto nunca tiver estado ativa, a
   Política fica **exatamente** como estava (versão `2026-09-15`): descrever um

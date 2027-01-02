@@ -7,8 +7,7 @@ e o que foi preparado para essas decisões. As regras em vigor estão em
 > **Proposta técnica ≠ validação jurídica.** As secções «Proposta» descrevem o que
 > o código faz ou pode fazer, e porquê. As secções «Para validação jurídica»
 > listam perguntas que **não** ficam respondidas por este documento. Nada aqui
-> declara conformidade com o RGPD. A pendência n.º 12 de [legal.md](legal.md)
-> continua aberta.
+> declara conformidade com o RGPD.
 
 > **Sobre o «ranking».** As secções 1 a 5 foram escritas quando o painel tinha
 > uma página «Ranking», e mencionam-na: ficam como registo do que foi decidido
@@ -17,9 +16,7 @@ e o que foi preparado para essas decisões. As regras em vigor estão em
 > «ranking» leia-se «lista de contas», que continua a ordenar e filtrar por
 > factos.
 
-**Estado em produção (verificado a 2026-12-03): a recolha está LIGADA** desde
-2026-10-16, 22:39:52 (hora de Lisboa) — ver §6. As secções abaixo foram escritas
-antes da ativação; onde dizem «pendente», leia-se o que a §6 regista.
+**Estado da recolha.** O estado lê-se com `php artisan lapis:usage-collection status`.
 
 **Estado por omissão do código:** numa instalação nova a recolha nasce
 **desligada**. Não há chave de configuração para a ligar: só `php artisan
@@ -43,15 +40,11 @@ recolha e não gera sinais, e a Política de Privacidade não muda.
   bloqueia por elas; a ficha da conta mostra o selo «conta de teste». Não mexe em
   plano, módulos, limites, versão, acesso, retenção nem IA (a migração e a ação
   dizem-no e o código confirma: não há outros leitores).
-- **Como foi atribuída em produção:** em bloco, a 2026-08-30, com
-  `lapis:mark-test-accounts --created-before=2026-08-30` — todas as organizações
-  criadas antes dessa data. Foi uma decisão comercial («não há clientes
-  pagantes»), não uma avaliação, conta a conta, de dados fictícios. Entre elas
-  estão as de professores parceiros convidados a experimentar, que podem estar a
-  usar o produto no seu trabalho, com alunos reais.
+- **Como se atribui em bloco:** `lapis:mark-test-accounts --created-before=<data>` marca as
+  organizações criadas antes dessa data. Não é uma avaliação, conta a conta, de dados
+  fictícios.
 - **Conclusão técnica:** o campo **não distingue** dados fictícios de utilização
-  real e tem outra finalidade. Usá-lo para segmentar métricas faria desaparecer
-  da «utilização real» precisamente os professores parceiros, e daria à marca
+  real e tem outra finalidade. Usá-lo para segmentar métricas daria à marca
   comercial um segundo significado que ninguém lhe atribuiu.
 
 ### Proposta (implementada nesta versão, sem classificar ninguém)
