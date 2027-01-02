@@ -6,11 +6,13 @@ use App\Actions\Accounts\AnonymiseClosedAccount;
 use App\Actions\Accounts\RequestPersonalAccountClosure;
 use App\Actions\Admin\SetTestAccount;
 use App\Actions\Collaboration\CollaborationInvitations;
+use App\Actions\ExperimentalAreas\RequestExperimentalAreaAccess;
 use App\Actions\InternalDemo\InternalDemoScenario;
 use App\Actions\Organizations\AddOrganizationMember;
 use App\Actions\Organizations\CreateOrRenewOrganizationInvitation;
 use App\Actions\Usage\SetUsageClassification;
 use App\Models\AuditEvent;
+use App\Models\ExperimentalAccessRequest;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\StudentIdentity;
@@ -27,6 +29,9 @@ use App\Support\Commercial\CommercialMetrics;
 use App\Support\Commercial\CurrentSubscriptions;
 use App\Support\Commercial\EffectiveSubscriptions;
 use App\Support\Commercial\FounderSeats;
+use App\Support\ExperimentalAreas\ExperimentalAreaActivation;
+use App\Support\ExperimentalAreas\ExperimentalAreas;
+use App\Support\HigherEducation\Activation;
 use App\Support\InternalDemo\InternalDemo;
 use App\Support\Sharing\MaterialSharing;
 use App\Support\Tenancy\CurrentOrganization;
@@ -374,5 +379,99 @@ class PilotSandboxTest extends TestCase
         $this->assertSame('Organização encerrada', $this->real->fresh()->name);
         $this->assertSame('Organização encerrada', $this->sandbox()->name);
         $this->assertSame(0, DB::table('student_identities')->where('organization_id', $this->sandbox()->id)->count());
+    }
+
+    // ------------------------------------------------------------ retirar depois de desligar
+
+    #[Test]
+    public function it_can_still_be_checked_and_retired_after_the_id_leaves_the_list(): void
+    {
+        $this->create();
+        config(['lapis.ai.pilot.user_ids' => '']);
+
+        [$code] = $this->command('lapis:pilot-sandbox:retire', ['--apply' => true, '--operator' => $this->operator->id, '--user' => $this->person->id]);
+        $this->assertSame(0, $code);
+        $this->assertSame(0, $this->sandbox()->members()->count());
+
+        [$code, $output] = $this->command('lapis:pilot-sandbox:verify', ['--user' => $this->person->id]);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString('retirada=1', $output);
+
+        // Sem --user e com um só ensaio, não é preciso dizer de quem.
+        [$code] = $this->command('lapis:pilot-sandbox:verify');
+        $this->assertSame(0, $code);
+
+        // Quem não tem ensaio nem está na lista continua recusado, e nada se cria.
+        [$code] = $this->command('lapis:pilot-sandbox:retire', ['--user' => $this->operator->id]);
+        $this->assertNotSame(0, $code);
+        [$code] = $this->command('lapis:pilot-sandbox:create', ['--apply' => true, '--operator' => $this->operator->id, '--user' => $this->person->id]);
+        $this->assertNotSame(0, $code);
+    }
+
+    #[Test]
+    public function retiring_ends_the_unsold_plan_and_creating_again_restores_it(): void
+    {
+        $this->create();
+        $inForce = fn () => app(EffectiveSubscriptions::class)->inForce([$this->sandbox()->id])->get($this->sandbox()->id)?->plan?->key;
+        $this->assertSame('pro', $inForce());
+
+        $this->command('lapis:pilot-sandbox:retire', ['--apply' => true, '--operator' => $this->operator->id]);
+        $this->assertNull($inForce());
+
+        $this->travel(1)->minutes();
+        $this->create();
+        $this->assertSame('pro', $inForce());
+    }
+
+    // ------------------------------------------------------------ áreas experimentais
+
+    #[Test]
+    public function nothing_experimental_is_asked_for_or_activated_from_the_sandbox(): void
+    {
+        $this->create();
+        $this->travelTo(Carbon::parse('2027-01-04 10:00:00', 'Europe/Lisbon'));
+        config([
+            'lapis.experimental_areas.accompaniment' => ['activation' => 'request', 'until' => '2027-06-30', 'conditions_from' => null],
+            'lapis.legal.special_education_effective_from' => '2027-01-01',
+        ]);
+        $area = ExperimentalAreas::for(ExperimentalAreas::ACCOMPANIMENT);
+        $activation = app(ExperimentalAreaActivation::class);
+        $sandbox = $this->sandbox();
+
+        $this->assertSame(ExperimentalAreaActivation::AVAILABLE, $activation->status($this->real, $this->person, $area));
+        $this->assertSame(ExperimentalAreaActivation::UNAVAILABLE, $activation->status($sandbox, $this->person, $area));
+        $this->assertSame(Activation::UNAVAILABLE, app(Activation::class)->status($sandbox, $this->person));
+        $this->assertRefused(fn () => app(RequestExperimentalAreaAccess::class)->handle($sandbox, $this->person, $area));
+
+        // Um pedido que lá estivesse (posto à mão) não chega à fila nem se decide.
+        app(RequestExperimentalAreaAccess::class)->handle($this->real, $this->person, $area);
+        $request = ExperimentalAccessRequest::query()->withoutGlobalScope('organization')->sole();
+        DB::table('experimental_access_requests')->where('id', $request->id)->update(['organization_id' => $sandbox->id]);
+
+        $this->actingAs($this->operator)->get('/admin/experimental-access')->assertOk()
+            ->assertInertia(fn ($page) => $page->where('requests.data', []));
+
+        foreach (['approve', 'decline'] as $decision) {
+            $this->post("/admin/experimental-access/{$request->ulid}/{$decision}")->assertNotFound();
+        }
+    }
+
+    // ------------------------------------------------------------ encerramento
+
+    #[Test]
+    public function closing_the_account_erases_what_the_person_wrote_in_the_sandbox(): void
+    {
+        $this->create();
+        $this->actingAs($this->person)->withSession(['organization_id' => $this->sandbox()->id])
+            ->post('/descritores', ['dimension' => 'descriptor_difficulty', 'text' => 'Interpreta enunciados com várias etapas'])
+            ->assertSessionHasNoErrors();
+        $written = fn (): int => DB::table('report_library_entries')->where('organization_id', $this->sandbox()->id)->where('user_id', $this->person->id)->where('label', 'Interpreta enunciados com várias etapas')->count();
+        $this->assertSame(1, $written());
+
+        app(RequestPersonalAccountClosure::class)->request($this->person);
+        $this->travel(400)->days();
+        app(AnonymiseClosedAccount::class)->execute($this->person->fresh());
+
+        $this->assertSame(0, $written());
     }
 }

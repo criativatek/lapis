@@ -7,15 +7,19 @@ use App\Actions\InternalDemo\InternalDemoRefused;
 use App\Actions\InternalDemo\InternalDemoScenario;
 use App\Actions\InternalDemo\ProvisionInternalDemoAccount;
 use App\Actions\Organizations\CreatePersonalOrganization;
+use App\Actions\Organizations\SubscribeOrganization;
 use App\Actions\Usage\SetUsageClassification;
 use App\Models\Organization;
+use App\Models\OrganizationSubscription;
 use App\Models\Plan;
+use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageClassification;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,6 +43,7 @@ class ProvisionPilotSandbox
 
     public function __construct(
         protected CreatePersonalOrganization $createPersonalOrganization,
+        protected SubscribeOrganization $subscribe,
         protected ProvisionInternalDemoAccount $scenario,
         protected SetTestAccount $setTestAccount,
         protected SetUsageClassification $setUsageClassification,
@@ -78,6 +83,33 @@ class ProvisionPilotSandbox
             ?? throw new InternalDemoRefused('Não existe conta com esse id.');
     }
 
+    /**
+     * A pessoa de uma organização de ensaio QUE JÁ EXISTE, para a retirar ou conferir. Não depende da
+     * lista do piloto: tirar o id da configuração é a primeira coisa que se faz ao desligar, e não
+     * pode deixar a organização por retirar.
+     */
+    public function holder(?int $userId): User
+    {
+        if ($userId === null) {
+            $listed = self::listedUserIds();
+            $holders = Organization::query()->whereNotNull('sandbox_of_user_id')->pluck('sandbox_of_user_id');
+            $userId = count($listed) === 1 ? $listed[0] : ($holders->count() === 1 ? (int) $holders->first() : null);
+
+            if ($userId === null) {
+                throw new InternalDemoRefused('Indique --user.');
+            }
+        }
+
+        $person = User::query()->whereKey($userId)->first()
+            ?? throw new InternalDemoRefused('Não existe conta com esse id.');
+
+        if ($this->existing($person) === null && ! in_array($userId, self::listedUserIds(), true)) {
+            throw new InternalDemoRefused('Essa pessoa não tem organização de ensaio.');
+        }
+
+        return $person;
+    }
+
     public function existing(User $person): ?Organization
     {
         return Organization::query()->where('sandbox_of_user_id', $person->getKey())->first();
@@ -97,6 +129,7 @@ class ProvisionPilotSandbox
             'pertenca' => $organization !== null && $organization->members()->whereKey($person->getKey())->exists() ? 'existe' : 'criar',
             'marca_teste' => $organization?->is_test_account === true ? 'existe' : 'criar',
             'classificacao_utilizacao' => $organization?->usage_classification === UsageClassification::Test->value ? 'existe' : 'criar',
+            'plano_pro' => $organization !== null && $this->subscriptionsInForce($organization)->isNotEmpty() ? 'existe' : 'criar',
         ];
 
         $scenario = $organization === null ? [] : $this->currentOrganization->runFor($organization, fn (): array => $this->scenario->fictitiousScenarioState());
@@ -128,6 +161,12 @@ class ProvisionPilotSandbox
 
             if (! $organization->members()->whereKey($person->getKey())->exists()) {
                 $organization->members()->attach($person, ['joined_at' => Carbon::now()]);
+            }
+
+            // Depois de um `retire` o plano está terminado: repõe-se.
+            if ($this->subscriptionsInForce($organization)->isEmpty()) {
+                $this->subscribe->subscribe($organization, Plan::query()->where('key', 'pro')->firstOrFail());
+                $this->entitlements->flush();
             }
 
             if (! $organization->is_test_account) {
@@ -172,7 +211,19 @@ class ProvisionPilotSandbox
             $organization = $this->existing($person)
                 ?? throw new InternalDemoRefused('Essa pessoa não tem organização de ensaio.');
 
-            if ($organization->members()->detach($person->getKey()) === 0) {
+            // O plano termina com a retirada: uma versão anterior, que não conhece a marca, não conta
+            // uma conta de teste com o Pro em vigor.
+            $ended = 0;
+
+            foreach ($this->subscriptionsInForce($organization) as $subscription) {
+                $subscription->forceFill(['status' => SubscriptionStatus::Expired, 'ends_at' => Carbon::now()])->save();
+                $ended++;
+            }
+
+            $detached = $organization->members()->detach($person->getKey());
+            $this->entitlements->flush();
+
+            if ($detached === 0 && $ended === 0) {
                 return false;
             }
 
@@ -183,6 +234,17 @@ class ProvisionPilotSandbox
 
             return true;
         });
+    }
+
+    /** @return Collection<int, OrganizationSubscription> */
+    private function subscriptionsInForce(Organization $organization): Collection
+    {
+        return OrganizationSubscription::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->get()
+            ->filter(fn (OrganizationSubscription $subscription): bool => $subscription->isInForce())
+            ->values();
     }
 
     private function assertOperator(User $operator): void

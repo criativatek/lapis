@@ -64,6 +64,11 @@ final class ExperimentalAreaActivation
             return self::INSTITUTION;
         }
 
+        // A organização de ensaio não adere a nada experimental (`PilotSandbox`).
+        if ($organization->isPilotSandbox()) {
+            return self::UNAVAILABLE;
+        }
+
         if (! $area->isOpen($organization->timezone)) {
             return $area->hasExpiredGrant($organization) && ! self::wasRevoked($organization, $area)
                 ? self::ENDED

@@ -24,6 +24,7 @@ A organização fica ainda com `is_test_account` e a classificação «Teste e d
 | Comunicações | sem avisos de período experimental. Os emails **da pessoa** continuam a sair |
 | Colaboração e partilha | nada se convida, partilha ou colabora a partir dela; não torna ninguém encontrável. Na organização real, tudo igual |
 | Membros | só o dono; adicionar ou convidar é recusado |
+| Áreas experimentais e Ensino Superior | não se pedem nem se ativam a partir dela |
 | Alunos | só «Fictícia N»/«Fictício N», sem fotografia, data de nascimento nem número de processo, recusado na escrita (criar, importar, restaurar, fotografar) |
 
 Pontos que **não** mudam, de propósito:
@@ -63,12 +64,12 @@ php artisan lapis:pilot-sandbox:retire --operator=<id> --apply  # tira-a do sele
 ## Desligar e retirar
 
 - **De imediato:** `LAPIS_AI_PILOT_ENABLED=false` e `php artisan config:cache`. A organização continua, sem a análise.
-- **Retirar:** `lapis:pilot-sandbox:retire`. Tira a pertença: sai do seletor, e uma sessão que lá estivesse volta à organização real no pedido seguinte. Nenhum dado é apagado; `create` volta a pô-la.
+- **Retirar:** `lapis:pilot-sandbox:retire`. Tira a pertença (sai do seletor, e uma sessão que lá estivesse volta à organização real no pedido seguinte) e termina o plano Pro de ensaio. Nenhum dado é apagado; `create` volta a pô-la e repõe o plano. `retire` e `verify` funcionam mesmo depois de o id sair de `LAPIS_AI_PILOT_USER_IDS`: indicar `--user=<id>`.
 - Não há comando de eliminação.
 
 ## Encerramento de conta
 
-O encerramento anonimiza a organização real como sempre e limpa também a de ensaio (identidades, textos, documentos e ficheiros de pautas).
+O encerramento anonimiza a organização real como sempre e aplica os mesmos passos à de ensaio: identidades, tudo o que a pessoa lá escreveu, documentos e ficheiros de pautas.
 
 Um efeito a conhecer: a eliminação imediata de uma conta sem dados (`DeleteUserAccount`, e «apagar» no Backoffice) é recusada enquanto existir uma organização de ensaio, porque esta tem dados. O encerramento normal funciona.
 
@@ -76,6 +77,6 @@ Um efeito a conhecer: a eliminação imediata de uma conta sem dados (`DeleteUse
 
 **Antes** de repor código anterior a esta versão: `lapis:pilot-sandbox:retire --operator=<id> --apply`, um id de cada vez, e confirmar com `verify` (`retirada=1`). Sem isto a pessoa continua a ver a organização no seletor, e o código anterior trata-a como uma organização comum.
 
-O que o `retire` **não** resolve: tira só a pertença. O código anterior continua a encontrar a organização pelo dono no encerramento de conta, na eliminação e nas contas comerciais (aparece como conta de teste com plano Pro). Enquanto a reversão durar, não encerrar nem eliminar a conta dessa pessoa sem confirmar sobre qual organização a operação vai agir.
+O que o `retire` **não** resolve: tira a pertença e o plano, mas o código anterior continua a encontrar a organização pelo dono no encerramento de conta, na eliminação e nas contas comerciais (aparece como conta de teste, sem plano em vigor). Enquanto a reversão durar, não encerrar nem eliminar a conta dessa pessoa sem confirmar sobre qual organização a operação vai agir.
 
 A migração fica: o código anterior ignora a coluna. Não correr `migrate:rollback` (o `down()` apaga a marca e deixa os dados, que passariam a parecer reais).

@@ -29,7 +29,7 @@ class RetirePilotSandbox extends Command
         }
 
         try {
-            $person = $provision->person($this->userOption());
+            $person = $provision->holder($this->userOption());
             $organization = $provision->existing($person);
 
             if ($organization === null) {

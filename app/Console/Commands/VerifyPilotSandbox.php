@@ -40,7 +40,7 @@ class VerifyPilotSandbox extends Command
         $this->problems = [];
 
         try {
-            $person = $provision->person($this->userOption());
+            $person = $provision->holder($this->userOption());
         } catch (Throwable $exception) {
             return $this->refused($exception);
         }
@@ -67,7 +67,8 @@ class VerifyPilotSandbox extends Command
         $this->check('classificacao_utilizacao_teste', (int) ($organization->usage_classification === UsageClassification::Test->value), 1);
 
         $inForce = $effective->inForce([$id])->get($id);
-        $this->check('plano_pro_em_vigor', (int) ($inForce instanceof OrganizationSubscription && $inForce->plan?->key === 'pro'), 1);
+        // Retirada, o plano está terminado.
+        $this->check('plano_pro_em_vigor', (int) ($inForce instanceof OrganizationSubscription && $inForce->plan?->key === 'pro'), $members === [] ? 0 : 1);
 
         $currentOrganization->runFor($organization, function (): void {
             $names = StudentIdentity::query()->pluck('display_name');
