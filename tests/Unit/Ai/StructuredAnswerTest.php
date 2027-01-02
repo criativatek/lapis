@@ -73,6 +73,8 @@ class StructuredAnswerTest extends TestCase
             'consolidar sem citar o resultado mais recente' => ['consolidar', 'convem_consolidar', 'Álgebra', ['F4'], false],
             'descida mostrada' => ['consolidar', 'desceu', 'Álgebra', ['F6'], true],
             'descida inventada' => ['consolidar', 'desceu', 'Resultado global', ['F3'], false],
+            // Um resultado sem movimento (uma aprendizagem, um elemento) nunca «progrediu».
+            'um só resultado não progride' => ['progressos', 'progrediu', 'Geometria', ['F7'], false],
             'o global não é um saber' => ['sabe_fazer', 'ponto_forte', 'Resultado global', ['F2'], false],
         ];
     }
