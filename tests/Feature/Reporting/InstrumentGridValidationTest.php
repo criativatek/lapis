@@ -418,8 +418,8 @@ class InstrumentGridValidationTest extends TestCase
         $document = $this->document($instrument, 'graficos=1');
         $kinds = array_column($document['blocks'][0]['columns'], 'kind');
 
-        // 10 + 2 over 10: engine v1.2 bounds the bonus by the element's margin in the domain
-        //, so the result is 100,0 % (it was 120,0 % up to v1.1). The raw
+        // 10 + 2 over 10: engine v1.2 bounds the bonus by the element's margin in the domain,
+        // so the result is 100,0 % (it was 120,0 % up to v1.1). The raw
         // score is the sum of the cells and keeps what the teacher gave: 12/10.
         $this->assertSame('100,0 %', $document['blocks'][0]['rows'][0]['cells'][array_search('result', $kinds, true)]['text']);
         $this->assertSame('12/10', $document['blocks'][0]['rows'][0]['cells'][array_search('raw', $kinds, true)]['text']);
