@@ -25,6 +25,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.27] — 2027-01-02
+
+### Interno
+
+- Testes que fotografam a base passam a ler só as tabelas da base em uso.
+
 ## [0.335.25] — 2027-01-01
 
 > **A análise da turma protege melhor as contagens pequenas, as sugestões da IA lembram que ela pode errar e as turmas arquivadas deixam de contar para os limites do plano.** Repor uma cópia numa escola respeita as permissões de quem a repõe. «Analisar evolução com IA» está em preparação, só na organização de demonstração interna. Sem migrações.
