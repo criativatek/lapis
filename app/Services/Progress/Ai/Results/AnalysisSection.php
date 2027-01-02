@@ -21,7 +21,7 @@ enum AnalysisSection: string
             self::Synthesis => ClaimTemplate::cases(),
             self::CanDo => [ClaimTemplate::Strength, ClaimTemplate::Stable],
             self::Progress => [ClaimTemplate::Progressed],
-            self::Consolidate => [ClaimTemplate::Consolidate, ClaimTemplate::Confirm, ClaimTemplate::Irregular],
+            self::Consolidate => [ClaimTemplate::Consolidate, ClaimTemplate::Declined, ClaimTemplate::Confirm, ClaimTemplate::Irregular],
             self::Persisting => [ClaimTemplate::Persisting],
             self::Potential => [ClaimTemplate::Extend],
         };

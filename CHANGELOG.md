@@ -34,6 +34,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - A leitura organiza-se em síntese, o que sabe fazer, progressos, o que consolidar, dificuldades que se mantêm, potencialidades, estratégias e como verificar o efeito; uma parte sem conteúdo não é mostrada.
 - Cada estratégia liga-se a factos e diz objetivo, atividade e, quando faz sentido, diferenciação, recursos, verificação e quando voltar a observar.
 - Finalidade facultativa («Análise pedagógica geral» por omissão): muda a forma das sugestões, nunca os factos.
+- Uma subida ou descida é dita com os pontos e os momentos; cada conclusão indica os elementos em que assenta.
+- A média da turma, quando pedida, fica só no ecrã: deixa de seguir no pedido à IA.
 
 ## [0.335.26] — 2027-01-01
 

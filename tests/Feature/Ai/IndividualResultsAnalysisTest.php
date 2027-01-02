@@ -25,6 +25,7 @@ use App\Services\Progress\Ai\Results\IndividualResultsPrompt;
 use App\Services\Progress\Ai\Results\ResultsEvidence;
 use App\Services\Progress\Ai\Results\SuggestionGuard;
 use App\Support\Hashing\CanonicalPayload;
+use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\EntitlementsSeeder;
@@ -125,9 +126,13 @@ class IndividualResultsAnalysisTest extends TestCase
         $result = session('aiResults');
 
         $this->assertTrue($result['ai_generated']);
-        $this->assertSame(['sintese', 'progressos'], array_column($result['analysis']['sections'], 'key'));
-        $this->assertSame('Resultado global: os resultados subiram entre momentos comparáveis.', $result['analysis']['sections'][1]['lines'][0]['text']);
-        $this->assertSame(['F4'], $result['analysis']['sections'][1]['lines'][0]['facts']);
+        // What the synthesis says is not repeated under its dimension.
+        $this->assertSame(['sintese'], array_column($result['analysis']['sections'], 'key'));
+        $this->assertSame(
+            'Resultado global: os resultados subiram 8 pontos entre o Intercalar 1 (demonstração) e o Intercalar 2 (demonstração).',
+            $result['analysis']['sections'][0]['lines'][0]['text'],
+        );
+        $this->assertSame(['F4'], $result['analysis']['sections'][0]['lines'][0]['facts']);
         $this->assertSame(1, $result['analysis']['withheld']);
         $this->assertCount(1, $result['analysis']['strategies']);
         $this->assertSame('Análise pedagógica geral', $result['purpose']);
@@ -712,6 +717,11 @@ class IndividualResultsAnalysisTest extends TestCase
         $asked = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 1, withClass: true);
         $lines = array_values(array_filter($asked->facts, fn (string $fact): bool => str_starts_with($fact, 'Média da turma')));
         $this->assertNotEmpty($lines);
+
+        // Shown to the teacher, never sent: no claim may rest on it.
+        $sent = $this->in($this->demo, fn () => app(IndividualResultsAnalyst::class)->context($asked)->toPayload(app(AiPayloadSanitizer::class))->text);
+        $this->assertStringNotContainsString('Média da turma', $sent);
+        $this->assertStringNotContainsString('média da turma', $sent);
 
         foreach ($lines as $line) {
             $this->assertMatchesRegularExpression('/^Média da turma( em .+)? no Momento \d: \d+ %\. O resultado (global do aluno|do aluno neste domínio) está (acima|abaixo|ao nível) dessa média\.$/u', $line);

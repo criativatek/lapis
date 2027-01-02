@@ -52,6 +52,11 @@ final class StructuredAnswerParser
                 $facts = self::facts($item['fact_ids'] ?? null);
                 $key = $section->value.'|'.$subject.'|'.($template->value ?? '');
 
+                // The overall result is a figure, not something the student knows how to do.
+                if ($section === AnalysisSection::CanDo && $subject === BuildResultsEvidence::OVERALL) {
+                    continue;
+                }
+
                 if ($template === null || ! in_array($template, $section->templates(), true)
                     || ! $template->holds($subject, $facts, $evidence) || isset($said[$key])
                     || count($lines) >= AnalysisSection::MAX_CLAIMS) {
@@ -72,12 +77,16 @@ final class StructuredAnswerParser
         foreach (self::items($answer['estrategias'] ?? []) as $item) {
             $strategy = self::strategy($item, $evidence);
 
-            if ($strategy === null || count($strategies) >= self::MAX_STRATEGIES) {
+            // The same proposal twice is one proposal.
+            $same = $strategy === null ? null : mb_strtolower($strategy['subject'].'|'.$strategy['aim'].'|'.$strategy['activity']);
+
+            if ($strategy === null || isset($said[$same]) || count($strategies) >= self::MAX_STRATEGIES) {
                 $withheld++;
 
                 continue;
             }
 
+            $said[$same] = true;
             $strategies[] = $strategy;
         }
 

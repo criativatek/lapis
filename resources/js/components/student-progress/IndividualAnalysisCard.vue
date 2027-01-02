@@ -169,13 +169,18 @@ const STRATEGY_FIELDS = [
 const factOf = (evidence: IndividualAnalysisEvidence, id: string) =>
     evidence.groups.flatMap((group) => group.facts).find((fact) => fact.id === id);
 const countFacts = (evidence: IndividualAnalysisEvidence): number => evidence.groups.reduce((total, group) => total + group.facts.length, 0);
-const factText = (evidence: IndividualAnalysisEvidence, id: string): string => factOf(evidence, id)?.text ?? '';
 
 /** The elements a fact was read from, as the application names them. */
 const sourcesOf = (evidence: IndividualAnalysisEvidence, id: string) =>
     (factOf(evidence, id)?.sources ?? []).flatMap((ulid) => evidence.table.elements.filter((element) => element.ulid === ulid));
-const sourceText = (evidence: IndividualAnalysisEvidence, id: string): string =>
-    sourcesOf(evidence, id)
+/** The elements a whole conclusion rests on, each one once. */
+const elementsOf = (evidence: IndividualAnalysisEvidence, facts: string[]) => {
+    const wanted = new Set(facts.flatMap((id) => sourcesOf(evidence, id).map((element) => element.ulid)));
+
+    return evidence.table.elements.filter((element) => wanted.has(element.ulid));
+};
+const basis = (evidence: IndividualAnalysisEvidence, facts: string[]): string =>
+    elementsOf(evidence, facts)
         .map((element) => `${element.title} (${shortDate(element.applied_on)})`)
         .join('; ');
 
@@ -188,11 +193,7 @@ const plainText = computed(() => {
     }
 
     const { analysis, evidence } = value;
-    const cited = (facts: string[]) =>
-        facts.flatMap((id) => [
-            `  Com base em: ${factText(evidence, id)}`,
-            ...(sourceText(evidence, id) ? [`  Elementos: ${sourceText(evidence, id)}`] : []),
-        ]);
+    const cited = (facts: string[]) => (basis(evidence, facts) ? [`  Com base em: ${basis(evidence, facts)}`] : []);
 
     return [
         `Leitura de: ${evidence.scope}`,
@@ -200,12 +201,12 @@ const plainText = computed(() => {
         '',
         ...analysis.sections.flatMap((section) => [
             section.title,
-            ...section.lines.flatMap((line) => [`- ${line.text}`, ...cited(line.facts)]),
+            ...section.lines.flatMap((line) => [`- Interpretação possível: ${line.text}`, ...cited(line.facts)]),
             '',
         ]),
         ...(analysis.strategies.length
             ? [
-                  'Estratégias para a próxima aula (sugestões)',
+                  `${value.strategies_title} (sugestões)`,
                   ...analysis.strategies.flatMap((strategy) => [
                       `- ${strategy.subject}`,
                       ...STRATEGY_FIELDS.flatMap(([key, label]) => (strategy[key] ? [`  ${label}: ${strategy[key]}`] : [])),
@@ -389,7 +390,7 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                     <label class="flex items-center gap-2 text-xs" :class="TOUCH">
                         <input v-model="withClass" type="checkbox" class="size-4 shrink-0 accent-primary" data-test="individual-analysis-class" />
                         <span>
-                            Incluir a média da turma. Só segue quando há pelo menos 5 alunos com resultado, sem contagens.
+                            Mostrar a média da turma nas evidências. Não é enviada à IA.
                         </span>
                     </label>
                 </div>
@@ -440,26 +441,26 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                         </component>
                         <ul class="mt-1 space-y-2">
                             <li v-for="(line, index) in section.lines" :key="index" class="text-sm">
-                                <p>{{ line.text }}</p>
-                                <p v-for="id in line.facts" :key="id" class="text-xs text-muted-foreground">
-                                    Com base em: {{ factText(reading.evidence, id) }}
-                                    <a
-                                        v-for="element in sourcesOf(reading.evidence, id)"
-                                        :key="element.ulid"
-                                        :href="element.url"
-                                        target="_blank"
-                                        rel="noopener"
-                                        class="mr-2 inline-block py-2 underline underline-offset-2 sm:py-0"
-                                    >
-                                        {{ element.title }} ({{ shortDate(element.applied_on) }})
-                                    </a>
+                                <p><span class="text-xs text-muted-foreground">Interpretação possível · </span>{{ line.text }}</p>
+                                <p v-if="elementsOf(reading.evidence, line.facts).length > 0" class="text-xs text-muted-foreground" data-test="individual-analysis-basis">
+                                    Com base em:
+                                    <template v-for="(element, position) in elementsOf(reading.evidence, line.facts)" :key="element.ulid">
+                                        <a
+                                            :href="element.url"
+                                            target="_blank"
+                                            rel="noopener"
+                                            class="inline-block py-2 underline underline-offset-2 sm:py-0"
+                                            :title="`${element.title} · ${shortDate(element.applied_on)}`"
+                                        >
+                                            {{ element.title }}</a><template v-if="position < elementsOf(reading.evidence, line.facts).length - 1">, </template>
+                                    </template>
                                 </p>
                             </li>
                         </ul>
                     </component>
 
                     <div v-if="reading.analysis.strategies.length > 0">
-                        <h3 :class="HEADING">Estratégias para a próxima aula</h3>
+                        <h3 :class="HEADING">{{ reading.strategies_title }}</h3>
                         <p class="mt-1 text-xs text-muted-foreground">Sugestão, para o professor considerar</p>
                         <div v-for="(strategy, index) in reading.analysis.strategies" :key="index" class="mt-2">
                             <p class="text-sm font-medium">{{ strategy.subject }}</p>
@@ -471,8 +472,8 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                                     </div>
                                 </template>
                             </dl>
-                            <p v-for="id in strategy.facts" :key="id" class="text-xs text-muted-foreground">
-                                Com base em: {{ factText(reading.evidence, id) }}
+                            <p v-if="basis(reading.evidence, strategy.facts)" class="text-xs text-muted-foreground">
+                                Com base em: {{ basis(reading.evidence, strategy.facts) }}
                             </p>
                         </div>
                     </div>

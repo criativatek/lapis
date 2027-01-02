@@ -105,6 +105,7 @@ export type IndividualAnalysisPanel = {
             withheld: number;
         };
         purpose: string;
+        strategies_title: string;
         evidence: IndividualAnalysisEvidence;
     } | null;
     error: { message: string; retryable?: boolean } | null;

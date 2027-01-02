@@ -30,22 +30,24 @@ final readonly class IndividualResultsAnalysis
     public function toScreen(ResultsEvidence $evidence): array
     {
         $sections = [];
+        // What the synthesis already says is not said again under its dimension.
+        $shown = [];
 
         foreach (AnalysisSection::cases() as $section) {
-            $lines = $this->sections[$section->value] ?? [];
+            $lines = [];
 
-            if ($lines === []) {
-                continue;
+            foreach ($this->sections[$section->value] ?? [] as $line) {
+                $key = $line['template']->value.'|'.$line['subject'];
+
+                if (! isset($shown[$key])) {
+                    $shown[$key] = true;
+                    $lines[] = ['text' => $evidence->reveal($this->sentence($line, $evidence)), 'facts' => $line['facts']];
+                }
             }
 
-            $sections[] = [
-                'key' => $section->value,
-                'title' => $section->title(),
-                'lines' => array_map(fn (array $line): array => [
-                    'text' => $line['template']->sentence($evidence->reveal($line['subject'])),
-                    'facts' => $line['facts'],
-                ], $lines),
-            ];
+            if ($lines !== []) {
+                $sections[] = ['key' => $section->value, 'title' => $section->title(), 'lines' => $lines];
+            }
         }
 
         $reveal = fn (?string $text): ?string => $text === null ? null : $evidence->reveal($text);
@@ -66,10 +68,39 @@ final readonly class IndividualResultsAnalysis
             // «Como verificar o efeito»: what the suggestions themselves propose.
             'checks' => array_values(array_filter(array_map(
                 fn (array $strategy): ?string => $strategy['check'] === null ? null
-                    : $strategy['subject'].': '.$strategy['check'].($strategy['next'] === null ? '' : ' '.$strategy['next'].'.'),
+                    : $strategy['subject'].': '.rtrim($strategy['check'], ' .;:').'.'.($strategy['next'] === null ? '' : ' '.$strategy['next'].'.'),
                 $strategies,
             ))),
             'withheld' => $this->withheld,
         ];
+    }
+
+    /**
+     * A movement is said with how far and between which moments; when the elements go up and down
+     * that is said in the same sentence, so the two do not read as a contradiction.
+     *
+     * @param  array{subject: string, template: ClaimTemplate, facts: list<string>}  $line
+     */
+    private function sentence(array $line, ResultsEvidence $evidence): string
+    {
+        $template = $line['template'];
+        $movement = in_array($template, [ClaimTemplate::Progressed, ClaimTemplate::Declined], true)
+            ? $evidence->movementOver($line['subject'], $line['facts'])
+            : null;
+
+        if ($movement === null) {
+            return $template->sentence($line['subject']);
+        }
+
+        return sprintf(
+            '%s: os resultados %s %s %s entre o Momento %d e o Momento %d%s.',
+            $line['subject'],
+            $template === ClaimTemplate::Progressed ? 'subiram' : 'desceram',
+            str_replace('.', ',', preg_replace('/\.0+$/', '', $movement['points'])),
+            $movement['points'] === '1' || $movement['points'] === '1.0' ? 'ponto' : 'pontos',
+            $movement['from'],
+            $movement['to'],
+            $evidence->oscillates ? ', com oscilações entre elementos' : '',
+        );
     }
 }

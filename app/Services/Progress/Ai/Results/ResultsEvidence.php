@@ -2,6 +2,8 @@
 
 namespace App\Services\Progress\Ai\Results;
 
+use App\Domain\Assessment\Bc;
+use App\Support\Assessment\PercentageDisplay;
 use Closure;
 
 /**
@@ -42,7 +44,7 @@ final readonly class ResultsEvidence
      * @param  bool  $oscillates  the elements go up and down: nothing is «continuous»
      * @param  string  $selection  a fingerprint of the choice; never sent
      * @param  list<string>  $learningKeys  the choice of learnings that was obeyed; never sent
-     * @param  array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null}>  $meta  what each fact is about; never sent
+     * @param  array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string}>  $meta  what each fact is about; never sent
      */
     public function __construct(
         public ?string $subject,
@@ -77,6 +79,59 @@ final readonly class ResultsEvidence
         }
 
         return $side;
+    }
+
+    /** The fact that gives the MOST RECENT result of a subject, or null. */
+    public function latestFact(string $subject): ?string
+    {
+        $found = null;
+        $latest = -1;
+
+        foreach ($this->meta as $id => $fact) {
+            if ($fact['subject'] === $subject && $fact['kind'] === 'value' && ($fact['moment'] ?? 0) > $latest) {
+                $latest = $fact['moment'] ?? 0;
+                $found = $id;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * How far a subject moved and between which moments, over what the cited facts cover: one cited
+     * comparison covers its two moments, a cited trend covers the whole line. Only called for a
+     * subject that moved one way, so the steps add up to the difference between the ends.
+     *
+     * @param  list<string>  $factIds
+     * @return array{from: int, to: int, points: string}|null
+     */
+    public function movementOver(string $subject, array $factIds): ?array
+    {
+        $steps = array_filter($this->meta, fn (array $fact): bool => $fact['subject'] === $subject && $fact['kind'] === 'movement');
+        $cited = array_intersect_key($steps, array_flip($factIds));
+        $covered = $cited === [] ? $steps : $cited;
+
+        if ($covered === []) {
+            return null;
+        }
+
+        $from = min(array_map(fn (array $fact): int => (int) ($fact['from'] ?? 0), $covered));
+        $to = max(array_map(fn (array $fact): int => (int) ($fact['moment'] ?? 0), $covered));
+        $points = '0';
+
+        foreach ($steps as $fact) {
+            if (($fact['from'] ?? 0) >= $from && ($fact['moment'] ?? 0) <= $to) {
+                $points = Bc::add($points, Bc::of((string) ($fact['points'] ?? '0')));
+            }
+        }
+
+        return ['from' => $from, 'to' => $to, 'points' => (string) PercentageDisplay::truncate($points)];
+    }
+
+    /** Whether any fact shows this subject going up. */
+    public function rose(string $subject): bool
+    {
+        return array_filter($this->meta, fn (array $fact): bool => $fact['subject'] === $subject && $fact['direction'] === 'up') !== [];
     }
 
     /** Whether any fact shows this subject going down. */

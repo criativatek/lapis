@@ -71,13 +71,17 @@ class IndividualResultsAnalyst
             ->add('Ano de escolaridade', $evidence->gradeLevel)
             ->add('Alcance desta leitura', $evidence->reach());
 
+        // The class figures are shown to the teacher and never sent: no claim may rest on them,
+        // and what is not needed does not travel.
         foreach ($evidence->facts as $id => $fact) {
-            $context->add($id, $fact);
+            if (! str_starts_with($fact, 'Média da turma')) {
+                $context->add($id, $fact);
+            }
         }
 
         return $context->addList('Limitação', array_values(array_filter(
             $evidence->limitations,
-            fn (string $limitation): bool => $limitation !== ResultsEvidence::SCOPE_NOTE,
+            fn (string $limitation): bool => $limitation !== ResultsEvidence::SCOPE_NOTE && ! str_contains($limitation, 'média da turma'),
         )));
     }
 

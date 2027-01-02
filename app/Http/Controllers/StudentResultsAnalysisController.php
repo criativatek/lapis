@@ -98,6 +98,7 @@ class StudentResultsAnalysisController extends Controller
             'enrollment_ulid' => $enrollment->ulid,
             'analysis' => $analysis->toScreen($evidence),
             'purpose' => $purpose->label(),
+            'strategies_title' => $purpose->strategiesTitle(),
             'evidence' => $evidence->forScreen(),
         ]);
     }

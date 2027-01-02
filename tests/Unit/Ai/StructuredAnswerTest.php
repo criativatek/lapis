@@ -18,8 +18,9 @@ class StructuredAnswerTest extends TestCase
 {
     private function evidence(): ResultsEvidence
     {
-        $fact = fn (string $kind, string $subject, ?string $side = null, ?string $direction = null, ?int $moment = null): array => [
+        $fact = fn (string $kind, string $subject, ?string $side = null, ?string $direction = null, ?int $moment = null, string $points = '0'): array => [
             'kind' => $kind, 'subject' => $subject, 'side' => $side, 'direction' => $direction, 'moment' => $moment,
+            ...($kind === 'movement' ? ['moment' => 2, 'from' => 1, 'points' => $points] : []),
         ];
         $facts = [
             'F1' => 'Resultado global no Momento 1: 43,0 %, abaixo do nível positivo.',
@@ -35,10 +36,10 @@ class StructuredAnswerTest extends TestCase
         return new ResultsEvidence('Matemática', '8.º ano', $facts, [], [], [], 2, 2, meta: [
             'F1' => $fact('value', 'Resultado global', 'negative', moment: 1),
             'F2' => $fact('value', 'Resultado global', 'positive', moment: 2),
-            'F3' => $fact('movement', 'Resultado global', direction: 'up'),
+            'F3' => $fact('movement', 'Resultado global', direction: 'up', points: '17.6'),
             'F4' => $fact('value', 'Álgebra', 'positive', moment: 1),
             'F5' => $fact('value', 'Álgebra', 'negative', moment: 2),
-            'F6' => $fact('movement', 'Álgebra', direction: 'down'),
+            'F6' => $fact('movement', 'Álgebra', direction: 'down', points: '20'),
             'F7' => $fact('value', 'Geometria', 'positive', moment: 2),
             'F8' => $fact('value', 'Números', 'negative', moment: 2),
         ]);
@@ -69,6 +70,10 @@ class StructuredAnswerTest extends TestCase
             'modelo fora da secção' => ['progressos', 'ponto_forte', 'Geometria', ['F7'], false],
             'modelo que não existe' => ['sintese', 'vai_reprovar', 'Álgebra', ['F5'], false],
             'persistência sem facto' => ['mantem', 'dificuldade_mantida', 'Álgebra', ['F5'], false],
+            'consolidar sem citar o resultado mais recente' => ['consolidar', 'convem_consolidar', 'Álgebra', ['F4'], false],
+            'descida mostrada' => ['consolidar', 'desceu', 'Álgebra', ['F6'], true],
+            'descida inventada' => ['consolidar', 'desceu', 'Resultado global', ['F3'], false],
+            'o global não é um saber' => ['sabe_fazer', 'ponto_forte', 'Resultado global', ['F2'], false],
         ];
     }
 
@@ -117,6 +122,58 @@ class StructuredAnswerTest extends TestCase
             $this->assertStringNotContainsString($sentence, $screen, $sentence);
             $this->assertStringContainsString('Álgebra: convém consolidar.', $screen);
         }
+    }
+
+    #[Test]
+    public function the_families_the_first_reader_refused_stay_refused_in_a_suggestion(): void
+    {
+        foreach ([
+            'Trabalhar a Álgebra para o aluno deixar de estar abaixo da turma.',
+            'Acompanhar a posição na turma em Álgebra.',
+            'Comparar o trabalho em comparação com os colegas para o aproximar.',
+            'Propor tarefas até ficar ao nível da turma.',
+            'Reforçar a autoconfiança do aluno, que revela falta de confiança.',
+            'Trabalhar hábitos de estudo e métodos de trabalho, que são fracos.',
+            'Referenciar o aluno e pedir consulta de desenvolvimento.',
+            'Pedir acompanhamento especializado no SPO.',
+            'Pedir que o aluno estude mais e participe mais nas aulas.',
+            'O aluno precisa de mais atenção nas aulas.',
+            'Treinar a Álgebra, dado que as suas capacidades são limitadas.',
+            'Definir objetivos para atribuir nível 3 no final.',
+            'Trabalhar para um Suficiente.',
+            'Rever o trabalho de organização pessoal do aluno.',
+            'Dar apoio ao aluno, que é pouco organizado.',
+            'Reforçar a matéria porque o aluno não estuda.',
+        ] as $sentence) {
+            $this->assertFalse(SuggestionGuard::allows($sentence), $sentence);
+        }
+
+        foreach ([
+            'Partilhar com o encarregado de educação o objetivo da semana.',
+            'Organizar trabalho em pares com colegas.',
+            'Propor uma tarefa de autonomia, com escolha do problema.',
+            'Rever equações com o aluno.',
+        ] as $sentence) {
+            $this->assertTrue(SuggestionGuard::allows($sentence), $sentence);
+        }
+    }
+
+    #[Test]
+    public function a_movement_is_said_with_how_far_and_between_which_moments(): void
+    {
+        $evidence = $this->evidence();
+        $parsed = StructuredAnswerParser::parse((string) json_encode([
+            'progressos' => [['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F3']]],
+            'consolidar' => [['modelo' => 'desceu', 'sujeito' => 'Álgebra', 'fact_ids' => ['F6']]],
+            'estrategias' => array_fill(0, 3, ['sujeito' => 'Álgebra', 'fact_ids' => ['F5'], 'objetivo' => 'Resolver equações simples.', 'atividade' => 'Propor problemas curtos.', 'verificacao' => 'Pedir um problema novo;', 'nova_observacao' => 'proxima_aula']),
+        ]), $evidence);
+        $screen = $parsed?->toScreen($evidence);
+
+        $this->assertSame('Resultado global: os resultados subiram 17,6 pontos entre o Momento 1 e o Momento 2.', $screen['sections'][0]['lines'][0]['text']);
+        $this->assertSame('Álgebra: os resultados desceram 20 pontos entre o Momento 1 e o Momento 2.', $screen['sections'][1]['lines'][0]['text']);
+        // The same proposal three times is one, and its check is punctuated once.
+        $this->assertCount(1, $screen['strategies']);
+        $this->assertSame(['Álgebra: Pedir um problema novo. Na próxima aula.'], $screen['checks']);
     }
 
     #[Test]

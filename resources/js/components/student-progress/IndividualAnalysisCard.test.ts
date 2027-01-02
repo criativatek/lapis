@@ -113,6 +113,7 @@ const reading = {
         withheld: 0,
     },
     purpose: 'Análise pedagógica geral',
+    strategies_title: 'Estratégias sugeridas',
     evidence,
 };
 
@@ -209,7 +210,10 @@ describe('IndividualAnalysisCard', () => {
 
         expect(result.attributes('data-ai-generated')).toBe('true');
         expect(result.text()).toContain('Resultado global: o resultado mais recente está no nível positivo.');
-        expect(result.text()).toContain('Com base em: Resultado global no 1.º Semestre');
+        expect(result.text()).toContain('Interpretação possível');
+        // One line of elements per conclusion, each element once.
+        expect(result.get('[data-test="individual-analysis-basis"]').findAll('a')).toHaveLength(1);
+        expect(result.get('[data-test="individual-analysis-basis"]').text()).toContain('Com base em:');
         expect(result.text()).not.toMatch(/\bF1\b/);
         expect(result.text()).toContain('Sugestão');
         expect(result.text()).toContain('Limitações');
@@ -329,7 +333,7 @@ describe('IndividualAnalysisCard', () => {
     it('points each line of a reading at the elements it rests on', () => {
         const card = mountCard(panel({ result: reading }));
 
-        expect(card.get('[data-test="individual-analysis-result"]').text()).toContain('Teste (02/10/2026)');
+        expect(card.get('[data-test="individual-analysis-result"]').text()).toContain('Com base em:');
     });
 
     it('lets the teacher choose which learnings are asked about', async () => {

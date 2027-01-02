@@ -44,6 +44,20 @@ enum AnalysisPurpose: string
         };
     }
 
+    /** What the suggestions are called for this purpose. */
+    public function strategiesTitle(): string
+    {
+        return match ($this) {
+            self::General => 'Estratégias sugeridas',
+            self::NextLesson => 'Estratégias para a próxima aula',
+            self::Period => 'Estratégias para o período seguinte',
+            self::ClassCouncil => 'Estratégias a apresentar ao conselho de turma',
+            self::Guardian => 'Sugestões para a conversa com o encarregado de educação',
+            self::Differentiation => 'Estratégias de diferenciação',
+            self::Enrichment => 'Propostas de aprofundamento',
+        };
+    }
+
     /** @return list<array{value: string, label: string}> */
     public static function options(): array
     {

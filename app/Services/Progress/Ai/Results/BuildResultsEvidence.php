@@ -75,7 +75,7 @@ class BuildResultsEvidence
 
     public const MAX_MOMENTS = 8;
 
-    /** @var array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null}> what each fact of the reading being built is about */
+    /** @var array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string}> what each fact of the reading being built is about */
     private array $meta = [];
 
     /** @var array<int, array<string, mixed>> class id => its timeline, built once per request */
@@ -430,7 +430,11 @@ class BuildResultsEvidence
                     'down' => 'desceu '.$this->number(ltrim($movement['points'], '-')).' pontos',
                     default => 'não se alterou',
                 },
-            ), $this->about('movement', $subject, direction: in_array($movement['direction'], ['up', 'down'], true) ? $movement['direction'] : 'flat'));
+            ), [
+                ...$this->about('movement', $subject, direction: in_array($movement['direction'], ['up', 'down'], true) ? $movement['direction'] : 'flat', moment: $this->ordinal($moments[$usable[$index]['key']])),
+                'from' => $this->ordinal($moments[$usable[$index - 1]['key']]),
+                'points' => in_array($movement['direction'], ['up', 'down'], true) ? ltrim($movement['points'], '-') : '0',
+            ]);
         }
 
         $trend = TrajectoryReading::trend($entries);
@@ -1036,7 +1040,7 @@ class BuildResultsEvidence
 
     /**
      * @param  array<string, string>  $facts
-     * @param  array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null}|null  $about  what a claim may rest on
+     * @param  array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string}|null  $about  what a claim may rest on
      */
     protected function add(array &$facts, string $sentence, ?array $about = null): void
     {
