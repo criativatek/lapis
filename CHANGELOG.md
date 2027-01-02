@@ -32,13 +32,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 ### Pauta de Avaliação
 - O contador junto a «Preparar fecho» passa a dizer «situações a verificar». A mesma expressão aparece na leitura de preparação do fecho e no texto lido pelos leitores de ecrã. O que é contado não muda.
 
-### Partilha de materiais (desligado até os textos legais que a descrevem entrarem em vigor)
+### Partilha de materiais
+- Uma conta nova sem turmas que aceite uma partilha tem a ligação para criar a primeira turma.
+
+### Interno (convites de partilha; funcionalidade desligada)
 - Convite por email, um por partilha, a um professor que ainda não tem conta: diz quem partilha, quem trata os dados, porque chega e até quando vale, com recusa e pedido para não receber mais. Nunca leva a mensagem, o título ou o conteúdo, nem texto comercial.
 - Página pública do convite: criar conta no plano Base ou entrar, recusar e opor-se. A partilha aparece depois de confirmado o email, sem quem enviou ter de a repetir.
 - Limites por remetente e por destinatário que não mudam a resposta a quem envia.
-- Uma conta nova sem turmas que aceite uma partilha tem a ligação para criar a primeira turma.
 
-### Inteligência artificial (demonstração interna)
+### Interno (demonstração; funcionalidade desligada)
 - «Analisar evolução com IA», ainda só na organização de demonstração interna: tabela de evidências calculada pelo Lapispro, sem IA, com cada elemento, as datas, as questões e a ligação para o abrir; cada conclusão aponta para os elementos em que assenta.
 - Uma aprendizagem é lida dentro do seu elemento; designações iguais noutro elemento deixam de ser somadas. Rótulos automáticos de importação não contam como aprendizagens.
 - Seguem até 30 aprendizagens, que o professor pode escolher ou deixar de fora, e o que fica de fora é dito.
