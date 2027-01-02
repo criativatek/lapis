@@ -618,9 +618,6 @@ class IndividualResultsParser
         return str_contains($number, '.') ? rtrim(rtrim($number, '0'), '.') : $number;
     }
 
-    /**
-     * @param  array<string, true>  $numbers
-     */
     private static function mayBeUnbroken(ResultsEvidence $evidence): bool
     {
         return ! $evidence->oscillates
@@ -644,6 +641,9 @@ class IndividualResultsParser
         return false;
     }
 
+    /**
+     * @param  array<string, true>  $numbers
+     */
     private static function allowed(string $sentence, array $numbers, ResultsEvidence $evidence, bool $descriptive): bool
     {
         foreach (self::FORBIDDEN as $pattern) {
