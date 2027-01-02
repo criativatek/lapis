@@ -5,7 +5,6 @@ namespace App\Support\FeatureCatalog;
 use App\Models\Module;
 use App\Models\Plan;
 use App\Services\Ai\AiExternalCommunication;
-use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\Budget\AiBudgetSettings;
 use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Services\Ai\Gateway\AiUseCase;
@@ -60,7 +59,6 @@ class FeatureStatusResolver
         private readonly FeatureCatalog $catalog,
         private readonly AiFeatureSwitches $aiSwitches,
         private readonly AiExternalCommunication $aiCommunication,
-        private readonly AiTextProviders $aiProviders,
         private readonly AiBudgetSettings $aiBudget,
         private readonly FounderAvailability $founder,
     ) {}
@@ -314,8 +312,8 @@ class FeatureStatusResolver
 
     private function aiEngine(): GateResult
     {
-        $this->aiEngineReady ??= $this->aiCommunication->readyToServe()
-            && $this->aiProviders->isApproved($this->aiProviders->configuredDriver());
+        // «Pronta a servir» já exige um fornecedor aprovado, identificado nos textos em vigor e com credencial.
+        $this->aiEngineReady ??= $this->aiCommunication->readyToServe();
 
         if (! $this->aiEngineReady) {
             return new GateResult(GateResult::CLOSED, 'A IA da plataforma está desligada ou sem fornecedor aprovado e credencial.');
