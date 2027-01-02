@@ -340,6 +340,26 @@ class InstrumentBuilder
                     rtrim(rtrim(number_format((float) $highestScore, 4, '.', ''), '0'), '.'),
                 );
             }
+
+            // Uma nota negativa só existe num desconto (bónus com cotação 0). Mudar a forma de uma
+            // questão que tem negativas lançadas para outra que não é um desconto deixava essas notas
+            // sem leitura: recusa-se, dizendo a questão. Sem mudança de forma não se recusa nada —
+            // uma nota antiga fica como estava.
+            $newIsBonus = (bool) ($itemData['is_bonus'] ?? $existing->is_bonus);
+            $shapeChanges = $newIsBonus !== $existing->is_bonus
+                || ! is_numeric($itemData['points_possible']) || $existing->points_possible === null
+                || (float) $itemData['points_possible'] !== (float) $existing->points_possible;
+
+            if ($shapeChanges && ! InstrumentItem::shapeTakesNegativeMarks($newIsBonus, $itemData['points_possible'])) {
+                $lowestScore = $existing->scores()->min('points_earned');
+
+                if ($lowestScore !== null && (float) $lowestScore < 0) {
+                    throw InstrumentValidationException::negativeScoresNeedADeduction(
+                        $existing->code,
+                        rtrim(rtrim(number_format((float) $lowestScore, 4, '.', ''), '0'), '.'),
+                    );
+                }
+            }
         }
     }
 

@@ -262,3 +262,61 @@ describe('InstrumentForm — Partilhados comigo', () => {
         ).toBe('');
     });
 });
+
+describe('InstrumentForm — a importação mantém os grupos', () => {
+    beforeEach(() => {
+        inertia.submit.mockReset();
+        inertia.payload = null;
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    const grouped = {
+        ...own,
+        ulid: 'own-grouped',
+        title: 'Teste com a Escrita por parâmetros',
+        groups: [{ label: 'Leitura' }, { label: 'Escrita' }],
+        items: [
+            { ...item(1), group_index: 0 },
+            { ...item(2, false, 'P1'), points_possible: 30, group_index: 1 },
+            { ...item(3, false, 'P2'), points_possible: 20, group_index: 1 },
+        ],
+    };
+
+    it('copia os grupos da fonte (nome, ordem e questões de cada um) e segue para a criação avançada', async () => {
+        vi.stubGlobal('fetch', replyWith({}));
+        const wrapper = mountForm({ importableInstruments: [grouped] });
+
+        await wrapper.get('[data-testid="import-select"]').setValue('own-grouped');
+        await button(wrapper, 'Importar questões').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="import-note"]').text()).toContain('Importado com os grupos do original');
+
+        await wrapper.get('form').trigger('submit');
+        expect(inertia.submit).toHaveBeenCalledTimes(1);
+        expect(inertia.payload?.groups).toEqual([{ label: 'Leitura' }, { label: 'Escrita' }]);
+        const items = inertia.payload?.items as Array<{ code: string; group_index: number }>;
+        expect(items.map((row) => [row.code, row.group_index])).toEqual([
+            ['Q1', 0],
+            ['P1', 1],
+            ['P2', 1],
+        ]);
+    });
+
+    it('uma fonte sem grupos continua num só grupo sem nome', async () => {
+        vi.stubGlobal('fetch', replyWith({}));
+        const wrapper = mountForm({ importableInstruments: [own] });
+
+        await wrapper.get('[data-testid="import-select"]').setValue('own-1');
+        await button(wrapper, 'Importar questões').trigger('click');
+        await flushPromises();
+
+        await wrapper.get('form').trigger('submit');
+        expect(inertia.payload?.groups).toEqual([{ label: null }]);
+        const items = inertia.payload?.items as Array<{ group_index: number }>;
+        expect(items.map((row) => row.group_index)).toEqual([0, 0]);
+    });
+});

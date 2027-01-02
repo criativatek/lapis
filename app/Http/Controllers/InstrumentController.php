@@ -936,7 +936,10 @@ class InstrumentController extends Controller
             'cells.*.instrument_item_id' => ['required', 'integer'],
             'cells.*.result_state' => ['required', 'string'],
             'cells.*.lock_version' => ['required', 'integer', 'min:0'],
-            'cells.*.points_earned' => ['nullable', 'numeric'],
+            // The sign and the ceiling depend on the question (only a deduction takes a negative
+            // mark) and are checked by RecordScores. Here only what DECIMAL(8,4) can hold, so a
+            // number the column cannot store is refused before it reaches the database.
+            'cells.*.points_earned' => ['nullable', 'numeric', 'between:-9999.9999,9999.9999'],
             'cells.*.state_reason' => ['nullable', 'string', 'max:255'],
             // A grelha grava sozinha (0.195.0): o mesmo pedido, sem o toast de
             // sucesso — uma pausa de três segundos não é uma notícia. O aviso
@@ -1442,7 +1445,8 @@ class InstrumentController extends Controller
             }
 
             $shared[] = [
-                ...$this->presentImportSource($source, $validDomainIds),
+                // Os grupos só se copiam de um elemento da mesma disciplina.
+                ...$this->presentImportSource($source, $validDomainIds, $source->schoolClass->subject_id === $class->subject_id),
                 'share_ulid' => $share->ulid,
                 'shared_by_name' => (string) $share->sharedBy?->name,
                 'subject_label' => $source->schoolClass->subject?->name,
@@ -1566,9 +1570,10 @@ class InstrumentController extends Controller
     {
         return [
             'items' => fn ($query) => $query
-                ->select(['id', 'instrument_id', 'ulid', 'code', 'label', 'points_possible', 'is_bonus', 'sequence'])
+                ->select(['id', 'instrument_id', 'instrument_group_id', 'ulid', 'code', 'label', 'points_possible', 'is_bonus', 'sequence'])
                 ->selectRaw("CASE WHEN criterion_note IS NOT NULL AND criterion_note <> '' THEN 1 ELSE 0 END AS has_criterion_note"),
             'items.domainAllocations' => fn ($query) => $query,
+            'groups' => fn ($query) => $query->select(['id', 'instrument_id', 'label', 'sequence']),
         ];
     }
 
@@ -1576,18 +1581,30 @@ class InstrumentController extends Controller
      * A estrutura de uma fonte de importação, e nada mais: nunca alunos, pontuações, comentários
      * nem resultados.
      *
+     * Com `$withGroups` (uma fonte da MESMA disciplina da turma de destino) vão também os grupos —
+     * nome e ordem — e, em cada questão, o `group_index` que a põe no seu grupo, como na edição.
+     * Copiar um elemento com grupos deixava de os ter: todas as questões caíam num só grupo sem nome.
+     * Os grupos chegam ao formulário como grupos novos; não levam identificador da fonte.
+     *
      * @param  array<mixed>  $validDomainIds  os ids dos domínios da turma de destino (InstrumentBuilder::domainsFor)
      * @return array<string, mixed>
      */
-    private function presentImportSource(Instrument $source, array $validDomainIds): array
+    private function presentImportSource(Instrument $source, array $validDomainIds, bool $withGroups = true): array
     {
+        $groups = $source->groups->values();
+        $groupIndexById = $groups->mapWithKeys(
+            fn (InstrumentGroup $group, int $index) => [$group->id => $index],
+        )->all();
+
         return [
             'ulid' => $source->ulid,
             'title' => $source->title,
             'applied_on' => $source->applied_on->toDateString(),
             'total_points' => $source->total_points === null ? null : (float) $source->total_points,
             'allow_bonus' => $source->allow_bonus,
+            ...($withGroups ? ['groups' => $groups->map(fn (InstrumentGroup $group) => ['label' => $group->label])->all()] : []),
             'items' => array_map(fn (InstrumentItem $item) => [
+                ...($withGroups ? ['group_index' => $groupIndexById[$item->instrument_group_id] ?? 0] : []),
                 // A nota da questão não vai aqui: com até 10 000 caracteres por questão e todas as
                 // fontes da disciplina, de todos os anos, a página de criar chegava a vários
                 // megabytes. Vai só a indicação de que existe; o texto lê-se ao importar

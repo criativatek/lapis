@@ -20,6 +20,7 @@ use App\Services\Import\Correction\MappedCorrectionGridParser;
 use App\Services\Import\Correction\RecanonicaliseImport;
 use App\Services\Import\Correction\ResolveLapisGrid;
 use App\Support\Assessment\EnrollmentNotAcceptingAssessmentsException;
+use App\Support\Assessment\ScoreExceedsMaximumException;
 use App\Support\Import\CorrectionImportException;
 use App\Support\Import\CorrectionImportTempStorage;
 use App\Support\Import\WithoutLeakingTheGrid;
@@ -348,7 +349,10 @@ class CorrectionImportController extends Controller
 
         try {
             $instrument = $this->importer->confirm($import, $this->user(), $request->boolean('skip_blocked_students'));
-        } catch (CorrectionImportException|EnrollmentNotAcceptingAssessmentsException $exception) {
+        } catch (CorrectionImportException|EnrollmentNotAcceptingAssessmentsException|ScoreExceedsMaximumException $exception) {
+            // A mark outside its question's range (above the cotação, or negative outside a
+            // deduction) refuses the whole import — RecordScores is the last line of defence —
+            // and the teacher is told which question, instead of an error page.
             return back()->withErrors(['confirm' => $exception->getMessage()]);
         }
 

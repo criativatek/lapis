@@ -57,6 +57,7 @@ class BuildAssessmentDataPlan
      * @param  ScaleResolution  $scaleResolution
      * @param  InstrumentTypeResolution  $instrumentTypeResolution
      * @param  list<string>  $recoverInstruments  ulids of the deleted elements the teacher chose to recover
+     * @param  array<int, array<string, mixed>>  $enrollmentsIn  the file's enrolments, for the student's number in the warnings
      * @return array{rows: array<string, array<int, array<string, mixed>>>}
      */
     public function build(
@@ -80,6 +81,7 @@ class BuildAssessmentDataPlan
         array $scaleResolution,
         array $instrumentTypeResolution,
         array $recoverInstruments = [],
+        array $enrollmentsIn = [],
     ): array {
         // Um elemento não entra incompleto: se um item dele usa um domínio ou uma escala que não vai existir no
         // destino, fica de fora o elemento inteiro, com o motivo nele.
@@ -101,6 +103,7 @@ class BuildAssessmentDataPlan
         $itemDomainAllocationRows = $this->classifyItemDomainAllocations($itemDomainAllocationsIn, $instrumentItemsByUlid, $domainsByUlid);
 
         $studentItemScoreRows = $this->classifyStudentItemScores($studentItemScoresIn, $destination, $instrumentItemsByUlid, $enrollmentsByUlid, $scaleResolution, $actor);
+        $studentItemScoreRows = $this->warnAboutHistoricalNegativeMarks($studentItemScoreRows, $studentItemScoresIn, $instrumentsIn, $instrumentItemsIn, $enrollmentsIn);
 
         $classificationRows = $this->classifyClassifications($classificationsIn, $destination, $enrollmentsByUlid, $periodsByUlid, $profileVersionsByUlid, $scaleResolution, $actor);
 
@@ -524,8 +527,12 @@ class BuildAssessmentDataPlan
         $existingBonusIds = $itemIds->isEmpty()
             ? collect()
             : InstrumentItem::query()->where('organization_id', $destination->getKey())->whereIn('id', $itemIds)->where('is_bonus', true)->pluck('id');
+        // The deductions among them (bonus, cotação 0): the only items a negative mark is restored on.
+        $existingDeductionIds = $itemIds->isEmpty()
+            ? collect()
+            : InstrumentItem::query()->where('organization_id', $destination->getKey())->whereIn('id', $itemIds)->where('is_bonus', true)->where('points_possible', 0)->pluck('id');
 
-        return collect($scoresIn)->map(function (array $row) use ($itemsByUlid, $enrollmentsByUlid, $scaleResolution, $actor, $existing, $existingBonusIds): array {
+        return collect($scoresIn)->map(function (array $row) use ($itemsByUlid, $enrollmentsByUlid, $scaleResolution, $actor, $existing, $existingBonusIds, $existingDeductionIds): array {
             $item = $itemsByUlid->get($row['item_ulid']);
 
             if ($this->isDeleted($item)) {
@@ -549,6 +556,18 @@ class BuildAssessmentDataPlan
 
                     return ['classification' => $diverges ? 'conflict' : 'existing', 'reason' => $diverges ? $this->conflictReason() : null];
                 }
+            }
+
+            // A negative mark outside a deduction (InstrumentItem::takesNegativeMarks()) is refused when
+            // it is typed or changed, not when it is history: the restore puts back what was there, so a
+            // completed element keeps every cell and the student's result stays the same. The preview
+            // says so (warnAboutHistoricalNegativeMarks).
+            $negativeOutsideDeduction = false;
+
+            if ($row['result_state'] === ResultState::Assessed->value && is_numeric($row['points_earned']) && (float) $row['points_earned'] < 0) {
+                $negativeOutsideDeduction = ! ($item['classification'] === 'new'
+                    ? InstrumentItem::shapeTakesNegativeMarks((bool) ($item['is_bonus'] ?? false), $item['points_possible'] ?? null)
+                    : $existingDeductionIds->contains($item['existing_id']));
             }
 
             $scaleLevel = $this->resolveScaleLevelRef($row['scale_level'], $scaleResolution);
@@ -581,9 +600,51 @@ class BuildAssessmentDataPlan
                 'classification' => 'new', 'reason' => $reason, 'item_ulid' => $row['item_ulid'], 'enrollment_ulid' => $row['enrollment_ulid'],
                 'result_state' => $row['result_state'], 'points_earned' => $row['points_earned'], 'scale_level' => $row['scale_level'],
                 'state_reason' => $stateReason, 'bonus_marker_dropped' => $markerDropped, 'assessed_at' => $row['assessed_at'],
+                'negative_outside_deduction' => $negativeOutsideDeduction,
                 'assessed_by' => $this->resolveAuthor($row['assessed_by_email'], $actor),
             ];
         })->values()->all();
+    }
+
+    /**
+     * The historical negative marks outside a deduction that the restore puts back as they were: one
+     * warning per cell, with neutral labels — the element, the question and the student's number,
+     * never a name — so the teacher can find them. Read from the file itself, which is what carries
+     * the element's title and the student's number.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @param  array<int, array<string, mixed>>  $scoresIn
+     * @param  array<int, array<string, mixed>>  $instrumentsIn
+     * @param  array<int, array<string, mixed>>  $itemsIn
+     * @param  array<int, array<string, mixed>>  $enrollmentsIn
+     * @return array<int, array<string, mixed>>
+     */
+    private function warnAboutHistoricalNegativeMarks(array $rows, array $scoresIn, array $instrumentsIn, array $itemsIn, array $enrollmentsIn): array
+    {
+        $titles = collect($instrumentsIn)->filter(fn (array $row): bool => is_string($row['ulid'] ?? null))->mapWithKeys(fn (array $row): array => [$row['ulid'] => (string) ($row['title'] ?? '')]);
+        $items = collect($itemsIn)->filter(fn (array $row): bool => is_string($row['ulid'] ?? null))->keyBy('ulid');
+        $numbers = collect($enrollmentsIn)->filter(fn (array $row): bool => is_string($row['ulid'] ?? null))->mapWithKeys(fn (array $row): array => [$row['ulid'] => $row['class_number'] ?? null]);
+
+        foreach ($rows as $index => $row) {
+            // An internal marker of this plan only: the rows keep their usual shape.
+            unset($rows[$index]['negative_outside_deduction']);
+
+            if (($row['negative_outside_deduction'] ?? false) !== true || $row['classification'] !== 'new') {
+                continue;
+            }
+
+            $source = $scoresIn[$index] ?? [];
+            $item = $items->get((string) ($source['item_ulid'] ?? ''));
+            $number = $numbers->get((string) ($source['enrollment_ulid'] ?? ''));
+
+            $rows[$index]['warning'] = $this->t('Nota negativa fora de um desconto, restaurada como estava: «:instrument», questão :item, aluno n.º :number.', [
+                'instrument' => (string) $titles->get((string) ($item['instrument_ulid'] ?? ''), '—'),
+                'item' => (string) ($item['code'] ?? '—'),
+                'number' => $number === null ? '—' : (string) $number,
+            ]);
+        }
+
+        return $rows;
     }
 
     /**

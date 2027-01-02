@@ -125,6 +125,9 @@ type ImportableInstrument = {
     applied_on: string;
     total_points: number | null;
     allow_bonus: boolean;
+    // The source's groups (name and order), with each question's `group_index` pointing into this
+    // list. Only for a source of the same subject; absent, every question lands in one unnamed group.
+    groups?: Array<{ label: string | null }>;
     items: ImportableItemRow[];
 };
 
@@ -709,13 +712,21 @@ function applyImportedTemplate(): void {
     form.title = source.title;
     form.total_points = source.total_points ?? 0;
     form.allow_bonus = source.allow_bonus;
-    // The source sends no groups, so every imported question lands in group 0:
-    // keep exactly one unnamed group rather than leaving orphans behind.
-    form.groups = [{ label: '' }];
+    // The source's groups come along (name, order and which questions sit in each), as new groups of
+    // this instrument. A source without them — another subject, another account — puts every question
+    // in one unnamed group, never leaving orphans behind.
+    const importedGroups = source.groups?.length ? source.groups : [{ label: null }];
+    form.groups = importedGroups.map((group) => ({ label: group.label ?? '' }));
     form.items = source.items.map((item) => {
         const uiItem = wireToUiItem({ ...item, criterion_note: '' });
+        const groupIndex = item.group_index ?? 0;
 
-        return { ...uiItem, ulid: undefined, has_scores: undefined, group_index: 0 };
+        return {
+            ...uiItem,
+            ulid: undefined,
+            has_scores: undefined,
+            group_index: groupIndex >= 0 && groupIndex < importedGroups.length ? groupIndex : 0,
+        };
     });
 
     // A previous import's notes must never land in this one.
@@ -783,8 +794,9 @@ function applyImportedTemplate(): void {
             'Algumas questões avaliavam domínios que esta turma não tem; reveja a distribuição na criação avançada.';
     } else if (!canUseQuickMode.value) {
         creationMode.value = 'detailed';
-        importNote.value =
-            'Importado. Este elemento tem bónus ou numeração própria, por isso continua na criação avançada.';
+        importNote.value = groupsVisible.value
+            ? 'Importado com os grupos do original, por isso continua na criação avançada.'
+            : 'Importado. Este elemento tem bónus ou numeração própria, por isso continua na criação avançada.';
     }
 
     withRenamed();

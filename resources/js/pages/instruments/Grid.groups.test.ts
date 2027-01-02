@@ -265,3 +265,83 @@ describe('instruments/Grid — menções indicativas e cores', () => {
         expect(cell.text().replace(/\s+/g, '').startsWith('82/100')).toBe(true);
     });
 });
+
+describe('instruments/Grid — subtotal com uma questão «Não aplicável»', () => {
+    // Dois grupos: «Leitura» (Q1 10 + Q2 10) e a composta «Q6» por parâmetros (P1 4 + P2 8 + P3 4 + P4 4 = 20).
+    const naGroups = [{ ulid: 'g0', label: 'Leitura' }, { ulid: 'g1', label: 'Q6' }];
+    const naItems = [10, 10, 4, 8, 4, 4].map((points, index) => ({
+        id: 200 + index,
+        group_index: index < 2 ? 0 : 1,
+        code: index < 2 ? `Q${index + 1}` : `P${index - 1}`,
+        label: null,
+        points_possible: points,
+        is_bonus: false,
+        domains: [],
+    }));
+    const cell = (enrollment: number, itemIndex: number, state: string, points: number | null) => ({
+        enrollment_id: enrollment,
+        instrument_item_id: 200 + itemIndex,
+        result_state: state,
+        points_earned: points,
+        state_reason: null,
+        lock_version: 1,
+    });
+    const states = [
+        { value: 'pending', label: 'Por avaliar', carries_value: false, resolves: false },
+        { value: 'assessed', label: 'Classificado', carries_value: true, resolves: true },
+        { value: 'not_applicable', label: 'Não aplicável', carries_value: false, resolves: true },
+    ];
+    // P1 é «Não aplicável»: o motor conta 13 sobre 16 (81,25 %), não 13 sobre 20 (65 %).
+    const withNa = [cell(1, 0, 'assessed', 8), cell(1, 1, 'assessed', 9), cell(1, 2, 'not_applicable', null), cell(1, 3, 'assessed', 6), cell(1, 4, 'assessed', 4), cell(1, 5, 'assessed', 3)];
+
+    function buildNa(scores: ReturnType<typeof cell>[], items: typeof naItems = naItems) {
+        return build({ groups: naGroups, items, scores, points: serverPointsFixture(items, scores), states, scaleBands });
+    }
+
+    it('mostra a cotação que o motor conta (13/16 · 81,2 %) e diz à vista sobre quanto é, sem confirmação', () => {
+        const wrapper = buildNa(withNa);
+        const subtotal = wrapper.findAll('tbody tr')[0].findAll('[data-testid="subtotal-cell"]')[1];
+
+        expect(flat(subtotal.text())).toContain('13/16 · 81,2 %');
+        expect(subtotal.text()).not.toContain('/20');
+        expect(subtotal.text()).not.toContain('65');
+        const note = subtotal.get('[data-testid="subtotal-effective-note"]');
+        // A mesma formulação do total, e basta sem o `title` (ecrã tátil).
+        expect(note.text()).toBe('sobre 16 pts avaliados (de 20)');
+        expect(note.classes()).toContain('whitespace-normal');
+        expect(note.attributes('title')).toContain('«Q6»');
+        expect(note.attributes('title')).toContain('Não aplicável');
+        // O aviso é passivo: nada a confirmar, e a base já está no denominador — sem repetir a nota.
+        expect(subtotal.find('button').exists()).toBe(false);
+        expect(subtotal.find('[data-testid="subtotal-percent-note"]').exists()).toBe(false);
+    });
+
+    it('sem «Não aplicável» o subtotal fica como sempre, sem aviso', () => {
+        const full = withNa.map((entry) => (entry.result_state === 'not_applicable' ? cell(1, 2, 'assessed', 2) : entry));
+        const wrapper = buildNa(full);
+        const subtotal = wrapper.findAll('tbody tr')[0].findAll('[data-testid="subtotal-cell"]')[1];
+
+        expect(flat(subtotal.text())).toContain('15/20 · 75,0 %');
+        expect(subtotal.find('[data-testid="subtotal-effective-note"]').exists()).toBe(false);
+        // O outro grupo nunca teve nada fora do denominador.
+        expect(wrapper.findAll('tbody tr')[0].findAll('[data-testid="subtotal-cell"]')[0].find('[data-testid="subtotal-effective-note"]').exists()).toBe(false);
+    });
+
+    it('com o grupo ainda por corrigir não antecipa a cotação: fica a do grupo', () => {
+        const partial = withNa.map((entry) => (entry.instrument_item_id === 205 ? cell(1, 5, 'pending', null) : entry));
+        const wrapper = buildNa(partial);
+        const subtotal = wrapper.findAll('tbody tr')[0].findAll('[data-testid="subtotal-cell"]')[1];
+
+        expect(subtotal.text().replace(/\s+/g, '').startsWith('10/20')).toBe(true);
+        expect(subtotal.find('[data-testid="subtotal-effective-note"]').exists()).toBe(false);
+    });
+
+    it('um bónus por avaliar no grupo não faz voltar o 13/20', () => {
+        const withBonus = [...naItems, { id: 206, group_index: 1, code: 'B', label: null, points_possible: 2, is_bonus: true, domains: [] }];
+        const wrapper = buildNa([...withNa, cell(1, 6, 'pending', null)], withBonus);
+        const subtotal = wrapper.findAll('tbody tr')[0].findAll('[data-testid="subtotal-cell"]')[1];
+
+        expect(subtotal.text().replace(/\s+/g, '').startsWith('13/16')).toBe(true);
+        expect(subtotal.get('[data-testid="subtotal-effective-note"]').text()).toBe('sobre 16 pts avaliados (de 20)');
+    });
+});

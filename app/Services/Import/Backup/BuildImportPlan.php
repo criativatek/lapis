@@ -333,6 +333,7 @@ class BuildImportPlan
             $structure['scaleResolution'],
             $structure['instrumentTypeResolution'],
             $recover['instruments'] ?? [],
+            $enrollmentsIn,
         );
 
         $records = $this->recordsPlan->build(

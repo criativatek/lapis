@@ -444,6 +444,53 @@ class InstrumentBuilderTest extends TestCase
     }
 
     #[Test]
+    public function a_deduction_with_negative_marks_cannot_stop_being_a_deduction(): void
+    {
+        $this->inTenant(function (): void {
+            $class = $this->schoolClass();
+            $instrument = app(InstrumentBuilder::class)->create($class, $this->attributes($class), [
+                ['code' => 'Q1', 'points_possible' => 100],
+                ['code' => 'D', 'points_possible' => 0, 'is_bonus' => true],
+            ]);
+            [$q1, $deduction] = $instrument->items()->orderBy('sequence')->get()->all();
+            $enrollment = Enrollment::factory()->recycle($this->organization)->create(['class_id' => $class->id]);
+            StudentItemScore::factory()->recycle($this->organization)->create([
+                'instrument_id' => $instrument->id,
+                'instrument_item_id' => $deduction->id,
+                'enrollment_id' => $enrollment->id,
+                'result_state' => 'assessed',
+                'points_earned' => -2.5,
+            ]);
+
+            foreach ([['points_possible' => 5, 'is_bonus' => true], ['points_possible' => 0, 'is_bonus' => false]] as $shape) {
+                try {
+                    app(InstrumentBuilder::class)->update($instrument, $this->attributes($class), [
+                        ['ulid' => $q1->ulid, 'code' => 'Q1', 'points_possible' => 100],
+                        ['ulid' => $deduction->ulid, 'code' => 'D', ...$shape],
+                    ]);
+                    $this->fail('Um desconto com notas negativas deixou de ser um desconto.');
+                } catch (InstrumentValidationException $exception) {
+                    $this->assertSame(
+                        'A questão D tem notas negativas lançadas (a mais baixa é -2,5). Só uma questão de bónus com cotação 0 aceita valores negativos: para mudar a cotação ou o bónus desta questão, corrija primeiro essas notas na grelha.',
+                        $exception->getMessage(),
+                    );
+                }
+            }
+
+            $deduction->refresh();
+            $this->assertTrue($deduction->is_bonus);
+            $this->assertSame('0.0000', $deduction->points_possible);
+
+            // Sem mudar a forma, o resto do elemento continua editável.
+            app(InstrumentBuilder::class)->update($instrument, $this->attributes($class, ['title' => 'Outro título']), [
+                ['ulid' => $q1->ulid, 'code' => 'Q1', 'points_possible' => 100],
+                ['ulid' => $deduction->ulid, 'code' => 'D', 'points_possible' => 0, 'is_bonus' => true],
+            ]);
+            $this->assertSame('Outro título', $instrument->refresh()->title);
+        });
+    }
+
+    #[Test]
     public function clearing_points_possible_on_a_scored_item_is_rejected_and_nothing_changes(): void
     {
         $this->inTenant(function (): void {

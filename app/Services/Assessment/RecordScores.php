@@ -70,7 +70,7 @@ class RecordScores
                 throw CorrectionWorkflowException::notReadyForScoring($locked->status->label());
             }
 
-            $this->guardAgainstScoresAboveMaximum($locked, $cells);
+            $this->guardAgainstScoresOutsideTheirRange($locked, $cells);
 
             $written = 0;
             $created = 0;
@@ -231,11 +231,18 @@ class RecordScores
      * excuses an item from the denominator (§4.2), it never raises what a
      * single question can itself be worth.
      *
+     * And zero is the floor, except on a deduction (a bonus item with cotação
+     * 0, InstrumentItem::takesNegativeMarks()), the one item a negative mark
+     * exists for. The request only says «numeric» and the database has no
+     * CHECK on the sign, so this is the barrier for every path that writes a
+     * score through here: the grid, the grid import and the restore with
+     * replacement.
+     *
      * @param  list<array{enrollment_id: int, instrument_item_id: int, result_state: string, lock_version?: int, points_earned?: float|null, scale_level_id?: int|null, state_reason?: string|null}>  $cells
      */
-    protected function guardAgainstScoresAboveMaximum(Instrument $instrument, array $cells): void
+    protected function guardAgainstScoresOutsideTheirRange(Instrument $instrument, array $cells): void
     {
-        $itemsById = $instrument->items()->get(['id', 'code', 'points_possible'])->keyBy('id');
+        $itemsById = $instrument->items()->get(['id', 'code', 'points_possible', 'is_bonus'])->keyBy('id');
 
         foreach ($cells as $cell) {
             $state = ResultState::from($cell['result_state']);
@@ -247,12 +254,20 @@ class RecordScores
 
             $item = $itemsById->get($cell['instrument_item_id']);
 
-            if ($item !== null && (float) $pointsEarned > (float) $item->points_possible) {
+            if ($item === null) {
+                continue;
+            }
+
+            if ((float) $pointsEarned > (float) $item->points_possible) {
                 throw ScoreExceedsMaximumException::make(
                     $item->code,
                     (string) $pointsEarned,
                     (string) $item->points_possible,
                 );
+            }
+
+            if ((float) $pointsEarned < 0 && ! $item->takesNegativeMarks()) {
+                throw ScoreExceedsMaximumException::belowZero($item->code, (string) $pointsEarned);
             }
         }
     }
