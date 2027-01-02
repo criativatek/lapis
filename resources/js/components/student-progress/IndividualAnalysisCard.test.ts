@@ -43,6 +43,7 @@ const evidence = {
             applied_on: '2026-10-02',
             value: '61',
             codes: [`Q${index + 1}`],
+            result: '61,0 %, no nível positivo',
             same_name_elsewhere: index === 0,
             sent: index === 0,
             name,
@@ -61,6 +62,8 @@ const evidence = {
     reach: 'Há um elemento com resultado: só é possível uma leitura descritiva desse elemento.',
     has_evidence: true,
     scope: 'Todo o ano, todos os domínios, sem média da turma',
+    selection: 'a',
+    fits: true,
 };
 
 function panel(over: Partial<IndividualAnalysisPanel> = {}): IndividualAnalysisPanel {
@@ -74,7 +77,8 @@ function panel(over: Partial<IndividualAnalysisPanel> = {}): IndividualAnalysisP
             { ulid: 'p2', label: '2.º Semestre' },
         ],
         domains: [],
-        choice: { period: '', domains: [], with_class: false, learnings: [] },
+        choice: { period: '', domains: [], with_class: false, learnings: [], without_learnings: false },
+        max_learnings: 30,
         preview: evidence,
         result: null,
         error: null,
@@ -108,7 +112,7 @@ describe('IndividualAnalysisCard', () => {
 
         await card.get('[data-test="individual-analysis-run"]').trigger('click');
 
-        expect(post).toHaveBeenCalledWith('/analise', { period: null, domains: [], with_class: false, learnings: [] }, expect.anything());
+        expect(post).toHaveBeenCalledWith('/analise', { period: null, domains: [], with_class: false, learnings: [], without_learnings: false }, expect.anything());
     });
 
     it('asks the server to describe a new choice, without asking the engine', async () => {
@@ -123,7 +127,7 @@ describe('IndividualAnalysisCard', () => {
             expect.objectContaining({
                 only: ['individualAnalysis'],
                 replace: true,
-                data: { analise_periodo: 'p2', analise_dominios: '', analise_turma: '0', analise_aprendizagens: '' },
+                data: { analise_periodo: 'p2', analise_dominios: '', analise_turma: '0', analise_aprendizagens: '', analise_sem_aprendizagens: '0' },
             }),
         );
 
@@ -276,7 +280,7 @@ describe('IndividualAnalysisCard', () => {
 
         expect(card.find('[data-test="individual-analysis-preview"]').exists()).toBe(false);
 
-        await card.setProps({ panel: panel({ result: reading, preview: { ...evidence, scope: 'Todo o ano, Álgebra, sem média da turma' } }) });
+        await card.setProps({ panel: panel({ result: reading, preview: { ...evidence, scope: 'Todo o ano, Álgebra, sem média da turma', selection: 'c' } }) });
 
         expect(card.find('[data-test="individual-analysis-preview"]').exists()).toBe(true);
     });
@@ -294,8 +298,9 @@ describe('IndividualAnalysisCard', () => {
         // A marked zero is a result; an absence is said, never shown as a number.
         expect(table.text()).toContain('0 de 5');
         expect(table.text()).toContain('Ausente');
-        expect(table.text()).toContain('não confirmada como a mesma aprendizagem');
-        expect(table.text()).toContain('Não entra no pedido à IA.');
+        expect(table.text()).toContain('Igual noutro elemento, não confirmada como a mesma.');
+        expect(table.text()).toContain('61,0 %, no nível positivo');
+        expect(table.text()).toContain('Não entra no pedido.');
         expect(table.get('a').attributes()).toMatchObject({ href: '/instruments/01ELEMENTO', target: '_blank' });
     });
 
@@ -312,5 +317,42 @@ describe('IndividualAnalysisCard', () => {
         await box.setValue(true);
 
         expect(reload).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ analise_aprendizagens: 'k1' }) }));
+    });
+
+    it('counts the chosen learnings, stops at the ceiling and clears the choice', async () => {
+        const card = mountCard(panel({ max_learnings: 1 }));
+
+        await card.get('input[type="checkbox"][value="k0"]').setValue(true);
+
+        expect(card.get('[data-test="individual-analysis-learning-count"]').text()).toContain('Escolhidas: 1. Máximo: 1.');
+        expect(card.get('input[type="checkbox"][value="k1"]').attributes('disabled')).toBeDefined();
+
+        await card.get('[data-test="individual-analysis-learning-count"] button').trigger('click');
+
+        expect(card.get('[data-test="individual-analysis-learning-count"]').text()).toContain('Escolhidas: 0. Máximo: 1.');
+    });
+
+    it('drops a chosen learning the new selection no longer has', async () => {
+        const card = mountCard(panel());
+        await card.get('input[type="checkbox"][value="k1"]').setValue(true);
+        const asked = reload.mock.calls.length;
+
+        await card.setProps({ panel: panel({ preview: { ...evidence, table: { ...evidence.table, learnings: [evidence.table.learnings[0]] } } }) });
+
+        expect(card.get('[data-test="individual-analysis-learning-count"]').text()).toContain('Escolhidas: 0. Máximo: 30.');
+        expect(reload.mock.calls.length).toBe(asked);
+    });
+
+    it('says before the click that a selection does not fit, and offers no button', () => {
+        const card = mountCard(panel({ preview: { ...evidence, fits: false } }));
+
+        expect(card.get('[data-test="individual-analysis-too-big"]').text()).toContain('demasiados dados');
+        expect(card.find('[data-test="individual-analysis-run"]').exists()).toBe(false);
+    });
+
+    it('shows the other choice beside a reading even when both are worded alike', () => {
+        const card = mountCard(panel({ result: reading, preview: { ...evidence, selection: 'b' } }));
+
+        expect(card.find('[data-test="individual-analysis-preview"]').exists()).toBe(true);
     });
 });

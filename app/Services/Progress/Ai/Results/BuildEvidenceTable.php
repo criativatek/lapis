@@ -183,7 +183,10 @@ class BuildEvidenceTable
         $lines = [];
 
         foreach ($byDomain as $id => $group) {
-            if (isset($domains[$id]) && ($group['occasions'] ?? []) !== []) {
+            // A domain that was not chosen is only seen in the elements of the chosen ones: half a
+            // picture, so nothing is said about it.
+            if (isset($domains[$id]) && ($group['occasions'] ?? []) !== []
+                && ($domainUlids === [] || in_array($domains[$id]['ulid'], $domainUlids, true))) {
                 $lines[] = $this->line($domains[$id]['name'], $group);
             }
         }

@@ -72,6 +72,10 @@ O encerramento anonimiza a organização real como sempre e limpa também a de e
 
 Um efeito a conhecer: a eliminação imediata de uma conta sem dados (`DeleteUserAccount`, e «apagar» no Backoffice) é recusada enquanto existir uma organização de ensaio, porque esta tem dados. O encerramento normal funciona.
 
-## Reverter
+## Reverter a versão
 
-Reverter a versão é só de código **depois de retirar a organização** (`retire`): o código anterior não conhece a marca e tratá-la-ia como uma organização pessoal comum. A migração é reversível, mas o `down()` apaga a marca e deixa os dados.
+**Antes** de repor código anterior a esta versão: `lapis:pilot-sandbox:retire --operator=<id> --apply`, um id de cada vez, e confirmar com `verify` (`retirada=1`). Sem isto a pessoa continua a ver a organização no seletor, e o código anterior trata-a como uma organização comum.
+
+O que o `retire` **não** resolve: tira só a pertença. O código anterior continua a encontrar a organização pelo dono no encerramento de conta, na eliminação e nas contas comerciais (aparece como conta de teste com plano Pro). Enquanto a reversão durar, não encerrar nem eliminar a conta dessa pessoa sem confirmar sobre qual organização a operação vai agir.
+
+A migração fica: o código anterior ignora a coluna. Não correr `migrate:rollback` (o `down()` apaga a marca e deixa os dados, que passariam a parecer reais).

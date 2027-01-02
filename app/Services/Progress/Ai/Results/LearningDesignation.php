@@ -39,7 +39,8 @@ final class LearningDesignation
             return null;
         }
 
-        // Only what still looks like the imported question: a teacher who replaced it wrote content.
+        // In such an export only what still LOOKS like the question is left out (it ends in «?» or «…»,
+        // or opens with the option's letter): a teacher who replaced it wrote content.
         if ($questionText && preg_match('/(\?|…|\.\.\.)$|^[a-z0-9]{1,3}[.)]\s/iu', $label) === 1) {
             return null;
         }

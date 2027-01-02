@@ -5,6 +5,7 @@ namespace App\Services\Ai\Gateway;
 use App\Models\SchoolClass;
 use App\Models\StudentIdentity;
 use App\Models\User;
+use App\Policies\SchoolClassPolicy;
 use App\Support\InternalDemo\InternalDemo;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,8 @@ use Illuminate\Support\Facades\Auth;
  *
  * FICTITIOUS STUDENTS UNLESS SAID OTHERWISE. Without `real_data`, a class is
  * allowed only when every student in it is named as the demonstration names
- * them; one real name and the class is refused.
+ * them, with no photograph, birth date or school number; one that is not and
+ * the class is refused. With `real_data`, only classes the person teaches.
  *
  * THE PERSON'S OWN SANDBOX (`PilotSandbox`) needs no organization id in the
  * list, and `real_data` never applies to it.
@@ -30,6 +32,33 @@ use Illuminate\Support\Facades\Auth;
 class AiPilot
 {
     public function allows(SchoolClass $class): bool
+    {
+        if (! $this->admitsPerson()) {
+            return false;
+        }
+
+        $tenancy = app(CurrentOrganization::class);
+
+        if ((int) $class->organization_id !== (int) $tenancy->id()) {
+            return false;
+        }
+
+        // The sandbox never takes real data, say `real_data` what it may.
+        if (! $tenancy->get()->isPilotSandbox() && config('lapis.ai.pilot.real_data') === true) {
+            /** @var User $user */
+            $user = Auth::user();
+
+            return app(SchoolClassPolicy::class)->requestAiReading($user, $class);
+        }
+
+        return $this->onlyFictitious($class);
+    }
+
+    /**
+     * The person and the organization, without a class yet: what lets the
+     * capability be seen as open to them, and to nobody else.
+     */
+    public function admitsPerson(): bool
     {
         if (config('lapis.ai.pilot.enabled') !== true) {
             return false;
@@ -47,19 +76,14 @@ class AiPilot
         $organization = $tenancy->get();
 
         if (! $this->listed('user_ids', (int) $user->getKey())
-            || (int) $organization->owner_id !== (int) $user->getKey()
-            || (int) $class->organization_id !== (int) $organization->getKey()) {
+            || (int) $organization->owner_id !== (int) $user->getKey()) {
             return false;
         }
 
-        // A organização de ensaio da própria pessoa não precisa de estar na lista, e nunca aceita
-        // dados reais, diga `real_data` o que disser (`PilotSandbox`).
-        if ($organization->isPilotSandbox()) {
-            return (int) $organization->sandbox_of_user_id === (int) $user->getKey() && $this->onlyFictitious($class);
-        }
-
-        return $this->listed('organization_ids', (int) $organization->getKey())
-            && (config('lapis.ai.pilot.real_data') === true || $this->onlyFictitious($class));
+        // The person's own sandbox, or an organization named in the list.
+        return $organization->isPilotSandbox()
+            ? (int) $organization->sandbox_of_user_id === (int) $user->getKey()
+            : $this->listed('organization_ids', (int) $organization->getKey());
     }
 
     private function listed(string $key, int $id): bool
@@ -69,14 +93,21 @@ class AiPilot
         return in_array((string) $id, $ids, true);
     }
 
-    /** Names are encrypted: they are read through the model, inside the tenant. */
+    /**
+     * The demonstration's own rule for a fictitious student: the name, and no
+     * photograph, birth date or school number. Read through the model, inside
+     * the tenant.
+     */
     private function onlyFictitious(SchoolClass $class): bool
     {
         $students = $class->enrollments()->pluck('student_id');
-        $names = StudentIdentity::query()->whereIn('student_id', $students)->pluck('display_name');
+        $identities = StudentIdentity::query()->whereIn('student_id', $students)->get();
 
-        return $names->isNotEmpty()
-            && $names->count() === $students->unique()->count()
-            && $names->every(fn (mixed $name): bool => preg_match(InternalDemo::FICTITIOUS_STUDENT, (string) $name) === 1);
+        return $identities->isNotEmpty()
+            && $identities->count() === $students->unique()->count()
+            && $identities->every(fn (StudentIdentity $identity): bool => preg_match(InternalDemo::FICTITIOUS_STUDENT, (string) $identity->display_name) === 1
+                && $identity->photo_path === null
+                && $identity->birth_date === null
+                && ($identity->school_number === null || $identity->school_number === ''));
     }
 }

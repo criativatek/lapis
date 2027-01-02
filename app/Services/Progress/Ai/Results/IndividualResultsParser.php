@@ -57,7 +57,10 @@ class IndividualResultsParser
     private const TREND = '/\b(tend[eê]ncia|consistente\w*|de forma cont[ií]nua|sempre a (subir|descer))\b/iu';
 
     /** Refused when the elements go up and down, whatever the moments show. */
-    private const UNBROKEN = '/\b((progress[aã]o|evolu[cç][aã]o|melhoria|subida) cont[ií]nua|de forma cont[ií]nua|continuamente|sempre a (subir|melhorar))\b/iu';
+    private const UNBROKEN = '/\b((progress[aã]o|evolu[cç][aã]o|melhoria|subida|trajet[oó]ria)( \p{L}+)? (cont[ií]nua|constante|progressiva|sustentada|ininterrupta)|de forma (cont[ií]nua|constante|progressiva|sustentada)|continuamente|constantemente|progressivamente|sem interrup[cç][oõ]es|sempre (a (subir|melhorar|crescer)|positiv[oa]|em crescimento))\b/iu';
+
+    /** «Não mostram uma progressão contínua num só sentido» denies one, in the words the limitation uses. */
+    private const NOT_UNBROKEN = '/\bn[aã]o\b[^.,;:]{0,30}?\b(mostra\w*|revela\w*|indica\w*|h[aá]|existe\w*|se trata de|se observa\w*)\b[^.,;:]{0,20}?\b(progress[aã]o|evolu[cç][aã]o|melhoria|subida)\s+(cont[ií]nua|constante|progressiva|sustentada)(\s+num s[oó] sentido)?/iu';
 
     /** In a suggestion, what only the class figure may speak of. */
     private const CLASS_COMPARISON = '/(m[eé]dia d[ao] turma|(acima|abaixo|ao n[ií]vel) d[ao]s? (turma|colegas))/iu';
@@ -621,7 +624,7 @@ class IndividualResultsParser
         }
 
         // What is left once the pieces that deny a change are set aside: everything else is a claim.
-        $claims = (string) preg_replace([self::DENIED, self::MISSING], ' ', $sentence);
+        $claims = (string) preg_replace([self::DENIED, self::MISSING, self::NOT_UNBROKEN], ' ', $sentence);
 
         if ($descriptive) {
             if (preg_match(self::CLASSMATES, $sentence) === 1
@@ -629,7 +632,8 @@ class IndividualResultsParser
                 || (! $evidence->allowsTrend() && preg_match(self::TREND, $claims) === 1)
                 || ($evidence->oscillates && preg_match(self::UNBROKEN, $claims) === 1)
                 // A learning is read inside one element: it has no «before» to have changed from.
-                || (preg_match('/\bAprendizagem \d+/iu', $claims) === 1 && preg_match(self::CHANGE, $claims) === 1)
+                || (preg_match('/\bAprendizage(m|ns)\s+\d+/iu', $claims) === 1
+                    && (preg_match(self::CHANGE, $claims) === 1 || preg_match(self::RISE, $claims) === 1 || preg_match(self::FALL, $claims) === 1))
                 || (! $evidence->mentionsClass() && preg_match('/\bturma\b/iu', $sentence) === 1)
                 || ! self::coherent($claims, $evidence)
                 || ! self::attributed($sentence, $evidence)) {
