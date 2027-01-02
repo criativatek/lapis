@@ -15,17 +15,19 @@ final readonly class IndividualResultsAnalysis
      * @param  array<string, list<array{subject: string, template: ClaimTemplate, facts: list<string>}>>  $sections  by `AnalysisSection` value
      * @param  list<array<string, mixed>>  $strategies
      * @param  int  $withheld  claims and suggestions removed because the facts or the rules did not allow them
+     * @param  int  $overLimit  left out only because a section shows so many
      */
     public function __construct(
         public array $sections,
         public array $strategies,
         public int $withheld,
+        public int $overLimit = 0,
     ) {}
 
     /**
      * The reading in the teacher's words.
      *
-     * @return array{sections: list<array{key: string, title: string, lines: list<array{text: string, facts: list<string>}>}>, strategies: list<array<string, mixed>>, checks: list<string>, withheld: int}
+     * @return array{sections: list<array{key: string, title: string, lines: list<array{text: string, facts: list<string>}>}>, strategies: list<array<string, mixed>>, checks: list<string>, withheld: int, over_limit: int}
      */
     public function toScreen(ResultsEvidence $evidence): array
     {
@@ -42,12 +44,24 @@ final readonly class IndividualResultsAnalysis
 
                 if (in_array($section, [AnalysisSection::Consolidate, AnalysisSection::Progress], true) || ! isset($shown[$key])) {
                     $shown[$key] = true;
-                    $lines[] = ['text' => $evidence->reveal($this->sentence($line, $evidence)), 'facts' => $line['facts']];
+                    $lines[] = [
+                        'subject' => $line['subject'],
+                        'moved' => in_array($line['template'], [ClaimTemplate::Progressed, ClaimTemplate::Declined], true),
+                        'text' => $this->sentence($line, $evidence),
+                        'facts' => $this->basis($line, $evidence),
+                    ];
                 }
             }
 
+            if ($section === AnalysisSection::Consolidate) {
+                $lines = $this->bySubject($lines);
+            }
+
             if ($lines !== []) {
-                $sections[] = ['key' => $section->value, 'title' => $section->title(), 'lines' => $lines];
+                $sections[] = ['key' => $section->value, 'title' => $section->title(), 'lines' => array_map(
+                    fn (array $line): array => ['text' => $evidence->reveal($line['text']), 'facts' => $line['facts']],
+                    $lines,
+                )];
             }
         }
 
@@ -73,7 +87,50 @@ final readonly class IndividualResultsAnalysis
                 $strategies,
             ))),
             'withheld' => $this->withheld,
+            'over_limit' => $this->overLimit,
         ];
+    }
+
+    /**
+     * A movement rests on every step of the subject's line, not only the one the engine cited: the
+     * figure said is the whole line's.
+     *
+     * @param  array{subject: string, template: ClaimTemplate, facts: list<string>}  $line
+     * @return list<string>
+     */
+    private function basis(array $line, ResultsEvidence $evidence): array
+    {
+        return in_array($line['template'], [ClaimTemplate::Progressed, ClaimTemplate::Declined], true)
+            ? array_values(array_unique([...$line['facts'], ...$evidence->movementFacts($line['subject'])]))
+            : $line['facts'];
+    }
+
+    /**
+     * One line per subject: what moved and what to do about it, together.
+     *
+     * @param  list<array{subject: string, moved: bool, text: string, facts: list<string>}>  $lines
+     * @return list<array{subject: string, moved: bool, text: string, facts: list<string>}>
+     */
+    private function bySubject(array $lines): array
+    {
+        // The movement first, then what follows from it.
+        usort($lines, fn (array $first, array $second): int => $second['moved'] <=> $first['moved']);
+        $joined = [];
+
+        foreach ($lines as $line) {
+            $subject = $line['subject'];
+
+            if (! isset($joined[$subject])) {
+                $joined[$subject] = $line;
+
+                continue;
+            }
+
+            $joined[$subject]['text'] = rtrim($joined[$subject]['text'], '.').'; '.mb_substr($line['text'], mb_strlen($subject.': '));
+            $joined[$subject]['facts'] = array_values(array_unique([...$joined[$subject]['facts'], ...$line['facts']]));
+        }
+
+        return array_values($joined);
     }
 
     /**

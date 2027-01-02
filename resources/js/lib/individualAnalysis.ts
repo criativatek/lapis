@@ -103,6 +103,7 @@ export type IndividualAnalysisPanel = {
             strategies: IndividualAnalysisStrategy[];
             checks: string[];
             withheld: number;
+            over_limit: number;
         };
         purpose: string;
         strategies_title: string;

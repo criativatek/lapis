@@ -158,6 +158,8 @@ const FIRST = ['sintese', 'consolidar', 'mantem'];
 
 const WITHHELD = 'Algumas partes da resposta não tinham base nos factos ou não respeitavam as regras, e não são mostradas.';
 
+const OVER_LIMIT = 'Só são mostradas três conclusões por secção e três estratégias; as restantes ficaram de fora.';
+
 const STRATEGY_FIELDS = [
     ['aim', 'Objetivo'],
     ['activity', 'Atividade'],
@@ -223,6 +225,7 @@ const plainText = computed(() => {
         'Limitações',
         ...evidence.limitations.map((line) => `- ${line}`),
         ...(analysis.withheld > 0 ? [WITHHELD] : []),
+        ...(analysis.over_limit > 0 ? [OVER_LIMIT] : []),
         '',
         'Texto produzido com apoio de inteligência artificial.',
     ].join('\n');
@@ -491,6 +494,9 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                         </ul>
                         <p v-if="reading.analysis.withheld > 0" class="mt-1 text-xs text-muted-foreground">
                             {{ WITHHELD }}
+                        </p>
+                        <p v-if="reading.analysis.over_limit > 0" class="mt-1 text-xs text-muted-foreground" data-test="individual-analysis-over-limit">
+                            {{ OVER_LIMIT }}
                         </p>
                     </div>
                 </template>

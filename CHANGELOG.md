@@ -37,6 +37,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Finalidade facultativa («Análise pedagógica geral» por omissão): muda a forma das sugestões, nunca os factos.
 - Uma subida ou descida é dita com os pontos, do primeiro ao último momento comparável, e «com oscilações entre elementos» só no que oscila; cada conclusão e estratégia indica os elementos em que assenta, a um toque.
 - A média da turma, quando pedida, fica só no ecrã: deixa de seguir no pedido à IA.
+- «O que consolidar» junta numa linha por domínio o que mudou e o que fazer, sem deixar nenhum de fora; quando uma secção está cheia, é dito como tal.
 
 ## [0.335.26] — 2027-01-01
 

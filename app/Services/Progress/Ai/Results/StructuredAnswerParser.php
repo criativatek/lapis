@@ -39,9 +39,13 @@ final class StructuredAnswerParser
             return null;
         }
 
-        $withheld = 0;
         $said = [];
         $sections = [];
+        // What was refused, by what it would have said: a conclusion already on screen elsewhere is
+        // not «without basis», and the ceiling of a section is a ceiling, not a lack of basis.
+        $unfounded = [];
+        $over = [];
+        $visible = [];
 
         foreach (AnalysisSection::cases() as $section) {
             $lines = [];
@@ -50,34 +54,66 @@ final class StructuredAnswerParser
                 $template = ClaimTemplate::tryFrom(self::text($item['modelo'] ?? null));
                 $subject = self::text($item['sujeito'] ?? null);
                 $facts = self::facts($item['fact_ids'] ?? null);
-                $key = $section->value.'|'.$subject.'|'.($template->value ?? '');
+                $claim = ($template->value ?? '').'|'.$subject;
 
                 if ($template === null || ! in_array($template, $section->templates(), true)
                     || ! $section->admits($template, $subject, $evidence)
-                    || ! $template->holds($subject, $facts, $evidence) || isset($said[$key])
-                    || count($lines) >= AnalysisSection::MAX_CLAIMS) {
-                    $withheld++;
+                    || ! $template->holds($subject, $facts, $evidence)
+                    || isset($said[$section->value.'|'.$claim])) {
+                    $unfounded[] = $claim;
 
                     continue;
                 }
 
-                $said[$key] = true;
+                // «O que consolidar» has no ceiling: no result in difficulty is left out for want of room.
+                if ($section !== AnalysisSection::Consolidate && count($lines) >= AnalysisSection::MAX_CLAIMS) {
+                    $over[] = $claim;
+
+                    continue;
+                }
+
+                $said[$section->value.'|'.$claim] = true;
+                $visible[$claim] = true;
                 $lines[] = ['subject' => $subject, 'template' => $template, 'facts' => $facts];
             }
 
             $sections[$section->value] = $lines;
         }
 
+        // A conclusion to act on that the engine put only in the synthesis goes to its section too.
+        foreach ($sections[AnalysisSection::Synthesis->value] as $line) {
+            foreach ([AnalysisSection::Progress, AnalysisSection::Consolidate] as $section) {
+                $key = $section->value.'|'.$line['template']->value.'|'.$line['subject'];
+
+                if (in_array($line['template'], $section->templates(), true) && ! isset($said[$key])) {
+                    $said[$key] = true;
+                    $sections[$section->value][] = $line;
+                }
+            }
+        }
+
         $strategies = [];
+        $refused = 0;
+        $extra = 0;
 
         foreach (self::items($answer['estrategias'] ?? []) as $item) {
             $strategy = self::strategy($item, $evidence);
 
-            // The same proposal twice is one proposal.
-            $same = $strategy === null ? null : mb_strtolower($strategy['subject'].'|'.$strategy['aim'].'|'.$strategy['activity']);
+            if ($strategy === null) {
+                $refused++;
 
-            if ($strategy === null || isset($said[$same]) || count($strategies) >= self::MAX_STRATEGIES) {
-                $withheld++;
+                continue;
+            }
+
+            // The same proposal twice is one proposal, and it is on screen.
+            $same = mb_strtolower($strategy['subject'].'|'.$strategy['aim'].'|'.$strategy['activity']);
+
+            if (isset($said[$same])) {
+                continue;
+            }
+
+            if (count($strategies) >= self::MAX_STRATEGIES) {
+                $extra++;
 
                 continue;
             }
@@ -90,7 +126,9 @@ final class StructuredAnswerParser
             return null;
         }
 
-        return new IndividualResultsAnalysis($sections, $strategies, $withheld);
+        $notShown = fn (array $keys): int => count(array_filter($keys, fn (string $key): bool => ! isset($visible[$key])));
+
+        return new IndividualResultsAnalysis($sections, $strategies, $notShown($unfounded) + $refused, $notShown($over) + $extra);
     }
 
     /**

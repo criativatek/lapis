@@ -423,6 +423,7 @@ class BuildResultsEvidence
         }
 
         $usable = array_values(array_filter($entries, fn (array $entry): bool => $entry['comparable'] && $entry['value'] !== null));
+        $directions = [];
 
         for ($index = 1; $index < count($usable); $index++) {
             $movement = BuildResultsProgression::movement($this->shown($usable[$index - 1]['value']), $this->shown($usable[$index]['value']));
@@ -430,6 +431,8 @@ class BuildResultsEvidence
             if ($movement === null) {
                 continue;
             }
+
+            $directions[$movement['direction']] = true;
 
             $this->add($facts, sprintf(
                 '%s: do %s para o %s %s.',
@@ -453,7 +456,8 @@ class BuildResultsEvidence
             'consistent_up' => 'subida consistente',
             'consistent_down' => 'descida consistente',
             'stable' => 'estabilidade',
-            'variable' => 'percurso variável, sem um sentido único',
+            // A rise or a fall with a pause still has one direction: nothing is said of the line.
+            'variable' => isset($directions['up'], $directions['down']) ? 'percurso variável, sem um sentido único' : null,
             default => null,
         };
 

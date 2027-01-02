@@ -125,6 +125,12 @@ final readonly class ResultsEvidence
         return ['from' => $from, 'to' => $to, 'points' => (string) PercentageDisplay::truncate($points)];
     }
 
+    /** @return list<string> the facts that give each step of a subject's line */
+    public function movementFacts(string $subject): array
+    {
+        return array_keys(array_filter($this->meta, fn (array $fact): bool => $fact['subject'] === $subject && $fact['kind'] === 'movement'));
+    }
+
     /** Whether this subject's own figures go up and down. */
     public function oscillatesFor(string $subject): bool
     {

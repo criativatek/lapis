@@ -134,7 +134,13 @@ class IndividualResultsAnalysisTest extends TestCase
             'Resultado global: os resultados subiram 17,6 pontos entre o Intercalar 1 (demonstração) e o 1.º Semestre.',
             $result['analysis']['sections'][0]['lines'][0]['text'],
         );
-        $this->assertSame(['F4'], $result['analysis']['sections'][0]['lines'][0]['facts']);
+        // The figure is the whole line's, so the basis is every step of it and every element.
+        $facts = $result['analysis']['sections'][0]['lines'][0]['facts'];
+        $this->assertCount(2, $facts);
+        $this->assertContains('F4', $facts);
+        $sources = collect($result['evidence']['groups'])->flatMap(fn (array $group): array => $group['facts'])
+            ->whereIn('id', $facts)->flatMap(fn (array $fact): array => $fact['sources'])->unique();
+        $this->assertCount(3, $sources);
         $this->assertSame(1, $result['analysis']['withheld']);
         $this->assertCount(1, $result['analysis']['strategies']);
         $this->assertSame('Análise pedagógica geral', $result['purpose']);
@@ -526,6 +532,32 @@ class IndividualResultsAnalysisTest extends TestCase
         $screen = $parsed->toScreen(new ResultsEvidence($evidence->subject, $evidence->gradeLevel, $evidence->facts, [], [], [], 3, 3, oscillates: $evidence->oscillates, meta: $evidence->meta, oscillating: $evidence->oscillating));
 
         return $screen['sections'][0]['lines'][0]['text'];
+    }
+
+    #[Test]
+    public function citing_the_first_step_still_rests_the_line_on_the_three_elements(): void
+    {
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 2);
+        $steps = $evidence->movementFacts('Álgebra');
+        $parsed = StructuredAnswerParser::parse((string) json_encode([
+            'consolidar' => [['modelo' => 'desceu', 'sujeito' => 'Álgebra', 'fact_ids' => [$steps[0]]]],
+        ]), $evidence);
+
+        $this->assertNotNull($parsed);
+        $facts = $parsed->toScreen($evidence)['sections'][0]['lines'][0]['facts'];
+        $elements = array_unique(array_merge(...array_map(fn (string $id): array => $evidence->sources[$id] ?? [], $facts)));
+
+        $this->assertCount(3, $elements);
+    }
+
+    #[Test]
+    public function a_fall_with_a_pause_is_not_listed_as_a_line_with_no_direction(): void
+    {
+        // Geometria: 30 → 26,7 → 26,7.
+        $facts = implode(' ', $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 3)->facts);
+
+        $this->assertStringNotContainsString('Geometria e Medida: percurso variável', $facts);
+        $this->assertStringContainsString('Geometria e Medida: abaixo do nível positivo', $facts);
     }
 
     #[Test]

@@ -111,6 +111,7 @@ const reading = {
         ],
         checks: ['Resultado global: Comparar as duas recolhas. Na próxima aula.'],
         withheld: 0,
+        over_limit: 0,
     },
     purpose: 'Análise pedagógica geral',
     strategies_title: 'Estratégias sugeridas',
@@ -436,5 +437,18 @@ describe('IndividualAnalysisCard', () => {
         const card = mountCard(panel({ result: { ...reading, analysis } }));
 
         expect(card.get('[data-test="individual-analysis-section-mantem"]').element.tagName).toBe('DIV');
+    });
+
+    it('says a section was full without calling it unfounded', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        clipboard(writeText);
+        const card = mountCard(panel({ result: { ...reading, analysis: { ...reading.analysis, over_limit: 2 } } }));
+
+        expect(card.get('[data-test="individual-analysis-over-limit"]').text()).toContain('Só são mostradas três conclusões');
+        expect(card.text()).not.toContain('não tinham base');
+
+        await card.get('[data-test="individual-analysis-copy"]').trigger('click');
+        await flushPromises();
+        expect(writeText.mock.calls[0][0]).toContain('Só são mostradas três conclusões');
     });
 });

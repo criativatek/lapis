@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Ai;
 
+use App\Services\Progress\Ai\Results\IndividualResultsPrompt;
 use App\Services\Progress\Ai\Results\ResultsEvidence;
 use App\Services\Progress\Ai\Results\StructuredAnswerParser;
 use App\Services\Progress\Ai\Results\SuggestionGuard;
@@ -249,6 +250,73 @@ class StructuredAnswerTest extends TestCase
 
         $this->assertCount(1, $parsed?->sections['progressos'] ?? []);
         $this->assertSame([], $parsed?->sections['consolidar']);
+    }
+
+    #[Test]
+    public function a_movement_rests_on_every_step_of_the_line(): void
+    {
+        $step = fn (int $from, string $points): array => ['kind' => 'movement', 'subject' => 'Álgebra', 'side' => null, 'direction' => 'down', 'moment' => $from + 1, 'from' => $from, 'points' => $points];
+        $evidence = new ResultsEvidence('Matemática', '8.º ano', ['F1' => 'a', 'F2' => 'b'], [], [], [], 3, 3, meta: ['F1' => $step(1, '10'), 'F2' => $step(2, '11.1')]);
+        $screen = StructuredAnswerParser::parse((string) json_encode(['consolidar' => [['modelo' => 'desceu', 'sujeito' => 'Álgebra', 'fact_ids' => ['F1']]]]), $evidence)?->toScreen($evidence);
+
+        $this->assertSame(['F1', 'F2'], $screen['sections'][0]['lines'][0]['facts']);
+    }
+
+    #[Test]
+    public function a_refused_conclusion_that_is_on_screen_elsewhere_is_not_called_unfounded(): void
+    {
+        $parsed = StructuredAnswerParser::parse((string) json_encode([
+            'sintese' => [['modelo' => 'ponto_forte', 'sujeito' => 'Resultado global', 'fact_ids' => ['F2']]],
+            'sabe_fazer' => [['modelo' => 'ponto_forte', 'sujeito' => 'Resultado global', 'fact_ids' => ['F2']]],
+        ]), $this->evidence());
+
+        $this->assertSame(0, $parsed?->withheld);
+        $this->assertStringContainsString('«sabe_fazer» não aceita o sujeito «Resultado global»', IndividualResultsPrompt::text());
+    }
+
+    #[Test]
+    public function consolidate_says_movement_and_action_in_one_line_per_subject_and_leaves_none_out(): void
+    {
+        $claim = fn (string $template, string $subject, string $fact): array => ['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [$fact]];
+        $evidence = $this->evidence();
+        $screen = StructuredAnswerParser::parse((string) json_encode(['consolidar' => [
+            $claim('convem_consolidar', 'Álgebra', 'F5'), $claim('desceu', 'Álgebra', 'F6'), $claim('convem_consolidar', 'Números', 'F8'),
+            $claim('convem_confirmar', 'Geometria', 'F7'), $claim('convem_confirmar', 'Resultado global', 'F2'),
+        ]]), $evidence)?->toScreen($evidence);
+
+        $lines = array_column($screen['sections'][0]['lines'], 'text');
+        $this->assertCount(4, $lines);
+        $this->assertSame('Álgebra: os resultados desceram 20 pontos entre o Momento 1 e o Momento 2; convém consolidar.', $lines[0]);
+        $this->assertSame(0, $screen['withheld']);
+        $this->assertSame(0, $screen['over_limit']);
+    }
+
+    #[Test]
+    public function the_ceiling_of_a_section_is_said_as_a_ceiling(): void
+    {
+        $claim = fn (string $subject, string $fact): array => ['modelo' => 'convem_confirmar', 'sujeito' => $subject, 'fact_ids' => [$fact]];
+        $parsed = StructuredAnswerParser::parse((string) json_encode(['sintese' => [
+            $claim('Resultado global', 'F2'), $claim('Álgebra', 'F5'), $claim('Geometria', 'F7'), $claim('Números', 'F8'),
+        ]]), $this->evidence());
+
+        // The three of the synthesis are copied where they are acted on; the fourth is over the ceiling.
+        $this->assertSame(0, $parsed?->withheld);
+        $this->assertSame(1, $parsed->overLimit);
+        $this->assertCount(3, $parsed->sections['consolidar']);
+    }
+
+    #[Test]
+    public function an_action_said_only_in_the_synthesis_reaches_its_section(): void
+    {
+        $evidence = $this->evidence();
+        $screen = StructuredAnswerParser::parse((string) json_encode(['sintese' => [
+            ['modelo' => 'convem_consolidar', 'sujeito' => 'Álgebra', 'fact_ids' => ['F5']],
+            ['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F3']],
+            ['modelo' => 'ponto_forte', 'sujeito' => 'Geometria', 'fact_ids' => ['F7']],
+        ]]), $evidence)?->toScreen($evidence);
+
+        $this->assertSame(['sintese', 'progressos', 'consolidar'], array_column($screen['sections'], 'key'));
+        $this->assertSame('Álgebra: convém consolidar.', $screen['sections'][2]['lines'][0]['text']);
     }
 
     #[Test]
