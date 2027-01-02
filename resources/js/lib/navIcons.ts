@@ -22,6 +22,7 @@ import {
     PenLine,
     PieChart,
     Presentation,
+    Projector,
     Settings,
     Share2,
     ShieldCheck,
@@ -79,6 +80,7 @@ const icons: Record<string, LucideIcon> = {
     // A board in front of a class: «Aulas e Sumários». Not the open book, which
     // the context bar already uses for «Disciplina».
     Presentation,
+    Projector,
     Building2,
     // «Auditoria da organização» — the same shield the activity page uses.
     ShieldCheck,

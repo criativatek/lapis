@@ -26,7 +26,7 @@ class AdminCapabilityVoucherController extends Controller
         return Inertia::render('admin/CapabilityVouchers', [
             'modules' => Module::query()->orderBy('name')->get(['key', 'name']),
             'presets' => CapabilityGrantPreset::query()->with('modules:key,name')->orderBy('name')->get()->map(fn (CapabilityGrantPreset $preset): array => ['id' => $preset->getKey(), 'key' => $preset->key, 'name' => $preset->name, 'notes' => $preset->notes, 'durationDays' => $preset->default_duration_days, 'active' => $preset->active, 'moduleKeys' => $preset->modules->pluck('key')->all()]),
-            'organizations' => Organization::query()->orderBy('name')->get(['id', 'ulid', 'name']),
+            'organizations' => Organization::query()->whereNull('sandbox_of_user_id')->orderBy('name')->get(['id', 'ulid', 'name']),
             // As capacidades experimentais (o Acompanhamento) sugerem 90 dias, renováveis (decisão de 2026-12-09).
             'capabilityDefaults' => ['experimentalKeys' => ExperimentalCapabilities::KEYS, 'experimentalDays' => ExperimentalCapabilities::DEFAULT_DAYS, 'higherEducationDays' => ExperimentalCapabilities::suggestedDays(['higher_education']), 'higherEducationEndsOn' => ExperimentalCapabilities::higherEducationEndsOn()?->format('d/m/Y'), 'experimentalDaysByKey' => ExperimentalCapabilities::suggestedDaysByKey()],
             // O total é do código, de todas as organizações: leitura agregada do Backoffice. Só sai o número.

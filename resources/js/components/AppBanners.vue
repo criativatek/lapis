@@ -34,6 +34,8 @@ const impersonating = computed(() => page.props.impersonating as { name?: string
 const demoSession = computed(
     () => page.props.demoSession as { expires_at: string; expires_at_epoch: number; minutes_left: number } | null | undefined,
 );
+// A organização de ensaio do piloto: sem a faixa, nada no ecrã a distingue da organização real.
+const pilotSandbox = computed(() => page.props.pilotSandbox === true);
 // O aviso do fim conta no navegador: quem está parado a escrever também o vê.
 const nowEpoch = ref(Math.floor(Date.now() / 1000));
 let clock: ReturnType<typeof setInterval> | undefined;
@@ -75,6 +77,14 @@ function stopImpersonating(): void {
         <button type="button" class="min-h-11 rounded bg-white/15 px-2 py-0.5 text-xs hover:bg-white/25 sm:min-h-6" @click="stopDemoSession">
             Sair da demonstração
         </button>
+    </div>
+    <div
+        v-if="pilotSandbox"
+        class="bg-violet-700 px-4 py-1.5 text-center text-sm font-medium text-white"
+        role="status"
+        data-test="pilot-sandbox-banner"
+    >
+        Organização de ensaio — dados fictícios. Não escreva aqui nada sobre alunos reais.
     </div>
     <div
         v-if="impersonating"

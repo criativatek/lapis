@@ -285,7 +285,7 @@ class UsageRecorder
         }
 
         // A conta de demonstração interna não tem métricas (`InternalDemo`); a escrita volta a confirmá-lo.
-        if (app(CurrentOrganization::class)->get()->isInternalDemo()) {
+        if (app(CurrentOrganization::class)->get()->isInternalDemo() || app(CurrentOrganization::class)->get()->isPilotSandbox()) {
             return null;
         }
 
@@ -391,7 +391,7 @@ class UsageRecorder
                 ->selectRaw('1')
                 ->from('organizations as o')
                 ->where('o.id', $row['organization_id'])
-                ->where('o.is_internal_demo', true))
+                ->where(fn ($excluded) => $excluded->where('o.is_internal_demo', true)->orWhereNotNull('o.sandbox_of_user_id')))
             ->limit(1);
 
         UsageEvent::query()->toBase()->insertOrIgnoreUsing($columns, $allowed);

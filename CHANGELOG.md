@@ -29,7 +29,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 > **«Analisar evolução com IA», ainda só na demonstração interna e no piloto: as conclusões sobre o aluno passam a ser escritas pelo Lapispro.** Para as escolas, nada muda. Sem migrações.
 
-### Inteligência artificial (demonstração interna)
+### Interno (demonstração e piloto; funcionalidade desligada)
 - Nas conclusões sobre o aluno, a IA escolhe de uma lista fechada e o Lapispro escreve a frase; o que os factos não sustentam não aparece.
 - Nas sugestões de estratégias o texto continua a ser da IA, ligado a factos e filtrado por uma lista de termos. O filtro recusa várias formas de juízo, causa, comparação e prognóstico, mas não garante todas: o professor lê antes de usar.
 - A leitura organiza-se em síntese, o que sabe fazer, progressos, o que consolidar, dificuldades que se mantêm, potencialidades, estratégias e como verificar o efeito; uma parte sem conteúdo não é mostrada.
@@ -39,24 +39,46 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - A média da turma, quando pedida, fica só no ecrã: deixa de seguir no pedido à IA.
 - «O que consolidar» junta numa linha por domínio o que mudou e o que fazer, sem limite de linhas para as dificuldades; quando uma secção está cheia, é dito como tal.
 
-## [0.335.26] — 2027-01-01
+## [0.335.27] — 2027-01-02
 
-> **«Analisar evolução com IA», ainda só na organização de demonstração interna: as conclusões passam a poder ser conferidas.** Para as escolas, muda apenas o nome de um registo de atividade. Sem migrações.
+> **Na análise individual, ainda só na demonstração interna, as conclusões passam a poder ser conferidas; na pauta, o contador diz «situações a verificar».** Ficam preparados, e desligados, o convite de partilha a um professor sem conta e a «organização de ensaio» do piloto, um espaço à parte, só com alunos fictícios. Três migrações aditivas.
 
-### Inteligência artificial (demonstração interna)
-- Tabela de evidências calculada pelo Lapispro, sem IA: cada elemento com a data de realização, a data da última gravação, as questões e a ligação para o abrir; cada conclusão aponta para os elementos em que assenta.
-- Uma aprendizagem é lida dentro do seu elemento: designações iguais noutro elemento deixam de ser somadas e são assinaladas como não confirmadas.
-- Rótulos automáticos de importação («Item 1», «Resultado global», nome do grupo) não contam como aprendizagens; numa importação do Plickers, também não a pergunta que ainda se reconheça como tal.
-- Deixam de seguir só as aprendizagens de resultado mais baixo e mais alto: seguem até 30, o professor pode escolhê-las ou deixá-las todas de fora, e o que fica de fora é dito.
-- Suficiência por domínio e por aprendizagem: «Evidência limitada», «A confirmar» ou «Evidência consistente».
-- Quando os resultados dos elementos sobem e descem, não se fala em progressão contínua.
+### Pauta de Avaliação
+- O contador junto a «Preparar fecho» passa a dizer «situações a verificar». A mesma expressão aparece na leitura de preparação do fecho e no texto lido pelos leitores de ecrã. O que é contado não muda.
+
+### Partilha de materiais
+- Uma conta nova sem turmas que aceite uma partilha tem a ligação para criar a primeira turma.
+
+### Interno (convites de partilha; funcionalidade desligada)
+- Convite por email, um por partilha, a um professor que ainda não tem conta: diz quem partilha, quem trata os dados, porque chega e até quando vale, com recusa e pedido para não receber mais. Nunca leva a mensagem, o título ou o conteúdo, nem texto comercial.
+- Página pública do convite: criar conta no plano Base ou entrar, recusar e opor-se. A partilha aparece depois de confirmado o email, sem quem enviou ter de a repetir.
+- Limites por remetente e por destinatário que não mudam a resposta a quem envia.
+
+### Interno (demonstração; funcionalidade desligada)
+- «Analisar evolução com IA», ainda só na organização de demonstração interna: tabela de evidências calculada pelo Lapispro, sem IA, com cada elemento, as datas, as questões e a ligação para o abrir; cada conclusão aponta para os elementos em que assenta.
+- Uma aprendizagem é lida dentro do seu elemento; designações iguais noutro elemento deixam de ser somadas. Rótulos automáticos de importação não contam como aprendizagens.
+- Seguem até 30 aprendizagens, que o professor pode escolher ou deixar de fora, e o que fica de fora é dito.
+- Suficiência por domínio e por aprendizagem: «Evidência limitada», «A confirmar» ou «Evidência consistente». Quando os resultados sobem e descem, não se fala em progressão contínua.
 - A tabela, os nomes, os títulos e as datas não fazem parte do pedido enviado à IA.
+- O pedido desta análise passa a aparecer como «Análise da evolução pedida à IA».
+
+### Interno (piloto; funcionalidade desligada)
+- Quem for indicado na configuração do servidor pode ter uma segunda organização, só com dados fictícios, para experimentar a análise individual na própria conta. Escolhe-se no seletor de organização, e uma faixa diz que se está nela; a conta continua a abrir na organização habitual.
+- Nessa organização só se gravam alunos «Fictícia N»/«Fictício N», não se convida nem se partilha, e nada conta nas métricas nem nos indicadores. Para as escolas, nada muda.
 
 ### Interno
-- Fica preparada, e desligada, a possibilidade de uma conta nomeada na configuração do servidor experimentar esta análise. Enquanto não for expressamente permitido o contrário, só em turmas com alunos fictícios.
+- Fica preparada, e desligada, a possibilidade de uma conta nomeada na configuração do servidor experimentar a análise individual (`LAPIS_AI_PILOT_*`). Enquanto não for expressamente permitido o contrário, só em turmas com alunos fictícios.
+- Convites de partilha: data própria, `LAPIS_LEGAL_MATERIAL_SHARING_INVITATIONS_DATE`, vazia; o pedido para não receber regista-se com `lapis:material-share-opt-out`.
+- Migrações `2027_04_06_000100_create_material_share_opt_outs_table` e `2027_04_06_000200_add_invited_at_to_cross_account_shares`, aditivas.
+- Organização de ensaio: coluna `organizations.sandbox_of_user_id` (migração `2027_04_06_000100_add_sandbox_of_user_id_to_organizations`) e comandos `lapis:pilot-sandbox:create|verify|retire` (`docs/organizacao-de-ensaio.md`).
 
-### Registo de atividade
-- O pedido desta análise passa a aparecer como «Análise da evolução pedida à IA».
+## [0.335.26] — 2027-01-01
+
+> **Manutenção interna.** Sem migrações.
+
+### Interno
+- Sala de Aula (continua desligada): ensaio individual no servidor por `LAPIS_CLASSROOM_PILOT_USER_IDS` (ids de utilizador, só no `.env`). Menu, botão da aula e rotas fazem a mesma pergunta (`ClassroomAccess`); não se estende aos colegas da organização nem abre numa sessão de suporte. `CLASSROOM_ENABLED` passa a ser lida com `filter_var`.
+- Testes que fotografam a base passam a ler só as tabelas da base em uso (em MySQL com testes em paralelo, a listagem incluía as tabelas das outras bases).
 
 ## [0.335.25] — 2027-01-01
 

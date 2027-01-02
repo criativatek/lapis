@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\Classroom\ClassroomAccess;
+
 return [
 
     /*
@@ -942,6 +944,22 @@ return [
         'pending' => 50,
         // Mensagem facultativa de quem partilha.
         'message_max' => 500,
+        // CONVITES A QUEM NÃO TEM CONTA (só com `legal.material_sharing_invitations_effective_from` em
+        // vigor): um único email transacional por partilha. Os limites nunca mudam a resposta a quem
+        // envia (MaterialShareInvitations): quando um trava, o convite simplesmente não sai.
+        'invitations' => [
+            // Convites enviados por conta, por dia (desde a meia-noite, hora de Lisboa).
+            'per_day' => 10,
+            // Convites à espera de resposta por conta, em simultâneo.
+            'pending' => 20,
+            // Convites que um mesmo endereço recebe, de todas as contas, em `window_days`.
+            'per_address' => 3,
+            // Com `refusals` convites recusados, com pedido para não receber mais ou expirados sem
+            // resposta em `window_days`, a conta deixa de convidar quem não tem conta enquanto lá
+            // estiverem (continua a partilhar com contas existentes).
+            'refusals' => 5,
+            'window_days' => 30,
+        ],
     ],
 
     /*
@@ -1095,7 +1113,8 @@ return [
     | frases, sinal sonoro e cortina. DESLIGADA por omissão: com a flag
     | desligada a rota responde 404 e nenhuma entrada a mostra. É o contrato
     | para a experimentação numa aula real antes de qualquer exposição pública
-    | — liga-se só por CLASSROOM_ENABLED=true num ambiente escolhido.
+    | — liga-se por CLASSROOM_ENABLED=true num ambiente escolhido ou, só para
+    | algumas contas, por LAPIS_CLASSROOM_PILOT_USER_IDS.
     |
     | Não toca em planos, módulos nem limites. As preferências e os textos do
     | próprio professor ficam na conta (`classroom_settings` e
@@ -1105,7 +1124,10 @@ return [
     */
 
     'classroom' => [
-        'enabled' => (bool) env('CLASSROOM_ENABLED', false),
+        'enabled' => filter_var(env('CLASSROOM_ENABLED', false), FILTER_VALIDATE_BOOL),
+        // Ensaio individual, com a flag desligada: ids de utilizador separados por
+        // vírgulas (App\Support\Classroom\ClassroomAccess). Nunca escrever ids no repositório.
+        'pilot_user_ids' => ClassroomAccess::parseUserIds(env('LAPIS_CLASSROOM_PILOT_USER_IDS')),
     ],
 
     /*

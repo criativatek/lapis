@@ -57,7 +57,7 @@ class BackfillClosureTexts extends Command
         $failed = 0;
 
         foreach (User::query()->whereNotNull('anonymized_at')->orderBy('id')->lazyById(100) as $user) {
-            $personal = $user->ownedOrganizations()->where('type', OrganizationType::Personal)->first();
+            $personal = $user->ownedOrganizations()->where('type', OrganizationType::Personal)->whereNull('sandbox_of_user_id')->first();
 
             if ($personal === null) {
                 continue;

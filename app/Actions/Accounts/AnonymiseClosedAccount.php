@@ -163,7 +163,11 @@ class AnonymiseClosedAccount
     {
         $personal = $user->ownedOrganizations()
             ->where('type', OrganizationType::Personal)
+            ->whereNull('sandbox_of_user_id')
             ->first();
+        // A organização de ensaio (`PilotSandbox`) só tem dados fictícios, mas pode ter texto que a
+        // pessoa escreveu: os seus textos, documentos e ficheiros saem também.
+        $sandbox = $user->ownedOrganizations()->whereNotNull('sandbox_of_user_id')->first();
 
         $removed = [
             'student_identities' => 0,
@@ -242,8 +246,24 @@ class AnonymiseClosedAccount
             }
         }
 
-        DB::transaction(function () use ($user, $personal, $sheetFilesGone, &$removed): void {
-            if ($personal !== null) {
+        $sandboxFilesGone = [];
+
+        if ($sandbox !== null) {
+            $files = $this->deleteEvaluationSheetFiles($sandbox);
+            $sandboxFilesGone = $files['gone'];
+            $removed['evaluation_sheet_files'] += count($sandboxFilesGone);
+
+            if ($files['failed'] > 0) {
+                throw new ClosureFilesRemain(0, $files['failed'], $files['failures']);
+            }
+        }
+
+        DB::transaction(function () use ($user, $personal, $sandbox, $sheetFilesGone, $sandboxFilesGone, &$removed): void {
+            // O que o professor escreveu sai das DUAS organizações pessoais: a real e, se a houver, a
+            // de ensaio (`PilotSandbox`). A real fica por último, para as contagens serem as dela.
+            $workspaces = array_values(array_filter([$sandbox, $personal]));
+
+            foreach ($workspaces as $workspace) {
                 // EXPLICITLY SCOPED, and it has to be. This command closes
                 // accounts across every organization on the platform, not just
                 // the one resolved as "current" — often none is resolved at
@@ -253,20 +273,20 @@ class AnonymiseClosedAccount
                 // organization if one happened to be. withoutGlobalScope makes
                 // that explicit instead of accidental, and the manual
                 // `where('organization_id', ...)` below is what actually keeps
-                // this targeted at $personal and nobody else — the isolation
+                // this targeted at $workspace and nobody else — the isolation
                 // test in ExecuteAccountClosuresTest caught exactly this, one
                 // closure taking a stranger's students with it.
                 $removed['student_identities'] = StudentIdentity::withoutGlobalScope('organization')
-                    ->where('organization_id', $personal->getKey())
+                    ->where('organization_id', $workspace->getKey())
                     ->delete();
 
                 $removed['organization_identities'] = DB::table('organization_identities')
-                    ->where('organization_id', $personal->getKey())
+                    ->where('organization_id', $workspace->getKey())
                     ->delete();
 
                 // The workspace keeps existing (40 RESTRICT keys point at it),
                 // but stops naming anybody.
-                $personal->forceFill(['name' => __('Organização encerrada')])->save();
+                $workspace->forceFill(['name' => __('Organização encerrada')])->save();
             }
 
             $removed['passkeys'] = DB::table('passkeys')->where('user_id', $user->getKey())->delete();
@@ -291,7 +311,9 @@ class AnonymiseClosedAccount
             // tal como está, com a autoria; na conta pessoal perde os textos
             // (sumário, próximos passos e observações individuais) e fica só o
             // esqueleto — a mesma regra dos acompanhamentos.
-            $removed['support_texts'] = $this->eraseSupportTexts($user, $personal);
+            foreach ($workspaces as $workspace) {
+                $removed['support_texts'] = $this->eraseSupportTexts($user, $workspace);
+            }
 
             // Uma observação de um objetivo (E13, EE10) que aponte para uma sessão que vai
             // sair perde só a referência (a chave é RESTRICT): a observação é do objetivo.
@@ -319,7 +341,7 @@ class AnonymiseClosedAccount
                 ->where('user_id', $user->getKey())
                 ->where(fn ($query) => $query
                     ->whereNotIn('id', DB::table('timetable_activity_participants')->select('timetable_activity_id'))
-                    ->when($personal !== null, fn ($inner) => $inner->orWhere('organization_id', $personal?->getKey())))
+                    ->when($workspaces !== [], fn ($inner) => $inner->orWhereIn('organization_id', array_map(fn (Organization $workspace) => $workspace->getKey(), $workspaces))))
                 ->delete();
 
             // Os lembretes pessoais das aulas (issue #76) são notas de trabalho
@@ -345,9 +367,9 @@ class AnonymiseClosedAccount
             // que o profissional tinha numa INSTITUIÇÃO terminam e ficam como história
             // dela, com a autoria — nunca se apagam, e nenhum aluno fica acompanhado
             // por uma conta que já não autentica. Em ambos os casos terminam.
-            if ($personal !== null) {
+            foreach ($workspaces as $workspace) {
                 $removed['accompaniment_texts'] = DB::table('accompaniments')
-                    ->where('organization_id', $personal->getKey())
+                    ->where('organization_id', $workspace->getKey())
                     ->where(fn ($query) => $query->whereNotNull('purpose')->orWhereNotNull('shared_note'))
                     ->update(['purpose' => null, 'shared_note' => null]);
             }
@@ -357,8 +379,8 @@ class AnonymiseClosedAccount
             // observações e fundamentos das revisões — e a partilha; fica o esqueleto (área,
             // datas, estado, níveis), como nos acompanhamentos e no diário. Numa instituição
             // ficam como estão, com a autoria: são história do aluno na organização.
-            if ($personal !== null) {
-                $removed['goal_texts'] = $this->eraseGoalTexts($personal);
+            foreach ($workspaces as $workspace) {
+                $removed['goal_texts'] = $this->eraseGoalTexts($workspace);
             }
 
             // O DIÁRIO COM ETIQUETAS (decisão 4 do contributo 1). As etiquetas pessoais da conta
@@ -367,9 +389,9 @@ class AnonymiseClosedAccount
             // sessões (eraseSupportTexts). As favoritas e escondidas são configuração pessoal:
             // saem em TODAS as organizações. Numa instituição as etiquetas ficam como estão,
             // com as sessões que as usaram.
-            if ($personal !== null) {
+            foreach ($workspaces as $workspace) {
                 $removed['diary_tag_texts'] = DB::table('diary_tags')
-                    ->where('organization_id', $personal->getKey())
+                    ->where('organization_id', $workspace->getKey())
                     ->where('user_id', $user->getKey())
                     ->update(['label' => null, 'default_sentence' => null, 'archived_at' => now()]);
             }
@@ -384,9 +406,9 @@ class AnonymiseClosedAccount
             // esqueleto. Os favoritos são configuração pessoal: saem em TODAS as organizações.
             // Numa instituição os recursos ficam como estão, com a autoria (e a partilha que o
             // autor escolheu): podem estar referidos em objetivos de alunos dessa organização.
-            if ($personal !== null) {
+            foreach ($workspaces as $workspace) {
                 $resources = DB::table('pedagogical_resources')
-                    ->where('organization_id', $personal->getKey())
+                    ->where('organization_id', $workspace->getKey())
                     ->where('user_id', $user->getKey())
                     ->pluck('id');
 
@@ -409,9 +431,9 @@ class AnonymiseClosedAccount
             // para um descritor (escolhê-lo copia o texto para a observação, que segue o seu próprio
             // destino), e o texto é do professor. Numa instituição fica como está, com a partilha
             // que o autor escolheu, como os recursos da biblioteca.
-            if ($personal !== null) {
+            foreach ($workspaces as $workspace) {
                 $removed['descriptors'] = DB::table('report_library_entries')
-                    ->where('organization_id', $personal->getKey())
+                    ->where('organization_id', $workspace->getKey())
                     ->where('user_id', $user->getKey())
                     ->whereIn('kind', DescriptorDimension::kinds())
                     ->delete();
@@ -422,16 +444,16 @@ class AnonymiseClosedAccount
             // descrição, frequência, indicador, contexto e as notas das revisões. Ficam
             // os códigos, as datas, o enquadramento legal e as decisões; o título passa
             // à designação do tipo. As de uma INSTITUIÇÃO ficam como história dela.
-            if ($personal !== null) {
-                $removed['accompaniment_measure_texts'] = $this->eraseAnchoredMeasureTexts($personal);
+            foreach ($workspaces as $workspace) {
+                $removed['accompaniment_measure_texts'] = $this->eraseAnchoredMeasureTexts($workspace);
             }
 
             // AS NOTAS DAS EXCEÇÕES À APLICAÇÃO DE ADAPTAÇÕES (EE06) da conta pessoal saem: texto
             // livre sobre um aluno. Fica o valor escolhido, já sem pessoa identificável. As de uma
             // INSTITUIÇÃO ficam como história dela.
-            if ($personal !== null) {
+            foreach ($workspaces as $workspace) {
                 $removed['adaptation_exception_notes'] = DB::table('assessment_adaptation_exceptions')
-                    ->where('organization_id', $personal->getKey())
+                    ->where('organization_id', $workspace->getKey())
                     ->whereNotNull('note')
                     ->update(['note' => null]);
             }
@@ -448,8 +470,8 @@ class AnonymiseClosedAccount
             // registos, das autoavaliações, da caracterização e das medidas dirigidas a alunos.
             // Ficam as linhas — classificações, pontuações, registos, estados, datas e decisões.
             // Numa INSTITUIÇÃO ficam como estão, com a autoria: são história da organização.
-            if ($personal !== null) {
-                foreach ($this->eraseIndividualTexts($personal) as $key => $count) {
+            foreach ($workspaces as $workspace) {
+                foreach ($this->eraseIndividualTexts($workspace) as $key => $count) {
                     $removed[$key] = $count;
                 }
             }
@@ -460,8 +482,8 @@ class AnonymiseClosedAccount
             // impacto das mudanças de perfil. Ficam as linhas e os números da turma; saem as
             // linhas por aluno, os nomes e os textos do professor. Fora de eraseIndividualTexts
             // de propósito: não altera o âmbito de `lapis:closure-texts-backfill`.
-            if ($personal !== null) {
-                foreach ($this->eraseFrozenDocuments($personal, $sheetFilesGone) as $key => $count) {
+            foreach ($workspaces as $workspace) {
+                foreach ($this->eraseFrozenDocuments($workspace, [...$sheetFilesGone, ...$sandboxFilesGone]) as $key => $count) {
                     $removed[$key] = $count;
                 }
             }
@@ -471,11 +493,11 @@ class AnonymiseClosedAccount
             // extraescolares), sem história a proteger, e numa conta anonimizada mais ninguém o lê.
             // As atividades primeiro (a chave para o perfil é RESTRICT). Numa INSTITUIÇÃO o perfil
             // é da organização e de quem trabalha hoje com o aluno: fica como está.
-            if ($personal !== null) {
-                $profiles = DB::table('student_pedagogical_profiles')->where('organization_id', $personal->getKey())->select('id');
+            foreach ($workspaces as $workspace) {
+                $profiles = DB::table('student_pedagogical_profiles')->where('organization_id', $workspace->getKey())->select('id');
                 DB::table('student_external_activities')->whereIn('student_pedagogical_profile_id', $profiles)->delete();
                 $removed['pedagogical_profiles'] = DB::table('student_pedagogical_profiles')
-                    ->where('organization_id', $personal->getKey())
+                    ->where('organization_id', $workspace->getKey())
                     ->delete();
             }
 
@@ -483,9 +505,9 @@ class AnonymiseClosedAccount
             // só o próprio a escreveu e lia, e numa conta anonimizada mais ninguém a lê (eliminadas
             // incluídas). Numa INSTITUIÇÃO os registos ficam, com a autoria: os partilhados
             // continuam a servir a quem trabalha hoje com o aluno.
-            if ($personal !== null) {
+            foreach ($workspaces as $workspace) {
                 $removed['student_notebook_entries'] = DB::table('student_notebook_entries')
-                    ->where('organization_id', $personal->getKey())
+                    ->where('organization_id', $workspace->getKey())
                     ->delete();
             }
 
@@ -493,9 +515,9 @@ class AnonymiseClosedAccount
             // mas os valores de identidade que a unificação descartou — nome, n.º de processo, data de
             // nascimento, ficheiro da fotografia — são identificação como qualquer outra e saem com ela,
             // na conta pessoal. Numa INSTITUIÇÃO ficam, cifrados, para o suporte poder reverter.
-            if ($personal !== null) {
+            foreach ($workspaces as $workspace) {
                 $removed['student_merge_identities'] = DB::table('student_merges')
-                    ->where('organization_id', $personal->getKey())
+                    ->where('organization_id', $workspace->getKey())
                     ->whereNotNull('discarded_identity')
                     ->update(['discarded_identity' => null]);
             }
@@ -505,8 +527,8 @@ class AnonymiseClosedAccount
             // justificação e o motivo de cada linha do histórico das classificações. Ficam as
             // notas, as faltas, os exames, os valores dos acréscimos e o histórico (valores,
             // estados, autor e data) — o esqueleto, como nos acompanhamentos e nos objetivos.
-            if ($personal !== null) {
-                foreach ($this->eraseHigherEducationTexts($personal) as $key => $count) {
+            foreach ($workspaces as $workspace) {
+                foreach ($this->eraseHigherEducationTexts($workspace) as $key => $count) {
                     $removed[$key] = $count;
                 }
             }
@@ -516,8 +538,8 @@ class AnonymiseClosedAccount
             // estratégias já tentadas e as notas dos eventos. Fica o esqueleto (tipo, datas,
             // estado, a sequência dos eventos). Numa INSTITUIÇÃO ficam como estão, com a
             // autoria: são a história da articulação na organização.
-            if ($personal !== null) {
-                $removed['collaboration_request_texts'] = $this->eraseCollaborationRequestTexts($personal);
+            foreach ($workspaces as $workspace) {
+                $removed['collaboration_request_texts'] = $this->eraseCollaborationRequestTexts($workspace);
             }
 
             // A COLABORAÇÃO DIRETA ENTRE CONTAS PESSOAIS: as relações terminam, os convites e os

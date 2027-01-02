@@ -7,6 +7,7 @@ use App\Models\UsageEvent;
 use App\Models\UsageUserState;
 use App\Models\User;
 use App\Support\InternalDemo\InternalDemo;
+use App\Support\PilotSandbox\PilotSandbox;
 use App\Support\Retention\RetentionPolicy;
 use App\Support\Usage\UsageCoverage;
 use App\Support\Usage\UsageEventKind;
@@ -138,8 +139,8 @@ class AggregateUsage
             // Quem se opôs ou foi anonimizado nunca volta a ter agregados, mesmo
             // que esta passagem tenha começado antes da eliminação.
             ->whereNotIn('user_id', $this->excludedPeople())
-            // Nem o que tenha ficado de uma organização de demonstração interna.
-            ->whereNotIn('organization_id', InternalDemo::organizationIds())
+            // Nem o que tenha ficado de uma organização de demonstração interna ou de ensaio.
+            ->whereNotIn('organization_id', PilotSandbox::excludedOrganizationIds())
             ->select(['id', 'user_id', 'organization_id', 'feature', 'event', 'kind', 'item_count', 'items_created', 'items_changed', 'items_unchanged'])
             ->orderBy('id')
             ->chunkById(2000, function ($rows) use (&$groups): void {
@@ -248,6 +249,8 @@ class AggregateUsage
 
                 $available = DB::table('class_teachers')
                     ->whereIn('user_id', $ids)
+                    // Uma turma da organização de ensaio não é ter turma (`PilotSandbox`).
+                    ->whereNotIn('class_id', DB::table('classes')->whereIn('organization_id', PilotSandbox::organizationIds())->select('id'))
                     ->groupBy('user_id')
                     ->selectRaw('user_id, MIN(created_at) as since')
                     ->pluck('since', 'user_id');

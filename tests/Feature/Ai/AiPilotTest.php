@@ -137,6 +137,74 @@ class AiPilotTest extends TestCase
     }
 
     #[Test]
+    public function the_persons_own_sandbox_needs_no_organization_id(): void
+    {
+        $this->markAsSandbox();
+        $this->open();
+        config(['lapis.ai.pilot.organization_ids' => '']);
+        $this->nameAllStudentsAsFictitious();
+        $this->actingAs($this->teacher);
+
+        $this->assertNull($this->reason());
+    }
+
+    #[Test]
+    public function a_sandbox_never_takes_real_data_even_when_real_data_is_allowed(): void
+    {
+        // Um nome real posto antes da marca (a escrita recusa-o depois dela).
+        $this->markAsSandbox();
+        $this->open();
+        config(['lapis.ai.pilot.real_data' => true]);
+        $this->actingAs($this->teacher);
+
+        $this->assertSame(AiExclusions::INTERNAL_DEMO_ONLY, $this->reason());
+
+        // Nem listando o id da organização.
+        config(['lapis.ai.pilot.organization_ids' => (string) $this->organization->getKey()]);
+        $this->assertSame(AiExclusions::INTERNAL_DEMO_ONLY, $this->reason());
+    }
+
+    /** @return array<string, array{string, mixed}> */
+    public static function sandboxClosings(): array
+    {
+        return [
+            'desligado' => ['lapis.ai.pilot.enabled', false],
+            'pessoa fora da lista' => ['lapis.ai.pilot.user_ids', '999999'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('sandboxClosings')]
+    public function the_sandbox_still_needs_the_switch_and_the_listed_person(string $key, mixed $value): void
+    {
+        $this->markAsSandbox();
+        $this->open();
+        $this->nameAllStudentsAsFictitious();
+        config([$key => $value]);
+        $this->actingAs($this->teacher);
+
+        $this->assertSame(AiExclusions::INTERNAL_DEMO_ONLY, $this->reason());
+    }
+
+    #[Test]
+    public function a_sandbox_in_a_support_session_stays_closed(): void
+    {
+        $this->markAsSandbox();
+        $this->open();
+        $this->nameAllStudentsAsFictitious();
+        $this->actingAs($this->teacher);
+        request()->setLaravelSession($this->app['session.store']);
+        request()->session()->put('impersonator_id', 1);
+
+        $this->assertSame(AiExclusions::INTERNAL_DEMO_ONLY, $this->reason());
+    }
+
+    private function markAsSandbox(): void
+    {
+        $this->organization->forceFill(['sandbox_of_user_id' => $this->teacher->getKey()])->save();
+    }
+
+    #[Test]
     public function end_to_end_the_pilot_sees_and_asks_with_the_real_switches(): void
     {
         [$class, $enrollment] = $this->pilotWithTheRealSwitches();

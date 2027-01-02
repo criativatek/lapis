@@ -7,6 +7,7 @@ use App\Models\ClassroomSetting;
 use App\Models\Lesson;
 use App\Models\User;
 use App\Services\Lessons\LessonPreparationContext;
+use App\Support\Classroom\ClassroomAccess;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  * A Sala de Aula (Fase 1, experimental): o ecrã que o professor projeta na aula —
  * temporizador, leitura individual, ambientes, frases, sinal e cortina.
  *
- * Existe só com `lapis.classroom.enabled`; desligada, é 404 como se não existisse.
+ * Existe só para quem a tem (ClassroomAccess); para os outros é 404 como se não existisse.
  *
  * O que o servidor entrega é deliberadamente pouco, porque tudo o que sai daqui
  * pode acabar projetado com o ecrã duplicado:
@@ -52,10 +53,9 @@ class ClassroomController extends Controller
 
     public function index(Request $request, CurrentOrganization $organization): Response
     {
-        abort_unless(config('lapis.classroom.enabled'), 404);
-
         $user = $request->user();
         abort_unless($user instanceof User, 403);
+        abort_unless(ClassroomAccess::allows($user), 404);
 
         // Os textos do professor (atividades, frases) e o sumário da aula vão nas props: no
         // histórico do navegador ficam cifrados, e o logout (clearHistory) torna-os ilegíveis
