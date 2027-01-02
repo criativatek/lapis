@@ -631,7 +631,7 @@ class IndividualResultsParser
      */
     private static function movesALearning(string $claims): bool
     {
-        foreach (preg_split('/[;:]|\b(?:mas|enquanto)\b/iu', $claims, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $clause) {
+        foreach (preg_split('/;/u', $claims, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $clause) {
             if (preg_match('/\bAprendizage(m|ns)\s+\d+/iu', $clause) === 1
                 && (preg_match(self::CHANGE, $clause) === 1 || preg_match(self::RISE, $clause) === 1 || preg_match(self::FALL, $clause) === 1)) {
                 return true;

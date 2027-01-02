@@ -487,6 +487,11 @@ class IndividualResultsAnalysisTest extends TestCase
             'Há uma evolução crescente.',
             'O Domínio 2 melhorou.',
             'O Domínio 99 é o mais forte.',
+            // The verb does not escape into a part of the sentence that no longer names the learning.
+            'Aprendizagem 1: houve evolução.',
+            'Aprendizagem 1: evoluiu bastante.',
+            'Na Aprendizagem 1 o resultado estava abaixo do nível positivo, mas depois evoluiu.',
+            'As Aprendizagens 1 e 4: evolução positiva.',
         ] as $sentence) {
             $this->assertNull(IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence), $sentence);
         }
@@ -497,6 +502,8 @@ class IndividualResultsAnalysisTest extends TestCase
         ] as $sentence) {
             $this->assertSame($sentence, IndividualResultsParser::parse('SINTESE: '.$sentence, $evidence)?->summary, $sentence);
         }
+
+        $this->assertNull(IndividualResultsParser::parse("PROGRESSOS:\n- Aprendizagem 3: evolução positiva [F4].", $evidence));
 
         // Saying it is NOT continuous is what the limitation itself says.
         $denied = 'Os resultados dos elementos não mostram uma progressão contínua num só sentido.';
