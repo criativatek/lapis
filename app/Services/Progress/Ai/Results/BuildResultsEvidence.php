@@ -241,6 +241,16 @@ class BuildResultsEvidence
             $cuts[] = self::OSCILLATION;
         }
 
+        // Said of a subject only when ITS OWN figures go up and down: the overall result by the
+        // elements, each domain by its part of them.
+        $oscillating = $oscillates ? [self::OVERALL] : [];
+
+        foreach ($table['domains'] as $domain) {
+            if ($domain['oscillates'] && isset($domainReferences[$domain['ulid']])) {
+                $oscillating[] = $domainReferences[$domain['ulid']];
+            }
+        }
+
         if ($withClass) {
             $this->addClassReference($facts, $class, $periods, $cells, $moments, array_intersect_key(
                 $domainReferences,
@@ -294,6 +304,7 @@ class BuildResultsEvidence
             table: $table,
             sources: $this->sources($facts, $instruments['applicable'], $moments, $periods, $domainReferences, $learningSources),
             oscillates: $oscillates,
+            oscillating: $oscillating,
             meta: $this->meta,
             scope: $chosenPeriod.', '.$chosenDomains.$chosenLearnings.', '.($this->mentionsClass($facts) ? 'com média da turma' : 'sem média da turma'),
             // Two choices may read the same in words: what was chosen is compared by its keys.
@@ -795,13 +806,7 @@ class BuildResultsEvidence
             }
         }
 
-        $directions = [];
-
-        for ($index = 1; $index < count($values); $index++) {
-            $directions[$values[$index] <=> $values[$index - 1]] = true;
-        }
-
-        return isset($directions[1], $directions[-1]);
+        return BuildEvidenceTable::upAndDown($values);
     }
 
     /**

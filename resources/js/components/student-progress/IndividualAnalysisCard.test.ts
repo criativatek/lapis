@@ -211,9 +211,9 @@ describe('IndividualAnalysisCard', () => {
         expect(result.attributes('data-ai-generated')).toBe('true');
         expect(result.text()).toContain('Resultado global: o resultado mais recente está no nível positivo.');
         expect(result.text()).toContain('Interpretação possível');
-        // One line of elements per conclusion, each element once.
+        // One element is named at once, with its date.
         expect(result.get('[data-test="individual-analysis-basis"]').findAll('a')).toHaveLength(1);
-        expect(result.get('[data-test="individual-analysis-basis"]').text()).toContain('Com base em:');
+        expect(result.get('[data-test="individual-analysis-basis"]').text()).toContain('Com base em: Teste (02/10/2026)');
         expect(result.text()).not.toMatch(/\bF1\b/);
         expect(result.text()).toContain('Sugestão');
         expect(result.text()).toContain('Limitações');
@@ -402,5 +402,39 @@ describe('IndividualAnalysisCard', () => {
         await card.get('[data-test="individual-analysis-run"]').trigger('click');
 
         expect(post).toHaveBeenCalledWith('/analise', expect.objectContaining({ purpose: 'next_lesson' }), expect.anything());
+    });
+
+    it('folds several elements into one line that opens with their dates, in conclusions and suggestions alike', () => {
+        const second = { ...evidence.table.elements[0], ulid: '02ELEMENTO', url: '/instruments/02ELEMENTO', title: 'Ficha', applied_on: '2026-11-20' };
+        const two = {
+            ...evidence,
+            groups: [{ title: 'Resultado global', facts: [{ ...evidence.groups[0].facts[0], sources: ['01ELEMENTO', '02ELEMENTO'] }] }],
+            table: { ...evidence.table, elements: [evidence.table.elements[0], second] },
+        };
+        const result = mountCard(panel({ result: { ...reading, evidence: two } })).get('[data-test="individual-analysis-result"]');
+        const bases = result.findAll('[data-test="individual-analysis-basis"]');
+
+        // Two conclusions and one suggestion.
+        expect(bases).toHaveLength(3);
+
+        for (const basis of bases) {
+            expect(basis.element.tagName).toBe('DETAILS');
+            expect(basis.attributes('open')).toBeUndefined();
+            expect(basis.get('summary').text()).toBe('Com base em 2 elementos');
+            expect(basis.get('summary').classes()).toContain('min-h-11');
+            expect(basis.findAll('a').map((link) => link.attributes('href'))).toEqual(['/instruments/01ELEMENTO', '/instruments/02ELEMENTO']);
+            expect(basis.text()).toContain('Ficha (20/11/2026)');
+            expect(basis.findAll('a')[0].classes()).toContain('min-h-11');
+        }
+    });
+
+    it('opens the difficulties that persist without being asked', () => {
+        const analysis = {
+            ...reading.analysis,
+            sections: [{ key: 'mantem', title: 'Dificuldades que se mantêm', lines: [{ text: 'Álgebra: o resultado mantém-se abaixo.', facts: ['F1'] }] }],
+        };
+        const card = mountCard(panel({ result: { ...reading, analysis } }));
+
+        expect(card.get('[data-test="individual-analysis-section-mantem"]').element.tagName).toBe('DIV');
     });
 });

@@ -179,6 +179,79 @@ class StructuredAnswerTest extends TestCase
     }
 
     #[Test]
+    public function oscillation_is_said_only_of_the_subject_that_oscillates(): void
+    {
+        $base = $this->evidence();
+        $evidence = new ResultsEvidence('Matemática', '8.º ano', $base->facts, [], [], [], 2, 2, oscillates: true, meta: $base->meta, oscillating: ['Álgebra']);
+        $screen = StructuredAnswerParser::parse((string) json_encode([
+            'progressos' => [['modelo' => 'progrediu', 'sujeito' => 'Resultado global', 'fact_ids' => ['F3']]],
+            'consolidar' => [['modelo' => 'desceu', 'sujeito' => 'Álgebra', 'fact_ids' => ['F6']]],
+        ]), $evidence)?->toScreen($evidence);
+
+        $this->assertStringNotContainsString('oscilações', $screen['sections'][0]['lines'][0]['text']);
+        $this->assertStringEndsWith(', com oscilações entre elementos.', $screen['sections'][1]['lines'][0]['text']);
+    }
+
+    #[Test]
+    public function the_action_sections_keep_what_the_synthesis_already_says(): void
+    {
+        $claim = fn (string $template, string $subject, string $fact): array => ['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [$fact]];
+        $evidence = $this->evidence();
+        $screen = StructuredAnswerParser::parse((string) json_encode([
+            'sintese' => [$claim('convem_consolidar', 'Álgebra', 'F5'), $claim('progrediu', 'Resultado global', 'F3'), $claim('ponto_forte', 'Geometria', 'F7')],
+            'sabe_fazer' => [$claim('ponto_forte', 'Geometria', 'F7')],
+            'progressos' => [$claim('progrediu', 'Resultado global', 'F3')],
+            'consolidar' => [$claim('convem_consolidar', 'Álgebra', 'F5'), $claim('convem_consolidar', 'Números', 'F8')],
+        ]), $evidence)?->toScreen($evidence);
+
+        $sections = array_column($screen['sections'], 'lines', 'key');
+        $this->assertSame(['sintese', 'progressos', 'consolidar'], array_keys($sections));
+        $this->assertCount(2, $sections['consolidar']);
+        $this->assertCount(1, $sections['progressos']);
+    }
+
+    #[Test]
+    public function only_a_stable_result_at_the_positive_level_is_something_the_student_can_do(): void
+    {
+        $meta = fn (string $side): array => [
+            'F1' => ['kind' => 'value', 'subject' => 'Álgebra', 'side' => $side, 'direction' => null, 'moment' => 2],
+            'F2' => ['kind' => 'trend', 'subject' => 'Álgebra', 'side' => null, 'direction' => 'stable', 'moment' => null],
+        ];
+        $answer = (string) json_encode(['sabe_fazer' => [['modelo' => 'estavel', 'sujeito' => 'Álgebra', 'fact_ids' => ['F2']]]]);
+
+        foreach (['negative' => 0, 'positive' => 1] as $side => $kept) {
+            $evidence = new ResultsEvidence('Matemática', '8.º ano', ['F1' => 'a', 'F2' => 'b'], [], [], [], 2, 3, meta: $meta($side));
+            $this->assertCount($kept, StructuredAnswerParser::parse($answer, $evidence)?->sections['sabe_fazer'] ?? [], $side);
+        }
+    }
+
+    #[Test]
+    public function the_overall_result_left_out_of_what_the_student_can_do_is_counted(): void
+    {
+        $parsed = StructuredAnswerParser::parse((string) json_encode([
+            'sabe_fazer' => [['modelo' => 'ponto_forte', 'sujeito' => 'Resultado global', 'fact_ids' => ['F2']], ['modelo' => 'ponto_forte', 'sujeito' => 'Geometria', 'fact_ids' => ['F7']]],
+        ]), $this->evidence());
+
+        $this->assertSame(1, $parsed?->withheld);
+    }
+
+    #[Test]
+    public function a_rise_followed_by_a_pause_is_a_rise_and_not_an_irregular_line(): void
+    {
+        $fact = fn (string $kind, ?string $direction): array => ['kind' => $kind, 'subject' => 'Álgebra', 'side' => null, 'direction' => $direction, 'moment' => 3, 'from' => 2, 'points' => '0'];
+        $evidence = new ResultsEvidence('Matemática', '8.º ano', ['F1' => 'a', 'F2' => 'b', 'F3' => 'c'], [], [], [], 3, 3, meta: [
+            'F1' => $fact('movement', 'up'), 'F2' => $fact('movement', 'flat'), 'F3' => $fact('trend', 'variable'),
+        ]);
+        $parsed = StructuredAnswerParser::parse((string) json_encode([
+            'progressos' => [['modelo' => 'progrediu', 'sujeito' => 'Álgebra', 'fact_ids' => ['F1']]],
+            'consolidar' => [['modelo' => 'percurso_irregular', 'sujeito' => 'Álgebra', 'fact_ids' => ['F3']]],
+        ]), $evidence);
+
+        $this->assertCount(1, $parsed?->sections['progressos'] ?? []);
+        $this->assertSame([], $parsed?->sections['consolidar']);
+    }
+
+    #[Test]
     public function a_suggestion_is_bound_to_facts_of_what_it_works_on(): void
     {
         $strategy = [

@@ -30,7 +30,8 @@ final readonly class IndividualResultsAnalysis
     public function toScreen(ResultsEvidence $evidence): array
     {
         $sections = [];
-        // What the synthesis already says is not said again under its dimension.
+        // What the synthesis already says is not said again under a dimension that only describes.
+        // «O que consolidar» and «Em que progride» are where the teacher acts: they keep every line.
         $shown = [];
 
         foreach (AnalysisSection::cases() as $section) {
@@ -39,7 +40,7 @@ final readonly class IndividualResultsAnalysis
             foreach ($this->sections[$section->value] ?? [] as $line) {
                 $key = $line['template']->value.'|'.$line['subject'];
 
-                if (! isset($shown[$key])) {
+                if (in_array($section, [AnalysisSection::Consolidate, AnalysisSection::Progress], true) || ! isset($shown[$key])) {
                     $shown[$key] = true;
                     $lines[] = ['text' => $evidence->reveal($this->sentence($line, $evidence)), 'facts' => $line['facts']];
                 }
@@ -85,7 +86,7 @@ final readonly class IndividualResultsAnalysis
     {
         $template = $line['template'];
         $movement = in_array($template, [ClaimTemplate::Progressed, ClaimTemplate::Declined], true)
-            ? $evidence->movementOver($line['subject'], $line['facts'])
+            ? $evidence->movementOver($line['subject'])
             : null;
 
         if ($movement === null) {
@@ -100,7 +101,7 @@ final readonly class IndividualResultsAnalysis
             $movement['points'] === '1' || $movement['points'] === '1.0' ? 'ponto' : 'pontos',
             $movement['from'],
             $movement['to'],
-            $evidence->oscillates ? ', com oscilações entre elementos' : '',
+            $evidence->oscillatesFor($line['subject']) ? ', com oscilações entre elementos' : '',
         );
     }
 }

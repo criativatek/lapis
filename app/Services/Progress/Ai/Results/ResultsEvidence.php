@@ -44,6 +44,7 @@ final readonly class ResultsEvidence
      * @param  bool  $oscillates  the elements go up and down: nothing is «continuous»
      * @param  string  $selection  a fingerprint of the choice; never sent
      * @param  list<string>  $learningKeys  the choice of learnings that was obeyed; never sent
+     * @param  list<string>  $oscillating  the subjects whose own figures go up and down; never sent
      * @param  array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string}>  $meta  what each fact is about; never sent
      */
     public function __construct(
@@ -63,6 +64,7 @@ final readonly class ResultsEvidence
         public string $selection = '',
         public array $learningKeys = [],
         public array $meta = [],
+        public array $oscillating = [],
     ) {}
 
     /** The side of the positive level of the MOST RECENT result of a subject, or null when it cannot be told. */
@@ -98,34 +100,35 @@ final readonly class ResultsEvidence
     }
 
     /**
-     * How far a subject moved and between which moments, over what the cited facts cover: one cited
-     * comparison covers its two moments, a cited trend covers the whole line. Only called for a
-     * subject that moved one way, so the steps add up to the difference between the ends.
+     * How far a subject moved along its WHOLE comparable line, from the first moment to the last:
+     * never over whichever step an engine happened to cite. Only called for a subject that moved one
+     * way, so the steps add up to the difference between the ends.
      *
-     * @param  list<string>  $factIds
      * @return array{from: int, to: int, points: string}|null
      */
-    public function movementOver(string $subject, array $factIds): ?array
+    public function movementOver(string $subject): ?array
     {
         $steps = array_filter($this->meta, fn (array $fact): bool => $fact['subject'] === $subject && $fact['kind'] === 'movement');
-        $cited = array_intersect_key($steps, array_flip($factIds));
-        $covered = $cited === [] ? $steps : $cited;
 
-        if ($covered === []) {
+        if ($steps === []) {
             return null;
         }
 
-        $from = min(array_map(fn (array $fact): int => (int) ($fact['from'] ?? 0), $covered));
-        $to = max(array_map(fn (array $fact): int => (int) ($fact['moment'] ?? 0), $covered));
+        $from = min(array_map(fn (array $fact): int => (int) ($fact['from'] ?? 0), $steps));
+        $to = max(array_map(fn (array $fact): int => (int) ($fact['moment'] ?? 0), $steps));
         $points = '0';
 
         foreach ($steps as $fact) {
-            if (($fact['from'] ?? 0) >= $from && ($fact['moment'] ?? 0) <= $to) {
-                $points = Bc::add($points, Bc::of((string) ($fact['points'] ?? '0')));
-            }
+            $points = Bc::add($points, Bc::of((string) ($fact['points'] ?? '0')));
         }
 
         return ['from' => $from, 'to' => $to, 'points' => (string) PercentageDisplay::truncate($points)];
+    }
+
+    /** Whether this subject's own figures go up and down. */
+    public function oscillatesFor(string $subject): bool
+    {
+        return in_array($subject, $this->oscillating, true);
     }
 
     /** Whether any fact shows this subject going up. */

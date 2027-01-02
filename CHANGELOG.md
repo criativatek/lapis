@@ -27,14 +27,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.335.28] — 2027-01-02
 
-> **«Analisar evolução com IA», ainda só na demonstração interna e no piloto: as conclusões passam a ser escritas pelo Lapispro.** Para as escolas, nada muda. Sem migrações.
+> **«Analisar evolução com IA», ainda só na demonstração interna e no piloto: as conclusões sobre o aluno passam a ser escritas pelo Lapispro.** Para as escolas, nada muda. Sem migrações.
 
 ### Inteligência artificial (demonstração interna)
-- A IA deixa de escrever frases sobre o aluno: escolhe, de uma lista fechada, o que os factos sustentam, e o Lapispro escreve a frase. O que não tiver base não aparece.
+- Nas conclusões sobre o aluno, a IA escolhe de uma lista fechada e o Lapispro escreve a frase; o que os factos não sustentam não aparece.
+- Nas sugestões de estratégias o texto continua a ser da IA, ligado a factos e filtrado por uma lista de termos. O filtro recusa várias formas de juízo, causa, comparação e prognóstico, mas não garante todas: o professor lê antes de usar.
 - A leitura organiza-se em síntese, o que sabe fazer, progressos, o que consolidar, dificuldades que se mantêm, potencialidades, estratégias e como verificar o efeito; uma parte sem conteúdo não é mostrada.
 - Cada estratégia liga-se a factos e diz objetivo, atividade e, quando faz sentido, diferenciação, recursos, verificação e quando voltar a observar.
 - Finalidade facultativa («Análise pedagógica geral» por omissão): muda a forma das sugestões, nunca os factos.
-- Uma subida ou descida é dita com os pontos e os momentos; cada conclusão indica os elementos em que assenta.
+- Uma subida ou descida é dita com os pontos, do primeiro ao último momento comparável, e «com oscilações entre elementos» só no que oscila; cada conclusão e estratégia indica os elementos em que assenta, a um toque.
 - A média da turma, quando pedida, fica só no ecrã: deixa de seguir no pedido à IA.
 
 ## [0.335.26] — 2027-01-01

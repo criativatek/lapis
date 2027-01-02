@@ -27,6 +27,16 @@ enum AnalysisSection: string
         };
     }
 
+    /** What a section refuses even when the template holds. */
+    public function admits(ClaimTemplate $template, string $subject, ResultsEvidence $evidence): bool
+    {
+        // «O que sabe fazer»: the overall result is a figure, not something known how to do; and a
+        // result that stays the same only counts when it stays at the positive level.
+        return $this !== self::CanDo
+            || ($subject !== BuildResultsEvidence::OVERALL
+                && ($template !== ClaimTemplate::Stable || $evidence->latestSide($subject) === 'positive'));
+    }
+
     public function title(): string
     {
         return match ($this) {

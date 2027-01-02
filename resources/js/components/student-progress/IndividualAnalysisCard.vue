@@ -4,6 +4,7 @@ import { Copy, Pencil, RotateCcw, Sparkles, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import AiDisclosure from '@/components/ai/AiDisclosure.vue';
 import AiNotice from '@/components/ai/AiNotice.vue';
+import IndividualAnalysisBasis from '@/components/student-progress/IndividualAnalysisBasis.vue';
 import IndividualEvidenceTable from '@/components/student-progress/IndividualEvidenceTable.vue';
 import { Button } from '@/components/ui/button';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
@@ -153,7 +154,7 @@ const tooBig = computed(() => props.panel.preview?.fits === false);
 const canRun = computed(() => props.panel.available && !loading.value && !tooBig.value && (props.panel.preview?.has_evidence ?? false));
 
 /** Open when a reading arrives; the other dimensions are there to be opened. */
-const FIRST = ['sintese', 'consolidar'];
+const FIRST = ['sintese', 'consolidar', 'mantem'];
 
 const WITHHELD = 'Algumas partes da resposta não tinham base nos factos ou não respeitavam as regras, e não são mostradas.';
 
@@ -294,7 +295,7 @@ function discard(): void {
 }
 
 const TOUCH = 'min-h-11 sm:min-h-0';
-const SUMMARY = 'cursor-pointer py-3 text-xs font-medium sm:py-1';
+const SUMMARY = 'min-h-11 cursor-pointer py-3 text-xs font-medium';
 const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground uppercase';
 </script>
 
@@ -435,26 +436,14 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                     >
                         <component
                             :is="FIRST.includes(section.key) ? 'h3' : 'summary'"
-                            :class="[HEADING, FIRST.includes(section.key) ? '' : 'cursor-pointer py-3 sm:py-1']"
+                            :class="[HEADING, FIRST.includes(section.key) ? '' : 'min-h-11 cursor-pointer py-3']"
                         >
                             {{ section.title }}
                         </component>
                         <ul class="mt-1 space-y-2">
                             <li v-for="(line, index) in section.lines" :key="index" class="text-sm">
                                 <p><span class="text-xs text-muted-foreground">Interpretação possível · </span>{{ line.text }}</p>
-                                <p v-if="elementsOf(reading.evidence, line.facts).length > 0" class="text-xs text-muted-foreground" data-test="individual-analysis-basis">
-                                    Com base em:
-                                    <template v-for="(element, position) in elementsOf(reading.evidence, line.facts)" :key="element.ulid">
-                                        <a
-                                            :href="element.url"
-                                            target="_blank"
-                                            rel="noopener"
-                                            class="inline-block py-2 underline underline-offset-2 sm:py-0"
-                                            :title="`${element.title} · ${shortDate(element.applied_on)}`"
-                                        >
-                                            {{ element.title }}</a><template v-if="position < elementsOf(reading.evidence, line.facts).length - 1">, </template>
-                                    </template>
-                                </p>
+                                <IndividualAnalysisBasis :elements="elementsOf(reading.evidence, line.facts)" />
                             </li>
                         </ul>
                     </component>
@@ -472,21 +461,19 @@ const HEADING = 'text-xs font-medium tracking-wide text-muted-foreground upperca
                                     </div>
                                 </template>
                             </dl>
-                            <p v-if="basis(reading.evidence, strategy.facts)" class="text-xs text-muted-foreground">
-                                Com base em: {{ basis(reading.evidence, strategy.facts) }}
-                            </p>
+                            <IndividualAnalysisBasis :elements="elementsOf(reading.evidence, strategy.facts)" />
                         </div>
                     </div>
 
                     <details v-if="reading.analysis.checks.length > 0">
-                        <summary class="cursor-pointer py-3 sm:py-1" :class="HEADING">Como verificar o efeito</summary>
+                        <summary class="min-h-11 cursor-pointer py-3" :class="HEADING">Como verificar o efeito</summary>
                         <ul class="mt-1 space-y-1">
                             <li v-for="(check, index) in reading.analysis.checks" :key="index" class="text-sm">— {{ check }}</li>
                         </ul>
                     </details>
 
                     <details data-test="individual-analysis-facts">
-                        <summary class="cursor-pointer py-3 sm:py-1" :class="HEADING">
+                        <summary class="min-h-11 cursor-pointer py-3" :class="HEADING">
                             Evidências que fundamentam ({{ countFacts(reading.evidence) === 1 ? '1 facto' : `${countFacts(reading.evidence)} factos` }})
                         </summary>
                         <div v-for="group in reading.evidence.groups" :key="group.title" class="mt-2">

@@ -48,7 +48,7 @@ const HEADING = 'mt-3 text-xs font-semibold';
 
 <template>
     <details v-if="table.elements.length > 0" data-test="individual-evidence-table">
-        <summary class="cursor-pointer py-3 text-xs font-medium sm:py-1">
+        <summary class="min-h-11 cursor-pointer py-3 text-xs font-medium">
             Tabela de evidências{{ ofSelection ? ' da seleção atual' : '' }} ({{ counted(table.learnings.length, 'aprendizagem', 'aprendizagens') }},
             {{ counted(table.elements.length, 'elemento', 'elementos') }})
         </summary>
@@ -94,7 +94,7 @@ const HEADING = 'mt-3 text-xs font-semibold';
                 {{ element.type }}{{ element.initial_assessment ? ' (diagnóstico)' : '' }} · {{ element.moment }} · realizado em
                 {{ shortDate(element.applied_on) }}<template v-if="element.saved_on"> · gravado em {{ shortDate(element.saved_on) }}</template>
                 ·
-                <a :href="element.url" target="_blank" rel="noopener" class="inline-block py-2 underline underline-offset-2 sm:py-0">
+                <a :href="element.url" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center underline underline-offset-2">
                     Abrir o elemento
                 </a>
             </p>

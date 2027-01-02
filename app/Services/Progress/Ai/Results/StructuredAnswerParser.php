@@ -52,12 +52,8 @@ final class StructuredAnswerParser
                 $facts = self::facts($item['fact_ids'] ?? null);
                 $key = $section->value.'|'.$subject.'|'.($template->value ?? '');
 
-                // The overall result is a figure, not something the student knows how to do.
-                if ($section === AnalysisSection::CanDo && $subject === BuildResultsEvidence::OVERALL) {
-                    continue;
-                }
-
                 if ($template === null || ! in_array($template, $section->templates(), true)
+                    || ! $section->admits($template, $subject, $evidence)
                     || ! $template->holds($subject, $facts, $evidence) || isset($said[$key])
                     || count($lines) >= AnalysisSection::MAX_CLAIMS) {
                     $withheld++;

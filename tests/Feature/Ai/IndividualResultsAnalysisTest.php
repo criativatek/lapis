@@ -23,6 +23,7 @@ use App\Services\Progress\Ai\Results\BuildResultsEvidence;
 use App\Services\Progress\Ai\Results\IndividualResultsAnalyst;
 use App\Services\Progress\Ai\Results\IndividualResultsPrompt;
 use App\Services\Progress\Ai\Results\ResultsEvidence;
+use App\Services\Progress\Ai\Results\StructuredAnswerParser;
 use App\Services\Progress\Ai\Results\SuggestionGuard;
 use App\Support\Hashing\CanonicalPayload;
 use App\Support\Privacy\AiPayloadSanitizer;
@@ -126,10 +127,11 @@ class IndividualResultsAnalysisTest extends TestCase
         $result = session('aiResults');
 
         $this->assertTrue($result['ai_generated']);
-        // What the synthesis says is not repeated under its dimension.
-        $this->assertSame(['sintese'], array_column($result['analysis']['sections'], 'key'));
+        // «Em que progride» keeps its line even when the synthesis says it too.
+        $this->assertSame(['sintese', 'progressos'], array_column($result['analysis']['sections'], 'key'));
         $this->assertSame(
-            'Resultado global: os resultados subiram 8 pontos entre o Intercalar 1 (demonstração) e o Intercalar 2 (demonstração).',
+            // The whole comparable line, not the step that was cited.
+            'Resultado global: os resultados subiram 17,6 pontos entre o Intercalar 1 (demonstração) e o 1.º Semestre.',
             $result['analysis']['sections'][0]['lines'][0]['text'],
         );
         $this->assertSame(['F4'], $result['analysis']['sections'][0]['lines'][0]['facts']);
@@ -479,6 +481,51 @@ class IndividualResultsAnalysisTest extends TestCase
 
         $this->assertTrue($evidence->namesAnUnknownReference('Trabalhar o Domínio 2.'));
         $this->assertFalse($evidence->namesAnUnknownReference('Trabalhar o Momento 2.'));
+    }
+
+    #[Test]
+    public function a_domain_that_only_goes_one_way_is_never_said_to_oscillate(): void
+    {
+        // 30 → 26,7 → 26,7 in Geometria and 90 → 92,5 → 95 in Números: the elements as a whole go up
+        // and down, these two do not.
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 3);
+
+        $this->assertNotContains('Geometria e Medida', $evidence->oscillating);
+        $this->assertNotContains('Números e Operações', $evidence->oscillating);
+
+        foreach (['Números e Operações' => 'progrediu', 'Geometria e Medida' => 'desceu'] as $subject => $template) {
+            $this->assertStringNotContainsString('oscila', $this->movementSentence($evidence, $template, $subject));
+        }
+    }
+
+    #[Test]
+    public function a_movement_covers_the_whole_comparable_line_whatever_step_is_cited(): void
+    {
+        $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 2);
+
+        foreach (['first', 'last'] as $cited) {
+            $sentence = $this->movementSentence($evidence, 'desceu', 'Álgebra', $cited);
+
+            $this->assertStringContainsString('desceram 21,1 pontos entre o Momento 1 e o Momento 3', $sentence, $cited);
+        }
+    }
+
+    /** The sentence the application writes for a movement of a subject, citing one of its steps. */
+    private function movementSentence(ResultsEvidence $evidence, string $template, string $subject, string $cited = 'last'): string
+    {
+        $steps = array_keys(array_filter($evidence->meta, fn (array $fact): bool => $fact['subject'] === $subject
+            && $fact['kind'] === 'movement' && $fact['direction'] !== 'flat'));
+        $this->assertNotEmpty($steps, $subject);
+        $parsed = StructuredAnswerParser::parse((string) json_encode([
+            'consolidar' => $template === 'desceu' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [$cited === 'first' ? $steps[0] : end($steps)]]] : [],
+            'progressos' => $template === 'progrediu' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [end($steps)]]] : [],
+        ]), $evidence);
+        $this->assertNotNull($parsed, $subject);
+
+        // The neutral sentence, with «Momento N» as the application builds it before putting names back.
+        $screen = $parsed->toScreen(new ResultsEvidence($evidence->subject, $evidence->gradeLevel, $evidence->facts, [], [], [], 3, 3, oscillates: $evidence->oscillates, meta: $evidence->meta, oscillating: $evidence->oscillating));
+
+        return $screen['sections'][0]['lines'][0]['text'];
     }
 
     #[Test]

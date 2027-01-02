@@ -31,7 +31,7 @@ enum ClaimTemplate: string
             self::Declined => 'um facto citado mostra uma descida do assunto, e nenhum facto do assunto mostra subida',
             self::Consolidate => 'o facto do resultado mais recente do assunto está citado e está abaixo do nível positivo',
             self::Confirm => 'um facto citado dá um resultado do assunto',
-            self::Irregular => 'um facto citado diz que o percurso é variável',
+            self::Irregular => 'um facto citado diz que o percurso é variável e os factos do assunto mostram uma subida e uma descida',
             self::Stable => 'um facto citado diz que há estabilidade',
             self::Persisting => 'um facto citado diz que o assunto está abaixo do nível positivo em momentos seguidos',
             self::Extend => 'o facto do resultado mais recente do assunto está citado, está no nível positivo e nenhum facto do assunto mostra descida',
@@ -89,7 +89,8 @@ enum ClaimTemplate: string
             self::Declined => $shows('down') && ! $evidence->rose($subject),
             self::Consolidate => $current === 'negative',
             self::Confirm => array_filter(array_column($cited, 'side')) !== [],
-            self::Irregular => $shows('variable'),
+            // A rise followed by a pause is still a rise: irregular takes both a rise and a fall.
+            self::Irregular => $shows('variable') && $evidence->rose($subject) && $evidence->fell($subject),
             self::Stable => $shows('stable'),
             self::Persisting => in_array('persistent', array_column($cited, 'kind'), true),
             self::Extend => $current === 'positive' && ! $evidence->fell($subject),
