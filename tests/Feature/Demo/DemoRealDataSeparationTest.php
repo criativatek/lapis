@@ -74,6 +74,9 @@ class DemoRealDataSeparationTest extends TestCase
         // A ligação permanente do menu (0.335.10): só pergunta a chave, pela porta
         // (RequireDemoClass::enabled()), para não mostrar a entrada com a demonstração desligada.
         'app/Support/Navigation/NavigationBuilder.php',
+        // Backoffice > Funcionalidades: só pergunta se a chave está ligada (pela porta) e diz o nome
+        // da variável a quem administra; não lê nada da demonstração.
+        'app/Support/FeatureCatalog/FeatureStatusResolver.php',
     ];
 
     /**

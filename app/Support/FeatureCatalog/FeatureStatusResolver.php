@@ -3,6 +3,7 @@
 namespace App\Support\FeatureCatalog;
 
 use App\Actions\Support\ExportIssueToGithub;
+use App\Http\Middleware\RequireDemoClass;
 use App\Models\Module;
 use App\Models\Plan;
 use App\Models\PlanVersion;
@@ -375,6 +376,7 @@ class FeatureStatusResolver
     private function switchedOn(string $key): bool
     {
         return match ($key) {
+            'lapis.demo_class_enabled' => RequireDemoClass::enabled(),
             'lapis.personal_collaboration_enabled' => PersonalCollaboration::enabled(),
             'lapis.higher_education.self_service_enabled' => SelfService::switchedOn(),
             'lapis.ai.personal.enabled' => $this->personalAi->enabled(),
