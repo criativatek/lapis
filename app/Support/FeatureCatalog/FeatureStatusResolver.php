@@ -5,9 +5,12 @@ namespace App\Support\FeatureCatalog;
 use App\Actions\Support\ExportIssueToGithub;
 use App\Models\Module;
 use App\Models\Plan;
+use App\Models\PlanVersion;
 use App\Services\Ai\AiExternalCommunication;
+use App\Services\Ai\Budget\AiBudgetLedger;
 use App\Services\Ai\Budget\AiBudgetSettings;
 use App\Services\Ai\Gateway\AiFeatureSwitches;
+use App\Services\Ai\Gateway\AiQuota;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Ai\Personal\PersonalAi;
 use App\Support\Collaboration\PersonalCollaboration;
@@ -59,13 +62,18 @@ class FeatureStatusResolver
     /** @var list<AiUseCase>|null */
     private ?array $switchedOnUseCases = null;
 
-    private ?bool $aiEngineReady = null;
+    private ?GateResult $aiEngineResult = null;
+
+    /** @var array<string, PlanVersion|null> chave do plano => versão em venda */
+    private array $planVersions = [];
 
     public function __construct(
         private readonly FeatureCatalog $catalog,
         private readonly AiFeatureSwitches $aiSwitches,
         private readonly AiExternalCommunication $aiCommunication,
         private readonly AiBudgetSettings $aiBudget,
+        private readonly AiBudgetLedger $aiLedger,
+        private readonly AiQuota $aiQuota,
         private readonly FounderAvailability $founder,
         private readonly PersonalAi $personalAi,
         private readonly ExportIssueToGithub $githubExport,
@@ -271,10 +279,9 @@ class FeatureStatusResolver
             'github_export' => $this->githubExport->isConfigured()
                 ? new GateResult(GateResult::PASS, 'Exportação para o rastreador configurada no servidor.')
                 : new GateResult(GateResult::CLOSED, 'Exportação para o rastreador por configurar no servidor.'),
-            'higher_education_conditions' => PrivacyVersion::higherEducationConditionsDate() !== null
-                ? new GateResult(GateResult::PASS, 'Condições do Ensino Superior publicadas.')
-                : new GateResult(GateResult::CLOSED, 'Condições do Ensino Superior ainda não publicadas.'),
+            'higher_education_conditions' => $this->higherEducationConditions(),
             'founder_places' => $this->founderPlaces(),
+            'ai_pool' => $this->aiPool(),
             'ai_engine' => $this->aiEngine(),
             'ai_feature' => $this->aiFeature((string) ($gate['use_case'] ?? '')),
             'module' => isset($gate['action'])
@@ -366,10 +373,21 @@ class FeatureStatusResolver
         $value = config($key);
         $date = is_string($value) ? PrivacyVersion::dayStart($value) : null;
 
+        // A pesquisa de colegas só abre com a colaboração: a abertura é a mais tardia das duas datas.
+        $opens = $date;
+        $waitsForever = false;
+
+        if ($date !== null && $key === 'lapis.legal.colleague_search_effective_from') {
+            $required = config('lapis.legal.personal_collaboration_effective_from');
+            $requiredDate = is_string($required) ? PrivacyVersion::dayStart($required) : null;
+            $waitsForever = $requiredDate === null;
+            $opens = $requiredDate !== null && $requiredDate->isAfter($date) ? $requiredDate : $date;
+        }
+
         return match (true) {
             $date === null => new GateResult(GateResult::CLOSED, 'Textos legais sem data de entrada em vigor.'),
             $inForce() => new GateResult(GateResult::PASS, 'Textos legais em vigor desde '.$date->format('d/m/Y').'.'),
-            $date->isFuture() => new GateResult(GateResult::SCHEDULED, 'Textos legais em vigor a partir de '.$date->format('d/m/Y').'.', $date),
+            ! $waitsForever && $opens->isFuture() => new GateResult(GateResult::SCHEDULED, 'Textos legais em vigor a partir de '.$opens->format('d/m/Y').'.', $opens),
             default => new GateResult(GateResult::CLOSED, 'Textos legais ainda não em vigor.'),
         };
     }
@@ -390,6 +408,36 @@ class FeatureStatusResolver
         });
     }
 
+    private function higherEducationConditions(): GateResult
+    {
+        if (PrivacyVersion::higherEducationConditionsDate() !== null) {
+            return new GateResult(GateResult::PASS, 'Condições do Ensino Superior publicadas.');
+        }
+
+        $invalid = $this->invalidDate('lapis.legal.higher_education_conditions_published_on')
+            || $this->invalidDate('lapis.legal.higher_education_effective_from');
+
+        return new GateResult(GateResult::CLOSED, $invalid
+            ? 'Desligada (data inválida): a data de publicação das condições do Ensino Superior está mal escrita no servidor.'
+            : 'Condições do Ensino Superior ainda não publicadas.');
+    }
+
+    /** O plafond que a aplicação aplicaria (`AiQuota`): o do plano primeiro, depois o do servidor. */
+    private function aiPool(): GateResult
+    {
+        $this->loadPlans();
+
+        $versions = array_intersect_key($this->planVersions, array_flip($this->planModules['ai_institutional_pool'] ?? []));
+
+        foreach ($versions === [] ? [null] : $versions as $version) {
+            if ($this->aiQuota->poolLimitForPlan($version, 'organization_monthly') !== null) {
+                return new GateResult(GateResult::PASS, 'Plafond mensal da instituição definido.');
+            }
+        }
+
+        return new GateResult(GateResult::CLOSED, 'Sem plafond mensal da instituição, nem no plano nem no servidor.');
+    }
+
     private function founderPlaces(): GateResult
     {
         try {
@@ -405,17 +453,32 @@ class FeatureStatusResolver
 
     private function aiEngine(): GateResult
     {
-        // «Pronta a servir» já exige um fornecedor aprovado, identificado nos textos em vigor e com credencial.
-        $this->aiEngineReady ??= $this->aiCommunication->readyToServe();
+        return $this->aiEngineResult ??= $this->evaluateAiEngine();
+    }
 
-        if (! $this->aiEngineReady) {
+    private function evaluateAiEngine(): GateResult
+    {
+        // «Pronta a servir» já exige um fornecedor aprovado, identificado nos textos em vigor e com credencial.
+        if (! $this->aiCommunication->readyToServe()) {
             return new GateResult(GateResult::CLOSED, 'A IA da plataforma está desligada ou sem fornecedor aprovado e credencial.');
         }
 
-        // Sem orçamento mensal, câmbio ou sobretaxa, o razão do orçamento recusa os pedidos das contas normais.
-        return ($this->aiBudget->monthlyMicros() ?? 0) > 0 && $this->aiBudget->usdToEur() !== null && $this->aiBudget->surchargePercent() !== null
-            ? new GateResult(GateResult::PASS, 'IA da plataforma ativa, com fornecedor, credencial e orçamento definidos.')
-            : new GateResult(GateResult::CLOSED, 'A IA da plataforma não tem orçamento mensal definido.');
+        // Sem qualquer destes, o razão do orçamento recusa os pedidos das contas normais.
+        $missing = array_keys(array_filter([
+            'orçamento mensal (LAPIS_AI_MONTHLY_BUDGET_CENTS)' => ($this->aiBudget->monthlyMicros() ?? 0) <= 0,
+            'câmbio (LAPIS_AI_BUDGET_USD_TO_EUR)' => $this->aiBudget->usdToEur() === null,
+            'sobretaxa (LAPIS_AI_BUDGET_SURCHARGE_PERCENT)' => $this->aiBudget->surchargePercent() === null,
+        ]));
+
+        if ($missing !== []) {
+            return new GateResult(GateResult::CLOSED, 'IA da plataforma sem condições de orçamento: por definir ou mal escrito no servidor, '.implode(', ', $missing).'.');
+        }
+
+        if (! $this->aiCommunication->modelIsPriced($this->aiLedger)) {
+            return new GateResult(GateResult::CLOSED, 'O modelo de IA em uso não tem preço na tabela de preços: os pedidos são recusados.');
+        }
+
+        return new GateResult(GateResult::PASS, 'IA da plataforma ativa, com fornecedor, credencial, orçamento e preço do modelo.');
     }
 
     private function aiFeature(string $value): GateResult
@@ -518,11 +581,14 @@ class FeatureStatusResolver
             return new GateResult(GateResult::UNKNOWN, 'Por confirmar: área experimental desconhecida.');
         }
 
+        $badLegalDate = $key === ExperimentalAreas::ACCOMPANIMENT && $this->invalidDate('lapis.legal.special_education_effective_from');
+
         if (! $area->isOpen(self::TIMEZONE)) {
             $until = config("lapis.experimental_areas.{$area->key()}.until");
 
             $why = match (true) {
                 filled($until) && $area->configuredEnd(self::TIMEZONE) === null => 'Desligada (data inválida): a data de fim está mal escrita no servidor.',
+                $badLegalDate => 'Desligada (data inválida): a data de entrada em vigor dos textos da área está mal escrita no servidor.',
                 $area->activation() === ExperimentalArea::OFF => 'Área experimental desligada no servidor.',
                 $area->endsAt(self::TIMEZONE) === null => 'Área experimental sem data de fim em vigor.',
                 default => 'Área experimental à espera dos textos legais.',
@@ -557,6 +623,8 @@ class FeatureStatusResolver
 
         foreach (Plan::query()->with('currentVersion.modules')->orderBy('sort_order')->get() as $plan) {
             $this->planNames[$plan->key] = $plan->name;
+
+            $this->planVersions[$plan->key] = $plan->currentVersionOrNull();
 
             foreach ($plan->currentVersionOrNull()->modules ?? [] as $module) {
                 /** @var Module $module */

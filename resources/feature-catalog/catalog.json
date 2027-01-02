@@ -987,9 +987,7 @@
             "depends_on": [],
             "gates": [
                 {
-                    "type": "value",
-                    "config": "lapis.ai.pool.organization_monthly",
-                    "label": "Plafond mensal da instituição"
+                    "type": "ai_pool"
                 },
                 {
                     "type": "module",

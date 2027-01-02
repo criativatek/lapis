@@ -7,8 +7,10 @@ use App\Models\AuditEvent;
 use App\Models\CapabilityGrant;
 use App\Models\FeatureFollowup;
 use App\Models\Module;
+use App\Models\Plan;
 use App\Models\PlatformSetting;
 use App\Models\User;
+use App\Services\Ai\Budget\AiBudgetPriceBook;
 use App\Support\FeatureCatalog\FeatureStatusResolver;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -212,6 +214,73 @@ class FeatureManagementTest extends TestCase
 
         $this->travelTo('2027-01-05 12:00:00');
         $this->assertSame('experimental', $this->statusFor('superior-modulo')['state']);
+    }
+
+    #[Test]
+    public function an_unpriced_model_closes_ai_and_says_why(): void
+    {
+        config(['lapis.ai.driver' => 'fake']);
+        PlatformSetting::current()->forceFill(['ai_enabled_features' => ['help_answer']])->save();
+        $this->assertSame('available', $this->statusFor('ia-assistente-ajuda')['state']);
+
+        // O livro de preços verdadeiro, sem entrada para o modelo em uso.
+        $this->app->bind(AiBudgetPriceBook::class, AiBudgetPriceBook::class);
+        config(['lapis.ai.prices' => []]);
+
+        $this->assertSame('off', $this->statusFor('ia-assistente-ajuda')['state']);
+        $this->assertStringContainsString('não tem preço', $this->statusFor('ia-assistente-ajuda')['explanation']);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function budgetSettings(): array
+    {
+        return [
+            'câmbio' => ['lapis.ai.budget.usd_to_eur', 'LAPIS_AI_BUDGET_USD_TO_EUR'],
+            'sobretaxa' => ['lapis.ai.budget.surcharge_percent', 'LAPIS_AI_BUDGET_SURCHARGE_PERCENT'],
+            'orçamento' => ['lapis.ai.budget.monthly_cents', 'LAPIS_AI_MONTHLY_BUDGET_CENTS'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('budgetSettings')]
+    public function the_budget_message_names_the_setting_at_fault(string $key, string $variable): void
+    {
+        config(['lapis.ai.driver' => 'fake', $key => 'muito']);
+        PlatformSetting::current()->forceFill(['ai_enabled_features' => ['help_answer']])->save();
+
+        $explanation = $this->statusFor('ia-assistente-ajuda')['explanation'];
+
+        $this->assertStringContainsString($variable, $explanation);
+        $this->assertSame(1, substr_count($explanation, 'LAPIS_'));
+    }
+
+    #[Test]
+    public function colleague_search_waits_for_the_collaboration_date(): void
+    {
+        $this->travelTo('2027-01-02 12:00:00');
+        config([
+            'lapis.personal_collaboration_enabled' => true,
+            'lapis.legal.personal_collaboration_effective_from' => '2027-03-01',
+            'lapis.legal.colleague_search_effective_from' => '2026-12-01',
+        ]);
+
+        $status = $this->statusFor('pesquisa-colegas-nome');
+
+        $this->assertSame('scheduled', $status['state']);
+        $this->assertStringContainsString('01/03/2027', $status['explanation']);
+    }
+
+    #[Test]
+    public function the_institution_pool_follows_the_plan_before_the_server(): void
+    {
+        config(['lapis.ai.pool.organization_monthly' => null]);
+        $this->assertSame('off', $this->statusFor('ia-pool-institucional')['state']);
+
+        $version = Plan::query()->where('key', 'institutional')->firstOrFail()->currentVersionOrFail();
+        // Uma versão publicada é imutável pela aplicação; o teste escreve-a diretamente.
+        DB::table('plan_versions')->where('id', $version->id)->update(['limits' => json_encode(['ai_pool' => ['organization_monthly' => 500]])]);
+
+        $this->assertSame('available', $this->statusFor('ia-pool-institucional')['state']);
     }
 
     #[Test]
@@ -489,6 +558,32 @@ class FeatureManagementTest extends TestCase
         $this->assertSame(1, FeatureFollowup::count());
     }
 
+    /** @return array<string, array{string}> */
+    public static function invisibleBlanks(): array
+    {
+        return ['nbsp' => ["\u{00A0}"], 'ideográfico' => ["\u{3000}"], 'em space' => ["\u{2003}"], 'largura zero' => ["\u{200B}"]];
+    }
+
+    #[Test]
+    #[DataProvider('invisibleBlanks')]
+    public function invisible_blanks_are_blank_too(string $blank): void
+    {
+        $this->assertSame(1, $this->import([['id' => 'sala-de-aula', 'next_step' => $blank]]));
+        $this->assertSame(0, FeatureFollowup::count());
+    }
+
+    #[Test]
+    public function an_orphan_record_cannot_be_overwritten_without_being_described(): void
+    {
+        FeatureFollowup::query()->insert(['feature_id' => 'saiu-do-catalogo', 'decision_state' => 'none', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->assertSame(1, $this->import([['id' => 'saiu-do-catalogo', 'next_step' => 'x']], overwrite: true));
+        $this->assertStringContainsString('indique name, area e development', Artisan::output());
+        $this->assertNull(FeatureFollowup::query()->value('next_step'));
+
+        $this->assertSame(0, $this->import([['id' => 'saiu-do-catalogo', 'name' => 'Antiga', 'area' => 'Avaliação', 'development' => 'partial', 'next_step' => 'x']], overwrite: true));
+    }
+
     #[Test]
     public function blank_or_malformed_values_are_refused_with_a_message(): void
     {
@@ -602,6 +697,8 @@ class FeatureManagementTest extends TestCase
             'superior, período' => ['lapis.higher_education.experimental_until', 'superior-autoativacao', '2027-13-01'],
             'fundador' => ['billing.founder.deadline', 'condicao-fundador', 'trinta de março'],
             'área experimental' => ['lapis.experimental_areas.accompaniment.until', 'ee-inclusao', '31/08/2027'],
+            'área, textos' => ['lapis.legal.special_education_effective_from', 'ee-inclusao', '1/1/2027'],
+            'condições do superior' => ['lapis.legal.higher_education_conditions_published_on', 'superior-dados-reais', 'ontem'],
         ];
     }
 
@@ -617,6 +714,9 @@ class FeatureManagementTest extends TestCase
             'lapis.legal.higher_education_effective_from' => '2020-01-01',
             'lapis.legal.colleague_search_effective_from' => '2020-01-01',
             'lapis.experimental_areas.accompaniment.activation' => 'self_service',
+            'lapis.higher_education.real_data_enabled' => true,
+            // Sem data dos textos gerais, para as condições dependerem só da sua.
+            ...($feature === 'superior-dados-reais' ? ['lapis.legal.higher_education_effective_from' => null] : []),
             $key => $value,
         ]);
 

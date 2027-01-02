@@ -285,7 +285,18 @@ class AiQuota
      */
     public function poolLimit(Organization $organization, string $window): ?int
     {
-        $fromPlan = $this->planLimit($this->limits->planVersionFor($organization), self::POOL_LIMIT_KEY.'.'.$window);
+        return $this->poolLimitForPlan($this->limits->planVersionFor($organization), $window);
+    }
+
+    /**
+     * The same ceiling for a plan version: the plan's own limit first, then the
+     * installation's.
+     *
+     * @param  'organization_monthly'|'user_monthly'  $window
+     */
+    public function poolLimitForPlan(?PlanVersion $version, string $window): ?int
+    {
+        $fromPlan = $this->planLimit($version, self::POOL_LIMIT_KEY.'.'.$window);
 
         if ($fromPlan !== null) {
             return $fromPlan;

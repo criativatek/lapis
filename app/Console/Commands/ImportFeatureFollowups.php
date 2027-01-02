@@ -10,6 +10,7 @@ use App\Support\FeatureCatalog\FeatureCatalog;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -180,18 +181,18 @@ class ImportFeatureFollowups extends Command
         $result = $values + $stored;
         $result['decision_state'] ??= 'none';
 
-        // Fora do catálogo, quem cria (ou mantém) a linha tem de a descrever.
-        if (! $inCatalog && ($existing === null || $existing->name !== null)) {
+        // Fora do catálogo, nenhuma linha se grava sem a sua descrição.
+        if (! $inCatalog) {
             $rules += $this->identityRules('required');
         }
 
         $validator = Validator::make($result, $rules);
 
         if ($validator->fails()) {
-            $missing = ! $inCatalog && $existing === null && array_intersect_key($values, array_flip(self::IDENTITY)) === [];
+            $missing = ! $inCatalog && $existing?->name === null && array_intersect_key($values, array_flip(self::IDENTITY)) === [];
 
             throw ValidationException::withMessages(['entrada' => $missing
-                ? "{$id}: não está no catálogo nem tem registo; para o criar indique name, area e development."
+                ? "{$id}: não está no catálogo nem tem registo com descrição; para o criar indique name, area e development."
                 : "{$id}: ".implode(' ', $validator->errors()->all())]);
         }
     }
@@ -226,7 +227,7 @@ class ImportFeatureFollowups extends Command
         }
 
         // Um texto vazio, ou só de espaços, não é «sem valor»: as regras deixavam-no passar.
-        $empty = array_keys(array_filter($entry, fn (mixed $value): bool => is_string($value) && trim($value) === ''));
+        $empty = array_keys(array_filter($entry, fn (mixed $value): bool => is_string($value) && Str::trim($value) === ''));
 
         if ($empty !== []) {
             return ['campos vazios (omitir ou usar null): '.implode(', ', $empty).'.'];

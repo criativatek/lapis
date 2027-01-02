@@ -424,9 +424,7 @@ class AiBudgetLedger
      */
     protected function maximumCost(AiTextProvider $provider, int $inputTokens, int $maxOutputTokens): array
     {
-        $attempts = $provider instanceof DeclaresBillableAttempts
-            ? $provider->billableAttempts()
-            : [[$provider->model()]];
+        $attempts = $this->billableAttemptsOf($provider);
 
         $total = 0.0;
         $priceList = [];
@@ -444,6 +442,31 @@ class AiBudgetLedger
         }
 
         return [$total, $priceList];
+    }
+
+    /**
+     * The first model that could be billed and has no price — with one, every
+     * call is refused (`priceUnknown`). Null when every one of them is priced.
+     */
+    public function unpricedModel(AiTextProvider $provider): ?string
+    {
+        foreach ($this->billableAttemptsOf($provider) as $candidates) {
+            foreach ($candidates as $model) {
+                if ($this->prices->priceFor($model) === null) {
+                    return $model;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<list<string>> */
+    private function billableAttemptsOf(AiTextProvider $provider): array
+    {
+        return $provider instanceof DeclaresBillableAttempts
+            ? $provider->billableAttempts()
+            : [[$provider->model()]];
     }
 
     /**
