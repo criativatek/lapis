@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { CircleCheck, FileText, ShieldAlert } from '@lucide/vue';
 import { nextTick, onMounted, ref, useId } from 'vue';
+import ConsequenceConfirmDialog from '@/components/collaboration/ConsequenceConfirmDialog.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -35,6 +36,10 @@ const props = defineProps<{
     verificationSent?: boolean;
     // `reopen` depois de carregar em «Recusar»: diz que nada foi recusado.
     nothingDeclined?: boolean;
+    // `invalid` e `reopen`: para onde escrever quando a página já não permite opor-se.
+    privacyEmail?: string | null;
+    // `invalid` depois de pedir para não receber mais: o pedido não ficou registado.
+    notRecorded?: boolean;
 }>();
 
 defineOptions({
@@ -50,7 +55,21 @@ const form = useForm({ opt_out: false, share: props.share ?? '' });
 const optOutId = useId();
 const declineHeading = ref<HTMLElement | null>(null);
 
+// Recusar não se anula: a confirmação diz a consequência antes, como dentro da aplicação.
+const confirming = ref(false);
+
+const declineConsequences = (): string[] => [
+    'Deixa de poder ver este material, mesmo que crie conta depois.',
+    'Quem o enviou não é informado.',
+    ...(form.opt_out
+        ? [
+              'Não voltamos a enviar convites de partilha de materiais para este endereço.',
+          ]
+        : []),
+];
+
 function decline(): void {
+    confirming.value = false;
     form.post(DECLINE_URL, { preserveScroll: false });
 }
 
@@ -98,8 +117,39 @@ onMounted(() => {
             retirado por quem o enviou ou ter expirado — ou já foi aceite: nesse
             caso, entre para o ver em «Partilhados comigo».
         </p>
+        <p
+            v-if="notRecorded"
+            class="text-sm font-medium text-foreground"
+            role="status"
+            data-testid="invitation-not-recorded"
+        >
+            O seu pedido para não receber mais convites não ficou registado.
+        </p>
+        <Button
+            v-if="canOptOut"
+            type="button"
+            variant="outline"
+            class="min-h-11 w-full"
+            :disabled="form.processing"
+            data-testid="invitation-opt-out-only"
+            @click="optOutOnly"
+        >
+            <Spinner v-if="form.processing" />
+            Não quero receber mais convites
+        </Button>
+        <p
+            v-else-if="privacyEmail"
+            class="text-sm text-muted-foreground"
+            data-testid="invitation-contact"
+        >
+            Para não receber mais convites de partilha neste endereço, escreva
+            para {{ privacyEmail }}.
+        </p>
         <TextLink :href="login()" class="text-sm underline underline-offset-4"
             >Entrar</TextLink
+        >
+        <TextLink :href="privacy()" class="text-sm underline underline-offset-4"
+            >Política de Privacidade</TextLink
         >
     </div>
 
@@ -121,6 +171,18 @@ onMounted(() => {
         >
             Nada foi recusado.
         </p>
+        <p
+            v-if="privacyEmail"
+            class="text-sm text-muted-foreground"
+            data-testid="invitation-contact"
+        >
+            Para não receber mais convites de partilha, também pode escrever
+            para
+            {{ privacyEmail }}.
+        </p>
+        <TextLink :href="privacy()" class="text-sm underline underline-offset-4"
+            >Política de Privacidade</TextLink
+        >
     </div>
 
     <div
@@ -295,7 +357,7 @@ onMounted(() => {
             <form
                 id="nao-receber"
                 class="flex flex-col gap-4"
-                @submit.prevent="decline"
+                @submit.prevent="confirming = true"
             >
                 <label
                     :for="optOutId"
@@ -321,9 +383,23 @@ onMounted(() => {
                     data-testid="invitation-decline"
                 >
                     <Spinner v-if="form.processing" />
-                    Recusar o convite
+                    {{
+                        form.opt_out
+                            ? 'Recusar e não receber mais convites'
+                            : 'Recusar o convite'
+                    }}
                 </Button>
             </form>
+            <ConsequenceConfirmDialog
+                :open="confirming"
+                title="Recusar este convite?"
+                :consequences="declineConsequences()"
+                confirm-label="Recusar"
+                :processing="form.processing"
+                testid="invitation-decline-confirm"
+                @cancel="confirming = false"
+                @confirm="decline"
+            />
         </section>
 
         <p class="text-xs text-muted-foreground">

@@ -50,7 +50,8 @@ não a conta, esteja ou não confirmada, receba ou não convites, tenha ou não 
 (`the_sent_message_is_the_same_whatever_the_address`). A procura da conta e o aviso correm depois da resposta. Sem a
 data legal dos convites, **nada é enviado a um endereço sem conta**; com ela, sai **um convite** por partilha (§7), e a
 frase passa a ser, igual para todos, «Enviado. A pessoa pode ver a partilha na conta desse endereço; se não a tiver,
-pode receber um convite.».
+pode receber um convite. Avise-a também: se criar conta com este endereço e o confirmar até <data>, a partilha
+aparece-lhe.» (a data é a da validade).
 
 **A recusa nunca é comunicada:** para quem enviou, a partilha fica «À espera de resposta» até expirar. Só a
 aceitação se vê, com o nome da conta que aceitou. Quem enviou não sabe se a outra pessoa copiou, nem quantas vezes.
@@ -134,7 +135,8 @@ Atrás da **segunda data legal**, `lapis.legal.material_sharing_invitations_effe
 (`MaterialSharing::invitationsEnabled`). **Sem ela nada muda**: nada sai para um endereço sem conta, as rotas públicas
 respondem 404, a resposta ao envio, o diálogo «Partilhar» e as props da página do elemento ficam byte a byte como eram
 (`MaterialShareInvitationTest::without_the_invitations_date_nothing_is_sent_and_the_public_routes_do_not_exist`;
-`ShareWithAccountForm.test.ts`, o texto do diálogo igual ao da main).
+`ShareWithAccountForm.test.ts`, o texto do diálogo igual ao da main). A única exceção, independente da data: na
+partilha aceite por quem não tem turmas, a página explica onde fica e liga a «Criar uma turma».
 
 **O envio é o mesmo** (§2). Depois da resposta (`defer`), se o endereço **não for de nenhuma conta** (confirmada ou
 não), `MaterialShareInvitations::deliver` envia **um único** email transacional por partilha
@@ -174,7 +176,7 @@ conta os convites que saíram de facto.
 | Suspensão: com 5 nos últimos 30 dias, a conta deixa de convidar quem não tem conta enquanto lá estiverem. Contam as partilhas que **terminaram sem aceitação no fim da validade** (sem resposta ou recusadas — para quem enviou são iguais até lá, por isso uma recusa só conta quando a validade acaba) e as **retiradas por quem enviou antes de serem aceites** (também depois de uma recusa): retirar não apaga uma recusa nem liberta a conta. **Não contam** as terminadas pela saída de uma instituição ainda dentro da validade (`ended_on_departure`): não dependem de quem envia. As que já tinham terminado sem resposta antes da saída continuam a contar (sair não levanta uma suspensão). Continua a partilhar com contas existentes | 5 em 30 dias |
 | Endereço (ou variante) que pediu para não receber | Nunca |
 
-Uma falha de entrega fica no registo técnico só com o id da partilha e a classe da exceção (a mensagem de um erro de envio pode trazer o endereço).
+Uma falha de entrega fica no registo técnico só com o id da partilha e a classe da exceção (a mensagem de um erro de envio pode trazer o endereço), e o convite é anulado (`token_hash`, `invited_at` e o índice do endereço voltam a nulo): não conta no limite do endereço nem trava o seguinte. A recusa na página pública pede confirmação. Quando o convite já não serve, a página indica o contacto de privacidade para a oposição; com o token ainda válido mas quem enviou em encerramento, a oposição faz-se na própria página. O token vai no caminho da ligação do email e fica, por isso, nos registos de acesso do servidor web; só permite ver quem convida, recusar e opor-se.
 
 **Auditoria** (só ids e códigos, nunca o endereço nem o token): `cross_account_share.invited`,
 `cross_account_share.invitation_withheld` (`opted_out`, `repeat`, `per_day`, `pending`, `suspended`, `per_address`),

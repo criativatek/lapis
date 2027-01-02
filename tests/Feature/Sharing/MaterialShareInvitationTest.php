@@ -269,7 +269,7 @@ class MaterialShareInvitationTest extends TestCase
 
         $this->assertCount(1, array_unique(array_map('serialize', $answers)), 'A resposta não pode dizer se o endereço tem conta.');
         $this->assertSame(InstrumentAccountShareController::sentMessage(), $answers[0][1]['message']);
-        $this->assertSame('Enviado. A pessoa pode ver a partilha na conta desse endereço; se não a tiver, pode receber um convite.', $answers[0][1]['message']);
+        $this->assertSame('Enviado. A pessoa pode ver a partilha na conta desse endereço; se não a tiver, pode receber um convite. Avise-a também: se criar conta com este endereço e o confirmar até 29/10/2026, a partilha aparece-lhe.', $answers[0][1]['message']);
 
         // Um convite, só para o endereço sem conta; o aviso habitual, só para a conta confirmada; nada à por confirmar.
         $mail = $this->sentInvitation();
@@ -1016,6 +1016,44 @@ class MaterialShareInvitationTest extends TestCase
                 && $context === ['share_id' => $this->lastShare()->getKey(), 'exception' => RuntimeException::class];
         })->once();
         Log::shouldNotHaveReceived('error');
+
+        // O convite que não saiu não conta nem trava o seguinte.
+        $share = $this->lastShare()->refresh();
+        $this->assertNull($share->invited_at);
+        $this->assertNull($share->token_hash);
+        $this->assertNull($share->invitation_address_hash);
+    }
+
+    #[Test]
+    public function an_opt_out_asked_after_the_share_was_withdrawn_says_it_was_not_recorded(): void
+    {
+        [$share, $token] = $this->invitedShare();
+        $this->openInvitation($token)->assertOk();
+        $share->forceFill(['status' => CollaborationInvitationStatus::Revoked, 'revoked_at' => now(), 'token_hash' => null])->save();
+
+        $this->post('/partilhas/convite/recusar', ['share' => $this->openedShare, 'opt_out' => true]);
+        $props = $this->props($this->get($this->openedUrl));
+
+        $this->assertSame('invalid', $props['state']);
+        $this->assertTrue($props['notRecorded']);
+        $this->assertNotEmpty($props['privacyEmail']);
+        $this->assertSame(0, MaterialShareOptOut::query()->count());
+    }
+
+    #[Test]
+    public function with_the_sender_closing_the_account_the_invited_person_can_still_oppose(): void
+    {
+        [, $token] = $this->invitedShare();
+        $this->author->forceFill(['closure_requested_at' => now()])->save();
+
+        $this->openInvitation($token)->assertOk();
+        $props = $this->props($this->get($this->openedUrl));
+        $this->assertSame('invalid', $props['state']);
+        $this->assertTrue($props['canOptOut']);
+        $this->assertArrayNotHasKey('senderName', $props);
+
+        $this->post('/partilhas/convite/recusar', ['share' => $this->openedShare, 'opt_out' => true]);
+        $this->assertSame(1, MaterialShareOptOut::query()->count());
     }
 
     #[Test]
@@ -1116,7 +1154,8 @@ class MaterialShareInvitationTest extends TestCase
 
         // Durante o período de recuperação, o convite deixa de servir (e volta se o encerramento for cancelado).
         $this->author->forceFill(['closure_requested_at' => now()])->save();
-        $this->assertSame(['state' => 'invalid'], $this->stateOf($token));
+        // Não se aceita nem se cria conta por ele; a oposição continua à mão.
+        $this->assertSame(['state' => 'invalid', 'canOptOut' => true], $this->stateOf($token));
 
         // Terminado o período, sai tudo, também o token e o índice do endereço do convite.
         app(CrossAccountShares::class)->eraseFor($this->author);

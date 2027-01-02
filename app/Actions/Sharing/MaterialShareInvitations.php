@@ -105,6 +105,23 @@ final class MaterialShareInvitations
         } catch (Throwable $exception) {
             // Só ids e a classe: a mensagem de um erro de envio pode trazer o endereço.
             Log::warning('Convite de partilha não entregue: falha no envio do email.', ['share_id' => $shareId, 'exception' => $exception::class]);
+            $this->release($shareId, $delivery['token']);
+        }
+    }
+
+    /**
+     * O convite não chegou a sair: a partilha volta a não ter convite, para não contar no limite do
+     * endereço nem travar, por repetição, um convite seguinte. A mensagem de auditoria fica.
+     */
+    private function release(int $shareId, string $token): void
+    {
+        try {
+            CrossAccountShare::query()
+                ->whereKey($shareId)
+                ->where('token_hash', self::tokenHash($token))
+                ->update(['token_hash' => null, 'invited_at' => null, 'invitation_address_hash' => null]);
+        } catch (Throwable $exception) {
+            Log::warning('Convite de partilha: não foi possível anular o convite que não saiu.', ['share_id' => $shareId, 'exception' => $exception::class]);
         }
     }
 

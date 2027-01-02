@@ -332,7 +332,7 @@ function confirmRevoke(): void {
                     href="/classes/create"
                     class="inline-flex min-h-11 items-center font-medium text-blue-700 underline underline-offset-4 dark:text-blue-400"
                     data-testid="material-create-class"
-                    >Criar o ano letivo e a primeira turma</Link
+                    >Criar uma turma</Link
                 >
             </div>
             <Button

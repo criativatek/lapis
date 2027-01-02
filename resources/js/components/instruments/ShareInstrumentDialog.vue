@@ -65,7 +65,7 @@ const invitesWithoutAccount = computed(
 // Com quem se partilha. Sem os convites a quem não tem conta, o texto é o de sempre.
 const accountAudience = computed(() =>
     invitesWithoutAccount.value
-        ? 'Com qualquer professor, de qualquer escola, com ou sem conta no Lapispro.'
+        ? 'Com qualquer professor, de qualquer escola.'
         : 'Com qualquer professor com conta no Lapispro, de qualquer escola.',
 );
 const mode = ref<'school' | 'account'>(props.summary ? 'school' : 'account');

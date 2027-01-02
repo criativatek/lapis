@@ -10,6 +10,7 @@ use App\Models\CollaborationInvitationStatus;
 use App\Models\CrossAccountShare;
 use App\Models\PersonalCollaborationSetting;
 use App\Models\User;
+use App\Support\Legal\LegalDocuments;
 use App\Support\Sharing\MaterialSharing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,6 +52,9 @@ class MaterialShareInvitationController extends Controller
 
     /** Uma recusa chegou sem o convite na sessão: nada foi recusado. */
     private const NOTHING_DECLINED = 'material_share_invitation_nothing_declined';
+
+    /** Um pedido para não receber mais chegou quando o convite já não servia: não ficou registado. */
+    private const OPT_OUT_NOT_RECORDED = 'material_share_invitation_opt_out_not_recorded';
 
     /** Quantos convites a sessão lembra ao mesmo tempo. */
     private const REMEMBERED = 5;
@@ -104,7 +108,8 @@ class MaterialShareInvitationController extends Controller
                 return $this->render($request, ['state' => 'reopen', 'nothingDeclined' => $request->session()->get(self::NOTHING_DECLINED) === true]);
             }
 
-            return $this->render($request, ['state' => 'invalid']);
+            return $this->render($request, ['state' => 'invalid']
+                + ($request->session()->get(self::OPT_OUT_NOT_RECORDED) === true ? ['notRecorded' => true] : []));
         }
 
         if ($share->status === CollaborationInvitationStatus::Declined) {
@@ -119,8 +124,10 @@ class MaterialShareInvitationController extends Controller
             ]);
         }
 
+        // O token ainda serve mas a partilha já não se pode aceitar (quem enviou está a encerrar a conta):
+        // a oposição continua à mão.
         if (! $this->invitations->isOpen($share)) {
-            return $this->render($request, ['state' => 'invalid']);
+            return $this->render($request, ['state' => 'invalid', 'share' => $share->ulid, 'canOptOut' => ! $this->invitations->optedOut($share)]);
         }
 
         $user = $request->user();
@@ -170,8 +177,13 @@ class MaterialShareInvitationController extends Controller
             return redirect()->route('material-sharing.invitation.current', $ulid === '' ? [] : ['partilha' => $ulid], 303);
         }
 
-        if ($this->invitations->respond($hash, $ulid, (bool) ($validated['opt_out'] ?? false)) === 'opted_out') {
+        $optOut = (bool) ($validated['opt_out'] ?? false);
+        $result = $this->invitations->respond($hash, $ulid, $optOut);
+
+        if ($result === 'opted_out') {
             $request->session()->flash(self::OPTED_OUT, $ulid);
+        } elseif ($result === 'invalid' && $optOut) {
+            $request->session()->flash(self::OPT_OUT_NOT_RECORDED, true);
         }
 
         return redirect()->route('material-sharing.invitation.current', ['partilha' => $ulid], 303);
@@ -221,6 +233,11 @@ class MaterialShareInvitationController extends Controller
      */
     private function render(Request $request, array $props): Response
     {
+        // Quando o convite já não serve, a oposição faz-se pelo contacto de privacidade.
+        if (in_array($props['state'], ['invalid', 'reopen'], true)) {
+            $props['privacyEmail'] = LegalDocuments::controller()['privacy_email'];
+        }
+
         // Nada desta página fica em cache nem passa o endereço a outro sítio.
         $response = Inertia::render('auth/MaterialShareInvitation', $props)->toResponse($request);
         $response->headers->set('Cache-Control', 'no-store, private');

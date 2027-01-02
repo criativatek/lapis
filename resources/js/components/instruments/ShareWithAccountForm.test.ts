@@ -731,10 +731,7 @@ describe('ShareWithAccountForm, convites a quem não tem conta', () => {
         expect(wrapper.find('label').text()).toBe('E-mail da pessoa');
         const hint = wrapper.get('[data-testid="account-share-email-hint"]');
         expect(hint.text()).toContain(
-            'Se a pessoa ainda não tiver conta, pode receber por e-mail um convite para a criar.',
-        );
-        expect(hint.text()).toContain(
-            'O convite não leva a mensagem nem o título.',
+            'Sem conta, pode receber por e-mail um convite com o seu nome, sem a mensagem nem o título.',
         );
         expect(
             wrapper
@@ -743,7 +740,7 @@ describe('ShareWithAccountForm, convites a quem não tem conta', () => {
         ).toBe(hint.attributes('id'));
     });
 
-    it('says in the dialog that the person may not have an account yet', async () => {
+    it('no longer asks for an account in the dialog', async () => {
         const wrapper = mount(ShareInstrumentDialog, {
             props: {
                 instrumentUlid: 'INS',
@@ -756,7 +753,7 @@ describe('ShareWithAccountForm, convites a quem não tem conta', () => {
         await flushPromises();
 
         expect(accountDescription()).toBe(
-            'Só a estrutura é partilhada; nenhum dado de alunos. Com qualquer professor, de qualquer escola, com ou sem conta no Lapispro.',
+            'Só a estrutura é partilhada; nenhum dado de alunos. Com qualquer professor, de qualquer escola.',
         );
         expect(
             document.body.querySelector(

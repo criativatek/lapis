@@ -126,7 +126,10 @@ class InstrumentAccountShareController extends Controller
     public static function sentMessage(): string
     {
         if (MaterialSharing::invitationsEnabled()) {
-            return (string) __('Enviado. A pessoa pode ver a partilha na conta desse endereço; se não a tiver, pode receber um convite.');
+            // A data é a da validade, igual para todos os endereços: não diz nada sobre este.
+            $until = now()->addDays(MaterialSharing::limits()['pending_days'])->timezone('Europe/Lisbon')->format('d/m/Y');
+
+            return (string) __('Enviado. A pessoa pode ver a partilha na conta desse endereço; se não a tiver, pode receber um convite. Avise-a também: se criar conta com este endereço e o confirmar até :date, a partilha aparece-lhe.', ['date' => $until]);
         }
 
         return (string) __('Enviado. Se o endereço for de uma conta do Lapispro com o e-mail confirmado e a pessoa receber convites, vê a partilha em «Colaboração › Materiais», no separador «Convites».');

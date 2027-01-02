@@ -36,6 +36,25 @@ vi.mock('@inertiajs/vue3', () => ({
     },
 }));
 
+// O diálogo real é testado onde se usa dentro da aplicação; aqui basta o que mostra e o que emite.
+vi.mock('@/components/collaboration/ConsequenceConfirmDialog.vue', () => ({
+    default: defineComponent({
+        props: ['open', 'consequences'],
+        emits: ['confirm', 'cancel'],
+        setup:
+            (props, { emit }) =>
+            () =>
+                props.open
+                    ? h('div', { 'data-testid': 'confirm-dialog' }, [
+                          (props.consequences as string[]).join(' '),
+                          h('button', {
+                              'data-testid': 'confirm',
+                              onClick: () => emit('confirm'),
+                          }),
+                      ])
+                    : null,
+    }),
+}));
 vi.mock('@/components/TextLink.vue', () => ({ default: passthrough('a') }));
 vi.mock('@/lib/forgetTeacherWorkOnExit', () => ({
     forgetTeacherWorkOnExit: vi.fn(),
@@ -105,6 +124,13 @@ describe('auth/MaterialShareInvitation', () => {
 
         await wrapper.get('form').trigger('submit');
 
+        // Nada é enviado antes da confirmação, que diz a consequência.
+        expect(posted).toEqual([]);
+        expect(wrapper.get('[data-testid="confirm-dialog"]').text()).toContain(
+            'Deixa de poder ver este material',
+        );
+        await wrapper.get('[data-testid="confirm"]').trigger('click');
+
         expect(posted).toEqual([
             {
                 url: '/partilhas/convite/recusar',
@@ -148,7 +174,11 @@ describe('auth/MaterialShareInvitation', () => {
         expect(document.activeElement?.textContent?.trim()).toBe(
             'Recusar o convite',
         );
+        expect(wrapper.get('[data-testid="invitation-decline"]').text()).toBe(
+            'Recusar e não receber mais convites',
+        );
         await wrapper.get('form').trigger('submit');
+        await wrapper.get('[data-testid="confirm"]').trigger('click');
         expect(posted).toEqual([
             {
                 url: '/partilhas/convite/recusar',
@@ -303,5 +333,40 @@ describe('auth/MaterialShareInvitation', () => {
             'ou já foi aceite: nesse caso, entre para o ver em «Partilhados comigo».',
         );
         expect(wrapper.find('form').exists()).toBe(false);
+    });
+
+    it('when the invitation no longer serves, says where to oppose further invitations', () => {
+        const wrapper = mount(MaterialShareInvitation, {
+            props: {
+                state: 'invalid',
+                privacyEmail: 'privacidade@example.test',
+                notRecorded: true,
+            },
+        });
+
+        expect(
+            wrapper.get('[data-testid="invitation-not-recorded"]').text(),
+        ).toContain('não ficou registado');
+        expect(
+            wrapper.get('[data-testid="invitation-contact"]').text(),
+        ).toContain('escreva para privacidade@example.test');
+    });
+
+    it('with a token that can still oppose, offers the opt-out on the page', async () => {
+        const wrapper = mount(MaterialShareInvitation, {
+            props: { state: 'invalid', share: '01SHAREULID', canOptOut: true },
+        });
+
+        await wrapper
+            .get('[data-testid="invitation-opt-out-only"]')
+            .trigger('click');
+
+        expect(posted).toEqual([
+            {
+                url: '/partilhas/convite/recusar',
+                optOut: true,
+                share: '01SHAREULID',
+            },
+        ]);
     });
 });

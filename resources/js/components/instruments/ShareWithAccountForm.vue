@@ -402,9 +402,8 @@ function revoke(shareUlid: string): void {
                     class="text-sm text-muted-foreground"
                     data-testid="account-share-email-hint"
                 >
-                    Se a pessoa ainda não tiver conta, pode receber por e-mail
-                    um convite para a criar. O convite não leva a mensagem nem o
-                    título.
+                    Sem conta, pode receber por e-mail um convite com o seu
+                    nome, sem a mensagem nem o título.
                 </p>
                 <p
                     v-if="errors.email"
