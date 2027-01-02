@@ -75,7 +75,7 @@ class BuildResultsEvidence
 
     public const MAX_MOMENTS = 8;
 
-    /** @var array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, partial?: bool, comparable?: bool}> what each fact of the reading being built is about */
+    /** @var array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, level?: int|null, partial?: bool, comparable?: bool}> what each fact of the reading being built is about */
     private array $meta = [];
 
     /** @var list<string> the subjects of the reading being built with no result at the latest moment */
@@ -431,6 +431,8 @@ class BuildResultsEvidence
             ), [
                 ...$this->about('value', $subject, side: $this->side($entry['band']['is_negative'] ?? null), moment: $this->ordinal($moments[$entry['key']])),
                 'value' => $this->shown($entry['value']),
+                // The level of the profile's own scale: what says whether a change is one.
+                'level' => $entry['band']['sequence'] ?? null,
                 'partial' => $entry['partial'],
                 'comparable' => $entry['comparable'],
             ]);
@@ -1063,7 +1065,7 @@ class BuildResultsEvidence
 
     /**
      * @param  array<string, string>  $facts
-     * @param  array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, partial?: bool, comparable?: bool}|null  $about  what a claim may rest on
+     * @param  array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, level?: int|null, partial?: bool, comparable?: bool}|null  $about  what a claim may rest on
      */
     protected function add(array &$facts, string $sentence, ?array $about = null): void
     {

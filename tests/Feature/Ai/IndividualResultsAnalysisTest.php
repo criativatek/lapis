@@ -131,7 +131,7 @@ class IndividualResultsAnalysisTest extends TestCase
         $this->assertSame(['sintese', 'progressos'], array_column($result['analysis']['sections'], 'key'));
         $this->assertSame(
             // The whole comparable line, not the step that was cited.
-            'Resultado global: progresso consistente: os resultados subiram em cada um dos 2 passos mais recentes, de 43,0 % no Intercalar 1 (demonstração) para 60,6 % no 1.º Semestre (variação de 17,6 pontos percentuais).',
+            'Resultado global: progresso consistente, com mudança de nível na escala: os resultados subiram em cada um dos 2 passos mais recentes, de 43,0 % no Intercalar 1 (demonstração) para 60,6 % no 1.º Semestre (variação de 17,6 pontos percentuais).',
             $result['analysis']['sections'][0]['lines'][0]['text'],
         );
         // The figure is the whole line's, so the basis is its three results, both steps and every element.
@@ -492,15 +492,18 @@ class IndividualResultsAnalysisTest extends TestCase
     #[Test]
     public function a_domain_that_only_goes_one_way_is_never_said_to_oscillate(): void
     {
-        // 30 → 26,7 → 26,7 in Geometria and 90 → 92,5 → 95 in Números: the elements as a whole go up
-        // and down, these two do not.
+        // Geometria only goes down and Números only goes up, each inside one level of the scale (a slight
+        // trend): the elements as a whole go up and down, these two do not.
         $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, 3);
 
         $this->assertNotContains('Geometria e Medida', $evidence->oscillating);
         $this->assertNotContains('Números e Operações', $evidence->oscillating);
 
-        foreach (['Números e Operações' => 'progresso_consistente', 'Geometria e Medida' => 'regressao'] as $subject => $template) {
-            $this->assertStringNotContainsString('oscila', $this->movementSentence($evidence, $template, $subject));
+        foreach (['Números e Operações' => 'ascendente', 'Geometria e Medida' => 'descendente'] as $subject => $sense) {
+            $sentence = $this->movementSentence($evidence, 'tendencia_ligeira', $subject);
+
+            $this->assertStringContainsString('tendência ligeira '.$sense, $sentence);
+            $this->assertStringNotContainsString('oscila', $sentence);
         }
     }
 
@@ -525,6 +528,7 @@ class IndividualResultsAnalysisTest extends TestCase
         $parsed = StructuredAnswerParser::parse((string) json_encode([
             'consolidar' => $template === 'regressao' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [$cited === 'first' ? $steps[0] : end($steps)]]] : [],
             'progressos' => $template === 'progresso_consistente' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [end($steps)]]] : [],
+            'sintese' => $template === 'tendencia_ligeira' ? [['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [end($steps)]]] : [],
         ]), $evidence);
         $this->assertNotNull($parsed, $subject);
 

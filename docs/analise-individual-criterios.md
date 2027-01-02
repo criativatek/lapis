@@ -9,8 +9,12 @@ entre as que os factos sustentam.
 
 - **Não há limiar percentual universal.** Nenhum número de pontos ou percentagem decide se há
   progresso, regressão ou dificuldade.
-- Contam o número de momentos comparáveis, o sentido repetido entre momentos, a posição face ao
-  nível positivo da escala configurada e a recência.
+- **O critério de magnitude é a escala do professor**, a que o perfil tem configurada: uma mudança
+  conta quando o resultado passa para outro nível das bandas da escala (por exemplo, do nível 4
+  para o 3) ou atravessa o nível positivo. Numa escala sem bandas com níveis, só a passagem do
+  nível positivo conta; se a escala não permitir sequer saber o nível positivo, não há progresso
+  consistente, regressão nem recuperação, só variação e tendência.
+- Contam ainda o número de momentos comparáveis, o sentido repetido entre momentos e a recência.
 - Uma variação diz-se com os valores («de 65,0 % para 66,3 %: variação de 1,3 pontos
   percentuais»), sem juízo.
 
@@ -37,22 +41,32 @@ entre as que os factos sustentam.
 | Categoria (modelo) | Quando |
 | --- | --- |
 | Variação (`variacao`) | há pelo menos 2 momentos; é só a descrição dos valores |
-| Indícios de progresso (`indicios_progresso`) | 3 ou mais momentos, o mais recente acima do primeiro, nenhuma descida, sem progresso consistente nem recuperação |
-| Progresso consistente (`progresso_consistente`) | os 2 passos mais recentes (ou mais) sobem e não vêm depois de uma descida |
-| Estabilidade (`estavel`) | todos os momentos iguais (3 ou mais). No nível positivo diz-se que não significa ausência de progresso |
-| Regressão (`regressao`) | os 2 passos mais recentes (ou mais) descem. Uma só descida não é regressão |
+| Tendência ligeira, ascendente ou descendente (`tendencia_ligeira`) | os 2 passos mais recentes (ou mais) no mesmo sentido, **sem** mudança de nível. Não é progresso nem regressão |
+| Indícios de progresso (`indicios_progresso`) | um só passo de subida que muda de nível, sem recuperação: há mudança, falta repeti-la |
+| Progresso consistente (`progresso_consistente`) | os 2 passos mais recentes (ou mais) sobem, **com** mudança de nível, e não vêm depois de uma descida de nível |
+| Estabilidade (`estavel`) | todos os momentos iguais (3 ou mais). No nível positivo diz-se que não significa ausência de progresso; em nível elevado e continuado é aprendizagem consolidada |
+| Regressão (`regressao`) | os 2 passos mais recentes (ou mais) descem, **com** mudança de nível |
 | Variações nos dois sentidos (`percurso_irregular`) | há subidas e descidas que não sustentam nenhuma das anteriores |
+
+Exemplos numa escala de 1 a 5: 30,0 → 28,3 → 27,7 (sempre no nível 2) é uma tendência ligeira
+descendente; 90,0 → 91,2 → 92,5 (sempre no nível 5) é uma tendência ligeira ascendente; 72 → 66 →
+60 (do nível 4 para o 3) é uma regressão.
+
+A formulação é a mesma nos dois sentidos («tendência ligeira»); «indícios de progresso» fica para a
+mudança de nível ainda não repetida, que não tem equivalente na descida: uma só descida é
+variação e, se ficar abaixo do nível positivo, dificuldade atual.
 
 ## Recuperação (`recuperacao`)
 
 | Situação | O que se diz |
 | --- | --- |
-| Descida seguida de 2 ou mais subidas, agora no nível positivo | recuperação progressiva; compara com o valor anterior à descida; recomenda acompanhar para confirmar a consolidação |
-| Descida abaixo do nível positivo seguida de 1 subida que o repõe, ou último resultado parcial ou em falta | «as evidências recentes ainda não chegam para confirmar a recuperação» |
+| Descida de nível seguida de 2 ou mais subidas que voltam a mudar de nível, agora no nível positivo | recuperação progressiva; compara com o valor anterior à descida; recomenda acompanhar para confirmar a consolidação |
+| Descida de nível seguida de 1 subida que muda de nível, ou último resultado parcial ou em falta | «as evidências recentes ainda não chegam para confirmar a recuperação» |
 | Esteve abaixo, está no nível positivo em 2 ou mais momentos, sem descida | dificuldade aparentemente superada |
-| Ainda abaixo, mas com 2 ou mais subidas | em recuperação |
+| Ainda abaixo, mas com 2 ou mais subidas que mudam de nível | em recuperação |
 
-Uma descida que não passou do nível positivo, seguida de uma só subida, é apenas variação.
+Uma descida dentro do mesmo nível, seguida de subidas, não é uma recuperação: é variação ou
+tendência ligeira.
 
 ## Dificuldades
 

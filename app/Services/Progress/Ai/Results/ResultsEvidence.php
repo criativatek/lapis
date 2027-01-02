@@ -43,7 +43,7 @@ final readonly class ResultsEvidence
      * @param  string  $selection  a fingerprint of the choice; never sent
      * @param  list<string>  $learningKeys  the choice of learnings that was obeyed; never sent
      * @param  list<string>  $oscillating  the subjects whose own figures go up and down; never sent
-     * @param  array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, partial?: bool, comparable?: bool}>  $meta  what each fact is about; never sent
+     * @param  array<string, array{kind: string, subject: string, side: string|null, direction: string|null, moment: int|null, from?: int, points?: string, value?: string, level?: int|null, partial?: bool, comparable?: bool}>  $meta  what each fact is about; never sent
      * @param  list<string>  $stale  the subjects with no result at the most recent moment
      */
     public function __construct(
@@ -78,6 +78,7 @@ final readonly class ResultsEvidence
                     'moment' => (int) ($fact['moment'] ?? 0),
                     'value' => (string) $fact['value'],
                     'negative' => $fact['side'] === null ? null : $fact['side'] === 'negative',
+                    'level' => $fact['level'] ?? null,
                     'partial' => (bool) ($fact['partial'] ?? false),
                 ];
             }
@@ -277,6 +278,16 @@ final readonly class ResultsEvidence
     private function onScreen(string $id, string $text): string
     {
         $step = $this->meta[$id] ?? null;
+
+        // Nor is a repeated sense, by itself, «consistent» progress or regression.
+        if ($step !== null && $step['kind'] === 'trend' && in_array($step['direction'], ['up', 'down'], true)) {
+            return sprintf(
+                '%s: sentido %s dos resultados por momento, ao longo de %d momentos comparáveis.',
+                $step['subject'],
+                $step['direction'] === 'up' ? 'ascendente' : 'descendente',
+                $this->trajectory($step['subject'])->count(),
+            );
+        }
 
         if ($step === null || $step['kind'] !== 'movement') {
             return $text;

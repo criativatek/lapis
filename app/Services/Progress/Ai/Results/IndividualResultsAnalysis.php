@@ -164,8 +164,9 @@ final readonly class IndividualResultsAnalysis
         $body = match ($template) {
             ClaimTemplate::Variation => $this->variation($points[0], $points[$last]),
             ClaimTemplate::Indication => 'há indícios de progresso, ainda não um progresso consistente: '.$this->variation($points[0], $points[$last]).$oscillation,
-            ClaimTemplate::Progressed => $this->direction('progresso consistente: os resultados subiram', $trajectory, 'up').$oscillation,
-            ClaimTemplate::Regression => $this->direction('regressão: os resultados desceram', $trajectory, 'down').$oscillation,
+            ClaimTemplate::SlightTrend => $this->slightTrend($trajectory).$oscillation,
+            ClaimTemplate::Progressed => $this->direction('progresso consistente, com mudança de nível na escala: os resultados subiram', $trajectory, 'up').$oscillation,
+            ClaimTemplate::Regression => $this->direction('regressão, com mudança de nível na escala: os resultados desceram', $trajectory, 'down').$oscillation,
             ClaimTemplate::Consolidated => sprintf('aprendizagem consolidada: o resultado está no nível positivo nos %d momentos mais recentes', $trajectory->positiveRun()),
             ClaimTemplate::Isolated => sprintf(
                 'dificuldade pontual no Momento %d (%s), não observada nos %d momentos mais recentes',
@@ -206,13 +207,32 @@ final readonly class IndividualResultsAnalysis
         return sprintf('%s em cada um dos %d passos mais recentes, %s', $opening, $steps, $this->variation($trajectory->points[$last - $steps], $trajectory->points[$last]));
     }
 
+    private function slightTrend(LearningTrajectory $trajectory): ?string
+    {
+        $direction = $trajectory->slightTrend();
+
+        if ($direction === null) {
+            return null;
+        }
+
+        $steps = $trajectory->run($direction);
+        $last = $trajectory->count() - 1;
+
+        return sprintf(
+            'tendência ligeira %s, sem mudança de nível, em %d momentos: %s',
+            $direction === 'up' ? 'ascendente' : 'descendente',
+            $steps + 1,
+            $this->variation($trajectory->points[$last - $steps], $trajectory->points[$last]),
+        );
+    }
+
     private function recovery(LearningTrajectory $trajectory): ?string
     {
         $state = $trajectory->recovery();
         $points = $trajectory->points;
         $latest = $points[$trajectory->count() - 1];
         $rises = $trajectory->run('up');
-        $fall = $trajectory->fall();
+        $fall = $trajectory->fallOnTheScale();
 
         if ($state === LearningTrajectory::RECOVERY_BELOW) {
             return sprintf('em recuperação: os resultados subiram nos %d passos mais recentes, até %s no Momento %d, ainda abaixo do nível positivo', $rises, $this->percent($latest['value']), $latest['moment']);

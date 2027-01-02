@@ -178,8 +178,8 @@ class StructuredAnswerTest extends TestCase
         ]), $evidence);
         $screen = $parsed?->toScreen($evidence);
 
-        $this->assertSame('Resultado global: progresso consistente: os resultados subiram em cada um dos 2 passos mais recentes, de 30,0 % no Momento 0 para 60,6 % no Momento 2 (variação de 30,6 pontos percentuais).', $screen['sections'][0]['lines'][0]['text']);
-        $this->assertSame('Álgebra: regressão: os resultados desceram em cada um dos 2 passos mais recentes, de 80,0 % no Momento 0 para 40,0 % no Momento 2 (variação de 40 pontos percentuais).', $screen['sections'][1]['lines'][0]['text']);
+        $this->assertSame('Resultado global: progresso consistente, com mudança de nível na escala: os resultados subiram em cada um dos 2 passos mais recentes, de 30,0 % no Momento 0 para 60,6 % no Momento 2 (variação de 30,6 pontos percentuais).', $screen['sections'][0]['lines'][0]['text']);
+        $this->assertSame('Álgebra: regressão, com mudança de nível na escala: os resultados desceram em cada um dos 2 passos mais recentes, de 80,0 % no Momento 0 para 40,0 % no Momento 2 (variação de 40 pontos percentuais).', $screen['sections'][1]['lines'][0]['text']);
         // The same proposal three times is one, and its check is punctuated once.
         $this->assertCount(1, $screen['strategies']);
         $this->assertSame(['Álgebra: Pedir um problema novo. Na próxima aula.'], $screen['checks']);
@@ -270,7 +270,7 @@ class StructuredAnswerTest extends TestCase
         $step = fn (int $from, string $points): array => ['kind' => 'movement', 'subject' => 'Álgebra', 'side' => null, 'direction' => 'down', 'moment' => $from + 1, 'from' => $from, 'points' => $points];
         $evidence = new ResultsEvidence('Matemática', '8.º ano', ['F1' => 'a', 'F2' => 'b'], [], [], [], 3, 3, meta: [
             'F1' => $step(1, '10'), 'F2' => $step(2, '11.1'),
-            ...array_combine(['F3', 'F4', 'F5'], array_map(fn (int $moment, string $value): array => ['kind' => 'value', 'subject' => 'Álgebra', 'side' => null, 'direction' => null, 'moment' => $moment, 'value' => $value], [1, 2, 3], ['80.0', '70.0', '58.9'])),
+            ...array_combine(['F3', 'F4', 'F5'], array_map(fn (int $moment, string $value): array => ['kind' => 'value', 'subject' => 'Álgebra', 'side' => null, 'direction' => null, 'moment' => $moment, 'value' => $value, 'level' => $moment === 3 ? 3 : 4], [1, 2, 3], ['80.0', '70.0', '58.9'])),
         ]);
         $screen = StructuredAnswerParser::parse((string) json_encode(['consolidar' => [['modelo' => 'regressao', 'sujeito' => 'Álgebra', 'fact_ids' => ['F1']]]]), $evidence)?->toScreen($evidence);
 
@@ -301,7 +301,7 @@ class StructuredAnswerTest extends TestCase
 
         $lines = array_column($screen['sections'][0]['lines'], 'text');
         $this->assertCount(4, $lines);
-        $this->assertSame('Álgebra: regressão: os resultados desceram em cada um dos 2 passos mais recentes, de 80,0 % no Momento 0 para 40,0 % no Momento 2 (variação de 40 pontos percentuais); convém consolidar.', $lines[0]);
+        $this->assertSame('Álgebra: regressão, com mudança de nível na escala: os resultados desceram em cada um dos 2 passos mais recentes, de 80,0 % no Momento 0 para 40,0 % no Momento 2 (variação de 40 pontos percentuais); convém consolidar.', $lines[0]);
         $this->assertSame(0, $screen['withheld']);
         $this->assertSame(0, $screen['over_limit']);
     }
@@ -361,10 +361,10 @@ class StructuredAnswerTest extends TestCase
 
         // Four subjects going up in two steps each; the first fact of each is cited.
         foreach (['A', 'B', 'C', 'D'] as $position => $subject) {
-            foreach (['55.0', '60.0', '65.0'] as $moment => $value) {
+            foreach (['62.0', '68.0', '74.0'] as $moment => $value) {
                 $id = 'F'.($position * 3 + $moment + 1);
                 $facts[$id] = $subject;
-                $meta[$id] = ['kind' => 'value', 'subject' => $subject, 'side' => 'positive', 'direction' => null, 'moment' => $moment + 1, 'value' => $value];
+                $meta[$id] = ['kind' => 'value', 'subject' => $subject, 'side' => 'positive', 'direction' => null, 'moment' => $moment + 1, 'value' => $value, 'level' => $moment === 2 ? 4 : 3];
             }
         }
 

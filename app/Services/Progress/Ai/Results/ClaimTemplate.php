@@ -16,6 +16,7 @@ enum ClaimTemplate: string
     case Consolidated = 'consolidada';
     case Stable = 'estavel';
     case Variation = 'variacao';
+    case SlightTrend = 'tendencia_ligeira';
     case Indication = 'indicios_progresso';
     case Progressed = 'progresso_consistente';
     case Recovery = 'recuperacao';
@@ -36,10 +37,11 @@ enum ClaimTemplate: string
             self::Consolidated => 'o resultado mais recente está citado e os três momentos mais recentes estão no nível positivo, sem regressão',
             self::Stable => 'um facto citado diz que há estabilidade',
             self::Variation => 'o assunto tem resultados em pelo menos dois momentos comparáveis (é só uma variação, não é um juízo)',
-            self::Indication => 'há pelo menos três momentos, o resultado mais recente é superior ao primeiro e nenhum passo é de descida, sem progresso consistente nem recuperação',
-            self::Progressed => 'os dois passos mais recentes, pelo menos, são de subida e não vêm depois de uma descida',
-            self::Recovery => 'depois de uma descida ou de um resultado abaixo do nível positivo, os resultados voltaram ao nível positivo, ou subiram nos dois passos mais recentes',
-            self::Regression => 'os dois passos mais recentes, pelo menos, são de descida',
+            self::SlightTrend => 'os dois passos mais recentes, pelo menos, vão no mesmo sentido, sem mudança de nível na escala',
+            self::Indication => 'o último passo subiu para outro nível da escala e ainda não há segundo passo nem recuperação',
+            self::Progressed => 'os dois passos mais recentes, pelo menos, são de subida, com mudança de nível na escala, e não vêm depois de uma descida de nível',
+            self::Recovery => 'depois de uma descida de nível ou de um resultado abaixo do nível positivo, os resultados voltaram ao nível positivo, ou subiram de nível em dois passos seguidos',
+            self::Regression => 'os dois passos mais recentes, pelo menos, são de descida, com mudança de nível na escala',
             self::Consolidate => 'o facto do resultado mais recente do assunto está citado e está abaixo do nível positivo',
             self::Confirm => 'um facto citado dá um resultado do assunto',
             self::Irregular => 'há subidas e descidas que não sustentam nenhuma das outras categorias de evolução',
@@ -56,7 +58,7 @@ enum ClaimTemplate: string
      */
     public function readsTheLine(): bool
     {
-        return in_array($this, [self::Consolidated, self::Variation, self::Indication, self::Progressed, self::Recovery, self::Regression, self::Isolated], true);
+        return in_array($this, [self::Consolidated, self::Variation, self::SlightTrend, self::Indication, self::Progressed, self::Recovery, self::Regression, self::Isolated], true);
     }
 
     /** The sentence, written by the application; those that read the line are written with its figures. */
@@ -73,6 +75,7 @@ enum ClaimTemplate: string
             self::Extend => 'há base para propor aprofundamento.',
             self::Consolidated => 'aprendizagem consolidada.',
             self::Variation => 'houve variação entre momentos comparáveis.',
+            self::SlightTrend => 'tendência ligeira, sem mudança de nível.',
             self::Indication => 'há indícios de progresso.',
             self::Progressed => 'progresso consistente.',
             self::Recovery => 'recuperação.',
@@ -116,6 +119,7 @@ enum ClaimTemplate: string
             self::Consolidated => $current === 'positive' && $line->consolidated(),
             self::Stable => $shows('stable'),
             self::Variation => $line->count() >= 2,
+            self::SlightTrend => $line->slightTrend() !== null,
             self::Indication => $line->indicationOfProgress(),
             self::Progressed => $line->consistentProgress(),
             self::Recovery => $line->recovery() !== null,
@@ -123,7 +127,7 @@ enum ClaimTemplate: string
             self::Consolidate => $current === 'negative',
             self::Confirm => array_filter(array_column($cited, 'side')) !== [],
             self::Irregular => $shows('variable') && $evidence->rose($subject) && $evidence->fell($subject)
-                && ! $line->consistentProgress() && ! $line->regression() && $line->recovery() === null && ! $line->indicationOfProgress(),
+                && ! $line->consistentProgress() && ! $line->regression() && $line->recovery() === null && ! $line->indicationOfProgress() && $line->slightTrend() === null,
             self::Current => $current === 'negative' && ! $persisting(),
             self::Persisting => in_array('persistent', array_column($cited, 'kind'), true),
             self::Isolated => $line->isolatedDifficulty() !== null,

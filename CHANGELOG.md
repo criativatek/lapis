@@ -31,7 +31,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Interno (demonstração e piloto; funcionalidade desligada)
 - Uma subida ou descida isolada é dita como variação, com os valores; não há limiar percentual.
-- Progresso consistente e regressão pedem dois passos seguidos no mesmo sentido; uma descida já recuperada deixa de ser tratada como dificuldade atual.
+- Progresso consistente e regressão pedem dois passos no mesmo sentido e uma mudança de nível na escala do professor; sem ela, é uma tendência ligeira.
+- Uma descida já recuperada deixa de ser tratada como dificuldade atual.
 - A recuperação é valorizada, e diz-se quando as evidências recentes ainda não chegam para a confirmar.
 - Distinguem-se dificuldade atual, persistente e pontual, e aprendizagem consolidada.
 - A IA recebe as categorias que os factos sustentam e escolhe apenas entre elas.
