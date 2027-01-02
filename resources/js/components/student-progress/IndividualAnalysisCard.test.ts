@@ -444,11 +444,11 @@ describe('IndividualAnalysisCard', () => {
         clipboard(writeText);
         const card = mountCard(panel({ result: { ...reading, analysis: { ...reading.analysis, over_limit: 2 } } }));
 
-        expect(card.get('[data-test="individual-analysis-over-limit"]').text()).toContain('Só são mostradas três conclusões');
+        expect(card.get('[data-test="individual-analysis-over-limit"]').text()).toContain('ficaram de fora para a leitura não ficar demasiado longa');
         expect(card.text()).not.toContain('não tinham base');
 
         await card.get('[data-test="individual-analysis-copy"]').trigger('click');
         await flushPromises();
-        expect(writeText.mock.calls[0][0]).toContain('Só são mostradas três conclusões');
+        expect(writeText.mock.calls[0][0]).toContain('ficaram de fora para a leitura não ficar demasiado longa');
     });
 });

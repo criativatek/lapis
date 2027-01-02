@@ -54,7 +54,7 @@ final readonly class IndividualResultsAnalysis
             }
 
             if ($section === AnalysisSection::Consolidate) {
-                $lines = $this->bySubject($lines);
+                $lines = $this->bySubject($lines, $evidence);
             }
 
             if ($lines !== []) {
@@ -111,10 +111,11 @@ final readonly class IndividualResultsAnalysis
      * @param  list<array{subject: string, moved: bool, text: string, facts: list<string>}>  $lines
      * @return list<array{subject: string, moved: bool, text: string, facts: list<string>}>
      */
-    private function bySubject(array $lines): array
+    private function bySubject(array $lines, ResultsEvidence $evidence): array
     {
-        // The movement first, then what follows from it.
-        usort($lines, fn (array $first, array $second): int => $second['moved'] <=> $first['moved']);
+        // The difficulties first; within them, and within the rest, what moved before what follows.
+        usort($lines, fn (array $first, array $second): int => [$evidence->inDifficulty($second['subject']), $second['moved']]
+            <=> [$evidence->inDifficulty($first['subject']), $first['moved']]);
         $joined = [];
 
         foreach ($lines as $line) {

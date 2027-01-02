@@ -125,6 +125,12 @@ final readonly class ResultsEvidence
         return ['from' => $from, 'to' => $to, 'points' => (string) PercentageDisplay::truncate($points)];
     }
 
+    /** Below the positive level at the most recent result, or shown going down. */
+    public function inDifficulty(string $subject): bool
+    {
+        return $this->latestSide($subject) === 'negative' || $this->fell($subject);
+    }
+
     /** @return list<string> the facts that give each step of a subject's line */
     public function movementFacts(string $subject): array
     {

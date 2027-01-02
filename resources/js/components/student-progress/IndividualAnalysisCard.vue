@@ -158,7 +158,7 @@ const FIRST = ['sintese', 'consolidar', 'mantem'];
 
 const WITHHELD = 'Algumas partes da resposta não tinham base nos factos ou não respeitavam as regras, e não são mostradas.';
 
-const OVER_LIMIT = 'Só são mostradas três conclusões por secção e três estratégias; as restantes ficaram de fora.';
+const OVER_LIMIT = 'Algumas conclusões ou estratégias ficaram de fora para a leitura não ficar demasiado longa.';
 
 const STRATEGY_FIELDS = [
     ['aim', 'Objetivo'],

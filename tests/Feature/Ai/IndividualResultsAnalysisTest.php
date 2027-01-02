@@ -561,6 +561,30 @@ class IndividualResultsAnalysisTest extends TestCase
     }
 
     #[Test]
+    public function asking_to_confirm_everything_gives_the_difficulties_and_three_others_at_most(): void
+    {
+        foreach ([2, 3] as $student) {
+            $evidence = $this->evidence(InternalDemoScenario::EVOLUTION_CLASS, $student);
+            $claims = [];
+
+            foreach ($evidence->meta as $id => $fact) {
+                if ($fact['kind'] === 'value') {
+                    $claims[$fact['subject']] = ['modelo' => 'convem_confirmar', 'sujeito' => $fact['subject'], 'fact_ids' => [$id]];
+                }
+            }
+
+            $parsed = StructuredAnswerParser::parse((string) json_encode(['consolidar' => array_values($claims)]), $evidence);
+            $shown = array_values(array_unique(array_column($parsed?->sections['consolidar'] ?? [], 'subject')));
+            $difficulties = array_values(array_filter(array_keys($claims), $evidence->inDifficulty(...)));
+
+            $this->assertNotEmpty($difficulties);
+            $this->assertSame([], array_diff($difficulties, $shown), 'Nenhuma dificuldade fica de fora.');
+            $this->assertLessThanOrEqual(3, count(array_diff($shown, $difficulties)));
+            $this->assertGreaterThan(count($shown), count($claims), 'Nem tudo o que foi pedido entra.');
+        }
+    }
+
+    #[Test]
     public function two_choices_worded_alike_are_told_apart_and_a_key_of_another_selection_is_dropped(): void
     {
         [$class, $enrollment] = $this->student(InternalDemoScenario::EVOLUTION_CLASS, 1);

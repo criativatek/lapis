@@ -47,6 +47,8 @@ final class StructuredAnswerParser
         $over = [];
         $visible = [];
 
+        // First what holds, section by section; the ceilings only afterwards, so that an action the
+        // engine put low in the synthesis still reaches its section before the synthesis is cut.
         foreach (AnalysisSection::cases() as $section) {
             $lines = [];
 
@@ -65,15 +67,7 @@ final class StructuredAnswerParser
                     continue;
                 }
 
-                // «O que consolidar» has no ceiling: no result in difficulty is left out for want of room.
-                if ($section !== AnalysisSection::Consolidate && count($lines) >= AnalysisSection::MAX_CLAIMS) {
-                    $over[] = $claim;
-
-                    continue;
-                }
-
                 $said[$section->value.'|'.$claim] = true;
-                $visible[$claim] = true;
                 $lines[] = ['subject' => $subject, 'template' => $template, 'facts' => $facts];
             }
 
@@ -89,6 +83,18 @@ final class StructuredAnswerParser
                     $said[$key] = true;
                     $sections[$section->value][] = $line;
                 }
+            }
+        }
+
+        foreach (AnalysisSection::cases() as $section) {
+            [$sections[$section->value], $cut] = self::withinCeiling($section, $sections[$section->value], $evidence);
+
+            foreach ($sections[$section->value] as $line) {
+                $visible[$line['template']->value.'|'.$line['subject']] = true;
+            }
+
+            foreach ($cut as $line) {
+                $over[] = $line['template']->value.'|'.$line['subject'];
             }
         }
 
@@ -129,6 +135,41 @@ final class StructuredAnswerParser
         $notShown = fn (array $keys): int => count(array_filter($keys, fn (string $key): bool => ! isset($visible[$key])));
 
         return new IndividualResultsAnalysis($sections, $strategies, $notShown($unfounded) + $refused, $notShown($over) + $extra);
+    }
+
+    /**
+     * Three per section. In «O que consolidar» a subject in difficulty does not take one of the
+     * three — no difficulty is left out for want of room — and everything else does.
+     *
+     * @param  list<array{subject: string, template: ClaimTemplate, facts: list<string>}>  $lines
+     * @return array{list<array{subject: string, template: ClaimTemplate, facts: list<string>}>, list<array{subject: string, template: ClaimTemplate, facts: list<string>}>} shown, cut
+     */
+    private static function withinCeiling(AnalysisSection $section, array $lines, ResultsEvidence $evidence): array
+    {
+        $shown = [];
+        $cut = [];
+        // Subjects, not entries: movement and action about one subject are one line on screen.
+        $places = [];
+
+        foreach ($lines as $line) {
+            $subject = $line['subject'];
+            $free = $section === AnalysisSection::Consolidate && $evidence->inDifficulty($subject);
+            $place = $section === AnalysisSection::Consolidate ? $subject : $line['template']->value.'|'.$subject;
+
+            if (! $free && ! isset($places[$place]) && count($places) >= AnalysisSection::MAX_CLAIMS) {
+                $cut[] = $line;
+
+                continue;
+            }
+
+            if (! $free) {
+                $places[$place] = true;
+            }
+
+            $shown[] = $line;
+        }
+
+        return [$shown, $cut];
     }
 
     /**

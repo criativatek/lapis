@@ -294,15 +294,63 @@ class StructuredAnswerTest extends TestCase
     #[Test]
     public function the_ceiling_of_a_section_is_said_as_a_ceiling(): void
     {
-        $claim = fn (string $subject, string $fact): array => ['modelo' => 'convem_confirmar', 'sujeito' => $subject, 'fact_ids' => [$fact]];
+        $claim = fn (string $template, string $subject, string $fact): array => ['modelo' => $template, 'sujeito' => $subject, 'fact_ids' => [$fact]];
+        $evidence = $this->evidence();
         $parsed = StructuredAnswerParser::parse((string) json_encode(['sintese' => [
-            $claim('Resultado global', 'F2'), $claim('Álgebra', 'F5'), $claim('Geometria', 'F7'), $claim('Números', 'F8'),
-        ]]), $this->evidence());
+            $claim('convem_confirmar', 'Resultado global', 'F2'), $claim('convem_confirmar', 'Álgebra', 'F5'),
+            $claim('convem_confirmar', 'Geometria', 'F7'),
+            // Fourth and fifth: the synthesis is full.
+            $claim('convem_confirmar', 'Números', 'F8'), $claim('ponto_forte', 'Geometria', 'F7'),
+        ]]), $evidence);
 
-        // The three of the synthesis are copied where they are acted on; the fourth is over the ceiling.
-        $this->assertSame(0, $parsed?->withheld);
+        $this->assertCount(3, $parsed?->sections['sintese'] ?? []);
+        // The 42 % is below the positive level: it reaches «O que consolidar» though the synthesis cut it.
+        $consolidate = array_column($parsed->toScreen($evidence)['sections'], 'lines', 'key')['consolidar'];
+        $this->assertContains('Números: convém confirmar com nova evidência.', array_column($consolidate, 'text'));
+        $this->assertSame(0, $parsed->withheld);
+        // Only what is nowhere on screen counts as left out.
         $this->assertSame(1, $parsed->overLimit);
-        $this->assertCount(3, $parsed->sections['consolidar']);
+    }
+
+    #[Test]
+    public function only_difficulties_are_free_of_the_ceiling_in_consolidate_and_they_come_first(): void
+    {
+        $value = fn (string $subject, string $side): array => ['kind' => 'value', 'subject' => $subject, 'side' => $side, 'direction' => null, 'moment' => 2];
+        $facts = [];
+        $meta = [];
+
+        foreach (['A' => 'positive', 'B' => 'positive', 'C' => 'positive', 'D' => 'positive', 'E' => 'negative', 'F' => 'negative', 'G' => 'negative', 'H' => 'negative'] as $subject => $side) {
+            $facts['F'.(count($facts) + 1)] = $subject;
+            $meta['F'.count($facts)] = $value($subject, $side);
+        }
+
+        // A positive subject that also rose is still not a difficulty.
+        $facts['F9'] = 'A';
+        $meta['F9'] = ['kind' => 'movement', 'subject' => 'A', 'side' => null, 'direction' => 'up', 'moment' => 2, 'from' => 1, 'points' => '5'];
+        $evidence = new ResultsEvidence('Matemática', '8.º ano', $facts, [], [], [], 2, 2, meta: $meta);
+        $claims = array_map(fn (string $id): array => ['modelo' => 'convem_confirmar', 'sujeito' => $meta[$id]['subject'], 'fact_ids' => [$id]], ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8']);
+
+        $screen = StructuredAnswerParser::parse((string) json_encode(['consolidar' => $claims]), $evidence)?->toScreen($evidence);
+        $subjects = array_map(fn (array $line): string => mb_substr($line['text'], 0, 1), $screen['sections'][0]['lines']);
+
+        $this->assertSame(['E', 'F', 'G', 'H', 'A', 'B', 'C'], $subjects);
+        $this->assertSame(1, $screen['over_limit']);
+        $this->assertStringContainsString('não contam para esse limite', IndividualResultsPrompt::text());
+    }
+
+    #[Test]
+    public function the_copy_from_the_synthesis_does_not_push_progress_over_its_ceiling(): void
+    {
+        $up = fn (string $subject): array => ['kind' => 'movement', 'subject' => $subject, 'side' => null, 'direction' => 'up', 'moment' => 2, 'from' => 1, 'points' => '5'];
+        $evidence = new ResultsEvidence('Matemática', '8.º ano', ['F1' => 'a', 'F2' => 'b', 'F3' => 'c', 'F4' => 'd'], [], [], [], 2, 2, meta: ['F1' => $up('A'), 'F2' => $up('B'), 'F3' => $up('C'), 'F4' => $up('D')]);
+        $claim = fn (string $subject, string $fact): array => ['modelo' => 'progrediu', 'sujeito' => $subject, 'fact_ids' => [$fact]];
+        $parsed = StructuredAnswerParser::parse((string) json_encode([
+            'sintese' => [$claim('D', 'F4')],
+            'progressos' => [$claim('A', 'F1'), $claim('B', 'F2'), $claim('C', 'F3')],
+        ]), $evidence);
+
+        $this->assertCount(3, $parsed?->sections['progressos'] ?? []);
+        $this->assertSame(0, $parsed->overLimit);
     }
 
     #[Test]
